@@ -36,6 +36,19 @@ export const labResearch = {
     en: 'Clear search',
     ja: '検索をクリア',
   },
+  searchFilterActive: { fr: 'Actives', en: 'Active', ja: '有効' },
+  searchFilterAll: { fr: 'Toutes', en: 'All', ja: 'すべて' },
+  searchFilterInactive: { fr: 'Inactives', en: 'Inactive', ja: '無効' },
+  searchFilterStatus: {
+    fr: 'Statut des boîtes',
+    en: 'Box status',
+    ja: '容器のステータス',
+  },
+  searchNoFilteredResults: {
+    fr: 'Aucun résultat pour ce statut. Essayez « Toutes ».',
+    en: 'No results for this status. Try “All”.',
+    ja: 'このステータスでは見つかりません。「すべて」をお試しください。',
+  },
   searchNoResults: {
     fr: 'Aucune boîte ne correspond à cette recherche.',
     en: 'No boxes match your search.',

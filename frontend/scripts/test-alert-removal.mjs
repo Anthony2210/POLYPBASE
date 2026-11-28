@@ -98,6 +98,9 @@ const boxFunctions = {
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
     '../utils/dateFormat': dateFormatExports,
+    './BoxSearchResultStatus': {
+      default: loadComponent('BoxSearchResultStatus', runtimeModules),
+    },
   }),
 };
 
@@ -297,6 +300,7 @@ function nodes(tree, predicate) {
 const sampleBoxes = [
   {
     id: 7,
+    status: 'active',
     global_code: 'BOX-7',
     species: { scientific_name: 'Aurelia aurita' },
     thermal_zone: { name: 'Cold room' },
@@ -308,6 +312,7 @@ const sampleBoxes = [
   },
   {
     id: 3,
+    status: 'pending_review',
     global_code: 'BOX-3',
     species: { scientific_name: 'Cassiopea' },
     thermal_zone: null,
@@ -406,6 +411,9 @@ for (const isPhoneLayout of [false, true]) {
     for (const [index, option] of options.entries()) {
       assert.equal(option.props.type, 'button');
       const row = renderToStaticMarkup(option);
+      const statusKey =
+        index === 0 ? 'boxInventoryStatusActive' : 'boxInventoryStatusPending';
+      assert.ok(row.includes(`<span class="sr-only">${statusKey}</span>`));
       assert.match(row, /suggestion-identity/);
       assert.match(row, /suggestion-reading/);
       assert.match(row, /suggestion-location/);

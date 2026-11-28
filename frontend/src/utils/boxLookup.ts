@@ -1,5 +1,21 @@
 import type { BoxItem } from '../types';
 
+export type BoxSearchFilter = 'active' | 'inactive' | 'all';
+export const DEFAULT_BOX_SEARCH_FILTER: BoxSearchFilter = 'active';
+
+function getStatusRank(status: string): number {
+  switch (status) {
+    case 'active':
+      return 0;
+    case 'pending_review':
+      return 1;
+    case 'inactive':
+      return 2;
+    default:
+      return 3;
+  }
+}
+
 type RankedBox = {
   box: BoxItem;
   index: number;
@@ -42,4 +58,17 @@ export function filterBoxes(boxes: BoxItem[], query: string): BoxItem[] {
     .filter((match): match is RankedBox => match !== null)
     .sort((left, right) => left.rank - right.rank || left.index - right.index)
     .map(({ box }) => box);
+}
+
+/** Apply the status filter to relevance-ranked matches before capping results. */
+export function filterBoxSearchResults(
+  matches: BoxItem[],
+  statusFilter: BoxSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
+): BoxItem[] {
+  if (statusFilter !== 'all')
+    return matches.filter((box) => box.status === statusFilter);
+  // Stable sort preserves relevance and its tie order within each status.
+  return [...matches].sort(
+    (left, right) => getStatusRank(left.status) - getStatusRank(right.status),
+  );
 }

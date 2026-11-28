@@ -1,9 +1,23 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import type { BoxCollectionState } from '../utils/boxCollection';
-import { filterBoxes } from '../utils/boxLookup';
+import {
+  type BoxSearchFilter,
+  DEFAULT_BOX_SEARCH_FILTER,
+  filterBoxes,
+  filterBoxSearchResults,
+} from '../utils/boxLookup';
+import BoxSearchFilterControl from './BoxSearchFilterControl';
+import BoxSearchResultStatus from './BoxSearchResultStatus';
 import BoxSearchStatus from './BoxSearchStatus';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
@@ -34,11 +48,20 @@ export default function QrSearchModal({
   const focusGenerationRef = useRef(0);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<BoxSearchFilter>(
+    DEFAULT_BOX_SEARCH_FILTER,
+  );
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const hasQuery = query.trim() !== '';
   const results = useMemo(
-    () => (hasQuery && isBoxCollectionReady ? filterBoxes(boxes, query).slice(0, 5) : []),
-    [boxes, hasQuery, isBoxCollectionReady, query],
+    () =>
+      hasQuery && isBoxCollectionReady
+        ? filterBoxSearchResults(filterBoxes(boxes, query), statusFilter).slice(
+            0,
+            5,
+          )
+        : [],
+    [boxes, hasQuery, isBoxCollectionReady, query, statusFilter],
   );
 
   // Scanning needs no list; typing a search does.
@@ -48,17 +71,25 @@ export default function QrSearchModal({
 
   useLayoutEffect(() => {
     if (focusGenerationRef.current === 0) {
-      returnFocusRef.current = document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+      returnFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
     }
     const generation = ++focusGenerationRef.current;
-    dialogRef.current?.querySelector<HTMLButtonElement>('.modal-close-button')?.focus();
+    dialogRef.current
+      ?.querySelector<HTMLButtonElement>('.modal-close-button')
+      ?.focus();
     return () => {
       // StrictMode replays setup before this runs; do not restore or recapture its opener.
       queueMicrotask(() => {
-        if (focusGenerationRef.current !== generation || document.activeElement !== document.body) return;
-        if (returnFocusRef.current?.isConnected) returnFocusRef.current?.focus({ preventScroll: true });
+        if (
+          focusGenerationRef.current !== generation ||
+          document.activeElement !== document.body
+        )
+          return;
+        if (returnFocusRef.current?.isConnected)
+          returnFocusRef.current?.focus({ preventScroll: true });
       });
     };
   }, []);
@@ -74,9 +105,11 @@ export default function QrSearchModal({
 
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      ));
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          ':is(button, input, [tabindex]):not(:disabled):not([tabindex="-1"])',
+        ),
+      );
       if (!focusable.length) return;
 
       const first = focusable[0];
@@ -85,7 +118,10 @@ export default function QrSearchModal({
       if (event.shiftKey && (active === first || !dialog.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      } else if (
+        !event.shiftKey &&
+        (active === last || !dialog.contains(active))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -97,20 +133,7 @@ export default function QrSearchModal({
 
   function selectHighlightedResult() {
     const selected = results[highlightedIndex] ?? results[0];
-    if (selected) {
-      onSelectBox(selected.id);
-      return;
-    }
-    // While the full list loads, submitting an exact box code still opens that box.
-    if (hasQuery && !isBoxCollectionReady) {
-      void onResolveBoxCode(query)
-        .then((boxId) => {
-          if (boxId != null) onSelectBox(boxId);
-        })
-        .catch(() => {
-          // The search keeps its loading or retry state; nothing else to report.
-        });
-    }
+    if (selected) onSelectBox(selected.id);
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -120,24 +143,37 @@ export default function QrSearchModal({
       setHighlightedIndex((current) => (current + 1) % results.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setHighlightedIndex((current) => (current - 1 + results.length) % results.length);
+      setHighlightedIndex(
+        (current) => (current - 1 + results.length) % results.length,
+      );
     }
   }
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop qr-search-backdrop" role="presentation" onMouseDown={onClose}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is an optional pointer shortcut; the close button and Escape provide keyboard dismissal. */}
+      <div
+        className="modal-backdrop qr-search-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
         <section
           ref={dialogRef}
           className="qr-search-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby="qr-search-title"
-          onMouseDown={(event) => event.stopPropagation()}
         >
           <header className="qr-search-heading">
             <h2 id="qr-search-title">{t('searchOrScan')}</h2>
-            <button className="modal-close-button" type="button" aria-label={t('close')} onClick={onClose}>
+            <button
+              className="modal-close-button"
+              type="button"
+              aria-label={t('close')}
+              onClick={onClose}
+            >
               <PolypbaseIcon name="close" size={18} />
             </button>
           </header>
@@ -160,22 +196,45 @@ export default function QrSearchModal({
             />
 
             <div className="qr-search-manual">
-              <SearchField
-                activeDescendant={results[highlightedIndex] ? `qr-search-result-${results[highlightedIndex].id}` : undefined}
-                controls="qr-search-results"
-                expanded={results.length > 0}
-                labels={{ label: t('searchOrScan'), placeholder: t('searchPlaceholder') }}
-                value={query}
-                onChange={(value) => {
-                  setQuery(value);
-                  setHighlightedIndex(0);
-                }}
-                onKeyDown={handleSearchKeyDown}
-                onSubmit={selectHighlightedResult}
-              />
+              <div className="box-search-controls">
+                <SearchField
+                  activeDescendant={
+                    results[highlightedIndex]
+                      ? `qr-search-result-${results[highlightedIndex].id}`
+                      : undefined
+                  }
+                  controls={
+                    results.length > 0 ? 'qr-search-results' : undefined
+                  }
+                  expanded={results.length > 0}
+                  labels={{
+                    label: t('searchOrScan'),
+                    placeholder: t('searchPlaceholder'),
+                  }}
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setHighlightedIndex(0);
+                  }}
+                  onKeyDown={handleSearchKeyDown}
+                  onSubmit={selectHighlightedResult}
+                />
+                <BoxSearchFilterControl
+                  value={statusFilter}
+                  onChange={(value) => {
+                    setStatusFilter(value);
+                    setHighlightedIndex(0);
+                  }}
+                  t={t}
+                />
+              </div>
 
               {results.length > 0 ? (
-                <div className="qr-search-results" id="qr-search-results" role="listbox">
+                <div
+                  className="qr-search-results"
+                  id="qr-search-results"
+                  role="listbox"
+                >
                   <div className="qr-search-results-heading">
                     <span>{t('suggestions')}</span>
                     <span>{results.length}</span>
@@ -184,8 +243,13 @@ export default function QrSearchModal({
                     <button
                       key={box.id}
                       id={`qr-search-result-${box.id}`}
-                      className={index === highlightedIndex ? 'qr-search-result is-selected' : 'qr-search-result'}
+                      className={
+                        index === highlightedIndex
+                          ? 'qr-search-result is-selected'
+                          : 'qr-search-result'
+                      }
                       type="button"
+                      data-box-status={box.status}
                       role="option"
                       aria-selected={index === highlightedIndex}
                       onClick={() => onSelectBox(box.id)}
@@ -195,13 +259,24 @@ export default function QrSearchModal({
                         <small>{box.species.scientific_name}</small>
                       </span>
                       <small>{box.thermal_zone?.name ?? t('noZone')}</small>
+                      <BoxSearchResultStatus status={box.status} t={t} />
                     </button>
                   ))}
                 </div>
               ) : hasQuery && !isBoxCollectionReady ? (
-                <BoxSearchStatus status={boxCollectionStatus} onRetry={onRetryBoxCollection} t={t} />
+                <BoxSearchStatus
+                  status={boxCollectionStatus}
+                  onRetry={onRetryBoxCollection}
+                  t={t}
+                />
               ) : hasQuery ? (
-                <p className="qr-search-empty">{t('searchNoResults')}</p>
+                <p className="qr-search-empty" role="status">
+                  {t(
+                    statusFilter === 'all'
+                      ? 'searchNoResults'
+                      : 'searchNoFilteredResults',
+                  )}
+                </p>
               ) : null}
             </div>
           </div>
