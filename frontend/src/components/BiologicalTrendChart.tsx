@@ -62,6 +62,9 @@ export type TrendPolypState = {
 export type TrendTemperature = {
   date: string;
   average_temperature_c: number;
+  // Daily extremes of the same aggregate; null or absent when unknown, never zero.
+  min_temperature_c?: number | null;
+  max_temperature_c?: number | null;
   zone_id?: number;
   zone_name?: string;
   // Omitted by the current daily payload. Unrecognized sources remain uncertain.
@@ -162,8 +165,12 @@ type TimeTick = {
   x: number;
 };
 
-const BIOLOGICAL_COUNT_AXIS_MAX = 1000;
 const VALUE_AXIS_TICK_COUNT = 4;
+/** Smallest count axis top, so small or all-zero counts keep whole-number ticks. */
+export const MIN_COUNT_AXIS_MAX = 4;
+const DAY_MS = 86_400_000;
+export const TEMPERATURE_CLIP_BLEED = 4;
+const TEMPERATURE_MARKER_RADIUS = 3;
 export const BIOLOGICAL_TEMPERATURE_DOMAIN = [0, 40] as const;
 export const BIOLOGICAL_TEMPERATURE_TICKS = [0, 5, 10, 15, 20, 25, 30, 35, 40] as const;
 
@@ -223,6 +230,9 @@ export function buildTemperatureConnections(
   }
   return points.slice(1).flatMap((to, index) => {
     const from = points[index];
+    // Like the probe curves, never draw across a period without data: a day
+    // covered by neither reading (its own day, or its whole ISO week) breaks the line.
+    if (calendarDayNumber(to.week?.start ?? to.date) - calendarDayNumber(from.week?.end ?? from.date) > 1) return [];
     // Date-only and weekly samples cannot establish an instant within a gap day.
     const start = instant(from.week?.start ?? from.date);
     const endDate = to.week?.end ?? to.date;
@@ -238,6 +248,40 @@ export function buildTemperatureConnections(
       && from.zone_id != null && from.zone_id === to.zone_id;
     return [{ from, to, uncertain: !comparable, stepX: undefined as number | undefined }];
   });
+}
+
+function calendarDayNumber(value: string) {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  return Date.UTC(year, month - 1, day) / DAY_MS;
+}
+
+type TemperatureConnection = ReturnType<typeof buildTemperatureConnections>[number];
+
+/**
+ * Light min/max band of the probe charts, between two comparable daily
+ * aggregates only. A day without both extremes leaves its side of the band open.
+ */
+export function buildTemperatureBand(
+  connections: readonly TemperatureConnection[],
+  x: (date: string) => number,
+  y: (value: number) => number,
+) {
+  const known = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
+  return connections.filter(({ from, to, uncertain, stepX }) => !uncertain && stepX == null
+    && known(from.min_temperature_c) && known(from.max_temperature_c)
+    && known(to.min_temperature_c) && known(to.max_temperature_c))
+    .map(({ from, to }) => `M${x(from.date)},${y(from.max_temperature_c!)}L${x(to.date)},${y(to.max_temperature_c!)}`
+      + `L${x(to.date)},${y(to.min_temperature_c!)}L${x(from.date)},${y(from.min_temperature_c!)}Z`)
+    .join('');
+}
+
+/** Top of the count axis: follows the largest plotted count, with 0 kept as the real baseline. */
+export function countAxisMaximum(counts: Iterable<number | null | undefined>) {
+  let maximum = 0;
+  for (const count of counts) {
+    if (typeof count === 'number' && Number.isFinite(count) && count > maximum) maximum = count;
+  }
+  return scaleLinear().domain([0, Math.max(maximum, MIN_COUNT_AXIS_MAX)]).nice(VALUE_AXIS_TICK_COUNT).domain()[1];
 }
 
 export default function BiologicalTrendChart({
@@ -502,6 +546,9 @@ export default function BiologicalTrendChart({
       xPosition(event.instant ?? event.date));
   }
   const temperatureConnections = buildTemperatureConnections(temperatureVisible ? plottedTemperatures : [], temperatureSteps, locations, events);
+  const temperatureBand = buildTemperatureBand(temperatureConnections, xPosition, yTemperature);
+  // A day joined to no neighbour keeps a small dot, as a single probe reading does.
+  const connectedTemperatures = new Set(temperatureConnections.flatMap(({ from, to }) => [from, to]));
   const temperatureCountByPosition = new Map<string, number>();
   for (const { x, y } of temperatureDetails) {
     const key = `${x}:${y}`;
@@ -520,10 +567,6 @@ export default function BiologicalTrendChart({
   const selectedTemperature = temperatureEnabled ? temperatureDetails.find(({ detail }) => detail.id === pinnedVisibleDetail?.id) : null;
   const selectionX = selectedTemperature?.x ?? selectedReading?.x;
   const hasTemperatureOverflow = temperatureDetails.some(({ outsideScale }) => outsideScale);
-  const hasOverflow = plottedMeasurements.some((measurement) => (
-    (visibleSeries.polyps && measurement.polypCount > maxCount)
-    || (visibleSeries.ephyrae && measurement.ephyraeCount != null && measurement.ephyraeCount > maxCount)
-  ));
   function handleMeasurementKey(
     event: KeyboardEvent<SVGGElement>,
     detail: ActiveDetail,
@@ -611,7 +654,8 @@ export default function BiologicalTrendChart({
         >
           <defs>
             <clipPath id={`${chartId}-temperature-plot`}>
-              <rect x={padding.left} y={plotTop} width={width - padding.right - padding.left} height={plotHeight} />
+              {/* Clip time only: a reading on an axis bound keeps its full stroke. */}
+              <rect x={padding.left} y={plotTop - TEMPERATURE_CLIP_BLEED} width={width - padding.right - padding.left} height={plotHeight + 2 * TEMPERATURE_CLIP_BLEED} />
             </clipPath>
           </defs>
           {temperatureEnabled ? (
@@ -664,6 +708,9 @@ export default function BiologicalTrendChart({
             <path key={`ephyrae-${index}`} className="bio-trend-line is-ephyrae" d={countLine((point) => point.ephyraeCount)(segment) ?? ''} />
           ))}
 
+          {temperatureEnabled && temperatureBand ? (
+            <path className="probe-series-band bio-trend-temperature-band" clipPath={`url(#${chartId}-temperature-plot)`} d={temperatureBand} />
+          ) : null}
           {temperatureEnabled && temperatureConnections.map(({ from, to, uncertain, stepX }, index) => {
             const previous = temperatureConnections[index - 1], next = temperatureConnections[index + 1];
             const previousStep = previous?.to === from ? previous.stepX : undefined;
@@ -704,18 +751,6 @@ export default function BiologicalTrendChart({
                 {visibleSeries.ephyrae && measurement.ephyraeCount != null && layout.responsive ? (
                   <path className="bio-trend-dot is-ephyrae" d={buildDiamondPath(x, yCount(measurement.ephyraeCount), measurement.ephyraeCount === 0 ? layout.zeroRadius : layout.pointRadius)} />
                 ) : visibleSeries.ephyrae && measurement.ephyraeCount != null ? <circle className={`bio-trend-dot is-ephyrae${measurement.ephyraeCount === 0 ? ' is-zero' : ''}${visibleSeries.polyps && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`} cx={x} cy={yCount(measurement.ephyraeCount)} r={measurement.ephyraeCount === 0 ? 2.8 : 2.15} /> : null}
-                {visibleSeries.polyps && measurement.polypCount > maxCount ? (
-                  <path
-                    className="bio-trend-overflow is-polyps"
-                    d={`M${x - 4} ${plotTop + 8} L${x} ${plotTop + 1} L${x + 4} ${plotTop + 8} Z`}
-                  />
-                ) : null}
-                {visibleSeries.ephyrae && measurement.ephyraeCount != null && measurement.ephyraeCount > maxCount ? (
-                  <path
-                    className="bio-trend-overflow is-ephyrae"
-                    d={`M${x - 4} ${plotTop + 14} L${x} ${plotTop + 7} L${x + 4} ${plotTop + 14} Z`}
-                  />
-                ) : null}
                 <rect className="bio-trend-hit-area" x={pointHitAreas[measurementIndex].left} y={plotTop} width={pointHitAreas[measurementIndex].width} height={plotHeight} />
               </g>
             );
@@ -806,11 +841,19 @@ export default function BiologicalTrendChart({
                 <g key={observationDetail.id}>
                   {point.week ? <line className="bio-trend-week-span" x1={Math.max(padding.left, xPosition(point.week.start))}
                     x2={Math.min(width - padding.right, xPosition(point.week.end))} y1={y} y2={y} /> : null}
-                  <rect className={`bio-trend-dot is-temperature${point.week ? ' is-weekly' : ''}`}
-                    x={x - (point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius)}
-                    y={y - (point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius)}
-                    width={(point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius) * 2}
-                    height={(point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius) * 2} />
+                  {point.week ? (
+                    // A week-only reading keeps its square: it is not an observed day.
+                    <rect className="bio-trend-dot is-temperature is-weekly"
+                      x={x - (point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius)}
+                      y={y - (point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius)}
+                      width={(point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius) * 2}
+                      height={(point.average_temperature_c === 0 ? layout.zeroRadius : layout.pointRadius) * 2} />
+                  ) : (
+                    // Daily values are drawn by the curve. The dot shows for a lone day, a real
+                    // zero (which may sit on the axis line) and the active reading.
+                    <circle className={`bio-trend-temperature-marker${connectedTemperatures.has(point) ? '' : ' is-isolated'}${point.average_temperature_c === 0 ? ' is-zero' : ''}`}
+                      cx={x} cy={y} r={TEMPERATURE_MARKER_RADIUS} />
+                  )}
                 </g>
               ))}
               <circle className="bio-trend-temperature-hit" cx={x} cy={y} r={layout.responsive ? 12 : 8} />
@@ -916,7 +959,6 @@ export default function BiologicalTrendChart({
         ) : null}
 
         {polypStates.length > 0 && labels.subculture ? <span className="is-subculture">{labels.subculture}</span> : null}
-        {hasOverflow ? <span className="is-overflow">&gt; {maxCount}</span> : null}
         {temperatureEnabled ? <div className="bio-trend-series-feedback">
           {temperatureStatus}
           {hasTemperatureOverflow ? <span className="bio-trend-temperature-overflow-note">{labels.temperatureOutsideScale}</span> : null}
@@ -1090,7 +1132,7 @@ export function buildGeometry(
   const plotTop = padding.top + zoneBandHeight + zoneBandGap;
   const plotHeight = countHeight - padding.bottom - plotTop;
   const chartAreaHeight = countHeight - padding.bottom - padding.top;
-  const maxCount = BIOLOGICAL_COUNT_AXIS_MAX;
+  const maxCount = countAxisMaximum(plottedMeasurements.flatMap((point) => [point.polypCount, point.ephyraeCount]));
   const yCount = scaleLinear()
     .domain([0, maxCount])
     .range([countHeight - padding.bottom, plotTop])
@@ -1110,7 +1152,8 @@ export function buildGeometry(
     .range([countHeight - padding.bottom, plotTop]);
   const temperatureLine = line<TrendTemperature>()
     .x((point) => xPosition(point.date)).y((point) => yTemperature(point.average_temperature_c));
-  const countTicks = yCount.ticks(VALUE_AXIS_TICK_COUNT);
+  // Counts are whole animals: never label a fractional tick.
+  const countTicks = yCount.ticks(VALUE_AXIS_TICK_COUNT).filter(Number.isInteger);
   const temperatureTicks = temperatureDomain[0] === 0 && temperatureDomain[1] === 40
     ? BIOLOGICAL_TEMPERATURE_TICKS : yTemperature.ticks(8);
 

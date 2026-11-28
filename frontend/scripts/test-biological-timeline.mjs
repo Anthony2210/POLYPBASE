@@ -1458,7 +1458,7 @@ test('a reconstructed historical movement draws a red labelled line and the temp
   assert.doesNotMatch(plain.props.d, /H/);
 });
 
-test('timeline points respect gaps and chart windows without changing overflow behavior', () => {
+test('timeline points respect gaps and chart windows and stay on the count scale', () => {
   const { chart } = chartHarness();
   const state = {
     id: 1,
@@ -1478,7 +1478,9 @@ test('timeline points respect gaps and chart windows without changing overflow b
     [state],
   );
   assert.equal(result.plottedMeasurements.length, 1);
-  assert.equal(result.yCount(1200), result.yCount(1000));
+  // A subculture count above 1000 is plotted, not clamped to a fixed ceiling.
+  assert.ok(result.maxCount >= 1200);
+  assert.ok(result.yCount(1200) < result.yCount(1000));
   assert.equal(
     chart.splitTrendPointsOnGaps([state, { ...state, date: '2026-09-26' }])
       .length,

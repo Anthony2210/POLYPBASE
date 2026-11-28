@@ -2102,17 +2102,15 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       const markers = jsxNodes(
         point,
         (node) =>
-          node.type === 'rect' &&
-          node.props.className?.split(' ').includes('bio-trend-dot') &&
-          node.props.className?.split(' ').includes('is-temperature'),
+          node.type === 'circle' &&
+          node.props.className?.split(' ').includes('bio-trend-temperature-marker'),
       );
       assert.equal(
         markers.length,
         1,
-        'Each daily temperature has one square marker',
+        'Each daily temperature keeps one curve marker for focus and selection',
       );
-      const { x, width } = markers[0].props;
-      return x + width / 2;
+      return markers[0].props.cx;
     });
     assert.equal(
       markerCenters[1],

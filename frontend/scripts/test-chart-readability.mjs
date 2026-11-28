@@ -233,6 +233,25 @@ const chartTooltip = (nodes) =>
   nodes.find((node) => hasClass(node, 'bio-trend-tooltip'));
 const selectionGuide = (nodes) =>
   nodes.find((node) => hasClass(node, 'bio-trend-selection-guide'));
+// Daily temperatures use a curve marker (circle), week-only readings a square.
+const temperatureMarker = (point) =>
+  chartNodes(point).find(
+    (node) =>
+      hasClass(node, 'bio-trend-temperature-marker') ||
+      (hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature')),
+  );
+const markerX = (marker) =>
+  marker.type === 'circle'
+    ? marker.props.cx
+    : marker.props.x + marker.props.width / 2;
+const markerY = (marker) =>
+  marker.type === 'circle'
+    ? marker.props.cy
+    : marker.props.y + marker.props.height / 2;
+const isAlwaysVisibleMarker = (marker) =>
+  marker.type === 'rect' ||
+  hasClass(marker, 'is-isolated') ||
+  hasClass(marker, 'is-zero');
 const nodeText = (node) =>
   Array.isArray(node)
     ? node.map(nodeText).join('')
@@ -507,8 +526,9 @@ test('French and English use the temperature label and retain expanded-axis deta
     );
     const view = mountTrendChart({
       temperatures: [
-        { date: '2026-01-01', average_temperature_c: -2, zone_id: 7 },
-        { date: '2026-01-02', average_temperature_c: 12, zone_id: 7 },
+        // Adjacent days, then the adjacent week: every pair is connected.
+        { date: '2026-01-03', average_temperature_c: -2, zone_id: 7 },
+        { date: '2026-01-04', average_temperature_c: 12, zone_id: 7 },
         {
           date: '2026-01-08',
           average_temperature_c: 43,
@@ -578,11 +598,11 @@ test('French and English use the temperature label and retain expanded-axis deta
   );
 });
 
-test('daily aggregates from the manual-entry path use connected squares in chronological order', () => {
+test('daily aggregates draw one line through consecutive days, in chronological order, without a marker per day', () => {
   const temperatures = [
-    { date: '2026-01-22', average_temperature_c: 18.75, zone_id: 7 },
+    { date: '2026-01-03', average_temperature_c: 18.75, zone_id: 7 },
     { date: '2026-01-01', average_temperature_c: 0, zone_id: 7 },
-    { date: '2026-01-08', average_temperature_c: 12, zone_id: 7 },
+    { date: '2026-01-02', average_temperature_c: 12, zone_id: 7 },
   ];
   for (const compact of [false, true]) {
     const nodes = mountTrendChart({
@@ -596,20 +616,24 @@ test('daily aggregates from the manual-entry path use connected squares in chron
       points.map((point) => point.key),
       [
         'temperature-7-2026-01-01',
-        'temperature-7-2026-01-08',
-        'temperature-7-2026-01-22',
+        'temperature-7-2026-01-02',
+        'temperature-7-2026-01-03',
       ],
     );
-    const squares = points.map((point) =>
-      chartNodes(point).find((node) => hasClass(node, 'bio-trend-dot')),
-    );
-    assert.ok(
-      squares.every(
+    assert.equal(
+      nodes.filter(
         (node) =>
-          node.type === 'rect' &&
-          node.props.width > 0 &&
-          node.props.width === node.props.height,
-      ),
+          hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature'),
+      ).length,
+      0,
+      'Daily aggregates no longer draw a square per day',
+    );
+    const markers = points.map(temperatureMarker);
+    assert.ok(markers.every((marker) => marker.type === 'circle'));
+    assert.deepEqual(
+      markers.map(isAlwaysVisibleMarker),
+      [true, false, false],
+      'Only the real zero keeps a visible dot on a connected curve',
     );
     const paths = temperaturePaths(nodes);
     assert.equal(paths.length, 2);
@@ -621,7 +645,31 @@ test('daily aggregates from the manual-entry path use connected squares in chron
   }
 });
 
-test('a single daily or imported observation keeps a visible square without a fabricated connection', () => {
+test('days without data break the daily temperature line and leave lone days as small dots', () => {
+  const temperatures = [
+    { date: '2026-01-01', average_temperature_c: 0, zone_id: 7 },
+    { date: '2026-01-08', average_temperature_c: 12, zone_id: 7 },
+    { date: '2026-01-09', average_temperature_c: 13, zone_id: 7 },
+    { date: '2026-01-22', average_temperature_c: 18.75, zone_id: 7 },
+  ];
+  const connections = chart.buildTemperatureConnections(temperatures);
+  assert.deepEqual(
+    [...connections].map(({ from, to }) => [from.date, to.date]),
+    [['2026-01-08', '2026-01-09']],
+    'Only the two consecutive days are joined',
+  );
+  const nodes = mountTrendChart({ temperatures, measurements: [] }).render();
+  assert.equal(temperaturePaths(nodes).length, 1);
+  const markers = temperatureControls(nodes).map(temperatureMarker);
+  assert.deepEqual(
+    markers.map((marker) => hasClass(marker, 'is-isolated')),
+    [true, false, false, true],
+  );
+  assert.ok(markers.every(isAlwaysVisibleMarker) === false);
+  assert.ok(isAlwaysVisibleMarker(markers[0]) && isAlwaysVisibleMarker(markers[3]));
+});
+
+test('a single daily or imported observation stays visible without a fabricated connection', () => {
   const weekly = {
     date: '2026-01-08',
     average_temperature_c: 12,
@@ -634,21 +682,18 @@ test('a single daily or imported observation keeps a visible square without a fa
       valueText: '12',
     },
   };
-  for (const point of [
-    weekly,
-    { date: '2026-01-08', average_temperature_c: 12, zone_id: 7 },
+  for (const [point, type] of [
+    [weekly, 'rect'],
+    [{ date: '2026-01-08', average_temperature_c: 12, zone_id: 7 }, 'circle'],
   ]) {
     const nodes = mountTrendChart({
       temperatures: [point],
       measurements: [],
     }).render();
-    const squares = nodes.filter(
-      (node) =>
-        hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature'),
-    );
-    assert.equal(squares.length, 1);
-    assert.equal(squares[0].type, 'rect');
-    assert.ok(squares[0].props.width > 0);
+    const markers = temperatureControls(nodes).map(temperatureMarker);
+    assert.equal(markers.length, 1);
+    assert.equal(markers[0].type, type);
+    assert.ok(isAlwaysVisibleMarker(markers[0]));
     assert.equal(temperaturePaths(nodes).length, 0);
   }
 });
@@ -671,8 +716,9 @@ test('composite temperature connections preserve every adjacent transition witho
       valueText: '14',
     },
   };
+  // Every reading touches the next day or week: only comparability varies.
   const temperatures = [
-    daily('2026-01-01', 7, 0),
+    daily('2026-01-04', 7, 0),
     weekly,
     daily('2026-01-09', 7),
     daily('2026-01-10', 8),
@@ -774,7 +820,7 @@ test('connection comparability requires daily evidence, matching known zones and
       true,
     ],
     ['weekly to daily', weekly(2, '2026-01-08'), daily('2026-01-09'), true],
-    ['daily to weekly', daily('2026-01-01'), weekly(2, '2026-01-08'), true],
+    ['daily to weekly', daily('2026-01-04'), weekly(2, '2026-01-08'), true],
     [
       'weekly to weekly',
       weekly(2, '2026-01-08'),
@@ -793,6 +839,15 @@ test('connection comparability requires daily evidence, matching known zones and
     chart.buildTemperatureConnections([daily('2026-01-01')]).length,
     0,
   );
+  // A day covered by neither reading is a period without data, whatever the sources.
+  for (const [name, from, to] of [
+    ['one missing day', daily('2026-01-01'), daily('2026-01-03')],
+    ['missing day across zones', daily('2026-01-01'), daily('2026-01-03', 8)],
+    ['daily before a later week', daily('2026-01-03'), weekly(2, '2026-01-08')],
+    ['week before a later day', weekly(2, '2026-01-08'), daily('2026-01-13')],
+  ]) {
+    assert.equal(chart.buildTemperatureConnections([from, to]).length, 0, name);
+  }
   for (const [name, from, to, uncertain] of cases) {
     const points = Object.freeze([Object.freeze(from), Object.freeze(to)]);
     const connections = chart.buildTemperatureConnections(points);
@@ -815,7 +870,7 @@ test('connection comparability requires daily evidence, matching known zones and
 
 test('shared temperature filter restores every composite connection in full and compact charts', () => {
   const temperatures = [
-    { date: '2026-01-01', average_temperature_c: 0, zone_id: 7 },
+    { date: '2026-01-04', average_temperature_c: 0, zone_id: 7 },
     {
       date: '2026-01-08',
       average_temperature_c: 12,
@@ -840,7 +895,7 @@ test('shared temperature filter restores every composite connection in full and 
         valueText: '14',
       },
     },
-    { date: '2026-01-22', average_temperature_c: 20, zone_id: 7 },
+    { date: '2026-01-19', average_temperature_c: 20, zone_id: 7 },
   ];
   for (const compact of [false, true]) {
     const view = mountTrendChart({ temperatures, compact });
@@ -919,7 +974,8 @@ test('temperature uses an independent right axis without synthesizing sparse sam
             y <= result.countHeight - result.padding.bottom,
         );
       }
-      assert.equal(result.maxCount, 1000);
+      // The count axis follows the plotted counts (250 polyps, 500 ephyrae), not a fixed 1000.
+      assert.equal(result.maxCount, 500);
       assert.equal(result.zoneBandHeight, 0);
     }
   }
@@ -946,7 +1002,7 @@ test('temperature uses an independent right axis without synthesizing sparse sam
   assert.match(css, /--series-color: var\(--color-temperature\)/);
 });
 
-test('temperature domain expands only for outliers while biological axes remain fixed in every layout', () => {
+test('temperature domain expands only for outliers while the count axis follows only the counts', () => {
   const samples = [
     [0],
     [22.3],
@@ -978,7 +1034,8 @@ test('temperature domain expands only for outliers while biological axes remain 
         );
         assert.deepEqual(
           [...result.countTicks],
-          scales.scaleLinear().domain([0, 1000]).ticks(4),
+          scales.scaleLinear().domain([0, 500]).ticks(4),
+          'Temperatures never change the count axis',
         );
         const domain = [Math.min(0, ...values), Math.max(40, ...values)];
         assert.deepEqual([...result.yTemperature.domain()], domain);
@@ -1005,9 +1062,9 @@ test('temperature domain expands only for outliers while biological axes remain 
           result.countHeight - result.padding.bottom,
         );
         assert.equal(
-          result.yCount(1200),
-          result.yCount(1000),
-          'Biological overflow remains clamped at 1000',
+          result.yCount(500),
+          result.plotTop,
+          'The largest plotted count reaches the top of the plot',
         );
 
         assert.equal(
@@ -1159,11 +1216,26 @@ test('rendered temperature axis and legend survive empty/loading/failed props, w
       },
     ]) {
       nodes = harness.render(patch);
+      // The count axis follows the plotted counts; the temperature axis and gutter stay put.
+      const temperatureFrame = (rendered) =>
+        JSON.stringify([
+          rendered.find((node) => node.type === 'svg').props.viewBox,
+          chartNodes(
+            rendered.find((node) => hasClass(node, 'bio-trend-temperature-axis')),
+          ).map(({ type, props: { x, y, x1, x2, y1, y2 } }) => [type, x, y, x1, x2, y1, y2]),
+        ]);
       assert.equal(
-        axisFrame(nodes),
-        frame,
-        'Window and Box changes cannot remove or resize the axes',
+        temperatureFrame(nodes),
+        temperatureFrame(harness.render({ ...patch, temperatures: [] })),
+        'Window and Box changes cannot remove or resize the temperature axis',
       );
+      assert.ok(nodes.some((node) => hasClass(node, 'bio-trend-temperature-axis')));
+      const maxCount = Math.max(
+        ...nodes
+          .filter((node) => hasClass(node, 'bio-trend-y-label'))
+          .map((node) => Number(nodeText(node))),
+      );
+      assert.ok(Number.isInteger(maxCount) && maxCount >= 4, 'Count labels stay whole numbers');
       assert.equal(temperatureLegend(nodes).props['aria-pressed'], true);
     }
     const svg = nodes.find((node) => node.type === 'svg');
@@ -1225,17 +1297,9 @@ test('temperature hover/focus are transient; click, Enter and Space pin exact de
     assert.ok(hasClass(point, 'is-selected'));
     assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
     assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature (°C)22'));
-    const dot = chartNodes(point).find((node) =>
-      hasClass(node, 'bio-trend-dot'),
-    );
-    assert.equal(
-      selectionGuide(nodes).props.x1,
-      dot.props.x + dot.props.width / 2,
-    );
-    assert.equal(
-      selectionGuide(nodes).props.x2,
-      dot.props.x + dot.props.width / 2,
-    );
+    const dot = temperatureMarker(point);
+    assert.equal(selectionGuide(nodes).props.x1, markerX(dot));
+    assert.equal(selectionGuide(nodes).props.x2, markerX(dot));
     assert.equal(axisFrame(nodes), frame);
     const escapeEvent = keyEvent('Escape');
     point.props.onKeyDown(escapeEvent);
@@ -1424,13 +1488,8 @@ test('temperature zone/date identity retains a pin across overlapping windows an
     'Window effects preserve a still-visible pin',
   );
   assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
-  const retainedDot = chartNodes(retained).find((node) =>
-    hasClass(node, 'bio-trend-dot'),
-  );
-  assert.equal(
-    selectionGuide(nodes).props.x1,
-    retainedDot.props.x + retainedDot.props.width / 2,
-  );
+  const retainedDot = temperatureMarker(retained);
+  assert.equal(selectionGuide(nodes).props.x1, markerX(retainedDot));
   nodes = harness.render({
     temperatures: [
       {
@@ -1521,37 +1580,23 @@ test('rendered sparse observations retain zero and exact decimals without invent
     points.map((node) => node.key),
     ['temperature-7-2026-01-01', 'temperature-7-2026-01-22'],
   );
-  const dots = points.map((point) =>
-    chartNodes(point).find((node) => hasClass(node, 'bio-trend-dot')),
-  );
+  const dots = points.map(temperatureMarker);
   const axis = chartNodes(
     nodes.find((node) => hasClass(node, 'bio-trend-temperature-axis')),
   ).find((node) => node.type === 'line');
-  assert.ok(
-    dots.every(
-      (dot) => dot.type === 'rect' && dot.props.width === dot.props.height,
-    ),
-  );
+  assert.ok(dots.every((dot) => dot.type === 'circle' && isAlwaysVisibleMarker(dot)));
   assert.equal(
-    dots[0].props.y + dots[0].props.height / 2,
+    markerY(dots[0]),
     axis.props.y2,
     'A real zero is centered on the zero tick',
   );
-  assert.ok(
-    dots[0].props.width > dots[1].props.width,
-    'Zero retains its deliberate visible marker',
-  );
+  assert.ok(hasClass(dots[0], 'is-zero'), 'Zero retains its deliberate visible marker');
   assert.ok(points[0].props['aria-label'].includes('Temperature: 0 °C'));
   assert.ok(points[1].props['aria-label'].includes('22.125 °C'));
-  const path = nodes.find(
-    (node) =>
-      hasClass(node, 'bio-trend-line') && hasClass(node, 'is-temperature'),
-  ).props.d;
-  assert.equal((path.match(/M/g) ?? []).length, 1);
   assert.equal(
-    (path.match(/L/g) ?? []).length,
-    1,
-    'Only the two real observations form the sparse line',
+    temperaturePaths(nodes).length,
+    0,
+    'Three weeks without a valid reading are never bridged by a line',
   );
   assert.equal(
     nodes.some((node) => hasClass(node, 'bio-trend-empty')),
@@ -1563,14 +1608,14 @@ test('rendered sparse observations retain zero and exact decimals without invent
   assert.equal(JSON.stringify(temperatures), original);
 });
 
-test('outlier -2/43 temperatures use squares, continuous connections and exact details on the expanded axis', () => {
+test('outlier -2/43 temperatures use one continuous line and exact details on the expanded axis', () => {
   const harness = mountTrendChart({
     temperatures: [
       { date: '2026-01-01', average_temperature_c: 20, zone_id: 7 },
-      { date: '2026-01-08', average_temperature_c: -2, zone_id: 7 },
-      { date: '2026-01-15', average_temperature_c: 20, zone_id: 7 },
-      { date: '2026-01-22', average_temperature_c: 43, zone_id: 7 },
-      { date: '2026-01-29', average_temperature_c: 20, zone_id: 7 },
+      { date: '2026-01-02', average_temperature_c: -2, zone_id: 7 },
+      { date: '2026-01-03', average_temperature_c: 20, zone_id: 7 },
+      { date: '2026-01-04', average_temperature_c: 43, zone_id: 7 },
+      { date: '2026-01-05', average_temperature_c: 20, zone_id: 7 },
     ],
   });
   let nodes = harness.render();
@@ -1587,26 +1632,13 @@ test('outlier -2/43 temperatures use squares, continuous connections and exact d
         (path.props.d.match(/L/g) ?? []).length === 1,
     ),
   );
-  assert.equal(
-    nodes.filter(
-      (node) =>
-        hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature'),
-    ).length,
-    5,
+  const squares = points.map(temperatureMarker);
+  assert.equal(squares.length, 5);
+  assert.ok(
+    squares.every((marker) => marker.type === 'circle' && !isAlwaysVisibleMarker(marker)),
+    'A connected daily curve draws no marker per day',
   );
-  assert.equal(
-    nodes.filter(
-      (node) =>
-        hasClass(node, 'bio-trend-overflow') &&
-        hasClass(node, 'is-temperature'),
-    ).length,
-    0,
-  );
-  const squares = points.map((point) =>
-    chartNodes(point).find((node) => hasClass(node, 'bio-trend-dot')),
-  );
-  assert.ok(squares.every((square) => square.type === 'rect'));
-  const center = (square) => square.props.y + square.props.height / 2;
+  const center = markerY;
   assert.equal(center(squares[1]), axis.props.y2);
   assert.equal(center(squares[3]), axis.props.y1);
   assert.ok(
@@ -1701,7 +1733,8 @@ test('capture coincidence shares one tooltip value and real sources without any 
         );
         const markers = nodes.filter(
           (node) =>
-            hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature'),
+            hasClass(node, 'bio-trend-temperature-marker') ||
+            (hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature')),
         );
         assert.equal(
           markers.length,
@@ -1820,7 +1853,7 @@ test('shared tooltip preserves every original temperature connection and its com
       septemberDaily(16, '2026-09-26'),
       septemberWeek(),
       septemberDaily(),
-      septemberDaily(14, '2026-09-22'),
+      septemberDaily(14, '2026-09-23'),
     ];
     const catalog = loadI18n().translations.fr;
     const harness = mountTrendChart({
@@ -1863,9 +1896,12 @@ test('shared tooltip preserves every original temperature connection and its com
     assert.equal(temperatureChoices(nodes).length, 0);
     assert.equal(temperatureControls(nodes).length, 3);
     assert.equal(
-      nodes.filter(
-        (node) =>
-          hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature'),
+      temperatureControls(nodes).flatMap((point) =>
+        chartNodes(point).filter(
+          (node) =>
+            hasClass(node, 'bio-trend-temperature-marker') ||
+            hasClass(node, 'bio-trend-dot'),
+        ),
       ).length,
       4,
     );
@@ -2019,13 +2055,11 @@ test('coincident same-day same-value zones retain separate native temperature bu
   const points = temperatureControls(nodes);
   assert.equal(points.length, 2);
   assert.equal(new Set(points.map((node) => node.key)).size, 2);
-  const dots = points.map((point) =>
-    chartNodes(point).find((node) => hasClass(node, 'bio-trend-dot')),
-  );
-  assert.equal(dots[0].props.x, dots[1].props.x);
+  const dots = points.map(temperatureMarker);
+  assert.equal(markerX(dots[0]), markerX(dots[1]));
   assert.equal(
-    dots[0].props.y,
-    dots[1].props.y,
+    markerY(dots[0]),
+    markerY(dots[1]),
     'Native alternatives must not jitter the scientific coordinates',
   );
   assert.equal(choices(nodes).length, 2);
@@ -2054,7 +2088,7 @@ test('coincident same-day same-value zones retain separate native temperature bu
     assert.ok(nodeText(chartTooltip(nodes)).includes(room));
     assert.equal(
       selectionGuide(nodes).props.x1,
-      dots[index].props.x + dots[index].props.width / 2,
+      markerX(dots[index]),
     );
     button = choices(nodes)[index];
     button.props.onKeyDown(keyEvent('Escape'));
@@ -2129,7 +2163,7 @@ test('location changes use the shared movement translation in every chart entry 
       measurements: readings,
       temperatures: [
         { date: '2026-01-01', average_temperature_c: 0 },
-        { date: '2026-01-08', average_temperature_c: 22 },
+        { date: '2026-01-02', average_temperature_c: 22 },
       ],
       locations: [
         { id: 1, name: 'A', startsAt: '2026-01-01', endsAt: '2026-03-01' },
@@ -2220,7 +2254,7 @@ test('location changes use the shared movement translation in every chart entry 
         .filter((node) => node.props?.className === 'bio-trend-grid')
         .map((node) => node.props.y1),
       [...expectedGeometry.countTicks]
-        .filter((value) => value > 0 && value < 1000)
+        .filter((value) => value > 0 && value < expectedGeometry.maxCount)
         .map(expectedGeometry.yCount),
     );
     const markers = nodes.filter(
@@ -2286,7 +2320,7 @@ test('phone/tablet geometry fills the available padded card content, in both cha
   }
 });
 
-test('responsive geometry preserves dates, fixed count scale, zeros, overflow and gaps', () => {
+test('responsive geometry preserves dates, the data-driven count scale, zeros and gaps', () => {
   const phone = geometry(296);
   const desktop = chart.buildGeometry(
     readings,
@@ -2296,8 +2330,11 @@ test('responsive geometry preserves dates, fixed count scale, zeros, overflow an
     '2026-06-30',
     false,
   );
-  assert.equal(phone.maxCount, 1000);
-  assert.equal(phone.yCount(1200), phone.yCount(1000));
+  // 1200 polyps are drawn on the scale, never clamped to a fixed 1000 ceiling.
+  assert.equal(phone.maxCount, desktop.maxCount);
+  assert.equal(phone.maxCount, chart.countAxisMaximum([1200]));
+  assert.ok(phone.yCount(1200) >= phone.plotTop);
+  assert.ok(phone.yCount(1200) < phone.yCount(1000));
   assert.equal(phone.yCount(0), phone.countHeight - phone.padding.bottom);
   assert.deepEqual(
     JSON.parse(JSON.stringify(phone.plottedMeasurements)),
@@ -3162,8 +3199,9 @@ test('temperature connectors never bridge unassigned periods, including short sa
     average_temperature_c: value,
     zone_id: 7,
   });
+  // Consecutive days: only the location gap inside 2026-01-08 can break them.
   const points = [
-    daily('2026-01-07', 0),
+    daily('2026-01-08', 0),
     daily('2026-01-09', 10),
     daily('2026-01-10', 12),
   ];
@@ -3236,6 +3274,15 @@ test('temperature connectors never bridge unassigned periods, including short sa
   assert.equal(
     chart.buildTemperatureConnections(points, new Map(), contiguous).length,
     2,
+  );
+  assert.equal(
+    chart.buildTemperatureConnections(
+      [daily('2026-01-07', 0), ...points.slice(1)],
+      new Map(),
+      contiguous,
+    ).length,
+    1,
+    'contiguous periods still never bridge a day without data',
   );
   const lifecycle = [
     {
@@ -3487,12 +3534,13 @@ test('tracking zoom retains offscreen step owners and clips each edge without an
     assert.equal(path.props.clipPath, `url(#${clip.props.id})`);
     const bounds = chartNodes(clip).find((node) => node.type === 'rect').props;
     assert.equal(bounds.x, geometry.padding.left);
-    assert.equal(bounds.y, geometry.plotTop);
+    // Only time is clipped; a reading on an axis bound keeps its full stroke.
+    assert.equal(bounds.y, geometry.plotTop - chart.TEMPERATURE_CLIP_BLEED);
     assert.equal(
       bounds.width,
       geometry.width - geometry.padding.right - geometry.padding.left,
     );
-    assert.equal(bounds.height, geometry.plotHeight);
+    assert.equal(bounds.height, geometry.plotHeight + 2 * chart.TEMPERATURE_CLIP_BLEED);
     const [pathStart, originY, pivot, destinationY, pathEnd] = path.props.d
       .match(/^M([^,]+),([^H]+)H([^V]+)V([^H]+)H(.+)$/)
       .slice(1)
@@ -3730,3 +3778,68 @@ test('end-date filtering retains exact-instant deduplication and date-only deriv
       'no historical time invented',
     );
   }));
+
+test('the count axis adapts to the plotted counts with 0 as the real baseline and whole-number ticks', () => {
+  assert.equal(chart.countAxisMaximum([]), chart.MIN_COUNT_AXIS_MAX);
+  assert.equal(chart.countAxisMaximum([0, 0, 0]), chart.MIN_COUNT_AXIS_MAX, 'all zeros stay on a readable 0 baseline');
+  assert.equal(chart.countAxisMaximum([null, undefined, NaN, 3]), 4, 'missing counts are ignored, never read as 0');
+  assert.equal(chart.countAxisMaximum([7]), 8);
+  assert.equal(chart.countAxisMaximum([250, 500]), 500);
+  assert.ok(chart.countAxisMaximum([1200]) >= 1200);
+  for (const [values, top] of [
+    [[reading(1, '2026-01-02', 0, 0)], 4],
+    [[reading(1, '2026-01-02', 0, 0), reading(2, '2026-01-03', 3, null)], 4],
+    [[reading(1, '2026-01-02', 12, 40)], 40],
+    [[reading(1, '2026-01-02', 1200, 1000)], chart.countAxisMaximum([1200])],
+  ]) {
+    for (const compact of [false, true]) {
+      const result = chart.buildGeometry(values, [], [], '2026-01-01', '2026-01-31', compact);
+      assert.equal(result.maxCount, top);
+      assert.equal(result.yCount(0), result.countHeight - result.padding.bottom, '0 sits on the baseline');
+      assert.equal(result.yCount(top), result.plotTop);
+      assert.ok([...result.countTicks].every(Number.isInteger));
+      assert.equal(result.countTicks[0], 0);
+      assert.equal(result.countTicks.at(-1), top);
+    }
+  }
+  // Counts outside the window do not shape the axis.
+  const windowed = chart.buildGeometry(readings, [], [], '2026-01-01', '2026-01-31', false);
+  assert.equal(windowed.maxCount, 500);
+  // Hiding a series does not rescale the axis.
+  const view = mountTrendChart({ temperatures: [] });
+  const labels = (nodes) => nodes.filter((node) => hasClass(node, 'bio-trend-y-label')).map(nodeText);
+  let nodes = view.render();
+  const before = labels(nodes);
+  nodes.find((node) => node.type === 'button' && hasClass(node, 'is-ephyrae')).props.onClick();
+  assert.deepEqual(labels(view.render()), before);
+});
+
+test('the light min/max band joins only comparable consecutive days with known extremes, including zero', () => {
+  const day = (date, average, min, max, zone_id = 7) => ({
+    date,
+    zone_id,
+    average_temperature_c: average,
+    min_temperature_c: min,
+    max_temperature_c: max,
+  });
+  const x = (date) => Number(date.slice(8));
+  const y = (value) => value;
+  const band = (points) => chart.buildTemperatureBand(chart.buildTemperatureConnections(points), x, y);
+  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4)]), 'M1,2L2,4L2,2L1,0Z');
+  assert.equal(band([day('2026-01-01', 1, 0, 2)]), '', 'a single day has no band');
+  assert.equal(band([day('2026-01-01', 1, null, 2), day('2026-01-02', 3, 2, 4)]), '', 'an unknown minimum is not zero');
+  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3)]), '', 'absent extremes leave no band');
+  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4, 8)]), '', 'a zone move does not join bands');
+  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-03', 3, 2, 4)]), '', 'a day without data breaks the band');
+
+  const temperatures = [day('2026-01-01', 20, 19.5, 20.5), day('2026-01-02', 21, 20, 22)];
+  const view = mountTrendChart({ temperatures, measurements: [] });
+  let nodes = view.render();
+  const bands = nodes.filter((node) => hasClass(node, 'probe-series-band') && hasClass(node, 'bio-trend-temperature-band'));
+  assert.equal(bands.length, 1);
+  assert.match(bands[0].props.clipPath, /^url\(#/);
+  temperatureLegend(nodes).props.onClick();
+  nodes = view.render();
+  assert.equal(nodes.filter((node) => hasClass(node, 'bio-trend-temperature-band')).length, 0, 'the band follows the temperature toggle');
+  assert.match(css, /\.bio-trend-temperature-band \{ --series-color: var\(--color-temperature\); \}/);
+});

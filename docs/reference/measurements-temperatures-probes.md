@@ -187,6 +187,16 @@ Mean, minimum, maximum, and count must represent all accepted entries. The aggre
 
 The models accept several probe types. Their presence does not prove that automatic ingestion via a connected service works; check the routes and services. See the [iMinilide contract](#iminilide-probe-collection-october-29-2026-decision) below.
 
+### Box records chart (product decision, November 28, 2026)
+
+The box records chart (`BiologicalTrendChart.tsx`, also used by the Overview and the export preview) plots the box temperature from `GET /api/boxes/<id>/temperatures/`: the `DailyTemperature` of each zone on the days a recorded `BoxLocation` of the box (or of a merged identity) covers. A day is a probe-derived or manual daily aggregate (`computed_from_probes`); it is never created for a period. Week-only `HistoricalTemperatureReading` values come from the historical endpoint and keep their week span and square marker, because they are not observed days.
+
+- Daily temperatures keep the green temperature color and are drawn like the probe curves: a line between real readings, no marker per day, and the light min/max band (`probe-series-band`) between two comparable days whose minimum and maximum are both known. An unknown extreme is never read as zero. A lone day keeps a small dot, as a single probe reading does, and a real `0 °C` keeps a visible dot because it can sit on the axis line. Hover, focus, and selection show the dot of the active reading; every reading stays a keyboard-focusable control with its tooltip.
+- No line is drawn across a period without data: two readings are joined only when no calendar day lies between their coverage (the day itself, or the whole ISO week of a historical reading). Location gaps, deactivation periods, and the supported historical step at a movement keep their existing rules. A zone change between adjacent days stays a dashed, non-comparable connector, and no band crosses it.
+- The left count axis starts at the real `0` and its top follows the largest polyp or ephyra count plotted in the window (`countAxisMaximum`, at least 4, with whole-number ticks). Hiding a series does not rescale it. The fixed 0–1000 scale and its overflow markers are removed. The right temperature axis keeps its 0–40 °C scale, extended only for outliers.
+
+Regression coverage: `frontend/scripts/test-chart-readability.mjs`, `test-historical-temperature.mjs`, `test-biological-timeline.mjs`, and `test-overview-history.mjs`.
+
 ### Four-hour thermal monitoring (decision `thermal-control-4h`, November 17, 2026)
 
 The zone detail page replaces the numeric summary with the existing `ProbeSeriesChart` engine, with a fixed window and three metrics: mean, difference from setpoint, and minimum / maximum. The historical `Mesures des sondes` chart and its controls remain unchanged. This decision replaces the zone detail presentation described below, not the `thermal-control` contract used elsewhere.

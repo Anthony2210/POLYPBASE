@@ -106,6 +106,22 @@
 }
 .bio-trend-temperature-point:focus-visible .bio-trend-dot { stroke-width: 3.5; }
 
+/* Daily temperatures follow the probe curves: a line and a light band, no marker per day. */
+.bio-trend-temperature-band { --series-color: var(--color-temperature); }
+.bio-trend-temperature-marker {
+  fill: var(--color-temperature);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+.bio-trend-temperature-marker:is(.is-isolated, .is-zero),
+.bio-trend-temperature-point:is(:hover, :focus, .is-selected) .bio-trend-temperature-marker { opacity: 1; }
+.bio-trend-temperature-point:focus-visible .bio-trend-temperature-marker {
+  stroke: var(--color-temperature);
+  stroke-width: 3;
+}
+
 .bio-trend-series-feedback {
   display: flex;
   flex-wrap: wrap;
@@ -379,16 +395,6 @@
   stroke-width: 2.6;
 }
 
-.bio-trend-overflow {
-  fill: var(--series-color);
-  stroke: var(--color-surface);
-  stroke-width: .8;
-  pointer-events: none;
-}
-
-.bio-trend-overflow.is-polyps { --series-color: var(--color-primary); }
-.bio-trend-overflow.is-ephyrae { --series-color: var(--color-ephyrae); }
-
 .bio-trend-selection-guide {
   stroke: color-mix(in srgb, var(--color-ink) 52%, transparent);
   stroke-width: 1;
@@ -616,16 +622,6 @@
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.bio-trend-legend .is-overflow::before {
-  width: 0;
-  height: 0;
-  background: transparent;
-  border-right: 5px solid transparent;
-  border-bottom: 8px solid var(--color-ink);
-  border-left: 5px solid transparent;
-  border-radius: 0;
 }
 
 .bio-trend.is-compact {
