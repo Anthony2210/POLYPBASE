@@ -115,7 +115,7 @@ function panel(monitoring, canRecord = true, language = 'fr') {
         formatDisplayDateTime: (value) => value,
         getDocumentLocale: () => (language === 'fr' ? 'fr-FR' : 'en-GB'),
       },
-      './ThermalMonitoringChart': { default: noop },
+      './ZoneThermalSummary': { default: noop },
       './PolypbaseIcon': { default: noop },
       // A settled chart read with no reading: probe status must not depend on it.
       './ZoneProbeCharts': {
@@ -183,18 +183,26 @@ function panel(monitoring, canRecord = true, language = 'fr') {
       onRecordManualTemperature() {},
     });
   };
+  // The probe chart receives its header action and summary as slot props, and
+  // the summary receives the latest reading line.
+  const slotChildren = (node) => [
+    node.props.children ?? null,
+    node.props.action ?? null,
+    node.props.summary ?? null,
+    node.props.lastReading ?? null,
+  ];
   function find(predicate, node = tree) {
     if (Array.isArray(node))
       return node.flatMap((child) => find(predicate, child));
     if (!React.isValidElement(node)) return [];
     return [
       ...(predicate(node) ? [node] : []),
-      ...find(predicate, node.props.children ?? null),
+      ...find(predicate, slotChildren(node)),
     ];
   }
   function text(node = tree) {
     if (Array.isArray(node)) return node.map(text).join('');
-    if (React.isValidElement(node)) return text(node.props.children ?? null);
+    if (React.isValidElement(node)) return text(slotChildren(node));
     return node == null ? '' : String(node);
   }
   render();

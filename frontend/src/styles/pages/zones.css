@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Selectors are grouped by page section; keep the existing cascade and state overrides. */
 .zone-page,
 .zone-overview {
   display: grid;
@@ -36,7 +37,9 @@
   background: transparent;
   border: 0;
   border-radius: var(--radius-pill);
-  transition: color var(--transition-fast), background var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
 }
 
 .zone-filter-tabs button:is(:hover, .is-active) {
@@ -60,7 +63,10 @@
   border: 1px solid var(--color-line);
   border-left: 3px solid var(--zone-accent);
   border-radius: var(--radius-md);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .zone-card.is-recorded {
@@ -260,9 +266,13 @@
   font-weight: 800;
   white-space: nowrap;
   background: #fff;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-line));
+  border: 1px solid
+    color-mix(in srgb, var(--color-primary) 24%, var(--color-line));
   border-radius: var(--radius-sm);
-  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .zone-box-directory-trigger strong {
@@ -303,7 +313,8 @@
   justify-content: space-between;
   gap: var(--space-4);
   background: linear-gradient(90deg, var(--color-primary-faint), #fff 72%);
-  border-block: 1px solid color-mix(in srgb, var(--color-primary) 20%, var(--color-line));
+  border-block: 1px solid
+    color-mix(in srgb, var(--color-primary) 20%, var(--color-line));
   border-left: 4px solid var(--color-primary);
 }
 
@@ -417,13 +428,14 @@
   min-width: 0;
   min-height: 64px;
   padding: 9px var(--space-3);
-  grid-template-columns: minmax(170px, .72fr) minmax(0, 1.28fr);
+  grid-template-columns: minmax(170px, 0.72fr) minmax(0, 1.28fr);
   align-items: center;
   gap: var(--space-3);
   color: var(--color-ink);
   background: #fff;
   border: 1px solid var(--color-line);
-  border-left: 3px solid color-mix(in srgb, var(--color-primary) 38%, var(--color-line));
+  border-left: 3px solid
+    color-mix(in srgb, var(--color-primary) 38%, var(--color-line));
   border-radius: var(--radius-sm);
 }
 
@@ -440,7 +452,9 @@
 }
 
 @media (hover: hover) {
-  .zone-directory-box-identity a:hover { text-decoration: underline; }
+  .zone-directory-box-identity a:hover {
+    text-decoration: underline;
+  }
 }
 
 .zone-directory-box-identity a:focus-visible,
@@ -454,7 +468,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0;
-  grid-template-columns: minmax(190px, 1fr) minmax(170px, .72fr);
+  grid-template-columns: minmax(190px, 1fr) minmax(170px, 0.72fr);
   align-items: center;
   gap: var(--space-3);
   color: var(--color-ink);
@@ -516,8 +530,7 @@
   gap: var(--space-2);
 }
 
-.zone-page-section,
-.zone-temperature-panel {
+.zone-page-section {
   display: grid;
   min-width: 0;
   padding: var(--space-4);
@@ -554,12 +567,20 @@
   border: 1px solid rgb(13 120 144 / 7%);
   border-left: 4px solid var(--box-state, var(--color-line));
   border-radius: var(--radius-md);
-  transition: transform var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.zone-box-row.is-alive { --box-state: var(--color-success); }
-.zone-box-row.is-dead { --box-state: var(--color-danger); }
-.zone-box-row.is-warning { --box-state: var(--color-warning); }
+.zone-box-row.is-alive {
+  --box-state: var(--color-success);
+}
+.zone-box-row.is-dead {
+  --box-state: var(--color-danger);
+}
+.zone-box-row.is-warning {
+  --box-state: var(--color-warning);
+}
 
 .zone-box-row:hover {
   border-color: color-mix(in srgb, var(--box-state) 40%, var(--color-line));
@@ -592,30 +613,13 @@
   display: none;
 }
 
-.zone-temperature-panel {
-  padding-block: var(--space-3);
-  gap: var(--space-2);
-  border-left: 4px solid var(--color-primary);
-}
-
 .zone-temperature-heading {
   width: 100%;
 }
 
-.zone-temperature-heading h2,
-.zone-temperature-heading p {
-  margin: 0;
-}
-
 .zone-temperature-heading h2 {
+  margin: 0;
   font-size: 1rem;
-  font-style: italic;
-}
-
-.zone-temperature-heading p {
-  margin-top: 3px;
-  color: var(--color-muted);
-  font-size: 0.78rem;
 }
 
 .zone-temperature-action {
@@ -629,115 +633,69 @@
   min-height: 42px;
 }
 
-.thermal-monitoring {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(180px, 1fr);
-  width: 100%;
-  gap: var(--space-4);
+/* Setpoint, four-hour server metrics and latest reading above the probe chart. */
+.zone-thermal-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-5);
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-line-soft);
 }
 
-.thermal-monitoring-plot {
+.zone-thermal-window {
+  display: grid;
   min-width: 0;
+  gap: var(--space-1);
 }
 
-.thermal-monitoring-frame {
-  display: grid;
-  min-height: 210px;
-  align-items: center;
-}
-
-.thermal-monitoring-metrics {
-  display: grid;
-  margin: 0;
-  padding-inline-start: var(--space-4);
-  align-content: center;
-  gap: var(--space-3);
-  border-inline-start: 1px solid var(--color-line-soft);
-}
-
-.thermal-monitoring-metrics > div + div {
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--color-line-soft);
-}
-
-.thermal-monitoring-metrics dt {
+.zone-thermal-window-label {
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  font-weight: 650;
 }
 
-.thermal-monitoring-metrics dd {
-  margin: var(--space-1) 0 0;
+.zone-thermal-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  gap: var(--space-2) var(--space-4);
+}
+
+.zone-thermal-facts > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.zone-thermal-facts dt {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.zone-thermal-facts dd {
+  margin: 0;
   color: var(--color-ink);
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.thermal-monitoring-legend {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  gap: var(--space-1) var(--space-3);
-  align-items: center;
-  list-style: none;
-  font-size: 0.78rem;
-}
-
-.thermal-monitoring-legend button {
-  min-height: 44px;
-  padding: var(--space-1) 0;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  background: none;
-  border: 0;
-}
-
-.thermal-monitoring-legend button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
-}
-
-.thermal-monitoring-legend .is-hidden {
-  color: var(--color-muted);
-  text-decoration: line-through;
+.zone-thermal-summary > .probe-series-status {
+  flex-basis: 100%;
 }
 
 @media (max-width: 759px) {
-  .thermal-monitoring {
+  .zone-thermal-summary {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
+    align-items: start;
   }
 
-  .thermal-monitoring-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding-inline-start: 0;
-    padding-block-start: var(--space-3);
-    align-content: start;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--color-line-soft);
-  }
-
-  .thermal-monitoring-metrics > div + div {
-    padding-block-start: 0;
-    padding-inline-start: var(--space-3);
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--color-line-soft);
-  }
-}
-
-@media (max-width: 420px) {
-  .thermal-monitoring-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .thermal-monitoring-metrics > div + div {
-    padding-inline-start: 0;
-    padding-block-start: var(--space-3);
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--color-line-soft);
+  .zone-thermal-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   }
 }
 
@@ -857,7 +815,11 @@
   right: calc(100% - var(--temperature-range-end));
   left: var(--temperature-range-start);
   height: 10px;
-  background: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface));
+  background: color-mix(
+    in srgb,
+    var(--color-primary) 24%,
+    var(--color-surface)
+  );
   border: 2px solid var(--color-primary);
   border-radius: var(--radius-xs);
 }
@@ -1005,7 +967,10 @@
   gap: var(--space-3);
 }
 
-.zone-temperature-modal-heading h2 { margin: 0; font-size: 1.1rem; }
+.zone-temperature-modal-heading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
 
 .zone-operational-layout {
   display: grid;
@@ -1077,14 +1042,21 @@
 .zone-page .last-reading-card.measurement-summary.zone-salinity-section {
   --metric-background: var(--color-primary-faint);
   padding: var(--space-3) var(--space-4);
-  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(0, 1fr);
+  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(
+      0,
+      1fr
+    );
   align-items: center;
   background: var(--color-surface-subtle);
   border-color: var(--color-line-strong);
 }
 
-.zone-page .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability {
-  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(0, 1fr) max-content;
+.zone-page
+  .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability {
+  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(
+      0,
+      1fr
+    ) max-content;
 }
 
 .zone-salinity-section .metric {
@@ -1184,7 +1156,7 @@
   justify-content: flex-end;
   gap: var(--space-2) var(--space-4);
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -1267,7 +1239,7 @@
 
 .zone-recent-movement-column h3 {
   margin: 0;
-  font-size: .86rem;
+  font-size: 0.86rem;
 }
 
 .zone-movement-list {
@@ -1291,8 +1263,12 @@
   padding: var(--space-1) 0;
 }
 
-.zone-movement-row.is-arrival > .zone-movement-direction-icon { color: var(--color-success); }
-.zone-movement-row.is-departure > .zone-movement-direction-icon { color: var(--color-danger); }
+.zone-movement-row.is-arrival > .zone-movement-direction-icon {
+  color: var(--color-success);
+}
+.zone-movement-row.is-departure > .zone-movement-direction-icon {
+  color: var(--color-danger);
+}
 
 .zone-movement-identity {
   min-height: 42px;
@@ -1305,7 +1281,9 @@
 }
 
 @media (hover: hover) {
-  .zone-movement-identity a:hover { text-decoration: underline; }
+  .zone-movement-identity a:hover {
+    text-decoration: underline;
+  }
 }
 
 .zone-movement-open:hover {
@@ -1389,7 +1367,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
   border-top: 1px solid var(--color-line);
 }
 
@@ -1438,7 +1416,6 @@
 }
 
 @media (max-width: 1023px) {
-
   .zone-strain-section {
     padding-left: 0;
     grid-template-columns: minmax(0, 1fr);
@@ -1451,7 +1428,6 @@
   .zone-overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
 }
 
 @media (max-width: 1280px) {
@@ -1476,7 +1452,9 @@
     width: 100%;
   }
 
-  .zone-filter-tabs { grid-template-columns: repeat(3, 1fr); }
+  .zone-filter-tabs {
+    grid-template-columns: repeat(3, 1fr);
+  }
 
   .zone-filter-tabs button {
     min-width: 0;
@@ -1526,14 +1504,13 @@
   }
 
   .zone-directory-box-row {
-    grid-template-columns: minmax(140px, .72fr) minmax(0, 1.28fr);
+    grid-template-columns: minmax(140px, 0.72fr) minmax(0, 1.28fr);
   }
 
   .zone-directory-box-open {
     grid-template-columns: minmax(120px, 1fr) auto;
   }
 
-  .zone-temperature-panel,
   .zone-page-section {
     padding: var(--space-3);
   }
@@ -1551,9 +1528,16 @@
   }
 
   .zone-page .last-reading-card.measurement-summary.zone-salinity-section,
-  .zone-page .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability,
-  .zone-page .last-reading-card.measurement-summary.zone-salinity-section:not(.has-comment).has-edit-capability,
-  .zone-page .last-reading-card.measurement-summary.zone-salinity-section:not(.has-comment):not(.has-edit-capability) {
+  .zone-page
+    .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability,
+  .zone-page
+    .last-reading-card.measurement-summary.zone-salinity-section:not(
+      .has-comment
+    ).has-edit-capability,
+  .zone-page
+    .last-reading-card.measurement-summary.zone-salinity-section:not(
+      .has-comment
+    ):not(.has-edit-capability) {
     padding-inline: var(--space-3);
     grid-template-columns: minmax(0, 1fr) max-content;
   }
@@ -1594,7 +1578,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .zone-temperature-modal { padding: var(--space-4); }
+  .zone-temperature-modal {
+    padding: var(--space-4);
+  }
 
   .zone-row-action {
     grid-row: auto;
@@ -1646,7 +1632,6 @@
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
   }
-
 }
 
 @media (max-width: 420px) {
@@ -1699,47 +1684,6 @@
   .zone-card-arrow {
     transition: none;
   }
-}
-
-.zone-probe-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.zone-probe-status p {
-  display: grid;
-  margin: 0;
-  gap: 2px;
-}
-
-.zone-probe-status small {
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.zone-probe-status strong {
-  font-size: 0.86rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.zone-probe-reading {
-  display: grid;
-  min-width: 0;
-  flex: 1 1 280px;
-  gap: var(--space-1);
-}
-
-.zone-probe-reading-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
 }
 
 .zone-thermal-overview {
@@ -1801,8 +1745,14 @@
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
 }
-.temperature-recent-facts dd.is-in-range { color: var(--color-success); background: var(--color-success-soft); }
-.temperature-recent-facts dd.is-out-of-range { color: var(--color-danger); background: var(--color-danger-soft); }
+.temperature-recent-facts dd.is-in-range {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+.temperature-recent-facts dd.is-out-of-range {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
 
 .zone-probe-chart-section {
   position: relative;
@@ -1820,6 +1770,13 @@
 .zone-probe-chart-heading h2 {
   margin: 0;
   font-size: 1rem;
+}
+
+.zone-probe-chart-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .zone-probe-chart-range {

@@ -185,15 +185,7 @@ export const locationsThermal = {
     fr: 'Écart à la consigne',
     en: 'Deviation from target',
   },
-  thermalMonitoringEmpty: {
-    fr: 'Aucune mesure de sonde sur cette période',
-    en: 'No probe measurements in this period',
-  },
   thermalMonitoringExtrema: { fr: 'Min. / Max.', en: 'Min. / Max.' },
-  thermalMonitoringKeyboard: {
-    fr: 'Flèches gauche et droite : parcourir les mesures. Échap : fermer l’infobulle.',
-    en: 'Left and right arrows: browse measurements. Escape: close the tooltip.',
-  },
   thermalMonitoringPeriod: { fr: '4 dernières heures', en: 'Last 4 hours' },
   zoneAddProbeTitle: {
     fr: 'Nouvelle sonde',

@@ -215,7 +215,7 @@ function render(path, props, imports, globals = {}, prepare = null) {
     component,
     find(predicate, node = view.tree) {
       if (Array.isArray(node))
-        return node.flatMap((child) => view.find(predicate, child));
+        return node.flatMap((child) => view.find(predicate, child ?? null));
       if (!React.isValidElement(node)) return [];
       return [
         ...(predicate(node) ? [node] : []),
@@ -224,7 +224,7 @@ function render(path, props, imports, globals = {}, prepare = null) {
     },
     text(node = view.tree) {
       if (Array.isArray(node))
-        return node.map((child) => view.text(child)).join('');
+        return node.map((child) => view.text(child ?? null)).join('');
       if (React.isValidElement(node))
         return view.text(node.props.children ?? null);
       return node == null || typeof node === 'boolean' ? '' : String(node);
@@ -1141,7 +1141,7 @@ const choose = (view, value) => {
   view.render('ZoneProbeChart');
 };
 
-test('the combined chart is on the page by default for the last 2 hours, with no trigger or modal', () => {
+test('the combined chart opens in place for the last 24 hours', () => {
   const view = zoneCharts({
     state: { data: payload, isLoading: false },
   }).render('ZoneProbeChart');
@@ -1150,15 +1150,10 @@ test('the combined chart is on the page by default for the last 2 hours, with no
   assert.equal(view.find((node) => node.props.role === 'dialog').length, 0);
   assert.deepEqual(
     { ...view.calls.at(-1).window },
-    { start: 22 * HOUR, end: 24 * HOUR },
+    { start: 0, end: 24 * HOUR },
   );
   assert.equal(view.calls.at(-1).zoneId, 7);
-  assert.equal(
-    periodButtons(view).filter((node) => node.props['aria-pressed'] === true)
-      .length,
-    0,
-    'The initial two-hour window is distinct from the period presets',
-  );
+  assert.equal(selectedPeriod(view), '24');
   assert.equal(
     view.text(rangeButton(view)),
     view.copy.probePeriodCustom,
@@ -1167,6 +1162,20 @@ test('the combined chart is on the page by default for the last 2 hours, with no
   const visible = periodButtons(view).find((node) => node.key === '24');
   assert.equal(view.text(visible), view.copy.probePeriod_24h);
   assert.equal(visible.props['aria-label'], view.copy.probeRangeReset);
+});
+
+test('the combined chart uses the probe response setpoint, not the zone list', () => {
+  const view = zoneCharts({ state: { data: payload, isLoading: false } });
+  for (const [target_temperature_c, expected] of [
+    ['18.50', 18.5],
+    ['0.00', 0],
+    [null, null],
+  ]) {
+    view.current.data = { ...payload, target_temperature_c };
+    view.render('ZoneProbeChart');
+    const plot = view.find((node) => node.type === view.chart)[0];
+    assert.equal(plot.props.target, expected);
+  }
 });
 
 for (const [language, prefix, options, names] of [
@@ -1872,7 +1881,7 @@ test('opening a location starts exactly one series read, for the chart window', 
   const view = zoneCharts().render('ZoneProbeChart');
   assert.deepEqual(
     view.calls.map((call) => ({ ...call.window })),
-    [{ start: 22 * HOUR, end: 24 * HOUR }],
+    [{ start: 0, end: 24 * HOUR }],
   );
 });
 
