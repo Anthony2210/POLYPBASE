@@ -39,10 +39,11 @@ jobs:
 
         run: python3 -B scripts/ci_changes.py
 
-      - name: Test path detection and commit message checks
+      - name: Test CI helper scripts
         run: |
           python3 -B -m unittest discover -s scripts -p test_ci_changes.py
           python3 -B -m unittest discover -s scripts -p test_check_commit_messages.py
+          python3 -B -m unittest discover -s scripts -p test_run_backend_test_shard.py
 
       - name: Check PR title and commit subjects
         if: github.event_name == 'pull_request'
@@ -268,11 +269,54 @@ jobs:
           uv run --frozen python manage.py makemigrations
           --check --dry-run --settings=config.preflight_settings
 
-      # Only the default SQLite runner is parallelized; PostgreSQL runners own isolation.
-      - name: Run backend tests
-        run: >-
-          uv run --frozen python manage.py test
-          --settings=config.test_settings --noinput --parallel 2
+      # Only the default SQLite runner is parallelized; PostgreSQL runners own
+      # isolation. Each shard keeps --parallel 2: migration tests mutate their
+      # worker's schema, so more workers can leak state between tests.
+      - name: Run backend tests (cultures shard)
+        working-directory: .
+        run: uv run --frozen python -B scripts/run_backend_test_shard.py cultures
+
+  backend-rest:
+    name: Backend checks (remaining shard)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ci-only-secret-key-with-enough-length-never-used-outside-actions
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      EMAIL_DELIVERY_ENABLED: "0"
+      POSTGRES_DB: ""
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHON_DOTENV_DISABLED: "1"
+      POLYPBASE_TEST_POSTGRES: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version: "3.13"
+
+      - name: Install backend dependencies
+        run: uv sync --frozen
+        working-directory: .
+
+      # Discovery is label-free, so every test module outside apps.cultures
+      # lands in this shard, including test packages added later.
+      - name: Run backend tests (remaining shard)
+        working-directory: .
+        run: uv run --frozen python -B scripts/run_backend_test_shard.py rest
 
   backend-postgres:
     name: Backend PostgreSQL checks
@@ -365,7 +409,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, frontend-build, backend, backend-postgres, deploy-scripts]
+    needs: [changes, changed-quality, documentation, frontend, frontend-build, backend, backend-rest, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
