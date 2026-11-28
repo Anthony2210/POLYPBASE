@@ -105,6 +105,56 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "searchFilterActive": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "b121ee0ad853c000fef2f8a93977e27e961d2f50f5ce4349800318901b992fc4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c"
+    }
+  },
+  "searchFilterAll": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "42623b97b4815a8a5520e24ab0f2cfaf8639cef7bc9213d782ac9c56b8dd28c5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2"
+    }
+  },
+  "searchFilterInactive": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "95e2c785dc1768be49a89a6031a8fa0c5fe4a155e18d87d891ddfbb6bf91657d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac7c949f1211b7814bdd28a698e6c04e05e1a83f9f86e7ad43d2086d00e98afd"
+    }
+  },
+  "searchFilterStatus": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "7869734fda2e408b0301060544c662a54442809cb73c8883c21af91340eccf91"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5137695b4962d2cabbb555caa52909e2248452d3aefa414c703787b1cea6a090"
+    }
+  },
+  "searchNoFilteredResults": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "2e233c15c1888a78c3c4e2ecaaf13a4be6622c8aef6e554fbc36ca5a3e1239df"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6ae89494763baa21448dc3b62db2c105e1b7f69951dbb2af2da511726b8a2400"
+    }
+  },
   "searchNoResults": {
     "en": {
       "status": "validated",
