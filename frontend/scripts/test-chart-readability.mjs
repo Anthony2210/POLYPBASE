@@ -666,7 +666,9 @@ test('days without data break the daily temperature line and leave lone days as 
     [true, false, false, true],
   );
   assert.ok(markers.every(isAlwaysVisibleMarker) === false);
-  assert.ok(isAlwaysVisibleMarker(markers[0]) && isAlwaysVisibleMarker(markers[3]));
+  assert.ok(
+    isAlwaysVisibleMarker(markers[0]) && isAlwaysVisibleMarker(markers[3]),
+  );
 });
 
 test('a single daily or imported observation stays visible without a fabricated connection', () => {
@@ -995,9 +997,9 @@ test('temperature uses an independent right axis without synthesizing sparse sam
   assert.match(chartSource, /className="bio-trend-temperature-axis"/);
   assert.match(
     chartSource,
-    /x1=\{width - padding.right\} x2=\{width - padding.right\}/,
+    /x1=\{width - padding\.right\}\s+x2=\{width - padding\.right\}/,
   );
-  assert.match(chartSource, /role="button" tabIndex=\{0\}/);
+  assert.match(chartSource, /role="button"\s+tabIndex=\{0\}/);
   assert.match(chartSource, /\{value\} °C/);
   assert.match(css, /--series-color: var\(--color-temperature\)/);
 });
@@ -1122,16 +1124,16 @@ test('value axis typography and spacing are shared while the existing olive toke
   assert.match(rule, /font-variant-numeric: tabular-nums/);
   assert.match(
     css,
-    /\.bio-trend-temperature-axis \.bio-trend-value-label \{ fill: var\(--color-temperature\); \}/,
+    /\.bio-trend-temperature-axis\s+\.bio-trend-value-label\s*\{\s*fill: var\(--color-temperature\);\s*\}/,
   );
   assert.doesNotMatch(css, /\.bio-trend-temperature-axis line\s*\{/);
   assert.match(
     chartSource,
-    /className="bio-trend-axis" x1=\{width - padding.right\}/,
+    /className="bio-trend-axis"\s+x1=\{width - padding\.right\}/,
   );
   assert.match(
     chartSource,
-    /x=\{width - padding.right \+ 8\} y=\{yTemperature\(value\) \+ 4\}/,
+    /x=\{width - padding\.right \+ 8\}\s+y=\{yTemperature\(value\) \+ 4\}/,
   );
   assert.match(
     chartSource,
@@ -1221,21 +1223,36 @@ test('rendered temperature axis and legend survive empty/loading/failed props, w
         JSON.stringify([
           rendered.find((node) => node.type === 'svg').props.viewBox,
           chartNodes(
-            rendered.find((node) => hasClass(node, 'bio-trend-temperature-axis')),
-          ).map(({ type, props: { x, y, x1, x2, y1, y2 } }) => [type, x, y, x1, x2, y1, y2]),
+            rendered.find((node) =>
+              hasClass(node, 'bio-trend-temperature-axis'),
+            ),
+          ).map(({ type, props: { x, y, x1, x2, y1, y2 } }) => [
+            type,
+            x,
+            y,
+            x1,
+            x2,
+            y1,
+            y2,
+          ]),
         ]);
       assert.equal(
         temperatureFrame(nodes),
         temperatureFrame(harness.render({ ...patch, temperatures: [] })),
         'Window and Box changes cannot remove or resize the temperature axis',
       );
-      assert.ok(nodes.some((node) => hasClass(node, 'bio-trend-temperature-axis')));
+      assert.ok(
+        nodes.some((node) => hasClass(node, 'bio-trend-temperature-axis')),
+      );
       const maxCount = Math.max(
         ...nodes
           .filter((node) => hasClass(node, 'bio-trend-y-label'))
           .map((node) => Number(nodeText(node))),
       );
-      assert.ok(Number.isInteger(maxCount) && maxCount >= 4, 'Count labels stay whole numbers');
+      assert.ok(
+        Number.isInteger(maxCount) && maxCount >= 4,
+        'Count labels stay whole numbers',
+      );
       assert.equal(temperatureLegend(nodes).props['aria-pressed'], true);
     }
     const svg = nodes.find((node) => node.type === 'svg');
@@ -1584,13 +1601,18 @@ test('rendered sparse observations retain zero and exact decimals without invent
   const axis = chartNodes(
     nodes.find((node) => hasClass(node, 'bio-trend-temperature-axis')),
   ).find((node) => node.type === 'line');
-  assert.ok(dots.every((dot) => dot.type === 'circle' && isAlwaysVisibleMarker(dot)));
+  assert.ok(
+    dots.every((dot) => dot.type === 'circle' && isAlwaysVisibleMarker(dot)),
+  );
   assert.equal(
     markerY(dots[0]),
     axis.props.y2,
     'A real zero is centered on the zero tick',
   );
-  assert.ok(hasClass(dots[0], 'is-zero'), 'Zero retains its deliberate visible marker');
+  assert.ok(
+    hasClass(dots[0], 'is-zero'),
+    'Zero retains its deliberate visible marker',
+  );
   assert.ok(points[0].props['aria-label'].includes('Temperature: 0 °C'));
   assert.ok(points[1].props['aria-label'].includes('22.125 °C'));
   assert.equal(
@@ -1635,7 +1657,9 @@ test('outlier -2/43 temperatures use one continuous line and exact details on th
   const squares = points.map(temperatureMarker);
   assert.equal(squares.length, 5);
   assert.ok(
-    squares.every((marker) => marker.type === 'circle' && !isAlwaysVisibleMarker(marker)),
+    squares.every(
+      (marker) => marker.type === 'circle' && !isAlwaysVisibleMarker(marker),
+    ),
     'A connected daily curve draws no marker per day',
   );
   const center = markerY;
@@ -1734,7 +1758,8 @@ test('capture coincidence shares one tooltip value and real sources without any 
         const markers = nodes.filter(
           (node) =>
             hasClass(node, 'bio-trend-temperature-marker') ||
-            (hasClass(node, 'bio-trend-dot') && hasClass(node, 'is-temperature')),
+            (hasClass(node, 'bio-trend-dot') &&
+              hasClass(node, 'is-temperature')),
         );
         assert.equal(
           markers.length,
@@ -2086,10 +2111,7 @@ test('coincident same-day same-value zones retain separate native temperature bu
     assert.equal(choices(nodes)[index].props['aria-pressed'], true);
     assert.equal(choices(nodes)[1 - index].props['aria-pressed'], false);
     assert.ok(nodeText(chartTooltip(nodes)).includes(room));
-    assert.equal(
-      selectionGuide(nodes).props.x1,
-      markerX(dots[index]),
-    );
+    assert.equal(selectionGuide(nodes).props.x1, markerX(dots[index]));
     button = choices(nodes)[index];
     button.props.onKeyDown(keyEvent('Escape'));
     nodes = harness.render();
@@ -2371,9 +2393,9 @@ test('desktop sizing and markers stay unchanged; responsive points are modestly 
   );
   assert.match(
     chartSource,
-    /visibleSeries\.ephyrae && measurement\.ephyraeCount != null && layout\.responsive/,
+    /visibleSeries\.ephyrae\s*&&\s*measurement\.ephyraeCount != null\s*&&\s*layout\.responsive/,
   );
-  assert.match(chartSource, /<circle className=\{`bio-trend-dot is-polyps/);
+  assert.match(chartSource, /<circle\s+className=\{`bio-trend-dot is-polyps/);
 });
 
 test('dense series keep every reading and partition hit areas instead of covering earlier points', () => {
@@ -2424,8 +2446,8 @@ test('responsive CSS contracts keep text readable, canvas fitted, and shape/colo
   };
   const text = rule('.bio-trend.is-responsive');
   for (const token of ['axis', 'date', 'location'])
-    assert.match(text, new RegExp(`--chart-${token}-size: \\.75rem`));
-  assert.match(text, /--chart-legend-size: \.8125rem/);
+    assert.match(text, new RegExp(`--chart-${token}-size: 0?\\.75rem`));
+  assert.match(text, /--chart-legend-size: 0?\.8125rem/);
   const svg = rule('.bio-trend.is-responsive .bio-trend-svg');
   for (const declaration of [
     'width: 100%',
@@ -2449,16 +2471,16 @@ test('responsive CSS contracts keep text readable, canvas fitted, and shape/colo
   );
   assert.match(
     css,
-    /\.bio-trend-dot\.is-polyps \{ --series-color: var\(--color-primary\)/,
+    /\.bio-trend-dot\.is-polyps\s*\{\s*--series-color: var\(--color-primary\)/,
   );
   assert.match(
     css,
-    /\.bio-trend-dot\.is-ephyrae \{ --series-color: var\(--color-ephyrae\)/,
+    /\.bio-trend-dot\.is-ephyrae\s*\{\s*--series-color: var\(--color-ephyrae\)/,
   );
   assert.match(chartSource, /entry\.contentRect\.width/);
   assert.match(
     chartSource,
-    /canvas\.clientWidth - parseFloat\(style\.paddingLeft\) - parseFloat\(style\.paddingRight\)/,
+    /canvas\.clientWidth\s*-\s*parseFloat\(style\.paddingLeft\)\s*-\s*parseFloat\(style\.paddingRight\)/,
   );
   assert.doesNotMatch(chartSource, /className="bio-trend-location-band"/);
   assert.match(chartSource, /const chartId = useId\(\)/);
@@ -3540,7 +3562,10 @@ test('tracking zoom retains offscreen step owners and clips each edge without an
       bounds.width,
       geometry.width - geometry.padding.right - geometry.padding.left,
     );
-    assert.equal(bounds.height, geometry.plotHeight + 2 * chart.TEMPERATURE_CLIP_BLEED);
+    assert.equal(
+      bounds.height,
+      geometry.plotHeight + 2 * chart.TEMPERATURE_CLIP_BLEED,
+    );
     const [pathStart, originY, pivot, destinationY, pathEnd] = path.props.d
       .match(/^M([^,]+),([^H]+)H([^V]+)V([^H]+)H(.+)$/)
       .slice(1)
@@ -3781,8 +3806,16 @@ test('end-date filtering retains exact-instant deduplication and date-only deriv
 
 test('the count axis adapts to the plotted counts with 0 as the real baseline and whole-number ticks', () => {
   assert.equal(chart.countAxisMaximum([]), chart.MIN_COUNT_AXIS_MAX);
-  assert.equal(chart.countAxisMaximum([0, 0, 0]), chart.MIN_COUNT_AXIS_MAX, 'all zeros stay on a readable 0 baseline');
-  assert.equal(chart.countAxisMaximum([null, undefined, NaN, 3]), 4, 'missing counts are ignored, never read as 0');
+  assert.equal(
+    chart.countAxisMaximum([0, 0, 0]),
+    chart.MIN_COUNT_AXIS_MAX,
+    'all zeros stay on a readable 0 baseline',
+  );
+  assert.equal(
+    chart.countAxisMaximum([null, undefined, NaN, 3]),
+    4,
+    'missing counts are ignored, never read as 0',
+  );
   assert.equal(chart.countAxisMaximum([7]), 8);
   assert.equal(chart.countAxisMaximum([250, 500]), 500);
   assert.ok(chart.countAxisMaximum([1200]) >= 1200);
@@ -3793,9 +3826,20 @@ test('the count axis adapts to the plotted counts with 0 as the real baseline an
     [[reading(1, '2026-01-02', 1200, 1000)], chart.countAxisMaximum([1200])],
   ]) {
     for (const compact of [false, true]) {
-      const result = chart.buildGeometry(values, [], [], '2026-01-01', '2026-01-31', compact);
+      const result = chart.buildGeometry(
+        values,
+        [],
+        [],
+        '2026-01-01',
+        '2026-01-31',
+        compact,
+      );
       assert.equal(result.maxCount, top);
-      assert.equal(result.yCount(0), result.countHeight - result.padding.bottom, '0 sits on the baseline');
+      assert.equal(
+        result.yCount(0),
+        result.countHeight - result.padding.bottom,
+        '0 sits on the baseline',
+      );
       assert.equal(result.yCount(top), result.plotTop);
       assert.ok([...result.countTicks].every(Number.isInteger));
       assert.equal(result.countTicks[0], 0);
@@ -3803,14 +3847,24 @@ test('the count axis adapts to the plotted counts with 0 as the real baseline an
     }
   }
   // Counts outside the window do not shape the axis.
-  const windowed = chart.buildGeometry(readings, [], [], '2026-01-01', '2026-01-31', false);
+  const windowed = chart.buildGeometry(
+    readings,
+    [],
+    [],
+    '2026-01-01',
+    '2026-01-31',
+    false,
+  );
   assert.equal(windowed.maxCount, 500);
   // Hiding a series does not rescale the axis.
   const view = mountTrendChart({ temperatures: [] });
-  const labels = (nodes) => nodes.filter((node) => hasClass(node, 'bio-trend-y-label')).map(nodeText);
-  let nodes = view.render();
+  const labels = (nodes) =>
+    nodes.filter((node) => hasClass(node, 'bio-trend-y-label')).map(nodeText);
+  const nodes = view.render();
   const before = labels(nodes);
-  nodes.find((node) => node.type === 'button' && hasClass(node, 'is-ephyrae')).props.onClick();
+  nodes
+    .find((node) => node.type === 'button' && hasClass(node, 'is-ephyrae'))
+    .props.onClick();
   assert.deepEqual(labels(view.render()), before);
 });
 
@@ -3824,22 +3878,60 @@ test('the light min/max band joins only comparable consecutive days with known e
   });
   const x = (date) => Number(date.slice(8));
   const y = (value) => value;
-  const band = (points) => chart.buildTemperatureBand(chart.buildTemperatureConnections(points), x, y);
-  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4)]), 'M1,2L2,4L2,2L1,0Z');
-  assert.equal(band([day('2026-01-01', 1, 0, 2)]), '', 'a single day has no band');
-  assert.equal(band([day('2026-01-01', 1, null, 2), day('2026-01-02', 3, 2, 4)]), '', 'an unknown minimum is not zero');
-  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3)]), '', 'absent extremes leave no band');
-  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4, 8)]), '', 'a zone move does not join bands');
-  assert.equal(band([day('2026-01-01', 1, 0, 2), day('2026-01-03', 3, 2, 4)]), '', 'a day without data breaks the band');
+  const band = (points) =>
+    chart.buildTemperatureBand(chart.buildTemperatureConnections(points), x, y);
+  assert.equal(
+    band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4)]),
+    'M1,2L2,4L2,2L1,0Z',
+  );
+  assert.equal(
+    band([day('2026-01-01', 1, 0, 2)]),
+    '',
+    'a single day has no band',
+  );
+  assert.equal(
+    band([day('2026-01-01', 1, null, 2), day('2026-01-02', 3, 2, 4)]),
+    '',
+    'an unknown minimum is not zero',
+  );
+  assert.equal(
+    band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3)]),
+    '',
+    'absent extremes leave no band',
+  );
+  assert.equal(
+    band([day('2026-01-01', 1, 0, 2), day('2026-01-02', 3, 2, 4, 8)]),
+    '',
+    'a zone move does not join bands',
+  );
+  assert.equal(
+    band([day('2026-01-01', 1, 0, 2), day('2026-01-03', 3, 2, 4)]),
+    '',
+    'a day without data breaks the band',
+  );
 
-  const temperatures = [day('2026-01-01', 20, 19.5, 20.5), day('2026-01-02', 21, 20, 22)];
+  const temperatures = [
+    day('2026-01-01', 20, 19.5, 20.5),
+    day('2026-01-02', 21, 20, 22),
+  ];
   const view = mountTrendChart({ temperatures, measurements: [] });
   let nodes = view.render();
-  const bands = nodes.filter((node) => hasClass(node, 'probe-series-band') && hasClass(node, 'bio-trend-temperature-band'));
+  const bands = nodes.filter(
+    (node) =>
+      hasClass(node, 'probe-series-band') &&
+      hasClass(node, 'bio-trend-temperature-band'),
+  );
   assert.equal(bands.length, 1);
   assert.match(bands[0].props.clipPath, /^url\(#/);
   temperatureLegend(nodes).props.onClick();
   nodes = view.render();
-  assert.equal(nodes.filter((node) => hasClass(node, 'bio-trend-temperature-band')).length, 0, 'the band follows the temperature toggle');
-  assert.match(css, /\.bio-trend-temperature-band \{ --series-color: var\(--color-temperature\); \}/);
+  assert.equal(
+    nodes.filter((node) => hasClass(node, 'bio-trend-temperature-band')).length,
+    0,
+    'the band follows the temperature toggle',
+  );
+  assert.match(
+    css,
+    /\.bio-trend-temperature-band\s*\{\s*--series-color: var\(--color-temperature\);\s*\}/,
+  );
 });

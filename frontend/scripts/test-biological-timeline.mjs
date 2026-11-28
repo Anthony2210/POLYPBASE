@@ -1355,7 +1355,7 @@ test('movement chart lines and labels use the existing red token for exact and r
   );
   assert.match(
     css,
-    /\.bio-trend-event\.is-historical_movement \.bio-trend-event-label\s*\{ fill: var\(--color-danger-hover\)/,
+    /\.bio-trend-event\.is-historical_movement\s+\.bio-trend-event-label\s*\{\s*fill: var\(--color-danger-hover\)/,
   );
   // No badge list duplicates the chart markers below the chart.
   assert.doesNotMatch(

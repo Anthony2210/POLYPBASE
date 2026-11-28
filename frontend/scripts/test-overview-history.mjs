@@ -2103,7 +2103,9 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
         point,
         (node) =>
           node.type === 'circle' &&
-          node.props.className?.split(' ').includes('bio-trend-temperature-marker'),
+          node.props.className
+            ?.split(' ')
+            .includes('bio-trend-temperature-marker'),
       );
       assert.equal(
         markers.length,

@@ -3,10 +3,10 @@
   display: grid;
   min-width: 0;
   gap: var(--space-2);
-  --chart-axis-size: .64rem;
-  --chart-date-size: .60rem;
-  --chart-location-size: .62rem;
-  --chart-legend-size: .7rem;
+  --chart-axis-size: 0.64rem;
+  --chart-date-size: 0.6rem;
+  --chart-location-size: 0.62rem;
+  --chart-legend-size: 0.7rem;
   --chart-line-width: 1.8;
 }
 
@@ -27,7 +27,7 @@
   min-height: 30px;
   padding-inline: var(--space-3);
   color: var(--color-muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 800;
   white-space: nowrap;
   background: transparent;
@@ -70,20 +70,26 @@
   width: 15px;
   height: 2px;
   flex: 0 0 auto;
-  content: '';
+  content: "";
   background: var(--series-color);
   border-radius: var(--radius-pill);
 }
 
-.bio-trend-legend .is-polyps { --series-color: var(--color-primary); }
-.bio-trend-legend .is-ephyrae { --series-color: var(--color-ephyrae); }
+.bio-trend-legend .is-polyps {
+  --series-color: var(--color-primary);
+}
+.bio-trend-legend .is-ephyrae {
+  --series-color: var(--color-ephyrae);
+}
 .bio-trend-legend .is-temperature,
 .bio-trend-line.is-temperature,
-.bio-trend-dot.is-temperature { --series-color: var(--color-temperature); }
+.bio-trend-dot.is-temperature {
+  --series-color: var(--color-temperature);
+}
 
-.bio-trend-temperature-axis .bio-trend-value-label { fill: var(--color-temperature); }
-.bio-trend-line.is-temperature.is-uncertain { stroke-dasharray: 5 4; }
-
+.bio-trend-line.is-temperature.is-uncertain {
+  stroke-dasharray: 5 4;
+}
 
 .bio-trend-value-label {
   fill: var(--color-muted);
@@ -92,22 +98,55 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+.bio-trend-temperature-axis .bio-trend-value-label {
+  fill: var(--color-temperature);
+}
 
-.bio-trend-temperature-hit { fill: transparent; cursor: pointer; }
+.bio-trend-temperature-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.bio-trend-dot {
+  fill: var(--color-surface);
+  stroke: var(--series-color);
+  stroke-width: 1.35;
+  transition:
+    r var(--transition-fast),
+    stroke-width var(--transition-fast);
+}
 /* Weekly intervals express uncertainty, not an observed day. */
-.bio-trend-dot.is-weekly { fill: var(--color-surface); stroke: var(--series-color); stroke-width: 2; }
-.bio-trend-week-span { stroke: var(--color-temperature); stroke-width: 2; stroke-opacity: 0.45; stroke-linecap: round; }
-.bio-trend-legend button.is-temperature::before { width: 9px; height: 9px; border-radius: 0; }
+.bio-trend-dot.is-weekly {
+  fill: var(--color-surface);
+  stroke: var(--series-color);
+  stroke-width: 2;
+}
+.bio-trend-week-span {
+  stroke: var(--color-temperature);
+  stroke-width: 2;
+  stroke-opacity: 0.45;
+  stroke-linecap: round;
+}
+.bio-trend-legend button.is-temperature::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+}
 
-.bio-trend-temperature-point:focus { outline: none; }
+.bio-trend-temperature-point:focus {
+  outline: none;
+}
 .bio-trend-temperature-point:is(:hover, :focus, .is-selected) .bio-trend-dot {
   stroke: var(--color-temperature);
   stroke-width: 2.5;
 }
-.bio-trend-temperature-point:focus-visible .bio-trend-dot { stroke-width: 3.5; }
+.bio-trend-temperature-point:focus-visible .bio-trend-dot {
+  stroke-width: 3.5;
+}
 
 /* Daily temperatures follow the probe curves: a line and a light band, no marker per day. */
-.bio-trend-temperature-band { --series-color: var(--color-temperature); }
+.bio-trend-temperature-band {
+  --series-color: var(--color-temperature);
+}
 .bio-trend-temperature-marker {
   fill: var(--color-temperature);
   stroke: var(--color-surface);
@@ -116,7 +155,10 @@
   transition: opacity var(--transition-fast);
 }
 .bio-trend-temperature-marker:is(.is-isolated, .is-zero),
-.bio-trend-temperature-point:is(:hover, :focus, .is-selected) .bio-trend-temperature-marker { opacity: 1; }
+.bio-trend-temperature-point:is(:hover, :focus, .is-selected)
+  .bio-trend-temperature-marker {
+  opacity: 1;
+}
 .bio-trend-temperature-point:focus-visible .bio-trend-temperature-marker {
   stroke: var(--color-temperature);
   stroke-width: 3;
@@ -138,15 +180,23 @@
   gap: 4px 8px;
 }
 
-.bio-trend-series-feedback span::before { content: none; }
+.bio-trend-series-feedback span::before {
+  content: none;
+}
 .bio-trend-series-feedback .bio-trend-series-retry {
   color: var(--color-muted);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.bio-trend-series-feedback .bio-trend-series-retry::before { content: none; }
-.bio-trend-temperature-overflow-note { color: var(--color-temperature); }
-.bio-trend-event-choice.is-temperature { color: var(--color-temperature); }
+.bio-trend-series-feedback .bio-trend-series-retry::before {
+  content: none;
+}
+.bio-trend-temperature-overflow-note {
+  color: var(--color-temperature);
+}
+.bio-trend-event-choice.is-temperature {
+  color: var(--color-temperature);
+}
 
 .bio-trend-legend button {
   min-height: 30px;
@@ -157,19 +207,31 @@
   cursor: pointer;
 }
 
-.bio-trend-legend button:is(:hover, :focus-visible) { border-color: var(--color-line); }
-.bio-trend-legend button.is-hidden { text-decoration: line-through; opacity: .55; }
-.bio-trend-legend button.is-hidden::before { background: var(--color-muted); }
-.bio-trend-legend button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.bio-trend-legend button:is(:hover, :focus-visible) {
+  border-color: var(--color-line);
+}
+.bio-trend-legend button.is-hidden {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.bio-trend-legend button.is-hidden::before {
+  background: var(--color-muted);
+}
+.bio-trend-legend button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 
-.bio-trend.has-inline-detail .bio-trend-heading { min-height: 72px; }
+.bio-trend.has-inline-detail .bio-trend-heading {
+  min-height: 72px;
+}
 
 .bio-trend-readout {
   display: grid;
   min-width: 0;
   width: 100%;
   min-height: 72px;
-  grid-template-columns: minmax(205px, .78fr) minmax(0, 2.22fr);
+  grid-template-columns: minmax(205px, 0.78fr) minmax(0, 2.22fr);
   overflow: hidden;
   font-variant-numeric: tabular-nums;
   background: var(--color-surface);
@@ -190,7 +252,7 @@
 
 .bio-trend-readout-header span {
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -227,12 +289,14 @@
   border-radius: 0;
 }
 
-.bio-trend-detail-values > div:not(:first-child) { border-left: 1px solid var(--color-line-soft); }
+.bio-trend-detail-values > div:not(:first-child) {
+  border-left: 1px solid var(--color-line-soft);
+}
 
 .bio-trend-detail-values dt,
 .bio-trend-tooltip small {
   color: var(--color-muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -249,7 +313,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: .9rem;
+  font-size: 0.9rem;
   font-weight: 750;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -260,8 +324,12 @@
   font-size: 1.14rem;
 }
 
-.bio-trend-detail-values > .is-polyps dd { color: var(--color-primary); }
-.bio-trend-detail-values > .is-ephyrae dd { color: var(--color-ephyrae); }
+.bio-trend-detail-values > .is-polyps dd {
+  color: var(--color-primary);
+}
+.bio-trend-detail-values > .is-ephyrae dd {
+  color: var(--color-ephyrae);
+}
 
 .bio-trend-detail-values > .is-note {
   grid-column: 1 / -1;
@@ -271,7 +339,7 @@
 }
 
 .bio-trend-detail-values > .is-note dd {
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.35;
   text-overflow: clip;
@@ -300,8 +368,12 @@
   aspect-ratio: 640 / 238;
 }
 
-.bio-trend-location-band { cursor: pointer; }
-.bio-trend-location-band:focus-visible { outline: 2px solid var(--color-primary); }
+.bio-trend-location-band {
+  cursor: pointer;
+}
+.bio-trend-location-band:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
 .bio-trend-location-band-baseline {
   stroke: var(--color-line);
   stroke-width: 1.5;
@@ -338,7 +410,7 @@
 
 .bio-trend-time-tick line {
   stroke: color-mix(in srgb, var(--color-line) 34%, transparent);
-  stroke-width: .7;
+  stroke-width: 0.7;
 }
 
 .bio-trend-time-tick text {
@@ -358,38 +430,54 @@
 }
 
 .bio-trend-line.is-polyps,
-.bio-trend-dot.is-polyps { --series-color: var(--color-primary); }
+.bio-trend-dot.is-polyps {
+  --series-color: var(--color-primary);
+}
 
 .bio-trend-line.is-ephyrae,
-.bio-trend-dot.is-ephyrae { --series-color: var(--color-ephyrae); }
-
-.bio-trend-dot {
-  fill: var(--color-surface);
-  stroke: var(--series-color);
-  stroke-width: 1.35;
-  transition: r var(--transition-fast), stroke-width var(--transition-fast);
+.bio-trend-dot.is-ephyrae {
+  --series-color: var(--color-ephyrae);
 }
 
 /* Concentric outlines reveal both series at the same measured coordinate. */
-.bio-trend-dot.is-overlapping { r: 4.2; }
-.bio-trend-dot.is-overlapping.is-ephyrae { r: 2.15; }
-.bio-trend-dot.is-overlapping.is-zero { r: 2.8; }
-.bio-trend-dot.is-overlapping.is-zero.is-polyps { r: 4.7; }
+.bio-trend-dot.is-overlapping {
+  r: 4.2;
+}
+.bio-trend-dot.is-overlapping.is-ephyrae {
+  r: 2.15;
+}
+.bio-trend-dot.is-overlapping.is-zero {
+  r: 2.8;
+}
+.bio-trend-dot.is-overlapping.is-zero.is-polyps {
+  r: 4.7;
+}
 
-.bio-trend-measurement:focus { outline: none; }
+.bio-trend-measurement:focus {
+  outline: none;
+}
 .bio-trend-measurement:is(:hover, :focus) .bio-trend-dot {
   r: 3.2;
   stroke-width: 1.85;
 }
-.bio-trend-measurement:is(:hover, :focus) .bio-trend-dot.is-overlapping { r: 4.8; }
-.bio-trend-measurement:is(:hover, :focus) .bio-trend-dot.is-overlapping.is-ephyrae { r: 2.8; }
+.bio-trend-measurement:is(:hover, :focus) .bio-trend-dot.is-overlapping {
+  r: 4.8;
+}
+.bio-trend-measurement:is(:hover, :focus)
+  .bio-trend-dot.is-overlapping.is-ephyrae {
+  r: 2.8;
+}
 
 .bio-trend-measurement.is-selected .bio-trend-dot {
   r: 3.8;
   stroke-width: 2.15;
 }
-.bio-trend-measurement.is-selected .bio-trend-dot.is-overlapping { r: 5.2; }
-.bio-trend-measurement.is-selected .bio-trend-dot.is-overlapping.is-ephyrae { r: 3.2; }
+.bio-trend-measurement.is-selected .bio-trend-dot.is-overlapping {
+  r: 5.2;
+}
+.bio-trend-measurement.is-selected .bio-trend-dot.is-overlapping.is-ephyrae {
+  r: 3.2;
+}
 
 .bio-trend-measurement:focus-visible .bio-trend-dot {
   stroke-width: 2.6;
@@ -406,7 +494,6 @@
   fill: transparent;
   cursor: pointer;
 }
-
 
 .bio-trend-event-list {
   display: flex;
@@ -430,12 +517,23 @@
   cursor: pointer;
 }
 
-.bio-trend-event-choice small { color: var(--color-muted); }
-.bio-trend-event-choice:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.bio-trend-event-choice[aria-pressed="true"] { background: var(--color-surface-subtle); }
+.bio-trend-event-choice small {
+  color: var(--color-muted);
+}
+.bio-trend-event-choice:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.bio-trend-event-choice[aria-pressed="true"] {
+  background: var(--color-surface-subtle);
+}
 
-.bio-trend-event { cursor: pointer; }
-.bio-trend-event:focus { outline: none; }
+.bio-trend-event {
+  cursor: pointer;
+}
+.bio-trend-event:focus {
+  outline: none;
+}
 .bio-trend-event-line {
   stroke: rgb(16 25 35 / 30%);
   stroke-width: 1;
@@ -454,7 +552,9 @@
   stroke-width: 2;
 }
 
-.bio-trend-event.is-subculture path { stroke: var(--color-primary); }
+.bio-trend-event.is-subculture path {
+  stroke: var(--color-primary);
+}
 
 .bio-trend-dot.is-subculture {
   fill: var(--color-primary);
@@ -462,7 +562,8 @@
   stroke-width: 1.5;
 }
 
-.bio-trend-measurement.is-subculture:is(:hover, :focus, .is-selected) .bio-trend-dot {
+.bio-trend-measurement.is-subculture:is(:hover, :focus, .is-selected)
+  .bio-trend-dot {
   stroke: var(--color-ink);
   stroke-width: 2;
 }
@@ -487,23 +588,7 @@
   stroke: var(--color-muted);
   stroke-width: 1;
   stroke-dasharray: 1 4;
-  opacity: .9;
-}
-
-.bio-trend-event.is-location-change .bio-trend-event-label { fill: var(--color-muted); }
-
-.bio-trend-event.is-deactivation .bio-trend-event-line { stroke: var(--color-danger); }
-.bio-trend-event.is-reactivation .bio-trend-event-line { stroke: var(--color-success); }
-.bio-trend-event.is-deactivation .bio-trend-event-label { fill: var(--color-danger); }
-.bio-trend-event.is-reactivation .bio-trend-event-label { fill: var(--color-success); }
-.bio-trend-event.is-movement .bio-trend-event-label,
-.bio-trend-event.is-historical_reconstruction .bio-trend-event-label,
-.bio-trend-event.is-historical_movement .bio-trend-event-label { fill: var(--color-danger-hover); }
-.bio-trend-event-interval {
-  fill: rgb(0 0 0 / 4%);
-  stroke: var(--color-danger);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
+  opacity: 0.9;
 }
 
 .bio-trend-event-label {
@@ -511,10 +596,38 @@
   stroke: var(--color-surface);
   stroke-width: 2.4;
   paint-order: stroke fill;
-  font-size: .52rem;
+  font-size: 0.52rem;
   font-weight: 800;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.bio-trend-event.is-location-change .bio-trend-event-label {
+  fill: var(--color-muted);
+}
+
+.bio-trend-event.is-deactivation .bio-trend-event-line {
+  stroke: var(--color-danger);
+}
+.bio-trend-event.is-reactivation .bio-trend-event-line {
+  stroke: var(--color-success);
+}
+.bio-trend-event.is-deactivation .bio-trend-event-label {
+  fill: var(--color-danger);
+}
+.bio-trend-event.is-reactivation .bio-trend-event-label {
+  fill: var(--color-success);
+}
+.bio-trend-event.is-movement .bio-trend-event-label,
+.bio-trend-event.is-historical_reconstruction .bio-trend-event-label,
+.bio-trend-event.is-historical_movement .bio-trend-event-label {
+  fill: var(--color-danger-hover);
+}
+.bio-trend-event-interval {
+  fill: rgb(0 0 0 / 4%);
+  stroke: var(--color-danger);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
 }
 
 :where(.bio-trend-label, .bio-trend-y-label, .bio-trend-empty) {
@@ -525,11 +638,13 @@
 }
 
 .bio-trend-label.is-end,
-.bio-trend-y-label { text-anchor: end; }
+.bio-trend-y-label {
+  text-anchor: end;
+}
 
 .bio-trend-empty {
   fill: var(--color-ink-soft);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 750;
   text-anchor: middle;
 }
@@ -546,7 +661,7 @@
   overflow: hidden auto;
   visibility: hidden;
   color: var(--color-ink);
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -554,7 +669,9 @@
   pointer-events: none;
 }
 
-.bio-trend-tooltip.is-pinned { pointer-events: auto; }
+.bio-trend-tooltip.is-pinned {
+  pointer-events: auto;
+}
 
 .bio-trend-tooltip-heading {
   display: flex;
@@ -563,7 +680,13 @@
   gap: var(--space-2);
 }
 
-.bio-trend-tooltip-heading > strong { min-width: 0; color: var(--color-ink); font-size: .88rem; overflow-wrap: anywhere; }
+.bio-trend-tooltip-heading > strong {
+  min-width: 0;
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: The tooltip close button is outside the legend and cannot match its button selectors. */
 .bio-trend-tooltip-heading button {
   min-width: 30px;
   min-height: 30px;
@@ -576,7 +699,9 @@
   cursor: pointer;
 }
 
-.bio-trend-tooltip-heading button:focus-visible { outline: 2px solid var(--color-primary); }
+.bio-trend-tooltip-heading button:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
 
 .bio-trend-tooltip-values {
   display: grid;
@@ -585,14 +710,36 @@
   row-gap: var(--space-3);
 }
 
-.bio-trend-tooltip-values > span { display: grid; min-width: 0; align-content: start; gap: 3px; }
-.bio-trend-tooltip-values > .is-salinity { grid-column: 1 / -1; }
-.bio-trend-tooltip-values small { overflow-wrap: anywhere; }
-.bio-trend-tooltip-values .is-polyps :is(small, strong) { color: var(--color-primary); }
-.bio-trend-tooltip-values .is-ephyrae :is(small, strong) { color: var(--color-ephyrae); }
-.bio-trend-tooltip-values .is-temperature :is(small, strong) { color: var(--color-temperature); }
-.bio-trend-tooltip-values strong { font-size: 1.2rem; font-weight: 750; line-height: 1.15; }
-.bio-trend-tooltip-values .is-salinity strong { color: var(--color-ink); font-size: .9rem; }
+.bio-trend-tooltip-values > span {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 3px;
+}
+.bio-trend-tooltip-values > .is-salinity {
+  grid-column: 1 / -1;
+}
+.bio-trend-tooltip-values small {
+  overflow-wrap: anywhere;
+}
+.bio-trend-tooltip-values .is-polyps :is(small, strong) {
+  color: var(--color-primary);
+}
+.bio-trend-tooltip-values .is-ephyrae :is(small, strong) {
+  color: var(--color-ephyrae);
+}
+.bio-trend-tooltip-values .is-temperature :is(small, strong) {
+  color: var(--color-temperature);
+}
+.bio-trend-tooltip-values strong {
+  font-size: 1.2rem;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.bio-trend-tooltip-values .is-salinity strong {
+  color: var(--color-ink);
+  font-size: 0.9rem;
+}
 
 .bio-trend-tooltip-metadata:not(:empty) {
   display: grid;
@@ -616,7 +763,9 @@
   border-top: 1px solid var(--color-line-soft);
 }
 
-.bio-trend-tooltip :is(.bio-trend-tooltip-context, .bio-trend-tooltip-note) strong {
+.bio-trend-tooltip
+  :is(.bio-trend-tooltip-context, .bio-trend-tooltip-note)
+  strong {
   min-width: 0;
   color: var(--color-ink);
   font-weight: 700;
@@ -628,33 +777,52 @@
   min-height: 270px;
   align-self: end;
   gap: 2px;
-  --chart-axis-size: .60rem;
-  --chart-date-size: .58rem;
-  --chart-location-size: .59rem;
-  --chart-legend-size: .66rem;
+  --chart-axis-size: 0.6rem;
+  --chart-date-size: 0.58rem;
+  --chart-location-size: 0.59rem;
+  --chart-legend-size: 0.66rem;
   --chart-line-width: 1.7;
 }
 
-.bio-trend.is-compact .bio-trend-heading { min-height: auto; }
+.bio-trend.is-compact .bio-trend-heading {
+  min-height: auto;
+}
 
 .bio-trend.is-compact .bio-trend-readout {
   min-height: 58px;
-  grid-template-columns: minmax(126px, .46fr) minmax(0, 1.54fr);
+  grid-template-columns: minmax(126px, 0.46fr) minmax(0, 1.54fr);
 }
 
-.bio-trend.is-compact .bio-trend-readout-header { padding: 8px 10px; }
-.bio-trend.is-compact .bio-trend-readout-header { border-right: 0; }
-.bio-trend.is-compact .bio-trend-detail-values > div:not(:first-child) { border-left: 0; }
-.bio-trend.is-compact .bio-trend-readout-header span { font-size: .62rem; }
-.bio-trend.is-compact .bio-trend-readout-header time { font-size: .84rem; }
+.bio-trend.is-compact .bio-trend-readout-header {
+  padding: 8px 10px;
+}
+.bio-trend.is-compact .bio-trend-readout-header {
+  border-right: 0;
+}
+
+.bio-trend.is-compact .bio-trend-readout-header span {
+  font-size: 0.62rem;
+}
+.bio-trend.is-compact .bio-trend-readout-header time {
+  font-size: 0.84rem;
+}
 
 .bio-trend.is-compact .bio-trend-detail-values {
   grid-template-columns: repeat(var(--detail-columns, 2), minmax(62px, 1fr));
 }
 
-.bio-trend.is-compact .bio-trend-detail-values > div { padding: 7px 8px; }
-.bio-trend.is-compact .bio-trend-detail-values dd { font-size: .82rem; }
-.bio-trend.is-compact .bio-trend-detail-values :is(.is-polyps, .is-ephyrae) dd { font-size: 1.05rem; }
+.bio-trend.is-compact .bio-trend-detail-values > div {
+  padding: 7px 8px;
+}
+.bio-trend.is-compact .bio-trend-detail-values > div:not(:first-child) {
+  border-left: 0;
+}
+.bio-trend.is-compact .bio-trend-detail-values dd {
+  font-size: 0.82rem;
+}
+.bio-trend.is-compact .bio-trend-detail-values :is(.is-polyps, .is-ephyrae) dd {
+  font-size: 1.05rem;
+}
 
 .bio-trend.is-compact .bio-trend-legend {
   gap: 10px;
@@ -684,8 +852,12 @@
     overflow-x: auto;
   }
 
-  .chart-periods button { flex: 1 0 auto; }
-  .bio-trend-heading { align-items: flex-start; }
+  .chart-periods button {
+    flex: 1 0 auto;
+  }
+  .bio-trend-heading {
+    align-items: flex-start;
+  }
   .bio-trend.has-inline-detail .bio-trend-heading {
     min-height: auto;
     flex-direction: column;
@@ -699,25 +871,42 @@
     border-right: 0;
     border-bottom: 1px solid var(--color-line);
   }
-  .bio-trend-detail-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bio-trend-detail-values > div:nth-child(n + 3):not(.is-note) { border-top-color: var(--color-line-soft); }
-  .bio-trend-detail-values > div:nth-child(odd) { border-left: 0; }
-  .bio-trend-detail-values > .is-note { grid-column: 1 / -1; }
-  .bio-trend.is-compact .bio-trend-heading { min-height: auto; }
-  .bio-trend.is-compact .bio-trend-readout { grid-template-columns: minmax(0, 1fr); }
-  .bio-trend.is-compact .bio-trend-detail-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bio-trend.is-compact .bio-trend-detail-values > .is-location { grid-column: 1 / -1; }
-  .bio-trend-canvas { overflow-x: hidden; }
-
+  .bio-trend-detail-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bio-trend-detail-values > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .bio-trend-detail-values > div:nth-child(n + 3):not(.is-note) {
+    border-top-color: var(--color-line-soft);
+  }
+  .bio-trend-detail-values > .is-note {
+    grid-column: 1 / -1;
+  }
+  .bio-trend.is-compact .bio-trend-heading {
+    min-height: auto;
+  }
+  .bio-trend.is-compact .bio-trend-readout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bio-trend.is-compact .bio-trend-detail-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bio-trend.is-compact .bio-trend-detail-values > .is-location {
+    grid-column: 1 / -1;
+  }
+  .bio-trend-canvas {
+    overflow-x: hidden;
+  }
 }
 
 /* The responsive viewBox uses the canvas content width, not the viewport or
    the desktop drawing width, so labels and markers stay at readable sizes. */
 .bio-trend.is-responsive {
-  --chart-axis-size: .75rem;
-  --chart-date-size: .75rem;
-  --chart-location-size: .75rem;
-  --chart-legend-size: .8125rem;
+  --chart-axis-size: 0.75rem;
+  --chart-date-size: 0.75rem;
+  --chart-location-size: 0.75rem;
+  --chart-legend-size: 0.8125rem;
 }
 
 .bio-trend.is-responsive .bio-trend-svg {
@@ -728,19 +917,36 @@
   aspect-ratio: auto;
 }
 
-.bio-trend.is-responsive .bio-trend-legend { gap: 6px; }
-.bio-trend.is-responsive .bio-trend-legend button { min-height: 44px; }
+.bio-trend.is-responsive .bio-trend-legend {
+  gap: 6px;
+}
+.bio-trend.is-responsive .bio-trend-legend button {
+  min-height: 44px;
+}
 .bio-trend.is-responsive .bio-trend-legend .is-polyps::before,
 .bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before {
   width: 7px;
   height: 7px;
   flex: 0 0 auto;
 }
-.bio-trend.is-responsive .bio-trend-legend .is-polyps::before { border-radius: 50%; }
-.bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before { border-radius: 0; transform: rotate(45deg); }
-.bio-trend.is-responsive .bio-trend-dot.is-overlapping.is-polyps { r: 4.8; }
-.bio-trend.is-responsive .bio-trend-measurement:is(:hover, :focus, .is-selected) .bio-trend-dot.is-overlapping.is-polyps { r: 5.2; }
+.bio-trend.is-responsive .bio-trend-legend .is-polyps::before {
+  border-radius: 50%;
+}
+.bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.bio-trend.is-responsive .bio-trend-dot.is-overlapping.is-polyps {
+  r: 4.8;
+}
+.bio-trend.is-responsive
+  .bio-trend-measurement:is(:hover, :focus, .is-selected)
+  .bio-trend-dot.is-overlapping.is-polyps {
+  r: 5.2;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .bio-trend-dot { transition: none; }
+  .bio-trend-dot {
+    transition: none;
+  }
 }
