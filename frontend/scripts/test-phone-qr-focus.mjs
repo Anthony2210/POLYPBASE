@@ -135,6 +135,7 @@ function harness() {
       './SearchField': searchExports,
       './BoxSearchFilterControl': {
         default: loadComponent('BoxSearchFilterControl', {
+          './BoxSearch.css': {},
           'react/jsx-runtime': runtime,
           './SegmentedControl': {
             default: loadComponent('SegmentedControl', {
