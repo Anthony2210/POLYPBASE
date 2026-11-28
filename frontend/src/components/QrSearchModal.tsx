@@ -17,6 +17,7 @@ import {
   filterBoxSearchResults,
 } from '../utils/boxLookup';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
+import BoxSearchResultStatus from './BoxSearchResultStatus';
 import BoxSearchStatus from './BoxSearchStatus';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
@@ -258,6 +259,7 @@ export default function QrSearchModal({
                         <small>{box.species.scientific_name}</small>
                       </span>
                       <small>{box.thermal_zone?.name ?? t('noZone')}</small>
+                      <BoxSearchResultStatus status={box.status} t={t} />
                     </button>
                   ))}
                 </div>

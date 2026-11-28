@@ -1,6 +1,7 @@
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
+import BoxSearchResultStatus from './BoxSearchResultStatus';
 import PolypbaseIcon from './PolypbaseIcon';
 
 export default function SuggestionList({
@@ -113,6 +114,7 @@ export default function SuggestionList({
                   </span>
                 </>
               )}
+              <BoxSearchResultStatus status={box.status} t={t} />
               <span className="suggestion-chevron" aria-hidden="true">
                 <PolypbaseIcon name="chevron-right" size={17} />
               </span>

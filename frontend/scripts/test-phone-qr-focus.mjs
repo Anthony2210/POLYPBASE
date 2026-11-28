@@ -146,6 +146,11 @@ function harness() {
           },
         }),
       },
+      './BoxSearchResultStatus': {
+        default: loadComponent('BoxSearchResultStatus', {
+          'react/jsx-runtime': runtime,
+        }),
+      },
       './BoxSearchStatus': {
         default: loadComponent('BoxSearchStatus', {
           'react/jsx-runtime': runtime,
