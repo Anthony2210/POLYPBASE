@@ -134,10 +134,13 @@ class PlannedWeekdayConstraintTests(PlannedWeekdayTestBase):
         else:
             rejected, stored = (1.5, 6.6, 7.5, 0.4), {}
         for value in rejected:
+            # assertRaises sits outside the savepoint: a raw cursor error does not
+            # mark the block for rollback, so swallowing it inside would make
+            # PostgreSQL commit an aborted savepoint.
             with (
                 self.subTest(value=value),
-                transaction.atomic(),
                 self.assertRaises(IntegrityError),
+                transaction.atomic(),
             ):
                 self.raw_update(value)
         for value, expected in stored.items():
