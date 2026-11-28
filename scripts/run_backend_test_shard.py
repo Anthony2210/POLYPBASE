@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+import unittest.loader
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -37,15 +38,31 @@ def discover_test_modules():
     finally:
         os.chdir(previous)
     modules = set()
+    failures = []
 
     def collect(tests):
         for test in tests:
             if isinstance(test, unittest.TestSuite):
                 collect(test)
+            elif isinstance(test, unittest.loader._FailedTest):
+                # Discovery wraps a module that fails to import in a
+                # placeholder whose own module is unittest.loader; without
+                # this check the broken module would silently never run.
+                failures.append(test.id())
+            elif (
+                type(test).__name__ == "ModuleSkipped"
+                and type(test).__module__ == "unittest.loader"
+            ):
+                pass  # a module-level skip stays a legitimate skip
             else:
                 modules.add(test.__class__.__module__)
 
     collect(suite)
+    if failures:
+        raise RuntimeError(
+            "backend test discovery failed to import test modules: "
+            + ", ".join(sorted(failures))
+        )
     if not modules:
         raise RuntimeError("backend test discovery found no test modules")
     return sorted(modules)
@@ -87,7 +104,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shard", choices=SHARDS)
     args = parser.parse_args()
-    raise SystemExit(run_shard(args.shard))
+    try:
+        code = run_shard(args.shard)
+    except RuntimeError as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)
+    raise SystemExit(code)
 
 
 if __name__ == "__main__":

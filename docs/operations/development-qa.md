@@ -323,6 +323,7 @@ Before adding a constraint to existing data, check in read-only mode whether the
 ## Backend test discovery
 
 - From `backend/`, run `uv run python manage.py test --settings=config.test_settings --noinput` for Django test discovery; add a module (for example, `apps.sharing`) for a targeted check.
+- In CI, `scripts/run_backend_test_shard.py` performs the same label-free discovery for the two backend shard jobs and fails the job when any test module cannot be imported, so a broken import can never pass silently.
 - Run `check` and `makemigrations --check --dry-run` with `--settings=config.preflight_settings` in the same verified child session.
 - Skipping PostgreSQL tests does not validate PostgreSQL locks, constraints, or migrations. The `backend-postgres` job in the [single workflow](../../.github/workflows/ci.yml) runs its targeted suites against a disposable PostgreSQL 18 service.
 - For a cross-cutting change, check permission denials, audit, and rollback. For measurements, cover zero, missing values, concurrency, and weekly conflicts.
