@@ -22,6 +22,8 @@
 
 ## Work in progress
 
+- Chart rework (`feat/chart-rework`, November 28, 2026): in progress and unmerged. The box chart change is already committed and documented. The probe chart rework removes the separate four-hour plot, puts the fixed four-hour metrics, setpoint, and latest reading in the **Probe readings** header, and defaults the chart to 24 hours. Zones without collected probes retain a compact manual-entry section. See the [thermal monitoring reference](reference/measurements-temperatures-probes.md#four-hour-thermal-monitoring-decision-thermal-control-4h-november-17-2026) for behavior and test follow-ups.
+
 - Weekly record tracking backend: planned weekday, anomalies, and Overview counters. Being built; not available in the app.
 - Translation follow-ups: AI-written EN and JA text is marked for review.
 - Backup retention: in progress.
