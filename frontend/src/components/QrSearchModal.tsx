@@ -106,7 +106,7 @@ export default function QrSearchModal({
       if (!dialog) return;
       const focusable = Array.from(
         dialog.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+          ':is(button, input, [tabindex]):not(:disabled):not([tabindex="-1"])',
         ),
       );
       if (!focusable.length) return;

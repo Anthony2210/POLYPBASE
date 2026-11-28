@@ -62,8 +62,13 @@ function harness() {
   const dialog = new Element('dialog');
   dialog.contains = (node) => node === dialog || controls.includes(node);
   dialog.querySelector = () => close;
-  dialog.querySelectorAll = () =>
-    controls.filter((node) => !node.props.disabled);
+  dialog.querySelectorAll = (selector) =>
+    controls.filter(
+      (node) =>
+        !node.props.disabled &&
+        (!selector.includes(':not([tabindex="-1"])') ||
+          node.props.tabIndex !== -1),
+    );
   opener.focus();
   function effect(queue, fn, deps) {
     const i = index++;
@@ -131,7 +136,6 @@ function harness() {
       './BoxSearchFilterControl': {
         default: loadComponent('BoxSearchFilterControl', {
           'react/jsx-runtime': runtime,
-
           './SegmentedControl': {
             default: loadComponent('SegmentedControl', {
               'react/jsx-runtime': runtime,
@@ -467,6 +471,19 @@ test('Escape uses the latest callback exactly once and all listeners are removed
   assert.equal(latestCalls, 1);
 });
 
+test('modal Tab containment ignores segments outside the roving tab stop', () => {
+  const h = harness();
+  h.render();
+  for (const label of ['searchFilterActive', 'searchFilterInactive']) {
+    h.choose(label);
+    h.close.focus();
+    assert.equal(h.key('Tab', true), true);
+    assert.equal(h.document.activeElement.props.children, label);
+    assert.equal(h.key('Tab'), true);
+    assert.equal(h.document.activeElement, h.close);
+  }
+});
+
 test('forward and reverse Tab containment follow current controls after collection updates', async () => {
   const h = harness();
   h.render();
@@ -477,7 +494,7 @@ test('forward and reverse Tab containment follow current controls after collecti
     { boxCollectionStatus: 'error' },
   ]) {
     h.render({ ...updates, onClose: () => {} });
-    const last = h.controls.at(-1);
+    const last = h.controls.filter((node) => node.props.tabIndex !== -1).at(-1);
     h.close.focus();
     assert.equal(h.key('Tab', true), true);
     assert.equal(h.document.activeElement, last);
