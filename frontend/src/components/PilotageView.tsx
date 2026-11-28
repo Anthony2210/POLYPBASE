@@ -289,7 +289,7 @@ export default function PilotageView({
                   selectedBoxId={
                     visibleSuggestions[highlightedSuggestionIndex]?.id ?? null
                   }
-                  totalCount={visibleSuggestions.length}
+                  totalCount={filteredResults.length}
                   emptyMessage={emptyMessage}
                   heading={t('suggestions')}
                   isPhoneLayout

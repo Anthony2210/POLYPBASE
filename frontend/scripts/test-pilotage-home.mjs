@@ -330,7 +330,7 @@ for (const isPhoneLayout of [false, true]) {
     const h = pilotageHarness({
       isPhoneLayout,
       search: 'box',
-      searchResults: boxes,
+      searchResults: [searchBox(21, 'inactive'), ...boxes],
       recentBoxes,
     });
     h.manual();
@@ -339,7 +339,7 @@ for (const isPhoneLayout of [false, true]) {
       Array.from(results.boxes, (box) => box.id),
       boxes.slice(0, isPhoneLayout ? 5 : 15).map((box) => box.id),
     );
-    assert.equal(results.totalCount, isPhoneLayout ? 5 : 20);
+    assert.equal(results.totalCount, 20);
     assert.equal(results.isPhoneLayout, isPhoneLayout);
     assert.equal(Boolean(h.node('RecentAccessList')), isPhoneLayout);
     h.view.setProps({ search: '   ' });
