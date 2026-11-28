@@ -132,7 +132,11 @@ jobs:
           path: polypbase-contexte.md
           if-no-files-found: error
 
-  # Verified deployment requires both named jobs to succeed on the exact main push.
+  # Verified deployment requires both named jobs to succeed on the exact main push:
+  # deploy/deploy_vm.ps1 -UseVerifiedGitHubCi looks up exactly one job named
+  # "Frontend checks", so the test job keeps that name. Tests and build run as
+  # separate jobs: each pays a cached npm ci (~8 s), but the test suite and the
+  # production build no longer serialize behind one another.
   frontend:
     name: Frontend checks
     needs: changes
@@ -163,6 +167,32 @@ jobs:
 
       - name: Run frontend tests
         run: npm run test:all
+
+  frontend-build:
+    name: Frontend build checks
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
 
       - name: Check CSS, TypeScript, and production build
         run: npm run build -- --manifest
@@ -335,7 +365,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, backend, backend-postgres, deploy-scripts]
+    needs: [changes, changed-quality, documentation, frontend, frontend-build, backend, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
