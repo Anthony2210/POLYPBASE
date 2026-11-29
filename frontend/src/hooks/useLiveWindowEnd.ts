@@ -1,18 +1,5 @@
 import { useEffect, useState } from 'react';
 
-export function useDocumentVisible() {
-  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
-
-  useEffect(() => {
-    const update = () => setVisible(document.visibilityState === 'visible');
-    update();
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-
-  return visible;
-}
-
 /** A rolling window end. It pauses while hidden or disabled, and catches up on return. */
 export default function useLiveWindowEnd(intervalMs: number, enabled = true) {
   const [end, setEnd] = useState(Date.now);
@@ -24,7 +11,9 @@ export default function useLiveWindowEnd(intervalMs: number, enabled = true) {
       if (visible()) setEnd(Date.now());
     }
     function catchUp() {
-      setEnd((current) => (visible() && Date.now() - current >= intervalMs ? Date.now() : current));
+      setEnd((current) =>
+        visible() && Date.now() - current >= intervalMs ? Date.now() : current,
+      );
     }
     catchUp();
     const timer = globalThis.setInterval(advance, intervalMs);

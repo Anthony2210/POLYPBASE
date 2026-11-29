@@ -173,10 +173,6 @@ export const locationsThermal = {
     en: '{count} probe(s): {period}',
   },
   temperatureShort: { fr: 'Temp.', en: 'Temp.', ja: '水温' },
-  temperatureTrendTitle: {
-    fr: 'Évolution sur {hours} h',
-    en: 'Change over {hours} h',
-  },
 
   zoneAddProbeTitle: {
     fr: 'Nouvelle sonde',

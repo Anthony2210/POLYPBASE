@@ -561,12 +561,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "temperatureTrendTitle": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "f7ece8fa2b81a1b059d627fc372737d88ae2a599eeded22f4bcc2b7fc6583dc1"
-    }
-  },
   "zoneAddProbeTitle": {
     "en": {
       "status": "validated",

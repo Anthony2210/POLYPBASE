@@ -1618,27 +1618,6 @@
   gap: var(--space-4);
 }
 
-.zone-thermal-trend {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-.zone-thermal-changes {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0;
-  gap: var(--space-1) var(--space-4);
-  color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.zone-thermal-changes small {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-}
-
 .temperature-recent-facts {
   display: grid;
   min-width: 132px;

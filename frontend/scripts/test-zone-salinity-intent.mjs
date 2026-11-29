@@ -79,7 +79,6 @@ function createView(
     // ZoneFunctionalSections does not render the thermal panel; fail if it ever runs here.
     './ZoneProbeCharts': {
       ZoneProbeChart: Placeholder,
-      ZoneThermalTrend: Placeholder,
       useZoneChartReadings: () => ({ initial: { settled: true, data: null } }),
     },
     './ZoneThermalSummary': {

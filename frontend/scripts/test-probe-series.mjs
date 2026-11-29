@@ -965,12 +965,8 @@ test('average does not appear from individual readings or across an absent minut
   );
 });
 
-// Actual section components, with the data hook controlled.
-function zoneCharts({
-  state = {},
-  language = 'fr',
-  initial = { settled: true, data: null },
-} = {}) {
+// Actual combined chart, with the data hook controlled.
+function zoneCharts({ state = {}, language = 'fr' } = {}) {
   const copy = language === 'fr' ? fr : en;
   const calls = [];
   const current = {
@@ -985,7 +981,6 @@ function zoneCharts({
     ...state,
   };
   const context = { signal: new AbortController().signal };
-  const clock = { end: 24 * HOUR };
   const dates = load(
     '../src/utils/dateFormat.ts',
     {},
@@ -993,7 +988,6 @@ function zoneCharts({
   );
   const stub = () => null;
   const icon = () => null;
-  const view_initial = { value: initial };
   // The shared popover hook owns placement, outside click and Escape; here it only records its close callback.
   const popover = {
     anchorRef: { current: null },
@@ -1044,10 +1038,7 @@ function zoneCharts({
           };
         },
       },
-      '../hooks/useLiveWindowEnd': {
-        default: () => clock.end,
-        useDocumentVisible: () => true,
-      },
+      '../hooks/useLiveWindowEnd': { default: () => 24 * HOUR },
       '../hooks/useProbeReadings': {
         default: (zoneId, requested) => {
           calls.push({ zoneId, window: requested });
@@ -1062,7 +1053,6 @@ function zoneCharts({
             : current;
         },
       },
-      '../utils/probeReadings': load('../src/utils/probeReadings.ts'),
       '../utils/probePeriod': load('../src/utils/probePeriod.ts'),
       '../utils/dateFormat': dates,
       '../utils/environmentFormat': environment,
@@ -1084,24 +1074,9 @@ function zoneCharts({
           // biome-ignore lint/correctness/useHookAtTopLevel: The VM harness drives this hook with mocked React state.
           chart: component.useZoneChartReadings(next.zone, true),
         };
-      if (name === 'ZoneThermalTrend')
-        return { ...next, initial: view_initial.value };
       return next;
     },
   );
-  // The trend starts its fallback from an effect: commit it like React would.
-  const renderOnce = view.render;
-  view.render = (name, ...rest) => {
-    renderOnce(name, ...rest);
-    if (name === 'ZoneThermalTrend') {
-      view.flush();
-      renderOnce(name, ...rest);
-    }
-    return view;
-  };
-  view_initial.value = initial;
-  view.initial = view_initial;
-  view.clock = clock;
   view.context = context;
   view.zone = zone;
   view.chart = stub;
@@ -1583,7 +1558,6 @@ test('range parsing keeps the bounds the server accepts', () => {
     '../hooks/useAnchoredPopover': {},
     '../hooks/useLiveWindowEnd': {},
     '../hooks/useProbeReadings': {},
-    '../utils/probeReadings': {},
     '../utils/probePeriod': {},
     '../utils/dateFormat': {},
     '../utils/environmentFormat': {},
@@ -1622,55 +1596,12 @@ test('range parsing keeps the bounds the server accepts', () => {
   );
 });
 
-test('the trend renders a compact chart without the removed per-probe changes', () => {
-  const view = zoneCharts({
-    state: {
-      data: readings([probe(1, [raw(0, 22), raw(MINUTE, 22.6)])]),
-      isLoading: false,
-      window: { start: 0, end: 6 * HOUR },
-    },
-  }).render('ZoneThermalTrend');
-  const props = view.find((node) => node.type === view.chart)[0].props;
-  assert.equal(props.onZoom, undefined);
-  assert.ok(props.height < 200);
-  assert.equal(props.target, 22);
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-changes').length,
-    0,
-  );
-  assert.equal(
-    view.find((node) => /danger|alert/.test(node.props.className ?? '')).length,
-    0,
-  );
-  assert.equal(
-    view.calls.at(-1).window.end - view.calls.at(-1).window.start,
-    6 * HOUR,
-  );
-});
-
-test('the trend reports errors and an empty window', () => {
-  const failed = zoneCharts({
-    state: { data: null, isLoading: false, error: new Error('Offline') },
-  }).render('ZoneThermalTrend');
-  assert.match(failed.text(), /Offline/);
-  const empty = zoneCharts({
-    state: { data: readings([probe(1, [])]), isLoading: false },
-  }).render('ZoneThermalTrend');
-  assert.ok(empty.text().includes(empty.copy.probeNoReadings));
-  assert.equal(
-    empty.find((node) => node.props.className === 'zone-thermal-changes')
-      .length,
-    0,
-  );
-});
-
 for (const [name, catalog] of [
   ['fr', fr],
   ['en', en],
 ]) {
   test(`${name}: new chart copy exists, keeps placeholders and avoids the middle dot`, () => {
     for (const [key, placeholder] of [
-      ['temperatureTrendTitle', '{hours}'],
       ['probeRangeEdit', '{range}'],
       ['probeCondensedNotice', '{minutes}'],
       ['probeSeriesToggle', '{probe}'],
@@ -1766,115 +1697,6 @@ const liveDay = (overrides = {}) => ({
   start: new Date(0).toISOString(),
   end: new Date(24 * HOUR).toISOString(),
   ...overrides,
-});
-
-test('the trend reuses the first chart response instead of requesting six hours', () => {
-  const recent = probe(1, [raw(18 * HOUR, 22), raw(23 * HOUR, 22.6)]);
-  const view = zoneCharts({
-    initial: { settled: true, data: liveDay({ probes: [recent] }) },
-  }).render('ZoneThermalTrend');
-  assert.ok(
-    view.calls.every((call) => call.window === null),
-    'No own request at opening',
-  );
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-changes').length,
-    0,
-  );
-  const chart = view.find((node) => node.type === view.chart)[0].props;
-  assert.deepEqual({ ...chart.window }, { start: 18 * HOUR, end: 24 * HOUR });
-});
-
-test('the reused six-hour window excludes older readings and keeps zero', () => {
-  const data = liveDay({
-    probes: [probe(1, [raw(HOUR, 99), raw(19 * HOUR, 0), raw(20 * HOUR, 0)])],
-  });
-  const view = zoneCharts({ initial: { settled: true, data } }).render(
-    'ZoneThermalTrend',
-  );
-  const chart = view.find((node) => node.type === view.chart)[0].props;
-  assert.deepEqual(
-    [...chart.series[0].readings.map((reading) => reading[1])],
-    [0, 0],
-  );
-  assert.equal(chart.series[0].minimum, 0);
-});
-
-test('the trend waits for the first chart response without claiming there is no data', () => {
-  const view = zoneCharts({ initial: { settled: false, data: null } }).render(
-    'ZoneThermalTrend',
-  );
-  assert.ok(view.calls.every((call) => call.window === null));
-  assert.ok(!view.text().includes(view.copy.probeNoReadings));
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-trend')[0].props[
-      'aria-busy'
-    ],
-    true,
-  );
-});
-
-test('the trend refreshes alone after its first interval, keeping the reused data meanwhile', () => {
-  const recent = probe(1, [raw(18 * HOUR, 22), raw(23 * HOUR, 22.6)]);
-  const view = zoneCharts({
-    state: { data: null, isLoading: true },
-    initial: { settled: true, data: liveDay({ probes: [recent] }) },
-  }).render('ZoneThermalTrend');
-  view.clock.end += 60_000;
-  view.render('ZoneThermalTrend');
-  assert.deepEqual(
-    { ...view.calls.at(-1).window },
-    { start: view.clock.end - 6 * HOUR, end: view.clock.end },
-  );
-  assert.equal(
-    view.find((node) => node.type === view.chart)[0].props.series[0].readings
-      .length,
-    2,
-  );
-});
-
-for (const [name, initial] of [
-  [
-    'condensed',
-    {
-      settled: true,
-      data: liveDay({
-        resolution_minutes: 15,
-        probes: [probe(1, [interval(0, 15 * MINUTE, 22, 21, 24)])],
-      }),
-    },
-  ],
-  [
-    'shorter than six hours',
-    {
-      settled: true,
-      data: liveDay({ start: new Date(22 * HOUR).toISOString() }),
-    },
-  ],
-  ['failed', { settled: true, data: null }],
-]) {
-  test(`a ${name} first response makes the trend read for itself immediately`, () => {
-    const view = zoneCharts({
-      state: { data: null, isLoading: true },
-      initial,
-    }).render('ZoneThermalTrend');
-    assert.equal(
-      view.calls.at(-1).window.end - view.calls.at(-1).window.start,
-      6 * HOUR,
-    );
-  });
-}
-
-test('trend errors stay independent from the chart and offer their own retry', () => {
-  const view = zoneCharts({
-    state: { data: null, isLoading: false, error: new Error('Trend offline') },
-  }).render('ZoneThermalTrend');
-  assert.match(
-    view.text(
-      view.find((node) => node.props.className === 'probe-series-status')[0],
-    ),
-    /Trend offline/,
-  );
 });
 
 test('opening a location starts exactly one series read, for the chart window', () => {

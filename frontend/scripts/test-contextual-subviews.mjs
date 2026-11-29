@@ -48,7 +48,6 @@ const ArrowDownToLine = () => null;
 const ArrowUpFromLine = () => null;
 const Placeholder = () => null;
 
-const Trend = () => null;
 const CombinedChart = () => null;
 const hooks = {
   useMemo: (factory) => factory(),
@@ -90,7 +89,6 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     // Shallow page renders keep TemperatureControlPanel as an element; fail if its hook runs.
     './ZoneProbeCharts': {
       ZoneProbeChart: Placeholder,
-      ZoneThermalTrend: Placeholder,
       useZoneChartReadings: () => ({ initial: { settled: true, data: null } }),
     },
     '../utils/dateFormat': {
@@ -313,7 +311,6 @@ for (const failure of [null, 'chart', 'history']) {
     loaded = views(true, {
       zoneImports: {
         './ZoneProbeCharts': {
-          ZoneThermalTrend: Trend,
           ZoneProbeChart: CombinedChart,
           useZoneChartReadings(actualZone, enabled) {
             assert.equal(actualZone, zone);

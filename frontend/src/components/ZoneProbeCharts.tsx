@@ -13,9 +13,7 @@ import { createPortal } from 'react-dom';
 
 import { getOrganizationResourceSignal } from '../api/client';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
-import useLiveWindowEnd, {
-  useDocumentVisible,
-} from '../hooks/useLiveWindowEnd';
+import useLiveWindowEnd from '../hooks/useLiveWindowEnd';
 import useProbeReadings from '../hooks/useProbeReadings';
 import type { Translator } from '../i18n';
 import type { ThermalZone, ZoneProbeReadings } from '../types';
@@ -37,7 +35,6 @@ import {
   RELATIVE_PERIOD_HOURS,
   type RelativePeriodHours,
 } from '../utils/probePeriod';
-import { projectProbeReadings } from '../utils/probeReadings';
 import {
   buildProbeAverage,
   buildProbeSeries,
@@ -52,13 +49,9 @@ import ProbeSeriesChart, {
 } from './ProbeSeriesChart';
 
 const HOUR_MS = 3_600_000;
-/** Display windows only: they carry no scientific threshold. */
-export const RECENT_TREND_HOURS = 6;
 export const DEFAULT_CHART_HOURS = DEFAULT_PERIOD_HOURS;
 const MAX_RANGE_MS = 366 * 24 * HOUR_MS;
-const TREND_REFRESH_MS = 60_000;
 const CHART_REFRESH_MS = 5 * 60_000;
-const TREND_HEIGHT = 136;
 const CHART_HEIGHT = 320;
 
 function collectedProbes(zone: ThermalZone) {
@@ -150,8 +143,8 @@ export type InitialChartRead = {
 };
 
 /**
- * The location chart's read. Its first live response also feeds the trend and
- * the probe status, so opening a location starts one series request, not three.
+ * The first live chart response also supplies the initial probe status,
+ * so opening a location starts with a single request.
  */
 export function useZoneChartReadings(zone: ThermalZone, enabled: boolean) {
   const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD);
@@ -172,7 +165,7 @@ export function useZoneChartReadings(zone: ThermalZone, enabled: boolean) {
   const readings = useProbeReadings(zone.id, window);
   const contextSignal = getOrganizationResourceSignal();
   // The outcome is recorded once per zone and context: a later chart retry or
-  // window change must not put the trend and the status back into waiting.
+  // window change must not put the probe status back into waiting.
   const [firstOutcome, setFirstOutcome] = useState<{
     context: AbortSignal;
     zoneId: number;
@@ -211,106 +204,6 @@ export function useZoneChartReadings(zone: ThermalZone, enabled: boolean) {
 }
 
 export type ZoneChartReadings = ReturnType<typeof useZoneChartReadings>;
-
-function recentSeed(data: ZoneProbeReadings | null) {
-  // A partial response is not evidence for the whole trend window.
-  if (data?.resolution_minutes !== 1 || data.coverage_complete === false)
-    return null;
-  const end = Date.parse(data.end);
-  const window = { start: end - RECENT_TREND_HOURS * HOUR_MS, end };
-  return Date.parse(data.start) <= window.start
-    ? { data: projectProbeReadings(data, window), window }
-    : null;
-}
-
-/** Compact individual readings of the last hours, one curve per probe. */
-export function ZoneThermalTrend({
-  initial,
-  zone,
-  t,
-}: {
-  initial: InitialChartRead;
-  zone: ThermalZone;
-  t: Translator;
-}) {
-  const end = useLiveWindowEnd(TREND_REFRESH_MS);
-  const [firstEnd] = useState(end);
-  const range = useMemo(
-    () => ({ start: end - RECENT_TREND_HOURS * HOUR_MS, end }),
-    [end],
-  );
-  const seed = useMemo(() => recentSeed(initial.data), [initial.data]);
-  // The trend polls alone from its first refresh, or as soon as the chart cannot
-  // supply it. A hidden page postpones that fallback until it is visible again.
-  const needsFallback = initial.settled && seed === null;
-  const visible = useDocumentVisible();
-  const [fallbackStarted, setFallbackStarted] = useState(false);
-  useEffect(() => {
-    if (needsFallback && visible) setFallbackStarted(true);
-  }, [needsFallback, visible]);
-  const needsOwnRead = end !== firstEnd || fallbackStarted;
-  const own = useProbeReadings(zone.id, needsOwnRead ? range : null);
-  const readings = {
-    data: own.data ?? seed?.data ?? null,
-    window: own.data ? own.window : (seed?.window ?? range),
-    isLoading: needsOwnRead ? own.isLoading : !initial.settled || needsFallback,
-    error: own.error,
-    retry: own.retry,
-  };
-  const fallback = useMemo(() => collectedProbes(zone), [zone]);
-  const series = useMemo(
-    () => buildProbeSeries(readings.data, fallback),
-    [fallback, readings.data],
-  );
-  const target = parseTarget(
-    readings.data
-      ? readings.data.target_temperature_c
-      : zone.target_temperature_c,
-  );
-  const domain = useMemo(
-    () => seriesTemperatureDomain(series, target),
-    [series, target],
-  );
-  const locale = getDocumentLocale();
-  const hasReadings = series.some((entry) => entry.readings.length > 0);
-
-  return (
-    <div
-      className="zone-thermal-trend"
-      aria-busy={readings.isLoading && !readings.data}
-    >
-      <div className="probe-series-frame">
-        <ProbeSeriesChart
-          ariaLabel={summaryLabel(series, t('probeReadingsTitle'), t)}
-          domain={domain}
-          height={TREND_HEIGHT}
-          labels={chartLabels(t)}
-          locale={locale}
-          series={series}
-          target={target}
-          window={readings.window}
-        />
-        {readings.data && !hasReadings ? (
-          <p className="probe-series-state">
-            <span>{t('probeNoReadings')}</span>
-          </p>
-        ) : null}
-      </div>
-      {readings.error ? (
-        <div className="probe-series-status" role="status">
-          <p>{getErrorMessage(readings.error)}</p>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={readings.retry}
-          >
-            {t('probeRetry')}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * One combined chart of the probes of a location, directly on its page. The
