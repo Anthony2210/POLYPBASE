@@ -37,20 +37,8 @@ export const probes = {
     en: 'Partial preview: statistics do not cover the entire selection.',
     ja: '部分的なプレビューです。統計は選択範囲全体を網羅していません。',
   },
-  probeElapsedDays: { fr: '{count} j', en: '{count} d', ja: '{count}日' },
-  probeElapsedHours: { fr: '{count} h', en: '{count} h', ja: '{count}時間' },
-  probeElapsedMinutes: {
-    fr: '{count} min',
-    en: '{count} min',
-    ja: '{count}分',
-  },
   probeInactive: { fr: 'inactive', en: 'inactive', ja: '無効' },
   probeIntervalMean: { fr: 'Moy.', en: 'Mean' },
-  probeLastReading: {
-    fr: 'Dernière mesure reçue',
-    en: 'Last reading received',
-    ja: '最後に受信した測定値',
-  },
   probeLatestInWindow: { fr: 'Dernière', en: 'Latest', ja: '最新' },
   probeLatestInterval: {
     fr: 'Dernière moyenne sur {minutes} min',
@@ -76,10 +64,10 @@ export const probes = {
     fr: 'Aucune sonde n’est reliée à cet emplacement.',
     en: 'No probe is linked to this location.',
   },
-  probeNoReadingYet: {
-    fr: 'Aucune mesure reçue pour l’instant',
-    en: 'No reading received yet',
-    ja: 'まだ測定値を受信していません',
+  probeNoConnectedProbe: {
+    fr: 'Aucune sonde connectée.',
+    en: 'No connected probe.',
+    ja: '接続中のセンサーはありません。',
   },
   probeNoReadings: {
     fr: 'Aucune mesure sur cette période',
@@ -119,11 +107,6 @@ export const probes = {
     fr: 'Mesure instantanée',
     en: 'Instantaneous measurement',
     ja: '瞬時測定値',
-  },
-  probeReadingAgo: {
-    fr: 'il y a {duration}',
-    en: '{duration} ago',
-    ja: '{duration}前',
   },
   probeReadingsAction: {
     fr: 'Voir les mesures des sondes',

@@ -18,7 +18,11 @@ const flushPromises = async () => {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 };
 
-function bench({ visibilityState = 'visible' } = {}) {
+function bench({
+  visibilityState = 'visible',
+  initialZone = makeZone(7),
+  canRecord = true,
+} = {}) {
   let now = START;
   let timerId = 0;
   const timers = new Map();
@@ -120,9 +124,9 @@ function bench({ visibilityState = 'visible' } = {}) {
     },
   };
 
-  function load(path, imports = {}) {
+  function load(path, imports = {}, extra = '') {
     const { outputText } = ts.transpileModule(
-      readFileSync(new URL(path, import.meta.url), 'utf8'),
+      readFileSync(new URL(path, import.meta.url), 'utf8') + extra,
       {
         compilerOptions: {
           module: ts.ModuleKind.CommonJS,
@@ -222,18 +226,56 @@ function bench({ visibilityState = 'visible' } = {}) {
   });
   const t = (key) => key;
 
-  let zone = makeZone(7);
+  let zone = initialZone;
+  let chart;
+  let monitoring;
+  const noop = () => null;
+  const { TemperatureControlPanel } = load(
+    '../src/components/ZonesView.tsx',
+    {
+      react: hooks,
+      'react/jsx-runtime': jsxRuntime,
+      '../api/client': client,
+      '../hooks/useProbeMonitoring': {
+        default: (...args) => {
+          monitoring = useProbeMonitoring(...args);
+          return monitoring;
+        },
+      },
+      '../utils/dateFormat': load('../src/utils/dateFormat.ts'),
+      '../utils/errors': errors,
+      './BoxTrackingPreview': { default: noop },
+      './DetailBackButton': { default: noop },
+      './ModalPortal': { default: noop },
+      './PageLoader': { default: noop },
+      './PolypbaseIcon': { default: noop },
+      './ZoneProbeCharts': {
+        ...charts,
+        useZoneChartReadings(...args) {
+          chart = charts.useZoneChartReadings(...args);
+          return chart;
+        },
+      },
+      './ZoneMovementHistory': { ZoneRecentMovements: noop },
+    },
+    '\nexport { TemperatureControlPanel };',
+  );
   let tree;
   function renderOnce() {
     cursor = 0;
     dirty = false;
     pending = [];
-    // biome-ignore lint/correctness/useHookAtTopLevel: The simulated renderer runs these hooks in the same order on every pass.
-    const chart = charts.useZoneChartReadings(zone, true);
-    // biome-ignore lint/correctness/useHookAtTopLevel: The simulated renderer runs these hooks in the same order on every pass.
-    const monitoring = useProbeMonitoring(zone, chart.initial);
-    const view = charts.ZoneProbeChart({ chart, zone, t });
-    tree = { chart, monitoring, view };
+    const panel = TemperatureControlPanel({
+      zone,
+      t,
+      canRecordManualTemperature: canRecord,
+    });
+    const [body, modal] = panel.props.children;
+    const view =
+      body.type === charts.ZoneProbeChart
+        ? charts.ZoneProbeChart(body.props)
+        : body;
+    tree = { chart, monitoring, view, modal };
     const effects = pending;
     pending = [];
     for (const run of effects) run();
@@ -329,6 +371,7 @@ function bench({ visibilityState = 'visible' } = {}) {
         (node) =>
           node.type === 'button' && node.props.children === 'probeRetry',
       )[0],
+    find,
     empty: () =>
       find((node) => node.props.className === 'probe-series-state')
         .map(text)
@@ -447,6 +490,113 @@ async function fail(view, request, message = 'Offline') {
 }
 
 const DEFAULT_MINUTES = 24 * 60;
+const manualAction = (view) =>
+  view.find(
+    (node) => node.props['aria-label'] === 'manualTemperatureAction',
+  )[0];
+
+for (const probes of [
+  [],
+  [{ is_active: true, is_collected: false }],
+  [{ is_active: false, is_collected: true }],
+]) {
+  test(`no connected probe has an empty block with no reads (${JSON.stringify(probes)})`, async () => {
+    const initialZone = makeZone(7);
+    initialZone.probes = probes;
+    initialZone.probe_monitoring = {
+      ...initialZone.probe_monitoring,
+      has_collected_probes: false,
+      manual_entry_available: true,
+    };
+    for (const canRecord of [true, false]) {
+      const view = bench({ initialZone, canRecord });
+      await view.start();
+      assert.equal(
+        view.find((node) => node.type === 'h2')[0].props.children,
+        'probeReadingsTitle',
+      );
+      assert.equal(
+        view.find((node) => node.type === 'p')[0].props.children,
+        'probeNoConnectedProbe',
+      );
+      assert.equal(
+        view.find((node) => node.props['aria-label'] === 'probePeriod').length,
+        0,
+      );
+      assert.equal(Boolean(manualAction(view)), canRecord);
+      await view.advance(10 * MINUTE);
+      await view.visible('visible');
+      assert.deepEqual(view.requests, []);
+      view.unmount();
+    }
+  });
+}
+
+test('only a current server decision can enable fallback for a connected probe', async () => {
+  const initialZone = makeZone(7);
+  initialZone.probe_monitoring.manual_entry_available = true;
+  const view = bench({ initialZone });
+  await view.start();
+  assert.equal(
+    manualAction(view),
+    undefined,
+    'Old list capability is not used while loading',
+  );
+  const first = view.series()[0];
+  await answer(view, first);
+  assert.equal(manualAction(view), undefined, 'Recent readings block fallback');
+  await view.advance(MINUTE);
+  const stale = (request) => ({
+    ...response(request).monitoring,
+    last_reading_at: new Date(request.end - 7 * 60 * MINUTE).toISOString(),
+    manual_entry_available: true,
+  });
+  const capability = view.ofLength(1)[0];
+  capability.resolve({
+    ...response(capability),
+    monitoring: stale(capability),
+  });
+  await view.step();
+  assert.ok(manualAction(view), 'Only the server grants stale-probe fallback');
+  await view.advance(MINUTE);
+  assert.equal(
+    manualAction(view),
+    undefined,
+    'Refresh fails closed while pending',
+  );
+  await fail(view, view.ofLength(1)[1]);
+  assert.equal(
+    manualAction(view),
+    undefined,
+    'A failed refresh does not reuse the previous grant',
+  );
+  assert.match(view.error(), /probeMonitoringError/);
+  view.retryButton().props.onClick();
+  await view.step();
+  const retry = view.ofLength(1)[2];
+  retry.resolve({ ...response(retry), monitoring: stale(retry) });
+  await view.step();
+  assert.ok(manualAction(view));
+  assert.equal(view.error(), '');
+  assert.ok(
+    view.requests.every((request) => request.path.includes('/probe-readings/')),
+  );
+  view.unmount();
+});
+
+test('a server grant does not enable manual entry without permission', async () => {
+  const view = bench({ canRecord: false });
+  await view.start();
+  const first = view.series()[0];
+  const data = response(first, { values: [] });
+  data.monitoring.manual_entry_available = true;
+  data.monitoring.last_reading_at = null;
+  first.resolve(data);
+  await view.step();
+  assert.equal(manualAction(view), undefined);
+  assert.equal(view.empty(), 'probeNoReadings');
+  view.unmount();
+});
 
 test('the approved default chart period is 24 hours', () => {
   const view = bench();

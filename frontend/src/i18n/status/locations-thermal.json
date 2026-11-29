@@ -537,12 +537,6 @@
       "source_sha256": "81842a954ec66e31d3ef785ca9f6255134d125243670ffbb4d0b5b0151264873"
     }
   },
-  "temperatureRecentError": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "9213477c64e821458c773a4b599c37b3dacddc162bfc2dcc9a88a2485cde3cad"
-    }
-  },
   "temperatureRecentMean": {
     "en": {
       "status": "ai",
@@ -571,24 +565,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "f7ece8fa2b81a1b059d627fc372737d88ae2a599eeded22f4bcc2b7fc6583dc1"
-    }
-  },
-  "thermalMonitoringDeviation": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "11fee93a5463aa2a6580f30445252913bb24a7bb724a88be71f0d661fc6b894a"
-    }
-  },
-  "thermalMonitoringExtrema": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "2767e5ed8e2581d9260de300dca2085c5632f2e5513163b6b2d9acbfacb7c28a"
-    }
-  },
-  "thermalMonitoringPeriod": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "d64ad2918f010d8954c1071b015161ae6a347950741c89717abe67970291c6e7"
     }
   },
   "zoneAddProbeTitle": {

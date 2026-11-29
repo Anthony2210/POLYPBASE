@@ -15,7 +15,6 @@
 
 /* Overview */
 .zone-card-heading,
-.zone-temperature-heading,
 .zone-boxes-heading {
   display: flex;
   align-items: center;
@@ -540,8 +539,7 @@
   border-radius: var(--radius-md);
 }
 
-.zone-boxes-heading,
-.zone-temperature-heading {
+.zone-boxes-heading {
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -613,15 +611,6 @@
   display: none;
 }
 
-.zone-temperature-heading {
-  width: 100%;
-}
-
-.zone-temperature-heading h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
 .zone-temperature-action {
   width: 44px;
   min-width: 44px;
@@ -633,70 +622,9 @@
   min-height: 42px;
 }
 
-/* Setpoint, four-hour server metrics and latest reading above the probe chart. */
-.zone-thermal-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-2) var(--space-5);
-  padding-block: var(--space-2);
-  border-block: 1px solid var(--color-line-soft);
-}
-
-.zone-thermal-window {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.zone-thermal-window-label {
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-.zone-thermal-facts {
-  display: flex;
-  flex-wrap: wrap;
+.zone-probe-empty {
   margin: 0;
-  gap: var(--space-2) var(--space-4);
-}
-
-.zone-thermal-facts > div {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
-.zone-thermal-facts dt {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.zone-thermal-facts dd {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 0.95rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.zone-thermal-summary > .probe-series-status {
-  flex-basis: 100%;
-}
-
-@media (max-width: 759px) {
-  .zone-thermal-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .zone-thermal-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-  }
 }
 
 .temperature-instrument {
@@ -1437,14 +1365,10 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .zone-boxes-heading,
-  .zone-temperature-heading {
-    align-items: stretch;
-    grid-template-columns: 1fr;
-  }
-
   .zone-boxes-heading {
     display: grid;
+    align-items: stretch;
+    grid-template-columns: 1fr;
   }
 
   .zone-filter-tabs {

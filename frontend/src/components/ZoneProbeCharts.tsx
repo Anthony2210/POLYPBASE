@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -313,18 +314,20 @@ export function ZoneThermalTrend({
 
 /**
  * One combined chart of the probes of a location, directly on its page. The
- * location supplies its header action and thermal summary.
+ * location supplies the manual entry action and capability retry.
  */
 export function ZoneProbeChart({
   action,
   chart,
-  summary,
+  headingRef,
+  monitoringStatus,
   zone,
   t,
 }: {
   action?: ReactNode;
   chart: ZoneChartReadings;
-  summary?: ReactNode;
+  headingRef?: Ref<HTMLHeadingElement>;
+  monitoringStatus?: ReactNode;
   zone: ThermalZone;
   t: Translator;
 }) {
@@ -456,7 +459,9 @@ export function ZoneProbeChart({
       />
       <div className="zone-probe-chart-heading">
         <div className="zone-probe-chart-title">
-          <h2>{heading}</h2>
+          <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+            {heading}
+          </h2>
           {action}
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: These buttons select the chart period, not form values. */}
@@ -515,7 +520,7 @@ export function ZoneProbeChart({
           </span>
         </div>
       </div>
-      {summary}
+      {monitoringStatus}
       {isEditing
         ? createPortal(
             <div

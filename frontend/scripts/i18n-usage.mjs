@@ -116,6 +116,12 @@ export const usageExceptions = Object.freeze({
       'Four-hour monitoring (2026-11-17): the location panel now uses a fixed-window chart and period metrics, not daily statistics or a latest-reading summary. Retain reviewed catalogs and Japanese provenance; translation deletion is outside this change.',
     ]),
   ),
+  ...Object.fromEntries(
+    ['temperatureAverage', 'temperatureControl'].map((key) => [
+      key,
+      'Location chart rework: the thermal summary was removed. Retain the validated English and Japanese translations.',
+    ]),
+  ),
   temperatureGap:
     'B13 thermal-control relabel (cbc513f) superseded it with temperatureDailyGap; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
   temperatureMeasurement:

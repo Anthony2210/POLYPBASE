@@ -73,36 +73,6 @@
       "source_sha256": "1031a127ca9ebfb53494030f1bfbf56b9287de4197e5b32f6f503c3da93f9e50"
     }
   },
-  "probeElapsedDays": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "e929249fbdf7206c6bbfaca9fe3209a381aae68452073286019487cd0f5dd087"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "d7066a9380ea87cf3cc43bb821864872f856320ec7751e885c89caa0b9c748f4"
-    }
-  },
-  "probeElapsedHours": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585"
-    }
-  },
-  "probeElapsedMinutes": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8"
-    }
-  },
   "probeInactive": {
     "en": {
       "status": "ai",
@@ -117,16 +87,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "39024cbce806f435f4137ad766ba9398f7f6b27fa25a1a4a150ea866374d6547"
-    }
-  },
-  "probeLastReading": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "177bca7f4b4d78e7b5f6adb21e2044e36cce0f12167ae60f47a645ae6bdde898"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "bb6f87489d31e62b71349b29483c0898035fdbda272c8a98a96c6bcbbf0e768c"
     }
   },
   "probeLatestInWindow": {
@@ -187,14 +147,14 @@
       "source_sha256": "25f5d9466f945de670ff3626b5be57ca8c5a30709693f345bdd07621fda296fe"
     }
   },
-  "probeNoReadingYet": {
+  "probeNoConnectedProbe": {
     "en": {
       "status": "ai",
-      "source_sha256": "b0bb011c300320a65c9f5bac9ca105a6a0e29e11568c0d11160abc8c1e451223"
+      "source_sha256": "118030d4733adca9b3f75fb50fc216688d1bda56e68ecbb97a6dd38a3ce9e1ef"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "c5db24aaa7b87520da232c7ae626981a4ba9bdb784ef837210fc97558d150817"
+      "source_sha256": "55cfaeedb94b0b7aaede85bb0a28635c133d474000211768fa9b538123250fdf"
     }
   },
   "probeNoReadings": {
@@ -329,16 +289,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "6151f9fa165a117d2eeeaf53f7a9921981b71630f59ca7d6f56782be82df4fe2"
-    }
-  },
-  "probeReadingAgo": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "908c98c01dda1ec37ab572986f52bef905668c11649a83f1a8c0e9682d2c1b5d"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "215e92dfd42a5a07d2aa493ef6f8eb2df6de6a5ae3e6599cb9cd9dbb407bb6d8"
     }
   },
   "probeReadingsAction": {

@@ -47,7 +47,7 @@ const ArrowLeft = () => null;
 const ArrowDownToLine = () => null;
 const ArrowUpFromLine = () => null;
 const Placeholder = () => null;
-const ThermalSummary = () => null;
+
 const Trend = () => null;
 const CombinedChart = () => null;
 const hooks = {
@@ -73,7 +73,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     'react/jsx-runtime': jsxRuntime,
     './DetailBackButton': { default: DetailBackButton },
     './BoxTrackingPreview': { default: Placeholder },
-    './ZoneThermalSummary': { default: ThermalSummary },
+
     './PageLoader': { default: Placeholder },
     '../utils/errors': { getErrorMessage: (error) => error.message },
   };
@@ -98,10 +98,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
       formatDisplayDateTime: (value) => value,
       getDocumentLocale: () => 'en',
     },
-    '../utils/probeStatus': {
-      formatProbeReadingTime: (value) => value,
-      getProbeElapsedTime: () => null,
-    },
+
     './ModalPortal': { default: Placeholder },
     './PolypbaseIcon': { default: Placeholder },
     './ZoneMovementHistory': { ZoneRecentMovements: Placeholder },
@@ -216,7 +213,7 @@ for (const desktop of [true, false]) {
 }
 
 for (const failure of [null, 'chart', 'history']) {
-  test(`zone detail keeps the probe chart, thermal summary, and movements independent (${failure ?? 'success'})`, () => {
+  test(`zone detail keeps the probe chart and movements independent (${failure ?? 'success'})`, () => {
     const measuredAt = '2026-11-09T10:00:00Z';
     const monitoring = {
       has_collected_probes: true,
@@ -395,7 +392,7 @@ for (const failure of [null, 'chart', 'history']) {
     assert.ok(recent);
     assert.ok(
       panel.props.children.includes(combined),
-      'The combined chart is outside the thermal control section',
+      'The combined chart is in the probe readings block',
     );
     assert.equal(
       nodes(functional).some((node) => node.type === CombinedChart),
@@ -410,16 +407,7 @@ for (const failure of [null, 'chart', 'history']) {
     assert.equal(combined.props.chart.readings.error, chartError);
     assert.equal(recent.props.zoneId, zone.id);
     assert.equal(recent.props.onOpenBox, onOpenBox);
-    const thermalSummary = nodes(combined.props.summary).filter(
-      (node) => node.type === ThermalSummary,
-    );
-    assert.equal(
-      thermalSummary.length,
-      1,
-      'The chart header keeps its independent thermal summary',
-    );
-    assert.equal(thermalSummary[0].props.zone, zone);
-    assert.equal(thermalSummary[0].props.t, t);
+    assert.equal(combined.props.summary, undefined);
     assert.equal(data.probes[0].points[0][1], 0);
     if (!chartError) assert.equal(combined.props.chart.readings.data, data);
 

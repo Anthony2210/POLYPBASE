@@ -16,22 +16,13 @@ import type {
   ManualSalinityUpdatePayload,
   ManualTemperaturePayload,
 } from '../types/admin';
-import {
-  formatDisplayDate,
-  formatDisplayDateTime,
-  getDocumentLocale,
-} from '../utils/dateFormat';
-import {
-  formatProbeReadingTime,
-  getProbeElapsedTime,
-} from '../utils/probeStatus';
+import { formatDisplayDate } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import ModalPortal from './ModalPortal';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
-import ZoneThermalSummary from './ZoneThermalSummary';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
 
@@ -907,53 +898,36 @@ function TemperatureControlPanel({
   ) => Promise<ThermalZone>;
   t: Translator;
 }) {
-  const hasCollectedProbe = zone.probes.some((probe) => probe.is_collected);
-  const chart = useZoneChartReadings(zone, hasCollectedProbe);
+  const hasConnectedProbe =
+    zone.probe_monitoring?.has_collected_probes === true;
+  const chart = useZoneChartReadings(zone, hasConnectedProbe);
   const [isEditingTemperature, setIsEditingTemperature] = useState(false);
   const {
     monitoring: probeMonitoring,
     error: monitoringError,
+    isLoading: isMonitoringLoading,
     revalidate: revalidateMonitoring,
   } = useProbeMonitoring(zone, chart.initial);
-  const usesProbes = probeMonitoring?.has_collected_probes ?? false;
-  const [statusNow, setStatusNow] = useState(Date.now);
-  const lastProbeReading = probeMonitoring?.last_reading_at;
-  useEffect(() => {
-    if (!usesProbes || !lastProbeReading) return;
-    const updateNow = () => setStatusNow(Date.now());
-    updateNow();
-    const timer = globalThis.setInterval(updateNow, 60_000);
-    globalThis.addEventListener('focus', updateNow);
-    document.addEventListener('visibilitychange', updateNow);
-    return () => {
-      globalThis.clearInterval(timer);
-      globalThis.removeEventListener('focus', updateNow);
-      document.removeEventListener('visibilitychange', updateNow);
-    };
-  }, [usesProbes, lastProbeReading]);
-  const elapsed = getProbeElapsedTime(lastProbeReading, statusNow);
-  const elapsedDuration = elapsed
-    ? t(
-        elapsed.unit === 'minute'
-          ? 'probeElapsedMinutes'
-          : elapsed.unit === 'hour'
-            ? 'probeElapsedHours'
-            : 'probeElapsedDays',
-      ).replace('{count}', String(elapsed.count))
-    : null;
-  // The server decides when probes are silent long enough to allow manual entry.
   const canEnterManually =
     canRecordManualTemperature &&
-    (!usesProbes || (probeMonitoring?.manual_entry_available ?? false));
+    (hasConnectedProbe
+      ? !isMonitoringLoading &&
+        monitoringError === null &&
+        probeMonitoring?.manual_entry_available === true
+      : zone.probe_monitoring?.has_collected_probes === false &&
+        zone.probe_monitoring.manual_entry_available === true);
   const [temperatureDate, setTemperatureDate] = useState(getTodayInputValue);
   const [manualTemperature, setManualTemperature] = useState('');
   const [isSavingTemperature, setIsSavingTemperature] = useState(false);
   const [temperatureError, setTemperatureError] = useState<string | null>(null);
   const temperatureActionRef = useRef<HTMLButtonElement>(null);
+  const probeHeadingRef = useRef<HTMLHeadingElement>(null);
   const restoreTemperatureFocus = useRef(false);
   useLayoutEffect(() => {
     if (!isEditingTemperature && restoreTemperatureFocus.current) {
-      temperatureActionRef.current?.focus();
+      (temperatureActionRef.current ?? probeHeadingRef.current)?.focus({
+        preventScroll: true,
+      });
       restoreTemperatureFocus.current = false;
     }
   }, [isEditingTemperature]);
@@ -962,7 +936,8 @@ function TemperatureControlPanel({
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
-    if (isSavingTemperature || !manualTemperature.trim()) return;
+    if (!canEnterManually || isSavingTemperature || !manualTemperature.trim())
+      return;
 
     setIsSavingTemperature(true);
     setTemperatureError(null);
@@ -976,6 +951,12 @@ function TemperatureControlPanel({
     } catch (requestError) {
       if (requestError instanceof ApiResourceCancelledError) return;
       setTemperatureError(getErrorMessage(requestError));
+      if (
+        hasConnectedProbe &&
+        requestError instanceof ApiError &&
+        requestError.status === 409
+      )
+        revalidateMonitoring();
     } finally {
       setIsSavingTemperature(false);
     }
@@ -995,7 +976,7 @@ function TemperatureControlPanel({
         type="button"
         aria-label={t('manualTemperatureAction')}
         title={
-          usesProbes
+          hasConnectedProbe
             ? t('probeManualFallbackAction')
             : t('manualTemperatureAction')
         }
@@ -1007,64 +988,47 @@ function TemperatureControlPanel({
         <PolypbaseIcon name="plus" size={18} />
       </button>
     ) : null;
-  const lastReading =
-    usesProbes && probeMonitoring ? (
-      lastProbeReading && elapsedDuration ? (
-        <>
-          <time
-            dateTime={lastProbeReading}
-            title={formatDisplayDateTime(lastProbeReading)}
-          >
-            {formatProbeReadingTime(lastProbeReading, getDocumentLocale())}
-          </time>
-          {` (${t('probeReadingAgo').replace('{duration}', elapsedDuration)})`}
-        </>
-      ) : (
-        t('probeNoReadingYet')
-      )
-    ) : undefined;
-  // The probe chart header carries what the former thermal control section showed.
-  const summary = (
-    <>
-      <ZoneThermalSummary zone={zone} t={t} lastReading={lastReading} />
-      {monitoringError ? (
-        <div className="probe-series-status" role="status">
-          <p>{t('probeMonitoringError')}</p>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={revalidateMonitoring}
-          >
-            {t('probeRetry')}
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
+  const monitoringStatus = monitoringError ? (
+    <div className="probe-series-status" role="status">
+      <p>{t('probeMonitoringError')}</p>
+      <button
+        className="secondary-button"
+        type="button"
+        onClick={revalidateMonitoring}
+      >
+        {t('probeRetry')}
+      </button>
+    </div>
+  ) : null;
 
   return (
     <>
-      {hasCollectedProbe ? (
+      {hasConnectedProbe ? (
         <ZoneProbeChart
           action={manualAction}
           chart={chart}
-          summary={summary}
+          headingRef={probeHeadingRef}
+          monitoringStatus={monitoringStatus}
           zone={zone}
           t={t}
         />
       ) : (
-        // Without a collected probe there is no chart: keep the setpoint and the manual entry.
-        <section className="zone-page-section zone-functional-section zone-temperature-section">
-          <div className="zone-temperature-heading">
-            <h2>{t('temperatureControl')}</h2>
-            {manualAction}
+        <section className="zone-page-section zone-functional-section zone-probe-chart-section">
+          <div className="zone-probe-chart-heading">
+            <div className="zone-probe-chart-title">
+              <h2 ref={probeHeadingRef} tabIndex={-1}>
+                {t('probeReadingsTitle')}
+              </h2>
+              {manualAction}
+            </div>
           </div>
-          {summary}
+          <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
         </section>
       )}
       {isEditingTemperature ? (
         <TemperatureEntryModal
           onCancel={closeTemperatureEditor}
+          canSubmit={canEnterManually}
           isSaving={isSavingTemperature}
           onSubmit={handleManualTemperatureSubmit}
           date={temperatureDate}
@@ -1081,6 +1045,7 @@ function TemperatureControlPanel({
 
 function TemperatureEntryModal({
   onCancel,
+  canSubmit,
   isSaving,
   onSubmit,
   date,
@@ -1091,7 +1056,7 @@ function TemperatureEntryModal({
   t,
 }: {
   onCancel: () => void;
-
+  canSubmit: boolean;
   isSaving: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   date: string;
@@ -1220,7 +1185,7 @@ function TemperatureEntryModal({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving || !canSubmit}
               >
                 {isSaving ? t('saving') : t('manualTemperatureSave')}
               </button>
