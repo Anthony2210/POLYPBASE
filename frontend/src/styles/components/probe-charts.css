@@ -3,16 +3,38 @@
  * categorical order, palette checked for CVD separation); slots 9 and 10 reuse
  * the first two hues and add a hollow marker on their latest reading.
  */
-.probe-series-1 { --series-color: #2a78d6; }
-.probe-series-2 { --series-color: #eb6834; }
-.probe-series-3 { --series-color: #1baf7a; }
-.probe-series-4 { --series-color: #6250d6; }
-.probe-series-5 { --series-color: #e87ba4; }
-.probe-series-6 { --series-color: #eda100; }
-.probe-series-7 { --series-color: #008300; }
-.probe-series-8 { --series-color: #e34948; }
-.probe-series-9 { --series-color: #2a78d6; --series-marker-fill: var(--color-surface); }
-.probe-series-10 { --series-color: #eb6834; --series-marker-fill: var(--color-surface); }
+.probe-series-1 {
+  --series-color: #2a78d6;
+}
+.probe-series-2 {
+  --series-color: #eb6834;
+}
+.probe-series-3 {
+  --series-color: #1baf7a;
+}
+.probe-series-4 {
+  --series-color: #6250d6;
+}
+.probe-series-5 {
+  --series-color: #e87ba4;
+}
+.probe-series-6 {
+  --series-color: #eda100;
+}
+.probe-series-7 {
+  --series-color: #008300;
+}
+.probe-series-8 {
+  --series-color: #e34948;
+}
+.probe-series-9 {
+  --series-color: #2a78d6;
+  --series-marker-fill: var(--color-surface);
+}
+.probe-series-10 {
+  --series-color: #eb6834;
+  --series-marker-fill: var(--color-surface);
+}
 
 .probe-series-average {
   --series-color: var(--color-ink);
@@ -131,28 +153,36 @@
 
 .probe-series-tooltip {
   position: absolute;
-  top: 4px;
   z-index: 2;
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: repeat(3, minmax(0, max-content));
   width: max-content;
-  max-width: min(320px, calc(100% - 16px));
-  padding: var(--space-2) var(--space-3);
-  gap: 4px var(--space-3);
+  max-width: min(20rem, var(--chart-tooltip-available-width, 100%));
+  padding: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   align-items: baseline;
+  visibility: hidden;
   pointer-events: none;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-float);
 }
 
+.probe-series-tooltip[data-chart-tooltip-flow] {
+  position: static;
+  margin: var(--space-2) auto 0;
+}
+
 .probe-series-tooltip > small {
   grid-column: 1 / -1;
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 
 /* One aligned row per curve: name, value, then a muted detail. */
@@ -161,31 +191,26 @@
 }
 
 .probe-series-tooltip span b {
-  display: inline-flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: var(--space-3) minmax(0, 1fr);
+  align-items: baseline;
   gap: var(--space-2);
-  font-size: 0.76rem;
   font-weight: 600;
 }
 
 .probe-series-tooltip span i {
-  width: 12px;
   height: 3px;
-  flex: none;
   background: var(--series-color);
   border-radius: 2px;
 }
 
 .probe-series-tooltip span strong {
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .probe-series-tooltip span small {
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
 }
 
 .probe-series-state {
@@ -232,15 +257,19 @@
 .probe-series-progress.is-loading::after {
   position: absolute;
   inset: 0;
-  content: '';
+  content: "";
   background: var(--color-primary);
   transform-origin: left;
   animation: probe-series-progress 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes probe-series-progress {
-  from { transform: scaleX(0.15); }
-  to { transform: scaleX(0.85); }
+  from {
+    transform: scaleX(0.15);
+  }
+  to {
+    transform: scaleX(0.85);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -314,6 +343,7 @@
   gap: 0 var(--space-2);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: Legend labels and tooltip detail cells are in separate subtrees. */
 .probe-series-name small {
   color: var(--color-muted);
   font-size: 0.72rem;
@@ -321,6 +351,7 @@
 }
 
 /* The swatch repeats the curve's color; slots 9 and 10 add their marker. */
+/* biome-ignore lint/style/noDescendingSpecificity: The more specific hidden-state rule above must keep overriding the base swatch. */
 .probe-series-name i {
   position: relative;
   width: 22px;
@@ -336,12 +367,14 @@
   width: 8px;
   height: 8px;
   box-sizing: border-box;
-  content: '';
+  content: "";
   background: var(--color-surface);
   border: 2px solid var(--series-color);
   border-radius: 50%;
 }
 
 @media (max-width: 640px) {
-  .probe-series-legend td time { display: block; }
+  .probe-series-legend td time {
+    display: block;
+  }
 }

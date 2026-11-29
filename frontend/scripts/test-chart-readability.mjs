@@ -1328,6 +1328,27 @@ test('temperature hover/focus are transient; click, Enter and Space pin exact de
   }
 });
 
+test('box tooltips keep full continuous and Japanese source names at both chart edges', () => {
+  const names = [
+    'ColdRoomProbe0123456789'.repeat(6),
+    '温度調整用の飼育室'.repeat(12),
+  ];
+  const view = mountTrendChart({
+    temperatures: names.map((zone_name, index) => ({
+      date: index === 0 ? '2026-01-01' : '2026-01-31',
+      average_temperature_c: index === 0 ? 0 : 39,
+      zone_id: index + 1,
+      zone_name,
+    })),
+  });
+  for (const [index, name] of names.entries()) {
+    temperatureControls(view.render())[index].props.onFocus();
+    assert.ok(nodeText(chartTooltip(view.render())).includes(name));
+    temperatureControls(view.render())[index].props.onBlur();
+    assert.equal(chartTooltip(view.render()), undefined);
+  }
+});
+
 test('temperature arrow/Home/End navigation focuses temperature queries, including boundary clamps', () => {
   const harness = mountTrendChart();
   let nodes = harness.render();

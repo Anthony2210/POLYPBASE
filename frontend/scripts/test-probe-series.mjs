@@ -102,7 +102,9 @@ test('the average hue is the perceptual mix of the probe hues, legible and in sy
   series.SERIES_COLORS.forEach((color, slot) => {
     assert.match(
       css,
-      new RegExp(`\\.probe-series-${slot + 1} \\{ --series-color: ${color};`),
+      new RegExp(
+        `\\.probe-series-${slot + 1}\\s*\\{\\s*--series-color:\\s*${color};`,
+      ),
       `slot ${slot + 1}`,
     );
   });
@@ -265,6 +267,7 @@ function renderChart(data, overrides = {}) {
     {
       'd3-scale': d3Scale,
       'd3-shape': d3Shape,
+      '../utils/chartBiology': load('../src/utils/chartBiology.ts'),
       '../utils/environmentFormat': environment,
       '../utils/probeChart': chart,
       '../utils/probeSeries': series,
@@ -741,6 +744,35 @@ test('tooltip shows the actual timestamp and value; the target stays named above
       )[0],
     ),
     /Target 22\.0°C/,
+  );
+});
+
+test('the tooltip keeps full continuous and Japanese probe labels at both chart edges', () => {
+  const codes = [
+    'ProbeCode0123456789'.repeat(6),
+    '温度測定用の予備プローブ'.repeat(10),
+  ];
+  const last = window.end - MINUTE;
+  const data = readings(
+    codes.map((code, index) =>
+      probe(index + 1, [raw(0, 0), raw(last, 22)], { code }),
+    ),
+  );
+  const view = renderChart(data, { locale: 'ja' });
+  for (const [time, expectedValue] of [
+    [window.start, '0.0°C'],
+    [last, '22.0°C'],
+  ]) {
+    const tooltip = view.hover(time);
+    const names = view.find((node) => node.type === 'b', tooltip);
+    assert.deepEqual(names.map(view.text), codes);
+    assert.ok(view.text(tooltip).includes(expectedValue));
+  }
+  view.svg().props.onPointerLeave({ pointerType: 'mouse' });
+  view.render();
+  assert.equal(
+    view.find((node) => node.props.className === 'probe-series-tooltip').length,
+    0,
   );
 });
 

@@ -293,8 +293,7 @@
   border-left: 1px solid var(--color-line-soft);
 }
 
-.bio-trend-detail-values dt,
-.bio-trend-tooltip small {
+.bio-trend-detail-values dt {
   color: var(--color-muted);
   font-size: 0.68rem;
   font-weight: 700;
@@ -654,19 +653,33 @@
   z-index: 3;
   display: grid;
   box-sizing: border-box;
-  width: min(320px, calc(100% - 16px));
+  width: 20rem;
+  max-width: min(20rem, var(--chart-tooltip-available-width, 100%));
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--space-3);
   gap: var(--space-3);
-  overflow: hidden auto;
   visibility: hidden;
   color: var(--color-ink);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   pointer-events: none;
+}
+
+.bio-trend-tooltip[data-chart-tooltip-flow] {
+  position: static;
+  margin-inline: auto;
+}
+
+.bio-trend-tooltip small {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 
 .bio-trend-tooltip.is-pinned {
@@ -683,8 +696,7 @@
 .bio-trend-tooltip-heading > strong {
   min-width: 0;
   color: var(--color-ink);
-  font-size: 0.88rem;
-  overflow-wrap: anywhere;
+  font-size: inherit;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: The tooltip close button is outside the legend and cannot match its button selectors. */
 .bio-trend-tooltip-heading button {
@@ -714,14 +726,12 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: 3px;
+  gap: var(--space-1);
 }
-.bio-trend-tooltip-values > .is-salinity {
+.bio-trend-tooltip-values > :is(.is-salinity, .is-temperature) {
   grid-column: 1 / -1;
 }
-.bio-trend-tooltip-values small {
-  overflow-wrap: anywhere;
-}
+
 .bio-trend-tooltip-values .is-polyps :is(small, strong) {
   color: var(--color-primary);
 }
@@ -754,7 +764,7 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .bio-trend-tooltip > .bio-trend-tooltip-context,
@@ -769,8 +779,6 @@
   min-width: 0;
   color: var(--color-ink);
   font-weight: 700;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
 }
 
 .bio-trend.is-compact {

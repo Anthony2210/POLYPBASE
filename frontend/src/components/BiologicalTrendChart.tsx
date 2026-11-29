@@ -20,8 +20,8 @@ import {
 import {
   chartBiologicalValues,
   dismissPinnedChartDetail,
-  placeChartDetail,
   resolveChartDetail,
+  watchChartTooltip,
   selectedVisibleReading,
   splitMeasurementsOnGaps,
   toggleChartSeries,
@@ -964,52 +964,10 @@ export default function BiologicalTrendChart({
     const panel = tooltipRef.current;
     if (!visibleDetail || !canvas || !svg || !panel) return;
 
-    function positionDetail() {
-      if (!canvas || !svg || !panel || !visibleDetail) return;
-      const matrix = svg.getScreenCTM();
-      const offsetParent = panel.offsetParent;
-      if (!matrix || !offsetParent) return;
-      const bounds = canvas.getBoundingClientRect();
-      const point = new DOMPoint(
-        (visibleDetail.left / 100) * width,
-        visibleDetail.top,
-      ).matrixTransform(matrix);
-      const anchor = { x: point.x - bounds.left, y: point.y - bounds.top };
-      if (
-        anchor.x < 0 ||
-        anchor.x > bounds.width ||
-        anchor.y < 0 ||
-        anchor.y > bounds.height
-      ) {
-        panel.style.visibility = 'hidden';
-        return;
-      }
-      panel.style.maxWidth = `${Math.max(0, bounds.width - 16)}px`;
-      const naturalHeight = Math.max(
-        panel.scrollHeight + panel.offsetHeight - panel.clientHeight,
-        panel.offsetHeight,
-      );
-      const position = placeChartDetail(anchor, bounds, {
-        width: panel.offsetWidth,
-        height: naturalHeight,
-      });
-      panel.style.maxHeight = `${position.maxHeight}px`;
-      const parentBounds = offsetParent.getBoundingClientRect();
-      panel.style.left = `${bounds.left - parentBounds.left + position.left}px`;
-      panel.style.top = `${bounds.top - parentBounds.top + position.top}px`;
-      panel.style.visibility = 'visible';
-    }
-
-    positionDetail();
-    const observer = new ResizeObserver(positionDetail);
-    observer.observe(canvas);
-    observer.observe(svg);
-    observer.observe(panel);
-    canvas.addEventListener('scroll', positionDetail, { passive: true });
-    return () => {
-      observer.disconnect();
-      canvas.removeEventListener('scroll', positionDetail);
-    };
+    return watchChartTooltip(canvas, svg, panel, {
+      x: (visibleDetail.left / 100) * width,
+      y: visibleDetail.top,
+    });
   });
 
   return (

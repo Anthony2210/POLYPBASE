@@ -6,14 +6,25 @@ import ts from 'typescript';
 import './test-chart-readability.mjs';
 import './test-biological-timeline.mjs';
 
-const source = readFileSync(new URL('../src/utils/chartBiology.ts', import.meta.url), 'utf8');
+const source = readFileSync(
+  new URL('../src/utils/chartBiology.ts', import.meta.url),
+  'utf8',
+);
 const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
 });
 const exports = {};
 vm.runInNewContext(outputText, { exports, Date });
 
-const reading = (id, date, polyps, ephyrae) => ({ id, date, polypCount: polyps, ephyraeCount: ephyrae });
+const reading = (id, date, polyps, ephyrae) => ({
+  id,
+  date,
+  polypCount: polyps,
+  ephyraeCount: ephyrae,
+});
 
 test('zero/zero is a real plotted reading, unlike a missing period', () => {
   const first = reading(1, '2026-02-01', 0, 0);
@@ -23,11 +34,18 @@ test('zero/zero is a real plotted reading, unlike a missing period', () => {
   assert.equal(segments[0][0].polypCount, 0);
   assert.equal(segments[0][0].ephyraeCount, 0);
   assert.equal(exports.splitMeasurementsOnGaps([]).length, 0);
-  assert.equal(exports.splitMeasurementsOnGaps([first, reading(3, '2026-02-11', 0, 4)]).length, 1);
+  assert.equal(
+    exports.splitMeasurementsOnGaps([first, reading(3, '2026-02-11', 0, 4)])
+      .length,
+    1,
+  );
 });
 
 test('gap threshold counts calendar days even across daylight saving', () => {
-  const values = [reading(1, '2026-03-22', 0, 1), reading(2, '2026-04-02', 0, 1)];
+  const values = [
+    reading(1, '2026-03-22', 0, 1),
+    reading(2, '2026-04-02', 0, 1),
+  ];
   assert.equal(exports.splitMeasurementsOnGaps(values).length, 2);
 });
 
@@ -76,14 +94,33 @@ test('selection only resolves to an observed point in the visible window', () =>
   const visible = [reading(1, '2026-02-01', 0, 0)];
   assert.equal(exports.selectedVisibleReading(visible, 1)?.polypCount, 0);
   assert.equal(exports.selectedVisibleReading(visible, 2), null);
-  assert.equal(exports.resolveChartDetail(exports.selectedVisibleReading([], 1), null, null), null);
+  assert.equal(
+    exports.resolveChartDetail(
+      exports.selectedVisibleReading([], 1),
+      null,
+      null,
+    ),
+    null,
+  );
 });
 
 test('detail values retain zeros and omit absent optional salinity', () => {
   const labels = { polyps: 'Polypes', ephyrae: 'Éphyrules', salinity: 'PSU' };
-  const values = exports.chartBiologicalValues({ polypCount: 0, ephyraeCount: 0, salinity: 0 }, labels);
-  assert.deepEqual(Array.from(values, ({ value }) => value), ['0', '0', '0']);
-  assert.equal(exports.chartBiologicalValues({ polypCount: 0, ephyraeCount: 0, salinity: null }, labels).length, 2);
+  const values = exports.chartBiologicalValues(
+    { polypCount: 0, ephyraeCount: 0, salinity: 0 },
+    labels,
+  );
+  assert.deepEqual(
+    Array.from(values, ({ value }) => value),
+    ['0', '0', '0'],
+  );
+  assert.equal(
+    exports.chartBiologicalValues(
+      { polypCount: 0, ephyraeCount: 0, salinity: null },
+      labels,
+    ).length,
+    2,
+  );
 });
 
 test('detail placement prefers above, flips below and clamps to chart bounds', () => {
@@ -97,10 +134,137 @@ test('detail placement prefers above, flips below and clamps to chart bounds', (
   assert.equal(lower.placement, 'above');
   assert.equal(lower.left, 132);
   assert.equal(lower.top, 109);
-  const crowded = exports.placeChartDetail({ x: 120, y: 100 }, bounds, { width: 224, height: 210 });
-  assert.ok(crowded.left >= 8);
-  assert.ok(crowded.left + 224 <= bounds.width - 8);
-  assert.ok(crowded.top >= 8);
-  assert.ok(crowded.top + crowded.maxHeight <= bounds.height - 8);
-  assert.ok(crowded.top >= 108 || crowded.top + crowded.maxHeight <= 92);
+  const anchor = { x: 120, y: 100 };
+  const tall = exports.placeChartDetail(anchor, bounds, {
+    width: 224,
+    height: 170,
+  });
+  assert.equal(tall.placement, 'overlay');
+  assert.equal(tall.left, 8);
+  assert.ok(tall.top >= 8 && tall.top + 170 <= bounds.height - 8);
+  const oversized = exports.placeChartDetail(anchor, bounds, {
+    width: 224,
+    height: 210,
+  });
+  assert.equal(oversized.placement, 'flow');
+});
+
+test('probe placement uses measured width rather than flipping at the midpoint', () => {
+  for (const width of [280, 760, 1200]) {
+    const bounds = { width, height: 320 };
+    const panel = { width: 150, height: 98 };
+    const left = exports.placeChartDetail({ x: 44, y: 22 }, bounds, panel, {
+      axis: 'horizontal',
+    });
+    assert.equal(left.placement, 'right');
+    assert.equal(left.left, 56);
+    const right = exports.placeChartDetail(
+      { x: width - 16, y: 22 },
+      bounds,
+      panel,
+      { axis: 'horizontal' },
+    );
+    assert.equal(right.placement, 'left');
+    assert.equal(right.left + panel.width, width - 28);
+  }
+  const bounds = { width: 800, height: 320 };
+  const panel = { width: 124, height: 78 };
+  const position = exports.placeChartDetail({ x: 410, y: 22 }, bounds, panel, {
+    axis: 'horizontal',
+  });
+  assert.equal(position.placement, 'right');
+});
+
+test('tooltip measurement follows wrapping, resize and the scrolled plot anchor', () => {
+  let notify;
+  let scroll;
+  let scrollLeft = 0;
+  let height = 95;
+  let width = 0;
+  let inFlow = false;
+  const observed = new Set();
+  const tooltip = {};
+  vm.runInNewContext(outputText, {
+    exports: tooltip,
+    ResizeObserver: class {
+      constructor(onResize) {
+        notify = onResize;
+      }
+      observe(element) {
+        observed.add(element);
+      }
+      disconnect() {
+        observed.clear();
+      }
+    },
+  });
+  const canvas = {
+    clientWidth: 320,
+    clientHeight: 180,
+    clientLeft: 0,
+    clientTop: 0,
+    scrollLeft: 0,
+    scrollTop: 0,
+    getBoundingClientRect: () => ({ left: 18, top: 36 }),
+    addEventListener: (type, callback) => {
+      assert.equal(type, 'scroll');
+      scroll = callback;
+    },
+    removeEventListener: (type, callback) => {
+      assert.equal(type, 'scroll');
+      assert.equal(callback, scroll);
+      scroll = null;
+    },
+  };
+  const svg = {
+    getBoundingClientRect: () => ({ height: 180 }),
+    getScreenCTM: () => ({ left: 18 - scrollLeft, top: 36 }),
+    createSVGPoint: () => ({
+      matrixTransform(matrix) {
+        return { x: this.x + matrix.left, y: this.y + matrix.top };
+      },
+    }),
+  };
+  const panel = {
+    offsetParent: canvas,
+    style: {
+      setProperty(name, value) {
+        assert.equal(name, '--chart-tooltip-available-width');
+        width = Number.parseFloat(value);
+      },
+    },
+    getBoundingClientRect: () => ({ width, height }),
+    toggleAttribute: (_, active) => {
+      inFlow = active;
+    },
+    removeAttribute: () => {
+      inFlow = false;
+    },
+  };
+
+  const stop = tooltip.watchChartTooltip(canvas, svg, panel, { x: 24, y: 24 });
+  assert.deepEqual(observed, new Set([canvas, svg, panel]));
+  assert.equal(width, 304);
+  assert.equal(panel.style.top, '32px');
+  assert.equal(panel.style.visibility, 'visible');
+
+  canvas.clientWidth = 240;
+  height = 225; // The same text takes more lines at the narrowed width.
+  notify();
+  assert.equal(width, 224);
+  assert.equal(inFlow, true);
+  assert.equal(panel.style.visibility, 'visible');
+
+  scrollLeft = 28;
+  scroll();
+  assert.equal(inFlow, false);
+  assert.equal(panel.style.visibility, 'hidden');
+  scrollLeft = 0;
+  height = 120;
+  scroll();
+  assert.equal(panel.style.visibility, 'visible');
+  assert.equal(inFlow, false);
+  stop();
+  assert.equal(observed.size, 0);
+  assert.equal(scroll, null);
 });
