@@ -407,7 +407,7 @@ test('weekly and daily points share visibility while preserving ids, square mark
   const css = read('../src/styles/components/biological-trend-chart.css');
   assert.doesNotMatch(css, /\.bio-trend-legend button\.is-weekly::before/);
   const tracking = read('../src/components/BoxTrackingChart.tsx');
-  assert.match(tracking, /temperatureStatus=\{boxId != null/);
+  assert.match(tracking, /temperatureStatus=\{\s*boxId != null/);
   assert.match(
     tracking,
     /historicalTemperature: createTranslator\(language\)\('temperature'\)/,
@@ -831,7 +831,7 @@ test('box publication is wired through both chart consumers, not just count/date
   );
   assert.match(
     tracking,
-    /useHistoricalTemperatures\(boxId, extentStart, extentEnd, historicalRefreshScope\)/,
+    /useHistoricalTemperatures\(\s*boxId,\s*extentStart,\s*extentEnd,\s*historicalRefreshScope,?\s*\)/,
   );
 });
 

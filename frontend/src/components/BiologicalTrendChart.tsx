@@ -139,6 +139,7 @@ type TrendLabels = {
   temperatureOutsideScale?: string;
 
   dailyTemperature?: string;
+  temperatureExtrema?: { locale: string; minimum: string; maximum: string };
   temperatureMultipleSources?: string;
   temperatureCombinedSources?: string;
   temperatureHistoricalSource?: string;
@@ -159,6 +160,7 @@ type ActiveDetail = {
   title: string;
   // Screen readers still get the exact event time; it is not shown in the visible tooltip.
   accessibleTitle?: string;
+  temperatureRange?: string;
   lines: DetailLine[];
 };
 
@@ -683,10 +685,46 @@ export default function BiologicalTrendChart({
     };
     return { detail, measurement, x };
   });
+  const extremaLabels = labels.temperatureExtrema;
+  const extremaFormat = useMemo(
+    () =>
+      new Intl.NumberFormat(extremaLabels?.locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 2,
+      }),
+    [extremaLabels?.locale],
+  );
   const rawTemperatureDetails = plottedTemperatures.map((point) => {
     const x = xPosition(point.date);
     const outsideScale = !isTemperatureInScale(point);
     const y = yTemperature(point.average_temperature_c);
+    const daily = isDailyTemperature(point);
+    const temperatureLabel = daily
+      ? (labels.dailyTemperature ?? labels.temperature)
+      : labels.temperature;
+    const temperatureValue =
+      point.week?.valueText ?? String(point.average_temperature_c);
+    const { min_temperature_c: min, max_temperature_c: max } = point;
+    const minimum =
+      daily && min != null && Number.isFinite(min)
+        ? extremaFormat.format(min)
+        : undefined;
+    const maximum =
+      daily && max != null && Number.isFinite(max)
+        ? extremaFormat.format(max)
+        : undefined;
+    const minLabel =
+      extremaLabels && minimum != null
+        ? `${extremaLabels.minimum} ${minimum} °C`
+        : undefined;
+    const maxLabel =
+      extremaLabels && maximum != null
+        ? `${extremaLabels.maximum} ${maximum} °C`
+        : undefined;
+    const temperatureRange =
+      extremaLabels && minimum != null && maximum != null
+        ? `${minimum} – ${maximum} °C`
+        : (minLabel ?? maxLabel);
     const detail: ActiveDetail = {
       id: temperaturePointId(point),
       date: point.date,
@@ -695,11 +733,12 @@ export default function BiologicalTrendChart({
       title: point.week
         ? `${labels.historicalWeek ?? ''} ${point.week.number}, ${point.week.year}`.trim()
         : formatDisplayDate(point.date),
+      temperatureRange,
       lines: [
         {
           kind: 'temperature',
-          label: `${point.week ? labels.temperature : isDailyTemperature(point) ? (labels.dailyTemperature ?? labels.temperature) : labels.temperature} (°C)`,
-          value: point.week?.valueText ?? String(point.average_temperature_c),
+          label: `${temperatureLabel} (°C)`,
+          value: temperatureValue,
         },
         ...(point.week
           ? [
@@ -731,7 +770,19 @@ export default function BiologicalTrendChart({
           : []),
       ],
     };
-    return { point, detail, x, y, outsideScale };
+    const accessibleLabel = [
+      detail.title,
+      `${temperatureLabel}: ${temperatureValue} °C`,
+      minLabel,
+      maxLabel,
+      point.zone_name != null
+        ? `${labels.location}: ${point.zone_name}`
+        : undefined,
+      outsideScale ? labels.temperatureOutsideScale : undefined,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return { point, detail, x, y, outsideScale, accessibleLabel };
   });
   // Share only the presentation of one daily and one historical point at the
   // same original anchor and exact value. A weekly anchor is not an observed day.
@@ -1312,7 +1363,7 @@ export default function BiologicalTrendChart({
 
           {temperatureEnabled &&
             temperatureDetails.map(
-              ({ point, detail, x, y, outsideScale, observations }, index) => (
+              ({ detail, x, y, accessibleLabel, observations }, index) => (
                 // biome-ignore lint/a11y/useSemanticElements: This SVG control keeps the reading, hit area, and keyboard focus together.
                 <g
                   key={detail.id}
@@ -1326,7 +1377,7 @@ export default function BiologicalTrendChart({
                       ? `${chartId}-event-detail`
                       : undefined
                   }
-                  aria-label={`${detail.title}, ${point.week ? labels.temperature : isDailyTemperature(point) ? (labels.dailyTemperature ?? labels.temperature) : labels.temperature}: ${point.week?.valueText ?? point.average_temperature_c} °C${point.zone_name != null ? `, ${labels.location}: ${point.zone_name}` : ''}${outsideScale ? `, ${labels.temperatureOutsideScale ?? ''}` : ''}`}
+                  aria-label={accessibleLabel}
                   onMouseEnter={() => setHoveredDetail(detail)}
                   onMouseLeave={() => setHoveredDetail(null)}
                   onFocus={() => setFocusedDetail(detail)}
@@ -1547,6 +1598,9 @@ export default function BiologicalTrendChart({
                     <span key={item.kind} className="is-temperature">
                       <small>{item.label}</small>
                       <strong>{item.value}</strong>
+                      {visibleDetail.temperatureRange ? (
+                        <small>{visibleDetail.temperatureRange}</small>
+                      ) : null}
                     </span>
                   ))}
               </div>
@@ -1643,12 +1697,13 @@ export default function BiologicalTrendChart({
           role="group"
           aria-label={labels.temperature}
         >
-          {overlappingTemperatures.map(({ detail, point }) => (
+          {overlappingTemperatures.map(({ detail, point, accessibleLabel }) => (
             <button
               key={detail.id}
               type="button"
               className="bio-trend-event-choice is-temperature"
               aria-pressed={selectedTemperature?.detail.id === detail.id}
+              aria-label={detail.temperatureRange ? accessibleLabel : undefined}
               onClick={() => setPinnedDetail(detail)}
               onFocus={() => setFocusedDetail(detail)}
               onBlur={() => setFocusedDetail(null)}

@@ -2052,6 +2052,88 @@ test('different values, distinct days, unknown sources, nulls and single sources
   assert.equal(temperatureChoices(nodes).length, 2);
 });
 
+test('daily extrema use a localized probe-style range and label only known bounds', () => {
+  for (const language of ['fr', 'en', 'ja']) {
+    const catalog = loadI18n().translations[language];
+    const decimal = language === 'fr' ? ',' : '.';
+    const zero = `0${decimal}0`;
+    const high = `2${decimal}25`;
+    const daily = {
+      date: '2026-01-08',
+      average_temperature_c: 0,
+      zone_id: 7,
+      zone_name: 'Cold room',
+    };
+    const bounds = { min_temperature_c: 0, max_temperature_c: 2.25 };
+    const minimum = `${catalog.minTemperature} ${zero} °C`;
+    const maximum = `${catalog.maxTemperature} ${high} °C`;
+    const cases = [
+      [{ ...daily, ...bounds }, `${zero} – ${high} °C`, [minimum, maximum]],
+      [
+        { ...daily, max_temperature_c: 0, min_temperature_c: null },
+        `${catalog.maxTemperature} ${zero} °C`,
+        [`${catalog.maxTemperature} ${zero} °C`],
+      ],
+      [{ ...daily, min_temperature_c: 0 }, minimum, [minimum]],
+      [{ ...daily, min_temperature_c: null }, undefined, []],
+      [{ ...daily, ...bounds, source_kind: 'unknown' }, undefined, []],
+      [
+        {
+          ...bounds,
+          date: daily.date,
+          average_temperature_c: 15,
+          week: {
+            id: 2,
+            year: 2026,
+            number: 2,
+            start: '2026-01-05',
+            end: '2026-01-11',
+            valueText: '15.00',
+          },
+        },
+        undefined,
+        [],
+      ],
+    ];
+    for (const [point, range, expectedLabels] of cases) {
+      const harness = mountTrendChart({
+        temperatures: [point],
+        labels: {
+          ...temperatureLabels(catalog),
+          temperatureExtrema: {
+            locale: language,
+            minimum: catalog.minTemperature,
+            maximum: catalog.maxTemperature,
+          },
+        },
+      });
+      const [control] = temperatureControls(harness.render());
+      const name = control.props['aria-label'];
+      const extrema = name
+        .split(', ')
+        .filter((text) =>
+          [catalog.minTemperature, catalog.maxTemperature].some((label) =>
+            text.startsWith(`${label} `),
+          ),
+        );
+      assert.deepEqual(extrema, expectedLabels);
+      control.props.onFocus();
+      const tooltip = chartTooltip(harness.render());
+      const valueRow = chartNodes(tooltip).find(
+        (node) => node.type === 'span' && hasClass(node, 'is-temperature'),
+      );
+      const [label, ...values] = valueRow.props.children.filter(Boolean);
+      assert.ok(nodeText(label).endsWith('(°C)'));
+      assert.deepEqual(
+        values.map(nodeText),
+        range
+          ? [String(daily.average_temperature_c), range]
+          : [point.week?.valueText ?? '0'],
+      );
+    }
+  }
+});
+
 test('coincident same-day same-value zones retain separate native temperature buttons and details', () => {
   const harness = mountTrendChart({
     temperatures: [
@@ -2060,14 +2142,22 @@ test('coincident same-day same-value zones retain separate native temperature bu
         average_temperature_c: 22,
         zone_id: 7,
         zone_name: 'Cold room',
+        min_temperature_c: 0,
+        max_temperature_c: 23,
       },
       {
         date: '2026-01-08',
         average_temperature_c: 22,
         zone_id: 8,
         zone_name: 'Warm room',
+        min_temperature_c: 21,
+        max_temperature_c: 24,
       },
     ],
+    labels: {
+      ...temperatureLabels(loadI18n().translations.en),
+      temperatureExtrema: { locale: 'en', minimum: 'Min.', maximum: 'Max.' },
+    },
   });
   const choices = (nodes) =>
     nodes.filter(
@@ -2096,6 +2186,12 @@ test('coincident same-day same-value zones retain separate native temperature bu
       'Enter/Space activation is provided by a native button',
     );
     assert.equal(button.key, points[index].key);
+    assert.equal(button.props['aria-label'], points[index].props['aria-label']);
+    assert.ok(
+      button.props['aria-label'].includes(
+        index ? 'Min. 21.0 °C, Max. 24.0 °C' : 'Min. 0.0 °C, Max. 23.0 °C',
+      ),
+    );
     assert.ok(nodeText(button).includes('22 °C'));
     assert.ok(nodeText(button).includes(room));
     button.props.onMouseEnter();
