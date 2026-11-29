@@ -323,10 +323,11 @@ Before adding a constraint to existing data, check in read-only mode whether the
 ## Backend test discovery
 
 - From `backend/`, run `uv run python manage.py test --settings=config.test_settings --noinput` for Django test discovery; add a module (for example, `apps.sharing`) for a targeted check.
+- In CI, `scripts/run_backend_test_shard.py` performs the same label-free discovery for the two backend shard jobs and fails the job when any test module cannot be imported, so a broken import can never pass silently.
 - Run `check` and `makemigrations --check --dry-run` with `--settings=config.preflight_settings` in the same verified child session.
 - Skipping PostgreSQL tests does not validate PostgreSQL locks, constraints, or migrations. The `backend-postgres` job in the [single workflow](../../.github/workflows/ci.yml) runs its targeted suites against a disposable PostgreSQL 18 service.
 - For a cross-cutting change, check permission denials, audit, and rollback. For measurements, cover zero, missing values, concurrency, and weekly conflicts.
 
-On PRs, `changes` selects frontend, backend, PostgreSQL, and deployment checks based on the diff. Documentation and the bundle are always checked. On every push to `main`, all jobs are selected without checking paths, even for a documentation change. In particular, deployment requires `Frontend checks` and `Backend checks` to succeed for the exact commit. SQLite discovery uses two processes. PostgreSQL regression tests remain isolated in a separate job. In `main` branch protection, require only `ci-ok`: jobs skipped by the filter are not failures.
+On PRs, `changes` selects frontend, backend, PostgreSQL, and deployment checks based on the diff. Documentation and the bundle are always checked. On every push to `main`, all jobs are selected without checking paths, even for a documentation change. In particular, deployment requires `Frontend checks` and `Backend checks` to succeed for the exact commit. Frontend and backend changes each run as two parallel jobs (frontend tests and build; the cultures shard and the remaining shard), so `ci-ok` waits for the slowest of them. SQLite discovery uses two processes per shard, and frontend test workers are capped at the four vCPUs of the GitHub-hosted runner. PostgreSQL regression tests remain isolated in a separate job. In `main` branch protection, require only `ci-ok`: jobs skipped by the filter are not failures.
 
 See the separate [deployment procedure](deployment-operations.md); these checks do not authorize any action on the VM.
