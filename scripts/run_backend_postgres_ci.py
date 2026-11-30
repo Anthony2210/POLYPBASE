@@ -59,8 +59,20 @@ PLANNED_WEEKDAY_LABELS = (
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_is_refused_while_any_box_has_one",
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_reverses_when_every_value_is_null",
 )
+PLANNING_STATUS_LABELS = (
+    "apps.cultures.test_overview_weekly_planning",
+    "apps.cultures.test_box_planned_weekday_bulk",
+)
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:],
+    (
+        f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
+        "test_misses_require_an_existing_active_box_on_the_planned_day"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[1]}.BulkPlannedWeekdayTests."
+        "test_later_failure_rolls_back_earlier_box_and_audit"
+    ),
     (
         "apps.cultures.test_box_planned_weekday_migrations.BoxPlannedWeekdayMigrationTests."
         "test_applies_without_data_changes_enforces_range_and_reverses"
@@ -288,7 +300,7 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    PLANNED_WEEKDAY_LABELS,
+                    (*PLANNED_WEEKDAY_LABELS, *PLANNING_STATUS_LABELS),
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
