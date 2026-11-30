@@ -518,9 +518,9 @@ test('all six BoxPage stepper consumers retain their count/salinity updater wiri
   }
 });
 
-test('all seven BoxPage InfoPill consumers pass their labels, values and emphasis to the extracted component', () => {
+test('all six BoxPage InfoPill consumers pass their labels, values and emphasis to the extracted component', () => {
   const elements = uses('InfoPill');
-  assert.equal(elements.length, 7);
+  assert.equal(elements.length, 6);
   const Component = loadComponent('InfoPill', modules);
   for (const missing of [false, true]) {
     const context = {
@@ -543,7 +543,6 @@ test('all seven BoxPage InfoPill consumers pass their labels, values and emphasi
       ['createdOn', missing ? 'noDate' : 'date:2026-10-12'],
       ['zones', 'noZone'],
       ['plannedWeekdayLabel', 'planned-day-value'],
-      ['zoneSalinityShort', missing ? '—' : '0 PSU'],
       ['boxSalinityShort', missing ? '—' : '0 PSU'],
       ['temperatureShort', missing ? '—' : '0 °C'],
     ];
