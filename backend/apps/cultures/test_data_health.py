@@ -14,7 +14,6 @@ from io import StringIO
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
-from django.db.models import CharField
 from django.test import TestCase
 from django.utils import timezone
 
@@ -40,12 +39,79 @@ WRITE_STATEMENT = re.compile(
 class SchemaSurgeryMixin:
     """Drop a constraint for one test and restore it afterwards.
 
-    Requires TransactionTestCase: the SQLite schema editor refuses to run
+    Requires TransactionTestCase: the SQLite schema surgery refuses to run
     inside the atomic block of a TestCase.
+
+    On SQLite nothing is rebuilt through Django's schema editor: a Django
+    remake re-emits the column-level CHECKs written by raw-SQL migrations as
+    table-level constraints, and those then break a later
+    ALTER TABLE ... DROP COLUMN on SQLite builds compiled without the
+    double-quoted-string fallback (the CI runners). Every change is instead
+    reverted from the table's own stored DDL or from the exact dropped index
+    SQL, so the stored schema is byte-identical again after the test.
     """
+
+    def _sqlite_table_ddl(self, cursor, table):
+        cursor.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=%s", [table]
+        )
+        row = cursor.fetchone()
+        assert row and row[0], f"no stored CREATE statement for {table}"
+        return row[0]
+
+    def _sqlite_triggers(self, cursor, table):
+        return cursor.execute(
+            "SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name=%s",
+            [table],
+        ).fetchall()
+
+    def _sqlite_rebuild_table(self, table, create_ddl, triggers=None):
+        """Recreate a SQLite table from an explicit CREATE TABLE statement.
+
+        ``create_ddl`` must carry the real table name in its header; only that
+        first header occurrence is rewritten to the temporary name, so the
+        stored column definitions survive byte-identically. Indexes are saved
+        and recreated. ``triggers`` selects the triggers to recreate: None
+        saves and recreates the current ones, an explicit list restores
+        triggers dropped by an earlier rebuild, [] recreates none.
+        """
+        tmp = f"new__{table}"
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA foreign_keys")
+            fk_was = cursor.fetchone()[0]
+            cursor.execute("PRAGMA legacy_alter_table")
+            legacy_was = cursor.fetchone()[0]
+            indexes = cursor.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=%s"
+                " AND sql IS NOT NULL",
+                [table],
+            ).fetchall()
+            if triggers is None:
+                triggers = self._sqlite_triggers(cursor, table)
+            cursor.execute("PRAGMA foreign_keys=OFF")
+            cursor.execute("PRAGMA legacy_alter_table=ON")
+            try:
+                cursor.execute(
+                    create_ddl.replace(
+                        f'CREATE TABLE "{table}"', f'CREATE TABLE "{tmp}"', 1
+                    )
+                )
+                cursor.execute(f'INSERT INTO "{tmp}" SELECT * FROM "{table}"')
+                cursor.execute(f'DROP TABLE "{table}"')
+                cursor.execute(f'ALTER TABLE "{tmp}" RENAME TO "{table}"')
+                for (sql,) in indexes:
+                    cursor.execute(sql)
+                for (sql,) in triggers:
+                    cursor.execute(sql)
+            finally:
+                cursor.execute(f"PRAGMA foreign_keys={'ON' if fk_was else 'OFF'}")
+                cursor.execute(
+                    f"PRAGMA legacy_alter_table={'ON' if legacy_was else 'OFF'}"
+                )
 
     def _drop_constraint(self, model, name, fakes=()):
         constraint = next(c for c in model._meta.constraints if c.name == name)
+        table = model._meta.db_table
 
         def restore_sql():
             pks = fakes() if callable(fakes) else fakes
@@ -63,57 +129,54 @@ class SchemaSurgeryMixin:
 
             self.addCleanup(restore)
             return
-        # SQLite: a conditional UniqueConstraint is a named index and can be
-        # dropped directly; a CHECK needs the connection pragma; an inline
-        # (non-conditional) UNIQUE lives in the table DDL, so the table is
-        # rebuilt once with the constraint filtered out of the model meta.
+        # SQLite: a conditional UniqueConstraint is a named (partial) index
+        # and is dropped directly, restored from its exact stored SQL; a
+        # non-conditional UNIQUE is a table-level clause of the stored DDL, so
+        # the table is rebuilt from that DDL minus the clause; a CHECK only
+        # needs the connection pragma.
         from django.db.models import UniqueConstraint
 
         if isinstance(constraint, UniqueConstraint):
             with connection.cursor() as cursor:
-                named = cursor.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='index' AND name=?", [name]
+                row = cursor.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='index' AND name=%s",
+                    [name],
                 ).fetchone()
-            if named:
-                with connection.schema_editor() as editor:
-                    editor.execute(f'DROP INDEX "{name}"')
+            if row:
+                index_sql = row[0]
+                with connection.cursor() as cursor:
+                    cursor.execute(f'DROP INDEX "{name}"')
 
                 def restore():
                     restore_sql()
-                    with connection.schema_editor() as editor:
-                        editor.add_constraint(model, constraint)
+                    with connection.cursor() as cursor:
+                        cursor.execute(index_sql)
 
                 self.addCleanup(restore)
                 return
-        elif not isinstance(constraint, UniqueConstraint):
             with connection.cursor() as cursor:
-                cursor.execute("PRAGMA ignore_check_constraints=ON")
+                original_ddl = self._sqlite_table_ddl(cursor, table)
+            stripped = re.sub(
+                r',\s*CONSTRAINT "%s" UNIQUE \([^)]*\)' % re.escape(name),
+                "",
+                original_ddl,
+                count=1,
+            )
+            assert stripped != original_ddl, f"no stored clause for {name} on {table}"
+            self._sqlite_rebuild_table(table, stripped)
 
             def restore():
-                with connection.cursor() as cursor:
-                    cursor.execute("PRAGMA ignore_check_constraints=OFF")
+                restore_sql()
+                self._sqlite_rebuild_table(table, original_ddl)
 
             self.addCleanup(restore)
             return
         with connection.cursor() as cursor:
-            triggers = cursor.execute(
-                "SELECT name, sql FROM sqlite_master WHERE type='trigger'"
-            ).fetchall()
-            for trigger_name, trigger_sql in triggers:
-                if model._meta.db_table in (trigger_sql or ""):
-                    cursor.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
-        original = model._meta.constraints
-        model._meta.constraints = [c for c in original if c.name != name]
-        try:
-            with connection.schema_editor() as editor:
-                editor._remake_table(model)
-        finally:
-            model._meta.constraints = original
+            cursor.execute("PRAGMA ignore_check_constraints=ON")
 
         def restore():
-            restore_sql()
-            with connection.schema_editor() as editor:
-                editor.add_constraint(model, constraint)
+            with connection.cursor() as cursor:
+                cursor.execute("PRAGMA ignore_check_constraints=OFF")
 
         self.addCleanup(restore)
 
@@ -146,26 +209,26 @@ class SchemaSurgeryMixin:
 
             self.addCleanup(restore)
             return
-        # SQLite keeps a field-level UNIQUE as an inline autoindex; rebuild the
-        # table without it, after dropping the triggers that reference it.
+        # SQLite stores a field-level UNIQUE inline in the column definition.
+        # Rebuild the table from its own stored DDL minus that UNIQUE, without
+        # the triggers: they RAISE(ABORT) on the duplicate local ID this test
+        # inserts. The restore rebuilds the original DDL and triggers.
         with connection.cursor() as cursor:
-            triggers = cursor.execute(
-                "SELECT name, sql FROM sqlite_master WHERE type='trigger'"
-            ).fetchall()
-            for trigger_name, trigger_sql in triggers:
-                if table in (trigger_sql or ""):
-                    cursor.execute(f'DROP TRIGGER IF EXISTS "{trigger_name}"')
-        old = model._meta.get_field(field_name)
-        new = CharField(max_length=old.max_length)
-        new.set_attributes_from_name(field_name)
-        new.model = model
-        with connection.schema_editor() as editor:
-            editor.alter_field(model, old, new, strict=True)
+            original_ddl = self._sqlite_table_ddl(cursor, table)
+            triggers = self._sqlite_triggers(cursor, table)
+        column = model._meta.get_field(field_name).column
+        stripped = re.sub(
+            r'("%s"\s+[^,]+?)\s+UNIQUE\b' % re.escape(column),
+            r"\1",
+            original_ddl,
+            count=1,
+        )
+        assert stripped != original_ddl, f"no inline UNIQUE on {table}.{column}"
+        self._sqlite_rebuild_table(table, stripped, triggers=[])
 
         def restore():
             restore_sql()
-            with connection.schema_editor() as editor:
-                editor.alter_field(model, new, old, strict=True)
+            self._sqlite_rebuild_table(table, original_ddl, triggers=triggers)
 
         self.addCleanup(restore)
 
