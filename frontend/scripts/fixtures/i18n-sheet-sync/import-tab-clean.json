@@ -1,0 +1,54 @@
+{
+  "range": "'À vérifier'!A1:J4",
+  "majorDimension": "ROWS",
+  "values": [
+    [
+      "section",
+      "key",
+      "language",
+      "reason",
+      "FR source",
+      "current text",
+      "reviewer role",
+      "Validation",
+      "Correction",
+      "Remarks"
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetHint",
+      "en",
+      "AI text",
+      "Aide pour {name}.",
+      "Help for {name}.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetHint",
+      "ja",
+      "AI text",
+      "Aide pour {name}.",
+      "ヘルプ: {name}",
+      "japanese-reviewer",
+      "Done",
+      "ヘルプ: {name} (v2)",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetNotice",
+      "en",
+      "source changed",
+      "Notification du widget.",
+      "Widget notification.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ]
+  ]
+}

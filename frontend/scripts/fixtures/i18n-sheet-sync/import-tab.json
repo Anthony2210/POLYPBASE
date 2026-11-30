@@ -1,0 +1,138 @@
+{
+  "range": "'À vérifier'!A1:J11",
+  "majorDimension": "ROWS",
+  "values": [
+    [
+      "section",
+      "key",
+      "language",
+      "reason",
+      "FR source",
+      "current text",
+      "reviewer role",
+      "Validation",
+      "Correction",
+      "Remarks"
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetHint",
+      "en",
+      "AI text",
+      "Aide pour {name}.",
+      "Help for {name}.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetHint",
+      "ja",
+      "AI text",
+      "Aide pour {name}.",
+      "ヘルプ: {name}",
+      "japanese-reviewer",
+      "Done",
+      "ヘルプ: {name} (v2)",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetNotice",
+      "en",
+      "source changed",
+      "Notification du widget.",
+      "Widget notification.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetCount",
+      "en",
+      "AI text",
+      "Il reste {count} widgets.",
+      "{count} widgets left.",
+      "english-reviewer",
+      "Done",
+      "widgets restants",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetCount",
+      "ja",
+      "AI text",
+      "Il reste {count} widgets.",
+      "残り {count} 個のウィジェット。",
+      "japanese-reviewer",
+      "",
+      "残り {count} {extra}",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetDone",
+      "en",
+      "AI text",
+      "Widget prêt.",
+      "Widget ready.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetDone",
+      "ja",
+      "AI text",
+      "Widget prêt.",
+      "ウィジェット準備完了。",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetEnOnly",
+      "en",
+      "AI text",
+      "Vieux bouton du widget.",
+      "Widget button.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetGone",
+      "en",
+      "AI text",
+      "Clé supprimée.",
+      "Removed key.",
+      "english-reviewer",
+      "Done",
+      "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetFormula",
+      "en",
+      "AI text",
+      "Total du widget.",
+      "Widget total.",
+      "english-reviewer",
+      "Done",
+      "=SUM(A1:A2)",
+      ""
+    ]
+  ]
+}
