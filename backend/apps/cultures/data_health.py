@@ -119,48 +119,52 @@ def check_box_location_pointer_inconsistency(*, organization_id, example_limit):
 
     Source: movement_week_diagnostics.current_pointer_inconsistencies and the
     location diagnostic CURRENT_POINTER_MISMATCH / INACTIVE_WITH_CURRENT_LOCATION.
+
+    Unit: one affected box, counted identically with and without
+    --organization-id; a box matching several variants is counted once and
+    lists every matching issue.
     """
-    base = _pointer_base(organization_id)
-    variants = (
-        (
-            "open_period_without_pointer",
-            base.filter(thermal_zone__isnull=True, open_periods__gt=0),
-        ),
-        (
-            "pointer_without_open_period",
-            base.filter(thermal_zone__isnull=False, open_periods=0),
-        ),
-        (
-            "pointer_differs_from_open_periods",
-            base.filter(thermal_zone__isnull=False, open_periods__gt=0)
-            .annotate(
-                open_pointer=Exists(
-                    BoxLocation.objects.filter(
-                        box_id=OuterRef("pk"),
-                        ends_at__isnull=True,
-                        end_date_unknown=False,
-                        thermal_zone_id=OuterRef("thermal_zone_id"),
-                    )
-                ),
+    base = _pointer_base(organization_id).annotate(
+        open_pointer=Exists(
+            BoxLocation.objects.filter(
+                box_id=OuterRef("pk"),
+                ends_at__isnull=True,
+                end_date_unknown=False,
+                thermal_zone_id=OuterRef("thermal_zone_id"),
             )
-            .filter(open_pointer=False),
-        ),
-        (
-            "inactive_with_location",
-            base.filter(status=Box.Status.INACTIVE).filter(
-                Q(thermal_zone__isnull=False) | Q(open_periods__gt=0)
-            ),
-        ),
+        )
     )
-    count = 0
+    qs = base.filter(
+        Q(thermal_zone__isnull=True, open_periods__gt=0)
+        | Q(thermal_zone__isnull=False, open_periods=0)
+        | Q(thermal_zone__isnull=False, open_periods__gt=0, open_pointer=False)
+        | (
+            Q(status=Box.Status.INACTIVE)
+            & (Q(thermal_zone__isnull=False) | Q(open_periods__gt=0))
+        )
+    )
+    count = qs.count()
     examples = []
-    for label, qs in variants:
-        count += qs.count()
-        for pk in qs.order_by("pk").values_list("pk", flat=True)[:example_limit]:
-            examples.append({"id": pk, "issue": label})
-    return _finish(
-        "box_location_pointer_inconsistency", count, examples[:example_limit]
-    )
+    for row in qs.order_by("pk").values(
+        "pk", "status", "thermal_zone_id", "open_periods", "open_pointer"
+    )[:example_limit]:
+        issues = []
+        if row["thermal_zone_id"] is None and row["open_periods"] > 0:
+            issues.append("open_period_without_pointer")
+        if row["thermal_zone_id"] is not None and row["open_periods"] == 0:
+            issues.append("pointer_without_open_period")
+        if (
+            row["thermal_zone_id"] is not None
+            and row["open_periods"] > 0
+            and not row["open_pointer"]
+        ):
+            issues.append("pointer_differs_from_open_periods")
+        if row["status"] == Box.Status.INACTIVE and (
+            row["thermal_zone_id"] is not None or row["open_periods"] > 0
+        ):
+            issues.append("inactive_with_location")
+        examples.append({"id": row["pk"], "issues": issues})
+    return _finish("box_location_pointer_inconsistency", count, examples)
 
 
 def check_multiple_open_periods(*, organization_id, example_limit):

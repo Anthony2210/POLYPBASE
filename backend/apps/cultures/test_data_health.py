@@ -340,13 +340,9 @@ class DataHealthCheckTests(DataHealthTestCase):
         self.assertEqual(code, 1)
         result = self.check(report, "box_location_pointer_inconsistency")
         self.assertEqual(result["count"], 2)
-        issues = {tuple(sorted(e.items())) for e in result["examples"]}
-        self.assertIn(
-            (("id", pointer_only.pk), ("issue", "pointer_without_open_period")), issues
-        )
-        self.assertIn(
-            (("id", inactive.pk), ("issue", "inactive_with_location")), issues
-        )
+        issues = {e["id"]: e["issues"] for e in result["examples"]}
+        self.assertEqual(issues[pointer_only.pk], ["pointer_without_open_period"])
+        self.assertEqual(issues[inactive.pk], ["inactive_with_location"])
 
     def test_multiple_open_periods(self):
         code, report = self.run_json()

@@ -66,7 +66,9 @@ class DataHealthCommandTests(DataHealthTestCase):
         )
         base_keys = {"name", "ok", "count", "examples"}
         for entry in report["checks"]:
-            self.assertLessEqual(set(entry), base_keys | {"skipped_non_integer_values"}, entry)
+            self.assertLessEqual(
+                set(entry), base_keys | {"skipped_non_integer_values"}, entry
+            )
             self.assertLessEqual(base_keys, set(entry), entry)
         failing = self.check(report, "unclassified_movements")
         self.assertEqual(failing["count"], 1)
@@ -183,10 +185,16 @@ class DataHealthSchemaTests(
         code, report = self.run_json()
         self.assertEqual(code, 1)
         result = self.check(report, "box_global_code_duplicate")
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["examples"][0]["global_code"], "AAA-BBB-1.001")
-        self.assertEqual(result["examples"][0]["box_count"], 2)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in result["examples"]}, {self.box.pk, duplicate.pk}
+        )
+        self.assertEqual(
+            {e["global_code"] for e in result["examples"]}, {"AAA-BBB-1.001"}
+        )
         code, report = self.run_json("--organization-id", str(self.org.pk))
         scoped = self.check(report, "box_global_code_duplicate")
         self.assertEqual(scoped["count"], 2)
-        self.assertEqual(set(scoped["examples"]), {self.box.pk, duplicate.pk})
+        self.assertEqual(
+            {e["id"] for e in scoped["examples"]}, {self.box.pk, duplicate.pk}
+        )

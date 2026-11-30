@@ -6,7 +6,7 @@ SQL-side aggregation, bounded examples, sources documented per check.
 """
 
 from django.db import connection
-from django.db.models import Count, Exists, F, OuterRef, Q, TextField, Value
+from django.db.models import Count, Exists, F, OuterRef, Q, TextField, Value, Window
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Concat, Coalesce
 
@@ -171,30 +171,34 @@ def check_movement_period_mismatch(*, organization_id, example_limit):
 
 
 def check_measurement_week_duplicates(*, organization_id, example_limit):
-    """Boxes with more than one canonical biological measurement in one ISO week.
+    """Canonical measurements sharing one box and ISO week.
 
     Source: check_biological_measurement_duplicates, the decision "one canonical
     reading per box and ISO week" and the partial unique constraint
     unique_biological_measurement_per_box_week.
+
+    Unit: one offending canonical measurement row, counted identically with and
+    without --organization-id.
     """
     qs = BiologicalMeasurement.objects.canonical()
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
-    groups = list(
-        qs.values("box_id", "week_start")
-        .annotate(rows=Count("pk"))
-        .filter(rows__gt=1)
-        .order_by("box_id", "week_start")
-    )
+    qs = qs.annotate(
+        week_rows=Window(
+            expression=Count("pk"), partition_by=[F("box_id"), F("week_start")]
+        )
+    ).filter(week_rows__gt=1)
     examples = [
         {
-            "box_id": group["box_id"],
-            "week_start": group["week_start"].isoformat(),
-            "measurement_count": group["rows"],
+            "id": row["pk"],
+            "box_id": row["box_id"],
+            "week_start": row["week_start"].isoformat(),
         }
-        for group in groups[:example_limit]
+        for row in qs.order_by("pk").values("pk", "box_id", "week_start")[
+            :example_limit
+        ]
     ]
-    return _finish("measurement_week_duplicates", len(groups), examples)
+    return _finish("measurement_week_duplicates", qs.count(), examples)
 
 
 def check_measurement_null_vs_zero(*, organization_id, example_limit):
@@ -347,7 +351,9 @@ def check_movement_without_audit(*, organization_id, example_limit):
         .annotate(movement_key=_movement_key_text())
         .annotate(
             pair=Concat(
-                F("organization_id"), Value(":"), F("movement_key"),
+                F("organization_id"),
+                Value(":"),
+                F("movement_key"),
                 output_field=TextField(),
             )
         )
@@ -357,7 +363,9 @@ def check_movement_without_audit(*, organization_id, example_limit):
         BoxMovement.objects.annotate(pk_text=Cast("pk", TextField()))
         .annotate(
             pair=Concat(
-                F("box__organization_id"), Value(":"), F("pk_text"),
+                F("box__organization_id"),
+                Value(":"),
+                F("pk_text"),
                 output_field=TextField(),
             )
         )
@@ -377,9 +385,9 @@ def check_audit_dangling_movement_reference(*, organization_id, example_limit):
     JSON key is compared as text (a ``jsonb = bigint`` comparison would be an
     operator error on PostgreSQL).
     """
-    movement_ids = BoxMovement.objects.annotate(
-        pk_text=Cast("pk", TextField())
-    ).values("pk_text")
+    movement_ids = BoxMovement.objects.annotate(pk_text=Cast("pk", TextField())).values(
+        "pk_text"
+    )
     qs = (
         AuditLog.objects.filter(metadata__has_key="movement_id")
         .annotate(movement_key=_movement_key_text())

@@ -7,9 +7,9 @@ The migration-readiness and informational categories of that scan are one-off
 pre-migration evidence and are deliberately not repeated here.
 """
 
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 
-from apps.cultures.data_health import _finish, _ids
+from apps.cultures.data_health import _boxes, _finish, _ids
 from apps.cultures.models import Box
 
 from .models import LocalStrainIdentity, Strain
@@ -27,32 +27,26 @@ def check_box_global_code_duplicate(*, organization_id, example_limit):
 
     Source: taxonomy.diagnostics BOX_GLOBAL_CODE_DUPLICATES and the unique
     constraint on Box.global_code.
+
+    Unit: one affected box, counted identically with and without
+    --organization-id.
     """
-    if organization_id is not None:
-        qs = (
-            Box.objects.filter(organization_id=organization_id)
-            .annotate(
-                duplicated=Exists(
-                    Box.objects.filter(global_code=OuterRef("global_code")).exclude(
-                        pk=OuterRef("pk")
-                    )
+    qs = (
+        _boxes(organization_id)
+        .annotate(
+            duplicated=Exists(
+                Box.objects.filter(global_code=OuterRef("global_code")).exclude(
+                    pk=OuterRef("pk")
                 )
             )
-            .filter(duplicated=True)
         )
-        return _ids("box_global_code_duplicate", qs, example_limit)
-    groups = list(
-        Box.objects.values("global_code")
-        .annotate(rows=Count("pk"))
-        .filter(rows__gt=1)
-        .order_by("global_code")
+        .filter(duplicated=True)
     )
     examples = [
-        {"global_code": group["global_code"], "box_count": group["rows"]}
-        for group in groups[:example_limit]
+        {"id": row["pk"], "global_code": row["global_code"]}
+        for row in qs.order_by("pk").values("pk", "global_code")[:example_limit]
     ]
-
-    return _finish("box_global_code_duplicate", len(groups), examples)
+    return _finish("box_global_code_duplicate", qs.count(), examples)
 
 
 def check_strain_species_code_duplicate(*, organization_id, example_limit):
@@ -60,36 +54,26 @@ def check_strain_species_code_duplicate(*, organization_id, example_limit):
 
     Source: taxonomy.diagnostics CURRENT_SPECIES_CODE_DUPLICATES and the unique
     constraint unique_strain_per_species.
-    """
-    if organization_id is not None:
-        qs = (
-            _strains(organization_id)
-            .annotate(
-                duplicated=Exists(
-                    Strain.objects.filter(
-                        species_id=OuterRef("species_id"), code=OuterRef("code")
-                    ).exclude(pk=OuterRef("pk"))
-                )
-            )
-            .filter(duplicated=True)
-        )
-        return _ids("strain_species_code_duplicate", qs, example_limit)
-    groups = list(
-        Strain.objects.values("species_id", "code")
-        .annotate(rows=Count("pk"))
-        .filter(rows__gt=1)
-        .order_by("species_id", "code")
-    )
 
+    Unit: one affected strain, counted identically with and without
+    --organization-id.
+    """
+    qs = (
+        _strains(organization_id)
+        .annotate(
+            duplicated=Exists(
+                Strain.objects.filter(
+                    species_id=OuterRef("species_id"), code=OuterRef("code")
+                ).exclude(pk=OuterRef("pk"))
+            )
+        )
+        .filter(duplicated=True)
+    )
     examples = [
-        {
-            "species_id": group["species_id"],
-            "code": group["code"],
-            "strain_count": group["rows"],
-        }
-        for group in groups[:example_limit]
+        {"id": row["pk"], "species_id": row["species_id"], "code": row["code"]}
+        for row in qs.order_by("pk").values("pk", "species_id", "code")[:example_limit]
     ]
-    return _finish("strain_species_code_duplicate", len(groups), examples)
+    return _finish("strain_species_code_duplicate", qs.count(), examples)
 
 
 def check_owned_strain_global_duplicate(*, organization_id, example_limit):
@@ -97,65 +81,55 @@ def check_owned_strain_global_duplicate(*, organization_id, example_limit):
 
     Source: taxonomy.diagnostics CANONICAL_OWNED_DUPLICATES and the partial unique
     constraint unique_owned_strain_per_global_identity.
-    """
-    qs = _strains(organization_id).filter(
-        organization__isnull=False, global_identity__isnull=False
-    )
-    groups = list(
-        qs.values("organization_id", "global_identity_id")
-        .annotate(rows=Count("pk"))
-        .filter(rows__gt=1)
-        .order_by("organization_id", "global_identity_id")
-    )
 
+    Unit: one affected strain, counted identically with and without
+    --organization-id.
+    """
+    qs = (
+        _strains(organization_id)
+        .filter(organization__isnull=False, global_identity__isnull=False)
+        .annotate(
+            duplicated=Exists(
+                Strain.objects.filter(
+                    organization_id=OuterRef("organization_id"),
+                    global_identity_id=OuterRef("global_identity_id"),
+                ).exclude(pk=OuterRef("pk"))
+            )
+        )
+        .filter(duplicated=True)
+    )
     examples = [
-        {
-            "organization_id": group["organization_id"],
-            "global_identity_id": group["global_identity_id"],
-            "strain_count": group["rows"],
-        }
-        for group in groups[:example_limit]
+        {"id": row["pk"], "global_identity_id": row["global_identity_id"]}
+        for row in qs.order_by("pk").values("pk", "global_identity_id")[:example_limit]
     ]
-    return _finish("owned_strain_global_duplicate", len(groups), examples)
+    return _finish("owned_strain_global_duplicate", qs.count(), examples)
 
 
 def check_global_identity_multiple_species(*, organization_id, example_limit):
-    """Global strain identities spanning more than one species.
+    """Strains whose global identity spans more than one species.
 
     Source: taxonomy.diagnostics GLOBAL_ID_MULTIPLE_SPECIES.
-    """
-    if organization_id is not None:
-        qs = (
-            _strains(organization_id)
-            .filter(
-                global_identity__isnull=False,
-            )
-            .annotate(
-                other_species=Exists(
-                    Strain.objects.filter(
-                        global_identity_id=OuterRef("global_identity_id")
-                    ).exclude(species_id=OuterRef("species_id"))
-                )
-            )
-            .filter(other_species=True)
-        )
-        return _ids("global_identity_multiple_species", qs, example_limit)
-    groups = list(
-        Strain.objects.filter(global_identity__isnull=False)
-        .values("global_identity_id")
-        .annotate(species_count=Count("species_id", distinct=True))
-        .filter(species_count__gt=1)
-        .order_by("global_identity_id")
-    )
 
+    Unit: one affected strain, counted identically with and without
+    --organization-id.
+    """
+    qs = (
+        _strains(organization_id)
+        .filter(global_identity__isnull=False)
+        .annotate(
+            other_species=Exists(
+                Strain.objects.filter(
+                    global_identity_id=OuterRef("global_identity_id")
+                ).exclude(species_id=OuterRef("species_id"))
+            )
+        )
+        .filter(other_species=True)
+    )
     examples = [
-        {
-            "global_identity_id": group["global_identity_id"],
-            "species_count": group["species_count"],
-        }
-        for group in groups[:example_limit]
+        {"id": row["pk"], "global_identity_id": row["global_identity_id"]}
+        for row in qs.order_by("pk").values("pk", "global_identity_id")[:example_limit]
     ]
-    return _finish("global_identity_multiple_species", len(groups), examples)
+    return _finish("global_identity_multiple_species", qs.count(), examples)
 
 
 def check_local_identity_assignment_mismatch(*, organization_id, example_limit):

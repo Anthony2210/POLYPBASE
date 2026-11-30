@@ -261,7 +261,7 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         identity = GlobalStrainIdentity.objects.create()
         self.strain.global_identity = identity
         self.strain.save()
-        Strain.objects.create(
+        other = Strain.objects.create(
             species=self.species_b,
             organization=self.other_org,
             code="CCC-DDD-2",
@@ -269,8 +269,10 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         )
         code, report = self.run_json()
         result = self.check(report, "global_identity_multiple_species")
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["examples"][0]["species_count"], 2)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in result["examples"]}, {self.strain.pk, other.pk}
+        )
 
     def test_local_identity_assignment_mismatch(self):
         code, report = self.run_json()
@@ -331,9 +333,16 @@ class DataHealthHistorySchemaTests(
         code, report = self.run_json()
         self.assertEqual(code, 1)
         result = self.check(report, "measurement_week_duplicates")
-        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in result["examples"]},
+            set(
+                BiologicalMeasurement.objects.filter(box=self.box).values_list(
+                    "pk", flat=True
+                )
+            ),
+        )
         self.assertEqual(result["examples"][0]["box_id"], self.box.pk)
-        self.assertEqual(result["examples"][0]["measurement_count"], 2)
 
     def test_strain_species_code_duplicate(self):
         code, report = self.run_json()
@@ -347,9 +356,11 @@ class DataHealthHistorySchemaTests(
         )
         code, report = self.run_json()
         result = self.check(report, "strain_species_code_duplicate")
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["examples"][0]["code"], "AAA-BBB-1")
-        self.assertEqual(result["examples"][0]["strain_count"], 2)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in result["examples"]}, {self.strain.pk, duplicate.pk}
+        )
+        self.assertEqual({e["code"] for e in result["examples"]}, {"AAA-BBB-1"})
 
     def test_owned_strain_global_duplicate(self):
         code, report = self.run_json()
@@ -377,5 +388,5 @@ class DataHealthHistorySchemaTests(
         )
         code, report = self.run_json()
         result = self.check(report, "owned_strain_global_duplicate")
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["examples"][0]["strain_count"], 2)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual({e["id"] for e in result["examples"]}, set(fakes))
