@@ -1,0 +1,410 @@
+"""Read-only history data health checks for ``check_data_health``.
+
+Movement, measurement, cross-reference and audit checks, split from
+``data_health`` to keep each module reviewable. Same rules: ORM reads only,
+SQL-side aggregation, bounded examples, sources documented per check.
+"""
+
+from django.db import connection
+from django.db.models import Count, Exists, F, OuterRef, Q
+
+from apps.accounts.models import OrganizationMembership
+from apps.audit.models import AuditLog
+from apps.measurements.models import BiologicalMeasurement
+
+from .data_health import _boxes, _finish, _ids
+from .models import (
+    BoxLocation,
+    BoxMovement,
+    HistoricalBoxMovement,
+    ParisMovementWeekStart,
+)
+
+WEEK_CANDIDATE_KINDS = (BoxMovement.Kind.ORDINARY, BoxMovement.Kind.UNCLASSIFIED)
+
+# Live-entry origins keep the default 0 for strobila_count; NULL is reserved for
+# historical sources that never measured strobilae (zero invariant).
+LIVE_MEASUREMENT_ORIGINS = (
+    BiologicalMeasurement.Origin.DIRECT_ENTRY,
+    BiologicalMeasurement.Origin.BOX_CREATION,
+)
+
+
+def check_weekly_movement_candidates(*, organization_id, example_limit):
+    """Paris ISO weeks holding more than one ordinary/unclassified movement.
+
+    Source: movement_week_diagnostics.weekly_candidates, the decision "one
+    ordinary movement per ISO week in Europe/Paris" and the partial unique
+    constraint unique_ordinary_box_movement_per_iso_week (unclassified rows are
+    candidates because their provenance is unknown).
+    """
+    qs = BoxMovement.objects.filter(kind__in=WEEK_CANDIDATE_KINDS)
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    groups = list(
+        qs.annotate(week=ParisMovementWeekStart("moved_at"))
+        .values("box_id", "week")
+        .annotate(rows=Count("pk"))
+        .filter(rows__gt=1)
+        .order_by("box_id", "week")
+    )
+    examples = []
+    for group in groups[:example_limit]:
+        ids = list(
+            BoxMovement.objects.filter(
+                box_id=group["box_id"], kind__in=WEEK_CANDIDATE_KINDS
+            )
+            .annotate(week=ParisMovementWeekStart("moved_at"))
+            .filter(week=group["week"])
+            .order_by("pk")
+            .values_list("pk", flat=True)[:example_limit]
+        )
+        examples.append(
+            {
+                "box_id": group["box_id"],
+                "week": group["week"].isoformat(),
+                "movement_ids": ids,
+            }
+        )
+    return _finish("weekly_movement_candidates", len(groups), examples)
+
+
+def check_unclassified_movements(*, organization_id, example_limit):
+    """Movements whose provenance is not established.
+
+    Source: movement_week_diagnostics.unclassified_movements (BoxMovement.Kind
+    documentation: never inferred afterwards).
+    """
+    qs = BoxMovement.objects.filter(kind=BoxMovement.Kind.UNCLASSIFIED)
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("unclassified_movements", qs, example_limit)
+
+
+def check_movement_week_key_mismatch(*, organization_id, example_limit):
+    """Ordinary movements whose stored iso_week_start is not the Paris Monday.
+
+    Source: movement_week_diagnostics.week_key_mismatches and the database CHECK
+    box_movement_week_matches_moved_at (technical writes can bypass save()).
+    """
+    qs = BoxMovement.objects.filter(kind=BoxMovement.Kind.ORDINARY).exclude(
+        iso_week_start=ParisMovementWeekStart("moved_at")
+    )
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("movement_week_key_mismatch", qs, example_limit)
+
+
+def check_movement_foreign_period_link(*, organization_id, example_limit):
+    """Movements linked to a location period of another box.
+
+    Source: movement_week_diagnostics.movement_period_mismatches
+    (linked_period_of_another_box).
+    """
+    qs = BoxMovement.objects.filter(
+        Q(origin_location__isnull=False) & ~Q(origin_location__box_id=F("box_id"))
+        | Q(destination_location__isnull=False)
+        & ~Q(destination_location__box_id=F("box_id"))
+    )
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("movement_foreign_period_link", qs, example_limit)
+
+
+def check_movement_period_mismatch(*, organization_id, example_limit):
+    """Movements whose linked periods, or exact period matches, do not agree.
+
+    Source: movement_week_diagnostics.movement_period_mismatches
+    (linked_period_differs, unlinked_without_unique_exact_match) and
+    boxes-lifecycle ("new movements reference the periods they wrote").
+    """
+    linked = BoxMovement.objects.filter(
+        Q(destination_location__isnull=False)
+        & ~Q(
+            destination_location__starts_at=F("moved_at"),
+            destination_location__thermal_zone_id=F("to_thermal_zone_id"),
+        )
+        | Q(origin_location__isnull=False)
+        & ~Q(
+            origin_location__ends_at=F("moved_at"),
+            origin_location__end_date_unknown=False,
+            origin_location__thermal_zone_id=F("from_thermal_zone_id"),
+        )
+    )
+    unlinked = (
+        BoxMovement.objects.filter(destination_location__isnull=True)
+        .annotate(
+            start_matches=Count(
+                "box__locations",
+                filter=Q(
+                    box__locations__starts_at=F("moved_at"),
+                    box__locations__thermal_zone_id=F("to_thermal_zone_id"),
+                ),
+            ),
+            end_matches=Count(
+                "box__locations",
+                filter=Q(
+                    box__locations__ends_at=F("moved_at"),
+                    box__locations__end_date_unknown=False,
+                    box__locations__thermal_zone_id=F("from_thermal_zone_id"),
+                ),
+            ),
+        )
+        .filter(
+            ~Q(start_matches=1)
+            | (Q(from_thermal_zone__isnull=False) & ~Q(end_matches=1))
+        )
+    )
+    if organization_id is not None:
+        linked = linked.filter(box__organization_id=organization_id)
+        unlinked = unlinked.filter(box__organization_id=organization_id)
+    count = linked.count() + unlinked.count()
+    examples = list(linked.order_by("pk").values_list("pk", flat=True)[:example_limit])
+    examples += list(
+        unlinked.order_by("pk").values_list("pk", flat=True)[
+            : max(0, example_limit - len(examples))
+        ]
+    )
+    return _finish("movement_period_mismatch", count, examples[:example_limit])
+
+
+def check_measurement_week_duplicates(*, organization_id, example_limit):
+    """Boxes with more than one canonical biological measurement in one ISO week.
+
+    Source: check_biological_measurement_duplicates, the decision "one canonical
+    reading per box and ISO week" and the partial unique constraint
+    unique_biological_measurement_per_box_week.
+    """
+    qs = BiologicalMeasurement.objects.canonical()
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    groups = list(
+        qs.values("box_id", "week_start")
+        .annotate(rows=Count("pk"))
+        .filter(rows__gt=1)
+        .order_by("box_id", "week_start")
+    )
+    examples = [
+        {
+            "box_id": group["box_id"],
+            "week_start": group["week_start"].isoformat(),
+            "measurement_count": group["rows"],
+        }
+        for group in groups[:example_limit]
+    ]
+    return _finish("measurement_week_duplicates", len(groups), examples)
+
+
+def check_measurement_null_vs_zero(*, organization_id, example_limit):
+    """Live-entry measurements with a NULL strobila count instead of a real 0.
+
+    Source: the zero invariant in docs/reference/measurements-temperatures-probes
+    and the BiologicalMeasurement.strobila_count comment: routine entry keeps
+    the default 0 and the API rejects null; NULL means "not measured" only for
+    historical sources.
+    """
+    qs = BiologicalMeasurement.objects.filter(
+        origin__in=LIVE_MEASUREMENT_ORIGINS, strobila_count__isnull=True
+    )
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("measurement_null_vs_zero", qs, example_limit)
+
+
+def check_foreign_zone_reference(*, organization_id, example_limit):
+    """Zone references pointing into another institution.
+
+    Source: movement_week_diagnostics.foreign_zone_relations,
+    HistoricalBoxMovement.clean (zones must belong to the box institution) and
+    institution scoping on Box/ThermalZone.
+    """
+    relations = (
+        (
+            "Box.thermal_zone",
+            _boxes(organization_id)
+            .exclude(thermal_zone__isnull=True)
+            .exclude(thermal_zone__organization_id=F("organization_id")),
+        ),
+        (
+            "BoxLocation.thermal_zone",
+            BoxLocation.objects.exclude(
+                thermal_zone__organization_id=F("box__organization_id")
+            ),
+        ),
+        (
+            "BoxMovement.from_thermal_zone",
+            BoxMovement.objects.exclude(from_thermal_zone__isnull=True).exclude(
+                from_thermal_zone__organization_id=F("box__organization_id")
+            ),
+        ),
+        (
+            "BoxMovement.to_thermal_zone",
+            BoxMovement.objects.exclude(
+                to_thermal_zone__organization_id=F("box__organization_id")
+            ),
+        ),
+        (
+            "HistoricalBoxMovement.from_thermal_zone",
+            HistoricalBoxMovement.objects.exclude(
+                from_thermal_zone__organization_id=F("box__organization_id")
+            ),
+        ),
+        (
+            "HistoricalBoxMovement.to_thermal_zone",
+            HistoricalBoxMovement.objects.exclude(
+                to_thermal_zone__organization_id=F("box__organization_id")
+            ),
+        ),
+    )
+    count = 0
+    examples = []
+    for label, qs in relations:
+        if organization_id is not None and label != "Box.thermal_zone":
+            qs = qs.filter(box__organization_id=organization_id)
+        count += qs.count()
+        for pk in qs.order_by("pk").values_list("pk", flat=True)[:example_limit]:
+            examples.append({"relation": label, "id": pk})
+    return _finish("foreign_zone_reference", count, examples[:example_limit])
+
+
+def check_foreign_strain_reference(*, organization_id, example_limit):
+    """Boxes referencing a strain owned by another institution.
+
+    Source: taxonomy.scoping.eligible_strains (a foreign owned strain is never
+    eligible; unowned legacy strains stay eligible through prior use).
+    """
+    qs = (
+        _boxes(organization_id)
+        .exclude(strain__organization__isnull=True)
+        .exclude(strain__organization_id=F("organization_id"))
+    )
+    return _ids("foreign_strain_reference", qs, example_limit)
+
+
+def check_measurement_foreign_reference(*, organization_id, example_limit):
+    """Measurement evidence or attribution crossing an institution boundary.
+
+    Source: BiologicalMeasurement.clean/_validate_evidence_relations and
+    _validate_attribution_accounts: environment source box and duplicate_of must
+    belong to the same institution (and week), observer accounts must be members
+    of the box institution.
+    """
+    qs = BiologicalMeasurement.objects.filter(
+        Q(environment_source_box__isnull=False)
+        & ~Q(environment_source_box__organization_id=F("box__organization_id"))
+        | Q(duplicate_of__isnull=False)
+        & (
+            ~Q(duplicate_of__box__organization_id=F("box__organization_id"))
+            | ~Q(duplicate_of__week_start=F("week_start"))
+        )
+        | Q(original_observer__isnull=False)
+        & ~Exists(
+            OrganizationMembership.objects.filter(
+                user_id=OuterRef("original_observer_id"),
+                organization_id=OuterRef("box__organization_id"),
+            )
+        )
+        | Q(imported_by__isnull=False)
+        & ~Exists(
+            OrganizationMembership.objects.filter(
+                user_id=OuterRef("imported_by_id"),
+                organization_id=OuterRef("box__organization_id"),
+            )
+        )
+    )
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("measurement_foreign_reference", qs, example_limit)
+
+
+def check_movement_without_audit(*, organization_id, example_limit):
+    """Movements with no audit entry referencing them in the same institution.
+
+    Source: location diagnostic MOVEMENT_WITHOUT_LINKED_AUDIT (AuditLog metadata
+    movement_id, scoped to the box institution).
+    """
+    qs = BoxMovement.objects.annotate(
+        audited=Exists(
+            AuditLog.objects.filter(
+                organization_id=OuterRef("box__organization_id"),
+                metadata__movement_id=OuterRef("pk"),
+            )
+        )
+    ).filter(audited=False)
+    if organization_id is not None:
+        qs = qs.filter(box__organization_id=organization_id)
+    return _ids("movement_without_audit", qs, example_limit)
+
+
+def check_audit_dangling_movement_reference(*, organization_id, example_limit):
+    """Audit entries referencing a movement id that is not persisted.
+
+    Source: location diagnostic AUDITED_MOVEMENT_NOT_FOUND.
+    """
+    qs = AuditLog.objects.filter(metadata__has_key="movement_id").exclude(
+        metadata__movement_id__in=BoxMovement.objects.values("pk")
+    )
+    if organization_id is not None:
+        qs = qs.filter(organization_id=organization_id)
+    return _ids("audit_dangling_movement_reference", qs, example_limit)
+
+
+def check_audit_dangling_location_reference(*, organization_id, example_limit):
+    """Audit entries listing closed location ids that are not persisted.
+
+    Source: location diagnostic AUDITED_LOCATION_NOT_FOUND (metadata keys
+    closed_location_ids and legacy_closed_location_ids).
+    """
+    audit_table = AuditLog._meta.db_table
+    location_table = BoxLocation._meta.db_table
+    org_clause = ""
+    if organization_id is not None:
+        org_clause = " AND a.organization_id = %s"
+    if connection.vendor == "postgresql":
+        params = [organization_id] if organization_id is not None else []
+        sql = f"""
+            SELECT DISTINCT a.id
+            FROM {audit_table} a,
+            LATERAL jsonb_array_elements(
+                coalesce(a.metadata -> 'closed_location_ids', '[]'::jsonb)
+                || coalesce(a.metadata -> 'legacy_closed_location_ids', '[]'::jsonb)
+            ) AS j(value)
+            WHERE jsonb_typeof(j.value) = 'number'{org_clause}
+              AND NOT EXISTS (
+                  SELECT 1 FROM {location_table} l WHERE l.id::text = j.value #>> '{{}}'
+              )
+        """
+    else:
+        params = (
+            [organization_id, organization_id] if organization_id is not None else []
+        )
+        sql = f"""
+            SELECT DISTINCT a.id FROM {audit_table} a, json_each(a.metadata -> 'closed_location_ids') j
+            WHERE json_type(a.metadata -> 'closed_location_ids') = 'array' AND j.type = 'integer'{org_clause}
+              AND NOT EXISTS (SELECT 1 FROM {location_table} l WHERE l.id = j.value)
+            UNION
+            SELECT DISTINCT a.id FROM {audit_table} a, json_each(a.metadata -> 'legacy_closed_location_ids') j
+            WHERE json_type(a.metadata -> 'legacy_closed_location_ids') = 'array' AND j.type = 'integer'{org_clause}
+              AND NOT EXISTS (SELECT 1 FROM {location_table} l WHERE l.id = j.value)
+        """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        ids = [row[0] for row in cursor.fetchall()]
+    return _finish("audit_dangling_location_reference", len(ids), ids[:example_limit])
+
+
+HISTORY_CHECKS = (
+    check_weekly_movement_candidates,
+    check_unclassified_movements,
+    check_movement_week_key_mismatch,
+    check_movement_foreign_period_link,
+    check_movement_period_mismatch,
+    check_measurement_week_duplicates,
+    check_measurement_null_vs_zero,
+    check_foreign_zone_reference,
+    check_foreign_strain_reference,
+    check_measurement_foreign_reference,
+    check_movement_without_audit,
+    check_audit_dangling_movement_reference,
+    check_audit_dangling_location_reference,
+)
