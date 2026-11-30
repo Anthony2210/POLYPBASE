@@ -164,12 +164,12 @@ const labels = {
   historyVisibleCount: (visible, total) =>
     `${visible} of ${total} measurements`,
   historyYearFilter: 'Filter by year',
+  historyDate: 'Date',
   historyEnteredBy: 'Entered by',
   historyHideComment: 'Hide comment',
   historyObservation: 'Observation',
   historyReadComment: 'Read comment',
   historyShowMore: 'Show more',
-  historyYear: 'Date',
   measurementHistory: 'Measurement history',
   noMeasurementHistory: 'No measurement history',
   polyps: 'Polyps',
@@ -473,9 +473,51 @@ test('lists distinct descending years and separates the filter label from Date',
   );
   assert.equal(
     text(history.find((node) => node.props.role === 'columnheader')[0]),
-    labels.historyYear,
+    labels.historyDate,
   );
   assert.match(history.html, /<label><span>Filter by year<\/span><select/);
+});
+
+test('the date column uses a dedicated Date header key, not the year key', () => {
+  const insightsSource = readFileSync(
+    new URL('../src/components/BoxInsights.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(insightsSource, /labels\.historyDate/);
+  assert.doesNotMatch(insightsSource, /labels\.historyYear\b/);
+});
+
+test('rows without an observation get the narrow no-note layout', () => {
+  const history = createHistory([
+    measurement({ id: 1, measured_on: '2026-09-16', notes: '' }),
+    measurement({ id: 2, measured_on: '2026-09-17', notes: '  observed  ' }),
+  ]);
+  assert.deepEqual(
+    history.rows().map((row) => row.props.className),
+    [
+      'measurement-history-entry',
+      'measurement-history-entry measurement-history-entry--no-note',
+    ],
+    'only the row without an observation is narrowed',
+  );
+  assert.equal(
+    cellValue(cells(history.rows()[1])[5]),
+    '—',
+    'empty stays missing, not zero',
+  );
+  const css = readFileSync(
+    new URL('../src/styles/pages/box-insights.css', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    css,
+    /\.measurement-history-entry--no-note\s*\{[^}]*grid-template-columns:[^}]*minmax\(0, \.6fr\)/,
+  );
+  assert.match(
+    css,
+    /\.measurement-history-entry--no-note \.measurement-history-note\s*\{[^}]*display:\s*none/,
+    'the compact layout collapses the empty observation cell',
+  );
 });
 
 test('renders an initial batch of 24 and counts visible versus all measurements', () => {
@@ -850,7 +892,7 @@ function detailValues(history, row) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`${language}: only the explicit Box-creation measurement is labelled as the start`, () => {
+  test(`${language}: ordinary records carry no Record badge under the date`, () => {
     const catalog = catalogs[language];
     const initial = measurement({
       id: 1,
@@ -881,14 +923,14 @@ for (const language of ['fr', 'en']) {
       history
         .find((node) => node.props.className === 'measurement-history-type')
         .map(text),
-      [catalog.auditObjectMeasurement, catalog.historyInitialMeasurement],
+      [],
+      'records, including the box-creation one, are not badged',
     );
     assert.deepEqual(
       cells(history.rows()[1]).slice(1, 3).map(cellValue),
       ['0', '0'],
       'initial zeros stay real values',
     );
-    assert.equal(catalogs.fr.historyInitialMeasurement, 'Départ');
     assert.equal(catalogs.fr.auditObjectMeasurement, 'Relevé');
   });
 
@@ -962,8 +1004,8 @@ for (const language of ['fr', 'en']) {
       [
         `${catalog.subcultureEvent} — ${catalog.auditMetaInitialPolypCounts}`,
         catalog.subcultureEvent,
-        catalog.auditObjectMeasurement,
       ],
+      'only non-record events keep a badge',
     );
     assert.deepEqual(
       cells(history.rows()[2]).slice(1, 4).map(cellValue),

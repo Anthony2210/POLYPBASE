@@ -377,6 +377,8 @@
 .measurement-history-entry { padding-block: var(--space-2); font-size: .82rem; border-bottom: 1px solid var(--color-line-soft); }
 .measurement-history-entry:last-child { border-bottom: 0; }
 .measurement-history-entry > div { min-width: 0; overflow-wrap: anywhere; }
+/* A row without an observation gives the observation column's space back. */
+.measurement-history-entry--no-note { grid-template-columns: minmax(100px, .8fr) 64px 72px 56px minmax(90px, .9fr) minmax(0, .6fr); }
 .measurement-history-entry small { display: none; }
 .measurement-history-date time, .measurement-history-value strong { font-variant-numeric: tabular-nums; font-weight: 700; }
 .measurement-history-date time { white-space: nowrap; }
@@ -413,6 +415,7 @@
   .measurement-history-entry small { display: block; color: var(--color-muted); font-size: .7rem; }
   .measurement-history-date { grid-column: 1 / -1; }
   .measurement-history-date small { display: none; }
+  .measurement-history-entry--no-note .measurement-history-note { display: none; }
   :where(.measurement-history-user, .measurement-history-note) { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: baseline; gap: var(--space-1) var(--space-2); }
   :where(.measurement-history-user, .measurement-history-note) small { flex: 0 0 auto; }
   .measurement-history-note p { flex: 1; min-width: 0; }

@@ -128,9 +128,9 @@ for (const language of ['fr', 'en']) {
         localKeys.map((key) => catalogues.fr[key]).join(' '),
         /transf[ée]r/i,
       );
-    const getLabels = load(
-      read('../src/utils/presentationLabels.ts'),
-    ).getBoxInsightsLabels;
+    const getLabels = load(read('../src/utils/presentationLabels.ts'), {
+      '../i18n': i18n,
+    }).getBoxInsightsLabels;
     assert.equal(
       getLabels(translator(language)).historyButton,
       language === 'fr' ? 'Voir détails' : 'View details',
