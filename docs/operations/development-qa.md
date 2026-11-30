@@ -319,7 +319,7 @@ Before making a requested commit, verify that every file is in scope and no loca
 
 - `dev.ps1` (no mode) starts the backend dev server (Django on `http://127.0.0.1:8000`) and the frontend dev server (Vite on `http://127.0.0.1:5173`, restricted to localhost). Stop both with Ctrl+C. The backend uses its usual local settings.
 - `dev.ps1 test` runs the tests related to the files changed versus the merge base with `origin/main`, using the same selection as CI (`scripts/ci_changes.py`): frontend tests (`npm run test:all`) when frontend files changed, backend tests for the changed apps (or both shards via `scripts/run_backend_test_shard.py` for configuration-level changes), unit tests for changed `scripts/test_*.py` files, and `deploy/tests` for deployment script changes. The PostgreSQL CI suite is not run here; it needs the disposable instance described above.
-- `dev.ps1 check` runs exactly what CI checks on the changed files and commits versus `origin/main`: commit headlines (`scripts/check_commit_messages.py`), ruff and Biome on the changed files (`scripts/check_changed_quality.py`), `tsc` (`npm run typecheck`, when frontend files changed), and the docs check (`scripts/check_docs.py`).
+- `dev.ps1 check` runs a subset of the CI checks, on the changed files and commits versus `origin/main`: commit headlines (`scripts/check_commit_messages.py`), ruff and Biome on the changed files (`scripts/check_changed_quality.py`), `tsc` (`npm run typecheck`, when frontend files changed), and the docs check (`scripts/check_docs.py`). It does not run the other CI checks: `gen_api_doc.py --check` and `sync_agent_skills.py --check`, the CSS check and the production build (`check:css`, `vite build`), the lazy-chunk and inline-script build checks, the frontend and backend test suites, or the CI unit tests of the check scripts themselves. The PR title cannot be checked locally — it only exists once the PR is opened — so only commit headlines are checked here; CI checks the PR title on `pull_request` events.
 - `dev.ps1 check -Fast` runs only the fast part: commit headlines plus changed-file quality.
 
 Each failed check names the check and how to fix it.
@@ -335,7 +335,7 @@ powershell -File scripts/install-hooks.ps1 # Git Bash
 
 It sets `core.hooksPath` to `.githooks`, so Git runs `.githooks/pre-push` before every push. The hook is a POSIX shell script: it works when Git for Windows runs hooks through its bundled shell and when you run it from bash. It runs `dev.ps1 check -Fast` (commit headlines plus changed-file quality) and prints how to bypass a single push: `git push --no-verify`. `.\scripts\install-hooks.ps1 -Remove` restores the default hooks directory.
 
-The end-to-end test `scripts/test_dev_ps1.py` proves that a commit with an invalid headline makes both `dev.ps1 check` and the hook fail, and that a valid headline passes the fast check:
+The end-to-end test `scripts/test_dev_ps1.py` proves that a commit with an invalid headline makes both `dev.ps1 check` and the hook fail, and that a valid headline passes the fast check. It also runs in CI, in the Deployment script checks job (the one with a PowerShell runtime), whenever `scripts/dev.ps1`, `scripts/install-hooks.ps1`, `scripts/test_dev_ps1.py` or `.githooks/` change:
 
 ```powershell
 uv run --frozen python -B -m unittest discover -s scripts -p test_dev_ps1.py
