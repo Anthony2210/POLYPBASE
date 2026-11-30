@@ -11,7 +11,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import re
 import sys
+import tempfile
+from email.utils import parseaddr
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -90,6 +93,33 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+EMAIL_ADDRESS_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def _parse_admins(raw):
+    """Parse the DJANGO_ADMINS value into Django's ADMINS list of 2-tuples.
+
+    The format is a comma-separated list of `Name <address>` or bare
+    `address` entries. An empty value means no error email at all.
+    """
+    admins = []
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        name, address = parseaddr(entry)
+        if not EMAIL_ADDRESS_PATTERN.fullmatch(address or ""):
+            raise ImproperlyConfigured(
+                f"DJANGO_ADMINS entry {entry!r} must be 'Name <address>' or 'address'."
+            )
+        admins.append((name.strip(), address))
+    return admins
+
+
+# Recipients of the error emails sent on unhandled production errors (see the
+# LOGGING configuration below). Empty means no email and no error at startup.
+ADMINS = [] if DEMO_MODE else _parse_admins(os.getenv("DJANGO_ADMINS", ""))
 
 # Public base URL embedded in QR codes (no trailing slash). A scanned QR code
 # points to {PUBLIC_BASE_URL}/bac/<id>/, so this must be the address the
@@ -184,19 +214,50 @@ MIDDLEWARE = [
 ]
 
 POLYPBASE_LOG_SLOW_API = env_flag("POLYPBASE_LOG_SLOW_API")
+
+# Unhandled request errors (HTTP 500) are emailed to ADMINS through Django's
+# mail_admins path, throttled so a repeating failure cannot flood the mailbox
+# (config.error_email.ThrottledAdminEmailHandler). The email handler sits on the
+# django.request logger only: automatic jobs (probe collection, backups) run as
+# management commands and never log there, so they stay out of scope.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+        "require_debug_true": {"()": "django.utils.log.RequireDebugTrue"},
+    },
+    "handlers": {
+        "console": {
+            "level": "INFO",
+            "filters": ["require_debug_true"],
+            "class": "logging.StreamHandler",
+        },
+        "mail_admins": {
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+            "class": "config.error_email.ThrottledAdminEmailHandler",
+        },
+    },
+    "loggers": {
+        # Same console behavior as Django's defaults; error emails are scoped to
+        # django.request so only unhandled HTTP request errors are emailed.
+        "django": {"handlers": ["console"], "level": "INFO"},
+        "django.request": {
+            "handlers": ["console", "mail_admins"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
+
 if POLYPBASE_LOG_SLOW_API:
     MIDDLEWARE.insert(0, "config.middleware.SlowApiLoggingMiddleware")
-    LOGGING = {
-        "version": 1,
-        "disable_existing_loggers": False,
-        "handlers": {"slow_api": {"class": "logging.StreamHandler"}},
-        "loggers": {
-            "polypbase.slow_api": {
-                "handlers": ["slow_api"],
-                "level": "WARNING",
-                "propagate": False,
-            },
-        },
+    LOGGING["handlers"]["slow_api"] = {"class": "logging.StreamHandler"}
+    LOGGING["loggers"]["polypbase.slow_api"] = {
+        "handlers": ["slow_api"],
+        "level": "WARNING",
+        "propagate": False,
     }
 
 ROOT_URLCONF = "config.urls"
@@ -363,6 +424,10 @@ else:
         },
     )
 
+# The 500 error emails (mail_admins) are sent from SERVER_EMAIL. Default to the
+# ordinary sender identity so the existing SMTP settings are enough.
+SERVER_EMAIL = os.getenv("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
+
 
 def _optional_positive_seconds(name):
     """Read an explicit positive duration; unset or blank means not configured."""
@@ -373,6 +438,14 @@ def _optional_positive_seconds(name):
     if value <= 0:
         raise ValueError(f"{name} must be a positive number of seconds.")
     return value
+
+
+# Flood protection for the 500 error emails: at most one email per distinct
+# error per period, recorded in marker files under ERROR_EMAIL_THROTTLE_DIR.
+ERROR_EMAIL_THROTTLE_SECONDS = (
+    _optional_positive_seconds("ERROR_EMAIL_THROTTLE_SECONDS") or 3600
+)
+ERROR_EMAIL_THROTTLE_DIR = Path(tempfile.gettempdir()) / "polypbase-error-emails"
 
 
 # External read-only Box sharing. No lifetime has a product-approved default:
