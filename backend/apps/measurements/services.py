@@ -178,8 +178,14 @@ def _validated_measurement_data(*, data, measurement=None):
 
 
 def _check_measurement_week(*, box, measured_on, measurement=None):
+    """Reject a second regular record in the box's ISO week.
+
+    A bonus record (the Box-creation initial count) never occupies the weekly
+    slot, so a regular record is allowed in a week that only has a bonus one.
+    """
+
     week_start = BiologicalMeasurement.week_start_for(measured_on)
-    queryset = BiologicalMeasurement.objects.canonical().select_for_update().filter(
+    queryset = BiologicalMeasurement.objects.weekly_slot().select_for_update().filter(
         box=box, week_start=week_start,
     )
     if measurement is not None:

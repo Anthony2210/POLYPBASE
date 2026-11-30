@@ -63,6 +63,18 @@ PLANNING_STATUS_LABELS = (
     "apps.cultures.test_overview_weekly_planning",
     "apps.cultures.test_box_planned_weekday_bulk",
 )
+# Migration 0020: the weekly slot frees bonus initial counts on PostgreSQL, and
+# its rollback guard refuses a week mixing a bonus and a regular record.
+BONUS_RECORD_LABELS = (
+    "apps.measurements.test_bonus_record_migrations",
+    "apps.measurements.test_bonus_record",
+)
+BONUS_RECORD_REQUIRED = {
+    (
+        "apps.measurements.test_bonus_record_migrations."
+        "BonusRecordRollbackPostgresTests.test_postgresql_forward_and_guarded_rollback"
+    ),
+}
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:],
     (
@@ -304,6 +316,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    BONUS_RECORD_LABELS,
+                    template=template,
+                    suffix="bonus_record",
+                    required=BONUS_RECORD_REQUIRED,
                 )
             service.drop_roles()
             service.use_django_database(bootstrap)

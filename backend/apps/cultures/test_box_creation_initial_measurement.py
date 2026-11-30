@@ -184,15 +184,43 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
         rows = rows["results"] if isinstance(rows, dict) and "results" in rows else rows
         self.assertEqual([(row["origin"], row["polyp_count"], row["ephyrae_count"]) for row in rows],
                          [("box_creation", 12, 0)])
-        # Weekly uniqueness still applies to the initial measurement.
+        # The bonus initial count does not occupy the week's record slot: a
+        # regular record is accepted in the same ISO week, on any day.
         same_week = self.client.post(url, {"measured_on": "2026-10-02", "polyp_count": 3, "ephyrae_count": 0},
                                      content_type="application/json", **headers)
-        self.assertEqual(same_week.status_code, 409, same_week.content)
+        self.assertEqual(same_week.status_code, 201, same_week.content)
+        self.assertEqual(same_week.json()["origin"], "direct_entry")
+        # The regular record now occupies the slot: a second one conflicts.
+        duplicate_week = self.client.post(url, {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
+                                          content_type="application/json", **headers)
+        self.assertEqual(duplicate_week.status_code, 409, duplicate_week.content)
+        self.assertEqual(duplicate_week.json()["code"], "measurement_week_conflict")
         later = self.client.post(url, {"measured_on": "2026-10-08", "polyp_count": 0, "ephyrae_count": 0},
                                  content_type="application/json", **headers)
         self.assertEqual(later.status_code, 201, later.content)
         self.assertEqual(sorted(BiologicalMeasurement.objects.values_list("origin", flat=True)),
-                         ["box_creation", "direct_entry"])
+                         ["box_creation", "direct_entry", "direct_entry"])
+
+    def test_bonus_record_allows_a_regular_record_the_same_day_and_a_zero_initial_count(self):
+        box_id = self.post({**self.payload, "entered_on": "2026-10-01", "initial_polyp_count": 0}).json()["id"]
+        url = reverse("api_box_measurements", args=[box_id])
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+        # 0 is a real initial count, not a missing value: the bonus row exists.
+        bonus = BiologicalMeasurement.objects.get()
+        self.assertEqual((bonus.origin, bonus.polyp_count), ("box_creation", 0))
+        # A regular record is accepted the very same day.
+        same_day = self.client.post(url, {"measured_on": "2026-10-01", "polyp_count": 0, "ephyrae_count": 0},
+                                    content_type="application/json", **headers)
+        self.assertEqual(same_day.status_code, 201, same_day.content)
+        self.assertEqual(
+            sorted(BiologicalMeasurement.objects.values_list("origin", "polyp_count")),
+            [("box_creation", 0), ("direct_entry", 0)],
+        )
+        # Both rows coexist in one ISO week at the database level.
+        self.assertEqual(
+            BiologicalMeasurement.objects.filter(box_id=box_id, week_start=date(2026, 9, 28)).count(), 2
+        )
+
 
     def test_box_list_first_measurement_is_the_box_date(self):
         self.post({**self.payload, "entered_on": "2026-09-30"})

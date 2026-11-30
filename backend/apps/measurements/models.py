@@ -14,6 +14,20 @@ class BiologicalMeasurementQuerySet(models.QuerySet):
     def canonical(self):
         return self.filter(duplicate_of__isnull=True)
 
+    def bonus(self):
+        """Initial counts entered with an ordinary Box creation.
+
+        A bonus record never occupies the weekly record slot and never
+        validates the week; only regular canonical records do.
+        """
+
+        return self.filter(origin="box_creation")
+
+    def weekly_slot(self):
+        """Canonical records that occupy the one-record-per-box-per-week slot."""
+
+        return self.canonical().exclude(origin="box_creation")
+
     def delete(self):
         self._for_write = True
         with transaction.atomic(using=self.db):
@@ -129,9 +143,14 @@ class BiologicalMeasurement(models.Model):
     class Meta:
         ordering = ["-measured_on", "-created_at"]
         constraints = [
+            # The weekly slot holds at most one regular canonical record.
+            # INVARIANT: a bonus record (the Box-creation initial count,
+            # origin=box_creation) never occupies it, so a regular record can
+            # still be entered in a week that only has a bonus record.
             models.UniqueConstraint(
                 fields=["box", "week_start"],
-                condition=models.Q(duplicate_of__isnull=True),
+                condition=models.Q(duplicate_of__isnull=True)
+                & ~models.Q(origin="box_creation"),
                 name="unique_biological_measurement_per_box_week",
             ),
             models.CheckConstraint(

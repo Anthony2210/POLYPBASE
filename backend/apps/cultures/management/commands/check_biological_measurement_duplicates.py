@@ -10,7 +10,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         grouped = defaultdict(list)
-        rows = BiologicalMeasurement.objects.canonical().values(
+        # A bonus initial count (origin=box_creation) never occupies the weekly
+        # slot, so a bonus plus a regular record in one week is not a conflict.
+        rows = BiologicalMeasurement.objects.weekly_slot().values(
             "id",
             "box_id",
             "box__global_code",

@@ -167,7 +167,8 @@ def _observation_rows(source, box, disclosure):
         if selector in disclosure:
             columns += OBSERVATION_PROVENANCE_SELECTORS[selector]
     # One query; only disclosed columns are read. pk breaks no real tie because
-    # canonical rows are unique per (box, week_start); it keeps order total.
+    # a box holds at most one regular canonical row per (box, week_start); the
+    # bonus initial count may share the week and is disclosed with its origin.
     return (
         BiologicalMeasurement.objects.canonical()
         .filter(box_id=box.pk, box__organization_id=source.pk)

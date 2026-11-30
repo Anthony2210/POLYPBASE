@@ -65,10 +65,10 @@ def _was_active(box, planned_date, transitions):
 def weekly_record_annotations(today):
     """Probe the canonical box/week index without loading the chart history."""
     current = BiologicalMeasurement.week_start_for(today)
+    # Bonus initial counts never complete a week; only regular records do.
     measurements = (
-        BiologicalMeasurement.objects.canonical()
+        BiologicalMeasurement.objects.weekly_slot()
         .filter(box_id=OuterRef("pk"), measured_on__lte=today)
-        .exclude(origin=BiologicalMeasurement.Origin.BOX_CREATION)
     )
     return {
         "recorded_current_week": Exists(measurements.filter(week_start=current)),
