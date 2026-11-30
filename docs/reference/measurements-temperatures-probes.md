@@ -26,20 +26,20 @@ A `0/0` record therefore exists and is distinct from no record. Test both cases 
 
 `BiologicalMeasurement` associates a box and a date with counts of polyps, ephyrae, and strobilae, optional salinity, a culture status, an attention flag, notes, and an author.
 
-The database guarantees at most one **canonical record** per box and ISO week. The `unique_biological_measurement_per_box_week` constraint on `(box, week_start)` applies only to rows where `duplicate_of IS NULL` (migration `0014_measurement_canonical_evidence`). Duplicate evidence linked by `duplicate_of` is kept read-only and is not a second canonical record. The default, base, and reverse managers include it. Scientific readers must select `.canonical()`, including through `box.biological_measurements.canonical()`, before calculating, selecting the latest record, or exporting. This filtering must not hide evidence in audits or reviewed operations.
+The database guarantees at most one **regular canonical record** per box and ISO week. The `unique_biological_measurement_per_box_week` constraint on `(box, week_start)` applies only to rows where `duplicate_of IS NULL` and `origin <> 'box_creation'` (migrations `0014_measurement_canonical_evidence` and `0020_bonus_record_week_slot`). Duplicate evidence linked by `duplicate_of` is kept read-only and is not a second canonical record. The `origin=box_creation` row is a **bonus record**: it never occupies the week's slot, so a regular record can be entered the same day or any later day of that week, and the bonus alone never validates the week (weekly planning, anomalies). It still appears in the record history and the box chart as the first point, labelled as the initial count. The default, base, and reverse managers include it. Scientific readers must select `.canonical()`, including through `box.biological_measurements.canonical()`, before calculating, selecting the latest record, or exporting; the weekly-slot readers use `.weekly_slot()` (canonical minus bonus). This filtering must not hide evidence in audits or reviewed operations.
 
 The interactive POST follows these rules:
 
 1. Open a transaction and lock the box.
-2. Create the canonical record and return `201` if the week's canonical slot is free.
-3. Return `409 measurement_week_conflict` without mutation if a canonical record already exists in the week, including on the same date or for `0/0`.
+2. Create the regular canonical record and return `201` if the week's slot is free; a bonus record in that week does not block it.
+3. Return `409 measurement_week_conflict` without mutation if a regular canonical record already exists in the week, including on the same date or for `0/0`.
 4. Write the audit in the same transaction, without generating or synchronizing alerts.
 
 Two concurrent creations are thus serialized under the same rule as two sequential operations: one final canonical record and a conflict for the second. The conditional database constraint on `(box, week_start)` remains the final protection against two canonical records. Keeping duplicate evidence does not weaken it. `save()` computes the key from the date. There is not yet a dedicated Monday/date CHECK for bulk or SQL paths that bypass it. These paths do not guarantee permission, auditing, or scientific consistency of the key. Correct an existing record only through the designated PATCH.
 
 An inactive box rejects new records. An authorized user can correct an existing historical record. Check status under lock at write time, not just in the UI.
 
-The `check_biological_measurement_duplicates` command runs a read-only diagnostic before a constraint is applied to an existing database. It groups by box and ISO week and lists the institution, box, ISO key/week, count, and affected record IDs and dates. It never chooses which scientific data to keep.
+The `check_biological_measurement_duplicates` command runs a read-only diagnostic before a constraint is applied to an existing database. It groups regular canonical records by box and ISO week (bonus `box_creation` rows are excluded: a bonus plus a regular record in one week is valid since migration `0020`) and lists the institution, box, ISO key/week, count, and affected record IDs and dates. It never chooses which scientific data to keep.
 
 ## Record observer and origin
 
@@ -47,7 +47,7 @@ The backend foundation distinguishes scientific attribution from the last actor 
 
 - `user` keeps its historical contract: the creation actor, then the actor of the last ordinary correction. `user_identity` is unchanged; ENTRY/UPDATE audits identify their respective actors.
 - `observer_status` is `known`, `not_recorded`, or `legacy_unestablished`. `original_observer` is an optional account reference, separate from `user`.
-- `origin` is `direct_entry`, `file_import`, `box_creation`, or `legacy_unclassified`. `box_creation` (migration `0019_box_creation_initial_origin`, after `0018_box_1902_preservation`) explicitly identifies the initial polyp count entered when an ordinary box is created: observer `known`, precision `exact_date`, at most one per box (partial constraint), and never assigned to an imported or existing record. The UI shows “Départ” in “Voir détails” and “Nombre initial de polypes observé par” in the popover for this record only. `import_format` is blank outside file imports; only `csv` is currently defined. `imported_by` is an optional account reference, never an implicit observer.
+- `origin` is `direct_entry`, `file_import`, `box_creation`, or `legacy_unclassified`. `box_creation` (migration `0019_box_creation_initial_origin`, after `0018_box_1902_preservation`) explicitly identifies the initial polyp count entered when an ordinary box is created: observer `known`, precision `exact_date`, at most one per box (partial constraint), and never assigned to an imported or existing record. Since migration `0020_bonus_record_week_slot` this record is a bonus record that never occupies the weekly slot and never completes the week. The UI shows “Nombre initial de polypes” in “Voir détails” and “Nombre initial de polypes observé par” in the popover for this record only. `import_format` is blank outside file imports; only `csv` is currently defined. `imported_by` is an optional account reference, never an implicit observer.
 
 The ordinary POST captures the authenticated account once as the known observer and sets the origin to `direct_entry`. PATCH preserves these fields, including for a legacy record or a deleted observer account. Provenance fields are not on the ordinary write allowlist. Client values are ignored, just as for the older non-editable identity fields. This foundation adds no observer picker, attribution endpoint, or service to apply imports.
 
