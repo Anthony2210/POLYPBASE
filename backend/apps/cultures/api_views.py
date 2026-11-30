@@ -175,6 +175,7 @@ from .services import (
     reactivate_box,
     set_box_planned_weekday,
 )
+from .weekly_planning import overview_weekly_status, weekly_record_annotations
 
 
 def _thermal_zone_audit_values(zone):
@@ -668,7 +669,9 @@ class OverviewActiveBoxesAPIView(APIView):
         months = self._get_months(request)
         # Full history lifts the measurement cutoff only; temperatures keep the months window.
         complete_history = request.query_params.get("history") == "full"
-        reference_date = timezone.localdate()
+        server_tz = timezone.get_default_timezone()
+        with timezone.override(server_tz):
+            reference_date = timezone.localdate()
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
         # Complete succession is needed to resolve unknown ends without extending chart bands.
@@ -685,6 +688,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 status=Box.Status.ACTIVE,
                 merged_into__isnull=True,
             )
+            .annotate(**weekly_record_annotations(reference_date))
             .select_related("strain__species", "thermal_zone")
             .only(
                 "global_code",
@@ -693,6 +697,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 "thermal_zone__name",
                 "polyp_state_revision",
                 "planned_weekday",
+                "created_on",
             )
             .prefetch_related(
                 *current_state_prefetches(),
@@ -773,22 +778,32 @@ class OverviewActiveBoxesAPIView(APIView):
                 }
             )
 
+        per_box_status, planning = overview_weekly_status(
+            boxes=boxes,
+            organization_ids=organization_ids,
+            today=reference_date,
+            tz=server_tz,
+        )
         return Response(
             {
                 "months": months,
                 "history_start_date": history_start_date.isoformat(),
                 "history_end_date": reference_date.isoformat(),
                 "complete_history": complete_history,
+                "planning": planning,
                 "results": [
-                    self._box_payload(
-                        box,
-                        measurements_by_box[box.id],
-                        temperatures_by_zone[box.thermal_zone_id]
-                        if box.thermal_zone_id
-                        else [],
-                        box.id in app_tracked_box_ids,
-                        earliest_measurement_by_box.get(box.id),
-                    )
+                    {
+                        **self._box_payload(
+                            box,
+                            measurements_by_box[box.id],
+                            temperatures_by_zone[box.thermal_zone_id]
+                            if box.thermal_zone_id
+                            else [],
+                            box.id in app_tracked_box_ids,
+                            earliest_measurement_by_box.get(box.id),
+                        ),
+                        **per_box_status[box.id],
+                    }
                     for box in boxes
                 ],
             }
