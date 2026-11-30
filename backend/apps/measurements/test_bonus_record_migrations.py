@@ -3,12 +3,10 @@
 from importlib import import_module
 from unittest import skipUnless
 
-from django.apps import apps as django_apps
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
 from django.test import TransactionTestCase
 
-from apps.organizations.models import Organization
 from config.disposable_postgres import DisposablePostgresFlushMixin
 from config.migration_test_utils import MigrationExecutor, historical_targets
 

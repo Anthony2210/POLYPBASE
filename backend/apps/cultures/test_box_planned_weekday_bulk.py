@@ -1,13 +1,19 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
-from django.test import override_settings
+from django.db import close_old_connections, connection, connections
+from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
+from config.disposable_postgres import DisposablePostgresFlushMixin
 
-from .models import Box
+from .models import Box, ThermalZone
+from .services import set_box_planned_weekday, set_boxes_planned_weekday
 from .test_box_planned_weekday import PlannedWeekdayTestBase, Role
 
 
@@ -128,18 +134,6 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         self.assertIsNone(self.box.planned_weekday)
         self.assertFalse(self.audits().exists())
 
-
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
-from unittest import skipUnless
-from unittest.mock import patch
-
-from django.db import close_old_connections, connection, connections
-from django.test import TransactionTestCase
-
-from config.disposable_postgres import DisposablePostgresFlushMixin
-
-from .services import set_box_planned_weekday, set_boxes_planned_weekday
 
 
 @skipUnless(
