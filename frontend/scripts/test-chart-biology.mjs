@@ -146,7 +146,9 @@ test('detail placement prefers above, flips below and clamps to chart bounds', (
     width: 224,
     height: 210,
   });
-  assert.equal(oversized.placement, 'flow');
+  assert.equal(oversized.placement, 'overlay');
+  assert.equal(oversized.left, 8);
+  assert.equal(oversized.top, 8);
 });
 
 test('probe placement uses measured width rather than flipping at the midpoint', () => {
@@ -177,11 +179,26 @@ test('probe placement uses measured width rather than flipping at the midpoint',
 
 test('tooltip measurement follows wrapping, resize and the scrolled plot anchor', () => {
   let notify;
-  let scroll;
   let scrollLeft = 0;
   let height = 95;
   let width = 0;
-  let inFlow = false;
+  let maxHeight = 0;
+  let pageTop = 36;
+  const listeners = new Map();
+  const viewportListeners = new Map();
+  const addListener = (map) => (type, callback) => map.set(type, callback);
+  const removeListener = (map) => (type, callback) => {
+    assert.equal(map.get(type), callback);
+    map.delete(type);
+  };
+  const visualViewport = {
+    width: 1000,
+    height: 800,
+    offsetLeft: 0,
+    offsetTop: 0,
+    addEventListener: addListener(viewportListeners),
+    removeEventListener: removeListener(viewportListeners),
+  };
   const observed = new Set();
   const tooltip = {};
   vm.runInNewContext(outputText, {
@@ -205,20 +222,18 @@ test('tooltip measurement follows wrapping, resize and the scrolled plot anchor'
     clientTop: 0,
     scrollLeft: 0,
     scrollTop: 0,
-    getBoundingClientRect: () => ({ left: 18, top: 36 }),
-    addEventListener: (type, callback) => {
-      assert.equal(type, 'scroll');
-      scroll = callback;
+    ownerDocument: {
+      defaultView: {
+        visualViewport,
+        addEventListener: addListener(listeners),
+        removeEventListener: removeListener(listeners),
+      },
     },
-    removeEventListener: (type, callback) => {
-      assert.equal(type, 'scroll');
-      assert.equal(callback, scroll);
-      scroll = null;
-    },
+    getBoundingClientRect: () => ({ left: 18, top: pageTop }),
   };
   const svg = {
     getBoundingClientRect: () => ({ height: 180 }),
-    getScreenCTM: () => ({ left: 18 - scrollLeft, top: 36 }),
+    getScreenCTM: () => ({ left: 18 - scrollLeft, top: pageTop }),
     createSVGPoint: () => ({
       matrixTransform(matrix) {
         return { x: this.x + matrix.left, y: this.y + matrix.top };
@@ -229,17 +244,17 @@ test('tooltip measurement follows wrapping, resize and the scrolled plot anchor'
     offsetParent: canvas,
     style: {
       setProperty(name, value) {
-        assert.equal(name, '--chart-tooltip-available-width');
-        width = Number.parseFloat(value);
+        if (name === '--chart-tooltip-available-width')
+          width = Number.parseFloat(value);
+        else if (name === '--chart-tooltip-available-height')
+          maxHeight = Number.parseFloat(value);
+        else assert.fail(`Unexpected tooltip property ${name}`);
       },
     },
-    getBoundingClientRect: () => ({ width, height }),
-    toggleAttribute: (_, active) => {
-      inFlow = active;
-    },
-    removeAttribute: () => {
-      inFlow = false;
-    },
+    getBoundingClientRect: () => ({
+      width,
+      height: Math.min(height, maxHeight || height),
+    }),
   };
 
   const stop = tooltip.watchChartTooltip(canvas, svg, panel, { x: 24, y: 24 });
@@ -252,19 +267,38 @@ test('tooltip measurement follows wrapping, resize and the scrolled plot anchor'
   height = 225; // The same text takes more lines at the narrowed width.
   notify();
   assert.equal(width, 224);
-  assert.equal(inFlow, true);
+  assert.equal(maxHeight, 164);
+  assert.equal(panel.style.top, '8px');
   assert.equal(panel.style.visibility, 'visible');
 
+  const scroll = listeners.get('scroll');
   scrollLeft = 28;
-  scroll();
-  assert.equal(inFlow, false);
+  scroll({ target: canvas });
   assert.equal(panel.style.visibility, 'hidden');
   scrollLeft = 0;
   height = 120;
-  scroll();
+  scroll({ target: canvas });
   assert.equal(panel.style.visibility, 'visible');
-  assert.equal(inFlow, false);
+
+  pageTop = -60;
+  listeners.get('scroll')({ target: canvas });
+  assert.equal(maxHeight, 104);
+  assert.equal(panel.style.top, '68px');
+  visualViewport.offsetTop = 20;
+  visualViewport.offsetLeft = 30;
+  visualViewport.width = 160;
+  visualViewport.height = 90;
+  viewportListeners.get('resize')();
+  assert.equal(width, 144);
+  assert.equal(maxHeight, 74);
+  assert.equal(panel.style.left, '20px');
+  assert.equal(panel.style.top, '88px');
+  pageTop = -190;
+  listeners.get('resize')();
+  assert.equal(panel.style.visibility, 'hidden');
+
   stop();
+  assert.equal(listeners.size, 0);
+  assert.equal(viewportListeners.size, 0);
   assert.equal(observed.size, 0);
-  assert.equal(scroll, null);
 });

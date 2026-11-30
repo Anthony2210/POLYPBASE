@@ -37,42 +37,40 @@ export function placeChartDetail(
     inset?: number;
   } = {},
 ) {
-  if (panel.height > bounds.height - 2 * inset) {
-    return { placement: 'flow' } as const;
-  }
+  const width = Math.min(panel.width, Math.max(0, bounds.width - 2 * inset));
+  const height = Math.min(panel.height, Math.max(0, bounds.height - 2 * inset));
   const clamp = (start: number, limit: number, size: number) =>
     Math.max(inset, Math.min(limit - inset - size, start));
   if (axis === 'horizontal') {
     const right = bounds.width - anchor.x - gap - inset;
     const left = anchor.x - gap - inset;
-    const useRight =
-      right >= panel.width || (left < panel.width && right >= left);
+    const useRight = right >= width || (left < width && right >= left);
     return {
-      placement: useRight ? 'right' : 'left',
+      placement:
+        right < width && left < width ? 'overlay' : useRight ? 'right' : 'left',
       left: clamp(
-        useRight ? anchor.x + gap : anchor.x - gap - panel.width,
+        useRight ? anchor.x + gap : anchor.x - gap - width,
         bounds.width,
-        panel.width,
+        width,
       ),
       top: inset,
     } as const;
   }
   const above = anchor.y - gap - inset;
   const below = bounds.height - anchor.y - gap - inset;
-  const useAbove =
-    above >= panel.height || (below < panel.height && above > below);
+  const useAbove = above >= height || (below < height && above > below);
   return {
     placement:
-      above < panel.height && below < panel.height
+      above < height && below < height
         ? 'overlay'
         : useAbove
           ? 'above'
           : 'below',
-    left: clamp(anchor.x - panel.width / 2, bounds.width, panel.width),
+    left: clamp(anchor.x - width / 2, bounds.width, width),
     top: clamp(
-      useAbove ? anchor.y - gap - panel.height : anchor.y + gap,
+      useAbove ? anchor.y - gap - height : anchor.y + gap,
       bounds.height,
-      panel.height,
+      height,
     ),
   } as const;
 }
@@ -86,6 +84,10 @@ export function watchChartTooltip(
   axis: 'horizontal' | 'vertical' = 'vertical',
 ) {
   const inset = 8;
+  const document = canvas.ownerDocument;
+  const view = document.defaultView;
+  const viewport = view?.visualViewport;
+
   function update() {
     const matrix = svg.getScreenCTM();
     const offsetParent = panel.offsetParent;
@@ -93,46 +95,69 @@ export function watchChartTooltip(
       panel.style.visibility = 'hidden';
       return;
     }
-    const bounds = canvas.getBoundingClientRect();
-    const size = {
+    const canvasBounds = canvas.getBoundingClientRect();
+    const chart = {
+      left: canvasBounds.left + canvas.clientLeft,
+      top: canvasBounds.top + canvas.clientTop,
       width: canvas.clientWidth,
       height: Math.min(canvas.clientHeight, svg.getBoundingClientRect().height),
+    };
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const left = Math.max(chart.left, viewportLeft);
+    const top = Math.max(chart.top, viewportTop);
+    const size = {
+      width:
+        Math.min(
+          chart.left + chart.width,
+          viewportLeft +
+            (viewport?.width ?? document.documentElement.clientWidth),
+        ) - left,
+      height:
+        Math.min(
+          chart.top + chart.height,
+          viewportTop +
+            (viewport?.height ?? document.documentElement.clientHeight),
+        ) - top,
     };
     const point = svg.createSVGPoint();
     point.x = anchor.x;
     point.y = anchor.y;
     const projected = point.matrixTransform(matrix);
-    const local = {
-      x: projected.x - bounds.left - canvas.clientLeft,
-      y: projected.y - bounds.top - canvas.clientTop,
-    };
+    const maxWidth = size.width - 2 * inset;
+    const maxHeight = size.height - 2 * inset;
     if (
-      local.x < 0 ||
-      local.x > size.width ||
-      local.y < 0 ||
-      local.y > size.height
+      projected.x < chart.left ||
+      projected.x > chart.left + chart.width ||
+      projected.y < chart.top ||
+      projected.y > chart.top + chart.height ||
+      maxWidth <= 0 ||
+      maxHeight <= 0
     ) {
       panel.style.visibility = 'hidden';
-      panel.removeAttribute('data-chart-tooltip-flow');
       return;
     }
 
+    panel.style.setProperty('--chart-tooltip-available-width', `${maxWidth}px`);
     panel.style.setProperty(
-      '--chart-tooltip-available-width',
-      `${Math.max(0, size.width - 2 * inset)}px`,
+      '--chart-tooltip-available-height',
+      `${maxHeight}px`,
     );
     const measured = panel.getBoundingClientRect();
-    const position = placeChartDetail(local, size, measured, { axis, inset });
-    // If the text is taller than the plot, keep it in the chart flow rather than cutting it off or intercepting plot gestures.
-    panel.toggleAttribute(
-      'data-chart-tooltip-flow',
-      position.placement === 'flow',
-    );
-    if (position.placement !== 'flow') {
-      const parentBounds = offsetParent.getBoundingClientRect();
-      panel.style.left = `${bounds.left + canvas.clientLeft - parentBounds.left - offsetParent.clientLeft + offsetParent.scrollLeft + position.left}px`;
-      panel.style.top = `${bounds.top + canvas.clientTop - parentBounds.top - offsetParent.clientTop + offsetParent.scrollTop + position.top}px`;
+    // Even a capped border box can exceed a tiny sliver because of its padding and border.
+    if (measured.width > maxWidth || measured.height > maxHeight) {
+      panel.style.visibility = 'hidden';
+      return;
     }
+    const position = placeChartDetail(
+      { x: projected.x - left, y: projected.y - top },
+      size,
+      measured,
+      { axis, inset },
+    );
+    const parentBounds = offsetParent.getBoundingClientRect();
+    panel.style.left = `${left - parentBounds.left - offsetParent.clientLeft + offsetParent.scrollLeft + position.left}px`;
+    panel.style.top = `${top - parentBounds.top - offsetParent.clientTop + offsetParent.scrollTop + position.top}px`;
     panel.style.visibility = 'visible';
   }
 
@@ -141,10 +166,20 @@ export function watchChartTooltip(
   observer.observe(canvas);
   observer.observe(svg);
   observer.observe(panel, { box: 'border-box' });
-  canvas.addEventListener('scroll', update, { passive: true });
+  const onScroll = (event: Event) => {
+    if (event.target !== panel) update();
+  };
+  // Capture both page scrolling and nested plot/card scrolling.
+  view?.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  view?.addEventListener('resize', update);
+  viewport?.addEventListener('scroll', update, { passive: true });
+  viewport?.addEventListener('resize', update);
   return () => {
     observer.disconnect();
-    canvas.removeEventListener('scroll', update);
+    view?.removeEventListener('scroll', onScroll, true);
+    view?.removeEventListener('resize', update);
+    viewport?.removeEventListener('scroll', update);
+    viewport?.removeEventListener('resize', update);
   };
 }
 

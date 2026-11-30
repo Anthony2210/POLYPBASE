@@ -655,10 +655,14 @@
   box-sizing: border-box;
   width: 20rem;
   max-width: min(20rem, var(--chart-tooltip-available-width, 100%));
+  max-height: var(--chart-tooltip-available-height, 100%);
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   padding: var(--space-3);
   gap: var(--space-3);
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
   visibility: hidden;
   color: var(--color-ink);
   font-size: 0.8rem;
@@ -669,11 +673,6 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   pointer-events: none;
-}
-
-.bio-trend-tooltip[data-chart-tooltip-flow] {
-  position: static;
-  margin-inline: auto;
 }
 
 .bio-trend-tooltip small {
@@ -687,10 +686,13 @@
 }
 
 .bio-trend-tooltip-heading {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  background: var(--color-surface);
 }
 
 .bio-trend-tooltip-heading > strong {
@@ -700,8 +702,8 @@
 }
 /* biome-ignore lint/style/noDescendingSpecificity: The tooltip close button is outside the legend and cannot match its button selectors. */
 .bio-trend-tooltip-heading button {
-  min-width: 30px;
-  min-height: 30px;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
   padding: 0;
   flex: 0 0 auto;
   color: var(--color-ink);
@@ -713,6 +715,7 @@
 
 .bio-trend-tooltip-heading button:focus-visible {
   outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 .bio-trend-tooltip-values {
@@ -749,6 +752,9 @@
 .bio-trend-tooltip-values .is-salinity strong {
   color: var(--color-ink);
   font-size: 0.9rem;
+}
+.bio-trend-tooltip-values .is-temperature strong {
+  white-space: nowrap;
 }
 
 .bio-trend-tooltip-metadata:not(:empty) {

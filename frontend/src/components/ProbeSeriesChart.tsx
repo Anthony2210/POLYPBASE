@@ -12,6 +12,7 @@ import {
 import { scaleLinear, scaleTime } from 'd3-scale';
 import { line } from 'd3-shape';
 
+import { createTranslator, resolveLanguage } from '../i18n';
 import { watchChartTooltip } from '../utils/chartBiology';
 import {
   formatSignedTemperature,
@@ -97,12 +98,16 @@ export default function ProbeSeriesChart({
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const closeTap = useRef<{ id: number; x: number; y: number } | null>(null);
   const clipId = useId();
   const [width, setWidth] = useState(0);
   const [cursorTime, setCursorTime] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dragOrigin = useRef<number | null>(null);
-  const [isKeyboardCursor, setIsKeyboardCursor] = useState(false);
+  const [cursorMode, setCursorMode] = useState<'hover' | 'touch' | 'keyboard'>(
+    'hover',
+  );
+  const t = createTranslator(resolveLanguage(locale));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -294,7 +299,7 @@ export default function ProbeSeriesChart({
   }
 
   function moveCursor(x: number) {
-    setIsKeyboardCursor(false);
+    setCursorMode('hover');
     const time = axes.x.invert(x).getTime();
     setCursorTime(average.length ? time : snapCursorTime(visible, time));
   }
@@ -323,14 +328,73 @@ export default function ProbeSeriesChart({
     setDrag(null);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
-    if (origin === null || cancelled || !onZoom) return;
+    if (cancelled) {
+      if (event.pointerType !== 'mouse') setCursorTime(null);
+      return;
+    }
     const x = pointerX(event);
-    if (Math.abs(x - origin) < DRAG_THRESHOLD_PX) return;
-    onZoom(
-      axes.x.invert(Math.min(origin, x)).getTime(),
-      axes.x.invert(Math.max(origin, x)).getTime(),
-    );
+    if (
+      origin !== null &&
+      onZoom &&
+      Math.abs(x - origin) >= DRAG_THRESHOLD_PX
+    ) {
+      onZoom(
+        axes.x.invert(Math.min(origin, x)).getTime(),
+        axes.x.invert(Math.max(origin, x)).getTime(),
+      );
+      setCursorTime(null);
+    } else if (event.pointerType !== 'mouse') {
+      moveCursor(x);
+      setCursorMode('touch');
+    }
+  }
+
+  function closeDetail() {
+    closeTap.current = null;
     setCursorTime(null);
+    svgRef.current?.focus({ preventScroll: true });
+  }
+
+  function startCloseTap(event: PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === 'touch' && event.isPrimary) {
+      closeTap.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    }
+  }
+
+  function cancelCloseTap(event: PointerEvent<HTMLButtonElement>) {
+    if (closeTap.current?.id === event.pointerId) closeTap.current = null;
+  }
+
+  function trackCloseTap(event: PointerEvent<HTMLButtonElement>) {
+    const tap = closeTap.current;
+    if (
+      tap?.id === event.pointerId &&
+      Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >=
+        DRAG_THRESHOLD_PX
+    ) {
+      cancelCloseTap(event);
+    }
+  }
+
+  function finishCloseTap(event: PointerEvent<HTMLButtonElement>) {
+    trackCloseTap(event);
+    if (closeTap.current?.id !== event.pointerId) return;
+    cancelCloseTap(event);
+    const { left, top, right, bottom } =
+      event.currentTarget.getBoundingClientRect();
+    if (
+      event.clientX >= left &&
+      event.clientX < right &&
+      event.clientY >= top &&
+      event.clientY < bottom
+    ) {
+      // Chromium can suppress the click for the tap that stops a scroll fling.
+      closeDetail();
+    }
   }
 
   function handleKeyDown(event: KeyboardEvent<SVGSVGElement>) {
@@ -353,7 +417,7 @@ export default function ProbeSeriesChart({
           : Math.max(...candidates)
         : null;
       if (next !== null) {
-        setIsKeyboardCursor(true);
+        setCursorMode('keyboard');
         setCursorTime(next);
       }
     } else if (event.key === 'Escape' && cursorTime !== null) {
@@ -376,11 +440,12 @@ export default function ProbeSeriesChart({
   }
 
   const announcement =
-    isKeyboardCursor && cursorInWindow
+    cursorMode === 'keyboard' && cursorInWindow
       ? `${heading}. ${entries.map((entry) => `${entry.series.code}: ${rowValue(entry)}`).join('. ')}${averageEntry ? `. ${labels.average}: ${averagePeriod}, ${averageValue}` : ''}`
       : '';
   const showTooltip =
     (entries.length > 0 || averageEntry != null) && cursorX !== null && !drag;
+  const isInteractiveDetail = cursorMode !== 'hover';
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const svg = svgRef.current;
@@ -418,7 +483,11 @@ export default function ProbeSeriesChart({
         onPointerUp={(event) => finishDrag(event)}
         onPointerCancel={(event) => finishDrag(event, true)}
         onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse' && dragOrigin.current === null)
+          if (
+            event.pointerType === 'mouse' &&
+            cursorMode === 'hover' &&
+            dragOrigin.current === null
+          )
             setCursorTime(null);
         }}
       >
@@ -442,9 +511,10 @@ export default function ProbeSeriesChart({
         ))}
         <text
           className="probe-series-unit"
-          x={MARGIN.left - 6}
-          y={8}
-          textAnchor="end"
+          x={MARGIN.left}
+          y={MARGIN.top / 2}
+          dominantBaseline="central"
+          textAnchor="start"
         >
           {labels.unit}
         </text>
@@ -484,8 +554,8 @@ export default function ProbeSeriesChart({
           <text
             className="probe-series-target-key"
             x={width - MARGIN.right}
-            y={8}
-            dy="0.32em"
+            y={MARGIN.top / 2}
+            dominantBaseline="central"
             textAnchor="end"
           >
             {labels.target} {formatTemperature(target)}
@@ -562,12 +632,35 @@ export default function ProbeSeriesChart({
         </g>
       </svg>
       {showTooltip ? (
+        // biome-ignore lint/a11y/useSemanticElements: This named group contains readings, not form fields.
         <div
-          className="probe-series-tooltip"
+          className={`probe-series-tooltip${isInteractiveDetail ? ' is-pinned' : ''}`}
           ref={tooltipRef}
-          aria-hidden="true"
+          role="group"
+          aria-label={isInteractiveDetail ? heading : undefined}
+          aria-hidden={isInteractiveDetail ? undefined : true}
         >
-          <small>{visibleHeading}</small>
+          <div className="probe-series-tooltip-heading">
+            <small>{visibleHeading}</small>
+            {isInteractiveDetail ? (
+              <button
+                className="probe-series-tooltip-close"
+                type="button"
+                aria-label={t('close')}
+                onClick={closeDetail}
+                onPointerDown={startCloseTap}
+                onPointerMove={trackCloseTap}
+                onPointerUp={finishCloseTap}
+                onPointerCancel={cancelCloseTap}
+                onLostPointerCapture={cancelCloseTap}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') closeDetail();
+                }}
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
           {averageEntry ? (
             <span className="probe-series-average" style={averageStyle}>
               <b>

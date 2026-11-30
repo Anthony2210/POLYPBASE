@@ -267,6 +267,13 @@ function renderChart(data, overrides = {}) {
     {
       'd3-scale': d3Scale,
       'd3-shape': d3Shape,
+      '../i18n': {
+        resolveLanguage: (locale) => locale.split('-')[0],
+        createTranslator: (language) => (key) => {
+          assert.equal(key, 'close');
+          return language === 'ja' ? '閉じる' : 'Close';
+        },
+      },
       '../utils/chartBiology': load('../src/utils/chartBiology.ts'),
       '../utils/environmentFormat': environment,
       '../utils/probeChart': chart,
@@ -684,7 +691,18 @@ test('the target line uses the provided value and disappears without a target', 
     (node) => node.props.className === 'probe-series-target-key',
   )[0];
   assert.match(view.text(key), /Target 22\.0°C/);
-  assert.equal(key.props.y, 8, 'The target is named above the plot area');
+  const unit = view.find(
+    (node) => node.props.className === 'probe-series-unit',
+  )[0];
+  const plot = view.find((node) => node.type === 'rect')[0];
+  for (const label of [unit, key]) {
+    assert.equal(label.props.y, plot.props.y / 2);
+    assert.equal(label.props.dominantBaseline, 'central');
+  }
+  // Above the plot's first column, clear of the right-aligned tick labels.
+  assert.equal(unit.props.x, plot.props.x);
+  assert.equal(unit.props.textAnchor, 'start');
+  assert.equal(key.props.x, plot.props.x + plot.props.width);
   assert.equal(key.props.textAnchor, 'end');
   const none = renderChart(readings([steady(1)]), { target: null });
   assert.equal(
@@ -745,6 +763,98 @@ test('tooltip shows the actual timestamp and value; the target stays named above
     ),
     /Target 22\.0°C/,
   );
+});
+
+test('touch taps pin a dismissible detail without changing mouse hover or drag zoom', () => {
+  const zooms = [];
+  const data = readings([probe(1, [raw(0, 0), raw(3 * MINUTE, 22)])]);
+  for (const onZoom of [undefined, (...args) => zooms.push(args)]) {
+    const view = renderChart(data, { onZoom });
+    const closeButton = () => view.find((node) => node.type === 'button')[0];
+    const currentTarget = { getBoundingClientRect: () => ({ left: 0 }) };
+    const touch = { pointerType: 'touch', clientX: 44, currentTarget };
+    assert.ok(view.hover(0));
+    assert.equal(closeButton(), undefined);
+
+    view.svg().props.onPointerDown(touch);
+    view.render();
+    view.svg().props.onPointerUp(touch);
+    view.render();
+    const close = closeButton();
+    assert.equal(close?.props['aria-label'], 'Close');
+    assert.match(view.text(), /0\.0°C/);
+    assert.equal(
+      view.find((node) => node.props.role === 'group')[0].props['aria-hidden'],
+      undefined,
+    );
+    close.props.onClick();
+    view.render();
+    assert.equal(closeButton(), undefined);
+
+    view.svg().props.onPointerDown(touch);
+    view.render();
+    view.svg().props.onPointerCancel(touch);
+    view.render();
+    assert.equal(closeButton(), undefined);
+    assert.equal(
+      view.find((node) => node.props.className === 'probe-series-tooltip')
+        .length,
+      0,
+    );
+
+    if (onZoom) {
+      view.svg().props.onPointerDown(touch);
+      view.render();
+      view.svg().props.onPointerUp({ ...touch, clientX: 144 });
+      view.render();
+      assert.equal(closeButton(), undefined);
+    }
+  }
+  assert.equal(zooms.length, 1);
+});
+
+test('probe Close accepts a completed touch tap without a click, but not a swipe', () => {
+  const view = renderChart(readings([probe(1, [raw(0, 0)])]));
+  const closeButton = () => view.find((node) => node.type === 'button')[0];
+  const openDetail = () => {
+    view.svg().props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+    view.render();
+    return closeButton().props;
+  };
+  const touch = {
+    pointerType: 'touch',
+    isPrimary: true,
+    pointerId: 1,
+    clientX: 20,
+    clientY: 22,
+    currentTarget: {
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 44, bottom: 44 }),
+    },
+  };
+  const close = openDetail();
+  close.onPointerDown(touch);
+  close.onPointerMove({ ...touch, clientY: 40 });
+  close.onPointerUp(touch);
+  close.onPointerDown(touch);
+  close.onPointerCancel(touch);
+  close.onPointerUp(touch);
+  close.onPointerDown({ ...touch, clientX: 3 });
+  close.onPointerUp({ ...touch, clientX: -1 });
+  view.render();
+  assert.ok(closeButton());
+
+  close.onPointerDown(touch);
+  close.onPointerUp({ ...touch, pointerId: 2 });
+  view.render();
+  assert.ok(closeButton());
+  close.onPointerUp(touch); // Chromium may omit click when the tap follows a fling.
+  view.render();
+  assert.equal(closeButton(), undefined);
+
+  const keyboard = openDetail();
+  keyboard.onClick(); // Native button activation does not send pointer events.
+  view.render();
+  assert.equal(closeButton(), undefined);
 });
 
 test('the tooltip keeps full continuous and Japanese probe labels at both chart edges', () => {
