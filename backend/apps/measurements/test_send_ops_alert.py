@@ -33,8 +33,8 @@ class SendOpsAlertCommandTests(SimpleTestCase):
         """Call the command with an isolated throttle directory and clock."""
         variables = {
             # The host environment must never leak a result into the test.
-            send_ops_alert.SERVICE_RESULT_ENV: "",
-            send_ops_alert.EXIT_STATUS_ENV: "",
+            **{name: "" for name in send_ops_alert.SERVICE_RESULT_ENVS},
+            **{name: "" for name in send_ops_alert.EXIT_STATUS_ENVS},
             send_ops_alert.STATE_DIRECTORY_ENV: self.markers.name,
         }
         variables.update(environ or {})
@@ -49,7 +49,7 @@ class SendOpsAlertCommandTests(SimpleTestCase):
     def test_email_carries_unit_result_status_time_and_journalctl_command(self):
         output, errors = self.run_command(
             "polypbase-backup.service",
-            environ={"SERVICE_RESULT": "exit-code", "EXIT_STATUS": "3"},
+            environ={"MONITOR_SERVICE_RESULT": "exit-code", "MONITOR_EXIT_STATUS": "3"},
         )
 
         self.assertEqual(errors, "")
@@ -77,17 +77,43 @@ class SendOpsAlertCommandTests(SimpleTestCase):
     def test_exit_status_descriptions_are_unit_specific(self):
         self.run_command(
             "polypbase-backup.service",
-            environ={"SERVICE_RESULT": "exit-code", "EXIT_STATUS": "1"},
+            environ={"MONITOR_SERVICE_RESULT": "exit-code", "MONITOR_EXIT_STATUS": "1"},
         )
         self.assertIn("Exit status: 1", mail.outbox[0].body)
         self.assertNotIn("backup kept", mail.outbox[0].body)
 
         self.run_command(
             "polypbase-iminilide.service",
-            environ={"SERVICE_RESULT": "exit-code", "EXIT_STATUS": "3"},
+            environ={"MONITOR_SERVICE_RESULT": "exit-code", "MONITOR_EXIT_STATUS": "3"},
         )
         self.assertIn("Exit status: 3", mail.outbox[1].body)
         self.assertNotIn("backup kept", mail.outbox[1].body)
+
+    def test_unprefixed_variables_fall_back_below_monitor_precedence(self):
+        # Pre-251 systemd passes the unprefixed names to OnFailure handlers.
+        self.run_command(
+            "polypbase-backup.service",
+            environ={"SERVICE_RESULT": "exit-code", "EXIT_STATUS": "3"},
+        )
+        self.assertIn("Result: exit-code", mail.outbox[0].body)
+        self.assertIn(
+            "Exit status: 3 - backup kept, retention failed", mail.outbox[0].body
+        )
+
+        # On systemd >= 251 the MONITOR_ names describe the failure and win.
+        self.run_command(
+            "polypbase-backup.service",
+            now_values=[4600.0],
+            environ={
+                "MONITOR_SERVICE_RESULT": "signal",
+                "MONITOR_EXIT_STATUS": "15",
+                "SERVICE_RESULT": "exit-code",
+                "EXIT_STATUS": "3",
+            },
+        )
+        self.assertIn("Result: signal", mail.outbox[1].body)
+        self.assertIn("Exit status: 15", mail.outbox[1].body)
+        self.assertNotIn("exit-code", mail.outbox[1].body)
 
     def test_missing_result_and_exit_status_are_reported_as_unavailable(self):
         self.run_command("polypbase-iminilide.service")

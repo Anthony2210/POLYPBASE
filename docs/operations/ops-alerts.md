@@ -19,8 +19,10 @@ Nothing is sent while `ADMINS` is empty; the command prints that and succeeds.
 ## What the email contains
 
 - the failed unit name;
-- the result and exit status systemd passed to the alert unit, when it started
-  through `OnFailure=`. Exit status 3 from the backup service is described as
+- the result and exit status systemd passed to the alert unit when it started
+  through `OnFailure=`, from the `MONITOR_SERVICE_RESULT` and
+  `MONITOR_EXIT_STATUS` variables (the OnFailure contract since systemd 251).
+  Exit status 3 from the backup service is described as
   "backup kept, retention failed" (see
   [deployment backup retention](deployment-operations.md#deployment-backup-retention)):
   the archive is safe and only the pruning needs attention;

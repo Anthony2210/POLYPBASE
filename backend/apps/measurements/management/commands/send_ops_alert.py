@@ -28,9 +28,13 @@ THROTTLE_SECONDS = 3600.0
 STATE_DIRECTORY_ENV = "STATE_DIRECTORY"
 DEFAULT_THROTTLE_DIR = Path(tempfile.gettempdir()) / "polypbase-ops-alerts"
 
-# systemd sets these for every unit started through OnFailure=.
-SERVICE_RESULT_ENV = "SERVICE_RESULT"
-EXIT_STATUS_ENV = "EXIT_STATUS"
+# systemd >= 251 passes the failed unit's result and exit status to OnFailure=
+# handlers through these MONITOR_-prefixed variables (systemd.exec(5)). The
+# unprefixed SERVICE_RESULT / EXIT_STATUS names are only set for the failing
+# unit's own ExecStopPost commands, and stay as a fallback for pre-251
+# systems. A manually started alert instance receives none of them.
+SERVICE_RESULT_ENVS = ("MONITOR_SERVICE_RESULT", "SERVICE_RESULT")
+EXIT_STATUS_ENVS = ("MONITOR_EXIT_STATUS", "EXIT_STATUS")
 
 # The unit name reaches the throttle marker file name, so accept only the
 # systemd name characters that cannot escape the throttle directory.
@@ -39,6 +43,15 @@ UNIT_NAME = re.compile(r"[A-Za-z0-9._@:-]+")
 
 def _now():
     return time.time()
+
+
+def _first_environment(names):
+    """Return the first of these environment variables that carries a value."""
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
 
 
 def _throttle_directory():
@@ -129,8 +142,8 @@ class Command(BaseCommand):
                 f"Ops alert for {unit} skipped: another alert was sent less than an hour ago."
             )
             return
-        service_result = os.environ.get(SERVICE_RESULT_ENV, "").strip()
-        exit_status = os.environ.get(EXIT_STATUS_ENV, "").strip()
+        service_result = _first_environment(SERVICE_RESULT_ENVS)
+        exit_status = _first_environment(EXIT_STATUS_ENVS)
         mail_admins(
             f"{unit} failed",
             alert_message(unit, service_result, exit_status, timezone.localtime()),
