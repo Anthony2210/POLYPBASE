@@ -457,7 +457,7 @@ class MeasurementEditingApiTests(TestCase):
         canonical_rows.values.return_value = rows
         with patch.object(
             BiologicalMeasurement.objects,
-            "canonical",
+            "weekly_slot",
             return_value=canonical_rows,
         ), self.assertRaises(CommandError):
             call_command(

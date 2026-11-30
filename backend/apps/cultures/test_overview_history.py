@@ -105,8 +105,8 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(
             boxes[self.box.pk]["measurements"],
             [
-                {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None},
-                {"date": "2026-07-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None},
+                {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None, "origin": "legacy_unclassified"},
+                {"date": "2026-07-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None, "origin": "legacy_unclassified"},
             ],
         )
         self.assertEqual(boxes[self.empty_box.pk]["measurements"], [])
@@ -193,8 +193,8 @@ class OverviewHistoryTests(TestCase):
                 self.assertEqual(
                     box["measurements"],
                     [
-                        {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None},
-                        {"date": "2026-08-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None},
+                        {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None, "origin": "legacy_unclassified"},
+                        {"date": "2026-08-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None, "origin": "legacy_unclassified"},
                     ],
                 )
                 response = self.client.get(
@@ -416,11 +416,11 @@ class OverviewHistoryTests(TestCase):
             self.assertTrue(second_box["tracked_in_app"])
             self.assertEqual(second_box["earliest_biological_measurement_on"], "2023-03-01")
 
-        zero = {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": "0.00"}
+        zero = {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": "0.00", "origin": "legacy_unclassified"}
         self.assertEqual(windowed["results"][0]["measurements"], [zero])
         self.assertEqual(windowed["results"][1]["measurements"], [])
         self.assertEqual(full["results"][0]["measurements"], [
-            {"date": "2023-02-01", "polyp_count": 8, "ephyrae_count": 0, "salinity_psu": None},
+            {"date": "2023-02-01", "polyp_count": 8, "ephyrae_count": 0, "salinity_psu": None, "origin": "legacy_unclassified"},
             zero,
         ])
         self.assertEqual(len(full["results"][1]["measurements"]), 1)

@@ -98,6 +98,7 @@ const measurements = Array.from({ length: 140 }, (_, index) => {
     ephyrae_count: index % 3 === 0 ? 0 : index * 7,
     strobila_count: index % 4,
     salinity_psu: index % 3 === 0 ? null : index % 3 === 1 ? '0.00' : '31.25',
+    origin: 'legacy_unclassified',
     culture_status: 'synthetic',
     needs_attention: false,
     notes: 'Synthetic test only',
@@ -113,6 +114,7 @@ const expectedMeasurements = measurements.map((point) => ({
   polyp_count: point.polyp_count,
   ephyrae_count: point.ephyrae_count,
   salinity_psu: point.salinity_psu,
+  origin: point.origin,
 }));
 const locations = [
   {
@@ -1087,6 +1089,7 @@ const chartPoints = (points) =>
     polypCount: point.polyp_count,
     ephyraeCount: point.ephyrae_count,
     salinity: point.salinity_psu,
+    isInitial: point.origin === 'box_creation',
     environmentLocations: null,
   }));
 function assertComponentRange(view, range) {

@@ -23,6 +23,7 @@ export function normalizeOverviewMeasurements(measurements: BiologicalMeasuremen
     polyp_count: point.polyp_count,
     ephyrae_count: point.ephyrae_count,
     salinity_psu: point.salinity_psu,
+    origin: point.origin,
     environment_source_box: point.environment_source_box,
     environment_locations: point.environment_locations,
   })).sort((left, right) => left.date.localeCompare(right.date));

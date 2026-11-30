@@ -101,7 +101,7 @@ class Box1902HarnessTests(SimpleTestCase):
 
     def test_real_disk_graph_stops_before_capability_but_keeps_cultures_branches(self):
         loader = MigrationLoader(None)
-        later = ("measurements", "0019_box_creation_initial_origin")
+        later = ("measurements", "0020_bonus_record_week_slot")
         self.assertIn(later, loader.graph.leaf_nodes())
         # Reproduce why replacing only the exact 0018 leaf no longer works.
         old_targets = [
@@ -148,7 +148,7 @@ class Box1902HarnessTests(SimpleTestCase):
         installed = baseline | set(loader.graph.forwards_plan(harness.MIGRATION))
         self.assertEqual(
             set(loader.disk_migrations) - installed,
-            {("measurements", "0019_box_creation_initial_origin")},
+            {("measurements", "0019_box_creation_initial_origin"), ("measurements", "0020_bonus_record_week_slot")},
         )
         complete = set().union(
             *(
