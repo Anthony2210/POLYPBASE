@@ -184,3 +184,6 @@ try {
 }
 
 Write-Host 'PR_TOOLS_TESTS_OK'
+# pwsh -command propagates $LASTEXITCODE of the last native call (the fake gh),
+# so exit explicitly once every assertion has passed.
+exit 0
