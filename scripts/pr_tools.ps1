@@ -3,15 +3,34 @@
 function Invoke-PrTool {
     param([string]$Tool, [string]$Label, [string[]]$Arguments, [switch]$ShowOutput, [switch]$TestMatch)
 
-    # Use native exit codes consistently in both PowerShell editions.
+    # Use native exit codes consistently in both PowerShell editions, and keep
+    # redirected native stderr from becoming a terminating error in 5.1.
     $PSNativeCommandUseErrorActionPreference = $false
+    $ErrorActionPreference = 'Continue'
     $command = Get-Command $Tool -CommandType Application -ErrorAction Stop | Select-Object -First 1
-    # Only Git diagnostics may print local checkout paths.
-    if ($Tool -eq 'git') { $output = & $command @Arguments }
-    else { $output = & $command @Arguments 2>$null }
-    $code = $LASTEXITCODE
+    $stderrPath = $null
+    try {
+        if ($Tool -eq 'git') {
+            # Only Git diagnostics may print local checkout paths.
+            $output = & $command @Arguments
+        } else {
+            # Keep gh's own error text for failures without printing it on success.
+            $stderrPath = [IO.Path]::GetTempFileName()
+            $output = & $command @Arguments 2> $stderrPath
+        }
+        $code = $LASTEXITCODE
+    } finally {
+        $stderrText = ''
+        if ($null -ne $stderrPath) {
+            $stderrText = (@(Get-Content -LiteralPath $stderrPath -ErrorAction SilentlyContinue) -join "`n").Trim()
+            Remove-Item -LiteralPath $stderrPath -ErrorAction SilentlyContinue
+        }
+    }
     if ($TestMatch -and $code -eq 1) { return $false }
-    if ($code -ne 0) { throw "$Label failed (exit $code)." }
+    if ($code -ne 0) {
+        $detail = if ($stderrText) { "`n$stderrText" } else { '' }
+        throw "$Label failed (exit $code).$detail"
+    }
     if ($TestMatch) { return $true }
     if ($ShowOutput) { $output | Out-Host } else { $output }
 }
@@ -53,7 +72,9 @@ function Assert-PrOpenOnMain {
 function Get-PrCheckContexts {
     param([string]$Repository, [int]$Number, [string]$HeadSha)
 
-    # Query the contexts attached to the PR's last commit, not an unpinned watch.
+    # Query every check suite on the PR's last commit, not the rollup alone: the
+    # rollup can keep reporting an older green run while a newer run for the same
+    # head (for example one started by a PR description edit) is still queued.
     $query = @'
 query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -61,14 +82,24 @@ query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
       state baseRefName headRefOid
       commits(last: 1) { nodes { commit {
         oid
-        statusCheckRollup { contexts(first: 100, after: $endCursor) {
+        checkSuites(first: 100, after: $endCursor) {
           pageInfo { hasNextPage endCursor }
           nodes {
-            __typename
-            ... on CheckRun {
-              name status conclusion databaseId checkSuite { app { slug } }
-              isRequired(pullRequestNumber: $number)
+            databaseId status
+            app { slug }
+            checkRuns(first: 100) {
+              nodes {
+                __typename
+                name status conclusion databaseId
+                checkSuite { app { slug } }
+                isRequired(pullRequestNumber: $number)
+              }
             }
+          }
+        }
+        statusCheckRollup { contexts(first: 100) {
+          nodes {
+            __typename
             ... on StatusContext {
               context state createdAt isRequired(pullRequestNumber: $number)
             }
@@ -91,18 +122,38 @@ query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
         if ($pr.headRefOid -cne $HeadSha -or $commit.oid -cne $HeadSha) {
             throw "PR #$Number changed head while waiting; retry for the new head."
         }
-        $commit.statusCheckRollup.contexts.nodes
+        foreach ($suite in @($commit.checkSuites.nodes)) {
+            # Expose the suite itself so the newest run still waits even before
+            # its check runs are registered.
+            [pscustomobject]@{
+                __typename = 'CheckSuite'
+                databaseId = $suite.databaseId
+                status = $suite.status
+                app = $suite.app
+            }
+            foreach ($run in @($suite.checkRuns.nodes)) { $run }
+        }
+        foreach ($context in @($commit.statusCheckRollup.contexts.nodes)) {
+            if ($context.__typename -eq 'StatusContext') { $context }
+        }
     }
 }
 
 function Get-PrCheckState {
     param([object[]]$Contexts)
 
-    # Keep the newest attempt per check provider and name. An old failed attempt
-    # must not block a successful rerun, nor can an old success cover a rerun.
+    # Keep only the newest attempt per check provider and name, and the newest
+    # suite per provider that owns a required check. An old failed attempt must
+    # not block a successful rerun, nor can an old success cover a newer run on
+    # the same head that GitHub will still enforce.
     $runs = @($Contexts | Where-Object { $_.__typename -eq 'CheckRun' } |
         Sort-Object databaseId -Descending | Group-Object -Property { $_.checkSuite.app.slug }, name |
         ForEach-Object { $_.Group[0] } | Where-Object isRequired)
+    $requiredApps = @($Contexts | Where-Object { $_.__typename -eq 'CheckRun' -and $_.isRequired } |
+        ForEach-Object { $_.checkSuite.app.slug } | Sort-Object -Unique)
+    $suites = @($Contexts | Where-Object { $_.__typename -eq 'CheckSuite' -and $requiredApps -contains $_.app.slug } |
+        Sort-Object databaseId -Descending | Group-Object -Property { $_.app.slug } |
+        ForEach-Object { $_.Group[0] })
     $statuses = @($Contexts | Where-Object { $_.__typename -eq 'StatusContext' } |
         Sort-Object createdAt -Descending | Group-Object context |
         ForEach-Object { $_.Group[0] } | Where-Object isRequired)
@@ -110,7 +161,8 @@ function Get-PrCheckState {
     if (-not ($runs | Where-Object { $_.name -ceq 'ci-ok' -and $_.checkSuite.app.slug -eq 'github-actions' })) {
         return 'waiting for ci-ok to appear'
     }
-    if (($runs | Where-Object { $_.status -ne 'COMPLETED' }) -or
+    if (($suites | Where-Object { $_.status -ne 'COMPLETED' }) -or
+        ($runs | Where-Object { $_.status -ne 'COMPLETED' }) -or
         ($statuses | Where-Object { $_.state -notin @('SUCCESS', 'FAILURE', 'ERROR') })) {
         return 'waiting for required checks to finish'
     }
