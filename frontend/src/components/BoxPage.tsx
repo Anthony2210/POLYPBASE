@@ -10,7 +10,12 @@ import {
 
 import { ApiError, ApiResourceCancelledError } from '../api/client';
 import { getBoxStatusPresentation } from '../boxStatus';
-import type { Language, TranslationKey, Translator } from '../i18n';
+import {
+  getLanguageLocale,
+  type Language,
+  type TranslationKey,
+  type Translator,
+} from '../i18n';
 import type { DnaValidationMutation, EditableMeasurement } from '../types';
 import BoxLifecycleModal, {
   type BoxLifecycleAction,
@@ -33,6 +38,7 @@ import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
+import PlannedWeekdayDialog from './PlannedWeekdayDialog';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabel from './QrLabel';
@@ -51,12 +57,16 @@ import type {
   BoxMovementCorrectionPayload,
   BoxMovePayload,
   LineageGraph,
+  PlannedWeekday,
   SubculturePayload,
   SubcultureResult,
   ThermalZone,
   UserProfile,
 } from '../types';
-import { userCanWriteLabData } from '../utils/profilePermissions';
+import {
+  userCanWriteLabData,
+  userHasAdminRole,
+} from '../utils/profilePermissions';
 import { isBoxLocationChangedError } from '../utils/boxErrors';
 import {
   findMeasurementForWeek,
@@ -75,6 +85,8 @@ import {
 } from '../utils/dateFormat';
 import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
 import { getErrorMessage } from '../utils/errors';
+
+import { formatWeekdayName } from '../utils/weekday';
 import {
   formatBiologicalSalinity,
   stepBiologicalSalinity,
@@ -120,6 +132,7 @@ export default function BoxPage({
   onRefreshMovementState,
   onMutateDnaValidation,
   onRefreshDnaValidation,
+  onUpdatePlannedWeekday,
   onCreateSubculture,
   onMoveBox,
   onDeactivateBox,
@@ -163,6 +176,10 @@ export default function BoxPage({
     mutation: DnaValidationMutation,
   ) => Promise<void>;
   onRefreshDnaValidation: (boxId: number) => Promise<BoxDetail>;
+  onUpdatePlannedWeekday: (
+    boxId: number,
+    plannedWeekday: PlannedWeekday | null,
+  ) => Promise<void>;
   onCreateSubculture: (
     boxId: number,
     payload: SubculturePayload,
@@ -241,6 +258,11 @@ export default function BoxPage({
   // button can say "correct" rather than "record": the technician is fixing an
   // existing measurement, not adding one.
   const [isCorrectingFromHistory, setIsCorrectingFromHistory] = useState(false);
+  const [isPlannedWeekdayOpen, setIsPlannedWeekdayOpen] = useState(false);
+  const [isSavingPlannedWeekday, setIsSavingPlannedWeekday] = useState(false);
+  const [plannedWeekdayError, setPlannedWeekdayError] = useState<string | null>(
+    null,
+  );
   const [subcultureError, setSubcultureError] = useState<string | null>(null);
   const [subcultureSuccess, setSubcultureSuccess] =
     useState<SubcultureResult | null>(null);
@@ -358,6 +380,9 @@ export default function BoxPage({
     setMeasurementReferenceDate(getTodayDateValue());
     setSubcultureError(null);
     setSubcultureSuccess(null);
+    setIsPlannedWeekdayOpen(false);
+    setIsSavingPlannedWeekday(false);
+    setPlannedWeekdayError(null);
     setActiveInsightTab('measurements');
     setIsCorrectingFromHistory(false);
   }, [box?.id]);
@@ -492,6 +517,13 @@ export default function BoxPage({
   const canChangeBoxStatus = userCanArchiveBox(profile, box.organization.id);
   const canShowStatusButton =
     canChangeBoxStatus && ['active', 'inactive'].includes(box.status);
+  // The interface hides the editor for non-admins; Django still rejects a 403.
+  const canEditPlannedWeekday = userHasAdminRole(profile, box.organization.id);
+  const plannedWeekday = box.planned_weekday ?? null;
+  const plannedWeekdayValue =
+    plannedWeekday == null
+      ? t('noPlannedWeekday')
+      : formatWeekdayName(plannedWeekday, getLanguageLocale(language));
   type BoxAction = 'qr' | 'move' | 'subculture' | 'tracking';
   const boxActions: RowActionMenuItem<BoxAction>[] = [
     ...(qr && canWriteLabData
@@ -686,6 +718,30 @@ export default function BoxPage({
         setStatusError(null);
         setLifecycleAction('deactivate');
       }
+    }
+  }
+
+  async function handleUpdatePlannedWeekday(
+    plannedWeekday: PlannedWeekday | null,
+  ) {
+    if (!box || isSavingPlannedWeekday) return;
+    setIsSavingPlannedWeekday(true);
+    setPlannedWeekdayError(null);
+    try {
+      await onUpdatePlannedWeekday(box.id, plannedWeekday);
+      if (!operationLifetimeRef.current || !isOperationCurrent()) return;
+      setIsPlannedWeekdayOpen(false);
+    } catch (requestError) {
+      if (
+        !operationLifetimeRef.current ||
+        !isOperationCurrent() ||
+        requestError instanceof ApiResourceCancelledError
+      )
+        return;
+      setPlannedWeekdayError(getPlannedWeekdayError(requestError, t));
+    } finally {
+      if (operationLifetimeRef.current && isOperationCurrent())
+        setIsSavingPlannedWeekday(false);
     }
   }
 
@@ -939,6 +995,24 @@ export default function BoxPage({
               </button>
             ) : (
               <InfoPill label={t('zones')} value={t('noZone')} strong />
+            )}
+            {canEditPlannedWeekday ? (
+              <button
+                className="info-pill is-strong box-planned-weekday-link"
+                type="button"
+                onClick={() => {
+                  setPlannedWeekdayError(null);
+                  setIsPlannedWeekdayOpen(true);
+                }}
+              >
+                <small>{t('plannedWeekdayLabel')}</small>
+                <strong>{plannedWeekdayValue}</strong>
+              </button>
+            ) : (
+              <InfoPill
+                label={t('plannedWeekdayLabel')}
+                value={plannedWeekdayValue}
+              />
             )}
           </div>
           <InfoPill
@@ -1493,6 +1567,17 @@ export default function BoxPage({
           />
         ) : null}
 
+        {isPlannedWeekdayOpen ? (
+          <PlannedWeekdayDialog
+            box={box}
+            language={language}
+            isSaving={isSavingPlannedWeekday}
+            error={plannedWeekdayError}
+            onClose={() => setIsPlannedWeekdayOpen(false)}
+            onSubmit={handleUpdatePlannedWeekday}
+          />
+        ) : null}
+
         {lifecycleAction &&
         (lifecycleAction === 'deactivate' ||
           lifecycleAction === 'reactivate') ? (
@@ -1756,6 +1841,13 @@ function getSubcultureSaveError(error: unknown, t: TFunction) {
     error.data.code === 'subculture_current_state_changed'
   ) {
     return t('subcultureStateChanged');
+  }
+  return getErrorMessage(error);
+}
+
+function getPlannedWeekdayError(error: unknown, t: TFunction) {
+  if (error instanceof ApiError && error.status === 403) {
+    return t('plannedWeekdayForbidden');
   }
   return getErrorMessage(error);
 }

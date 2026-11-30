@@ -87,6 +87,8 @@ function render({
     isTabletLayout: !desktop && !phone,
     canWriteLabData: write,
     canShowStatusButton: status,
+    canEditPlannedWeekday: false,
+    plannedWeekdayValue: catalogues[language].noPlannedWeekday,
     isBoxActive: active,
     isChangingBoxStatus: busy,
     box: {

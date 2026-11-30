@@ -76,6 +76,7 @@ import type {
   OverviewBox,
   OverviewResponse,
   PaginatedResponse,
+  PlannedWeekday,
   SubculturePayload,
   SubcultureResult,
   ThermalZone,
@@ -1650,6 +1651,21 @@ export default function App() {
     return refreshBoxAfterMeasurement(boxId);
   }
 
+  // Admin-only write; Django stays the authority and a 403 surfaces to the caller.
+  async function updatePlannedWeekday(boxId: number, plannedWeekday: PlannedWeekday | null) {
+    const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation();
+    const detail = await apiPatch<BoxDetail>(`/api/boxes/${boxId}/planned-weekday/`, { planned_weekday: plannedWeekday });
+    assertCurrent();
+    const publication = commit(boxId);
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+    }));
+    await refreshAfterMutation(() => refreshBoxAfterMeasurement(boxId), assertCurrent, publication.isCurrent);
+    assertCurrent();
+  }
+
   async function correctMovement(boxId: number, movementId: number, payload: BoxMovementCorrectionPayload) {
     const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
@@ -2395,6 +2411,7 @@ export default function App() {
                 onRefreshMovementState={refreshMovementState}
                 onMutateDnaValidation={mutateDnaValidation}
                 onRefreshDnaValidation={refreshDnaValidation}
+                onUpdatePlannedWeekday={updatePlannedWeekday}
                 onCreateSubculture={createSubculture}
                 onMoveBox={moveBox}
                 onDeactivateBox={deactivateBox}

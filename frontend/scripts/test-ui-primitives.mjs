@@ -380,9 +380,9 @@ test('all six BoxPage stepper consumers retain their count/salinity updater wiri
   }
 });
 
-test('all six BoxPage InfoPill consumers pass their labels, values and emphasis to the extracted component', () => {
+test('all seven BoxPage InfoPill consumers pass their labels, values and emphasis to the extracted component', () => {
   const elements = uses('InfoPill');
-  assert.equal(elements.length, 6);
+  assert.equal(elements.length, 7);
   const Component = loadComponent('InfoPill', modules);
   for (const missing of [false, true]) {
     const context = {
@@ -391,6 +391,7 @@ test('all six BoxPage InfoPill consumers pass their labels, values and emphasis 
       formatDisplayDate: value => `date:${value}`,
       currentZone: missing ? undefined : { salinity_psu: 0, latest_temperature: { average_temperature_c: 0 } },
       box: { latest_salinity_psu: missing ? null : 0 },
+      plannedWeekdayValue: 'planned-day-value',
       formatSalinity: value => value == null ? '—' : `${value} PSU`,
       formatTemperature: value => value == null ? '—' : `${value} °C`,
     };
@@ -398,6 +399,7 @@ test('all six BoxPage InfoPill consumers pass their labels, values and emphasis 
       ['createdOn', missing ? 'noDate' : 'date:2026-10-12'],
       ['createdOn', missing ? 'noDate' : 'date:2026-10-12'],
       ['zones', 'noZone'],
+      ['plannedWeekdayLabel', 'planned-day-value'],
       ['zoneSalinityShort', missing ? '—' : '0 PSU'],
       ['boxSalinityShort', missing ? '—' : '0 PSU'],
       ['temperatureShort', missing ? '—' : '0 °C'],

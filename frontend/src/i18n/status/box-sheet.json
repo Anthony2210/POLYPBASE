@@ -643,6 +643,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "noPlannedWeekday": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "06086c2281731aeeb2e41636240c66a134323ac955c4139e3d5d5429a14321a6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6e07abe3e0481fb60341dfeeb77591857bb07b87500172f1663f99b23da39e60"
+    }
+  },
   "observation": {
     "en": {
       "status": "validated",
@@ -665,6 +675,56 @@
       "status": "validated",
       "source_sha256": "7accf38339b0f760cf15db6a068a84e2ff73d72443603e3b7983fa42c5d0e31f",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "plannedWeekdayDialogHelp": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ec5c22b99c311baec2f1d6a682720e2d940d2accb683034577bd8c518f5e1517"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d3a2477925678bf302eb29cf8b90f52e41b71265f0b11427956cffae41396e01"
+    }
+  },
+  "plannedWeekdayDialogTitle": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "812e4e721d4712a1e0ce13ec1f5a77e6cd2a9efe1bf1e9fd06aa4d14c2c3dd4d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c32dc2ee9be7e49481cbaacb06dea8e28e7e7f2e387545885b348d089dbb972c"
+    }
+  },
+  "plannedWeekdayForbidden": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "0ad57fbc307acf170b463474877f26e0090cae3374261c22dd59fa571ce81681"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fe942609dd7fa44888a2dbce3a06b34e954bf4cdbedb39b23b14e934f0993ff1"
+    }
+  },
+  "plannedWeekdayLabel": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "01f10a44830253f0b66da846b44dcd12a5029f917d45dc458e79b80bf3d653fb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f767e56835bf0943d4387ecaf3e8c3e1f0df8ab1762951f4675b62a26c049cf3"
+    }
+  },
+  "plannedWeekdayNone": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "14cd6c0df75362d6248984d052ab9b974393ccd2665029a7d470c7c1e1233706"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "006cf50532d45565da883d9f41723dcf056b3826833dcb55c89259004500072c"
     }
   },
   "saveMeasurement": {
