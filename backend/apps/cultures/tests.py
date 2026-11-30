@@ -15,12 +15,32 @@ from django.utils.dateparse import parse_datetime
 from apps.accounts.models import OrganizationMembership, UserPreference
 from apps.audit.models import Alert, AuditLog
 from apps.organizations.models import Organization
-from apps.taxonomy.models import GlobalStrainIdentity, InstitutionSpecies, LocalStrainIdentity, Origin, Species, Strain
-from apps.measurements.models import BiologicalMeasurement, DailyTemperature, Probe, SalinityMeasurement
+from apps.taxonomy.models import (
+    GlobalStrainIdentity,
+    InstitutionSpecies,
+    LocalStrainIdentity,
+    Origin,
+    Species,
+    Strain,
+)
+from apps.measurements.models import (
+    BiologicalMeasurement,
+    DailyTemperature,
+    Probe,
+    SalinityMeasurement,
+)
 
 from .models import (
-    Box, BoxCodeNamespace, BoxLineage, BoxLocation, BoxLocalIdAlias, BoxTransfer,
-    BoxTransferImport, IdentificationTag, SubcultureEvent, ThermalZone,
+    Box,
+    BoxCodeNamespace,
+    BoxLineage,
+    BoxLocation,
+    BoxLocalIdAlias,
+    BoxTransfer,
+    BoxTransferImport,
+    IdentificationTag,
+    SubcultureEvent,
+    ThermalZone,
 )
 
 
@@ -46,10 +66,16 @@ class DormantAlertSeedTests(TestCase):
 class PolypbaseApiTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
-        self.user = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.user = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
 
-        self.organization = Organization.objects.create(name="Aquarium de Paris", slug="aquariumdeparis")
-        self.other_organization = Organization.objects.create(name="Aquarium de Tokyo", slug="aquariumdetokyo")
+        self.organization = Organization.objects.create(
+            name="Aquarium de Paris", slug="aquariumdeparis"
+        )
+        self.other_organization = Organization.objects.create(
+            name="Aquarium de Tokyo", slug="aquariumdetokyo"
+        )
         OrganizationMembership.objects.create(
             user=self.user,
             organization=self.organization,
@@ -60,7 +86,9 @@ class PolypbaseApiTests(TestCase):
             scientific_name="Aurelia aurita",
             genus_species_code="AAU",
         )
-        self.strain = Strain.objects.create(species=self.species, code="1-ATL", number=1, origin_code="ATL")
+        self.strain = Strain.objects.create(
+            species=self.species, code="1-ATL", number=1, origin_code="ATL"
+        )
         self.origin = Origin.objects.create(
             source_type=Origin.SourceType.DONATION,
             origin_institution_name="Aquarium partenaire",
@@ -158,7 +186,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_drf_box_list_allows_read_only_users_to_consult_their_organization(self):
         user_model = get_user_model()
-        viewer = user_model.objects.create_user(username="box_viewer", email="box_viewer@example.org",password="secret")
+        viewer = user_model.objects.create_user(
+            username="box_viewer", email="box_viewer@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=viewer,
             organization=self.organization,
@@ -173,7 +203,9 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(response.json()["results"][0]["id"], self.box.id)
 
     @patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 10, 1))
-    def test_overview_includes_every_active_box_in_the_selected_organization(self, _localdate):
+    def test_overview_includes_every_active_box_in_the_selected_organization(
+        self, _localdate
+    ):
         self.client.login(username="tech", password="secret")
         app_tracked_box = Box.objects.create(
             organization=self.organization,
@@ -258,11 +290,15 @@ class PolypbaseApiTests(TestCase):
         self.assertTrue(boxes_by_code[app_tracked_box.global_code]["tracked_in_app"])
         self.assertEqual(boxes_by_code[self.box.global_code]["measurements"], [])
         self.assertEqual(
-            boxes_by_code[app_tracked_box.global_code]["measurements"][0]["salinity_psu"],
+            boxes_by_code[app_tracked_box.global_code]["measurements"][0][
+                "salinity_psu"
+            ],
             "31.50",
         )
         self.assertEqual(
-            boxes_by_code[app_tracked_box.global_code]["locations"][0]["thermal_zone"]["name"],
+            boxes_by_code[app_tracked_box.global_code]["locations"][0]["thermal_zone"][
+                "name"
+            ],
             self.zone.name,
         )
         self.assertEqual(boxes_by_code[old_box.global_code]["measurements"], [])
@@ -296,7 +332,9 @@ class PolypbaseApiTests(TestCase):
             item for item in response.json()["results"] if item["id"] == self.box.id
         )
         locations = overview_box["locations"]
-        self.assertEqual([location["id"] for location in locations], [local_location.id])
+        self.assertEqual(
+            [location["id"] for location in locations], [local_location.id]
+        )
         self.assertNotIn(
             self.other_zone.id,
             [location["thermal_zone"]["id"] for location in locations],
@@ -315,40 +353,65 @@ class PolypbaseApiTests(TestCase):
         accounts = {"lab_technician": self.user}
         for role in ("admin", "viewer"):
             account = user_model.objects.create_user(
-                username=f"legacy_{role}", email=f"legacy_{role}@example.org", password="secret",
+                username=f"legacy_{role}",
+                email=f"legacy_{role}@example.org",
+                password="secret",
             )
-            OrganizationMembership.objects.create(user=account, organization=self.organization, role=role)
+            OrganizationMembership.objects.create(
+                user=account, organization=self.organization, role=role
+            )
             accounts[role] = account
         accounts["superuser"] = user_model.objects.create_superuser(
-            username="legacy_root", email="legacy_root@example.org", password="secret",
+            username="legacy_root",
+            email="legacy_root@example.org",
+            password="secret",
         )
-        existing = list(Box.objects.order_by("pk").values_list("pk", "global_code", "box_number", "organization_id"))
+        existing = list(
+            Box.objects.order_by("pk").values_list(
+                "pk", "global_code", "box_number", "organization_id"
+            )
+        )
         counts = (BoxLocation.objects.count(), AuditLog.objects.count())
-        payload = json.dumps({
-            "strain": self.strain.id, "thermal_zone": self.zone.id,
-            "global_code": "1-ATL.002", "box_number": "002", "entered_on": "2026-07-16",
-        })
+        payload = json.dumps(
+            {
+                "strain": self.strain.id,
+                "thermal_zone": self.zone.id,
+                "global_code": "1-ATL.002",
+                "box_number": "002",
+                "entered_on": "2026-07-16",
+            }
+        )
 
         for label, account in accounts.items():
             with self.subTest(account=label):
                 self.client.force_login(account)
                 response = self.client.post(
-                    reverse("api_box_list"), data=payload, content_type="application/json",
+                    reverse("api_box_list"),
+                    data=payload,
+                    content_type="application/json",
                     HTTP_X_ORGANIZATION_ID=str(self.organization.id),
                 )
                 self.assertEqual(response.status_code, 405)
                 self.assertNotIn("POST", response["Allow"])
         self.client.logout()
-        anonymous = self.client.post(reverse("api_box_list"), data=payload, content_type="application/json")
+        anonymous = self.client.post(
+            reverse("api_box_list"), data=payload, content_type="application/json"
+        )
         self.assertIn(anonymous.status_code, (401, 403))
 
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("api_box_list")).status_code, 200)
         self.assertEqual(
-            list(Box.objects.order_by("pk").values_list("pk", "global_code", "box_number", "organization_id")),
+            list(
+                Box.objects.order_by("pk").values_list(
+                    "pk", "global_code", "box_number", "organization_id"
+                )
+            ),
             existing,
         )
-        self.assertEqual((BoxLocation.objects.count(), AuditLog.objects.count()), counts)
+        self.assertEqual(
+            (BoxLocation.objects.count(), AuditLog.objects.count()), counts
+        )
 
     def test_normalize_box_codes_updates_legacy_prefix_safely(self):
         legacy_box = Box.objects.create(
@@ -377,7 +440,9 @@ class PolypbaseApiTests(TestCase):
         legacy_box.refresh_from_db()
         self.assertEqual(legacy_box.global_code, "1-ATL.009")
         self.assertTrue(IdentificationTag.objects.filter(code="QR-1-ATL.009").exists())
-        self.assertTrue(AuditLog.objects.filter(object_type="box", object_id="1-ATL.009").exists())
+        self.assertTrue(
+            AuditLog.objects.filter(object_type="box", object_id="1-ATL.009").exists()
+        )
 
     def test_drf_box_detail_returns_measurement_history(self):
         BiologicalMeasurement.objects.create(
@@ -397,7 +462,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_admin_can_mark_box_inactive_without_deleting_history(self):
         user_model = get_user_model()
-        admin = user_model.objects.create_user(username="box_admin", email="box_admin@example.org",password="secret")
+        admin = user_model.objects.create_user(
+            username="box_admin", email="box_admin@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=admin,
             organization=self.organization,
@@ -452,7 +519,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_admin_can_reactivate_inactive_box(self):
         user_model = get_user_model()
-        admin = user_model.objects.create_user(username="box_admin", email="box_admin@example.org",password="secret")
+        admin = user_model.objects.create_user(
+            username="box_admin", email="box_admin@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=admin,
             organization=self.organization,
@@ -485,7 +554,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_box_accesses_are_saved_for_the_current_account_only(self):
         user_model = get_user_model()
-        other_user = user_model.objects.create_user(username="other_tech", email="other_tech@example.org",password="secret")
+        other_user = user_model.objects.create_user(
+            username="other_tech", email="other_tech@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=other_user,
             organization=self.organization,
@@ -515,7 +586,9 @@ class PolypbaseApiTests(TestCase):
 
         dashboard = self.client.get(reverse("api_dashboard")).json()
         self.assertEqual(len(dashboard["recent_accesses"]), 1)
-        self.assertEqual(dashboard["recent_accesses"][0]["object_id"], self.box.global_code)
+        self.assertEqual(
+            dashboard["recent_accesses"][0]["object_id"], self.box.global_code
+        )
 
     def test_drf_box_detail_returns_parent_and_child_lineage(self):
         child_box = Box.objects.create(
@@ -545,14 +618,22 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(parent_response.status_code, 200)
         parent_lineage = parent_response.json()["lineage"]
         self.assertEqual(parent_lineage["parents"], [])
-        self.assertEqual(parent_lineage["children"][0]["box"]["global_code"], child_box.global_code)
-        self.assertEqual(parent_lineage["children"][0]["event"]["event_date"], "2026-06-15")
-        self.assertEqual(parent_lineage["children"][0]["event"]["user"], self.user.username)
+        self.assertEqual(
+            parent_lineage["children"][0]["box"]["global_code"], child_box.global_code
+        )
+        self.assertEqual(
+            parent_lineage["children"][0]["event"]["event_date"], "2026-06-15"
+        )
+        self.assertEqual(
+            parent_lineage["children"][0]["event"]["user"], self.user.username
+        )
 
         self.assertEqual(child_response.status_code, 200)
         child_lineage = child_response.json()["lineage"]
         self.assertEqual(child_lineage["children"], [])
-        self.assertEqual(child_lineage["parents"][0]["box"]["global_code"], self.box.global_code)
+        self.assertEqual(
+            child_lineage["parents"][0]["box"]["global_code"], self.box.global_code
+        )
         self.assertEqual(
             child_lineage["parents"][0]["event"]["reason"],
             "High polyp density",
@@ -627,10 +708,14 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(len(payload["edges"]), 2)
         self.assertFalse(payload["truncated"])
         self.assertTrue(
-            next(node for node in payload["nodes"] if node["id"] == child_box.id)["is_root"]
+            next(node for node in payload["nodes"] if node["id"] == child_box.id)[
+                "is_root"
+            ]
         )
         self.assertEqual(
-            next(node for node in payload["nodes"] if node["id"] == grandchild_box.id)["status"],
+            next(node for node in payload["nodes"] if node["id"] == grandchild_box.id)[
+                "status"
+            ],
             Box.Status.INACTIVE,
         )
 
@@ -652,7 +737,9 @@ class PolypbaseApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual([node["global_code"] for node in payload["nodes"]], [self.box.global_code])
+        self.assertEqual(
+            [node["global_code"] for node in payload["nodes"]], [self.box.global_code]
+        )
         self.assertEqual(payload["edges"], [])
 
     def test_drf_measurement_endpoint_creates_a_measurement(self):
@@ -675,10 +762,14 @@ class PolypbaseApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 201)
-        measurement = BiologicalMeasurement.objects.get(box=self.box, measured_on=date(2026, 5, 5))
+        measurement = BiologicalMeasurement.objects.get(
+            box=self.box, measured_on=date(2026, 5, 5)
+        )
         self.assertEqual(measurement.polyp_count, 55)
         self.assertEqual(
-            AuditLog.objects.filter(action=AuditLog.Action.ENTRY, object_id=self.box.global_code).count(),
+            AuditLog.objects.filter(
+                action=AuditLog.Action.ENTRY, object_id=self.box.global_code
+            ).count(),
             1,
         )
 
@@ -701,7 +792,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_polyp_drop_zero_and_recovery_leave_historical_alerts_unchanged(self):
         BiologicalMeasurement.objects.create(
-            box=self.box, measured_on=date(2026, 5, 1), polyp_count=80,
+            box=self.box,
+            measured_on=date(2026, 5, 1),
+            polyp_count=80,
         )
         self.client.login(username="tech", password="secret")
         for history in (False, True):
@@ -711,15 +804,19 @@ class PolypbaseApiTests(TestCase):
                 measured_on = (first_date + timedelta(weeks=week)).isoformat()
                 response = self.client.post(
                     reverse("api_box_measurements", args=[self.box.id]),
-                    data=json.dumps({
-                        "measured_on": measured_on,
-                        "polyp_count": count,
-                        "ephyrae_count": 0,
-                    }),
+                    data=json.dumps(
+                        {
+                            "measured_on": measured_on,
+                            "polyp_count": count,
+                            "ephyrae_count": 0,
+                        }
+                    ),
                     content_type="application/json",
                 )
                 self.assertEqual(response.status_code, 201)
-                measurement = BiologicalMeasurement.objects.get(pk=response.json()["id"])
+                measurement = BiologicalMeasurement.objects.get(
+                    pk=response.json()["id"]
+                )
                 self.assertEqual(measurement.polyp_count, count)
                 self.assertEqual(measurement.ephyrae_count, 0)
                 audit = AuditLog.objects.get(metadata__measurement_id=measurement.pk)
@@ -767,21 +864,27 @@ class PolypbaseApiTests(TestCase):
             for temperature in ("14.00", "0.00", "15.00"):
                 response = self.client.post(
                     url,
-                    data=json.dumps({
-                        "measured_on": measured_on,
-                        "temperature_c": temperature,
-                    }),
+                    data=json.dumps(
+                        {
+                            "measured_on": measured_on,
+                            "temperature_c": temperature,
+                        }
+                    ),
                     content_type="application/json",
                 )
                 self.assertEqual(response.status_code, 201)
                 self.assertEqual(list(Alert.objects.order_by("pk").values()), before)
-            aggregate = DailyTemperature.objects.get(thermal_zone=self.zone, date=measured_on)
+            aggregate = DailyTemperature.objects.get(
+                thermal_zone=self.zone, date=measured_on
+            )
             self.assertEqual(aggregate.measurement_count, 3)
             self.assertEqual(aggregate.min_temperature_c, Decimal("0.00"))
             self.assertEqual(aggregate.max_temperature_c, Decimal("15.00"))
             self.assertEqual(aggregate.average_temperature_c, Decimal("9.67"))
         self.assertEqual(
-            AuditLog.objects.filter(description__startswith="Manual temperature recorded:").count(),
+            AuditLog.objects.filter(
+                description__startswith="Manual temperature recorded:"
+            ).count(),
             6,
         )
 
@@ -833,10 +936,13 @@ class PolypbaseApiTests(TestCase):
         before = self._historical_alerts()
         self.client.login(username="tech", password="secret")
 
-        with patch(
-            "apps.cultures.api_views.AuditLog.objects.create",
-            side_effect=RuntimeError("forced audit failure"),
-        ), self.assertRaises(RuntimeError):
+        with (
+            patch(
+                "apps.cultures.api_views.AuditLog.objects.create",
+                side_effect=RuntimeError("forced audit failure"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             self.client.post(
                 reverse("api_thermal_zone_manual_temperature", args=[self.zone.id]),
                 data=json.dumps(
@@ -863,7 +969,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_drf_measurement_endpoint_blocks_read_only_users(self):
         user_model = get_user_model()
-        viewer = user_model.objects.create_user(username="viewer", email="viewer@example.org",password="secret")
+        viewer = user_model.objects.create_user(
+            username="viewer", email="viewer@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=viewer,
             organization=self.organization,
@@ -885,45 +993,70 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_retired_transfer_posts_return_code_only_and_do_not_write(self):
-        OrganizationMembership.objects.filter(user=self.user, organization=self.organization).update(
+        OrganizationMembership.objects.filter(
+            user=self.user, organization=self.organization
+        ).update(
             role=OrganizationMembership.Role.ADMIN,
         )
         self.client.force_login(self.user)
         cases = (
-            ("/api/box-transfers/", "box_transfer_create_retired", {
-                "box": self.box.pk,
-                "to_organization": self.other_organization.pk,
-                "polyp_count": 12,
-            }),
-            ("/api/box-transfer-imports/", "box_transfer_import_retired", {
-                "organization": self.organization.pk,
-                "thermal_zone": self.zone.pk,
-                "source_data": {
-                    "format": "polypbase.box_transfer.v1",
-                    "transfer_id": "TR-42",
-                    "source_organization_name": "Test source",
-                    "source_global_code": "SOURCE.001",
-                    "species_scientific_name": "Test species",
-                    "strain_code": "TEST-SOURCE",
-                    "transferred_polyp_count": "12",
+            (
+                "/api/box-transfers/",
+                "box_transfer_create_retired",
+                {
+                    "box": self.box.pk,
+                    "to_organization": self.other_organization.pk,
+                    "polyp_count": 12,
                 },
-            }),
+            ),
+            (
+                "/api/box-transfer-imports/",
+                "box_transfer_import_retired",
+                {
+                    "organization": self.organization.pk,
+                    "thermal_zone": self.zone.pk,
+                    "source_data": {
+                        "format": "polypbase.box_transfer.v1",
+                        "transfer_id": "TR-42",
+                        "source_organization_name": "Test source",
+                        "source_global_code": "SOURCE.001",
+                        "species_scientific_name": "Test species",
+                        "strain_code": "TEST-SOURCE",
+                        "transferred_polyp_count": "12",
+                    },
+                },
+            ),
         )
         models = (
-            Species, InstitutionSpecies, Strain, GlobalStrainIdentity, LocalStrainIdentity,
-            Box, BoxCodeNamespace, BoxLocalIdAlias, BoxLocation, BoxLineage,
-            BiologicalMeasurement, BoxTransfer, BoxTransferImport, AuditLog,
+            Species,
+            InstitutionSpecies,
+            Strain,
+            GlobalStrainIdentity,
+            LocalStrainIdentity,
+            Box,
+            BoxCodeNamespace,
+            BoxLocalIdAlias,
+            BoxLocation,
+            BoxLineage,
+            BiologicalMeasurement,
+            BoxTransfer,
+            BoxTransferImport,
+            AuditLog,
         )
 
         def snapshot():
-            return {model: list(model.objects.order_by("pk").values()) for model in models}
+            return {
+                model: list(model.objects.order_by("pk").values()) for model in models
+            }
 
         before = snapshot()
         for path, code, legacy_payload in cases:
             for payload in (legacy_payload, {}):
                 with self.subTest(path=path, has_payload=bool(payload)):
                     response = self.client.post(
-                        path, payload, content_type="application/json",
+                        path,
+                        payload,
+                        content_type="application/json",
                         HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
                     )
                     self.assertEqual(response.status_code, 410, response.content)
@@ -966,27 +1099,42 @@ class PolypbaseApiTests(TestCase):
 
         response = self.client.patch(
             reverse("api_profile"),
-            data=json.dumps({"interface_language": UserPreference.InterfaceLanguage.ENGLISH}),
+            data=json.dumps(
+                {"interface_language": UserPreference.InterfaceLanguage.ENGLISH}
+            ),
             content_type="application/json",
         )
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["interface_language"], UserPreference.InterfaceLanguage.ENGLISH)
+        self.assertEqual(
+            payload["interface_language"], UserPreference.InterfaceLanguage.ENGLISH
+        )
         self.assertEqual(payload["organizations"][0]["name"], "Aquarium de Paris")
-        self.assertEqual(payload["memberships"][0]["role"], OrganizationMembership.Role.LAB_TECHNICIAN)
+        self.assertEqual(
+            payload["memberships"][0]["role"],
+            OrganizationMembership.Role.LAB_TECHNICIAN,
+        )
 
     def _subculture_revision(self):
         from .polyp_state import resolve_current_polyp_state
+
         BiologicalMeasurement.objects.get_or_create(
-            box=self.box, measured_on=timezone.localdate(), defaults={"polyp_count": 100, "user": self.user},
+            box=self.box,
+            measured_on=timezone.localdate(),
+            defaults={"polyp_count": 100, "user": self.user},
         )
         self.box.refresh_from_db()
         return resolve_current_polyp_state(self.box)["revision"]
 
     def test_drf_subculture_endpoint_creates_multiple_child_boxes(self):
         self.client.login(username="tech", password="secret")
-        Box.objects.create(organization=self.organization, strain=self.strain, global_code="1-ATL.003", box_number="003")
+        Box.objects.create(
+            organization=self.organization,
+            strain=self.strain,
+            global_code="1-ATL.003",
+            box_number="003",
+        )
 
         response = self.client.post(
             reverse("api_box_subcultures", args=[self.box.id]),
@@ -1025,7 +1173,10 @@ class PolypbaseApiTests(TestCase):
         children = Box.objects.filter(global_code__in=["1-ATL.004", "1-ATL.005"])
         self.assertEqual(children.count(), 2)
         self.assertEqual(BoxLineage.objects.filter(subculture_event=event).count(), 2)
-        self.assertEqual(BoxLocation.objects.filter(box__in=children, ends_at__isnull=True).count(), 2)
+        self.assertEqual(
+            BoxLocation.objects.filter(box__in=children, ends_at__isnull=True).count(),
+            2,
+        )
 
         inherited_child = children.get(global_code="1-ATL.004")
         empty_child = children.get(global_code="1-ATL.005")
@@ -1034,7 +1185,13 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(inherited_child.origin, self.box.origin)
         self.assertIsNone(empty_child.origin)
         self.assertIsNone(empty_child.volume_liters)
-        self.assertFalse(BiologicalMeasurement.objects.filter(box__in=children).exists())
+        # Each known allocation is the child's bonus record (same transaction).
+        bonuses = BiologicalMeasurement.objects.filter(box__in=children)
+        self.assertEqual(bonuses.count(), 2)
+        self.assertEqual(
+            {row.box.global_code: (row.origin, row.polyp_count) for row in bonuses},
+            {"1-ATL.004": ("box_creation", 50), "1-ATL.005": ("box_creation", 25)},
+        )
         self.assertEqual(inherited_child.subculture_initialization.allocated_polyps, 50)
         self.assertEqual(empty_child.subculture_initialization.allocated_polyps, 25)
 
@@ -1048,7 +1205,11 @@ class PolypbaseApiTests(TestCase):
 
     def test_drf_subculture_endpoint_blocks_read_only_users(self):
         user_model = get_user_model()
-        viewer = user_model.objects.create_user(username="subculture_viewer", email="subculture_viewer@example.org",password="secret")
+        viewer = user_model.objects.create_user(
+            username="subculture_viewer",
+            email="subculture_viewer@example.org",
+            password="secret",
+        )
         OrganizationMembership.objects.create(
             user=viewer,
             organization=self.organization,
@@ -1094,7 +1255,7 @@ class PolypbaseApiTests(TestCase):
                             "allocated_polyps": 0,
                             "thermal_zone_id": self.zone.id,
                         }
-                    ]
+                    ],
                 }
             ),
             content_type="application/json",
@@ -1117,7 +1278,7 @@ class PolypbaseApiTests(TestCase):
                             "allocated_polyps": 0,
                             "thermal_zone_id": self.other_zone.id,
                         }
-                    ]
+                    ],
                 }
             ),
             content_type="application/json",
@@ -1169,7 +1330,9 @@ class PolypbaseApiTests(TestCase):
         payload = response.json()
         self.assertEqual(payload["thermal_zone"]["name"], self.second_zone.name)
         self.assertEqual(len(payload["locations"]), 2)
-        self.assertEqual(payload["movements"][0]["to_thermal_zone"]["name"], self.second_zone.name)
+        self.assertEqual(
+            payload["movements"][0]["to_thermal_zone"]["name"], self.second_zone.name
+        )
         self.assertEqual(
             AuditLog.objects.filter(
                 action=AuditLog.Action.UPDATE,
@@ -1194,7 +1357,9 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(self.box.thermal_zone, self.zone)
         self.assertEqual(self.box.locations.count(), 0)
         self.assertEqual(self.box.movements.count(), 0)
-        self.assertEqual(AuditLog.objects.filter(object_id=self.box.global_code).count(), 0)
+        self.assertEqual(
+            AuditLog.objects.filter(object_id=self.box.global_code).count(), 0
+        )
 
     def test_drf_move_endpoint_accepts_explicit_null_for_unlocated_box(self):
         self.box.thermal_zone = None
@@ -1230,7 +1395,9 @@ class PolypbaseApiTests(TestCase):
 
     def test_drf_move_endpoint_blocks_read_only_users(self):
         user_model = get_user_model()
-        viewer = user_model.objects.create_user(username="move_viewer", email="move_viewer@example.org",password="secret")
+        viewer = user_model.objects.create_user(
+            username="move_viewer", email="move_viewer@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=viewer,
             organization=self.organization,
@@ -1314,7 +1481,9 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(self.box.thermal_zone, self.second_zone)
         self.assertEqual(self.box.movements.count(), 0)
         self.assertEqual(self.box.locations.count(), 2)
-        self.assertEqual(AuditLog.objects.filter(object_id=self.box.global_code).count(), 0)
+        self.assertEqual(
+            AuditLog.objects.filter(object_id=self.box.global_code).count(), 0
+        )
 
     def test_move_rolls_back_every_write_when_audit_creation_fails(self):
         initial_location = BoxLocation.objects.create(
@@ -1324,10 +1493,13 @@ class PolypbaseApiTests(TestCase):
         )
         self.client.login(username="tech", password="secret")
 
-        with patch(
-            "apps.cultures.services.AuditLog.objects.create",
-            side_effect=RuntimeError("forced audit failure"),
-        ), self.assertRaises(RuntimeError):
+        with (
+            patch(
+                "apps.cultures.services.AuditLog.objects.create",
+                side_effect=RuntimeError("forced audit failure"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             self.client.post(
                 reverse("api_box_move", args=[self.box.id]),
                 data=json.dumps(
@@ -1345,13 +1517,18 @@ class PolypbaseApiTests(TestCase):
         self.assertIsNone(initial_location.ends_at)
         self.assertEqual(self.box.locations.count(), 1)
         self.assertEqual(self.box.movements.count(), 0)
-        self.assertEqual(AuditLog.objects.filter(object_id=self.box.global_code).count(), 0)
+        self.assertEqual(
+            AuditLog.objects.filter(object_id=self.box.global_code).count(), 0
+        )
 
     def test_subculture_transaction_rolls_back_if_lineage_creation_fails(self):
         self.client.login(username="tech", password="secret")
         revision = self._subculture_revision()
 
-        with patch("apps.cultures.services.BoxLineage.objects.create", side_effect=RuntimeError("failure")):
+        with patch(
+            "apps.cultures.services.BoxLineage.objects.create",
+            side_effect=RuntimeError("failure"),
+        ):
             with self.assertRaises(RuntimeError):
                 self.client.post(
                     reverse("api_box_subcultures", args=[self.box.id]),
@@ -1363,7 +1540,7 @@ class PolypbaseApiTests(TestCase):
                                     "allocated_polyps": 0,
                                     "thermal_zone_id": self.zone.id,
                                 }
-                            ]
+                            ],
                         }
                     ),
                     content_type="application/json",
@@ -1386,7 +1563,9 @@ class PolypbaseApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertTrue(payload["scan_url"].endswith(f"/bac/{self.box.id}/"))
-        self.assertTrue(payload["qr_image_url"].endswith(f"/boites/{self.box.id}/qr.svg"))
+        self.assertTrue(
+            payload["qr_image_url"].endswith(f"/boites/{self.box.id}/qr.svg")
+        )
 
     def test_scan_hands_off_to_react_before_resolution(self):
         """A scanned QR code must open the React app, never a server-rendered page."""
@@ -1429,7 +1608,9 @@ class PolypbaseApiTests(TestCase):
         self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.SCAN).exists())
 
     @patch("apps.cultures.views.qr.render_qr_svg", return_value=b"<svg></svg>")
-    def test_qr_endpoint_returns_svg_for_the_current_public_app_address(self, render_qr_svg):
+    def test_qr_endpoint_returns_svg_for_the_current_public_app_address(
+        self, render_qr_svg
+    ):
         self.client.login(username="tech", password="secret")
 
         response = self.client.get(
@@ -1470,24 +1651,43 @@ class PolypbaseApiTests(TestCase):
         ):
             with self.subTest(organization=organization.id):
                 headers = {"HTTP_X_ORGANIZATION_ID": str(organization.id)}
-                scan_count = AuditLog.objects.filter(action=AuditLog.Action.SCAN).count()
-                response = self.client.post(reverse("api_box_scan", args=[refused.id]), **headers)
+                scan_count = AuditLog.objects.filter(
+                    action=AuditLog.Action.SCAN
+                ).count()
+                response = self.client.post(
+                    reverse("api_box_scan", args=[refused.id]), **headers
+                )
                 self.assertEqual(response.status_code, 404)
                 self.assertNotIn(refused.global_code, response.content.decode())
                 self.assertEqual(
-                    AuditLog.objects.filter(action=AuditLog.Action.SCAN).count(), scan_count,
+                    AuditLog.objects.filter(action=AuditLog.Action.SCAN).count(),
+                    scan_count,
                 )
                 svg = self.client.get(reverse("qr_boite", args=[refused.id]), **headers)
                 self.assertEqual(svg.status_code, 404)
                 self.assertNotIn(refused.global_code, svg.content.decode())
 
-                response = self.client.post(reverse("api_box_scan", args=[allowed.id]), **headers)
+                response = self.client.post(
+                    reverse("api_box_scan", args=[allowed.id]), **headers
+                )
                 self.assertEqual(response.status_code, 201)
-                self.assertEqual(response.json(), {"id": allowed.id, "global_code": allowed.global_code})
-                audit = AuditLog.objects.get(action=AuditLog.Action.SCAN, object_id=allowed.global_code)
+                self.assertEqual(
+                    response.json(),
+                    {"id": allowed.id, "global_code": allowed.global_code},
+                )
+                audit = AuditLog.objects.get(
+                    action=AuditLog.Action.SCAN, object_id=allowed.global_code
+                )
                 self.assertEqual(audit.organization_id, organization.id)
                 self.assertEqual(audit.user_id, self.user.id)
-                self.assertEqual(audit.metadata, {"box_id": allowed.id, "requested_box_id": allowed.id, "source": "qr_link"})
+                self.assertEqual(
+                    audit.metadata,
+                    {
+                        "box_id": allowed.id,
+                        "requested_box_id": allowed.id,
+                        "source": "qr_link",
+                    },
+                )
                 self.assertEqual(audit.description, f"QR scan of {allowed.global_code}")
                 svg = self.client.get(reverse("qr_boite", args=[allowed.id]), **headers)
                 self.assertEqual(svg.status_code, 200)
@@ -1499,16 +1699,22 @@ class PolypbaseApiTests(TestCase):
 
     def test_qr_requires_explicit_valid_context_without_fallback(self):
         membership = OrganizationMembership.objects.create(
-            user=self.user, organization=self.other_organization,
-            role=OrganizationMembership.Role.VIEWER, is_active=False,
+            user=self.user,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.VIEWER,
+            is_active=False,
         )
         self.client.force_login(self.user)
         for context in (None, "invalid", str(membership.organization_id), "999999"):
             with self.subTest(context=context):
                 headers = {} if context is None else {"HTTP_X_ORGANIZATION_ID": context}
-                scan = self.client.post(reverse("api_box_scan", args=[self.box.id]), **headers)
+                scan = self.client.post(
+                    reverse("api_box_scan", args=[self.box.id]), **headers
+                )
                 self.assertEqual(scan.status_code, 403)
-                svg = self.client.get(reverse("qr_boite", args=[self.box.id]), **headers)
+                svg = self.client.get(
+                    reverse("qr_boite", args=[self.box.id]), **headers
+                )
                 self.assertEqual(svg.status_code, 404)
                 self.assertNotIn(self.box.global_code, scan.content.decode())
                 self.assertNotIn(self.box.global_code, svg.content.decode())
@@ -1518,7 +1724,10 @@ class PolypbaseApiTests(TestCase):
         self.client.force_login(self.user)
         other_box = Box.objects.get(global_code="AAU-1.001-TKY")
         for box_id in (other_box.id, 999999):
-            with self.subTest(box_id=box_id), patch("apps.cultures.views.Box.objects") as boxes:
+            with (
+                self.subTest(box_id=box_id),
+                patch("apps.cultures.views.Box.objects") as boxes,
+            ):
                 response = self.client.get(reverse("scan_boite", args=[box_id]))
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(response["Location"], f"/?scan_box={box_id}")
@@ -1532,15 +1741,27 @@ class PolypbaseApiTests(TestCase):
         self.user.save(update_fields=["is_superuser"])
         self.client.force_login(self.user)
         other_box = Box.objects.get(global_code="AAU-1.001-TKY")
-        for name, method in (("api_box_scan", self.client.post), ("qr_boite", self.client.get)):
-            self.assertEqual(method(reverse(name, args=[other_box.id]),
-                HTTP_X_ORGANIZATION_ID=str(self.organization.id)).status_code, 404)
-            response = method(reverse(name, args=[other_box.id]),
-                HTTP_X_ORGANIZATION_ID=str(self.other_organization.id))
+        for name, method in (
+            ("api_box_scan", self.client.post),
+            ("qr_boite", self.client.get),
+        ):
+            self.assertEqual(
+                method(
+                    reverse(name, args=[other_box.id]),
+                    HTTP_X_ORGANIZATION_ID=str(self.organization.id),
+                ).status_code,
+                404,
+            )
+            response = method(
+                reverse(name, args=[other_box.id]),
+                HTTP_X_ORGANIZATION_ID=str(self.other_organization.id),
+            )
             self.assertIn(response.status_code, (200, 201))
 
     def test_scan_api_requires_authentication(self):
-        response = self.client.post(reverse("api_box_scan", args=[self.box.id]),
-            HTTP_X_ORGANIZATION_ID=str(self.organization.id))
+        response = self.client.post(
+            reverse("api_box_scan", args=[self.box.id]),
+            HTTP_X_ORGANIZATION_ID=str(self.organization.id),
+        )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.SCAN).exists())

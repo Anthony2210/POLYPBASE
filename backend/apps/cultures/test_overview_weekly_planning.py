@@ -141,7 +141,15 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
             )
         planning, rows = self.overview(monday)
         self.assertEqual(rows[child.pk]["current_polyp_state"]["polyp_count"], 2)
-        self.assertEqual(rows[child.pk]["measurements"], [])
+        # The transplant bonus is the child's first chart point, exactly once.
+        self.assertEqual(
+            [
+                (point["date"], point["polyp_count"])
+                for point in rows[child.pk]["measurements"]
+            ],
+            [("2025-12-29", 2)],
+        )
+        # ... but it never completes the week.
         self.assert_status(rows, child, "due_today")
         self.assertEqual(planning["counters"]["done"], 1)
         self.assertEqual(planning["counters"]["to_record"], 1)
