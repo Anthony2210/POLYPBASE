@@ -52,26 +52,41 @@ def error_fingerprint(record):
     return digest
 
 
+def error_category(record):
+    """Return the throttle stream of a record: "security" or "error".
+
+    django.security records (DisallowedHost, CSRF failures...) get their own
+    budget, so security noise can never use up the budget for real 500s.
+    """
+    return "security" if record.name.startswith("django.security") else "error"
+
+
 class ThrottledAdminEmailHandler(AdminEmailHandler):
     """Email the admins about an error, with flood protection.
 
     At most one email per distinct error (fingerprint) per
     ERROR_EMAIL_THROTTLE_SECONDS, and at most ERROR_EMAIL_MAX_PER_PERIOD emails
-    in total per period across all fingerprints. Send times are recorded in
-    marker files under settings.ERROR_EMAIL_THROTTLE_DIR (the service's private
-    /tmp, shared by all Gunicorn workers; the markers disappear when the
-    service stops, so the throttle resets on restart). The email is sent
-    first and the marker is written only after a successful send, so a failed
-    send does not consume the window; the failure is logged as one WARNING.
-    If a marker cannot be written, the email has still been sent. Records
-    flagged force_error_email (send_test_error_email --force) bypass the
-    throttle without recording a send. `last_outcome` and `last_error` expose
-    the most recent outcome to the send_test_error_email command.
+    in total per period, with a separate budget per stream: "security" for
+    django.security records, "error" for everything else, so security noise
+    cannot use up the budget for real 500s. Send times are recorded in marker
+    files named `<category>-<fingerprint>.sent` under
+    settings.ERROR_EMAIL_THROTTLE_DIR (the service's private /tmp, shared by
+    all Gunicorn workers; the markers disappear when the service stops, so
+    the throttle resets on restart). The email is sent first and the marker
+    is written only after a successful send, so a failed send does not
+    consume the window; the failure is logged as one WARNING, and so is an
+    email suppressed by the cap. If a marker cannot be written, the email has
+    still been sent. Records flagged force_error_email (send_test_error_email
+    --force) bypass the throttle without recording a send. `last_outcome` and
+    `last_error` expose the most recent outcome to the send_test_error_email
+    command.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.last_outcome = None  # "sent" | "failed" | "throttled" | "no_admins"
+        self.last_outcome = (
+            None  # "sent" | "failed" | "throttled" | "capped" | "no_admins"
+        )
         self.last_error = None
         self._send_succeeded = False
         self._send_error = None
@@ -80,16 +95,29 @@ class ThrottledAdminEmailHandler(AdminEmailHandler):
         now = _now()
         self.last_error = None
         force = getattr(record, "force_error_email", False)
+        category = error_category(record)
         if not settings.ADMINS:
             self.last_outcome = "no_admins"
             return
-        if not force and self._is_throttled(record, now):
-            self.last_outcome = "throttled"
-            return
+        if not force:
+            if self._is_recently_sent(record, category, now):
+                self.last_outcome = "throttled"
+                return
+            if self._cap_reached(category, now):
+                self.last_outcome = "capped"
+                logger.warning(
+                    "Error email not sent: the %s stream reached the cap of %d "
+                    "emails per %ds (ERROR_EMAIL_MAX_PER_PERIOD / "
+                    "ERROR_EMAIL_THROTTLE_SECONDS).",
+                    category,
+                    settings.ERROR_EMAIL_MAX_PER_PERIOD,
+                    settings.ERROR_EMAIL_THROTTLE_SECONDS,
+                )
+                return
         if self._send(record):
             self.last_outcome = "sent"
             if not force:
-                self._record_sent(record, now)
+                self._record_sent(record, category, now)
         else:
             self.last_outcome = "failed"
 
@@ -124,25 +152,32 @@ class ThrottledAdminEmailHandler(AdminEmailHandler):
         )
         return False
 
-    def _is_throttled(self, record, now):
+    @staticmethod
+    def _marker_path(record, category):
+        directory = Path(settings.ERROR_EMAIL_THROTTLE_DIR)
+        return directory / f"{category}-{error_fingerprint(record)}.sent"
+
+    def _is_recently_sent(self, record, category, now):
+        sent_at = self._read_sent_at(self._marker_path(record, category))
+        return (
+            sent_at is not None
+            and now - sent_at < settings.ERROR_EMAIL_THROTTLE_SECONDS
+        )
+
+    def _cap_reached(self, category, now):
         period = settings.ERROR_EMAIL_THROTTLE_SECONDS
         directory = Path(settings.ERROR_EMAIL_THROTTLE_DIR)
-        marker = directory / f"{error_fingerprint(record)}.sent"
-        sent_at = self._read_sent_at(marker)
-        if sent_at is not None and now - sent_at < period:
-            return True
-        recent = self._count_recent(directory, period, now)
+        recent = self._count_recent(directory, category, period, now)
         return recent >= settings.ERROR_EMAIL_MAX_PER_PERIOD
 
-    def _record_sent(self, record, now):
+    def _record_sent(self, record, category, now):
         period = settings.ERROR_EMAIL_THROTTLE_SECONDS
         directory = Path(settings.ERROR_EMAIL_THROTTLE_DIR)
-        fingerprint = error_fingerprint(record)
-        marker = directory / f"{fingerprint}.sent"
+        marker = self._marker_path(record, category)
         try:
             directory.mkdir(parents=True, exist_ok=True)
             self._prune(directory, period, now)
-            partial = marker.with_name(f"{fingerprint}.{os.getpid()}.partial")
+            partial = marker.with_name(f"{marker.name}.{os.getpid()}.partial")
             partial.write_text(f"{now:.0f}\n", encoding="ascii")
             os.replace(partial, marker)
         except OSError:
@@ -152,9 +187,9 @@ class ThrottledAdminEmailHandler(AdminEmailHandler):
             )
 
     @staticmethod
-    def _count_recent(directory, period, now):
+    def _count_recent(directory, category, period, now):
         try:
-            markers = list(directory.glob("*.sent"))
+            markers = list(directory.glob(f"{category}-*.sent"))
         except OSError:
             return 0
         count = 0

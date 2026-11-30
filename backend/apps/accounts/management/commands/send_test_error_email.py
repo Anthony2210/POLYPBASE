@@ -66,6 +66,13 @@ class Command(BaseCommand):
                 f"{settings.ERROR_EMAIL_THROTTLE_SECONDS}s; rerun with --force to "
                 "bypass."
             )
+        elif outcome == "capped":
+            self.stdout.write(
+                "Capped: the error stream already sent "
+                f"{settings.ERROR_EMAIL_MAX_PER_PERIOD} emails within "
+                f"{settings.ERROR_EMAIL_THROTTLE_SECONDS}s; rerun with --force to "
+                "bypass."
+            )
         elif outcome == "failed":
             error = handler.last_error
             raise CommandError(
