@@ -216,13 +216,17 @@ Three groups are additionally protected by database integrity triggers
 On PostgreSQL the command anonymizes these groups fully, inside the same
 transaction, with the product decision taken for this copy:
 
-1. it disables only the user triggers of exactly those tables
+1. it runs the pending deferred foreign-key checks immediately (Django
+   builds PostgreSQL foreign keys as deferrable, and ALTER TABLE refuses to
+   change trigger state while checks are pending); the deferred mode is
+   restored before the commit;
+2. it disables only the user triggers of exactly those tables
    (`ALTER TABLE ... DISABLE TRIGGER USER`, which the local restore owner
    can do), never any other trigger or table;
-2. it clears the free-text fields, replaces author names and labels with the
+3. it clears the free-text fields, replaces author names and labels with the
    stable `user-<id>` fakes, and blanks the receipt payloads, which cannot
    be parsed safely enough to only replace names;
-3. it re-enables the triggers and refuses to commit until it has verified
+4. it re-enables the triggers and refuses to commit until it has verified
    they fire again; any failure rolls the data and the trigger state back
    together, and the command never touches triggers when a guard fails.
 

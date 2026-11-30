@@ -10,12 +10,15 @@ Three groups are additionally protected by database integrity triggers:
 quantitative subculture events (``occurred_at`` set), history revisions
 (including ``author_label``) and accepted import receipts (raw source bytes
 and plans). On PostgreSQL the command anonymizes them too: inside the same
-transaction it disables only the user triggers of exactly those tables, fakes
-or blanks the personal fields, re-enables the triggers and refuses to commit
-before verifying they fire again; any failure rolls the data and the trigger
-state back together. SQLite has no per-table trigger switch, so on that vendor
-the groups are only counted as left intact. The full field inventory
-(model.field and the action applied) lives in the same guide.
+transaction it runs the pending deferred foreign-key checks first (Django
+builds them deferrable, and ALTER TABLE refuses to change trigger state while
+events are pending), disables only the user triggers of exactly those
+tables, fakes or blanks the personal fields, re-enables the triggers and
+refuses to commit before verifying they fire again; any failure rolls the
+data and the trigger state back together. SQLite has no per-table trigger
+switch, so on that vendor the groups are only counted as left intact. The
+full field inventory (model.field and the action applied) lives in the same
+guide.
 """
 
 from django.conf import settings
@@ -375,6 +378,14 @@ class Command(BaseCommand):
             ]
         counts = []
         with connection.cursor() as cursor:
+            # Django builds PostgreSQL foreign keys DEFERRABLE INITIALLY
+            # DEFERRED, so rows written earlier in this transaction (the
+            # restored copy, or test fixtures) can hold queued FK-check
+            # events. ALTER TABLE refuses to change trigger state while
+            # events are pending, so run the deferred checks first: valid
+            # data passes, and any violation still rolls everything back
+            # together. The deferred mode is restored below.
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
             self._alter_protected_triggers(cursor, "DISABLE")
             try:
                 counts.extend(self._anonymize_quantitative_subcultures())
@@ -382,6 +393,7 @@ class Command(BaseCommand):
                 counts.extend(self._blank_receipt_payloads())
             finally:
                 self._alter_protected_triggers(cursor, "ENABLE")
+            cursor.execute("SET CONSTRAINTS ALL DEFERRED")
             counts.append(self._verify_protected_triggers(cursor))
         return counts
 
