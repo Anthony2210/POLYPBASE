@@ -20,7 +20,7 @@ export const labelsQr = {
   },
   qrLabelAddResultsSingular: {
     fr: 'Ajouter le {count} résultat',
-    en: 'Add the {count} result',
+    en: 'Add {count} result',
     ja: '{count}件の結果を追加',
   },
   qrLabelAddToSelection: {

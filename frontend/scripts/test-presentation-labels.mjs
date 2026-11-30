@@ -279,7 +279,7 @@ test('getLabelsViewLabels picks CLDR plural forms, and JA has none', () => {
   assert.equal(ja.qrLabelSelected(1), ja.qrLabelSelected(2));
   assert.equal(fr.qrLabelAddResults(1), 'Ajouter le 1 résultat');
   assert.equal(fr.qrLabelAddResults(2), 'Ajouter les 2 résultats');
-  assert.equal(en.qrLabelAddResults(1), 'Add the 1 result');
+  assert.equal(en.qrLabelAddResults(1), 'Add 1 result');
   assert.equal(en.qrLabelAddResults(2), 'Add 2 results');
   assert.equal(fr.qrLabelSpeciesSelected(1), '1 sélectionnée');
   assert.equal(fr.qrLabelSpeciesSelected(2), '2 sélectionnées');

@@ -398,7 +398,7 @@ test('Labels counts only the results that would actually be added', async (t) =>
     .waitFor();
   await search.fill(secondNamed.global_code);
   await page
-    .getByRole('button', { name: 'Add the 1 result', exact: true })
+    .getByRole('button', { name: 'Add 1 result', exact: true })
     .waitFor();
 });
 
