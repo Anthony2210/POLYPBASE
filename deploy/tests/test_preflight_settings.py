@@ -133,122 +133,174 @@ class SQLiteTests(TestCase):
 class PreflightSettingsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        missing = [name for name in ('django', 'dotenv') if importlib.util.find_spec(name) is None]
+        missing = [
+            name
+            for name in ("django", "dotenv")
+            if importlib.util.find_spec(name) is None
+        ]
         if missing:
-            raise unittest.SkipTest(f"{sys.executable} needs installed dependencies: {', '.join(missing)}")
+            raise unittest.SkipTest(
+                f"{sys.executable} needs installed dependencies: {', '.join(missing)}"
+            )
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        config = self.root / 'config'
+        config = self.root / "config"
         config.mkdir()
-        for name in ('settings.py', 'demo.py', 'test_settings.py', 'preflight_settings.py', '__init__.py'):
+        for name in (
+            "settings.py",
+            "demo.py",
+            "test_settings.py",
+            "preflight_settings.py",
+            # settings.LOGGING references the throttled mail_admins handler.
+            "error_email.py",
+            "__init__.py",
+        ):
             shutil.copyfile(CONFIG_DIR / name, config / name)
-        self.dotenv = {**SYNTHETIC_ENV, 'DJANGO_SECRET_KEY': 'synthetic-test-only-key'}
+        self.dotenv = {**SYNTHETIC_ENV, "DJANGO_SECRET_KEY": "synthetic-test-only-key"}
         self.write_dotenv()
-        self.write('fixture/__init__.py', '')
-        self.write('fixture/urls.py', 'urlpatterns = []\n')
-        self.write('fixture/models.py', MODEL)
-        self.write('fixture/migrations/__init__.py', '')
-        self.write('fixture/migrations/0001_initial.py', MIGRATION)
-        self.write('fixture/tests.py', FIXTURE_TEST)
+        self.write("fixture/__init__.py", "")
+        self.write("fixture/urls.py", "urlpatterns = []\n")
+        self.write("fixture/models.py", MODEL)
+        self.write("fixture/migrations/__init__.py", "")
+        self.write("fixture/migrations/0001_initial.py", MIGRATION)
+        self.write("fixture/tests.py", FIXTURE_TEST)
 
     def write(self, name, source):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(textwrap.dedent(source), encoding='utf-8')
+        path.write_text(textwrap.dedent(source), encoding="utf-8")
 
     def write_dotenv(self):
-        self.write('.env', ''.join(f'{key}={value}\n' for key, value in self.dotenv.items()))
+        self.write(
+            ".env", "".join(f"{key}={value}\n" for key, value in self.dotenv.items())
+        )
 
     def run_command(self, *arguments, inherited=True, **extra_env):
         # Do not pass real credentials, Python path hooks or application flags.
         environment = {
-            key: value for key, value in os.environ.items()
-            if key.upper() in {'SYSTEMROOT', 'WINDIR', 'PATH', 'TEMP', 'TMP', 'LANG', 'LC_ALL'}
+            key: value
+            for key, value in os.environ.items()
+            if key.upper()
+            in {"SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "LANG", "LC_ALL"}
         }
         if inherited:
             environment.update(SYNTHETIC_ENV)
-            environment['DJANGO_SECRET_KEY'] = 'synthetic-inherited-key'
+            environment["DJANGO_SECRET_KEY"] = "synthetic-inherited-key"
         environment.update(extra_env)
         result = subprocess.run(
-            [sys.executable, '-I', '-c', BOOTSTRAP, str(self.root), *arguments,
-             '--settings=config.preflight_settings'],
-            cwd=self.root, env=environment, capture_output=True, text=True,
-            encoding='utf-8', errors='replace', timeout=30,
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                BOOTSTRAP,
+                str(self.root),
+                *arguments,
+                "--settings=config.preflight_settings",
+            ],
+            cwd=self.root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
         )
         output = result.stdout + result.stderr
-        self.assertNotIn('ISOLATION_GUARD:', output, output)
-        self.assertEqual(self.marker(result, 'RAW_DATABASES'), SQLITE, output)
-        self.assertFalse(list(self.root.rglob('*.sqlite3')), output)
+        self.assertNotIn("ISOLATION_GUARD:", output, output)
+        self.assertEqual(self.marker(result, "RAW_DATABASES"), SQLITE, output)
+        self.assertFalse(list(self.root.rglob("*.sqlite3")), output)
         return result
 
     def marker(self, result, name):
-        prefix = name + '='
-        lines = [line[len(prefix):] for line in result.stdout.splitlines() if line.startswith(prefix)]
+        prefix = name + "="
+        lines = [
+            line[len(prefix) :]
+            for line in result.stdout.splitlines()
+            if line.startswith(prefix)
+        ]
         self.assertEqual(len(lines), 1, result.stdout + result.stderr)
         return json.loads(lines[0])
 
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        effective = self.marker(result, 'EFFECTIVE_SETTINGS')
-        self.assertEqual(effective['module'], 'config.preflight_settings')
-        self.assertEqual(effective['engine'], SQLITE['default']['ENGINE'])
-        self.assertEqual(effective['name'], ':memory:')
-        self.assertEqual(effective['aliases'], ['default'])
-        self.assertEqual(effective['hashers'], ['django.contrib.auth.hashers.MD5PasswordHasher'])
-        self.assertEqual(effective['environment'], {
-            key: SYNTHETIC_ENV[key] for key in ('POSTGRES_DB', 'DATABASE_URL', 'POLYPBASE_TEST_POSTGRES')
-        })
+        effective = self.marker(result, "EFFECTIVE_SETTINGS")
+        self.assertEqual(effective["module"], "config.preflight_settings")
+        self.assertEqual(effective["engine"], SQLITE["default"]["ENGINE"])
+        self.assertEqual(effective["name"], ":memory:")
+        self.assertEqual(effective["aliases"], ["default"])
+        self.assertEqual(
+            effective["hashers"], ["django.contrib.auth.hashers.MD5PasswordHasher"]
+        )
+        self.assertEqual(
+            effective["environment"],
+            {
+                key: SYNTHETIC_ENV[key]
+                for key in ("POSTGRES_DB", "DATABASE_URL", "POLYPBASE_TEST_POSTGRES")
+            },
+        )
 
     def test_inherited_database_variables_and_qa_optin_cannot_override_settings(self):
         # Dotenv has different values, proving that inherited values survive.
-        self.dotenv.update(POSTGRES_DB='dotenv_database', DATABASE_URL='postgresql://dotenv.invalid/db')
+        self.dotenv.update(
+            POSTGRES_DB="dotenv_database", DATABASE_URL="postgresql://dotenv.invalid/db"
+        )
         self.write_dotenv()
-        self.assert_success(self.run_command('check'))
+        self.assert_success(self.run_command("check"))
 
     def test_dotenv_fallback_including_qa_optin_cannot_override_settings(self):
-        self.assert_success(self.run_command('check', inherited=False))
+        self.assert_success(self.run_command("check", inherited=False))
 
     def test_matching_migrations_pass_without_database_environment_cleanup(self):
         for inherited in (True, False):
             with self.subTest(inherited=inherited):
-                result = self.run_command('makemigrations', '--check', '--dry-run', inherited=inherited)
+                result = self.run_command(
+                    "makemigrations", "--check", "--dry-run", inherited=inherited
+                )
                 self.assert_success(result)
-                self.assertIn('No changes detected', result.stdout)
+                self.assertIn("No changes detected", result.stdout)
 
     def test_real_system_check_error_is_not_suppressed(self):
-        self.write('fixture/models.py', MODEL + '\n    invalid = models.CharField(max_length=-1)\n')
-        result = self.run_command('check')
+        self.write(
+            "fixture/models.py",
+            MODEL + "\n    invalid = models.CharField(max_length=-1)\n",
+        )
+        result = self.run_command("check")
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('SystemCheckError', result.stderr)
-        self.assertIn('fields.E121', result.stderr)
+        self.assertIn("SystemCheckError", result.stderr)
+        self.assertIn("fields.E121", result.stderr)
 
     def test_real_migration_drift_is_not_suppressed_or_written(self):
-        self.write('fixture/models.py', MODEL + '\n    extra = models.IntegerField(default=0)\n')
-        result = self.run_command('makemigrations', '--check', '--dry-run')
+        self.write(
+            "fixture/models.py",
+            MODEL + "\n    extra = models.IntegerField(default=0)\n",
+        )
+        result = self.run_command("makemigrations", "--check", "--dry-run")
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('Add field extra to thing', result.stdout)
+        self.assertIn("Add field extra to thing", result.stdout)
         self.assertEqual(
-            sorted(path.name for path in (self.root / 'fixture/migrations').iterdir()),
-            ['0001_initial.py', '__init__.py'],
+            sorted(path.name for path in (self.root / "fixture/migrations").iterdir()),
+            ["0001_initial.py", "__init__.py"],
         )
 
     def test_actual_sqlite_memory_test_success_and_failure(self):
-        for failure in ('0', '1'):
+        for failure in ("0", "1"):
             with self.subTest(failure=failure):
-                result = self.run_command('test', 'fixture', '--noinput', FIXTURE_TEST_FAILURE=failure)
+                result = self.run_command(
+                    "test", "fixture", "--noinput", FIXTURE_TEST_FAILURE=failure
+                )
                 output = result.stdout + result.stderr
-                self.assertIn('SQLITE_MEMORY_TEST_EXECUTED', output)
-                if failure == '0':
+                self.assertIn("SQLITE_MEMORY_TEST_EXECUTED", output)
+                if failure == "0":
                     self.assert_success(result)
-                    self.assertIn('OK', result.stderr)
+                    self.assertIn("OK", result.stderr)
                 else:
                     self.assertNotEqual(result.returncode, 0, output)
-                    self.assertIn('intentional fixture test failure', result.stderr)
-                    self.assertIn('FAILED (failures=1)', result.stderr)
+                    self.assertIn("intentional fixture test failure", result.stderr)
+                    self.assertIn("FAILED (failures=1)", result.stderr)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

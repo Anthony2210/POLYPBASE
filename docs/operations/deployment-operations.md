@@ -164,6 +164,80 @@ template does not prove their current state. The cause and decision are still
 undetermined: no configuration change is decided here. `check --deploy`
 reports it as a warning without stopping the release.
 
+### Error emails on unhandled 500 errors and security events
+
+With `DJANGO_DEBUG=0`, an unhandled error in a request (HTTP 500) and a security
+event on the `django.security` logger (DisallowedHost, other
+SuspiciousOperation, CSRF failures) are emailed to the addresses configured in
+`DJANGO_ADMINS`, through Django's `mail_admins` path and the existing `EMAIL_*`
+SMTP settings: no third-party service. The email carries the traceback and
+request details with sensitive data filtered by Django's exception reporter:
+passwords and tokens (`sensitive_post_parameters` and `sensitive_variables` on
+the login, password-reset, and sharing-invitation views), cookies including
+the session cookie, the `Authorization` header, and secret settings such as
+`SECRET_KEY`.
+
+To avoid email floods, the logging handler throttles to at most one email per
+distinct error per `ERROR_EMAIL_THROTTLE_SECONDS` (default 3600), with a cap of
+`ERROR_EMAIL_MAX_PER_PERIOD` (default 10) emails per period. The cap applies
+per stream: unhandled errors and security events each get their own budget of
+`ERROR_EMAIL_MAX_PER_PERIOD` emails, so security noise (DisallowedHost, CSRF
+failures, ...) can never use up the budget for real 500s. A distinct error is
+identified by its exception type and raise location only, so messages carrying
+varying data (ids, submitted values) do not multiply emails. Send times are
+recorded in marker files named `<stream>-<fingerprint>.sent` (`error-...` or
+`security-...`) under the service's private `/tmp` (`polypbase-error-emails`),
+which systemd shares between the three Gunicorn workers, so the limits hold
+across workers; the markers disappear when the service stops, so the throttle
+resets on restart. The email is sent first and the marker written only after a
+successful send: a failed send logs one WARNING with the reason in the service
+journal and does not consume the window, and an email suppressed by the cap
+also logs one WARNING (visible with `journalctl -u polypbase`), so a dropped
+alert is never silent. If a marker cannot be written, the email has still been
+sent.
+
+Enable it on the VM by adding to `/srv/polypbase/app/backend/.env` (owned by
+`polypbase`, mode `600`; real addresses only there, never in the repository):
+
+```dotenv
+DJANGO_ADMINS="Ops <ops-admin@example.invalid>, on-call@example.invalid"
+```
+
+The format is a comma-separated list of `Name <address>` or bare `address`
+entries; quoted names may contain commas and dotless domains (for example
+`ops@localhost`) are accepted. Invalid entries are ignored with one startup
+warning and never stop the service; an empty or absent value disables error
+emails entirely, with no error at startup. Optionally set
+`ERROR_EMAIL_THROTTLE_SECONDS` (positive seconds) and
+`ERROR_EMAIL_MAX_PER_PERIOD` (positive integer, applied per stream: errors and
+security events separately) to tune the limits, and `SERVER_EMAIL` if the
+error emails need an envelope sender different from `DEFAULT_FROM_EMAIL`.
+Then restart the service:
+
+```bash
+sudo systemctl restart polypbase
+```
+
+Test on the VM with the `send_test_error_email` management command, run as the
+`polypbase` service user (the app's `backend/.env` is loaded automatically):
+
+```bash
+sudo -u polypbase /srv/polypbase/app/.venv/bin/python /srv/polypbase/app/backend/manage.py send_test_error_email --force
+```
+
+The command logs one ERROR on the `django.request` logger with a synthetic
+request, so the test goes through the same throttled `mail_admins` handler and
+the same sensitive-data filtering as a real 500. It reports the actual SMTP
+outcome and exits non-zero with a clear message when `ADMINS` is empty or the
+send fails; otherwise it prints `Error email sent to ...` (or `Throttled: ...`
+within the period, or `Capped: ...` when the stream's per-period budget is
+exhausted). With `ADMINS` set and SMTP working, one email per distinct
+error per period arrives at each `DJANGO_ADMINS` address. `--force` bypasses
+the throttle for this test only. Without `--force`, repeating the command
+within the period sends nothing more. Errors from the automatic jobs (iMinilide
+collection, backups) run as management commands and never reach this path;
+they are covered by systemd alerting instead.
+
 ## Automated deployment
 
 Run the normal deployment from PowerShell at the root of a local repository
