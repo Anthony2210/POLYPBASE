@@ -18,6 +18,7 @@ from django.utils.decorators import method_decorator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
@@ -227,6 +228,8 @@ def _send_password_email(user, *, invitation=None):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password"), name="dispatch")
+@method_decorator(sensitive_variables("password"), name="dispatch")
 class SessionLoginAPIView(APIView):
     """Create a Django session for the React login form."""
 
@@ -360,6 +363,8 @@ class PasswordResetRequestAPIView(APIView):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password", "token"), name="dispatch")
+@method_decorator(sensitive_variables("password", "token"), name="dispatch")
 class PasswordResetConfirmAPIView(APIView):
     """Set a new password from a link produced by the request endpoint."""
 
@@ -1727,3 +1732,28 @@ class AdminAuditLogLinkedAPIView(AdminAuditLogListAPIView):
                 ]
             }
         )
+
+
+@method_decorator(sensitive_post_parameters("password", "token"), name="dispatch")
+@method_decorator(sensitive_variables("password", "token"), name="dispatch")
+class AdminErrorEmailTestAPIView(APIView):
+    """Staff-only endpoint that raises, to verify the 500 error email on the server.
+
+    With DEBUG off, a request from a staff account becomes an unhandled error:
+    Django logs it on django.request and the throttled mail_admins handler
+    emails ADMINS. See docs/operations/deployment-operations.md.
+    """
+
+    def get(self, request):
+        self._raise_for_staff(request)
+
+    def post(self, request):
+        self._raise_for_staff(request)
+
+    @staticmethod
+    def _raise_for_staff(request):
+        if not request.user.is_staff:
+            raise PermissionDenied(
+                "Only staff accounts can trigger the error-email test."
+            )
+        raise RuntimeError("Error-email test endpoint triggered by a staff account.")
