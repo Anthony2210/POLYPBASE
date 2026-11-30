@@ -66,11 +66,11 @@ test('zone movement history route carries an explicit direction filter', () => {
   );
   assert.match(
     appSource,
-    /new URLSearchParams\(window\.location\.search\)\.get\('direction'\)/,
+    /new URLSearchParams\(\s*window\.location\.search\s*\)\.get\(\s*'direction',?\s*\)/,
   );
   assert.match(
     appSource,
-    /onChangeDirection=\{\(direction\) => openZoneHistory/,
+    /onChangeDirection=\{\(direction\) =>\s*openZoneHistory/,
   );
 });
 

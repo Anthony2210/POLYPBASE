@@ -281,7 +281,7 @@ test('salinity uses server capability for correction versus a new reading', () =
   );
   assert.match(
     appSource,
-    /apiPost<ThermalZone>\(`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
+    /apiPost<ThermalZone>\(\s*`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
   );
   assert.match(detailSource, /salinity_edit_window_expired/);
   assert.match(

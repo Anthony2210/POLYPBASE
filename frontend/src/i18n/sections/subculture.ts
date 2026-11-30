@@ -49,6 +49,11 @@ export const subculture = {
     en: 'Transplant recorded.',
     ja: '移植を記録しました。',
   },
+  subcultureCopyPlannedWeekday: {
+    fr: 'Reprendre le jour de relevé de la boîte mère',
+    en: 'Take the parent box’s record day',
+    ja: '親容器の記録日を引き継ぐ',
+  },
   subcultureCreating: { fr: 'Création...', en: 'Creating...', ja: '作成中…' },
   subcultureDeactivateParentMessage: {
     fr: 'Le repiquage est enregistré. La boîte parent contient maintenant 0 polype. Voulez-vous la désactiver ?',

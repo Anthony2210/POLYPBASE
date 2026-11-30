@@ -870,7 +870,7 @@ test('a successful deletion refreshes the list, announces it and keeps focus in 
   )?.[0];
   assert.match(
     load,
-    /apiGet<ThermalZoneDeletionEligibility>\(`\/api\/thermal-zones\/\$\{zoneId\}\/deletion\/`\)/,
+    /apiGet<ThermalZoneDeletionEligibility>\(\s*`\/api\/thermal-zones\/\$\{zoneId\}\/deletion\/`,?\s*\)/,
   );
   assert.match(
     app,
