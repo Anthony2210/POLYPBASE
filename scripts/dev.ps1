@@ -55,7 +55,8 @@ function Get-DevBaseSha {
             if ($LASTEXITCODE -eq 0 -and $base) { return $base }
         }
     }
-    return (& git rev-list --max-parents=0 HEAD | Select-Object -Last 1)
+    throw 'Neither origin/main nor main exists in this clone, so HEAD cannot be compared' +
+        ' with the PR base. Run "git fetch origin" (or create a local main) and retry.'
 }
 
 function Invoke-DevPython {

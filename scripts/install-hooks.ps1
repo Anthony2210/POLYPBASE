@@ -35,10 +35,10 @@ try {
         }
     }
     else {
-        & git config core.hooksPath '.githooks'
-        if ($LASTEXITCODE -ne 0) { throw 'Could not set core.hooksPath.' }
         $hook = Join-Path $root '.githooks/pre-push'
         if (-not (Test-Path -LiteralPath $hook)) { throw "Missing hook file: $hook" }
+        & git config core.hooksPath '.githooks'
+        if ($LASTEXITCODE -ne 0) { throw 'Could not set core.hooksPath.' }
         $hooksPath = (& git config core.hooksPath).Trim()
         Write-Host "Installed pre-push hook: core.hooksPath=$hooksPath"
         Write-Host 'On every push, Git now runs: scripts/dev.ps1 check -Fast (headlines + changed-file quality).'

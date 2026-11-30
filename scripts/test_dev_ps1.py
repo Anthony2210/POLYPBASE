@@ -61,18 +61,12 @@ class DevCheckHookTests(unittest.TestCase):
         assert result.returncode == 0, result.stderr
 
     def _dev_ps1(self, *args):
-        return run(
-            [
-                POWERSHELL,
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                str(self.worktree / "scripts" / "dev.ps1"),
-                *args,
-            ],
-            cwd=self.worktree,
-        )
+        command = [POWERSHELL, "-NoProfile"]
+        if os.name == "nt":
+            # -ExecutionPolicy only exists on Windows; pwsh elsewhere allows scripts.
+            command += ["-ExecutionPolicy", "Bypass"]
+        command += ["-File", str(self.worktree / "scripts" / "dev.ps1"), *args]
+        return run(command, cwd=self.worktree)
 
     def test_bad_headline_fails_check_and_hook(self):
         bad = make_commit(BAD_HEADLINE)
