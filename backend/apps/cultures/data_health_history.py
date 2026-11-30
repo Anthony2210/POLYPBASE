@@ -424,7 +424,7 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
         )
         # In-range integer text only: the ::bigint cast must never overflow or
         # see a fraction. CASE keeps the cast unevaluated for other values.
-        integer_guard = "j.value #>> '{{}}' ~ '^-?[0-9]{{1,18}}$'"
+        integer_guard = "j.value #>> '{}' ~ '^-?[0-9]{1,18}$'"
         params = [organization_id] if organization_id is not None else []
         sql = f"""
             SELECT DISTINCT a.id

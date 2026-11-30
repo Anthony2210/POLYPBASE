@@ -239,7 +239,7 @@ def _cycle_query(table, from_column, to_column, organization_id, org_join_sql):
             WHERE w.depth < 100000
               AND w.node_id <> w.start_id
               AND (
-                w.path NOT LIKE '%/' || CAST(e.{from_column} AS TEXT) || '/%'
+                w.path NOT LIKE '%%/' || CAST(e.{from_column} AS TEXT) || '/%%'
                 OR e.{from_column} = w.start_id
               )
         )
