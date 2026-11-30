@@ -763,7 +763,15 @@ export default function BiologicalTrendChart({
     ]
       .filter(Boolean)
       .join(', ');
-    return { point, detail, x, y, outsideScale, accessibleLabel };
+    return {
+      point,
+      detail,
+      x,
+      y,
+      outsideScale,
+      accessibleLabel,
+      temperatureValue,
+    };
   });
   // Share only the presentation of one daily and one historical point at the
   // same original anchor and exact value. A weekly anchor is not an observed day.
@@ -1633,37 +1641,41 @@ export default function BiologicalTrendChart({
           role="group"
           aria-label={labels.temperature}
         >
-          {overlappingTemperatures.map(({ detail, point, accessibleLabel }) => (
-            <button
-              key={detail.id}
-              type="button"
-              className="bio-trend-event-choice is-temperature"
-              aria-pressed={selectedTemperature?.detail.id === detail.id}
-              aria-label={
-                isDailyTemperature(point) ? accessibleLabel : undefined
-              }
-              onClick={() => setPinnedDetail(detail)}
-              onFocus={() => setFocusedDetail(detail)}
-              onBlur={() => setFocusedDetail(null)}
-              onMouseEnter={() => setHoveredDetail(detail)}
-              onMouseLeave={() => setHoveredDetail(null)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setPinnedDetail(null);
-                  setFocusedDetail(null);
-                  setHoveredDetail(null);
+          {overlappingTemperatures.map(
+            ({ detail, point, accessibleLabel, temperatureValue }) => (
+              <button
+                key={detail.id}
+                type="button"
+                className="bio-trend-event-choice is-temperature"
+                aria-pressed={selectedTemperature?.detail.id === detail.id}
+                aria-label={
+                  isDailyTemperature(point) ? accessibleLabel : undefined
                 }
-              }}
-            >
-              <span>
-                {detail.title} —{' '}
-                {point.week?.valueText ?? point.average_temperature_c} °C
-              </span>
-              <small>
-                {point.week ? labels.historicalTemperature : point.zone_name}
-              </small>
-            </button>
-          ))}
+                onClick={() => setPinnedDetail(detail)}
+                onFocus={() => setFocusedDetail(detail)}
+                onBlur={() => setFocusedDetail(null)}
+                onMouseEnter={() => setHoveredDetail(detail)}
+                onMouseLeave={() => setHoveredDetail(null)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setPinnedDetail(null);
+                    setFocusedDetail(null);
+                    setHoveredDetail(null);
+                  }
+                }}
+              >
+                <span>
+                  {detail.title} —{' '}
+                  {isDailyTemperature(point)
+                    ? temperatureValue
+                    : `${temperatureValue} °C`}
+                </span>
+                <small>
+                  {point.week ? labels.historicalTemperature : point.zone_name}
+                </small>
+              </button>
+            ),
+          )}
         </div>
       ) : null}
     </div>

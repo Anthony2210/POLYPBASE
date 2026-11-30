@@ -2233,12 +2233,17 @@ test('coincident same-day same-value zones retain separate native temperature bu
     );
     assert.equal(button.key, points[index].key);
     assert.equal(button.props['aria-label'], points[index].props['aria-label']);
+    const visibleValue = index
+      ? '22.0 °C (21.0 – 24.0 °C)'
+      : '22.0 °C (0.0 – 23.0 °C)';
     assert.ok(
-      button.props['aria-label'].includes(
-        index ? '22.0 °C (21.0 – 24.0 °C)' : '22.0 °C (0.0 – 23.0 °C)',
-      ),
+      button.props['aria-label'].includes(visibleValue),
+      'The accessible name carries the localized value',
     );
-    assert.ok(nodeText(button).includes('22 °C'));
+    assert.ok(
+      nodeText(button).includes(visibleValue),
+      'The button shows the same localized value as its accessible name',
+    );
     assert.ok(nodeText(button).includes(room));
     button.props.onMouseEnter();
     assert.ok(nodeText(chartTooltip(harness.render())).includes(room));
