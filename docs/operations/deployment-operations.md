@@ -180,12 +180,51 @@ The command performs the following steps itself:
 3. verifies the VM's public SSH fingerprint;
 4. transfers the version-controlled Linux runner and verifies its SHA-256 digest;
 5. acquires a lock to prevent simultaneous deployments;
-6. obtains a PostgreSQL backup verified by the trusted broker before the fast-forward;
-7. updates Git strictly by fast-forwarding to the requested commit;
-8. installs locked dependencies and builds the frontend in a separate staging directory;
-9. runs Django checks, generates a text migration plan, and runs a read-only schema readiness check; collects static files only if no migrations are pending;
-10. publishes the frontend, restarts Gunicorn, and validates Nginx;
-11. checks health, React routes, HTTPS, and the commit actually being served.
+6. fetches `origin/main` and checks that it is the requested commit and a fast-forward
+   from production, then refuses unsupported build inputs (see below);
+7. stages the requested commit with `git archive` in the release directory
+   (`/srv/polypbase/deployments/releases/<timestamp>-<commit>/source`), with its own
+   locked virtual environment and `node_modules`, and links the live `backend/.env`
+   so staged checks use the same settings, database, and web identity;
+8. on the staged code: builds and checks the frontend, runs Django checks, writes
+   the text migration plan, and runs the read-only schema readiness check;
+9. obtains a PostgreSQL backup verified by the trusted broker;
+10. only then changes live state: fast-forwards Git, syncs the live virtual
+    environment, collects static files, and publishes the staged frontend;
+11. restarts Gunicorn and validates Nginx;
+12. checks health, React routes, HTTPS, and the commit actually being served.
+
+Steps 1 to 9 never change the live checkout, its virtual environment, its static
+files, the published frontend, or the service. If any of them fails, including a
+pending migration, the runner stops with a non-zero exit code before the backup
+(or right after it, if the backup itself fails), and its error line reports
+`live=unchanged`. A failure from step 10 onward reports `live=changed`. The
+staged source tree, with its virtual environment and `node_modules`, is removed
+when the runner exits; the log, `migrate-plan.txt`, and the staged frontend build
+stay in the release directory.
+
+On failure, `deploy/deploy_vm.ps1` prints `DEPLOYMENT STOPPED`, shows the service
+status and recent logs read-only, and does not restart the service.
+
+#### Supported build inputs
+
+The staged checks and build use only:
+
+- the files tracked in the requested commit;
+- the live `backend/.env`, linked (never copied) into the staged tree.
+
+Untracked or ignored files in the live checkout are not build inputs. Before
+staging, the runner refuses any untracked or ignored `frontend/.env*` file with
+`live=unchanged`. Vite would read it during a live build, so the staged frontend
+build would differ. Commit the setting or remove the file before deploying.
+Tracked `frontend/.env*` files are included normally.
+
+The ignored `historical_2026` directory under the cultures app on the VM is
+operator-only data and is not needed for deploys. No tracked code, setting,
+migration, management command, or test imports it, so the staged
+`check`, `check --deploy`, `migrate --plan`, and `migrate --check` do not see it,
+and the runner does not link or copy it. Never commit it, copy it into a release
+directory, or quote its contents in logs, issues, or pull requests.
 
 ### Deployment backup broker
 
@@ -200,7 +239,8 @@ uses system Python and the dedicated peer-authenticated PostgreSQL login
 `box1902_backup`, never the web checkout, its virtual environment, or its `.env`.
 See the [broker installation contract](../../deploy/scripts/trusted_deployment_backup.py).
 
-Before fast-forwarding, the release requires `BACKUP_OK` output with the expected
+The backup runs after the staged checks pass, so a refused release does not
+create an archive. Before fast-forwarding, the release requires `BACKUP_OK` output with the expected
 private path for that commit. The broker creates and checks the archive with the
 PostgreSQL 18 clients; this attestation does not replace a restore test. Do not
 give the web account access to the archive or secrets, or additional rights to
@@ -489,8 +529,9 @@ workflow for the exact SHA, from the `origin` repository, completed with
 `success`, with exactly one `Frontend checks` job and one `Backend checks` job
 completed with `success`. The script still checks the branch, Git status,
 alignment with `origin/main`, `git diff --check`, `manage.py check`, and migration
-drift, and runs all VM-side steps (dependencies, frontend build, Django checks,
-backup, read-only migration plan check, publication, restart, and health checks).
+drift, and runs all VM-side steps (staged dependencies, frontend build, Django
+checks, and read-only migration plan check, then backup, publication, restart,
+and health checks).
 
 ```powershell
 .\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi
@@ -506,8 +547,10 @@ path. The key and its contents are never copied into the repository.
 ### Schema readiness and the dedicated migrator
 
 Normal deployment is now **strictly read-only with respect to migrations**:
-the `database migration readiness` step runs `migrate --check --noinput` and
-rejects any pending migration, regardless of its contents. It never applies a
+the `database migration readiness` step runs `migrate --check --noinput` on the
+staged code, with the staged virtual environment and the live settings, as the
+same `polypbase` account. It rejects any pending migration, regardless of its
+contents, before the backup and before any live change. It never applies a
 migration, and the release script no longer accepts migration approval
 parameters.
 
@@ -521,8 +564,12 @@ No operation, even a custom or apparently additive one, receives implicit
 approval. The dedicated approval plan is a deterministic JSON file; the
 text-based deployment `migrate-plan.txt` is not interchangeable with it.
 A deployment with no pending migrations continues normally. A pending migration
-blocks the deployment before publication, restart, or health checks, and must
-then go through the dedicated runner after a new human review.
+stops the deployment with a non-zero exit code and
+`pending migrations require the separately authorized dedicated migrator; nothing live was changed`.
+The live checkout stays on the previous commit, and the live virtual
+environment, static files, published frontend, and running service are
+untouched, so no manual restore is needed. The migration must then go through
+the dedicated runner after a new human review.
 
 The runner retains `migrate-plan.txt` in the release directory for diagnosis.
 Its contents may describe any Django operation: no keyword or text summary
@@ -574,9 +621,10 @@ and release in an intermediate state for read-only diagnosis; no migration is
 reversed automatically.
 
 After independently checking `django_migrations`, resume deployment for the same
-commit. Deployment now checks the plan with `migrate --check` without running
-DDL as `polypbase`, then publishes the frontend, restarts the service, and runs
-health checks. If the check still finds a pending migration, stop and go back to
+commit. Deployment stages that commit again, checks the plan with `migrate --check`
+without running DDL as `polypbase`, takes a new backup, then fast-forwards,
+publishes the frontend, restarts the service, and runs health checks. If the
+check still finds a pending migration, stop and go back to
 the dedicated runner; never grant an additional privilege to the runtime role.
 Future migrations follow the same separation and require a new human review of
 the exact commit and exact JSON plan, even for a simple addition. A partially
@@ -590,8 +638,13 @@ Isolated local tests, with no VM or database:
 python -m unittest discover -s deploy/tests -v
 ```
 
-These tests exercise the actual Bash functions and checks without launching the
-runner, and the PowerShell blocks with a mock transport. Bash is required; on
+These tests exercise the actual Bash functions and checks, and the PowerShell
+blocks with a mock transport. `test_deploy_release_flow.py` also runs the whole
+release runner against a local Git fixture with fake `uv`, `npm`, Python,
+`sudo`, `flock`, and `df`: a pending migration, a failed staged check, or an
+ignored `frontend/.env*` file must
+leave the live checkout and frontend unchanged and take no backup. Shellcheck
+runs on the runner when it is installed. Bash is required; on
 Windows, PowerShell 5.1 and PowerShell 7 are checked if available. Missing
 interpreters are reported as skipped tests.
 

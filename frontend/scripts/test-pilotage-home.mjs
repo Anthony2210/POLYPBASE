@@ -7,11 +7,10 @@ import ts from 'typescript';
 import {
   appHarness,
   ast,
-  deferred,
   functionNode,
   tick,
 } from './app-operation-test-harness.mjs';
-import { pilotageHarness } from './pilotage-test-harness.mjs';
+import { pilotageHarness, searchBox } from './pilotage-test-harness.mjs';
 
 const readSource = (relativePath) =>
   readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -48,7 +47,7 @@ test('idle and active search states switch recent content correctly', () => {
   assert.match(pilotageSource, /const hasSearch = Boolean\(search\.trim\(\)\)/);
   assert.match(
     pilotageSource,
-    /\{\(!hasSearch \|\| isPhoneLayout\) \? \(\s*<RecentAccessList/s,
+    /\{\(?\s*!hasSearch \|\| isPhoneLayout\)?\s*\?\s*\(\s*<RecentAccessList/s,
   );
   assert.match(
     pilotageSource,
@@ -69,9 +68,9 @@ test('desktop and tablet show total results while rendering at most fifteen', ()
   assert.match(pilotageSource, /const PILOTAGE_RESULT_LIMIT = 15/);
   assert.match(
     pilotageSource,
-    /searchResults\.slice\(0, isPhoneLayout \? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT\)/,
+    /filteredResults\.slice\(\s*0,\s*isPhoneLayout \? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,?\s*\)/,
   );
-  assert.match(pilotageSource, /totalCount=\{searchResults\.length\}/);
+  assert.match(pilotageSource, /totalCount=\{filteredResults\.length\}/);
   assert.doesNotMatch(
     pilotageSource + suggestionSource,
     /searchMoreResults|search-results-overflow/,
@@ -326,12 +325,12 @@ test('Pilotage retains the shared page frame and the phone workflow branch', () 
 for (const isPhoneLayout of [false, true]) {
   const device = isPhoneLayout ? 'phone' : 'desktop/tablet';
   test(`actual ${device} module limits results and preserves total/count and recent semantics`, () => {
-    const boxes = Array.from({ length: 20 }, (_, i) => ({ id: i + 1 }));
+    const boxes = Array.from({ length: 20 }, (_, i) => searchBox(i + 1));
     const recentBoxes = [{ id: 99 }];
     const h = pilotageHarness({
       isPhoneLayout,
       search: 'box',
-      searchResults: boxes,
+      searchResults: [searchBox(21, 'inactive'), ...boxes],
       recentBoxes,
     });
     h.manual();
@@ -340,7 +339,7 @@ for (const isPhoneLayout of [false, true]) {
       Array.from(results.boxes, (box) => box.id),
       boxes.slice(0, isPhoneLayout ? 5 : 15).map((box) => box.id),
     );
-    assert.equal(results.totalCount, isPhoneLayout ? 5 : 20);
+    assert.equal(results.totalCount, 20);
     assert.equal(results.isPhoneLayout, isPhoneLayout);
     assert.equal(Boolean(h.node('RecentAccessList')), isPhoneLayout);
     h.view.setProps({ search: '   ' });
@@ -355,7 +354,7 @@ for (const isPhoneLayout of [false, true]) {
     const h = pilotageHarness({
       isPhoneLayout,
       search: 'box',
-      searchResults: [{ id: 1 }, { id: 2 }, { id: 3 }],
+      searchResults: [searchBox(1), searchBox(2), searchBox(3)],
     });
     h.manual();
     const prefix = isPhoneLayout ? 'box-suggestion' : 'box-search-result';
@@ -390,7 +389,7 @@ for (const isPhoneLayout of [false, true]) {
     assert.equal(h.key('Escape').defaultPrevented, true);
     assert.deepEqual(h.searched, ['new', '']);
     assert.equal(h.node('SuggestionList').props.selectedBoxId, 1);
-    h.view.setProps({ search: '', searchResults: [] });
+    h.view.setProps({ search: '' });
     assert.equal(h.key('ArrowDown').defaultPrevented, false);
     assert.equal(h.key('ArrowUp').defaultPrevented, false);
     assert.equal(h.node('SearchField').props.activeDescendant, undefined);
@@ -423,39 +422,46 @@ for (const isPhoneLayout of [false, true]) {
   });
 }
 
-for (const outcome of ['success', 'missing', 'error']) {
-  test(`actual module exact-code fallback handles async ${outcome}`, async () => {
-    const pending = deferred();
-    const resolved = [];
+for (const isPhoneLayout of [false, true]) {
+  test(`typed search applies status before the cap and resets keyboard selection (phone=${isPhoneLayout})`, () => {
     const h = pilotageHarness({
-      search: 'AUR-042',
+      isPhoneLayout,
+      search: 'box-42',
+      searchResults: [searchBox(42, 'inactive'), searchBox(420, 'inactive')],
       boxCollectionStatus: 'loading',
-      onResolveBoxCode(code) {
-        resolved.push(code);
-        return pending.promise;
-      },
     });
+    h.manual();
+    assert.equal(h.node('BoxSearchFilterControl').props.value, 'active');
     h.node('SearchField').props.onSubmit();
-    assert.deepEqual(resolved, ['AUR-042']);
-    assert.deepEqual(h.selected, []);
-    if (outcome === 'error') pending.reject(new Error('lookup failed'));
-    else pending.resolve(outcome === 'success' ? 42 : null);
-    await tick();
-    assert.deepEqual(h.selected, outcome === 'success' ? [42] : []);
-    assert.equal(h.node('BoxSearchStatus').props.status, 'loading');
-    h.view.setProps({ boxCollectionStatus: 'ready' });
-    h.node('SearchField').props.onSubmit();
-    await tick();
     assert.deepEqual(
-      resolved,
-      ['AUR-042'],
-      'complete empty results never start a fallback',
+      h.resolved,
+      [],
+      'typed Enter must not bypass the filter through the scan resolver',
     );
+    assert.deepEqual(h.selected, []);
+
+    h.view.setProps({ boxCollectionStatus: 'ready' });
+    assert.equal(
+      h.node('SuggestionList').props.emptyMessage,
+      'searchNoFilteredResults',
+    );
+    h.node('SearchField').props.onSubmit();
+    assert.deepEqual(h.selected, []);
+    h.node('BoxSearchFilterControl').props.onChange('inactive');
+    h.view.flush();
+    h.key('ArrowDown');
+    h.node('SearchField').props.onSubmit();
+    assert.deepEqual(h.selected, [420]);
+    h.node('BoxSearchFilterControl').props.onChange('all');
+    h.view.flush();
+    assert.equal(h.node('SuggestionList').props.selectedBoxId, 42);
+    h.node('SearchField').props.onSubmit();
+    assert.deepEqual(h.selected, [420, 42]);
   });
 }
 
 test('actual phone module switches QR/manual mode without losing recent or resolver callbacks', () => {
-  const boxes = [{ id: 1 }];
+  const boxes = [searchBox(1)];
   const h = pilotageHarness({
     isPhoneLayout: true,
     search: 'box',

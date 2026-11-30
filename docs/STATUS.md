@@ -1,29 +1,18 @@
-# Polypbase status — November 27, 2026
+# Polypbase status — November 28, 2026
 
 ## Repository and production
 
-- Production runs `68ca288` since November 25, 2026 (last deploy, reported by the product owner). The deployed schema and service state were not rechecked here.
-- `main` has moved since then. Merged and not deployed yet: PRs #53–#56 and #58–#63 (#57 was closed unmerged), plus Dependabot PRs #29, #30, #44, and #46.
-  - #53: agent skills for review, UI, and debugging.
-  - #54: CI tests on Python 3.13, matching production.
-  - #55: backup broker decoupled from per-commit release approval.
-  - #56: Node 22 pinned for local tools; test cleanups.
-  - #58: versioned local PR helpers and their documentation.
-  - #59: malformed dates rejected in ISO week helpers; TypeScript strict mode enabled.
-  - #60: first names removed from the repository.
-  - #61: labels include active boxes and recorded strain names.
-  - #62: sharing concurrency test expects a timeout.
-  - #63: i18n catalogs split into reviewable sections; legacy translation workflow retired.
-  - Dependabot: setup-uv, upload-artifact, Python, and npm dependency bumps.
-- Backup broker: the code no longer requires a per-commit approval (PR #55), but the one-time root cutover on the VM is not done. Until it is done, the old per-deploy approval step still applies.
+- Production runs `d5feaff` since the evening of November 28, 2026 (PR #67, i18n follow-ups, and PR #68, planned weekday). Migration `cultures.0026` was applied with the dedicated migrator, with a backup taken before.
+- Earlier that day, the normal deploy correctly refused the pending migration, but the live checkout had already moved forward and had to be restored by hand. A fix is in progress (deploy schema check PR).
+- `main` has moved since then. Merged and not deployed yet: PR #69 (box search status filter) and PR #71 (faster CI). Open: PR #70 (chart rework).
+- Backup broker: the code no longer requires a per-commit approval (PR #55), and the one-time root cutover on the VM was done on November 28, 2026: root-installed broker with retention, plus the versioned systemd unit. The old per-deploy approval step no longer applies.
 - CI and local Python follow production: 3.13. Node 22. TypeScript strict mode is on.
 - Local PR helpers: `scripts/pr_tools.ps1`, documented in the [local pull request workflow](operations/local-pr-workflow.md).
 - [Full prior status history](archive/etat-historique-2026-10-14_2026-11-16.md) and [deployment rules](operations/deployment-operations.md).
 
 ## Work in progress
 
-
-- Weekly record tracking backend: planned weekday, anomalies, and Overview counters. Being built; not available in the app.
+- Weekly record tracking backend: anomalies and Overview counters. Being built; not available in the app.
 - Translation follow-ups: AI-written EN and JA text is marked for review.
 - Backup retention: in progress.
 - Review-sheet sync: planned; not built yet.

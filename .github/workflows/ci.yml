@@ -132,7 +132,11 @@ jobs:
           path: polypbase-contexte.md
           if-no-files-found: error
 
-  # Verified deployment requires both named jobs to succeed on the exact main push.
+  # Verified deployment requires both named jobs to succeed on the exact main push:
+  # deploy/deploy_vm.ps1 -UseVerifiedGitHubCi looks up exactly one job named
+  # "Frontend checks", so the test job keeps that name. Tests and build run as
+  # separate jobs: each pays a cached npm ci (~8 s), but the test suite and the
+  # production build no longer serialize behind one another.
   frontend:
     name: Frontend checks
     needs: changes
@@ -163,6 +167,32 @@ jobs:
 
       - name: Run frontend tests
         run: npm run test:all
+
+  frontend-build:
+    name: Frontend build checks
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
 
       - name: Check CSS, TypeScript, and production build
         run: npm run build -- --manifest
@@ -223,6 +253,11 @@ jobs:
           uv run --frozen python -B -m unittest discover -s scripts -p test_compile_django_messages.py
           uv run --frozen python -B -m unittest discover -s scripts -p test_check_i18n.py
 
+      # These tests patch DiscoverRunner.build_suite, so they need the uv environment.
+      - name: Test the backend shard runner
+        working-directory: .
+        run: uv run --frozen python -B -m unittest discover -s scripts -p test_run_backend_test_shard.py
+
       - name: Check Django configuration
         run: >-
           uv run --frozen python manage.py check
@@ -238,11 +273,54 @@ jobs:
           uv run --frozen python manage.py makemigrations
           --check --dry-run --settings=config.preflight_settings
 
-      # Only the default SQLite runner is parallelized; PostgreSQL runners own isolation.
-      - name: Run backend tests
-        run: >-
-          uv run --frozen python manage.py test
-          --settings=config.test_settings --noinput --parallel 2
+      # Only the default SQLite runner is parallelized; PostgreSQL runners own
+      # isolation. Each shard keeps --parallel 2: migration tests mutate their
+      # worker's schema, so more workers can leak state between tests.
+      - name: Run backend tests (cultures shard)
+        working-directory: .
+        run: uv run --frozen python -B scripts/run_backend_test_shard.py cultures
+
+  backend-rest:
+    name: Backend checks (remaining shard)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ci-only-secret-key-with-enough-length-never-used-outside-actions
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      EMAIL_DELIVERY_ENABLED: "0"
+      POSTGRES_DB: ""
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHON_DOTENV_DISABLED: "1"
+      POLYPBASE_TEST_POSTGRES: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version: "3.13"
+
+      - name: Install backend dependencies
+        run: uv sync --frozen
+        working-directory: .
+
+      # Discovery is label-free, so every test module outside apps.cultures
+      # lands in this shard, including test packages added later.
+      - name: Run backend tests (remaining shard)
+        working-directory: .
+        run: uv run --frozen python -B scripts/run_backend_test_shard.py rest
 
   backend-postgres:
     name: Backend PostgreSQL checks
@@ -330,12 +408,17 @@ jobs:
           )
           if ($parseErrors) { throw ($parseErrors -join "`n") }
 
+      - name: Test local PR helpers
+        shell: pwsh
+        run: |
+          & (Join-Path $PWD 'scripts/test_pr_tools.ps1')
+
       - name: Test deployment scripts
         run: uv run --frozen python -B -m unittest discover -s deploy/tests
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, backend, backend-postgres, deploy-scripts]
+    needs: [changes, changed-quality, documentation, frontend, frontend-build, backend, backend-rest, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
