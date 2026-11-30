@@ -69,14 +69,22 @@ async function exportCommand(args) {
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    const previous = parseSheetValues(await client.getTabValues()).rows;
-    const { rows, changes } = buildSheetRows(queue, previous);
-    await client.replaceTabValues(rows);
+    const result = await google.syncBotTab(client, queue, {
+      snapshotPath: process.env.I18N_SHEET_SYNC_SNAPSHOT,
+    });
+    if (result.aborted) {
+      console.error(`i18n sheet sync export aborted: ${result.reason}`);
+      return 1;
+    }
+    if (process.env.I18N_SHEET_SYNC_SNAPSHOT)
+      console.log(
+        `Previous tab snapshot saved to ${process.env.I18N_SHEET_SYNC_SNAPSHOT}.`,
+      );
     console.log(
-      `Wrote ${rows.length - 1} rows to tab ${JSON.stringify(TAB_TITLE)} ` +
-        `of spreadsheet ${config.spreadsheetId}.`,
+      `Wrote ${result.rows.length - 1} rows to tab ${JSON.stringify(TAB_TITLE)} ` +
+        'of the configured spreadsheet (id never logged).',
     );
-    for (const line of formatChanges(changes)) console.log(line);
+    for (const line of formatChanges(result.changes)) console.log(line);
     return 0;
   }
   const previous = args.previous
@@ -105,8 +113,20 @@ async function importCommand(args) {
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    values = await client.getTabValues();
-    source = `tab "À vérifier" of spreadsheet ${config.spreadsheetId}`;
+    try {
+      // Read-only: import never creates the tab and never writes to it.
+      values = await client.readTab();
+    } catch (error) {
+      if (error instanceof google.MissingTabError) {
+        console.error(
+          `i18n sheet sync import failed: ${error.message}; run export first. ` +
+            'Import never creates the tab.',
+        );
+        return 1;
+      }
+      throw error;
+    }
+    source = `tab "À vérifier" (read-only, spreadsheet id masked)`;
   }
   const { plans, refused, skipped } = planImport(values, inventory);
   const applied = {

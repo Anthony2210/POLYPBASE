@@ -56,6 +56,8 @@ test('queue building: ai, hash mismatch, validated skipped', () => {
     'demoWidgetCount.en',
     'demoWidgetCount.ja',
     'demoWidgetEnOnly.en',
+    'demoWidgetFormula.en',
+    'demoWidgetFormula.ja',
     'demoWidgetHint.en',
     'demoWidgetHint.ja',
     'demoWidgetNotice.en',
@@ -172,7 +174,7 @@ test('import planning: done, correction, refusals, skips', () => {
   assert.ok(
     refusedIds.some(
       (line) =>
-        line.includes('demoWidgetCount ja') && line.includes('drops or adds'),
+        line.includes('demoWidgetFormula en') && line.includes('starts with ='),
     ),
   );
   assert.ok(
@@ -182,6 +184,13 @@ test('import planning: done, correction, refusals, skips', () => {
     ),
   );
   const skippedIds = skipped.map((row) => `${row.id}: ${row.reason}`);
+  assert.ok(
+    skippedIds.some(
+      (line) =>
+        line.includes('demoWidgetCount ja') &&
+        line.includes('waiting for Done'),
+    ),
+  );
   assert.ok(
     skippedIds.some(
       (line) =>
@@ -200,6 +209,43 @@ test('import planning: done, correction, refusals, skips', () => {
       (line) => line.includes('demoWidgetGone en') && line.includes('unknown'),
     ),
   );
+});
+
+test('import: a correction without Done does not validate', () => {
+  const header = SHEET_HEADER;
+  const row = [
+    'demo-widgets',
+    'demoWidgetHint',
+    'ja',
+    'AI text',
+    'Aide pour {name}.',
+    'ヘルプ: {name}',
+    'japanese-reviewer',
+    '',
+    'ヘルプ: {name} (sans Done)',
+    '',
+  ];
+  const { plans, refused, skipped } = planImport(
+    { values: [header, row] },
+    inventory(),
+  );
+  assert.equal(plans.length, 0);
+  assert.equal(refused.length, 0);
+  assert.equal(skipped.length, 1);
+  assert.match(skipped[0].reason, /waiting for Done/);
+});
+
+test('dry-run output masks the spreadsheet id', () => {
+  const queue = buildReviewQueue(inventory());
+  const { rows, changes } = buildSheetRows(queue, []);
+  const output = formatExportDryRun({
+    rows,
+    changes,
+    spreadsheetId: 'secret-sheet-id-123',
+    previous: false,
+  });
+  assert.match(output, /Spreadsheet: \(set, masked\)/);
+  assert.ok(!output.includes('secret-sheet-id-123'));
 });
 
 test('import refuses malformed placeholder braces in a correction', () => {
@@ -306,7 +352,7 @@ test('tab snapshot header must be the bot header', () => {
 test('CLI export dry-run prints rows with no credentials and no Google call', () => {
   const output = runCli(['export', '--frontend', fixtureDirectory]);
   assert.match(output, /export \(dry-run\)/);
-  assert.match(output, /Queue: 6 rows to write/);
+  assert.match(output, /Queue: 8 rows to write/);
   assert.match(
     output,
     /section\tkey\tlanguage\treason\tFR source\tcurrent text\treviewer role\tValidation\tCorrection\tRemarks/,
@@ -358,7 +404,7 @@ test('CLI import dry-run reports refusals and writes nothing', () => {
       assert.match(error.stdout, /SKIPPED demo-widgets demoWidgetGone en/);
       assert.match(
         error.stdout,
-        /Summary: 2 validated, 1 correction, 3 refused, 3 skipped/,
+        /Summary: 2 validated, 1 correction, 3 refused, 4 skipped/,
       );
     }
     assert.equal(status, 1);

@@ -1,5 +1,5 @@
 {
-  "range": "'À vérifier'!A1:J10",
+  "range": "'À vérifier'!A1:J11",
   "majorDimension": "ROWS",
   "values": [
     [
@@ -120,6 +120,18 @@
       "english-reviewer",
       "Done",
       "",
+      ""
+    ],
+    [
+      "demo-widgets",
+      "demoWidgetFormula",
+      "en",
+      "AI text",
+      "Total du widget.",
+      "Widget total.",
+      "english-reviewer",
+      "Done",
+      "=SUM(A1:A2)",
       ""
     ]
   ]

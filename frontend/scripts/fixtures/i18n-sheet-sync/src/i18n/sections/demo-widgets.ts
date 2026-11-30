@@ -13,6 +13,11 @@ export const demoWidgets = {
     fr: 'Bouton du widget.',
     en: 'Widget button.',
   },
+  demoWidgetFormula: {
+    fr: 'Total du widget.',
+    en: 'Widget total.',
+    ja: 'ウィジェット合計。',
+  },
   demoWidgetHint: {
     fr: 'Aide pour {name}.',
     en: 'Help for {name}.',

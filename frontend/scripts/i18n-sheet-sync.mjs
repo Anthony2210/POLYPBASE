@@ -158,9 +158,10 @@ export function formatChanges(changes) {
 }
 
 export function formatExportDryRun({ rows, changes, spreadsheetId, previous }) {
+  // The spreadsheet id is never printed; only whether it is configured.
   const lines = [
     'i18n sheet sync export (dry-run)',
-    `Spreadsheet: ${spreadsheetId || '(unset)'}  Tab: ${TAB_TITLE}`,
+    `Spreadsheet: ${spreadsheetId ? '(set, masked)' : '(unset)'}  Tab: ${TAB_TITLE}`,
     `Queue: ${rows.length - 1} rows to write`,
     '',
     'Exact rows that would be written (tab-separated):',
@@ -250,7 +251,19 @@ export function planImport(values, inventory) {
     }
     const correction = row.Correction.trim();
     const validation = row.Validation.trim().toLowerCase();
+    // Product decision: a correction without Done does not validate.
+    if (correction && validation !== 'done') {
+      skipped.push({ id, reason: 'correction waiting for Done validation' });
+      continue;
+    }
     if (correction) {
+      if (correction.startsWith('=')) {
+        refused.push({
+          id,
+          reason: 'correction starts with = (formulas are not allowed)',
+        });
+        continue;
+      }
       let names;
       try {
         names = placeholderNames(correction);

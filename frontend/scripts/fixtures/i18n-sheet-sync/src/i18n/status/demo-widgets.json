@@ -27,6 +27,16 @@
       "source_sha256": "c168d444471c8bd40c1984cdf441b7c0b8c5761755fd03063e71460730e72b5f"
     }
   },
+  "demoWidgetFormula": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "55e94261ee640304ddcd4c9770c584360ea803732463058e88147ac826aa0ca5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "77c40edc3652b2850012a7ab7ed09c3d35f2b734e14ac257aacc7d8dceb6fe6e"
+    }
+  },
   "demoWidgetHint": {
     "en": {
       "status": "ai",
