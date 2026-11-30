@@ -296,6 +296,8 @@ export type OverviewMeasurementPoint = {
   polyp_count: number;
   ephyrae_count: number;
   salinity_psu: string | null;
+  // 'box_creation' marks the bonus initial count shown as the first chart point.
+  readonly origin?: string;
   readonly duplicate_of?: number | null;
   readonly environment_source_box?: number | null;
   readonly environment_locations?: readonly BoxLocation[] | null;

@@ -38,10 +38,15 @@ export const boxHistory = {
     fr: 'Déplacement historique reconstruit',
     en: 'Reconstructed historical movement',
   },
-  historyInitialMeasurement: { fr: 'Départ', en: 'Start' },
+  historyInitialMeasurement: {
+    fr: 'Nombre initial de polypes',
+    en: 'Initial polyp count',
+    ja: 'ポリプの初期数',
+  },
   historyInitialObservedBy: {
     fr: 'Nombre initial de polypes observé par',
     en: 'Initial number of polyps observed by',
+    ja: 'ポリプの初期数を観察した人',
   },
   historyIsoWeek: {
     fr: 'Semaine {week} de {year}',

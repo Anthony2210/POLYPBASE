@@ -100,6 +100,8 @@ type TrendLabels = {
   empty: string;
   ephyrae: string;
   enteredBy?: string;
+  // Label of the bonus initial count shown as the first point of the chart.
+  initialCount?: string;
   // Observer label of the initial measurement; other readings keep enteredBy.
   initialObservedBy?: string;
   historicalUser?: string;
@@ -958,7 +960,13 @@ function buildMeasurementDetailLines(
       { kind: 'polyps', label: labels.polyps, value: String(measurement.polypCount) },
       ...(measurement.detailLines ?? []).map((item) => ({ ...item, kind: 'allocation' as const })),
     ]
-    : chartBiologicalValues(measurement, labels);
+    // The bonus initial count is labelled as such instead of a plain reading.
+    : chartBiologicalValues(
+      measurement,
+      measurement.isInitial && labels.initialCount
+        ? { ...labels, polyps: labels.initialCount }
+        : labels,
+    );
 
   if (locationName) {
     lines.push({

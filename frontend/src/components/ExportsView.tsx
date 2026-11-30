@@ -918,6 +918,7 @@ export default function ExportsView({
                   salinity: measurement.salinity_psu,
                   user_identity: measurement.user_identity,
                   note: measurement.notes,
+                  isInitial: measurement.origin === 'box_creation',
                 }))}
                 locations={historyProjection.locations}
                 events={historyProjection.events}
@@ -927,6 +928,7 @@ export default function ExportsView({
                   closeDetail: translations[language].close,
                   empty: labels.previewEmpty,
                   enteredBy: language === 'fr' ? 'Saisi par' : 'Entered by',
+                  initialCount: translations[language].historyInitialMeasurement,
                   historicalUser: translations[language].historicalUser,
                   ephyrae: language === 'fr' ? 'Éphyrules' : 'Ephyrae',
                   location: language === 'fr' ? 'Emplacement' : 'Location',
