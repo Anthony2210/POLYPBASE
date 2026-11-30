@@ -874,9 +874,6 @@ function MeasurementHistoryList({
             ? `${timelineLabels.subcultureEvent} — ${t('auditMetaInitialPolypCounts')}`
             : timelineLabels.subcultureEvent
           : null;
-        // Events always render their operation details, so only plain records
-        // without a note count as having no observation.
-        const hasObservation = Boolean(note) || Boolean(event);
         const allocations = [...(event?.allocations ?? [])].sort(
           (left, right) => left.position - right.position,
         );
@@ -884,7 +881,7 @@ function MeasurementHistoryList({
         return (
           <article
             key={entry.identity}
-            className={`measurement-history-entry${event ? ' measurement-history-entry--operation' : ''}${hasObservation ? '' : ' measurement-history-entry--no-note'}`}
+            className={`measurement-history-entry${event ? ' measurement-history-entry--operation' : ''}`}
             role="row"
             data-entry-kind={entry.kind}
           >

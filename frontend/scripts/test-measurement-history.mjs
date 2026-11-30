@@ -478,36 +478,20 @@ test('lists distinct descending years and separates the filter label from Date',
   assert.match(history.html, /<label><span>Filter by year<\/span><select/);
 });
 
-test('rows without an observation get the narrow no-note layout', () => {
+test('rows without an observation keep the aligned column layout', () => {
   const history = createHistory([
     measurement({ id: 1, measured_on: '2026-09-16', notes: '' }),
     measurement({ id: 2, measured_on: '2026-09-17', notes: '  observed  ' }),
   ]);
   assert.deepEqual(
     history.rows().map((row) => row.props.className),
-    [
-      'measurement-history-entry',
-      'measurement-history-entry measurement-history-entry--no-note',
-    ],
-    'only the row without an observation is narrowed',
+    ['measurement-history-entry', 'measurement-history-entry'],
+    'rows with and without an observation share the same grid',
   );
   assert.equal(
     cellValue(cells(history.rows()[1])[5]),
     '—',
     'empty stays missing, not zero',
-  );
-  const css = readFileSync(
-    new URL('../src/styles/pages/box-insights.css', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    css,
-    /\.measurement-history-entry--no-note\s*\{[^}]*grid-template-columns:[^}]*minmax\(0, \.6fr\)/,
-  );
-  assert.match(
-    css,
-    /\.measurement-history-entry--no-note \.measurement-history-note\s*\{[^}]*display:\s*none/,
-    'the compact layout collapses the empty observation cell',
   );
 });
 

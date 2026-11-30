@@ -593,10 +593,9 @@
 :where(.measurement-history-columns, .measurement-history-entry) {
   display: grid;
   padding-inline: var(--space-4);
-  grid-template-columns: minmax(100px, 0.8fr) 64px 72px 56px minmax(90px, 0.9fr) minmax(
-      0,
-      2fr
-    );
+  grid-template-columns:
+    minmax(100px, 0.8fr) 64px 72px 56px minmax(90px, 0.9fr)
+    180px;
   align-items: start;
   gap: var(--space-2);
 }
@@ -625,13 +624,6 @@
 .measurement-history-entry > div {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-/* A row without an observation gives the observation column's space back. */
-.measurement-history-entry--no-note {
-  grid-template-columns: minmax(100px, 0.8fr) 64px 72px 56px minmax(90px, 0.9fr) minmax(
-      0,
-      0.6fr
-    );
 }
 .measurement-history-entry small {
   display: none;
@@ -791,9 +783,6 @@
     grid-column: 1 / -1;
   }
   .measurement-history-date small {
-    display: none;
-  }
-  .measurement-history-entry--no-note .measurement-history-note {
     display: none;
   }
   :where(.measurement-history-user, .measurement-history-note) {
