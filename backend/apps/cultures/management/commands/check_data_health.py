@@ -49,18 +49,20 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         organization_id = options["organization_id"]
-        if (
-            organization_id is not None
-            and not Organization.objects.filter(pk=organization_id).exists()
-        ):
-            raise CommandError(
-                f"Organization {organization_id} does not exist.", returncode=2
-            )
         example_limit = max(0, options["examples"])
         try:
+            if (
+                organization_id is not None
+                and not Organization.objects.filter(pk=organization_id).exists()
+            ):
+                raise CommandError(
+                    f"Organization {organization_id} does not exist.", returncode=2
+                )
             report = run_data_health(
                 organization_id=organization_id, example_limit=example_limit
             )
+        except CommandError:
+            raise
         except Exception:
             # Error details can contain operational or private data; keep the
             # machine-readable output generic as well.
