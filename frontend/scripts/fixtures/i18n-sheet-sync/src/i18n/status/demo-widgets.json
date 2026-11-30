@@ -1,0 +1,52 @@
+{
+  "demoWidgetCount": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "3d37e60f5eb7e3f2f9b104005b2abebd911bc26491f12df16bc07bb66b555c0e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f88060e94d19208814d0684c5e16a287276d05eebb26fbb4d338f1408a4d659b"
+    }
+  },
+  "demoWidgetDone": {
+    "en": {
+      "status": "validated",
+      "source_sha256": "010d8fda2403270f58d9c6388516ef45945c49eba78312b14d9cf1f0a1c6c96a",
+      "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "validated",
+      "source_sha256": "4c54c9bf405eb331c259509e0aa58e854445706fe76738462533eff285137c81",
+      "reviewer": "japanese-reviewer"
+    }
+  },
+  "demoWidgetEnOnly": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "c168d444471c8bd40c1984cdf441b7c0b8c5761755fd03063e71460730e72b5f"
+    }
+  },
+  "demoWidgetHint": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ffcd9b2a4f619a7d5a3fd9324a6701f90c99b3531f683b6b3c1fa167349fe4fd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ed62cfdc85817b925afecff9b8a33b5f784045d312017f156d48e9972403ca1d"
+    }
+  },
+  "demoWidgetNotice": {
+    "en": {
+      "status": "validated",
+      "source_sha256": "e021d58deabca2c16c8ad9ca7e263abe7460157837e5f43ffeef2b4bcfa8123a",
+      "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "validated",
+      "source_sha256": "2ff3e867fadc882e2e1b90bc4ac96de20ada581191a4a1f9d2607fa286da1979",
+      "reviewer": "japanese-reviewer"
+    }
+  }
+}

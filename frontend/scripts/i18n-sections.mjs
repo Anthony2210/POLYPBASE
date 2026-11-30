@@ -31,8 +31,8 @@ export function readSections(directory = frontendDirectory) {
   return parseSections(files);
 }
 
-const roles = { en: 'english-reviewer', ja: 'japanese-reviewer' };
-const sourceLanguages = { en: 'fr', ja: 'en' };
+export const roles = { en: 'english-reviewer', ja: 'japanese-reviewer' };
+export const sourceLanguages = { en: 'fr', ja: 'en' };
 const digestPattern = /^[0-9a-f]{64}$/;
 export function isInventoryPath(path) {
   const parent = posix.dirname(path);
@@ -76,6 +76,15 @@ function placeholders(value, fail) {
   if (/[{}]/.test(remainder))
     fail('malformed placeholder braces (expected {name})');
   return JSON.stringify(names.sort());
+}
+
+/** Sorted {placeholder} names of a value; throws on malformed braces. */
+export function placeholderNames(value) {
+  return JSON.parse(
+    placeholders(value, (message) => {
+      throw new Error(message);
+    }),
+  );
 }
 
 function parseSection(path, source, exportName) {
