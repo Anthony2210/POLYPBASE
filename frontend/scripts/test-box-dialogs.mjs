@@ -534,7 +534,7 @@ for (const [component, digest] of [
 for (const [path, digest] of [
   [
     'components/box-utility-dialogs.css',
-    'fdcd1c98de380558deb9604fec506b6ebda70629332cb899c0136ca4dbab1275',
+    '442308a8088da1d8af771da398a87322f45e4902fbec6d54430fa1980b3c5b88',
   ],
   [
     'styles/responsive/tablet.css',
