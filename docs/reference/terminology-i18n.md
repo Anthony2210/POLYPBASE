@@ -108,3 +108,21 @@ If an authorized edit changes a previously `validated` translation value, set it
 ## Usage checks
 
 From `frontend/`, `npm run check:i18n-usage` inventories statically detectable usages. A flagged key is not permission to remove it: check dynamic access, conditional workflows, and explicit exceptions. Run the [i18n QA checks](../operations/development-qa.md#i18n-checks) after editing.
+
+## Copy lint
+
+`npm run check:i18n-copy` from `frontend/` lints user-facing copy that looks AI-written or breaks consistency. By default it checks only new or changed keys versus the merge base of `HEAD` and `origin/main` (same base as the section delta check); `--all` reports the whole catalog. Output is one line per issue — `path:line: key.language rule (severity): hint` — followed by counts per rule. Warnings never change the exit code; the only hard errors are on new keys (below). The unit tests live in `frontend/scripts/test-i18n-copy.mjs` and run with `npm run test:i18n` (CI picks them up through `npm run test:all`, which discovers every `scripts/test-*.mjs`).
+
+| Rule | Severity | What it flags |
+|---|---|---|
+| `length` | warning | More than 60 chars for a label, 140 for help text |
+| `banned-phrase` | warning | Phrases from `frontend/scripts/i18n-copy-banned-phrases.mjs` |
+| `middle-dot` | warning | U+00B7 `·` in any language (also a hard error in `check-i18n-sections.mjs`) |
+| `missing-language` | error on new keys, warning in `--all` | A new key without FR, EN and JA |
+| `placeholders` | error on new keys, warning in `--all` | `{placeholders}` differing from FR (also a hard error in `check-i18n-sections.mjs`) |
+
+Keys are named `<section><noun><role suffix>`, so the lint classifies by suffix: keys ending in `Help`, `Hint`, `Description`, `Tooltip`, `Note(s)`, `Message`, `Intro`, `Summary`, `Text`, `Warning`, `Error`, `Forbidden`, `Empty`, `Banner`, `Notice`, `Info`, `Caption` or `Details` get the 140-char help limit; every other key (including `Title`, `Label`, `Placeholder` and unsuffixed keys) gets the 60-char label limit. Unsuffixed sentence keys therefore fall under the label limit; if a section cannot tell them apart, report that instead of guessing.
+
+Banned phrases live in one data file, `frontend/scripts/i18n-copy-banned-phrases.mjs`: add one `{ phrase, languages, why }` entry per phrase. Matching is case-insensitive, treats typographic apostrophes as plain ones, and respects word boundaries; `languages` restricts a phrase to specific catalog languages. The list covers AI-sounding filler ("n'hésitez pas", "en toute simplicité", "veuillez noter que", "feel free to", "please note that", "seamless", "effortlessly") and legal-sounding wording — "subject to" / "soumis", which occur in `csvReceiptHelp`, plus the usual legal register ("conformément à", "pursuant to", "in accordance with", …).
+
+The lint never edits catalog text. Run `node scripts/check-i18n-copy.mjs --all` for a report over the whole catalog; fix only the keys you are already touching.
