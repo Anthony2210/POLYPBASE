@@ -391,8 +391,8 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // The harness installs a fixed function list; install the new mutation on demand.
 function installUpdatePlannedWeekday(h) {
-  h.evaluate(functionNode("updatePlannedWeekday").getText());
-  assert.equal(typeof h.context.updatePlannedWeekday, "function");
+  h.evaluate(functionNode('updatePlannedWeekday').getText());
+  assert.equal(typeof h.context.updatePlannedWeekday, 'function');
 }
 
 test('updatePlannedWeekday PATCHes the admin endpoint and publishes the returned detail', async () => {
