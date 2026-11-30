@@ -18,6 +18,11 @@ export const labelsQr = {
     en: 'Add {count}',
     ja: '{count}件を追加',
   },
+  qrLabelAddResultsSingular: {
+    fr: 'Ajouter le {count} résultat',
+    en: 'Add the {count} result',
+    ja: '{count}件の結果を追加',
+  },
   qrLabelAddToSelection: {
     fr: 'Ajouter à la sélection',
     en: 'Add to selection',
@@ -33,12 +38,22 @@ export const labelsQr = {
     en: 'Clear list',
     ja: 'リストを空にする',
   },
+  qrLabelCollapseAll: {
+    fr: 'Tout replier',
+    en: 'Collapse all',
+    ja: 'すべて折りたたむ',
+  },
   qrLabelDeselectSpecies: {
     fr: 'Retirer les {count} résultats de {species}',
     en: 'Remove {count} results for {species}',
     ja: '{species}の{count}件の結果を選択から外す',
   },
   qrLabelDownload: { fr: 'Télécharger', en: 'Download', ja: 'ダウンロード' },
+  qrLabelExpandAll: {
+    fr: 'Tout déplier',
+    en: 'Expand all',
+    ja: 'すべて展開する',
+  },
   qrLabelImagePreparationFailed: {
     fr: 'L’image QR n’a pas pu être préparée. Réessayez.',
     en: 'The QR image could not be prepared. Try again.',
@@ -53,6 +68,11 @@ export const labelsQr = {
     fr: 'Aucune boîte ne correspond à la recherche et à la zone choisies.',
     en: 'No boxes match the search and selected location.',
     ja: '検索条件と選択した設置場所に一致する容器はありません。',
+  },
+  qrLabelPhysicalPreview: {
+    fr: 'Étiquette physique 41 × 28 mm',
+    en: 'Physical label 41 × 28 mm',
+    ja: '実寸ラベル 41 × 28 mm',
   },
   qrLabelPopupBlocked: {
     fr: 'La fenêtre de préparation n’a pas pu être ouverte. Autorisez les fenêtres contextuelles, puis réessayez.',
@@ -115,6 +135,16 @@ export const labelsQr = {
     en: '{count} boxes',
     ja: '{count}個の容器',
   },
+  qrLabelSpeciesCountSingular: {
+    fr: '{count} boîte',
+    en: '{count} box',
+    ja: '{count}個の容器',
+  },
+  qrLabelSpeciesGroups: {
+    fr: 'Groupes d’espèces',
+    en: 'Species groups',
+    ja: '種のグループ',
+  },
   qrLabelSpeciesSelected: {
     fr: '{count} sélectionnées',
     en: '{count} selected',
@@ -125,15 +155,20 @@ export const labelsQr = {
     en: '{count} sel.',
     ja: '{count}件選択',
   },
+  qrLabelSpeciesSelectedSingular: {
+    fr: '{count} sélectionnée',
+    en: '{count} selected',
+    ja: '{count}件選択中',
+  },
   qrLabelStrainNameTooLong: {
     fr: '{code} : le nom de la souche est trop long pour ce format d’étiquette.',
     en: '{code}: The strain name is too long for this label format.',
     ja: '{code}：このラベル形式には系統名が長すぎます。',
   },
   qrLabelStrainNameTooLongBatch: {
-    fr: '{code} : le nom de la souche est trop long pour ce format d’étiquette. Aucune étiquette n’a été imprimée ni téléchargée.',
-    en: '{code}: The strain name is too long for this label format. No labels were printed or downloaded.',
-    ja: '{code}：このラベル形式には系統名が長すぎます。ラベルは1枚も印刷またはダウンロードされていません。',
+    fr: '{code} : le nom de la souche est trop long pour ce format d’étiquette. Aucune étiquette n’a été imprimée.',
+    en: '{code}: The strain name is too long for this label format. No labels were printed.',
+    ja: '{code}：このラベル形式には系統名が長すぎます。ラベルは1枚も印刷されていません。',
   },
   qrLabelTitle: {
     fr: 'Étiquette QR code',

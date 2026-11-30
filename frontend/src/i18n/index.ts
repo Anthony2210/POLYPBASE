@@ -44,6 +44,24 @@ export function getLanguageLocale(language: Language): string {
   return LANGUAGE_LOCALES[language];
 }
 
+export type PluralForms = { one: string; other: string };
+
+const PLURAL_RULES: Record<Language, Intl.PluralRules> = {
+  fr: new Intl.PluralRules(LANGUAGE_LOCALES.fr),
+  en: new Intl.PluralRules(LANGUAGE_LOCALES.en),
+  ja: new Intl.PluralRules(LANGUAGE_LOCALES.ja),
+};
+
+/** CLDR plural category for a count. JA has no plural, so it always picks "other". */
+export function selectPluralForm(
+  language: Language,
+  count: number,
+  forms: PluralForms,
+): string {
+  const category = PLURAL_RULES[language].select(count);
+  return (category === 'one' ? forms.one : forms.other) ?? forms.other;
+}
+
 /** Picks a local FR/EN presentation table; partial Japanese entries fall back to English. */
 export function selectLocalCopy<T extends Record<string, string>>(
   language: Language,
