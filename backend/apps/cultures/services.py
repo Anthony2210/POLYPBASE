@@ -597,6 +597,19 @@ def create_subculture(
             starts_at=occurred_at,
             notes="Initial location after subculture.",
         )
+        allocated_polyps = child_data.get("allocated_polyps")
+        if allocated_polyps is not None:
+            # The allocated count becomes the child's bonus initial record: the
+            # first point of its chart and history. Like the Box-creation bonus
+            # it never takes the weekly slot and never validates the week.
+            from apps.measurements.services import create_box_creation_measurement
+
+            create_box_creation_measurement(
+                box=child_box,
+                user=user,
+                measured_on=event_date,
+                polyp_count=allocated_polyps,
+            )
         child_boxes.append(child_box)
     AuditLog.objects.create(
         organization=organization,
