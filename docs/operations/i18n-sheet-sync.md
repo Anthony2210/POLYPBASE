@@ -27,12 +27,25 @@ The write is a single `values.update` padded with blank rows up to the previous
 row count, so the tab ends up containing exactly the new rows: no stale row
 survives below them and one call either lands whole or not at all. Before
 writing, the tab is re-read; if it changed since the first read, the run aborts
-without writing (exit code 1) and the next run retries. Before writing, the
-previous tab cells are also saved and uploaded by the workflow as the artifact
-`i18n-sheet-sync-previous-tab` (cells only: no secrets, no spreadsheet id), so
-reviewer input can be recovered even after a failed run. Concurrent workflow
-runs queue instead of cancelling each other (`cancel-in-progress: false`), and
-the spreadsheet id is never printed in logs (masked).
+without writing anything (exit code 1) and the next run retries. Concurrent
+workflow runs queue instead of cancelling each other
+(`cancel-in-progress: false`), and the spreadsheet id is never printed in logs
+(masked).
+
+## Backup of the reviewer columns
+
+Reviewer cells (`Validation`, `Correction`, `Remarks`) can contain anything,
+including names, so they must never leave the private spreadsheet. The
+repository is public and Actions artifacts are downloadable by any signed-in
+GitHub user, so the workflow uploads nothing. Instead, before each write the
+export copies the previous `À vérifier` cells into a second bot-owned tab,
+`À vérifier (sauvegarde)`, in the same spreadsheet. The backup tab is created
+when missing and fully overwritten on every run (padded with blank rows so no
+stale backup row survives). The export writes only these two bot-owned tabs;
+`import` never reads the backup tab. To restore by hand: open the spreadsheet,
+copy the cells of `À vérifier (sauvegarde)`, paste them as values over
+`À vérifier`, then re-run the export (or wait for the next run) so the bot
+columns are rebuilt around the restored reviewer columns.
 
 ## Google Cloud setup checklist (product owner)
 
@@ -74,6 +87,7 @@ exits successfully, so an unconfigured repository stays green.
 ## Reviewer protocol
 
 - Work only in the `À vérifier` tab and only in the three reviewer columns.
+  The `À vérifier (sauvegarde)` tab is bot-owned; never edit it.
 - Set `Validation` to exactly `Done` (case-insensitive) when the text is
   approved as shown in `current text`. Optionally write a `Correction` and
   `Remarks`.
@@ -105,11 +119,12 @@ npm run i18n:sheet-sync -- import --sheet --apply
 npm run i18n:sheet-sync -- import --from snapshot.json --apply
 ```
 
-The export writer reads and writes only the `À vérifier` tab, creating it when
-missing (detected from the spreadsheet's sheet titles, never from another
-tab's cells). `import --sheet` is read-only: it never creates the tab and never
-writes to it; if the tab is missing it reports that and exits non-zero, so run
-the export first. The import command prints a diff summary of every change,
+The export writer reads and writes only the two bot-owned tabs (`À vérifier`
+and `À vérifier (sauvegarde)`), creating them when missing (detected from the
+spreadsheet's sheet titles, never from another tab's cells). `import --sheet`
+is read-only: it never creates a tab, never reads the backup tab, and never
+writes to the spreadsheet; if the main tab is missing it reports that and
+exits non-zero, so run the export first. The import command prints a diff summary of every change,
 updates the section and status files in the working tree, and never commits or
 opens a PR; a human reviews the diff, then commits. Import rules: `Done` with
 no correction marks the row `validated` with the current source hash and the
