@@ -164,6 +164,59 @@ template does not prove their current state. The cause and decision are still
 undetermined: no configuration change is decided here. `check --deploy`
 reports it as a warning without stopping the release.
 
+### Error emails on unhandled 500 errors
+
+With `DJANGO_DEBUG=0`, an unhandled error in a request (HTTP 500) is emailed to
+the addresses configured in `DJANGO_ADMINS`, through Django's `mail_admins`
+path and the existing `EMAIL_*` SMTP settings: no third-party service. The
+email carries the traceback and request details with sensitive data filtered by
+Django's exception reporter: passwords and tokens (`sensitive_post_parameters`
+and `sensitive_variables` on the login, password-reset, and
+sharing-invitation views), cookies including the session cookie, the
+`Authorization` header, and secret settings such as `SECRET_KEY`.
+
+To avoid email floods, the logging handler throttles to at most one email per
+distinct error per `ERROR_EMAIL_THROTTLE_SECONDS` (default 3600). Send times
+are recorded in marker files under the service's private `/tmp`
+(`polypbase-error-emails`), which systemd shares between the three Gunicorn
+workers, so the limit holds across workers.
+
+Enable it on the VM by adding to `/srv/polypbase/app/backend/.env` (owned by
+`polypbase`, mode `600`; real addresses only there, never in the repository):
+
+```dotenv
+DJANGO_ADMINS="Ops <ops-admin@example.invalid>, on-call@example.invalid"
+```
+
+The format is a comma-separated list of `Name <address>` or bare `address`
+entries. An invalid entry stops startup with an error; an empty or absent
+value disables error emails entirely, with no error at startup. Optionally set
+`ERROR_EMAIL_THROTTLE_SECONDS` (positive seconds) to tune the period, and
+`SERVER_EMAIL` if the error emails need an envelope sender different from
+`DEFAULT_FROM_EMAIL`. Then restart the service:
+
+```bash
+sudo systemctl restart polypbase
+```
+
+Test on the VM with the staff-only endpoint `/api/admin/error-email-test/`:
+sign in with a staff account (for example `admin`), take its `sessionid`
+cookie, and from the VM:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -b "sessionid=<staff-session-cookie>" \
+  https://polypbase.org/api/admin/error-email-test/
+```
+
+Expect `500`, one email per distinct error per period to each `DJANGO_ADMINS`
+address, and the `Internal Server Error: /api/admin/error-email-test/` line in
+`journalctl -u polypbase -n 50 --no-pager`. Repeating the call within the
+period sends nothing more; non-staff accounts get `403` and send nothing.
+Errors from the automatic jobs (iMinilide collection, backups) run as
+management commands and never reach this path; they are covered by systemd
+alerting instead.
+
 ## Automated deployment
 
 Run the normal deployment from PowerShell at the root of a local repository
