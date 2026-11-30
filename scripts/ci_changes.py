@@ -9,6 +9,15 @@ import sys
 
 CHECKS = ("frontend", "backend", "backend_postgres", "deploy_scripts")
 SHA = re.compile(r"[0-9a-f]{40}")
+# PowerShell helpers and their tests belong to the deploy-scripts job, the one
+# that runs a PowerShell runtime.
+PS_SCRIPTS = (
+    b"scripts/pr_tools.ps1",
+    b"scripts/dev.ps1",
+    b"scripts/install-hooks.ps1",
+    b"scripts/test_pr_tools.ps1",
+    b"scripts/test_dev_ps1.py",
+)
 
 
 def classify(paths):
@@ -16,11 +25,12 @@ def classify(paths):
     for path in paths:
         if path.startswith(b".github/workflows/") or path == b".gitattributes":
             return set(CHECKS)
+        if path.startswith(b".githooks/") or path in PS_SCRIPTS:
+            selected.add("deploy_scripts")
+            continue
         if path.startswith(b"frontend/"):
             selected.add("frontend")
-        if path == b"scripts/pr_tools.ps1":
-            selected.add("deploy_scripts")
-        elif path.startswith(b"scripts/"):
+        if path.startswith(b"scripts/"):
             selected.update(("backend", "backend_postgres"))
         if path.startswith(b"deploy/"):
             selected.add("deploy_scripts")
