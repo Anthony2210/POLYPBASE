@@ -17,7 +17,7 @@ DEPLOY_DIR = Path(__file__).resolve().parents[1]
 EXECUTOR = DEPLOY_DIR / "scripts" / "deploy_release.sh"
 APPLIED_MIGRATION = "backend/apps/demo/migrations/0001_initial.py"
 
-FAKE_PYTHON = r'''#!/usr/bin/env bash
+FAKE_PYTHON = r"""#!/usr/bin/env bash
 role=live
 [[ "$0" == */source/.venv/bin/python ]] && role=staged
 printf 'python role=%s args=%s\n' "$role" "$*" >> "$FAKE_CALLS"
@@ -33,9 +33,9 @@ if [[ "$*" == "backend/manage.py migrate --check --noinput" ]]; then
 fi
 [[ "$*" == "backend/manage.py migrate --plan" ]] && echo "Planned operations:"
 exit 0
-'''
+"""
 
-FAKE_UV = r'''#!/usr/bin/env bash
+FAKE_UV = r"""#!/usr/bin/env bash
 role=live
 [[ "$PWD" == */source ]] && role=staged
 printf 'uv role=%s args=%s\n' "$role" "$*" >> "$FAKE_CALLS"
@@ -44,9 +44,9 @@ if [[ "$1" == sync ]]; then
     cp "$FAKE_PYTHON_SOURCE" .venv/bin/python
     chmod 755 .venv/bin/python
 fi
-'''
+"""
 
-FAKE_NPM = r'''#!/usr/bin/env bash
+FAKE_NPM = r"""#!/usr/bin/env bash
 [[ "$1" == --prefix ]] || { echo "unexpected npm call" >&2; exit 2; }
 prefix="$2"; shift 2
 role=live
@@ -60,25 +60,25 @@ fi
 if [[ -n "${FAKE_FAIL_ARGS:-}" && "$*" == "$FAKE_FAIL_ARGS" ]]; then
     exit 1
 fi
-'''
+"""
 
-FAKE_VITE = r'''#!/usr/bin/env bash
+FAKE_VITE = r"""#!/usr/bin/env bash
 printf 'vite args=%s\n' "$*" >> "$FAKE_CALLS"
 out=""
 while (( $# )); do [[ "$1" == --outDir ]] && out="$2"; shift; done
 mkdir -p "$out"
 printf 'new build\n' > "$out/index.html"
-'''
+"""
 
-FAKE_SUDO = r'''#!/usr/bin/env bash
+FAKE_SUDO = r"""#!/usr/bin/env bash
 printf 'sudo args=%s\n' "$*" >> "$FAKE_CALLS"
 commit="${!#}"
 printf 'BACKUP_OK /var/lib/polypbase/deployment-backups/pre-%s-20261130T120000Z.dump\n' "${commit:0:8}"
-'''
+"""
 
-FAKE_FLOCK = '#!/usr/bin/env bash\nexit 0\n'
+FAKE_FLOCK = "#!/usr/bin/env bash\nexit 0\n"
 FAKE_DF = (
-    '#!/usr/bin/env bash\n'
+    "#!/usr/bin/env bash\n"
     'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\n"\n'
     'printf "fake 99999999 1 9999999 1%% /\\n"\n'
 )
@@ -102,7 +102,10 @@ class DeployReleaseFlowTests(unittest.TestCase):
     def run_bash_command(cls, command):
         return subprocess.run(
             [cls.bash, "--noprofile", "--norc", "-c", command],
-            capture_output=True, text=True, timeout=30, check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
         ).stdout
 
     def bash_path(self, path):
@@ -113,9 +116,22 @@ class DeployReleaseFlowTests(unittest.TestCase):
 
     def git_in(self, directory, *args):
         return subprocess.run(
-            [self.git, "-C", str(directory), "-c", "user.name=Fixture",
-             "-c", "user.email=fixture@example.invalid", "-c", "core.autocrlf=false", *args],
-            capture_output=True, text=True, timeout=30, check=True,
+            [
+                self.git,
+                "-C",
+                str(directory),
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "core.autocrlf=false",
+                *args,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
         ).stdout.strip()
 
     def commit_files(self, work, files, message):
@@ -132,30 +148,54 @@ class DeployReleaseFlowTests(unittest.TestCase):
         origin = root / "origin.git"
         work = root / "work"
         app = root / "app"
-        subprocess.run([self.git, "init", "--quiet", "--bare", "--initial-branch=main", str(origin)],
-                       check=True, timeout=30)
-        subprocess.run([self.git, "clone", "--quiet", str(origin), str(work)],
-                       check=True, timeout=30, capture_output=True)
+        subprocess.run(
+            [
+                self.git,
+                "init",
+                "--quiet",
+                "--bare",
+                "--initial-branch=main",
+                str(origin),
+            ],
+            check=True,
+            timeout=30,
+        )
+        subprocess.run(
+            [self.git, "clone", "--quiet", str(origin), str(work)],
+            check=True,
+            timeout=30,
+            capture_output=True,
+        )
         self.git_in(work, "checkout", "--quiet", "-B", "main")
-        current = self.commit_files(work, {
-            ".gitignore": ".venv/\nbackend/.env\nfrontend/dist/\nfrontend/node_modules/\n",
-            "pyproject.toml": "[project]\nname = 'fixture'\n",
-            "uv.lock": "version = 1\n",
-            "backend/manage.py": "# fixture\n",
-            APPLIED_MIGRATION: "# fixture\n",
-            "frontend/package.json": "{}\n",
-            "frontend/package-lock.json": "{}\n",
-        }, "current release")
+        current = self.commit_files(
+            work,
+            {
+                ".gitignore": ".venv/\nbackend/.env\nfrontend/dist/\nfrontend/node_modules/\n",
+                "pyproject.toml": "[project]\nname = 'fixture'\n",
+                "uv.lock": "version = 1\n",
+                "backend/manage.py": "# fixture\n",
+                APPLIED_MIGRATION: "# fixture\n",
+                "frontend/package.json": "{}\n",
+                "frontend/package-lock.json": "{}\n",
+            },
+            "current release",
+        )
         self.git_in(work, "push", "--quiet", "origin", "main")
-        subprocess.run([self.git, "clone", "--quiet", "--branch", "main", str(origin), str(app)],
-                       check=True, timeout=30, capture_output=True)
+        subprocess.run(
+            [self.git, "clone", "--quiet", "--branch", "main", str(origin), str(app)],
+            check=True,
+            timeout=30,
+            capture_output=True,
+        )
         target = self.commit_files(work, next_files, "next release")
         self.git_in(work, "push", "--quiet", "origin", "main")
 
         (app / ".venv" / "bin").mkdir(parents=True)
         write_executable(app / ".venv" / "bin" / "python", FAKE_PYTHON)
         (app / "frontend" / "dist").mkdir(parents=True)
-        (app / "frontend" / "dist" / "index.html").write_text("old build\n", encoding="utf-8")
+        (app / "frontend" / "dist" / "index.html").write_text(
+            "old build\n", encoding="utf-8"
+        )
         (app / "backend" / ".env").write_text("FIXTURE=1\n", encoding="utf-8")
         return app, current, target
 
@@ -167,8 +207,13 @@ class DeployReleaseFlowTests(unittest.TestCase):
 
         bin_dir = root / "bin"
         bin_dir.mkdir()
-        for name, content in (("uv", FAKE_UV), ("npm", FAKE_NPM), ("sudo", FAKE_SUDO),
-                              ("flock", FAKE_FLOCK), ("df", FAKE_DF)):
+        for name, content in (
+            ("uv", FAKE_UV),
+            ("npm", FAKE_NPM),
+            ("sudo", FAKE_SUDO),
+            ("flock", FAKE_FLOCK),
+            ("df", FAKE_DF),
+        ):
             write_executable(bin_dir / name, content)
         write_executable(root / "fake-python", FAKE_PYTHON)
         write_executable(root / "fake-vite", FAKE_VITE)
@@ -196,13 +241,19 @@ class DeployReleaseFlowTests(unittest.TestCase):
                 "FAKE_VITE_SOURCE": self.bash_path(root / "fake-vite"),
                 "FAKE_FAIL_ARGS": fail_args,
             },
-            capture_output=True, text=True, timeout=120,
+            capture_output=True,
+            text=True,
+            timeout=120,
         )
         releases = list((deployments / "releases").iterdir())
         self.assertEqual(len(releases), 1)
         return {
-            "result": result, "output": result.stdout + result.stderr,
-            "app": app, "current": current, "target": target, "release": releases[0],
+            "result": result,
+            "output": result.stdout + result.stderr,
+            "app": app,
+            "current": current,
+            "target": target,
+            "release": releases[0],
             "calls": calls.read_text(encoding="utf-8").splitlines(),
         }
 
@@ -211,13 +262,19 @@ class DeployReleaseFlowTests(unittest.TestCase):
         self.assertNotEqual(run["result"].returncode, 0, run["output"])
         self.assertEqual(self.git_in(app, "rev-parse", "HEAD"), run["current"])
         self.assertEqual(self.git_in(app, "status", "--porcelain"), "")
-        self.assertEqual((app / "frontend" / "dist" / "index.html").read_text(encoding="utf-8"),
-                         "old build\n")
+        self.assertEqual(
+            (app / "frontend" / "dist" / "index.html").read_text(encoding="utf-8"),
+            "old build\n",
+        )
         self.assertFalse((app / "frontend" / "node_modules").exists())
         self.assertIn("live=unchanged", run["output"])
         # No backup, live dependency sync, static collection or manifest.
-        self.assertFalse([call for call in run["calls"] if call.startswith("sudo ")], run["calls"])
-        self.assertFalse([call for call in run["calls"] if "role=live" in call], run["calls"])
+        self.assertFalse(
+            [call for call in run["calls"] if call.startswith("sudo ")], run["calls"]
+        )
+        self.assertFalse(
+            [call for call in run["calls"] if "role=live" in call], run["calls"]
+        )
         self.assertFalse((run["release"] / "release.env").exists())
         self.assertNotIn("DEPLOY_PREPARED", run["output"])
         self.assertFalse((run["release"] / "source").exists())
@@ -227,44 +284,63 @@ class DeployReleaseFlowTests(unittest.TestCase):
         run = self.run_release({"backend/apps/demo/migrations/0002_new.py": "# new\n"})
         self.assert_live_unchanged(run)
         self.assertIn("step=database migration readiness", run["output"])
-        self.assertIn("pending migrations require the separately authorized dedicated migrator",
-                      run["output"])
+        self.assertIn(
+            "pending migrations require the separately authorized dedicated migrator",
+            run["output"],
+        )
         self.assertIn("nothing live was changed", run["output"])
-        self.assertIn("python role=staged args=backend/manage.py migrate --check --noinput",
-                      run["calls"])
+        self.assertIn(
+            "python role=staged args=backend/manage.py migrate --check --noinput",
+            run["calls"],
+        )
         self.assertTrue((run["release"] / "migrate-plan.txt").is_file())
 
     def test_failed_staged_check_leaves_live_release_untouched(self):
         for fail_args in ("backend/manage.py check --deploy", "run typecheck"):
             with self.subTest(fail_args=fail_args):
-                run = self.run_release({"backend/apps/demo/views.py": "# change\n"}, fail_args)
+                run = self.run_release(
+                    {"backend/apps/demo/views.py": "# change\n"}, fail_args
+                )
                 self.assert_live_unchanged(run)
-                self.assertNotIn("python role=staged args=backend/manage.py migrate --check --noinput",
-                                 run["calls"])
+                self.assertNotIn(
+                    "python role=staged args=backend/manage.py migrate --check --noinput",
+                    run["calls"],
+                )
 
     def test_no_pending_migration_checks_staged_code_then_backs_up_then_updates(self):
         run = self.run_release({"backend/apps/demo/views.py": "# change\n"})
         app = run["app"]
         self.assertEqual(run["result"].returncode, 0, run["output"])
         self.assertEqual(self.git_in(app, "rev-parse", "HEAD"), run["target"])
-        self.assertEqual((app / "frontend" / "dist" / "index.html").read_text(encoding="utf-8"),
-                         "new build\n")
+        self.assertEqual(
+            (app / "frontend" / "dist" / "index.html").read_text(encoding="utf-8"),
+            "new build\n",
+        )
         self.assertIn(f"DEPLOY_PREPARED commit={run['target']}", run["output"])
         self.assertTrue((run["release"] / "release.env").is_file())
         self.assertFalse((run["release"] / "source").exists())
 
         calls = run["calls"]
-        check = calls.index("python role=staged args=backend/manage.py migrate --check --noinput")
+        check = calls.index(
+            "python role=staged args=backend/manage.py migrate --check --noinput"
+        )
         backup = next(i for i, call in enumerate(calls) if call.startswith("sudo "))
         live_sync = calls.index("uv role=live args=sync --frozen")
-        collect = calls.index("python role=live args=backend/manage.py collectstatic --noinput")
+        collect = calls.index(
+            "python role=live args=backend/manage.py collectstatic --noinput"
+        )
         self.assertLess(calls.index("uv role=staged args=sync --frozen"), check)
         self.assertLess(check, backup)
         self.assertLess(backup, live_sync)
         self.assertLess(live_sync, collect)
         # The runtime account never applies migrations, staged or live.
-        self.assertFalse([call for call in calls if "migrate --noinput" in call
-                          and "--check" not in call])
+        self.assertFalse(
+            [
+                call
+                for call in calls
+                if "migrate --noinput" in call and "--check" not in call
+            ]
+        )
 
 
 class ShellcheckTests(unittest.TestCase):
@@ -272,7 +348,9 @@ class ShellcheckTests(unittest.TestCase):
         shellcheck = shutil.which("shellcheck")
         if not shellcheck:
             self.skipTest("shellcheck is unavailable")
-        result = subprocess.run([shellcheck, str(EXECUTOR)], capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            [shellcheck, str(EXECUTOR)], capture_output=True, text=True, timeout=60
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
