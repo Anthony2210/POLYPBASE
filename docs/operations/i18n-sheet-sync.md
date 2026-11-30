@@ -23,6 +23,17 @@ the reviewer columns are carried over by `(key, language)` only when the FR
 source and the current text are unchanged; a row whose text changed loses its
 old `Done`. Other tabs are never read or written by the writer.
 
+The write is a single `values.update` padded with blank rows up to the previous
+row count, so the tab ends up containing exactly the new rows: no stale row
+survives below them and one call either lands whole or not at all. Before
+writing, the tab is re-read; if it changed since the first read, the run aborts
+without writing (exit code 1) and the next run retries. Before writing, the
+previous tab cells are also saved and uploaded by the workflow as the artifact
+`i18n-sheet-sync-previous-tab` (cells only: no secrets, no spreadsheet id), so
+reviewer input can be recovered even after a failed run. Concurrent workflow
+runs queue instead of cancelling each other (`cancel-in-progress: false`), and
+the spreadsheet id is never printed in logs (masked).
+
 ## Google Cloud setup checklist (product owner)
 
 1. In the Google Cloud project, enable the **Google Sheets API**.
@@ -66,8 +77,12 @@ exits successfully, so an unconfigured repository stays green.
 - Set `Validation` to exactly `Done` (case-insensitive) when the text is
   approved as shown in `current text`. Optionally write a `Correction` and
   `Remarks`.
-- A non-empty `Correction` replaces the text; it must keep exactly the same
-  `{placeholders}` as the FR source, and the import refuses it otherwise.
+- A `Correction` only counts together with `Validation: Done`; without `Done`
+  the import lists it as "correction waiting for Done" and changes nothing.
+- A `Correction` replaces the text; it must keep exactly the same
+  `{placeholders}` as the FR source and must not start with `=` (cells are read
+  with the FORMULA render option, and formulas are refused), otherwise the
+  import refuses it.
 - The bot columns (`section` through `reviewer role`) are rewritten on every
   run; do not edit them.
 
@@ -91,14 +106,19 @@ npm run i18n:sheet-sync -- import --from snapshot.json --apply
 ```
 
 The export writer reads and writes only the `À vérifier` tab, creating it when
-missing. The import command prints a diff summary of every change, updates the
-section and status files in the working tree, and never commits or opens a PR;
-a human reviews the diff, then commits. Import rules: `Done` with no correction
-marks the row `validated` with the current source hash and the reviewer role; a
-correction replaces the text and is marked `validated`; corrections that drop
-or add `{placeholders}`, contain a middle dot, or come from the wrong reviewer
-role are refused; stale rows (source or text changed since the export) and
-unknown keys are skipped and reported.
+missing (detected from the spreadsheet's sheet titles, never from another
+tab's cells). `import --sheet` is read-only: it never creates the tab and never
+writes to it; if the tab is missing it reports that and exits non-zero, so run
+the export first. The import command prints a diff summary of every change,
+updates the section and status files in the working tree, and never commits or
+opens a PR; a human reviews the diff, then commits. Import rules: `Done` with
+no correction marks the row `validated` with the current source hash and the
+reviewer role; a `Correction` together with `Done` replaces the text and is
+marked `validated`; corrections that drop or add `{placeholders}`, start with
+`=`, contain a middle dot, or come from the wrong reviewer role are refused; a
+correction without `Done` is listed as "correction waiting for Done"; stale
+rows (source or text changed since the export) and unknown keys are skipped and
+reported.
 
 Test fixtures with fake keys only live in
 `frontend/scripts/fixtures/i18n-sheet-sync/` and drive
