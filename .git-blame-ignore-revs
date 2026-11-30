@@ -1,0 +1,6 @@
+# Format-only commits that `git blame` should skip.
+# Enable once per clone: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view reads this file automatically.
+
+# chore: format the frontend with biome
+83a36e79772b9ff6a2417dd54f388fbd629cfc59
