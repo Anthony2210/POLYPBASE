@@ -31,6 +31,9 @@ const feedback = {
   qrLabelResourceUnavailable: 'Fallback unavailable',
   qrLabelImagePreparationFailed: 'Image unavailable',
   qrLabelPreparationFailed: 'Preparation unavailable',
+  qrLabelStrainNameTooLong:
+    '{code}: The strain name is too long for this label format.',
+  qrLabelStrainNameTooLongBatch: '{code}: batch too long',
   qrLabelRetry: 'Retry',
 };
 
@@ -172,10 +175,7 @@ function preparationHarness(options = {}) {
               }),
             }
           : {}),
-        click() {
-          calls.push(['download']);
-          if (options.downloadThrows) throw new Error('download');
-        },
+        click() {},
         remove() {
           calls.push(['remove']);
         },
@@ -222,7 +222,7 @@ test('empty selection and blocked popup return explicit outcomes without fetchin
 
 test('protected SVG retrieval sends active organization and never uses image fallback', async () => {
   const h = preparationHarness();
-  expectStatus(await h.api.downloadQrLabel(label), 'prepared');
+  expectStatus(await h.api.printQrLabels([label]), 'prepared');
   assert.equal(
     h.calls
       .find(([name]) => name === 'fetch')[1]
@@ -248,62 +248,53 @@ test('protected SVG retrieval sends active organization and never uses image fal
   }
 });
 
-for (const action of ['print', 'download']) {
-  test(`${action} context invalidation settles despite ignored abort and A-B-A`, async () => {
-    let resolveFetch, requestSignal;
-    const h = preparationHarness({
-      fetch: (_url, { signal }) => {
-        requestSignal = signal;
-        return new Promise((resolve) => {
-          resolveFetch = resolve;
-        });
-      },
-    });
-    const pending =
-      action === 'print'
-        ? h.api.printQrLabels([label])
-        : h.api.downloadQrLabel(label);
-    await tick();
-    h.client.setActiveOrganizationContext(2);
-    h.client.setActiveOrganizationContext(1);
-    expectStatus(await pending, 'cancelled');
-    assert.equal(requestSignal.aborted, true);
-    assert.equal(h.timers.size, 0);
-    if (action === 'print') assert.equal(h.popup.closed, true);
-    resolveFetch({ ok: true, text: async () => '<svg/>' });
-    await tick();
-    assert.equal(
-      h.calls.some(([name]) => ['write', 'print', 'download'].includes(name)),
-      false,
-    );
-    assert.equal(h.resources.length, 0);
+test('print context invalidation settles despite ignored abort and A-B-A', async () => {
+  let resolveFetch, requestSignal;
+  const h = preparationHarness({
+    fetch: (_url, { signal }) => {
+      requestSignal = signal;
+      return new Promise((resolve) => {
+        resolveFetch = resolve;
+      });
+    },
   });
+  const pending = h.api.printQrLabels([label]);
+  await tick();
+  h.client.setActiveOrganizationContext(2);
+  h.client.setActiveOrganizationContext(1);
+  expectStatus(await pending, 'cancelled');
+  assert.equal(requestSignal.aborted, true);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.popup.closed, true);
+  resolveFetch({ ok: true, text: async () => '<svg/>' });
+  await tick();
+  assert.equal(
+    h.calls.some(([name]) => ['write', 'print'].includes(name)),
+    false,
+  );
+  assert.equal(h.resources.length, 0);
+});
 
-  test(`${action} invalidation disposes pending images without failure`, async () => {
-    const image = resourceImage({ complete: false });
-    const h = preparationHarness({ images: [image], resourcePending: true });
-    const pending =
-      action === 'print'
-        ? h.api.printQrLabels([label])
-        : h.api.downloadQrLabel(label);
-    await tick();
-    const pendingImage = action === 'print' ? image : h.resources[0];
-    assert.equal(pendingImage.listeners.size, 2);
-    h.client.setActiveOrganizationContext(null);
-    expectStatus(await pending, 'cancelled');
-    assert.equal(pendingImage.listeners.size, 0);
-    assert.equal(pendingImage.src, '');
-    assert.equal(h.timers.size, 0);
-    assert.equal(
-      h.calls.some(([name]) => ['print', 'download'].includes(name)),
-      false,
-    );
-  });
-}
+test('print invalidation disposes pending images without failure', async () => {
+  const image = resourceImage({ complete: false });
+  const h = preparationHarness({ images: [image], resourcePending: true });
+  const pending = h.api.printQrLabels([label]);
+  await tick();
+  assert.equal(image.listeners.size, 2);
+  h.client.setActiveOrganizationContext(null);
+  expectStatus(await pending, 'cancelled');
+  assert.equal(image.listeners.size, 0);
+  assert.equal(image.src, '');
+  assert.equal(h.timers.size, 0);
+  assert.equal(
+    h.calls.some(([name]) => name === 'print'),
+    false,
+  );
+});
 
 test('ignored transport abort still settles the QR retrieval timeout', async () => {
   const h = preparationHarness({ fetch: () => new Promise(() => {}) });
-  const pending = h.api.downloadQrLabel(label);
+  const pending = h.api.printQrLabels([label]);
   h.runTimers(15000);
   expectStatus(await pending, 'failed', 'qr-retrieval');
   assert.equal(h.timers.size, 0);
@@ -375,19 +366,6 @@ test('network fallback must load successfully before it can be printed', async (
   );
 });
 
-test('downloads never substitute a session-dependent remote resource', async () => {
-  const h = preparationHarness({
-    fetch: async () => {
-      throw new Error('network');
-    },
-  });
-  expectStatus(await h.api.downloadQrLabel(label), 'failed', 'qr-retrieval');
-  assert.equal(
-    h.calls.some(([name]) => name === 'download'),
-    false,
-  );
-});
-
 test('cached broken, event-error, missing and timed-out print images fail preparation', async () => {
   for (const mode of ['cached', 'event', 'missing', 'timeout']) {
     const image = resourceImage({ complete: mode === 'cached', valid: false });
@@ -408,14 +386,14 @@ test('cached broken, event-error, missing and timed-out print images fail prepar
   }
 });
 
-test('fetch timeout settles and does not leave a download pending', async () => {
+test('fetch timeout settles and does not leave a print pending', async () => {
   const h = preparationHarness({
     fetch: (_url, { signal }) =>
       new Promise((_resolve, reject) =>
         signal.addEventListener('abort', () => reject(new Error('abort'))),
       ),
   });
-  const pending = h.api.downloadQrLabel(label);
+  const pending = h.api.printQrLabels([label]);
   h.runTimers(15000);
   expectStatus(await pending, 'failed', 'qr-retrieval');
   assert.equal(h.timers.size, 0);
@@ -648,30 +626,6 @@ test('popup close aborts pending fetch promptly even if transport ignores abort'
   );
 });
 
-test('download validates its image and preserves self-contained vector geometry and identity', async () => {
-  const bad = preparationHarness({ resourceValid: false });
-  expectStatus(
-    await bad.api.downloadQrLabel(label),
-    'failed',
-    'image-preparation',
-  );
-  assert.equal(
-    bad.calls.some(([name]) => name === 'download'),
-    false,
-  );
-  const h = preparationHarness();
-  expectStatus(await h.api.downloadQrLabel(label), 'prepared');
-  const svg = await h.calls.find(([name]) => name === 'blob')[1].text();
-  assert.match(svg, /width="41mm" height="28mm"/);
-  assert.match(
-    svg,
-    /<image href="data:image\/svg\+xml;base64,[^"]+"[^>]*width="25" height="25"/,
-  );
-  assert.match(svg, /ATL-AAU-1.001/);
-  assert.match(svg, /Aurelia aurita/);
-  assert.doesNotMatch(svg, /<canvas|image\/png/);
-});
-
 const longStrainLabel = {
   ...label,
   id: 171,
@@ -680,18 +634,25 @@ const longStrainLabel = {
 };
 const { en: overflowFeedback } = loadI18n().translations;
 
-test('an overflowing single label is not downloaded and names the box', async () => {
-  const { api, calls } = preparationHarness();
-  const result = await api.downloadQrLabel(longStrainLabel);
+test('the eager fit check blocks an overflowing strain name and names the box', () => {
+  const { api } = preparationHarness();
+  const result = api.checkQrLabelTextFit(longStrainLabel);
   expectStatus(result, 'failed', 'text-overflow');
   assert.equal(result.boxCode, longStrainLabel.globalCode);
   assert.equal(
-    calls.some(([name]) => name === 'download'),
-    false,
-  );
-  assert.equal(
     api.getQrLabelPreparationMessage(result, overflowFeedback),
     'DEMO-BOX-171: The strain name is too long for this label format.',
+  );
+  expectStatus(api.checkQrLabelTextFit(label), 'prepared');
+  expectStatus(
+    api.checkQrLabelTextFit({ ...label, strainName: undefined }),
+    'prepared',
+  );
+  const unnamed = api.checkQrLabelTextFit({ ...label, strainName: undefined });
+  assert.equal(
+    unnamed.status,
+    'prepared',
+    'an unnamed strain is never blocked',
   );
 });
 
@@ -719,7 +680,7 @@ test('one overflowing label blocks the entire batch and the message says so', as
   assert.equal(result.boxCode, longStrainLabel.globalCode);
   assert.equal(popup.closed, true);
   assert.equal(
-    calls.some(([name]) => name === 'print' || name === 'download'),
+    calls.some(([name]) => name === 'print'),
     false,
   );
   assert.equal(
@@ -731,14 +692,6 @@ test('one overflowing label blocks the entire batch and the message says so', as
 test('unexpected preparation exceptions settle and clean up resources', async () => {
   const popup = preparationHarness({ openThrows: true });
   expectStatus(await popup.api.printQrLabels([label]), 'failed', 'preparation');
-  const download = preparationHarness({ downloadThrows: true });
-  expectStatus(
-    await download.api.downloadQrLabel(label),
-    'failed',
-    'preparation',
-  );
-  assert.ok(download.calls.some(([name]) => name === 'remove'));
-  assert.ok(download.calls.some(([name]) => name === 'revoke'));
 });
 
 test('every failure maps to a translated, factual preparation message', () => {
@@ -934,10 +887,10 @@ function modalProps() {
       title: 'Label',
       help: 'Preview',
       close: 'Close',
-      download: 'Download',
+      physicalPreview: 'Physical label',
       print: 'Print',
       qrCode: 'QR code',
-      selectionCount: 'Selected',
+      selectionCount: (count) => `Selected ${count}`,
       addToSelection: 'Add',
       alreadySelected: 'Already selected',
       viewSelection: 'View selection',
@@ -1009,89 +962,84 @@ test('modal does not restore focus to a disconnected trigger', () => {
   assert.notEqual(h.document.activeElement, h.opener);
 });
 
-test('modal loading prevents duplicate actions, dismissal and navigation; retry retains action and context', async () => {
-  for (const action of ['Print', 'Download']) {
-    let resolve,
-      calls = 0,
-      otherCalls = 0,
-      closed = 0;
-    const pending = () => {
-      calls++;
-      return new Promise((done) => {
-        resolve = done;
-      });
-    };
-    const api = {
-      ...componentApi,
-      printQrLabels: action === 'Print' ? pending : () => otherCalls++,
-      downloadQrLabel: action === 'Download' ? pending : () => otherCalls++,
-    };
-    const h = componentHarness('QrLabelModal', api),
-      props = modalProps();
-    props.onClose = () => closed++;
-    h.render(props);
-    const click = button(h, action).props.onClick;
-    click();
-    click();
-    assert.equal(calls, 1);
-    h.render(props);
-    assert.equal(h.document.activeElement, h.dialog);
-    assert.ok(
-      h
-        .nodes()
-        .filter((node) => node.type === 'button')
-        .every((node) => node.props.disabled),
-    );
-    assert.ok(
-      h
-        .nodes()
-        .some(
-          (node) =>
-            node.props?.role === 'status' &&
-            node.props.children === feedback.qrLabelPreparing,
-        ),
-    );
-    const backdrop = h
+test('modal loading prevents duplicate actions, dismissal and navigation; retry retains context', async () => {
+  let resolve,
+    calls = 0,
+    closed = 0;
+  const pending = () => {
+    calls++;
+    return new Promise((done) => {
+      resolve = done;
+    });
+  };
+  const api = {
+    ...componentApi,
+    printQrLabels: pending,
+  };
+  const h = componentHarness('QrLabelModal', api),
+    props = modalProps();
+  props.onClose = () => closed++;
+  h.render(props);
+  const click = button(h, 'Print').props.onClick;
+  click();
+  click();
+  assert.equal(calls, 1);
+  h.render(props);
+  assert.equal(h.document.activeElement, h.dialog);
+  assert.ok(
+    h
       .nodes()
-      .find((node) =>
-        node.props?.className?.split(/\s+/).includes('box-dialog-backdrop'),
-      );
-    assert.ok(
-      backdrop,
-      'The shared QR backdrop must retain its guarded dismissal handler',
+      .filter((node) => node.type === 'button')
+      .every((node) => node.props.disabled),
+  );
+  assert.ok(
+    h
+      .nodes()
+      .some(
+        (node) =>
+          node.props?.role === 'status' &&
+          node.props.children === feedback.qrLabelPreparing,
+      ),
+  );
+  const backdrop = h
+    .nodes()
+    .find((node) =>
+      node.props?.className?.split(/\s+/).includes('box-dialog-backdrop'),
     );
-    h.key('Escape');
-    backdrop.props.onPointerDown({ target: backdrop, currentTarget: backdrop });
-    assert.equal(closed, 0);
-    assert.equal(h.key('Tab'), true);
-    resolve({ status: 'failed', reason: 'image-preparation' });
-    await tick();
-    h.render(props);
-    assert.ok(
-      h
-        .nodes()
-        .some(
-          (node) =>
-            node.props?.role === 'alert' &&
-            [node.props.children]
-              .flat()
-              .includes(feedback.qrLabelImagePreparationFailed),
-        ),
-    );
-    button(h, 'Retry').props.onClick();
-    assert.equal(calls, 2);
-    assert.equal(otherCalls, 0);
-    resolve({ status: 'prepared' });
-    await tick();
-    h.render(props);
-    assert.equal(
-      h.nodes().some((node) => node.props?.role === 'alert'),
-      false,
-    );
-    assert.equal(props.selectedLabels.length, 0);
-    assert.equal(props.box.id, 17);
-    h.unmount();
-  }
+  assert.ok(
+    backdrop,
+    'The shared QR backdrop must retain its guarded dismissal handler',
+  );
+  h.key('Escape');
+  backdrop.props.onPointerDown({ target: backdrop, currentTarget: backdrop });
+  assert.equal(closed, 0);
+  assert.equal(h.key('Tab'), true);
+  resolve({ status: 'failed', reason: 'image-preparation' });
+  await tick();
+  h.render(props);
+  assert.ok(
+    h
+      .nodes()
+      .some(
+        (node) =>
+          node.props?.role === 'alert' &&
+          [node.props.children]
+            .flat()
+            .includes(feedback.qrLabelImagePreparationFailed),
+      ),
+  );
+  button(h, 'Retry').props.onClick();
+  assert.equal(calls, 2);
+  resolve({ status: 'prepared' });
+  await tick();
+  h.render(props);
+  assert.equal(
+    h.nodes().some((node) => node.props?.role === 'alert'),
+    false,
+  );
+  assert.equal(props.selectedLabels.length, 0);
+  assert.equal(props.box.id, 17);
+  h.unmount();
 });
 
 test('modal popup cancellation releases preparing state without failure or retry feedback', async () => {
@@ -1128,7 +1076,7 @@ test('modal popup cancellation releases preparing state without failure or retry
   h.unmount();
 });
 
-test('selection availability remains independent of download and print', () => {
+test('selection availability remains independent of print', () => {
   const h = componentHarness('QrLabelModal', componentApi),
     props = modalProps();
   props.selectedLabels = [label];
@@ -1136,7 +1084,63 @@ test('selection availability remains independent of download and print', () => {
   assert.equal(button(h, 'Already selected').props.disabled, true);
   assert.equal(button(h, 'View selection').props.disabled, false);
   assert.equal(button(h, 'Print').props.disabled, false);
-  assert.equal(button(h, 'Download').props.disabled, false);
+  h.unmount();
+});
+
+test('modal runs the fit check on open and disables Print for an overflowing strain name', () => {
+  const h = componentHarness('QrLabelModal', {
+    ...componentApi,
+    buildQrLabelItem: () => longStrainLabel,
+  });
+  const props = modalProps();
+  h.render(props);
+  assert.equal(
+    button(h, 'Print').props.disabled,
+    true,
+    'Print is disabled from the start when the name does not fit',
+  );
+  const alert = h.nodes().find((node) => node.props?.role === 'alert');
+  assert.ok(alert, 'the blocking message is shown right away');
+  assert.ok(
+    [alert.props.children]
+      .flat()
+      .join('')
+      .includes('DEMO-BOX-171: The strain name is too long'),
+  );
+  assert.equal(button(h, 'Retry'), undefined, 'no retry for a fit failure');
+  // A fitting name leaves Print enabled and shows no alert.
+  const ok = componentHarness('QrLabelModal', componentApi);
+  ok.render(modalProps());
+  assert.equal(button(ok, 'Print').props.disabled, false);
+  assert.equal(
+    ok.nodes().some((node) => node.props?.role === 'alert'),
+    false,
+  );
+  h.unmount();
+  ok.unmount();
+});
+
+test('modal shows the physical label preview next to the scan QR', () => {
+  const h = componentHarness('QrLabelModal', componentApi);
+  h.render(modalProps());
+  const frame = h
+    .nodes()
+    .find(
+      (node) =>
+        node.props?.className === 'qr-label-print-frame utility-qr-frame',
+    );
+  assert.ok(frame, 'the print frame wraps the on-screen label');
+  assert.equal(frame.props.role, 'img');
+  assert.equal(frame.props['aria-label'], 'Physical label');
+  assert.equal(
+    frame.props.style['--label-preview-ratio'],
+    '41 / 28',
+    'the frame carries the physical geometry variables',
+  );
+  const stage = h
+    .nodes()
+    .find((node) => node.props?.className === 'utility-qr-stage');
+  assert.ok(stage?.props.children, 'scan QR and physical label share a stage');
   h.unmount();
 });
 

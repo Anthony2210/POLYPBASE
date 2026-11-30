@@ -51,16 +51,13 @@ test('phone selection dock clears raised navigation and the safe area', () => {
       `bottom: calc(${clearance} + var(--space-3))`,
     ),
   );
-  const page = rule(phoneLabels, '.labels-page.has-selection');
+  const page = rule(phoneLabels, '.labels-page');
   assert.ok(
     page.includes(`--label-selection-clearance: calc(150px + ${clearance})`),
   );
   assert.match(page, /padding-bottom:\s*var\(--label-selection-clearance\)/);
   assert.match(
-    rule(
-      phoneLabels,
-      '.labels-page.has-selection :is(.label-species-group, .label-box-row)',
-    ),
+    rule(phoneLabels, '.labels-page :is(.label-species-group, .label-box-row)'),
     /scroll-margin-block-end:\s*var\(--label-selection-clearance\)/,
   );
 });
@@ -197,14 +194,15 @@ test('scan state retains real camera checks, authorized-box resolution and clean
 });
 
 test('clear and print preserve existing selection and preparation state contracts', () => {
-  assert.match(labels, /selectedLabels\.length > 0 \? \(/);
+  assert.doesNotMatch(labels, /selectedLabels\.length > 0 \? \(/);
+  assert.match(labels, /<div className="label-selection-dock">/);
   assert.match(
     labels,
     /className="label-selection-clear"[\s\S]*?onClick=\{onClearQrLabelSelection\}/,
   );
   assert.match(
     labels,
-    /className="primary-button label-selection-print"[\s\S]*?disabled=\{isPreparing\}[\s\S]*?onClick=\{\(\) => void handlePrint\(\)\}/,
+    /className="primary-button label-selection-print"[\s\S]*?disabled=\{isPreparing \|\| !selectedLabels\.length\}[\s\S]*?onClick=\{\(\) => void handlePrint\(\)\}/,
   );
   assert.match(
     labels,

@@ -155,8 +155,8 @@ function renderLabelsSelection(selected, total) {
       disabled,
     }) =>
       React.createElement(
-        'div',
-        { role: 'group', 'aria-label': label },
+        'fieldset',
+        { 'aria-label': label },
         React.createElement(
           'button',
           { type: 'button', disabled: disabled || allExpanded },
@@ -484,7 +484,7 @@ test('SVG text stays complete, bold, and allows three species lines', () => {
   }
 });
 
-test('the downloaded SVG mirrors the rotated landscape label design', () => {
+test('the browser-print SVG mirrors the rotated landscape label design', () => {
   const svg = svgFor({});
 
   assert.match(svg, /width="41mm" height="28mm"/);
@@ -795,10 +795,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
     css,
     /\.labels-page \.label-selection-bar\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*min\(100%,\s*560px\);[^}]*min-height:\s*64px;[^}]*border-radius:\s*calc\(var\(--radius-md\) \* 2\)/s,
   );
-  assert.match(
-    css,
-    /\.labels-page\s*\{[^}]*padding-bottom:\s*calc\(88px/s,
-  );
+  assert.match(css, /\.labels-page\s*\{[^}]*padding-bottom:\s*calc\(88px/s);
   assert.match(
     css,
     /\.app-shell\.is-tablet-rail \.labels-page \.label-selection-dock\s*\{[^}]*left:\s*var\(--tablet-rail-width\)/s,
@@ -1307,7 +1304,7 @@ test('species groups expose expand all and collapse all controls', () => {
   const markup = renderLabelsSelection(1, 2);
   assert.match(
     markup,
-    /<div role="group" aria-label="Groupes d’espèces"><button type="button"[^>]*>Tout déplier<\/button><button type="button" disabled=""[^>]*>Tout replier<\/button><\/div>/,
+    /<fieldset aria-label="Groupes d’espèces"><button type="button"[^>]*>Tout déplier<\/button><button type="button" disabled=""[^>]*>Tout replier<\/button><\/fieldset>/,
   );
   assert.match(
     labelsViewSource,
@@ -1321,7 +1318,10 @@ test('species groups expose expand all and collapse all controls', () => {
     labelsViewSource,
     /onCollapseAll=\{\(\) => setExpandedSpecies\(new Set\(\)\)\}/,
   );
-  assert.match(labelsViewSource, /disabled=\{Boolean\(normalizedLabelSearch\)\}/);
+  assert.match(
+    labelsViewSource,
+    /disabled=\{Boolean\(normalizedLabelSearch\)\}/,
+  );
 });
 
 test('Labels rows show the strain name beside the box code and zone', () => {
@@ -1348,7 +1348,10 @@ test('Labels rows show the strain name beside the box code and zone', () => {
     /box\.strain\.code|box\.local_code|<strong>\{box\.global_code\}/,
   );
   const markup = renderLabelsSelection(0, 1);
-  assert.match(markup, /<small class="label-box-strain">Demo strain 1<\/small>/);
+  assert.match(
+    markup,
+    /<small class="label-box-strain">Demo strain 1<\/small>/,
+  );
   assert.match(markup, /<small>Armoire 15°C<\/small>/);
   assert.match(markup, />1 boîte</, 'singular species count');
 });

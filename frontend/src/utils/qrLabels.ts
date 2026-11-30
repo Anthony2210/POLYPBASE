@@ -212,35 +212,20 @@ export async function printQrLabels(
   }
 }
 
-export async function downloadQrLabel(
+// Eager screen-side fit check with the same SVG geometry the print path uses:
+// a strain name that overflows the stock blocks the dialog before any attempt.
+export function checkQrLabelTextFit(
   label: QrLabelItem,
-): Promise<QrLabelPreparationResult> {
-  const controller = new AbortController();
-  const contextSignal = getOrganizationResourceSignal();
-  const onContextAbort = () => controller.abort(contextSignal.reason);
-  contextSignal.addEventListener('abort', onContextAbort, { once: true });
+): QrLabelPreparationResult {
+  if (!label.strainName) return { status: 'prepared' };
   try {
-    // Downloads must remain self-contained; a remote URL is not a usable fallback.
-    const qrDataUrl = await getQrDataUrl(
-      label.qrImageUrl,
-      false,
-      controller.signal,
-      contextSignal,
-    );
-    await prepareQrImage(qrDataUrl, 'image-preparation', controller.signal);
-    controller.signal.throwIfAborted();
-    const svg = buildQrLabelSvg(label, qrDataUrl);
-    downloadTextFile(
-      svg,
-      `${label.globalCode}_etiquette.svg`,
-      'image/svg+xml;charset=utf-8',
-    );
+    buildQrLabelSvg(label, 'data:image/svg+xml,');
     return { status: 'prepared' };
   } catch (error) {
-    return failedPreparation(error);
-  } finally {
-    contextSignal.removeEventListener('abort', onContextAbort);
-    controller.abort(new QrPreparationError('preparation'));
+    const result = failedPreparation(error);
+    return result.status === 'failed' && result.reason === 'text-overflow'
+      ? result
+      : { status: 'prepared' };
   }
 }
 
@@ -274,12 +259,7 @@ async function prepareQrPrint(
     const printableLabels = await Promise.all(
       labels.map(async (label) => ({
         ...label,
-        qrImageUrl: await getQrDataUrl(
-          label.qrImageUrl,
-          true,
-          signal,
-          contextSignal,
-        ),
+        qrImageUrl: await getQrDataUrl(label.qrImageUrl, signal, contextSignal),
       })),
     );
     signal.throwIfAborted();
@@ -322,7 +302,6 @@ async function prepareQrPrint(
 
 async function getQrDataUrl(
   qrImageUrl: string,
-  allowFallback: boolean,
   signal: AbortSignal,
   contextSignal: AbortSignal,
 ) {
@@ -357,7 +336,6 @@ async function getQrDataUrl(
     const protectedResource = /^\/boites\/\d+\/qr\.svg\/?$/.test(resourcePath);
     if (
       controller.signal.aborted ||
-      !allowFallback ||
       protectedResource ||
       error instanceof ApiError ||
       error instanceof QrPreparationError
@@ -773,21 +751,6 @@ function svgTextFitAttributes(
 
 function roundMm(value: number) {
   return Math.round(value * 1000) / 1000;
-}
-
-function downloadTextFile(content: string, fileName: string, type: string) {
-  const blob = new Blob([content], { type });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = fileName;
-  try {
-    document.body.appendChild(link);
-    link.click();
-  } finally {
-    link.remove();
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 function escapeHtml(value: string) {

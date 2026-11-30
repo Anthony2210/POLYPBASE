@@ -20,7 +20,7 @@ export default function ExpandCollapseAll({
   onExpandAll: () => void;
 }) {
   return (
-    <div className={styles.root} role="group" aria-label={label}>
+    <fieldset className={styles.root} aria-label={label}>
       <button
         type="button"
         className={styles.button}
@@ -37,6 +37,6 @@ export default function ExpandCollapseAll({
       >
         {collapseLabel}
       </button>
-    </div>
+    </fieldset>
   );
 }

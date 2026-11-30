@@ -11,6 +11,25 @@
       "preset": "recommended"
     }
   },
+  "overrides": [
+    {
+      "includes": [
+        "src/components/box-utility-dialogs.css",
+        "src/styles/pages/box-insights.css",
+        "src/styles/pages/exports-labels.css"
+      ],
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
+    }
+  ],
   "assist": {
     "enabled": false
   },

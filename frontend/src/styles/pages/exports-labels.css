@@ -1023,11 +1023,7 @@
   font-size: 0.78rem;
 }
 
-.labels-page .label-species-bulk {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--space-2) var(--space-2);
-}
+.labels-page .label-species-bulk { display: flex; justify-content: flex-end; padding: 0 var(--space-2) var(--space-2); }
 
 .labels-page .profile-label-selector {
   display: grid;
@@ -1210,11 +1206,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The printed label carries species + strain: the row shows the strain too. */
-.labels-page .profile-label-selector .label-box-copy .label-box-strain {
-  color: var(--color-ink-soft);
-  font-weight: 600;
-}
+.labels-page .profile-label-selector .label-box-copy .label-box-strain { color: var(--color-ink-soft); font-weight: 600; }
 
 
 @media (max-width: 1119px) {

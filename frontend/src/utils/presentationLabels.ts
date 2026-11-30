@@ -1,4 +1,4 @@
-import { selectPluralForm, type Language, type Translator } from '../i18n';
+import { selectPluralForm, type Translator } from '../i18n';
 
 function fillCount(template: string, count: number) {
   return template.replace('{count}', String(count));
@@ -77,7 +77,8 @@ export function getProfileLabels(t: Translator) {
   };
 }
 
-export function getLabelsViewLabels(t: Translator, language: Language) {
+export function getLabelsViewLabels(t: Translator) {
+  const { language } = t;
   return {
     allZones: t('zoneFilterAll'),
     noZone: t('noZone'),

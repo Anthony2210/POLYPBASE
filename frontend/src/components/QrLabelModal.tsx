@@ -1,37 +1,49 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 
 import type { BoxDetail, BoxItem } from '../types';
+
 import {
   buildQrLabelItem,
   buildQrLabelSvg,
-  downloadQrLabel,
+  checkQrLabelTextFit,
+  DEFAULT_QR_LABEL_PRINT_SETTINGS,
   getQrLabelPreparationMessage,
+  getQrLabelPreviewCssVariables,
   printQrLabels,
   type QrLabelItem,
   type QrLabelPreparationLabels,
   type QrLabelPreparationResult,
 } from '../utils/qrLabels';
+
 import ModalPortal from './ModalPortal';
+
 import PolypbaseIcon from './PolypbaseIcon';
+
 import QrLabel from './QrLabel';
+
 import './box-utility-dialogs.css';
 
 type QrLabelModalLabels = QrLabelPreparationLabels & {
   addToSelection: string;
   alreadySelected: string;
   close: string;
-  download: string;
+  physicalPreview: string;
   print: string;
   qrCode: string;
-  selectionCount: string;
+  selectionCount: (count: number) => string;
   title: string;
   viewSelection: string;
 };
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
-
-type PreparationAction = 'download' | 'print';
 
 export default function QrLabelModal({
   box,
@@ -53,15 +65,25 @@ export default function QrLabelModal({
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const preparingRef = useRef(false);
-  const [pendingAction, setPendingAction] = useState<PreparationAction | null>(
-    null,
-  );
-  const [failure, setFailure] = useState<{
-    action: PreparationAction;
-    result: Extract<QrLabelPreparationResult, { status: 'failed' }>;
-  } | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [failure, setFailure] = useState<Extract<
+    QrLabelPreparationResult,
+    { status: 'failed' }
+  > | null>(null);
   const titleId = useId();
-  const isPreparing = pendingAction !== null;
+
+  const label = buildQrLabelItem(box, qrImageUrl);
+  const isSelected = selectedLabels.some((item) => item.id === label.id);
+  // The fit check runs when the dialog opens: a strain name that overflows the
+  // physical stock blocks printing before any preparation attempt.
+  const [fitFailure] = useState(() => checkQrLabelTextFit(label));
+  const fitBlocked =
+    fitFailure.status === 'failed' && fitFailure.reason === 'text-overflow'
+      ? fitFailure
+      : null;
+  const previewStyle = getQrLabelPreviewCssVariables(
+    DEFAULT_QR_LABEL_PRINT_SETTINGS,
+  ) as CSSProperties;
 
   useLayoutEffect(() => {
     const active = document.activeElement;
@@ -115,22 +137,16 @@ export default function QrLabelModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  async function handlePreparation(action: PreparationAction) {
-    if (preparingRef.current) return;
+  async function handlePrint() {
+    if (preparingRef.current || fitBlocked) return;
     preparingRef.current = true;
-    setPendingAction(action);
+    setIsPreparing(true);
     setFailure(null);
-    const result =
-      action === 'download'
-        ? await downloadQrLabel(label)
-        : await printQrLabels([label]);
-    setFailure(result.status === 'failed' ? { action, result } : null);
+    const result = await printQrLabels([label]);
+    setFailure(result.status === 'failed' ? result : null);
     preparingRef.current = false;
-    setPendingAction(null);
+    setIsPreparing(false);
   }
-
-  const label = buildQrLabelItem(box, qrImageUrl);
-  const isSelected = selectedLabels.some((item) => item.id === label.id);
 
   return (
     <ModalPortal>
@@ -181,13 +197,29 @@ export default function QrLabelModal({
                 ) : null}
               </small>
             </p>
-            <div className="utility-qr-scan">
-              <QrLabel
-                altLabel={labels.qrCode}
-                item={label}
-                showMetadata={false}
-                variant="preview"
-              />
+            <div className="utility-qr-stage">
+              <div className="utility-qr-scan">
+                <QrLabel
+                  altLabel={labels.qrCode}
+                  item={label}
+                  showMetadata={false}
+                  variant="preview"
+                />
+              </div>
+              {/* The screen preview shares the print frame: the CSS variables
+                  keep the on-screen label at the physical 41 x 28 mm geometry. */}
+              <div
+                className="qr-label-print-frame utility-qr-frame"
+                style={previewStyle}
+                role="img"
+                aria-label={labels.physicalPreview}
+              >
+                <QrLabel
+                  altLabel={labels.qrCode}
+                  item={label}
+                  variant="label"
+                />
+              </div>
             </div>
 
             {/* Keep the legacy browser-print path separate from the screen QR. */}
@@ -213,7 +245,7 @@ export default function QrLabelModal({
             <section className="qr-label-selection-panel">
               <div>
                 <strong>{selectedLabels.length}</strong>
-                <span>{labels.selectionCount}</span>
+                <span>{labels.selectionCount(selectedLabels.length)}</span>
               </div>
               <div className="qr-label-selection-actions">
                 <button
@@ -242,24 +274,30 @@ export default function QrLabelModal({
             <div className="qr-label-modal-status" role="status">
               {isPreparing ? labels.qrLabelPreparing : ''}
             </div>
+            {fitBlocked ? (
+              <div className="utility-qr-error">
+                <p className="inline-error" role="alert">
+                  {getQrLabelPreparationMessage(fitBlocked, labels)}
+                </p>
+              </div>
+            ) : null}
             {failure ? (
               <div className="utility-qr-error">
                 <p className="inline-error" role="alert">
-                  {getQrLabelPreparationMessage(failure.result, labels)}
-                  {failure.result.reason !== 'text-overflow' &&
-                  failure.result.boxCode ? (
+                  {getQrLabelPreparationMessage(failure, labels)}
+                  {failure.reason !== 'text-overflow' && failure.boxCode ? (
                     <>
                       {' '}
-                      <strong>{failure.result.boxCode}</strong>
+                      <strong>{failure.boxCode}</strong>
                     </>
                   ) : null}
                 </p>
-                {failure.result.reason !== 'text-overflow' ? (
+                {failure.reason !== 'text-overflow' ? (
                   <button
                     className="secondary-button"
                     type="button"
                     disabled={isPreparing}
-                    onClick={() => void handlePreparation(failure.action)}
+                    onClick={() => void handlePrint()}
                   >
                     {labels.qrLabelRetry}
                   </button>
@@ -272,19 +310,8 @@ export default function QrLabelModal({
             <button
               type="button"
               className="secondary-button is-secondary"
-              disabled={isPreparing}
-              onClick={() => void handlePreparation('download')}
-            >
-              <span className="button-icon-label">
-                <PolypbaseIcon name="download" size={17} aria-hidden="true" />
-                {labels.download}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="secondary-button is-secondary"
-              disabled={isPreparing}
-              onClick={() => void handlePreparation('print')}
+              disabled={isPreparing || Boolean(fitBlocked)}
+              onClick={() => void handlePrint()}
             >
               <span className="button-icon-label">
                 <PolypbaseIcon name="print" size={17} aria-hidden="true" />

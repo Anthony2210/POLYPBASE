@@ -29,7 +29,10 @@ export const translations = buildCatalogs();
 
 export type Language = keyof typeof translations;
 export type { TranslationKey };
-export type Translator = (key: TranslationKey) => string;
+/** Translates a key in its language; `language` lets label builders pick plural forms. */
+export type Translator = ((key: TranslationKey) => string) & {
+  language: Language;
+};
 
 export const DEFAULT_LANGUAGE: Language = 'fr';
 const INTERFACE_LANGUAGE_STORAGE_KEY = 'polypbase.interfaceLanguage';
@@ -104,6 +107,7 @@ export function setStoredInterfaceLanguage(language: string): Language {
 }
 
 export function createTranslator(language: Language): Translator {
-  return (key) =>
+  const translator = (key: TranslationKey) =>
     translations[language][key] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
+  return Object.assign(translator, { language });
 }

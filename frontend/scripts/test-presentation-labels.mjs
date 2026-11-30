@@ -142,15 +142,18 @@ const expectedKeys = {
 };
 const recorder = (language) => {
   const calls = [];
-  const t = (key) => {
-    assert.equal(
-      typeof catalogues[language][key],
-      'string',
-      `Missing ${language} key ${key}`,
-    );
-    calls.push(key);
-    return catalogues[language][key];
-  };
+  const t = Object.assign(
+    (key) => {
+      assert.equal(
+        typeof catalogues[language][key],
+        'string',
+        `Missing ${language} key ${key}`,
+      );
+      calls.push(key);
+      return catalogues[language][key];
+    },
+    { language },
+  );
   return { t, calls };
 };
 
@@ -217,7 +220,7 @@ for (const language of ['fr', 'en']) {
   });
 
   test(`getLabelsViewLabels ${language} substitutes counts and species names`, () => {
-    const labels = builders.getLabelsViewLabels(recorder(language).t, language);
+    const labels = builders.getLabelsViewLabels(recorder(language).t);
     const c = catalogues[language];
     for (const count of [0, 1, 3]) {
       for (const key of [
@@ -258,9 +261,9 @@ for (const language of ['fr', 'en']) {
 }
 
 test('getLabelsViewLabels picks CLDR plural forms, and JA has none', () => {
-  const fr = builders.getLabelsViewLabels(recorder('fr').t, 'fr');
-  const en = builders.getLabelsViewLabels(recorder('en').t, 'en');
-  const ja = builders.getLabelsViewLabels(recorder('ja').t, 'ja');
+  const fr = builders.getLabelsViewLabels(recorder('fr').t);
+  const en = builders.getLabelsViewLabels(recorder('en').t);
+  const ja = builders.getLabelsViewLabels(recorder('ja').t);
   assert.equal(fr.qrLabelSpeciesCount(1), '1 boîte');
   assert.equal(fr.qrLabelSpeciesCount(0), '0 boîte', 'FR zero is singular');
   assert.equal(fr.qrLabelSpeciesCount(2), '2 boîtes');

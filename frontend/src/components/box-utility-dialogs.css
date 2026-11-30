@@ -117,6 +117,12 @@
   }
   .utility-qr-scan .qr-label__image { image-rendering: auto; }
   .utility-qr-physical { display: none; }
+  /* Scan QR and physical label side by side: the frame is the screen paper
+     edge, the label inside keeps the exact print geometry via the preview
+     CSS variables set from getQrLabelPreviewCssVariables. */
+  .utility-qr-stage { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); }
+  .utility-qr-stage .utility-qr-scan { justify-self: auto; }
+  .utility-qr-stage .qr-label-print-frame { width: min(100%, 230px); border: 1px solid var(--color-line-strong); border-radius: var(--radius-xs); }
 
   .box-dialog--qr .qr-label-selection-panel {
     display: flex;
@@ -153,6 +159,7 @@
     .move-location-row { gap: var(--space-2); }
 
     .utility-qr-scan { width: min(100%, 176px); }
+    .utility-qr-stage .qr-label-print-frame { width: min(100%, 200px); }
     .box-dialog--qr .qr-label-selection-panel { padding-top: var(--space-2); }
     .box-dialog--qr .qr-label-selection-actions { gap: var(--space-1); }
     .box-dialog--qr .qr-label-selection-actions button { min-height: 44px; padding-inline: var(--space-2); background: transparent; border-color: transparent; }
@@ -178,6 +185,8 @@
   @media (max-height: 600px) {
     :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body { gap: var(--space-2); padding-block: var(--space-2); }
     .utility-qr-scan { width: min(100%, 144px); }
+    .utility-qr-stage { gap: var(--space-2); }
+    .utility-qr-stage .qr-label-print-frame { width: min(100%, 170px); }
   }
 
   @media (max-width: 479px) and (max-height: 600px) {
