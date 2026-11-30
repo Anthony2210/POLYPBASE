@@ -1,25 +1,24 @@
-"""Admin emails for unhandled errors, with flood protection.
+"""Admin emails for errors, with flood protection.
 
-Django's error email path (`mail_admins` on the `django.request` logger) has no
-built-in throttling, so this module provides a handler that sends at most one
-email per distinct error per period. See `LOGGING` in `config/settings.py`.
+Django's error email path (`mail_admins` on the `django.request` and
+`django.security` loggers) has no built-in throttling, so this module provides
+a handler that limits how many emails are sent per period. See `LOGGING` in
+`config/settings.py`.
 """
 
 import hashlib
 import logging
 import os
-import tempfile
 import time
 import traceback
 from pathlib import Path
 
 from django.conf import settings
+from django.core.mail import get_connection
 from django.utils.log import AdminEmailHandler
 
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_THROTTLE_DIR = Path(tempfile.gettempdir()) / "polypbase-error-emails"
 
 
 def _now():
@@ -30,56 +29,116 @@ def _now():
 def error_fingerprint(record):
     """Return a stable key identifying one distinct error.
 
-    The log message and request path are deliberately excluded: the same
-    failure reached through different URLs must throttle together.
+    Only the exception type and the innermost frame (where the exception was
+    raised) count: exception messages often carry varying data (ids, submitted
+    values), which must not multiply emails. The log message and the request
+    path are likewise excluded, so the same failure reached through different
+    URLs or with different messages throttles together.
     """
-    exc_type, exc_value, tb = record.exc_info or (None, None, None)
-    parts = []
+    exc_type, _exc_value, tb = record.exc_info or (None, None, None)
     if exc_type is not None:
-        parts.append(f"{exc_type.__module__}.{exc_type.__qualname__}")
-        parts.append(str(exc_value))
+        parts = [f"{exc_type.__module__}.{exc_type.__qualname__}"]
         frames = traceback.extract_tb(tb) if tb is not None else []
         if frames:
             innermost = frames[-1]
             parts.extend((innermost.filename, str(innermost.lineno), innermost.name))
+        else:
+            parts.append("<no frame>")
     else:
-        parts.extend((record.getMessage(), record.pathname, str(record.lineno)))
+        # Security events (DisallowedHost, CSRF failures...) are logged without
+        # an exception; the log call site is static per event type.
+        parts = [record.name, record.pathname, str(record.lineno), record.funcName]
     digest = hashlib.sha256("\x00".join(parts).encode("utf-8", "replace")).hexdigest()
     return digest
 
 
 class ThrottledAdminEmailHandler(AdminEmailHandler):
-    """Email the admins about an error, at most once per distinct error per period.
+    """Email the admins about an error, with flood protection.
 
-    Each send is recorded in a small marker file named after the error
-    fingerprint. The marker directory lives in the service's private /tmp,
-    which systemd shares between all Gunicorn workers of the service, so the
-    limit holds across workers. When a marker cannot be written, the email is
-    still sent: reporting the error matters more than throttling.
+    At most one email per distinct error (fingerprint) per
+    ERROR_EMAIL_THROTTLE_SECONDS, and at most ERROR_EMAIL_MAX_PER_PERIOD emails
+    in total per period across all fingerprints. Send times are recorded in
+    marker files under settings.ERROR_EMAIL_THROTTLE_DIR (the service's private
+    /tmp, shared by all Gunicorn workers; the markers disappear when the
+    service stops, so the throttle resets on restart). The email is sent
+    first and the marker is written only after a successful send, so a failed
+    send does not consume the window; the failure is logged as one WARNING.
+    If a marker cannot be written, the email has still been sent. Records
+    flagged force_error_email (send_test_error_email --force) bypass the
+    throttle without recording a send. `last_outcome` and `last_error` expose
+    the most recent outcome to the send_test_error_email command.
     """
 
-    def emit(self, record):
-        # A record flagged by send_test_error_email --force bypasses the
-        # throttle and does not record a send, so a test cannot suppress
-        # later real error emails.
-        if getattr(record, "force_error_email", False):
-            super().emit(record)
-            return
-        if self._is_throttled(record):
-            return
-        super().emit(record)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.last_outcome = None  # "sent" | "failed" | "throttled" | "no_admins"
+        self.last_error = None
+        self._send_succeeded = False
+        self._send_error = None
 
-    def _is_throttled(self, record):
-        period = getattr(settings, "ERROR_EMAIL_THROTTLE_SECONDS", 3600)
-        directory = Path(
-            getattr(settings, "ERROR_EMAIL_THROTTLE_DIR", DEFAULT_THROTTLE_DIR)
-        )
-        fingerprint = error_fingerprint(record)
+    def emit(self, record):
         now = _now()
-        marker = directory / f"{fingerprint}.sent"
+        self.last_error = None
+        force = getattr(record, "force_error_email", False)
+        if not settings.ADMINS:
+            self.last_outcome = "no_admins"
+            return
+        if not force and self._is_throttled(record, now):
+            self.last_outcome = "throttled"
+            return
+        if self._send(record):
+            self.last_outcome = "sent"
+            if not force:
+                self._record_sent(record, now)
+        else:
+            self.last_outcome = "failed"
+
+    def connection(self):
+        # fail_silently=False so a failed send raises instead of being
+        # swallowed; send_mail catches it and reports it once, as a WARNING.
+        return get_connection(backend=self.email_backend, fail_silently=False)
+
+    def send_mail(self, subject, message, *args, **kwargs):
+        kwargs.pop("fail_silently", None)
+        try:
+            super().send_mail(subject, message, *args, **kwargs)
+        except Exception as error:
+            self._send_error = error
+            return
+        self._send_succeeded = True
+
+    def _send(self, record):
+        """Run AdminEmailHandler.emit and return True when the email was sent."""
+        self._send_succeeded = False
+        self._send_error = None
+        super().emit(record)
+        if self._send_succeeded:
+            return True
+        if self._send_error is None:
+            self._send_error = RuntimeError("the report could not be built or sent")
+        self.last_error = self._send_error
+        logger.warning(
+            "Error email to ADMINS was not sent: %s: %s",
+            type(self._send_error).__name__,
+            self._send_error,
+        )
+        return False
+
+    def _is_throttled(self, record, now):
+        period = settings.ERROR_EMAIL_THROTTLE_SECONDS
+        directory = Path(settings.ERROR_EMAIL_THROTTLE_DIR)
+        marker = directory / f"{error_fingerprint(record)}.sent"
         sent_at = self._read_sent_at(marker)
         if sent_at is not None and now - sent_at < period:
             return True
+        recent = self._count_recent(directory, period, now)
+        return recent >= settings.ERROR_EMAIL_MAX_PER_PERIOD
+
+    def _record_sent(self, record, now):
+        period = settings.ERROR_EMAIL_THROTTLE_SECONDS
+        directory = Path(settings.ERROR_EMAIL_THROTTLE_DIR)
+        fingerprint = error_fingerprint(record)
+        marker = directory / f"{fingerprint}.sent"
         try:
             directory.mkdir(parents=True, exist_ok=True)
             self._prune(directory, period, now)
@@ -87,8 +146,23 @@ class ThrottledAdminEmailHandler(AdminEmailHandler):
             partial.write_text(f"{now:.0f}\n", encoding="ascii")
             os.replace(partial, marker)
         except OSError:
-            logger.warning("Error-email throttle marker could not be written.")
-        return False
+            logger.warning(
+                "Error-email throttle marker could not be written; "
+                "the email was still sent."
+            )
+
+    @staticmethod
+    def _count_recent(directory, period, now):
+        try:
+            markers = list(directory.glob("*.sent"))
+        except OSError:
+            return 0
+        count = 0
+        for marker in markers:
+            sent_at = ThrottledAdminEmailHandler._read_sent_at(marker)
+            if sent_at is not None and now - sent_at < period:
+                count += 1
+        return count
 
     @staticmethod
     def _read_sent_at(marker):

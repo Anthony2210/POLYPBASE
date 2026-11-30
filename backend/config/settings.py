@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import logging
 import os
 import re
 import sys
@@ -21,6 +22,8 @@ from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 from .demo import demo_configuration
+
+logger = logging.getLogger(__name__)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -94,31 +97,56 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
-EMAIL_ADDRESS_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+EMAIL_ADDRESS_PATTERN = re.compile(r"[^@\s]+@[^@\s]+")
+
+
+def _split_admin_entries(raw):
+    """Split on commas, ignoring commas inside quoted display names."""
+    entries = []
+    current = []
+    in_quotes = False
+    for character in raw:
+        if character == '"':
+            in_quotes = not in_quotes
+            current.append(character)
+        elif character == "," and not in_quotes:
+            entries.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    entries.append("".join(current))
+    return [entry.strip() for entry in entries if entry.strip()]
 
 
 def _parse_admins(raw):
     """Parse the DJANGO_ADMINS value into Django's ADMINS list of 2-tuples.
 
-    The format is a comma-separated list of `Name <address>` or bare
-    `address` entries. An empty value means no error email at all.
+    The format is a comma-separated list of `Name <address>` or bare `address`
+    entries; quoted names may contain commas and dotless domains (ops@localhost)
+    are accepted. An empty value means no error email at all. Invalid entries
+    never stop the service: they are ignored with one startup WARNING naming
+    their position, not their value.
     """
     admins = []
-    for entry in raw.split(","):
-        entry = entry.strip()
-        if not entry:
-            continue
+    invalid = []
+    for position, entry in enumerate(_split_admin_entries(raw), start=1):
         name, address = parseaddr(entry)
         if not EMAIL_ADDRESS_PATTERN.fullmatch(address or ""):
-            raise ImproperlyConfigured(
-                f"DJANGO_ADMINS entry {entry!r} must be 'Name <address>' or 'address'."
-            )
+            invalid.append(position)
+            continue
         admins.append((name.strip(), address))
+    if invalid:
+        logger.warning(
+            "DJANGO_ADMINS: ignoring invalid entries at position(s) %s; expected "
+            "'Name <address>' or 'address' (quoted names may contain commas).",
+            ", ".join(str(position) for position in invalid),
+        )
     return admins
 
 
-# Recipients of the error emails sent on unhandled production errors (see the
-# LOGGING configuration below). Empty means no email and no error at startup.
+# Recipients of the error emails sent on unhandled production errors and
+# security events (see the LOGGING configuration below). Empty means no email
+# and no error at startup.
 ADMINS = [] if DEMO_MODE else _parse_admins(os.getenv("DJANGO_ADMINS", ""))
 
 # Public base URL embedded in QR codes (no trailing slash). A scanned QR code
@@ -215,11 +243,13 @@ MIDDLEWARE = [
 
 POLYPBASE_LOG_SLOW_API = env_flag("POLYPBASE_LOG_SLOW_API")
 
-# Unhandled request errors (HTTP 500) are emailed to ADMINS through Django's
-# mail_admins path, throttled so a repeating failure cannot flood the mailbox
-# (config.error_email.ThrottledAdminEmailHandler). The email handler sits on the
-# django.request logger only: automatic jobs (probe collection, backups) run as
-# management commands and never log there, so they stay out of scope.
+# Unhandled request errors (HTTP 500) and security events (DisallowedHost,
+# other SuspiciousOperation, CSRF failures) are emailed to ADMINS through
+# Django's mail_admins path, throttled so a repeating failure cannot flood the
+# mailbox (config.error_email.ThrottledAdminEmailHandler). The email handlers
+# sit on the django.request and django.security loggers only: automatic jobs
+# (probe collection, backups) run as management commands and never log there,
+# so they stay out of scope.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -238,14 +268,27 @@ LOGGING = {
             "filters": ["require_debug_false"],
             "class": "config.error_email.ThrottledAdminEmailHandler",
         },
+        # Security events are logged at WARNING (CSRF) or ERROR
+        # (SuspiciousOperation), production only via require_debug_false.
+        "mail_admins_security": {
+            "level": "WARNING",
+            "filters": ["require_debug_false"],
+            "class": "config.error_email.ThrottledAdminEmailHandler",
+        },
     },
     "loggers": {
         # Same console behavior as Django's defaults; error emails are scoped to
-        # django.request so only unhandled HTTP request errors are emailed.
+        # django.request and django.security so only unhandled request errors
+        # and security events are emailed.
         "django": {"handlers": ["console"], "level": "INFO"},
         "django.request": {
             "handlers": ["console", "mail_admins"],
             "level": "ERROR",
+            "propagate": False,
+        },
+        "django.security": {
+            "handlers": ["console", "mail_admins_security"],
+            "level": "WARNING",
             "propagate": False,
         },
     },
@@ -440,11 +483,15 @@ def _optional_positive_seconds(name):
     return value
 
 
-# Flood protection for the 500 error emails: at most one email per distinct
-# error per period, recorded in marker files under ERROR_EMAIL_THROTTLE_DIR.
+# Flood protection for the error emails: at most one email per distinct error
+# per period, and at most ERROR_EMAIL_MAX_PER_PERIOD emails in total per period,
+# recorded in marker files under ERROR_EMAIL_THROTTLE_DIR.
 ERROR_EMAIL_THROTTLE_SECONDS = (
     _optional_positive_seconds("ERROR_EMAIL_THROTTLE_SECONDS") or 3600
 )
+ERROR_EMAIL_MAX_PER_PERIOD = int(os.getenv("ERROR_EMAIL_MAX_PER_PERIOD", "10"))
+if ERROR_EMAIL_MAX_PER_PERIOD <= 0:
+    raise ImproperlyConfigured("ERROR_EMAIL_MAX_PER_PERIOD must be a positive integer.")
 ERROR_EMAIL_THROTTLE_DIR = Path(tempfile.gettempdir()) / "polypbase-error-emails"
 
 
