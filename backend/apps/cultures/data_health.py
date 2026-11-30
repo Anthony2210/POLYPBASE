@@ -22,7 +22,7 @@ most ``example_limit`` example ids, never names or free text, so the output can
 be emailed safely.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone as dt_timezone
 
 from django.db import connection
@@ -50,6 +50,9 @@ class CheckResult:
     name: str
     count: int
     examples: tuple
+    # Optional per-check extras (for example a count of malformed values that
+    # were skipped), merged into the JSON entry after the common keys.
+    extra: dict = field(default_factory=dict)
 
     @property
     def ok(self):
@@ -61,11 +64,14 @@ class CheckResult:
             "ok": self.ok,
             "count": self.count,
             "examples": list(self.examples),
+            **self.extra,
         }
 
 
-def _finish(name, count, examples):
-    return CheckResult(name=name, count=count, examples=tuple(examples))
+def _finish(name, count, examples, extra=None):
+    return CheckResult(
+        name=name, count=count, examples=tuple(examples), extra=extra or {}
+    )
 
 
 def _ids(name, qs, example_limit):

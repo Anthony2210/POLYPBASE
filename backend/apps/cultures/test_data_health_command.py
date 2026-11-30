@@ -64,8 +64,10 @@ class DataHealthCommandTests(DataHealthTestCase):
             report["summary"]["failing"],
             report["summary"]["checks"] - len([c for c in report["checks"] if c["ok"]]),
         )
+        base_keys = {"name", "ok", "count", "examples"}
         for entry in report["checks"]:
-            self.assertEqual(set(entry), {"name", "ok", "count", "examples"}, entry)
+            self.assertLessEqual(set(entry), base_keys | {"skipped_non_integer_values"}, entry)
+            self.assertLessEqual(base_keys, set(entry), entry)
         failing = self.check(report, "unclassified_movements")
         self.assertEqual(failing["count"], 1)
         self.assertEqual(len(failing["examples"]), 1)

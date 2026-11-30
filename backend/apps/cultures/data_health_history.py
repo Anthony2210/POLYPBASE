@@ -6,7 +6,9 @@ SQL-side aggregation, bounded examples, sources documented per check.
 """
 
 from django.db import connection
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q, TextField, Value
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast, Concat, Coalesce
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
@@ -317,20 +319,50 @@ def check_measurement_foreign_reference(*, organization_id, example_limit):
     return _ids("measurement_foreign_reference", qs, example_limit)
 
 
+def _movement_key_text(annotation="movement_key"):
+    """AuditLog metadata movement_id as text, NULL-safe.
+
+    The JSON key is always compared as text against a pk cast to text: on
+    PostgreSQL a ``jsonb = bigint`` comparison is an operator error.
+    """
+    return Coalesce(
+        KeyTextTransform("movement_id", "metadata"),
+        Value(""),
+        output_field=TextField(),
+    )
+
+
 def check_movement_without_audit(*, organization_id, example_limit):
     """Movements with no audit entry referencing them in the same institution.
 
     Source: location diagnostic MOVEMENT_WITHOUT_LINKED_AUDIT (AuditLog metadata
     movement_id, scoped to the box institution).
+
+    The audited (institution, movement id) pairs are extracted once and matched
+    with a single uncorrelated anti-join, so the cost is O(audit rows +
+    movements), not one correlated subquery per movement.
     """
-    qs = BoxMovement.objects.annotate(
-        audited=Exists(
-            AuditLog.objects.filter(
-                organization_id=OuterRef("box__organization_id"),
-                metadata__movement_id=OuterRef("pk"),
+    audited_pairs = (
+        AuditLog.objects.filter(metadata__has_key="movement_id")
+        .annotate(movement_key=_movement_key_text())
+        .annotate(
+            pair=Concat(
+                F("organization_id"), Value(":"), F("movement_key"),
+                output_field=TextField(),
             )
         )
-    ).filter(audited=False)
+        .values("pair")
+    )
+    qs = (
+        BoxMovement.objects.annotate(pk_text=Cast("pk", TextField()))
+        .annotate(
+            pair=Concat(
+                F("box__organization_id"), Value(":"), F("pk_text"),
+                output_field=TextField(),
+            )
+        )
+        .exclude(pair__in=audited_pairs)
+    )
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
     return _ids("movement_without_audit", qs, example_limit)
@@ -340,9 +372,18 @@ def check_audit_dangling_movement_reference(*, organization_id, example_limit):
     """Audit entries referencing a movement id that is not persisted.
 
     Source: location diagnostic AUDITED_MOVEMENT_NOT_FOUND.
+
+    The movement id list is one uncorrelated subquery of pks cast to text; the
+    JSON key is compared as text (a ``jsonb = bigint`` comparison would be an
+    operator error on PostgreSQL).
     """
-    qs = AuditLog.objects.filter(metadata__has_key="movement_id").exclude(
-        metadata__movement_id__in=BoxMovement.objects.values("pk")
+    movement_ids = BoxMovement.objects.annotate(
+        pk_text=Cast("pk", TextField())
+    ).values("pk_text")
+    qs = (
+        AuditLog.objects.filter(metadata__has_key="movement_id")
+        .annotate(movement_key=_movement_key_text())
+        .exclude(movement_key__in=movement_ids)
     )
     if organization_id is not None:
         qs = qs.filter(organization_id=organization_id)
@@ -354,6 +395,11 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
 
     Source: location diagnostic AUDITED_LOCATION_NOT_FOUND (metadata keys
     closed_location_ids and legacy_closed_location_ids).
+
+    Only array values are expanded (a legacy non-array value must never crash
+    the command); only integer entries are compared, as bigint against the
+    primary key so PostgreSQL uses the index. Entries that are not in-range
+    integers are skipped and counted separately in ``skipped_non_integer_values``.
     """
     audit_table = AuditLog._meta.db_table
     location_table = BoxLocation._meta.db_table
@@ -361,18 +407,34 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
     if organization_id is not None:
         org_clause = " AND a.organization_id = %s"
     if connection.vendor == "postgresql":
+        # Guard each key separately: jsonb_array_elements() rejects non-arrays.
+        elements = (
+            "CASE WHEN jsonb_typeof(a.metadata -> 'closed_location_ids') = 'array'"
+            " THEN a.metadata -> 'closed_location_ids' ELSE '[]'::jsonb END"
+            " || CASE WHEN jsonb_typeof(a.metadata -> 'legacy_closed_location_ids') = 'array'"
+            " THEN a.metadata -> 'legacy_closed_location_ids' ELSE '[]'::jsonb END"
+        )
+        # In-range integer text only: the ::bigint cast must never overflow or
+        # see a fraction. CASE keeps the cast unevaluated for other values.
+        integer_guard = "j.value #>> '{{}}' ~ '^-?[0-9]{{1,18}}$'"
         params = [organization_id] if organization_id is not None else []
         sql = f"""
             SELECT DISTINCT a.id
             FROM {audit_table} a,
-            LATERAL jsonb_array_elements(
-                coalesce(a.metadata -> 'closed_location_ids', '[]'::jsonb)
-                || coalesce(a.metadata -> 'legacy_closed_location_ids', '[]'::jsonb)
-            ) AS j(value)
-            WHERE jsonb_typeof(j.value) = 'number'{org_clause}
+            LATERAL jsonb_array_elements({elements}) AS j(value)
+            WHERE jsonb_typeof(j.value) = 'number'
+              AND {integer_guard}{org_clause}
               AND NOT EXISTS (
-                  SELECT 1 FROM {location_table} l WHERE l.id::text = j.value #>> '{{}}'
+                  SELECT 1 FROM {location_table} l
+                  WHERE l.id = CASE WHEN {integer_guard}
+                                    THEN (j.value #>> '{{}}')::bigint END
               )
+        """
+        skipped_sql = f"""
+            SELECT count(*)
+            FROM {audit_table} a,
+            LATERAL jsonb_array_elements({elements}) AS j(value)
+            WHERE NOT (jsonb_typeof(j.value) = 'number' AND {integer_guard}){org_clause}
         """
     else:
         params = (
@@ -387,10 +449,26 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
             WHERE json_type(a.metadata -> 'legacy_closed_location_ids') = 'array' AND j.type = 'integer'{org_clause}
               AND NOT EXISTS (SELECT 1 FROM {location_table} l WHERE l.id = j.value)
         """
+        skipped_sql = f"""
+            SELECT
+              (SELECT count(*) FROM {audit_table} a, json_each(a.metadata -> 'closed_location_ids') j
+               WHERE json_type(a.metadata -> 'closed_location_ids') = 'array'
+                 AND j.type <> 'integer'{org_clause})
+            + (SELECT count(*) FROM {audit_table} a, json_each(a.metadata -> 'legacy_closed_location_ids') j
+               WHERE json_type(a.metadata -> 'legacy_closed_location_ids') = 'array'
+                 AND j.type <> 'integer'{org_clause})
+        """
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         ids = [row[0] for row in cursor.fetchall()]
-    return _finish("audit_dangling_location_reference", len(ids), ids[:example_limit])
+        cursor.execute(skipped_sql, params)
+        skipped = cursor.fetchone()[0]
+    return _finish(
+        "audit_dangling_location_reference",
+        len(ids),
+        ids[:example_limit],
+        extra={"skipped_non_integer_values": skipped},
+    )
 
 
 HISTORY_CHECKS = (

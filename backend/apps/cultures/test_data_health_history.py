@@ -238,13 +238,22 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
             object_id=self.box.global_code,
             metadata={
                 "closed_location_ids": [999999],
-                "legacy_closed_location_ids": [888888],
+                "legacy_closed_location_ids": [888888, "not-a-number"],
             },
+        )
+        # A legacy non-array value must be skipped, never crash the command.
+        AuditLog.objects.create(
+            organization=self.org,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=self.box.global_code,
+            metadata={"closed_location_ids": "not-an-array"},
         )
         code, report = self.run_json()
         result = self.check(report, "audit_dangling_location_reference")
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [audit.pk])
+        self.assertEqual(result["skipped_non_integer_values"], 1)
 
     def test_global_identity_multiple_species(self):
         code, report = self.run_json()
