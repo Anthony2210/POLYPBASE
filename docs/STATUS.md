@@ -34,6 +34,7 @@
 - The schema actually in service was not rechecked. Verify the earlier HSTS observations, probes, and backups separately; do not assume they were resolved or are still current.
 - Before enabling week-only precision, decide ordering around subculture, handling of unresolved scientific states, and location and temperature assignment without inference.
 - Before enabling donation acceptance, decide stock and status policies, destination materialization, and history access.
+- Weekly CSV export: a box week can now hold a bonus initial count plus a regular record; what the weekly wide CSV cell shows in that case is undecided (regular record, bonus, extra initial-count columns, or a separate listing). See [exports](reference/imports-exports-transfers.md#current-exports).
 - The [one-off campaign records](archive/README.md) are historical evidence, not procedures to rerun. Removing their tools does not verify production data. Any new data recovery requires its own evidence and approval.
 
 See the [durable decisions](DECISIONS.md) and [domain references](INDEX.md).
