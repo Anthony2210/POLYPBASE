@@ -125,6 +125,8 @@ type TrendLabels = {
   enteredBy?: string;
   // Observer label of the initial measurement; other readings keep enteredBy.
   initialObservedBy?: string;
+  // Type label of the bonus initial count; other readings keep the polyps label.
+  initialMeasurement?: string;
   historicalUser?: string;
   location: string;
   sourceLocation?: string;
@@ -1709,6 +1711,17 @@ function buildMeasurementDetailLines(
           })),
         ]
       : chartBiologicalValues(measurement, labels);
+
+  // The bonus initial count is the first point: label its count line as the
+  // initial count instead of an ordinary polyp reading.
+  if (
+    !('kind' in measurement) &&
+    measurement.isInitial &&
+    labels.initialMeasurement &&
+    lines.length > 0
+  ) {
+    lines[0] = { ...lines[0], label: labels.initialMeasurement };
+  }
 
   if (locationName) {
     lines.push({
