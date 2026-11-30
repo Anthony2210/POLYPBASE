@@ -1226,6 +1226,7 @@ test('SubcultureModal: expanded children preserve explicit zero versus empty, fo
   const children = [0, 0, 12].map((count, index) => ({
     thermal_zone_id: index === 2 ? 3 : 2,
     copy_origin: true,
+    copy_planned_weekday: true,
     allocated_polyps: count,
     notes: '',
   }));
@@ -1478,7 +1479,13 @@ test('SubcultureModal: known current zero preserves optional blank versus explic
     reason: '',
     notes: '',
     children: [
-      { thermal_zone_id: 2, allocated_polyps: 0, copy_origin: true, notes: '' },
+      {
+        thermal_zone_id: 2,
+        allocated_polyps: 0,
+        copy_origin: true,
+        copy_planned_weekday: true,
+        notes: '',
+      },
     ],
   });
   h.modal.unmount();

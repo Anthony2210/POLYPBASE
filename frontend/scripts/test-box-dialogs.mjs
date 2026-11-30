@@ -393,7 +393,12 @@ for (const language of ['fr', 'en']) {
     );
     assert.deepEqual(
       fields.map((field) => field.props.name),
-      ['children.0.thermal_zone_id', 'children.0.allocated_polyps', 'notes'],
+      [
+        'children.0.thermal_zone_id',
+        'children.0.allocated_polyps',
+        'copy_planned_weekday',
+        'notes',
+      ],
     );
     const allocationField = fields.find(
       (field) => field.props.name === 'children.0.allocated_polyps',

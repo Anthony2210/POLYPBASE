@@ -58,6 +58,8 @@ export default function SubcultureModal({
     [box.organization.id, zones],
   );
   const [notes, setNotes] = useState('');
+  // Checked by default: each child inherits the parent's planned weekday unless unchecked.
+  const [copyPlannedWeekday, setCopyPlannedWeekday] = useState(true);
   // Keep the revision observed when preparing this intent; a refresh must not silently rebase it.
   const [expectedRevision, setExpectedRevision] = useState(() => box.current_polyp_state?.revision ?? '');
   const nextKey = useRef(2);
@@ -113,6 +115,7 @@ export default function SubcultureModal({
       thermal_zone_id: child.thermal_zone_id,
       allocated_polyps: parseAllocatedPolyps(child.allocatedPolyps),
       copy_origin: true,
+      copy_planned_weekday: copyPlannedWeekday,
       notes: '',
     }));
 
@@ -223,6 +226,17 @@ export default function SubcultureModal({
                   {children.length >= MAX_SUBCULTURE_CHILDREN ? <small>{text.childLimit}</small> : null}
                 </div>
               </div>
+
+              <label>
+                <input
+                  type="checkbox"
+                  name="copy_planned_weekday"
+                  checked={copyPlannedWeekday}
+                  disabled={isBusy}
+                  onChange={(event) => setCopyPlannedWeekday(event.target.checked)}
+                />
+                {t('subcultureCopyPlannedWeekday')}
+              </label>
 
               <label className="quantitative-subculture-note">
                 {text.note}
