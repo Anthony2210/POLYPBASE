@@ -1,0 +1,372 @@
+"""History checks of ``check_data_health``: movements, measurements, references, audits, taxonomy.
+
+Split from ``test_data_health`` to keep each test module reviewable. Same fake
+data approach: one clean and one failing case per check.
+"""
+
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TransactionTestCase
+
+from apps.audit.models import AuditLog
+from apps.cultures.models import BoxLocation, BoxMovement
+from apps.measurements.models import BiologicalMeasurement
+from apps.taxonomy.models import (
+    GlobalStrainIdentity,
+    LocalStrainIdentity,
+    OrganizationSpeciesCode,
+    Strain,
+)
+
+from .test_data_health import (
+    DataHealthFixtures,
+    DataHealthTestCase,
+    SchemaSurgeryMixin,
+    T0,
+)
+
+
+class DataHealthHistoryCheckTests(DataHealthTestCase):
+    def test_weekly_movement_candidates(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "weekly_movement_candidates")
+        ordinary = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=1),
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        unclassified = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=2),
+            kind=BoxMovement.Kind.UNCLASSIFIED,
+        )
+        code, report = self.run_json()
+        self.assertEqual(code, 1)
+        result = self.check(report, "weekly_movement_candidates")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"][0]["box_id"], self.box.pk)
+        self.assertEqual(
+            set(result["examples"][0]["movement_ids"]), {ordinary.pk, unclassified.pk}
+        )
+
+    def test_unclassified_movements(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "unclassified_movements")
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=1),
+            kind=BoxMovement.Kind.UNCLASSIFIED,
+        )
+        code, report = self.run_json()
+        result = self.check(report, "unclassified_movements")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [movement.pk])
+
+    def test_movement_foreign_period_link(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "movement_foreign_period_link")
+        other_box = self._make_box("AAA-BBB-1.002")
+        other_location = BoxLocation.objects.create(
+            box=other_box, thermal_zone=self.zone, starts_at=T0
+        )
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone,
+            moved_at=T0,
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+            destination_location=other_location,
+        )
+        code, report = self.run_json()
+        result = self.check(report, "movement_foreign_period_link")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [movement.pk])
+
+    def test_movement_period_mismatch(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "movement_period_mismatch")
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=3),
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+        )
+        code, report = self.run_json()
+        result = self.check(report, "movement_period_mismatch")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [movement.pk])
+
+    def test_measurement_null_vs_zero(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "measurement_null_vs_zero")
+        BiologicalMeasurement.objects.bulk_create(
+            [
+                BiologicalMeasurement(
+                    box=self.box,
+                    measured_on=date(2026, 12, 2),
+                    polyp_count=1,
+                    strobila_count=None,
+                    origin=BiologicalMeasurement.Origin.DIRECT_ENTRY,
+                    observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+                    week_start=BiologicalMeasurement.week_start_for(date(2026, 12, 2)),
+                )
+            ]
+        )
+        code, report = self.run_json()
+        result = self.check(report, "measurement_null_vs_zero")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(len(result["examples"]), 1)
+
+    def test_foreign_zone_reference(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "foreign_zone_reference")
+        box = self._make_box("AAA-BBB-1.002", thermal_zone=self.foreign_zone)
+        location = BoxLocation.objects.create(
+            box=self.box, thermal_zone=self.foreign_zone, starts_at=T0
+        )
+        code, report = self.run_json()
+        result = self.check(report, "foreign_zone_reference")
+        self.assertEqual(result["count"], 2)
+        relations = {e["relation"] for e in result["examples"]}
+        self.assertEqual(relations, {"Box.thermal_zone", "BoxLocation.thermal_zone"})
+        self.assertIn(
+            box.pk,
+            [
+                e["id"]
+                for e in result["examples"]
+                if e["relation"] == "Box.thermal_zone"
+            ],
+        )
+        self.assertIn(
+            location.pk,
+            [
+                e["id"]
+                for e in result["examples"]
+                if e["relation"] == "BoxLocation.thermal_zone"
+            ],
+        )
+
+    def test_foreign_strain_reference(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "foreign_strain_reference")
+        box = self._make_box("AAA-BBB-1.002", strain=self.foreign_strain)
+        code, report = self.run_json()
+        result = self.check(report, "foreign_strain_reference")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [box.pk])
+
+    def test_measurement_foreign_reference(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "measurement_foreign_reference")
+        foreign_box = self._make_box(
+            "CCC-DDD-1.001", organization=self.other_org, strain=self.foreign_strain
+        )
+        user = get_user_model().objects.create_user(
+            username="outsider", email="outsider@example.com"
+        )
+        foreign_measurement = self._make_measurement(foreign_box, date(2026, 11, 25))
+        BiologicalMeasurement.objects.bulk_create(
+            [
+                BiologicalMeasurement(
+                    box=self.box,
+                    measured_on=date(2026, 12, 2),
+                    polyp_count=1,
+                    environment_source_box=foreign_box,
+                    week_start=BiologicalMeasurement.week_start_for(date(2026, 12, 2)),
+                ),
+                BiologicalMeasurement(
+                    box=self.box,
+                    measured_on=date(2026, 12, 9),
+                    polyp_count=1,
+                    duplicate_of=foreign_measurement,
+                    week_start=BiologicalMeasurement.week_start_for(date(2026, 12, 9)),
+                ),
+                BiologicalMeasurement(
+                    box=self.box,
+                    measured_on=date(2026, 12, 16),
+                    polyp_count=1,
+                    original_observer=user,
+                    observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+                    week_start=BiologicalMeasurement.week_start_for(date(2026, 12, 16)),
+                ),
+            ]
+        )
+        code, report = self.run_json()
+        result = self.check(report, "measurement_foreign_reference")
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(len(result["examples"]), 3)
+
+    def test_movement_without_audit(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "movement_without_audit")
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=1),
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+        )
+        code, report = self.run_json()
+        result = self.check(report, "movement_without_audit")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [movement.pk])
+
+    def test_audit_dangling_movement_reference(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "audit_dangling_movement_reference")
+        audit = AuditLog.objects.create(
+            organization=self.org,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=self.box.global_code,
+            metadata={"movement_id": 999999},
+        )
+        code, report = self.run_json()
+        result = self.check(report, "audit_dangling_movement_reference")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [audit.pk])
+
+    def test_audit_dangling_location_reference(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "audit_dangling_location_reference")
+        audit = AuditLog.objects.create(
+            organization=self.org,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=self.box.global_code,
+            metadata={
+                "closed_location_ids": [999999],
+                "legacy_closed_location_ids": [888888],
+            },
+        )
+        code, report = self.run_json()
+        result = self.check(report, "audit_dangling_location_reference")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [audit.pk])
+
+    def test_global_identity_multiple_species(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "global_identity_multiple_species")
+        identity = GlobalStrainIdentity.objects.create()
+        self.strain.global_identity = identity
+        self.strain.save()
+        Strain.objects.create(
+            species=self.species_b,
+            organization=self.other_org,
+            code="CCC-DDD-2",
+            global_identity=identity,
+        )
+        code, report = self.run_json()
+        result = self.check(report, "global_identity_multiple_species")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"][0]["species_count"], 2)
+
+    def test_local_identity_assignment_mismatch(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "local_identity_assignment_mismatch")
+        foreign_assignment = OrganizationSpeciesCode.objects.create(
+            organization=self.other_org, species=self.species, code="ZZZ"
+        )
+        LocalStrainIdentity.objects.create(
+            strain=self.strain, species_code_assignment=foreign_assignment
+        )
+        code, report = self.run_json()
+        result = self.check(report, "local_identity_assignment_mismatch")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(len(result["examples"]), 1)
+
+
+class DataHealthHistorySchemaTests(
+    SchemaSurgeryMixin, DataHealthFixtures, TransactionTestCase
+):
+    def setUp(self):
+        self._build_baseline()
+
+    def test_movement_week_key_mismatch(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "movement_week_key_mismatch")
+        movement = None
+        self._drop_constraint(
+            BoxMovement,
+            "box_movement_week_matches_moved_at",
+            fakes=lambda: [movement.pk],
+        )
+        movement = BoxMovement.objects.bulk_create(
+            [
+                BoxMovement(
+                    box=self.box,
+                    to_thermal_zone=self.zone_b,
+                    moved_at=T0 + timedelta(days=1),
+                    kind=BoxMovement.Kind.ORDINARY,
+                    iso_week_start=date(2026, 1, 5),
+                )
+            ]
+        )[0]
+        code, report = self.run_json()
+        result = self.check(report, "movement_week_key_mismatch")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"], [movement.pk])
+
+    def test_measurement_week_duplicates(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "measurement_week_duplicates")
+        duplicate = None
+        self._drop_constraint(
+            BiologicalMeasurement,
+            "unique_biological_measurement_per_box_week",
+            fakes=lambda: [duplicate.pk],
+        )
+        duplicate = self._make_measurement(self.box, date(2026, 11, 26), polyp_count=5)
+        code, report = self.run_json()
+        self.assertEqual(code, 1)
+        result = self.check(report, "measurement_week_duplicates")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"][0]["box_id"], self.box.pk)
+        self.assertEqual(result["examples"][0]["measurement_count"], 2)
+
+    def test_strain_species_code_duplicate(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "strain_species_code_duplicate")
+        duplicate = None
+        self._drop_constraint(
+            Strain, "unique_strain_per_species", fakes=lambda: [duplicate.pk]
+        )
+        duplicate = Strain.objects.create(
+            species=self.species, organization=self.other_org, code="AAA-BBB-1"
+        )
+        code, report = self.run_json()
+        result = self.check(report, "strain_species_code_duplicate")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"][0]["code"], "AAA-BBB-1")
+        self.assertEqual(result["examples"][0]["strain_count"], 2)
+
+    def test_owned_strain_global_duplicate(self):
+        code, report = self.run_json()
+        self.assert_clean(report, "owned_strain_global_duplicate")
+        fakes = []
+        self._drop_constraint(
+            Strain, "unique_owned_strain_per_global_identity", fakes=lambda: fakes
+        )
+        identity = GlobalStrainIdentity.objects.create()
+        fakes.append(
+            Strain.objects.create(
+                species=self.species,
+                organization=self.org,
+                code="AAA-BBB-2",
+                global_identity=identity,
+            ).pk
+        )
+        fakes.append(
+            Strain.objects.create(
+                species=self.species_b,
+                organization=self.org,
+                code="AAA-EEE-1",
+                global_identity=identity,
+            ).pk
+        )
+        code, report = self.run_json()
+        result = self.check(report, "owned_strain_global_duplicate")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["examples"][0]["strain_count"], 2)
