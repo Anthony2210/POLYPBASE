@@ -35,6 +35,7 @@
   font-style: italic;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: heading button follows the h2 rule in the same block */
 .insight-heading button {
   min-height: 38px;
   padding-inline: var(--space-3);
@@ -93,6 +94,7 @@
   border-radius: var(--radius-pill);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: series button refines its own container rule */
 .chart-series-controls button {
   min-width: 0;
   min-height: 32px;
@@ -445,6 +447,7 @@
 .lineage-inline-status p {
   margin: 0;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: status button follows the paragraph rule in the same block */
 .lineage-inline-status button {
   min-height: 38px;
   padding-inline: var(--space-3);
@@ -566,6 +569,7 @@
   width: auto;
   min-height: 44px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: count label follows the select in the toolbar */
 .measurement-history-toolbar > span {
   color: var(--color-muted);
   font-size: 0.76rem;
@@ -680,6 +684,7 @@
   list-style: none;
 }
 .measurement-history-value strong.is-missing,
+/* biome-ignore lint/style/noDescendingSpecificity: muted variants group after the base history row rules */
 .measurement-history-user span,
 .measurement-history-note p {
   color: var(--color-muted);
@@ -698,6 +703,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: expand button follows the collapsed note text rule */
 .measurement-history-note button {
   min-height: 44px;
   padding: var(--space-1) 0;
@@ -720,6 +726,7 @@
   justify-content: center;
   border-top: 1px solid var(--color-line);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: footer button refines the footer container rule */
 .measurement-history-footer button {
   min-height: 44px;
 }
@@ -796,6 +803,7 @@
     align-items: baseline;
     gap: var(--space-1) var(--space-2);
   }
+  /* biome-ignore lint/style/noDescendingSpecificity: compact layout refines the shared history row rules */
   :where(.measurement-history-user, .measurement-history-note) small {
     flex: 0 0 auto;
   }

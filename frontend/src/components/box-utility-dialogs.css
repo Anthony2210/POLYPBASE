@@ -110,6 +110,7 @@
     font-size: 0.9rem;
     font-weight: 650;
   }
+  /* biome-ignore lint/style/noDescendingSpecificity: small restyles the zone caption after the stronger strong rule */
   .move-current-zone small {
     font-size: 0.76rem;
     overflow-wrap: anywhere;
@@ -185,6 +186,7 @@
     display: block;
     overflow-wrap: anywhere;
   }
+  /* biome-ignore lint/style/noDescendingSpecificity: strong builds on the shared :is(strong, small) row styles */
   .move-location-row strong {
     font-size: 0.86rem;
     font-weight: 650;
@@ -356,11 +358,13 @@
     .box-dialog--qr .qr-label-selection-actions button:not(:disabled):hover {
       background: var(--color-surface-subtle);
     }
+    /* biome-ignore lint/style/noDescendingSpecificity: compact hover state follows the base button rule */
     .box-dialog--qr .qr-label-modal-actions button {
       min-height: 44px;
       padding-inline: var(--space-2);
       font-size: 0.86rem;
     }
+    /* biome-ignore lint/style/noDescendingSpecificity: modal action button sizing follows the shared button rule */
     .box-dialog--qr .qr-label-modal-actions button:last-child {
       color: var(--color-primary);
       border-color: var(--color-primary);
