@@ -3101,7 +3101,6 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
       'strainGps',
       'strainName',
       'strainCountryCodeLabel',
-      'historyInitialMeasurement',
       'historyInitialObservedBy',
       'createBoxInitialPolyps',
     ]) {
@@ -3127,7 +3126,6 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
     fr.strainAcquisitionFertilizationCaptive,
     'Fécondation artificielle depuis des individus captifs',
   );
-  assert.equal(fr.historyInitialMeasurement, 'Départ');
   assert.equal(
     fr.historyInitialObservedBy,
     'Nombre initial de polypes observé par',

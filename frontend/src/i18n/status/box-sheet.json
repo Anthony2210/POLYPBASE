@@ -361,6 +361,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "historyDate": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
+    }
+  },
   "historyEnteredBy": {
     "en": {
       "status": "validated",

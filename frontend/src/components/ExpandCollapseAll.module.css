@@ -1,0 +1,38 @@
+@layer components {
+  .root {
+    display: flex;
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: var(--space-1);
+  }
+
+  .button {
+    min-block-size: var(--touch-target);
+    padding-inline: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 0.76rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .button:hover:not(:disabled) {
+    background: var(--color-surface-subtle);
+    color: var(--color-ink);
+  }
+}

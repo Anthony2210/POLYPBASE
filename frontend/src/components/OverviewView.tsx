@@ -700,6 +700,7 @@ function OverviewMiniChart({
           salinity: 'PSU',
           temperature: t('temperature'),
           dailyTemperature: t('dailyTemperatureAggregate'),
+          temperatureLocale: language,
           temperatureMultipleSources: t('temperatureMultipleSources'),
           temperatureCombinedSources: t('temperatureCombinedSources'),
           temperatureHistoricalSource: t('temperatureHistoricalSource'),

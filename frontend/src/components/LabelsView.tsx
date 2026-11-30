@@ -15,6 +15,8 @@ import {
 } from '../utils/qrLabels';
 import BoxTrackingPreview from './BoxTrackingPreview';
 
+import ExpandCollapseAll from './ExpandCollapseAll';
+
 import PageLoader from './PageLoader';
 
 type LabelsViewLabels = QrLabelPreparationLabels & {
@@ -24,14 +26,16 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   qrLabelAddResults: (count: number) => string;
   qrLabelAddResultsCompact: (count: number) => string;
   qrLabelClearSelection: string;
+  qrLabelCollapseAll: string;
+  qrLabelExpandAll: string;
   qrLabelNoEligibleBoxes: string;
   qrLabelNoMatches: string;
 
   qrLabelPrintCount: (count: number) => string;
 
   qrLabelSearchTitle: string;
-  qrLabelSelectedSingular: string;
-  qrLabelSelectedPlural: string;
+  qrLabelSelected: (count: number) => string;
+  qrLabelSpeciesGroups: string;
 
   pageTitle: string;
   qrLabelSearchPlaceholder: string;
@@ -168,9 +172,7 @@ export default function LabelsView({
   }
 
   return (
-    <section
-      className={`profile-page labels-page${selectedLabels.length ? ' has-selection' : ''}`}
-    >
+    <section className="profile-page labels-page">
       <section className="profile-block profile-label-section">
         <section className="label-step-card label-selection-card">
           <div className="profile-label-toolbar">
@@ -201,7 +203,7 @@ export default function LabelsView({
             <button
               className="secondary-button label-add-results"
               type="button"
-              aria-label={labels.qrLabelAddResults(labelBoxes.length)}
+              aria-label={labels.qrLabelAddResults(labelBoxesToAdd.length)}
               disabled={!labelBoxesToAdd.length}
               onClick={() => {
                 for (const box of labelBoxesToAdd)
@@ -209,52 +211,48 @@ export default function LabelsView({
               }}
             >
               <span className="label-add-results-full">
-                {labels.qrLabelAddResults(labelBoxes.length)}
+                {labels.qrLabelAddResults(labelBoxesToAdd.length)}
               </span>
               <span className="label-add-results-compact" aria-hidden="true">
-                {labels.qrLabelAddResultsCompact(labelBoxes.length)}
+                {labels.qrLabelAddResultsCompact(labelBoxesToAdd.length)}
               </span>
             </button>
           </div>
 
-          {selectedLabels.length > 0 ? (
-            <div className="label-selection-dock">
-              {/* biome-ignore lint/a11y/useSemanticElements: The dock groups actions, not form fields. */}
-              <div
-                className="label-selection-bar"
-                role="group"
-                aria-label={labels.pageTitle}
-              >
-                <div className="label-selection-summary" role="status">
-                  <strong>
-                    <b>{selectedLabels.length}</b>{' '}
-                    {selectedLabels.length === 1
-                      ? labels.qrLabelSelectedSingular
-                      : labels.qrLabelSelectedPlural}
-                  </strong>
-                </div>
-                <div className="label-selection-actions">
-                  <button
-                    className="label-selection-clear"
-                    type="button"
-                    aria-label={labels.qrLabelClearSelection}
-                    onClick={onClearQrLabelSelection}
-                  >
-                    {labels.qrLabelClearSelection}
-                  </button>
-                  <button
-                    className="primary-button label-selection-print"
-                    type="button"
-                    disabled={isPreparing}
-                    onClick={() => void handlePrint()}
-                  >
-                    <Printer size={17} aria-hidden="true" />
-                    {labels.qrLabelPrintCount(selectedLabels.length)}
-                  </button>
-                </div>
+          <div className="label-selection-dock">
+            {/* biome-ignore lint/a11y/useSemanticElements: The dock groups actions, not form fields. */}
+            <div
+              className="label-selection-bar"
+              role="group"
+              aria-label={labels.pageTitle}
+            >
+              <div className="label-selection-summary" role="status">
+                <strong>
+                  <b>{selectedLabels.length}</b>{' '}
+                  {labels.qrLabelSelected(selectedLabels.length)}
+                </strong>
+              </div>
+              <div className="label-selection-actions">
+                <button
+                  className="label-selection-clear"
+                  type="button"
+                  aria-label={labels.qrLabelClearSelection}
+                  onClick={onClearQrLabelSelection}
+                >
+                  {labels.qrLabelClearSelection}
+                </button>
+                <button
+                  className="primary-button label-selection-print"
+                  type="button"
+                  disabled={isPreparing || !selectedLabels.length}
+                  onClick={() => void handlePrint()}
+                >
+                  <Printer size={17} aria-hidden="true" />
+                  {labels.qrLabelPrintCount(selectedLabels.length)}
+                </button>
               </div>
             </div>
-          ) : null}
+          </div>
           <div role="status">{isPreparing ? labels.qrLabelPreparing : ''}</div>
           {printFailure ? (
             <div>
@@ -282,6 +280,29 @@ export default function LabelsView({
                   {labels.qrLabelRetry}
                 </button>
               ) : null}
+            </div>
+          ) : null}
+
+          {labelGroups.length ? (
+            <div className="label-species-bulk">
+              <ExpandCollapseAll
+                label={labels.qrLabelSpeciesGroups}
+                expandLabel={labels.qrLabelExpandAll}
+                collapseLabel={labels.qrLabelCollapseAll}
+                disabled={Boolean(normalizedLabelSearch)}
+                allExpanded={labelGroups.every((group) =>
+                  expandedSpecies.has(group.key),
+                )}
+                anyExpanded={labelGroups.some((group) =>
+                  expandedSpecies.has(group.key),
+                )}
+                onExpandAll={() =>
+                  setExpandedSpecies(
+                    new Set(labelGroups.map((group) => group.key)),
+                  )
+                }
+                onCollapseAll={() => setExpandedSpecies(new Set())}
+              />
             </div>
           ) : null}
 
@@ -421,6 +442,11 @@ export default function LabelsView({
                             onOpenBox={onOpenBox}
                             t={t}
                           />
+                          {box.strain.name ? (
+                            <small className="label-box-strain">
+                              {box.strain.name}
+                            </small>
+                          ) : null}
                           <small>
                             {box.thermal_zone?.name ?? labels.noZone}
                           </small>

@@ -38,7 +38,6 @@ export const boxHistory = {
     fr: 'Déplacement historique reconstruit',
     en: 'Reconstructed historical movement',
   },
-  historyInitialMeasurement: { fr: 'Départ', en: 'Start' },
   historyInitialObservedBy: {
     fr: 'Nombre initial de polypes observé par',
     en: 'Initial number of polyps observed by',

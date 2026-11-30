@@ -12,6 +12,7 @@ import { ApiError, ApiResourceCancelledError } from '../api/client';
 import { getBoxStatusPresentation } from '../boxStatus';
 import {
   getLanguageLocale,
+  selectPluralForm,
   type Language,
   type TranslationKey,
   type Translator,
@@ -1602,7 +1603,7 @@ export default function BoxPage({
               addToSelection: t('qrLabelAddToSelection'),
               alreadySelected: t('qrLabelAlreadySelected'),
               close: t('close'),
-              download: t('qrLabelDownload'),
+              physicalPreview: t('qrLabelPhysicalPreview'),
               qrLabelPreparing: t('qrLabelPreparing'),
               qrLabelPopupBlocked: t('qrLabelPopupBlocked'),
               qrLabelQrUnavailable: t('qrLabelQrUnavailable'),
@@ -1614,7 +1615,11 @@ export default function BoxPage({
               qrLabelRetry: t('qrLabelRetry'),
               print: t('print'),
               qrCode: t('qrCode'),
-              selectionCount: t('qrLabelSelectionCount'),
+              selectionCount: (count: number) =>
+                selectPluralForm(language, count, {
+                  one: t('qrLabelSelectedSingular'),
+                  other: t('qrLabelSelectedPlural'),
+                }),
               title: t('qrLabelTitle'),
               viewSelection: t('qrLabelViewSelection'),
             }}
