@@ -35,6 +35,7 @@ class PathTests(unittest.TestCase):
             b"scripts/pr_tools.ps1": {"deploy_scripts"},
             b"scripts/dev.ps1": {"deploy_scripts"},
             b"scripts/install-hooks.ps1": {"deploy_scripts"},
+            b"scripts/restore-prod-copy.ps1": {"deploy_scripts"},
             b"scripts/test_pr_tools.ps1": {"deploy_scripts"},
             b"scripts/test_dev_ps1.py": {"deploy_scripts"},
             b".githooks/pre-push": {"deploy_scripts"},

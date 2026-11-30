@@ -410,6 +410,16 @@ jobs:
           )
           if ($parseErrors) { throw ($parseErrors -join "`n") }
 
+      - name: Parse the local prod-copy restore script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD 'scripts/restore-prod-copy.ps1'), [ref]$tokens, [ref]$parseErrors
+          )
+          if ($parseErrors) { throw ($parseErrors -join "`n") }
+
       - name: Test local PR helpers
         shell: pwsh
         run: |
