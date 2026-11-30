@@ -74,13 +74,13 @@ class RecordPeriodTemperatureTests(TestCase):
         cls.box = Box.objects.create(
             organization=cls.organization,
             strain=cls.strain,
-            global_code="PDT-A.001",
+            global_code="PDT-ABC-1.001",
             box_number="001",
         )
         cls.other_box = Box.objects.create(
             organization=cls.other,
             strain=cls.other_strain,
-            global_code="PDT-B.001",
+            global_code="PDT-ABC-2.001",
             box_number="001",
         )
         cls.today = date(2026, 11, 30)
