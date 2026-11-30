@@ -258,6 +258,7 @@ const wiring = {
   onRefreshMovementState: 'refreshMovementState',
   onMutateDnaValidation: 'mutateDnaValidation',
   onRefreshDnaValidation: 'refreshDnaValidation',
+  onUpdatePlannedWeekday: 'updatePlannedWeekday',
   onDeactivateBox: 'deactivateBox',
   onReactivateBox: 'reactivateBox',
   onLoadLineageGraph: 'loadLineageGraph',
@@ -287,7 +288,7 @@ test('App keeps the exact BoxPage invocation, route gate and component prop cont
       );
       return [
         attribute.name.getText(),
-        attribute.initializer.expression.getText(),
+        attribute.initializer.expression.getText().replace(/\s+/g, ' ').trim(),
       ];
     }),
   );
@@ -297,7 +298,7 @@ test('App keeps the exact BoxPage invocation, route gate and component prop cont
   assert.ok(gate);
   assert.match(
     gate.expression.getText(),
-    /^activeTab === 'pilotage' && isBoxRoute && \(/,
+    /^activeTab === 'pilotage'\s*&&\s*isBoxRoute\s*&&\s*\(/,
   );
   const parameter = functionNode('BoxPage').parameters[0];
   assert.ok(ts.isObjectBindingPattern(parameter.name));
@@ -343,6 +344,7 @@ test('real App JSX forwards fixture identities, loading flags and current-operat
       'refreshMovementState',
       'mutateDnaValidation',
       'refreshDnaValidation',
+      'updatePlannedWeekday',
       'deactivateBox',
       'reactivateBox',
       'loadLineageGraph',
