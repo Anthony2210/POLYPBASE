@@ -11,18 +11,30 @@ LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/srv/polypbase/deploy.lock}"
 TARGET_COMMIT="${1:-}"
 EXPECTED_USER="${POLYPBASE_SERVICE_USER:-polypbase}"
 CURRENT_STEP="initialization"
+# INVARIANT: Every step before the fast-forward only reads live state or writes
+# inside this release's own directory. Failure reports say which side we are on.
+LIVE_STATE="unchanged"
+STAGED_SOURCE=""
 
 fail() {
-    printf 'DEPLOY_ERROR step=%s message=%s\n' "$CURRENT_STEP" "$*" >&2
+    printf 'DEPLOY_ERROR step=%s live=%s message=%s\n' "$CURRENT_STEP" "$LIVE_STATE" "$*" >&2
     exit 1
 }
 
 on_error() {
     local line="$1"
     local status="$2"
-    printf 'DEPLOY_FAILED step=%s line=%s exit=%s\n' \
-        "$CURRENT_STEP" "$line" "$status" >&2
+    printf 'DEPLOY_FAILED step=%s line=%s exit=%s live=%s\n' \
+        "$CURRENT_STEP" "$line" "$status" "$LIVE_STATE" >&2
     exit "$status"
+}
+
+remove_staged_source() {
+    # The staged tree holds its own venv and node_modules; keep only the small
+    # diagnosis files (log, migration plan, frontend build) in the release dir.
+    if [[ -n "$STAGED_SOURCE" && "$STAGED_SOURCE" == "$RELEASE_DIR/source" ]]; then
+        rm -rf -- "$STAGED_SOURCE"
+    fi
 }
 
 trap 'on_error "$LINENO" "$?"' ERR
@@ -36,7 +48,7 @@ trap 'on_error "$LINENO" "$?"' ERR
 [[ -x "$APP_DIR/.venv/bin/python" ]] || fail "Python virtual environment is missing"
 [[ -f "$APP_DIR/frontend/package-lock.json" ]] || fail "frontend lock file is missing"
 
-for command in git uv npm flock tee awk tail grep mv mkdir date df sha256sum; do
+for command in git uv npm flock tee awk tail grep mv mkdir date df sha256sum tar ln rm; do
     command -v "$command" >/dev/null 2>&1 || fail "required command is unavailable: $command"
 done
 
@@ -51,6 +63,7 @@ RELEASE_DIR="$DEPLOY_DIR/releases/${TIMESTAMP}-${SHORT_COMMIT}"
 LOG_FILE="$DEPLOY_DIR/deploy-${TIMESTAMP}-${SHORT_COMMIT}.log"
 mkdir -p "$RELEASE_DIR"
 exec > >(tee -a "$LOG_FILE") 2>&1
+trap remove_staged_source EXIT
 
 printf 'DEPLOY_START commit=%s timestamp=%s\n' "$TARGET_COMMIT" "$TIMESTAMP"
 
@@ -73,6 +86,55 @@ AVAILABLE_KB="$(df -Pk "$APP_DIR" | awk 'NR == 2 {print $4}')"
 [[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "could not determine free disk space"
 (( AVAILABLE_KB >= 1048576 )) || fail "less than 1 GiB is available on the application disk"
 
+CURRENT_STEP="stage release"
+# Export the target tree from the object store without touching the live
+# checkout, its index, or its .git metadata.
+STAGED_SOURCE="$RELEASE_DIR/source"
+mkdir "$STAGED_SOURCE"
+git -C "$APP_DIR" archive --format=tar "$TARGET_COMMIT" | tar -x -C "$STAGED_SOURCE"
+# Settings load BASE_DIR/.env. Link the live file so staged checks use the same
+# settings, database and web identity, without copying the secret.
+if [[ -e "$APP_DIR/backend/.env" ]]; then
+    ln -s "$APP_DIR/backend/.env" "$STAGED_SOURCE/backend/.env"
+fi
+
+CURRENT_STEP="staged dependencies"
+# The staged venv is required: third-party packages ship migrations too, so the
+# live venv could hide a pending migration from a dependency upgrade.
+(cd "$STAGED_SOURCE" && uv sync --frozen)
+npm --prefix "$STAGED_SOURCE/frontend" ci --no-audit --no-fund
+
+CURRENT_STEP="frontend validation"
+npm --prefix "$STAGED_SOURCE/frontend" run check:css
+npm --prefix "$STAGED_SOURCE/frontend" run typecheck
+STAGED_DIST="$RELEASE_DIR/frontend-dist"
+(
+    cd "$STAGED_SOURCE/frontend"
+    ./node_modules/.bin/vite build --outDir "$STAGED_DIST" --emptyOutDir
+)
+[[ -s "$STAGED_DIST/index.html" ]] || fail "staged frontend build has no index.html"
+# The deployment umask protects logs and backups. Nginx still needs to traverse
+# directories and read the public frontend files after the atomic move.
+chmod -R o+rX "$STAGED_DIST"
+
+CURRENT_STEP="Django validation"
+STAGED_PYTHON="$STAGED_SOURCE/.venv/bin/python"
+[[ -x "$STAGED_PYTHON" ]] || fail "staged Python virtual environment is missing"
+cd "$STAGED_SOURCE"
+"$STAGED_PYTHON" backend/manage.py check
+"$STAGED_PYTHON" backend/manage.py check --deploy
+MIGRATION_PLAN="$("$STAGED_PYTHON" backend/manage.py migrate --plan)"
+printf '%s\n' "$MIGRATION_PLAN" | tee "$RELEASE_DIR/migrate-plan.txt"
+
+CURRENT_STEP="database migration readiness"
+# Migrations are never executed by the runtime account. Run
+# run_dedicated_migrations.sh separately through the independently provisioned
+# migrator, then resume this release. --check is read-only and runs against the
+# staged code, so a refusal happens before the backup and the fast-forward.
+"$STAGED_PYTHON" backend/manage.py migrate --check --noinput || \
+    fail "pending migrations require the separately authorized dedicated migrator; nothing live was changed (checkout, venv, static files, frontend and service are untouched); resume this release after it reports MIGRATION_COMPLETE"
+cd /
+
 CURRENT_STEP="database backup"
 # Only the independently installed broker may access the dedicated backup login.
 # It verifies root-approved code and archive completeness before attesting success.
@@ -90,6 +152,7 @@ BACKUP_NAME="${BACKUP_PATH##*/}"
 # merely to repeat the broker's verification from the web OS identity.
 
 CURRENT_STEP="fast-forward update"
+LIVE_STATE="changed"
 git -C "$APP_DIR" merge --ff-only "$TARGET_COMMIT"
 [[ "$(git -C "$APP_DIR" rev-parse HEAD)" == "$TARGET_COMMIT" ]] || \
     fail "repository did not reach the requested commit"
@@ -97,37 +160,9 @@ git -C "$APP_DIR" merge --ff-only "$TARGET_COMMIT"
 CURRENT_STEP="locked dependencies"
 cd "$APP_DIR"
 uv sync --frozen
-npm --prefix frontend ci --no-audit --no-fund
-
-CURRENT_STEP="frontend validation"
-npm --prefix frontend run check:css
-npm --prefix frontend run typecheck
-STAGED_DIST="$RELEASE_DIR/frontend-dist"
-(
-    cd "$APP_DIR/frontend"
-    ./node_modules/.bin/vite build --outDir "$STAGED_DIST" --emptyOutDir
-)
-[[ -s "$STAGED_DIST/index.html" ]] || fail "staged frontend build has no index.html"
-# The deployment umask protects logs and backups. Nginx still needs to traverse
-# directories and read the public frontend files after the atomic move.
-chmod -R o+rX "$STAGED_DIST"
-
-CURRENT_STEP="Django validation"
-PYTHON="$APP_DIR/.venv/bin/python"
-"$PYTHON" backend/manage.py check
-"$PYTHON" backend/manage.py check --deploy
-MIGRATION_PLAN="$("$PYTHON" backend/manage.py migrate --plan)"
-printf '%s\n' "$MIGRATION_PLAN" | tee "$RELEASE_DIR/migrate-plan.txt"
-
-CURRENT_STEP="database migration readiness"
-# Migrations are never executed by the runtime account. Run
-# run_dedicated_migrations.sh separately through the independently provisioned
-# migrator, then resume this release. --check is read-only and also supports
-# future migrations without granting DDL authority to the application.
-"$PYTHON" backend/manage.py migrate --check --noinput || \
-    fail "pending migrations require the separately authorized dedicated migrator; resume this release after it reports MIGRATION_COMPLETE"
 
 CURRENT_STEP="static files"
+PYTHON="$APP_DIR/.venv/bin/python"
 "$PYTHON" backend/manage.py collectstatic --noinput
 
 CURRENT_STEP="frontend publication"

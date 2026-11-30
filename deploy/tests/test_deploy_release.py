@@ -22,9 +22,9 @@ class MigrationGuardTests(unittest.TestCase):
         cls.source = EXECUTOR.read_text(encoding="utf-8")
     def test_no_pending_migrations_continue(self):
         readiness = self.source.split('CURRENT_STEP="database migration readiness"', 1)[1]
-        self.assertIn('"$PYTHON" backend/manage.py migrate --check --noinput || \\', readiness)
+        self.assertIn('"$STAGED_PYTHON" backend/manage.py migrate --check --noinput || \\', readiness)
         self.assertLess(
-            readiness.index('"$PYTHON" backend/manage.py migrate --check --noinput'),
+            readiness.index('"$STAGED_PYTHON" backend/manage.py migrate --check --noinput'),
             readiness.index('CURRENT_STEP="static files"'),
         )
 
@@ -33,7 +33,9 @@ class MigrationGuardTests(unittest.TestCase):
             with self.subTest(operation=operation):
                 self.assertNotIn(operation, self.source)
         self.assertIn(
-            'fail "pending migrations require the separately authorized dedicated migrator; resume this release after it reports MIGRATION_COMPLETE"',
+            'fail "pending migrations require the separately authorized dedicated migrator; '
+            'nothing live was changed (checkout, venv, static files, frontend and service are untouched); '
+            'resume this release after it reports MIGRATION_COMPLETE"',
             self.source,
         )
         self.assertNotIn("grep -Eiq", self.source)
@@ -46,10 +48,11 @@ class MigrationGuardTests(unittest.TestCase):
         self.assertNotIn("REVIEWED_MIGRATION_APPROVAL", self.source)
 
     def test_plan_readiness_is_read_only_and_precedes_publication(self):
-        readiness = self.source.index('"$PYTHON" backend/manage.py migrate --check --noinput')
+        readiness = self.source.index('"$STAGED_PYTHON" backend/manage.py migrate --check --noinput')
         publication = self.source.index('CURRENT_STEP="frontend publication"')
         self.assertLess(readiness, publication)
         self.assertNotIn('"$PYTHON" backend/manage.py migrate --noinput', self.source)
+        self.assertNotIn('"$STAGED_PYTHON" backend/manage.py migrate --noinput', self.source)
         self.assertNotIn("check_migration_plan", self.source)
         self.assertNotIn("REVIEWED_MIGRATION_APPROVAL", self.source)
         self.assertNotIn("grep -Eiq", self.source)
