@@ -222,20 +222,24 @@ def _cycle_query(table, from_column, to_column, organization_id, org_join_sql):
     if organization_id is not None:
         org_clause = f" AND {org_join_sql}"
         params.append(organization_id)
+    # CAST(... AS TEXT): PostgreSQL has no text || bigint operator, and the
+    # path guard concatenates integer ids into a text path.
     sql = f"""
         WITH RECURSIVE walk(start_id, node_id, path, depth) AS (
             SELECT e.{to_column}, e.{from_column},
-                   '/' || e.{to_column} || '/' || e.{from_column} || '/', 1
+                   '/' || CAST(e.{to_column} AS TEXT) || '/'
+                       || CAST(e.{from_column} AS TEXT) || '/', 1
             FROM {table} e
             WHERE e.{from_column} IS NOT NULL{org_clause}
             UNION ALL
-            SELECT w.start_id, e.{from_column}, w.path || e.{from_column} || '/', w.depth + 1
+            SELECT w.start_id, e.{from_column},
+                   w.path || CAST(e.{from_column} AS TEXT) || '/', w.depth + 1
             FROM walk w
             JOIN {table} e ON e.{to_column} = w.node_id
             WHERE w.depth < 100000
               AND w.node_id <> w.start_id
               AND (
-                w.path NOT LIKE '%/' || e.{from_column} || '/%'
+                w.path NOT LIKE '%/' || CAST(e.{from_column} AS TEXT) || '/%'
                 OR e.{from_column} = w.start_id
               )
         )
