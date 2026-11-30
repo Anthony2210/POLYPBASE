@@ -3,6 +3,7 @@ from django.urls import path
 from apps.accounts.api_views import (
     AdminAuditLogLinkedAPIView,
     AdminAuditLogListAPIView,
+    AdminErrorEmailTestAPIView,
     InstitutionResponsableRelinquishAPIView,
     OrganizationInvitationListAPIView,
     OrganizationInvitationResendAPIView,
@@ -207,6 +208,11 @@ urlpatterns = [
         "admin/box-inventory/batch-qualify/",
         AdminBoxInventoryBatchQualifyAPIView.as_view(),
         name="api_admin_box_inventory_batch_qualify",
+    ),
+    path(
+        "admin/error-email-test/",
+        AdminErrorEmailTestAPIView.as_view(),
+        name="api_admin_error_email_test",
     ),
     path(
         "admin/box-shares/",
