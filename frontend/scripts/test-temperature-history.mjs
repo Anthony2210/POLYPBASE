@@ -684,6 +684,9 @@ function trackingChartHarness() {
       '../src/utils/biologicalTimeline.ts',
       {},
     ),
+    '../utils/chartBiology': load('../src/utils/chartBiology.ts', {
+      './environmentFormat': load('../src/utils/environmentFormat.ts', {}),
+    }),
     '../i18n': { createTranslator: () => (key) => key },
     './BiologicalTrendChart': {
       default: trend,
@@ -763,28 +766,45 @@ test('actual Box chart controls reuse covered ranges and preserve overlap and bi
   assert.equal(find(tree, status)[0].loading, true);
   assert.equal(find(tree, status)[0].language, 'en');
   const initial = find(tree, controls)[0];
-  const initialQuery = new URL(hook.requests[0].url, 'https://test')
-    .searchParams;
-  assert.equal(initialQuery.get('start'), initial.startDate);
-  assert.equal(initialQuery.get('end'), initial.endDate);
   assert.ok(
     initial.startDate <= '2020-02-28' && initial.endDate >= '2020-02-29',
     'The initial request covers both days of the selected subrange',
   );
+  // The first record anchors the daily load seven days before itself, in
+  // at-most-yearly chunks, so record periods keep their temperature evidence.
+  const firstChunk = new URL(hook.requests[0].url, 'https://test').searchParams;
+  assert.equal(firstChunk.get('start'), '2018-12-25');
+  assert.equal(firstChunk.get('end'), '2019-12-25');
   hook.requests[0].resolve(response([point('2020-02-29')]));
+  await tick();
+  assert.equal(hook.requests[0].options.signal.aborted, false);
+  const secondChunk = new URL(hook.requests[1].url, 'https://test')
+    .searchParams;
+  assert.equal(secondChunk.get('start'), '2019-12-26');
+  assert.equal(secondChunk.get('end'), '2020-02-29');
+  // A failing chunk stays an uncovered portion: coverage keeps the first chunk.
+  hook.requests[1].reject(new Error('offline'));
   await tick();
   tree = hook.renderWith(chart, props);
   assert.deepEqual(plain(find(tree, trend)[0].temperatures), [
     point('2020-02-29'),
   ]);
-  assert.equal(
-    find(tree, status)[0].loading,
-    false,
-    'The initial coverage has completed',
-  );
+  assert.equal(find(tree, status)[0].failed, true);
+  assert.equal(find(tree, trend)[0].measurements[0].polypCount, 0);
+  find(tree, status)[0].retry();
+  const retryQuery = new URL(hook.requests[2].url, 'https://test').searchParams;
+  assert.equal(retryQuery.get('start'), '2019-12-26');
+  assert.equal(retryQuery.get('end'), '2020-02-29');
+  hook.requests[2].resolve(response([]));
+  await tick();
+  tree = hook.renderWith(chart, props);
   assert.equal(find(tree, status)[0].failed, false);
-  assert.equal(hook.requests[0].options.signal.aborted, false);
-  // Equal start/end dates reset the chart start to its historical extent.
+  assert.equal(find(tree, status)[0].loading, false);
+  assert.equal(hook.requests.length, 3);
+  assert.deepEqual(plain(find(tree, trend)[0].temperatures), [
+    point('2020-02-29'),
+  ]);
+  // A covered subrange including the leap day does not reload.
   find(tree, controls)[0].onChange('2020-02-28', '2020-02-29');
   tree = hook.renderWith(chart, props);
   assert.equal(find(tree, controls)[0].startDate, '2020-02-28');
@@ -796,52 +816,59 @@ test('actual Box chart controls reuse covered ranges and preserve overlap and bi
   assert.equal(find(tree, status)[0].failed, false);
   assert.equal(
     hook.requests.length,
-    1,
+    3,
     'A covered subrange including leap day does not reload',
   );
-  const missingStart = new Date(
-    Date.parse(`${initial.startDate}T00:00:00Z`) - 86400000,
-  )
-    .toISOString()
-    .slice(0, 10);
-  find(tree, controls)[0].onChange(missingStart, initial.endDate);
+  // The whole historical extent stays covered after the anchor extension.
+  find(tree, controls)[0].onChange(initial.startDate, initial.endDate);
   tree = hook.renderWith(chart, props);
   assert.deepEqual(plain(find(tree, trend)[0].temperatures), [
     point('2020-02-29'),
   ]);
-  assert.equal(find(tree, controls)[0].startDate, missingStart);
-  assert.equal(find(tree, controls)[0].endDate, initial.endDate);
-  assert.equal(find(tree, status)[0].loading, true);
-  assert.equal(
-    hook.requests.length,
-    2,
-    'An extended interval loads its uncovered portion',
-  );
-  const query = new URL(hook.requests[1].url, 'https://test').searchParams;
-  assert.equal(query.get('start'), missingStart);
-  assert.equal(query.get('end'), missingStart);
-  assert.equal(
-    Date.parse(query.get('end')) + 86400000,
-    Date.parse(initial.startDate),
-  );
-  hook.requests[1].reject(new Error('offline'));
-  await tick();
-  tree = hook.renderWith(chart, props);
-  assert.equal(find(tree, status)[0].failed, true);
-  assert.equal(find(tree, trend)[0].measurements[0].polypCount, 0);
-  find(tree, status)[0].retry();
-  const retryQuery = new URL(hook.requests[2].url, 'https://test').searchParams;
-  assert.equal(retryQuery.get('start'), missingStart);
-  assert.equal(retryQuery.get('end'), missingStart);
-  hook.requests[2].resolve(response([]));
-  await tick();
-  tree = hook.renderWith(chart, props);
-  assert.equal(find(tree, status)[0].failed, false);
   assert.equal(find(tree, status)[0].loading, false);
   assert.equal(hook.requests.length, 3);
-  assert.deepEqual(plain(find(tree, trend)[0].temperatures), [
-    point('2020-02-29'),
-  ]);
+  hook.dispose();
+});
+
+test('a known creation date anchors the first record period load', async () => {
+  const { hook, chart } = trackingChartHarness();
+  const props = {
+    boxId: 17,
+    language: 'en',
+    boxCreatedOn: '2018-12-01',
+    measurements: [
+      {
+        id: 2,
+        measured_on: '2019-01-01',
+        polyp_count: 0,
+        ephyrae_count: 0,
+        salinity_psu: null,
+      },
+      {
+        id: 1,
+        measured_on: '2020-02-29',
+        polyp_count: 0,
+        ephyrae_count: 0,
+        salinity_psu: null,
+      },
+    ],
+    locations: [],
+    events: [],
+    labels: {
+      polyps: 'Polyps',
+      chartTitle: 'Measurements',
+      chartEmpty: 'Empty',
+    },
+  };
+  hook.renderWith(chart, props);
+  const query = new URL(hook.requests[0].url, 'https://test').searchParams;
+  assert.equal(
+    query.get('start'),
+    '2018-12-01',
+    'The load covers the first record period from the creation date.',
+  );
+  hook.requests[0].resolve(response([]));
+  await tick();
   hook.dispose();
 });
 
@@ -1431,7 +1458,11 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/BoxTrackingChart.tsx'),
-    /useTemperatureHistory\(\s*boxId,\s*startDate,\s*endDate,\s*locations,?\s*\)/,
+    /useTemperatureHistory\(\s*boxId,\s*temperatureLoadStart,\s*endDate,\s*locations,?\s*\)/,
+  );
+  assert.match(
+    source('components/OverviewView.tsx'),
+    /recordTemperatureLoadStart\(\s*startDate,/,
   );
   assert.match(
     source('components/OverviewView.tsx'),
@@ -1443,7 +1474,7 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/OverviewView.tsx'),
-    /useTemperatureHistory\(\s*temperatureBoxId,\s*startDate,\s*endDate,\s*box,\s*temperatureLoaders\.daily,?\s*\)/,
+    /useTemperatureHistory\(\s*temperatureBoxId,\s*temperatureLoadStart,\s*endDate,\s*box,\s*temperatureLoaders\.daily,?\s*\)/,
   );
   assert.match(
     source('components/OverviewView.tsx'),

@@ -26,6 +26,7 @@ import {
 import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
 import { useTemperatureChartActivation } from '../hooks/useTemperatureChartActivation';
 import { loadTemperatureHistory } from '../utils/temperatureHistory';
+import { recordTemperatureLoadStart } from '../utils/chartBiology';
 
 import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
 
@@ -577,9 +578,15 @@ function OverviewMiniChart({
   const { startDate, endDate } = history.range;
   const temperatureActivation = useTemperatureChartActivation(box.id);
   const temperatureBoxId = temperatureActivation.active ? box.id : undefined;
+  // The overview payload has no creation date; the first record's period falls
+  // back to the 7 days before it, so cover that window in the daily load.
+  const temperatureLoadStart = recordTemperatureLoadStart(
+    startDate,
+    orderedMeasurements.map((point) => point.date),
+  );
   const temperatureHistory = useTemperatureHistory(
     temperatureBoxId,
-    startDate,
+    temperatureLoadStart,
     endDate,
     box,
     temperatureLoaders.daily,
@@ -683,7 +690,6 @@ function OverviewMiniChart({
         selectionScope={box.id}
         labels={{
           chartTitle: t('overviewChartTitle'),
-          closeDetail: t('close'),
           empty: t(
             !earliestDate && !orderedMeasurements.length
               ? 'overviewNoHistoryEver'
@@ -701,6 +707,7 @@ function OverviewMiniChart({
           temperature: t('temperature'),
           dailyTemperature: t('dailyTemperatureAggregate'),
           temperatureLocale: language,
+          temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
           temperatureMultipleSources: t('temperatureMultipleSources'),
           temperatureCombinedSources: t('temperatureCombinedSources'),
           temperatureHistoricalSource: t('temperatureHistoricalSource'),
@@ -709,8 +716,6 @@ function OverviewMiniChart({
           historicalPeriod: t('historicalTemperaturePeriod'),
           sourceLocation: t('recordedOriginalLocation'),
           temperatureOutsideScale: t('temperatureOutsideScale'),
-          selectedReading:
-            language === 'fr' ? 'Relevé sélectionné' : 'Selected reading',
         }}
       />
     </div>

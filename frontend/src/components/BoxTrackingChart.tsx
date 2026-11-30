@@ -25,6 +25,7 @@ import {
   prepareBiologicalChartData,
   type BiologicalTimelineEntry,
 } from '../utils/biologicalTimeline';
+import { recordTemperatureLoadStart } from '../utils/chartBiology';
 import ChartWindowControls from './ChartWindowControls';
 import { useTemperatureHistory } from '../hooks/useTemperatureHistory';
 import TemperatureHistoryStatus from './TemperatureHistoryStatus';
@@ -63,6 +64,7 @@ type LifecycleEvent = {
 
 export default function BoxTrackingChart({
   compact = false,
+  boxCreatedOn,
   boxId,
   history: suppliedHistory,
   initialWindowOffset,
@@ -77,6 +79,8 @@ export default function BoxTrackingChart({
   historicalTemperatureRefreshKey,
 }: {
   compact?: boolean;
+  // Box creation date: anchors the first record's period temperature.
+  boxCreatedOn?: string | null;
   boxId?: number;
   history?: BoxHistoryState;
   initialWindowOffset?: number;
@@ -240,9 +244,16 @@ export default function BoxTrackingChart({
       : currentWindow.startDate >= endDate
         ? extentStart
         : currentWindow.startDate;
+  // Cover the period before the first plotted record: its temperature tooltip
+  // reaches back to the previous record or the box creation date.
+  const temperatureLoadStart = recordTemperatureLoadStart(
+    startDate,
+    measurements.map((measurement) => measurement.measured_on),
+    boxCreatedOn,
+  );
   const temperatureHistory = useTemperatureHistory(
     boxId,
-    startDate,
+    temperatureLoadStart,
     endDate,
     locations,
   );
@@ -327,6 +338,7 @@ export default function BoxTrackingChart({
         <div className="chart-window-content">
           <BiologicalTrendChart
             compact={compact}
+            boxCreatedOn={boxCreatedOn}
             startDate={preparedData.startDate}
             endDate={preparedData.endDate}
             measurements={preparedData.measurements}
@@ -351,8 +363,6 @@ export default function BoxTrackingChart({
             selectionScope={timelineKey}
             labels={{
               chartTitle: labels.chartTitle,
-              closeDetail:
-                language === 'fr' ? 'Fermer le détail' : 'Close details',
               empty: labels.chartEmpty,
               enteredBy: labels.historyEnteredBy,
               initialObservedBy: createTranslator(language)(
@@ -383,6 +393,9 @@ export default function BoxTrackingChart({
                 'dailyTemperatureAggregate',
               ),
               temperatureLocale: language,
+              temperatureSincePreviousRecord: createTranslator(language)(
+                'temperatureSincePreviousRecord',
+              ),
               temperatureMultipleSources: createTranslator(language)(
                 'temperatureMultipleSources',
               ),
@@ -402,12 +415,6 @@ export default function BoxTrackingChart({
               temperatureOutsideScale: createTranslator(language)(
                 'temperatureOutsideScale',
               ),
-              selectReading:
-                language === 'fr'
-                  ? 'Sélectionnez un point du graphique pour afficher le relevé.'
-                  : 'Select a chart point to display the reading.',
-              selectedReading:
-                language === 'fr' ? 'Relevé sélectionné' : 'Selected reading',
               subculture:
                 labels.subcultureEvent ?? timelineLabels.subcultureEvent,
             }}
