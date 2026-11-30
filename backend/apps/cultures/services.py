@@ -399,6 +399,28 @@ def set_box_planned_weekday(*, box, organization, planned_weekday, user):
     return box
 
 
+@transaction.atomic
+def set_boxes_planned_weekday(*, box_ids, organization, planned_weekday, user):
+    """Apply an admin-authorized batch within one institution or write nothing."""
+    # Take the same registry lock as the single-box path before locking boxes.
+    lock_local_id_registry()
+    boxes = list(
+        Box.objects.select_for_update()
+        .filter(pk__in=box_ids, organization=organization, merged_into__isnull=True)
+        .only("pk")
+        .order_by("pk")
+    )
+    if len(boxes) != len(box_ids):
+        raise Box.DoesNotExist
+    for box in boxes:
+        set_box_planned_weekday(
+            box=box,
+            organization=organization,
+            planned_weekday=planned_weekday,
+            user=user,
+        )
+
+
 class SubcultureStateChanged(ValidationError):
     def __init__(self, current_state):
         self.current_state = current_state
