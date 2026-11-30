@@ -253,7 +253,9 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
     return measurement
 
 
-def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
+def create_box_creation_measurement(
+    *, box, user, measured_on, polyp_count, permission_validated=False
+):
     """Record the initial polyp count entered with an ordinary Box creation.
 
     Internal step of the Box creation transaction: the caller holds the Local ID
@@ -261,6 +263,14 @@ def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
     product-approved 0 (a real count). Strobilae and salinity were not observed
     and stay NULL; no other observation is invented. The authenticated actor is
     the known observer and audit actor, as for ordinary entry.
+
+    ``permission_validated`` is for internal callers that already applied their
+    own write permission on the same institution (a transplant checks
+    ``user_can_write_lab_data``, which admits superusers); the measurement role
+    check is then skipped. Institution scoping, the box lock, and the audit
+    always apply, and an actor without membership in the Box's institution is
+    recorded as ``user``/audit actor without an ``original_observer``
+    attribution. Ordinary record entry never sets it.
     """
     if type(polyp_count) is not int or polyp_count < 0:
         raise MeasurementWriteInvalid(
@@ -270,7 +280,19 @@ def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
         box = _get_measurement_box(
             box_id=box.pk, organization_ids=(box.organization_id,), for_update=True
         )
-        _validate_measurement_create_permission(user=user, box=box)
+        if not permission_validated:
+            _validate_measurement_create_permission(user=user, box=box)
+        # Institution scoping also covers attribution: never point
+        # original_observer at an account outside the Box's institution. A
+        # pre-validated transplant actor may be a superuser without membership;
+        # the audit and the user field still record the actor.
+        original_observer = (
+            user
+            if OrganizationMembership.objects.filter(
+                user_id=user.pk, organization_id=box.organization_id
+            ).exists()
+            else None
+        )
         if box.status != Box.Status.ACTIVE:
             raise MeasurementWriteInvalid(
                 "An inactive box cannot receive a new measurement."
@@ -285,7 +307,7 @@ def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
         measurement = BiologicalMeasurement.objects.create(
             box=box,
             user=user,
-            original_observer=user,
+            original_observer=original_observer,
             observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
             origin=BiologicalMeasurement.Origin.BOX_CREATION,
             temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE,

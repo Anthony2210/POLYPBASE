@@ -601,7 +601,10 @@ def create_subculture(
         if allocated_polyps is not None:
             # The allocated count becomes the child's bonus initial record: the
             # first point of its chart and history. Like the Box-creation bonus
-            # it never takes the weekly slot and never validates the week.
+            # it never takes the weekly slot and never validates the week. The
+            # bonus follows the transplant's own permission (user_can_write_lab_data
+            # above, which admits superusers), so the measurement role check is
+            # not re-applied here; scoping and audit still apply.
             from apps.measurements.services import create_box_creation_measurement
 
             create_box_creation_measurement(
@@ -609,6 +612,7 @@ def create_subculture(
                 user=user,
                 measured_on=event_date,
                 polyp_count=allocated_polyps,
+                permission_validated=True,
             )
         child_boxes.append(child_box)
     AuditLog.objects.create(
