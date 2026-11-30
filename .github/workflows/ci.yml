@@ -408,6 +408,11 @@ jobs:
           )
           if ($parseErrors) { throw ($parseErrors -join "`n") }
 
+      - name: Test local PR helpers
+        shell: pwsh
+        run: |
+          & (Join-Path $PWD 'scripts/test_pr_tools.ps1')
+
       - name: Test deployment scripts
         run: uv run --frozen python -B -m unittest discover -s deploy/tests
 
