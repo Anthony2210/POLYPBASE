@@ -2047,7 +2047,7 @@ test('opening details still delegates the exact existing callback and payload to
   const chart = read('../src/components/BoxTrackingChart.tsx');
   assert.match(
     chart,
-    /className="secondary-button compact-button" onClick=\{onOpenHistory\}/,
+    /className="secondary-button compact-button"\s+onClick={onOpenHistory}/,
   );
   assert.match(chart, /\{labels.historyButton\}/);
 });

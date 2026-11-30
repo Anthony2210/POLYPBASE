@@ -888,7 +888,10 @@ for (const language of ['fr', 'en']) {
       ['0', '0'],
       'initial zeros stay real values',
     );
-    assert.equal(catalogs.fr.historyInitialMeasurement, 'Nombre initial de polypes');
+    assert.equal(
+      catalogs.fr.historyInitialMeasurement,
+      'Nombre initial de polypes',
+    );
     assert.equal(catalogs.fr.auditObjectMeasurement, 'Relevé');
   });
 

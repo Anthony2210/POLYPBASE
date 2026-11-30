@@ -1,8 +1,25 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
-import { apiDownload, apiGet, getOrganizationResourceSignal } from '../api/client';
+import {
+  apiDownload,
+  apiGet,
+  getOrganizationResourceSignal,
+} from '../api/client';
 import type { BoxDetail, ExportOptions } from '../types';
-import { createTranslator, getLanguageLocale, selectLocalCopy, translations, type Language } from '../i18n';
+import {
+  createTranslator,
+  getLanguageLocale,
+  selectLocalCopy,
+  translations,
+  type Language,
+} from '../i18n';
 import {
   addChartMonths,
   buildChartWindow,
@@ -103,7 +120,8 @@ const copy = {
     format: 'CSV hebdomadaire',
     formatHelp: 'Polypes, éphyrules et température pour chaque boîte.',
     invalidPeriod: 'La date de fin doit être postérieure à la date de début.',
-    eligibilityError: 'Impossible de vérifier les relevés correspondant aux filtres.',
+    eligibilityError:
+      'Impossible de vérifier les relevés correspondant aux filtres.',
     noBoxes: 'Aucune boîte ne correspond à ces filtres.',
     noLocation: 'Sans emplacement',
     noPreviewBox: 'Aucune boîte trouvée',
@@ -141,8 +159,10 @@ const copy = {
     temperature: 'Température',
     success: 'Fichier téléchargé',
     zones: 'Emplacements thermiques',
-    zoneScopeLabel: 'Inclure aussi les relevés réalisés dans d’autres emplacements',
-    zoneScopeHelp: 'Sinon, seuls les relevés réalisés dans les emplacements sélectionnés sont conservés.',
+    zoneScopeLabel:
+      'Inclure aussi les relevés réalisés dans d’autres emplacements',
+    zoneScopeHelp:
+      'Sinon, seuls les relevés réalisés dans les emplacements sélectionnés sont conservés.',
   },
   en: {
     all: 'All',
@@ -203,7 +223,8 @@ const copy = {
     success: 'File downloaded',
     zones: 'Thermal zones',
     zoneScopeLabel: 'Also include measurements recorded in other locations',
-    zoneScopeHelp: 'Otherwise, only measurements recorded in the selected locations are kept.',
+    zoneScopeHelp:
+      'Otherwise, only measurements recorded in the selected locations are kept.',
   },
   ja: {
     all: 'すべて',
@@ -213,7 +234,8 @@ const copy = {
     allHistory: '全履歴',
     boxes: '容器',
     boxesFound: '容器',
-    boxPreviewHelp: 'エクスポート対象期間における、1つの容器の記録を詳しく確認できます。',
+    boxPreviewHelp:
+      'エクスポート対象期間における、1つの容器の記録を詳しく確認できます。',
     clear: 'クリア',
     dateFrom: '開始日',
     dateRangeSeparator: '～',
@@ -264,7 +286,8 @@ const copy = {
     success: 'ファイルをダウンロードしました',
     zones: '温度管理設備',
     zoneScopeLabel: '他の設置場所での測定記録も含める',
-    zoneScopeHelp: 'それ以外の場合は、選択した設置場所での測定記録のみが対象になります。',
+    zoneScopeHelp:
+      'それ以外の場合は、選択した設置場所での測定記録のみが対象になります。',
   },
 };
 
@@ -279,21 +302,30 @@ export default function ExportsView({
 }) {
   const [filters, setFilters] = useState<ExportFilters>(emptyFilters);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [selectedPreviewBoxId, setSelectedPreviewBoxId] = useState<number | null>(null);
+  const [selectedPreviewBoxId, setSelectedPreviewBoxId] = useState<
+    number | null
+  >(null);
   const contextSignal = getOrganizationResourceSignal();
-  const previewScope = useMemo(() => ({ options, contextSignal }), [options, contextSignal]);
+  const previewScope = useMemo(
+    () => ({ options, contextSignal }),
+    [options, contextSignal],
+  );
   const [scopedTrendCache, setScopedTrendCache] = useState<{
     scope: unknown;
     details: Record<string, BoxTrendPreview>;
   } | null>(null);
-  const trendCache = scopedTrendCache?.scope === previewScope
-    ? scopedTrendCache.details : EMPTY_TREND_CACHE;
-  const [eligibilityRequest, setEligibilityRequest] = useState<EligibilityRequestState | null>(null);
+  const trendCache =
+    scopedTrendCache?.scope === previewScope
+      ? scopedTrendCache.details
+      : EMPTY_TREND_CACHE;
+  const [eligibilityRequest, setEligibilityRequest] =
+    useState<EligibilityRequestState | null>(null);
   const [eligibilityRetryVersion, setEligibilityRetryVersion] = useState(0);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewRetryVersion, setPreviewRetryVersion] = useState(0);
-  const [downloadFeedback, setDownloadFeedback] = useState<DownloadFeedback | null>(null);
+  const [downloadFeedback, setDownloadFeedback] =
+    useState<DownloadFeedback | null>(null);
   const previewPanelElementRef = useRef<HTMLDivElement | null>(null);
   const previewMinimumHeightRef = useRef<number | null>(null);
   const previewScrollPositionRef = useRef<number | null>(null);
@@ -303,17 +335,31 @@ export default function ExportsView({
   );
 
   const eligibilityQuery = buildEligibilityQuery(filters);
-  const eligibilityKey = JSON.stringify([eligibilityQuery, eligibilityRetryVersion]);
-  const isCurrentEligibility = eligibilityRequest?.key === eligibilityKey
-    && eligibilityRequest.options === options && eligibilityRequest.contextSignal === contextSignal
-    && !contextSignal.aborted && !invalidPeriod && !isLoading;
+  const eligibilityKey = JSON.stringify([
+    eligibilityQuery,
+    eligibilityRetryVersion,
+  ]);
+  const isCurrentEligibility =
+    eligibilityRequest?.key === eligibilityKey &&
+    eligibilityRequest.options === options &&
+    eligibilityRequest.contextSignal === contextSignal &&
+    !contextSignal.aborted &&
+    !invalidPeriod &&
+    !isLoading;
   const eligibility = isCurrentEligibility ? eligibilityRequest.data : null;
-  const eligibilityError = isCurrentEligibility ? eligibilityRequest.error : null;
-  const isEligibilityLoading = Boolean(options && !invalidPeriod && !eligibility && !eligibilityError);
-  const latestMeasurementDates = eligibility?.latest_measurement_on_by_box ?? {};
+  const eligibilityError = isCurrentEligibility
+    ? eligibilityRequest.error
+    : null;
+  const isEligibilityLoading = Boolean(
+    options && !invalidPeriod && !eligibility && !eligibilityError,
+  );
+  const latestMeasurementDates =
+    eligibility?.latest_measurement_on_by_box ?? {};
   const downloadQuery = buildExportQuery(filters);
-  const message = downloadFeedback?.query === downloadQuery ? downloadFeedback.message : null;
-  const error = downloadFeedback?.query === downloadQuery ? downloadFeedback.error : null;
+  const message =
+    downloadFeedback?.query === downloadQuery ? downloadFeedback.message : null;
+  const error =
+    downloadFeedback?.query === downloadQuery ? downloadFeedback.error : null;
 
   useEffect(() => {
     if (!options || invalidPeriod || isLoading || contextSignal.aborted) return;
@@ -321,7 +367,13 @@ export default function ExportsView({
     const controller = new AbortController();
     const stop = () => controller.abort();
     contextSignal.addEventListener('abort', stop, { once: true });
-    setEligibilityRequest({ key: eligibilityKey, options, contextSignal, data: null, error: null });
+    setEligibilityRequest({
+      key: eligibilityKey,
+      options,
+      contextSignal,
+      data: null,
+      error: null,
+    });
     const timeoutId = window.setTimeout(async () => {
       if (controller.signal.aborted) return;
       try {
@@ -330,17 +382,25 @@ export default function ExportsView({
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
-        setEligibilityRequest({ key: eligibilityKey, options, contextSignal, data: nextEligibility, error: null });
+        setEligibilityRequest({
+          key: eligibilityKey,
+          options,
+          contextSignal,
+          data: nextEligibility,
+          error: null,
+        });
       } catch (eligibilityLoadError) {
-        if (controller.signal.aborted || isAbortError(eligibilityLoadError)) return;
+        if (controller.signal.aborted || isAbortError(eligibilityLoadError))
+          return;
         setEligibilityRequest({
           key: eligibilityKey,
           options,
           contextSignal,
           data: null,
-          error: eligibilityLoadError instanceof Error
-            ? eligibilityLoadError.message
-            : labels.eligibilityError,
+          error:
+            eligibilityLoadError instanceof Error
+              ? eligibilityLoadError.message
+              : labels.eligibilityError,
         });
       }
     }, 120);
@@ -369,7 +429,9 @@ export default function ExportsView({
       boxes: options.boxes.filter((box) => eligibleBoxIds.has(box.id)),
     };
     const matchingBoxes = filterBoxes(eligibleOptions, filters);
-    const matchingSpeciesIds = new Set(matchingBoxes.map((box) => box.species_id));
+    const matchingSpeciesIds = new Set(
+      matchingBoxes.map((box) => box.species_id),
+    );
 
     return {
       matchingBoxes,
@@ -395,92 +457,140 @@ export default function ExportsView({
         ),
         boxes: buildBoxOptions(
           options,
-          withSelected(availableIds(eligibleOptions, filters, 'boxes', 'id'), filters.boxes),
+          withSelected(
+            availableIds(eligibleOptions, filters, 'boxes', 'id'),
+            filters.boxes,
+          ),
         ),
       },
     };
   }, [eligibility, filters, options]);
   // Keep selected filter labels and zone controls, not unverified eligible choices.
   const filterGroups = exportState?.groups ?? {
-    species: options ? buildSpeciesOptions(options, new Set(filters.species)) : [],
-    strains: options ? buildStrainOptions(options, new Set(filters.strains)) : [],
-    zones: options ? buildZoneOptions(options, new Set(options.zones.map((zone) => zone.id))) : [],
+    species: options
+      ? buildSpeciesOptions(options, new Set(filters.species))
+      : [],
+    strains: options
+      ? buildStrainOptions(options, new Set(filters.strains))
+      : [],
+    zones: options
+      ? buildZoneOptions(options, new Set(options.zones.map((zone) => zone.id)))
+      : [],
     boxes: options ? buildBoxOptions(options, new Set(filters.boxes)) : [],
   };
-  const hasFilters = (Object.keys(emptyFilters) as Array<keyof ExportFilters>).some((key) => {
+  const hasFilters = (
+    Object.keys(emptyFilters) as Array<keyof ExportFilters>
+  ).some((key) => {
     const value = filters[key];
     return Array.isArray(value) ? value.length > 0 : Boolean(value);
   });
   const previewBoxOptions = useMemo(
-    () => (exportState && options
-      ? buildPreviewBoxOptions(exportState.matchingBoxes, options, latestMeasurementDates)
-      : []),
+    () =>
+      exportState && options
+        ? buildPreviewBoxOptions(
+            exportState.matchingBoxes,
+            options,
+            latestMeasurementDates,
+          )
+        : [],
     [exportState, latestMeasurementDates, options],
   );
   const selectedPreviewIndex = previewBoxOptions.findIndex(
     (box) => box.id === selectedPreviewBoxId,
   );
-  const selectedPreviewOption = selectedPreviewIndex >= 0
-    ? previewBoxOptions[selectedPreviewIndex]
-    : null;
+  const selectedPreviewOption =
+    selectedPreviewIndex >= 0 ? previewBoxOptions[selectedPreviewIndex] : null;
   const previewWindow = useMemo(
-    () => buildPreviewWindow(
+    () =>
+      buildPreviewWindow(
+        filters.dateFrom,
+        filters.dateTo,
+        selectedPreviewOption?.latestMeasurementOn ?? null,
+      ),
+    [
       filters.dateFrom,
       filters.dateTo,
-      selectedPreviewOption?.latestMeasurementOn ?? null,
-    ),
-    [filters.dateFrom, filters.dateTo, selectedPreviewOption?.latestMeasurementOn],
+      selectedPreviewOption?.latestMeasurementOn,
+    ],
   );
-  const selectedPreviewCacheKey = selectedPreviewBoxId === null
-    ? null
-    : [
-        selectedPreviewBoxId,
-        previewWindow.startDate,
-        previewWindow.endDate,
-        filters.zones.join(','),
-        filters.includeOtherZones ? 'all-zones' : 'selected-zones',
-      ].join(':');
-  const selectedPreviewDetail = selectedPreviewOption === null || selectedPreviewCacheKey === null
-    ? null
-    : trendCache[selectedPreviewCacheKey] ?? null;
+  const selectedPreviewCacheKey =
+    selectedPreviewBoxId === null
+      ? null
+      : [
+          selectedPreviewBoxId,
+          previewWindow.startDate,
+          previewWindow.endDate,
+          filters.zones.join(','),
+          filters.includeOtherZones ? 'all-zones' : 'selected-zones',
+        ].join(':');
+  const selectedPreviewDetail =
+    selectedPreviewOption === null || selectedPreviewCacheKey === null
+      ? null
+      : (trendCache[selectedPreviewCacheKey] ?? null);
   const temperatureScope = useMemo(
     () => ({ previewScope, selectedPreviewCacheKey, eligibility }),
     [previewScope, selectedPreviewCacheKey, eligibility],
   );
-  const temperatureBoxId = selectedPreviewOption && selectedPreviewDetail && !previewError
-    ? selectedPreviewOption.id : undefined;
+  const temperatureBoxId =
+    selectedPreviewOption && selectedPreviewDetail && !previewError
+      ? selectedPreviewOption.id
+      : undefined;
   const boxHistory = useBoxHistory(temperatureBoxId, selectedPreviewDetail);
-  const historyProjection = useMemo(() => projectBoxHistory(boxHistory.events,
-    selectedPreviewDetail?.locations ?? [],
-    selectedPreviewDetail?.biological_measurements.map(point => point.measured_on) ?? [],
-    createTranslator(language)), [boxHistory.events, selectedPreviewDetail, language]);
+  const historyProjection = useMemo(
+    () =>
+      projectBoxHistory(
+        boxHistory.events,
+        selectedPreviewDetail?.locations ?? [],
+        selectedPreviewDetail?.biological_measurements.map(
+          (point) => point.measured_on,
+        ) ?? [],
+        createTranslator(language),
+      ),
+    [boxHistory.events, selectedPreviewDetail, language],
+  );
   const temperatureHistory = useTemperatureHistory(
-    temperatureBoxId, previewWindow.startDate, previewWindow.endDate, temperatureScope,
+    temperatureBoxId,
+    previewWindow.startDate,
+    previewWindow.endDate,
+    temperatureScope,
   );
   // Historical weeks have no zone metadata and the endpoint does not filter by zone.
   // Do not infer an association from current occupancy or a week's plotting date.
-  const restrictTemperatureZones = filters.zones.length > 0 && !filters.includeOtherZones;
+  const restrictTemperatureZones =
+    filters.zones.length > 0 && !filters.includeOtherZones;
   const historicalTemperatures = useHistoricalTemperatures(
     restrictTemperatureZones ? undefined : temperatureBoxId,
-    previewWindow.startDate, previewWindow.endDate, temperatureScope,
+    previewWindow.startDate,
+    previewWindow.endDate,
+    temperatureScope,
   );
-  const chartTemperatures = useMemo(() => [
-    ...temperatureHistory.points.filter((point) => (
-      !restrictTemperatureZones || filters.zones.includes(point.zone_id)
-    )),
-    ...weeklyTrendTemperatures(historicalTemperatures.points),
-  ], [temperatureHistory.points, historicalTemperatures.points, restrictTemperatureZones, filters.zones]);
+  const chartTemperatures = useMemo(
+    () => [
+      ...temperatureHistory.points.filter(
+        (point) =>
+          !restrictTemperatureZones || filters.zones.includes(point.zone_id),
+      ),
+      ...weeklyTrendTemperatures(historicalTemperatures.points),
+    ],
+    [
+      temperatureHistory.points,
+      historicalTemperatures.points,
+      restrictTemperatureZones,
+      filters.zones,
+    ],
+  );
 
   useEffect(() => {
     if (
-      selectedPreviewBoxId !== null
-      && !previewBoxOptions.some((box) => box.id === selectedPreviewBoxId)
+      selectedPreviewBoxId !== null &&
+      !previewBoxOptions.some((box) => box.id === selectedPreviewBoxId)
     ) {
       setSelectedPreviewBoxId(null);
       setPreviewError(null);
     }
   }, [previewBoxOptions, selectedPreviewBoxId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A retry bumps previewRetryVersion and must reload the preview even though the effect body only reads refs.
   useEffect(() => {
     const controller = new AbortController();
     const stop = () => controller.abort();
@@ -488,12 +598,12 @@ export default function ExportsView({
 
     async function loadSelectedBox() {
       if (
-        selectedPreviewOption === null
-        || selectedPreviewBoxId === null
-        || selectedPreviewCacheKey === null
-        || trendCache[selectedPreviewCacheKey]
-        || invalidPeriod
-        || contextSignal.aborted
+        selectedPreviewOption === null ||
+        selectedPreviewBoxId === null ||
+        selectedPreviewCacheKey === null ||
+        trendCache[selectedPreviewCacheKey] ||
+        invalidPeriod ||
+        contextSignal.aborted
       ) {
         setIsPreviewLoading(false);
         return;
@@ -528,7 +638,9 @@ export default function ExportsView({
       } catch (previewLoadError) {
         if (controller.signal.aborted || isAbortError(previewLoadError)) return;
         setPreviewError(
-          previewLoadError instanceof Error ? previewLoadError.message : labels.previewError,
+          previewLoadError instanceof Error
+            ? previewLoadError.message
+            : labels.previewError,
         );
       } finally {
         if (!controller.signal.aborted) setIsPreviewLoading(false);
@@ -557,6 +669,7 @@ export default function ExportsView({
     trendCache,
   ]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Scroll restoration must re-run when the previewed box changes, even though the body only reads refs.
   useLayoutEffect(() => {
     const scrollPosition = previewScrollPositionRef.current;
     if (scrollPosition === null) return;
@@ -568,6 +681,7 @@ export default function ExportsView({
     return () => window.cancelAnimationFrame(frame);
   }, [selectedPreviewBoxId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The preview is re-measured on load, error and detail changes, not only on box identity.
   useLayoutEffect(() => {
     const scrollPosition = previewScrollPositionRef.current;
     if (scrollPosition === null || isPreviewLoading) return;
@@ -593,9 +707,10 @@ export default function ExportsView({
       return {
         ...current,
         [key]: nextValues,
-        includeOtherZones: key === 'zones' && nextValues.length === 0
-          ? false
-          : current.includeOtherZones,
+        includeOtherZones:
+          key === 'zones' && nextValues.length === 0
+            ? false
+            : current.includeOtherZones,
       };
     });
     clearFeedback();
@@ -615,7 +730,13 @@ export default function ExportsView({
   }
 
   async function handleDownload() {
-    if (!exportState?.matchingBoxes.length || invalidPeriod || isEligibilityLoading || isDownloading) return;
+    if (
+      !exportState?.matchingBoxes.length ||
+      invalidPeriod ||
+      isEligibilityLoading ||
+      isDownloading
+    )
+      return;
 
     setIsDownloading(true);
     clearFeedback();
@@ -625,11 +746,15 @@ export default function ExportsView({
       const fileName = await apiDownload(
         `/api/exports/measurements.csv${query ? `?${query}` : ''}`,
       );
-      setDownloadFeedback({ query: downloadQuery, message: `${labels.success} : ${fileName}` });
+      setDownloadFeedback({
+        query: downloadQuery,
+        message: `${labels.success} : ${fileName}`,
+      });
     } catch (downloadError) {
       setDownloadFeedback({
         query: downloadQuery,
-        error: downloadError instanceof Error ? downloadError.message : labels.error,
+        error:
+          downloadError instanceof Error ? downloadError.message : labels.error,
       });
     } finally {
       setIsDownloading(false);
@@ -641,8 +766,14 @@ export default function ExportsView({
   }
 
   function selectPreviewBox(boxId: number) {
-    if (!exportState || !previewBoxOptions.some((box) => box.id === boxId) || boxId === selectedPreviewBoxId) return;
-    const currentPanelHeight = previewPanelElementRef.current?.getBoundingClientRect().height;
+    if (
+      !exportState ||
+      !previewBoxOptions.some((box) => box.id === boxId) ||
+      boxId === selectedPreviewBoxId
+    )
+      return;
+    const currentPanelHeight =
+      previewPanelElementRef.current?.getBoundingClientRect().height;
     if (currentPanelHeight) {
       previewMinimumHeightRef.current = Math.max(
         previewMinimumHeightRef.current ?? 0,
@@ -656,10 +787,15 @@ export default function ExportsView({
   }
 
   const visiblePreviewMeasurements = selectedPreviewDetail
-    ? selectedPreviewDetail.biological_measurements.filter((measurement) => (
-        measurement.measured_on >= previewWindow.startDate
-        && measurement.measured_on <= previewWindow.endDate
-      )).sort((left, right) => left.measured_on.localeCompare(right.measured_on))
+    ? selectedPreviewDetail.biological_measurements
+        .filter(
+          (measurement) =>
+            measurement.measured_on >= previewWindow.startDate &&
+            measurement.measured_on <= previewWindow.endDate,
+        )
+        .sort((left, right) =>
+          left.measured_on.localeCompare(right.measured_on),
+        )
     : [];
   const visiblePreviewMeasurementCount = visiblePreviewMeasurements.length;
 
@@ -705,7 +841,9 @@ export default function ExportsView({
             />
           </label>
         </div>
-        {invalidPeriod ? <p className="inline-error">{labels.invalidPeriod}</p> : null}
+        {invalidPeriod ? (
+          <p className="inline-error">{labels.invalidPeriod}</p>
+        ) : null}
       </section>
 
       <section className="export-step">
@@ -757,25 +895,27 @@ export default function ExportsView({
             labels={labels}
             onToggle={(id) => toggleFilter('zones', id)}
             onClear={() => clearFilter('zones')}
-            extraContent={filters.zones.length ? (
-              <label className="export-zone-scope">
-                <input
-                  type="checkbox"
-                  checked={filters.includeOtherZones}
-                  onChange={(event) => {
-                    setFilters((current) => ({
-                      ...current,
-                      includeOtherZones: event.target.checked,
-                    }));
-                    clearFeedback();
-                  }}
-                />
-                <span>
-                  <strong>{labels.zoneScopeLabel}</strong>
-                  <small>{labels.zoneScopeHelp}</small>
-                </span>
-              </label>
-            ) : null}
+            extraContent={
+              filters.zones.length ? (
+                <label className="export-zone-scope">
+                  <input
+                    type="checkbox"
+                    checked={filters.includeOtherZones}
+                    onChange={(event) => {
+                      setFilters((current) => ({
+                        ...current,
+                        includeOtherZones: event.target.checked,
+                      }));
+                      clearFeedback();
+                    }}
+                  />
+                  <span>
+                    <strong>{labels.zoneScopeLabel}</strong>
+                    <small>{labels.zoneScopeHelp}</small>
+                  </span>
+                </label>
+              ) : null
+            }
           />
           <FilterDisclosure
             title={labels.boxes}
@@ -797,7 +937,9 @@ export default function ExportsView({
             <p>{labels.boxPreviewHelp}</p>
           </div>
           {exportState ? (
-            <span aria-live="polite">{previewBoxOptions.length} {labels.boxesFound}</span>
+            <span aria-live="polite">
+              {previewBoxOptions.length} {labels.boxesFound}
+            </span>
           ) : null}
         </header>
 
@@ -809,46 +951,56 @@ export default function ExportsView({
         {eligibilityError ? (
           <div className="export-chart-state is-error" role="alert">
             <p>{eligibilityError}</p>
-            <button type="button" onClick={() => setEligibilityRetryVersion((current) => current + 1)}>
+            <button
+              type="button"
+              onClick={() =>
+                setEligibilityRetryVersion((current) => current + 1)
+              }
+            >
               {translations[language].reloadAction}
             </button>
           </div>
         ) : null}
-        {exportState ? <div className="export-preview-selector">
-          <button
-            type="button"
-            title={labels.previousBox}
-            aria-label={labels.previousBox}
-            disabled={selectedPreviewIndex <= 0}
-            onClick={() => selectAdjacentPreviewBox(-1)}
-          >
-            <PolypbaseIcon name="chevron-left" size={18} />
-          </button>
-          <PreviewBoxPicker
-            emptyLabel={labels.noPreviewBox}
-            label={labels.selectPreviewBox}
-            placeholder={labels.selectPreviewBoxPlaceholder}
-            resultsLabel={labels.boxesFound}
-            searchLabel={labels.searchBoxes}
-            searchPlaceholder={labels.searchPreviewBoxPlaceholder}
-            paginationLabel={labels.previewPagination}
-            paginationNextLabel={labels.previewPaginationNext}
-            paginationPageLabel={labels.previewPaginationPage}
-            paginationPreviousLabel={labels.previewPaginationPrevious}
-            options={previewBoxOptions}
-            selectedId={selectedPreviewBoxId}
-            onSelect={selectPreviewBox}
-          />
-          <button
-            type="button"
-            title={labels.nextBox}
-            aria-label={labels.nextBox}
-            disabled={selectedPreviewIndex < 0 || selectedPreviewIndex >= previewBoxOptions.length - 1}
-            onClick={() => selectAdjacentPreviewBox(1)}
-          >
-            <PolypbaseIcon name="chevron-right" size={18} />
-          </button>
-        </div> : null}
+        {exportState ? (
+          <div className="export-preview-selector">
+            <button
+              type="button"
+              title={labels.previousBox}
+              aria-label={labels.previousBox}
+              disabled={selectedPreviewIndex <= 0}
+              onClick={() => selectAdjacentPreviewBox(-1)}
+            >
+              <PolypbaseIcon name="chevron-left" size={18} />
+            </button>
+            <PreviewBoxPicker
+              emptyLabel={labels.noPreviewBox}
+              label={labels.selectPreviewBox}
+              placeholder={labels.selectPreviewBoxPlaceholder}
+              resultsLabel={labels.boxesFound}
+              searchLabel={labels.searchBoxes}
+              searchPlaceholder={labels.searchPreviewBoxPlaceholder}
+              paginationLabel={labels.previewPagination}
+              paginationNextLabel={labels.previewPaginationNext}
+              paginationPageLabel={labels.previewPaginationPage}
+              paginationPreviousLabel={labels.previewPaginationPrevious}
+              options={previewBoxOptions}
+              selectedId={selectedPreviewBoxId}
+              onSelect={selectPreviewBox}
+            />
+            <button
+              type="button"
+              title={labels.nextBox}
+              aria-label={labels.nextBox}
+              disabled={
+                selectedPreviewIndex < 0 ||
+                selectedPreviewIndex >= previewBoxOptions.length - 1
+              }
+              onClick={() => selectAdjacentPreviewBox(1)}
+            >
+              <PolypbaseIcon name="chevron-right" size={18} />
+            </button>
+          </div>
+        ) : null}
 
         {exportState && isPreviewLoading ? (
           <div
@@ -889,7 +1041,13 @@ export default function ExportsView({
               <dl className="export-trend-context">
                 <div>
                   <dt>{labels.previewPeriod}</dt>
-                  <dd>{formatPeriod(previewWindow.startDate, previewWindow.endDate, language)}</dd>
+                  <dd>
+                    {formatPeriod(
+                      previewWindow.startDate,
+                      previewWindow.endDate,
+                      language,
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>{labels.previewZone}</dt>
@@ -901,61 +1059,81 @@ export default function ExportsView({
                 </div>
               </dl>
             </section>
-              <BoxHistoryStatus history={boxHistory} language={language} />
-              <BiologicalTrendChart
-                temperatures={chartTemperatures}
-                temperatureStatus={<>
-                  <TemperatureHistoryStatus {...temperatureHistory} language={language} />
-                  <HistoricalTemperatureStatus {...historicalTemperatures} language={language} />
-                </>}
-                startDate={previewWindow.startDate}
-                endDate={previewWindow.endDate}
-                measurements={visiblePreviewMeasurements.map((measurement) => ({
-                  id: measurement.id,
-                  date: measurement.measured_on,
-                  polypCount: measurement.polyp_count,
-                  ephyraeCount: measurement.ephyrae_count,
-                  salinity: measurement.salinity_psu,
-                  user_identity: measurement.user_identity,
-                  note: measurement.notes,
-                  isInitial: measurement.origin === 'box_creation',
-                }))}
-                locations={historyProjection.locations}
-                events={historyProjection.events}
-                selectionScope={selectedPreviewDetail.id}
-                labels={{
-                  chartTitle: labels.previewTitle,
-                  closeDetail: translations[language].close,
-                  empty: labels.previewEmpty,
-                  enteredBy: language === 'fr' ? 'Saisi par' : 'Entered by',
-                  initialCount: translations[language].historyInitialMeasurement,
-                  historicalUser: translations[language].historicalUser,
-                  ephyrae: language === 'fr' ? 'Éphyrules' : 'Ephyrae',
-                  location: language === 'fr' ? 'Emplacement' : 'Location',
-                  missingReading: language === 'fr' ? 'Période sans relevé' : 'Period without measurement',
-                  locationChange: translations[language].locationPeriodChange,
-                  locationChangeNote: translations[language].locationPeriodChangeNote,
-                  movement: translations[language].movementEvent,
-                  movementAtBoundaryNote: translations[language].movementAtPeriodBoundaryNote,
-                  observation: language === 'fr' ? 'Observation' : 'Observation',
-                  polyps: language === 'fr' ? 'Polypes' : 'Polyps',
-                  salinity: 'PSU',
-                  temperature: translations[language].temperature,
-                  dailyTemperature: translations[language].dailyTemperatureAggregate,
-                  temperatureMultipleSources: translations[language].temperatureMultipleSources,
-                  temperatureCombinedSources: translations[language].temperatureCombinedSources,
-                  temperatureHistoricalSource: translations[language].temperatureHistoricalSource,
-                  historicalTemperature: translations[language].temperature,
-                  historicalWeek: translations[language].historicalTemperatureWeek,
-                  historicalPeriod: translations[language].historicalTemperaturePeriod,
-                  temperatureOutsideScale: translations[language].temperatureOutsideScale,
-                  selectReading: language === 'fr'
+            <BoxHistoryStatus history={boxHistory} language={language} />
+            <BiologicalTrendChart
+              temperatures={chartTemperatures}
+              temperatureStatus={
+                <>
+                  <TemperatureHistoryStatus
+                    {...temperatureHistory}
+                    language={language}
+                  />
+                  <HistoricalTemperatureStatus
+                    {...historicalTemperatures}
+                    language={language}
+                  />
+                </>
+              }
+              startDate={previewWindow.startDate}
+              endDate={previewWindow.endDate}
+              measurements={visiblePreviewMeasurements.map((measurement) => ({
+                id: measurement.id,
+                date: measurement.measured_on,
+                polypCount: measurement.polyp_count,
+                ephyraeCount: measurement.ephyrae_count,
+                salinity: measurement.salinity_psu,
+                user_identity: measurement.user_identity,
+                note: measurement.notes,
+                isInitial: measurement.origin === 'box_creation',
+              }))}
+              locations={historyProjection.locations}
+              events={historyProjection.events}
+              selectionScope={selectedPreviewDetail.id}
+              labels={{
+                chartTitle: labels.previewTitle,
+                closeDetail: translations[language].close,
+                empty: labels.previewEmpty,
+                enteredBy: language === 'fr' ? 'Saisi par' : 'Entered by',
+                initialCount: translations[language].historyInitialMeasurement,
+                historicalUser: translations[language].historicalUser,
+                ephyrae: language === 'fr' ? 'Éphyrules' : 'Ephyrae',
+                location: language === 'fr' ? 'Emplacement' : 'Location',
+                missingReading:
+                  language === 'fr'
+                    ? 'Période sans relevé'
+                    : 'Period without measurement',
+                locationChange: translations[language].locationPeriodChange,
+                locationChangeNote:
+                  translations[language].locationPeriodChangeNote,
+                movement: translations[language].movementEvent,
+                movementAtBoundaryNote:
+                  translations[language].movementAtPeriodBoundaryNote,
+                observation: language === 'fr' ? 'Observation' : 'Observation',
+                polyps: language === 'fr' ? 'Polypes' : 'Polyps',
+                salinity: 'PSU',
+                temperature: translations[language].temperature,
+                dailyTemperature:
+                  translations[language].dailyTemperatureAggregate,
+                temperatureMultipleSources:
+                  translations[language].temperatureMultipleSources,
+                temperatureCombinedSources:
+                  translations[language].temperatureCombinedSources,
+                temperatureHistoricalSource:
+                  translations[language].temperatureHistoricalSource,
+                historicalTemperature: translations[language].temperature,
+                historicalWeek:
+                  translations[language].historicalTemperatureWeek,
+                historicalPeriod:
+                  translations[language].historicalTemperaturePeriod,
+                temperatureOutsideScale:
+                  translations[language].temperatureOutsideScale,
+                selectReading:
+                  language === 'fr'
                     ? 'Sélectionnez un point pour consulter le relevé.'
                     : 'Select a point to review the measurement.',
-                  selectedReading: labels.previewReading,
-                }}
-              />
-
+                selectedReading: labels.previewReading,
+              }}
+            />
           </div>
         ) : null}
       </section>
@@ -964,12 +1142,13 @@ export default function ExportsView({
         <div>
           {exportState?.matchingBoxes.length ? (
             <p className="export-review-count">
-              <strong>{exportState.matchingBoxes.length}</strong> {labels.boxesFound}
+              <strong>{exportState.matchingBoxes.length}</strong>{' '}
+              {labels.boxesFound}
               <strong>{exportState.speciesCount}</strong> {labels.speciesFound}
             </p>
-          ) : (
-            exportState ? <p className="export-no-result">{labels.noBoxes}</p> : null
-          )}
+          ) : exportState ? (
+            <p className="export-no-result">{labels.noBoxes}</p>
+          ) : null}
           <p className="export-format">
             <strong>{labels.format}</strong>
             <span>{labels.formatHelp}</span>
@@ -979,21 +1158,25 @@ export default function ExportsView({
         <button
           type="button"
           disabled={
-            isDownloading
-            || isEligibilityLoading
-            || invalidPeriod
-            || !exportState?.matchingBoxes.length
+            isDownloading ||
+            isEligibilityLoading ||
+            invalidPeriod ||
+            !exportState?.matchingBoxes.length
           }
           onClick={handleDownload}
         >
           <span className="button-icon-label">
-            {!isDownloading ? <PolypbaseIcon name="download" size={18} /> : null}
+            {!isDownloading ? (
+              <PolypbaseIcon name="download" size={18} />
+            ) : null}
             {isDownloading ? labels.downloading : labels.download}
           </span>
         </button>
       </section>
 
-      {message ? <p className="inline-success export-feedback">{message}</p> : null}
+      {message ? (
+        <p className="inline-success export-feedback">{message}</p>
+      ) : null}
       {error ? <p className="inline-error export-feedback">{error}</p> : null}
     </section>
   );
@@ -1028,7 +1211,8 @@ function PreviewBoxPicker({
   searchPlaceholder: string;
   selectedId: number | null;
 }) {
-  const selectedOption = options.find((option) => option.id === selectedId) ?? null;
+  const selectedOption =
+    options.find((option) => option.id === selectedId) ?? null;
   const selectedIndex = options.findIndex((option) => option.id === selectedId);
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -1040,10 +1224,14 @@ function PreviewBoxPicker({
         const searchableText = normalizeSearchText(
           [option.label, option.detail, option.zone].filter(Boolean).join(' '),
         );
-        return queryTokens.every((token) => matchesSearchToken(searchableText, token));
+        return queryTokens.every((token) =>
+          matchesSearchToken(searchableText, token),
+        );
       })
     : options;
-  const pageCount = Math.ceil(matchingOptions.length / PREVIEW_PICKER_PAGE_SIZE);
+  const pageCount = Math.ceil(
+    matchingOptions.length / PREVIEW_PICKER_PAGE_SIZE,
+  );
   const currentPage = pageCount ? Math.min(page, pageCount - 1) : 0;
   const pageStart = currentPage * PREVIEW_PICKER_PAGE_SIZE;
   const visibleOptions = matchingOptions.slice(
@@ -1064,6 +1252,7 @@ function PreviewBoxPicker({
   }
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: The picker closes when focus leaves the whole dropdown, options included.
     <div
       className="export-preview-picker"
       onBlur={(event) => {
@@ -1081,7 +1270,11 @@ function PreviewBoxPicker({
         aria-haspopup="listbox"
         onClick={() => {
           if (!isOpen) {
-            setPage(selectedIndex < 0 ? 0 : Math.floor(selectedIndex / PREVIEW_PICKER_PAGE_SIZE));
+            setPage(
+              selectedIndex < 0
+                ? 0
+                : Math.floor(selectedIndex / PREVIEW_PICKER_PAGE_SIZE),
+            );
           }
           setIsOpen((current) => !current);
           setQuery('');
@@ -1097,6 +1290,7 @@ function PreviewBoxPicker({
         <div className="export-preview-picker-panel">
           <label className="export-preview-picker-search">
             <span>{searchLabel}</span>
+            {/* biome-ignore-start lint/a11y/noAutofocus: The dropdown search is the primary control when the picker opens. */}
             <input
               type="search"
               role="combobox"
@@ -1120,6 +1314,7 @@ function PreviewBoxPicker({
                 }
               }}
             />
+            {/* biome-ignore-end lint/a11y/noAutofocus: The dropdown search is the primary control when the picker opens. */}
           </label>
           <div className="export-preview-picker-summary">
             <strong>{matchingOptions.length}</strong>
@@ -1147,7 +1342,10 @@ function PreviewBoxPicker({
             {!visibleOptions.length ? <p>{emptyLabel}</p> : null}
           </div>
           {pageCount > 1 ? (
-            <nav className="export-preview-picker-pagination" aria-label={paginationLabel}>
+            <nav
+              className="export-preview-picker-pagination"
+              aria-label={paginationLabel}
+            >
               <button
                 type="button"
                 aria-label={paginationPreviousLabel}
@@ -1156,21 +1354,27 @@ function PreviewBoxPicker({
               >
                 <PolypbaseIcon name="chevron-left" size={15} />
               </button>
-              {paginationItems.map((item, index) => (
-                item === null ? (
-                  <span key={`ellipsis-${index}`} aria-hidden="true">...</span>
-                ) : (
+              {paginationItems.map((item) => {
+                const page = item.page;
+                if (page === null) {
+                  return (
+                    <span key={item.key} aria-hidden="true">
+                      ...
+                    </span>
+                  );
+                }
+                return (
                   <button
-                    key={item}
+                    key={item.key}
                     type="button"
-                    aria-current={item === currentPage ? 'page' : undefined}
-                    aria-label={`${paginationPageLabel} ${item + 1}`}
-                    onClick={() => goToPage(item)}
+                    aria-current={page === currentPage ? 'page' : undefined}
+                    aria-label={`${paginationPageLabel} ${page + 1}`}
+                    onClick={() => goToPage(page)}
                   >
-                    {item + 1}
+                    {page + 1}
                   </button>
-                )
-              ))}
+                );
+              })}
               <button
                 type="button"
                 aria-label={paginationNextLabel}
@@ -1187,24 +1391,39 @@ function PreviewBoxPicker({
   );
 }
 
-function buildPaginationItems(currentPage: number, pageCount: number): Array<number | null> {
-  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index);
+type PaginationItem = { key: string; page: number | null };
+
+function buildPaginationItems(
+  currentPage: number,
+  pageCount: number,
+): PaginationItem[] {
+  if (pageCount <= 7)
+    return Array.from({ length: pageCount }, (_, index) => ({
+      key: `page-${index}`,
+      page: index,
+    }));
 
   const pages = new Set<number>([0, pageCount - 1]);
   if (currentPage <= 3) {
-    [1, 2, 3, 4].forEach((page) => pages.add(page));
+    [1, 2, 3, 4].forEach((page) => {
+      pages.add(page);
+    });
   } else if (currentPage >= pageCount - 4) {
-    for (let page = pageCount - 5; page < pageCount - 1; page += 1) pages.add(page);
+    for (let page = pageCount - 5; page < pageCount - 1; page += 1)
+      pages.add(page);
   } else {
-    [currentPage - 1, currentPage, currentPage + 1].forEach((page) => pages.add(page));
+    [currentPage - 1, currentPage, currentPage + 1].forEach((page) => {
+      pages.add(page);
+    });
   }
 
   const sortedPages = Array.from(pages).sort((left, right) => left - right);
-  const items: Array<number | null> = [];
+  const items: PaginationItem[] = [];
   sortedPages.forEach((page, index) => {
     const previousPage = sortedPages[index - 1];
-    if (index > 0 && page - previousPage > 1) items.push(null);
-    items.push(page);
+    if (index > 0 && page - previousPage > 1)
+      items.push({ key: `ellipsis-after-${previousPage}`, page: null });
+    items.push({ key: `page-${page}`, page });
   });
   return items;
 }
@@ -1220,7 +1439,7 @@ function normalizeSearchText(value: string) {
 function matchesSearchToken(searchableText: string, token: string) {
   if (!/^\d+(?:[.,]\d+)?$/.test(token)) return searchableText.includes(token);
   const escapedToken = token.replaceAll('.', '\\.');
-  return new RegExp('(^|\\D)' + escapedToken + '(?=\\D|$)').test(searchableText);
+  return new RegExp(`(^|\\D)${escapedToken}(?=\\D|$)`).test(searchableText);
 }
 
 function FilterDisclosure({
@@ -1250,14 +1469,20 @@ function FilterDisclosure({
 }) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
-  const selectedOptions = options.filter((option) => selectedIds.includes(option.id));
+  const selectedOptions = options.filter((option) =>
+    selectedIds.includes(option.id),
+  );
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matchingOptions = normalizedQuery
-    ? options.filter((option) => [option.label, option.detail]
-      .filter(Boolean)
-      .some((value) => value!.toLocaleLowerCase().includes(normalizedQuery)))
+    ? options.filter((option) =>
+        [option.label, option.detail]
+          .filter((value): value is string => Boolean(value))
+          .some((value) => value.toLocaleLowerCase().includes(normalizedQuery)),
+      )
     : options;
-  const visibleOptions = searchable ? matchingOptions.slice(0, 60) : matchingOptions;
+  const visibleOptions = searchable
+    ? matchingOptions.slice(0, 60)
+    : matchingOptions;
   const summary =
     selectedOptions.length === 0
       ? labels.all
@@ -1274,48 +1499,58 @@ function FilterDisclosure({
         <strong>{title}</strong>
         <span>{summary}</span>
       </summary>
-      {isOpen ? <div className="export-filter-content">
-        <div className="export-filter-actions">
-          {!disabled ? <span>{matchingOptions.length} {labels.optionCount}</span> : null}
-          {selectedIds.length ? (
-            <button type="button" onClick={onClear}>
-              {labels.clear}
-            </button>
-          ) : null}
-        </div>
-        {searchable ? (
-          <label className="export-box-search">
-            <span>{searchLabel ?? labels.searchBoxes}</span>
-            <input
-              type="search"
-              value={query}
-              placeholder={searchPlaceholder ?? labels.searchBoxesPlaceholder}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-        ) : null}
-        <div className="export-filter-options">
-          {!disabled && !visibleOptions.length ? <span className="muted">{labels.empty}</span> : null}
-          {visibleOptions.map((option) => (
-            <label key={option.id}>
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(option.id)}
-                disabled={disabled}
-                onChange={() => onToggle(option.id)}
-              />
+      {isOpen ? (
+        <div className="export-filter-content">
+          <div className="export-filter-actions">
+            {!disabled ? (
               <span>
-                <strong>{option.label}</strong>
-                {option.detail ? <small>{option.detail}</small> : null}
+                {matchingOptions.length} {labels.optionCount}
               </span>
+            ) : null}
+            {selectedIds.length ? (
+              <button type="button" onClick={onClear}>
+                {labels.clear}
+              </button>
+            ) : null}
+          </div>
+          {searchable ? (
+            <label className="export-box-search">
+              <span>{searchLabel ?? labels.searchBoxes}</span>
+              <input
+                type="search"
+                value={query}
+                placeholder={searchPlaceholder ?? labels.searchBoxesPlaceholder}
+                onChange={(event) => setQuery(event.target.value)}
+              />
             </label>
-          ))}
+          ) : null}
+          <div className="export-filter-options">
+            {!disabled && !visibleOptions.length ? (
+              <span className="muted">{labels.empty}</span>
+            ) : null}
+            {visibleOptions.map((option) => (
+              <label key={option.id}>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(option.id)}
+                  disabled={disabled}
+                  onChange={() => onToggle(option.id)}
+                />
+                <span>
+                  <strong>{option.label}</strong>
+                  {option.detail ? <small>{option.detail}</small> : null}
+                </span>
+              </label>
+            ))}
+          </div>
+          {matchingOptions.length > visibleOptions.length ? (
+            <p className="export-filter-limit">
+              {visibleOptions.length} / {matchingOptions.length}
+            </p>
+          ) : null}
+          {extraContent}
         </div>
-        {matchingOptions.length > visibleOptions.length ? (
-          <p className="export-filter-limit">{visibleOptions.length} / {matchingOptions.length}</p>
-        ) : null}
-        {extraContent}
-      </div> : null}
+      ) : null}
     </details>
   );
 }
@@ -1327,15 +1562,31 @@ function filterBoxes(
 ) {
   return options.boxes.filter((box) => {
     return (
-      matchesFilter(filters.species, box.species_id, excludedFilter === 'species') &&
-      matchesFilter(filters.strains, box.strain_id, excludedFilter === 'strains') &&
+      matchesFilter(
+        filters.species,
+        box.species_id,
+        excludedFilter === 'species',
+      ) &&
+      matchesFilter(
+        filters.strains,
+        box.strain_id,
+        excludedFilter === 'strains',
+      ) &&
       matchesFilter(filters.boxes, box.id, excludedFilter === 'boxes')
     );
   });
 }
 
-function matchesFilter(values: number[], value: number | null, excluded: boolean) {
-  return excluded || values.length === 0 || (value !== null && values.includes(value));
+function matchesFilter(
+  values: number[],
+  value: number | null,
+  excluded: boolean,
+) {
+  return (
+    excluded ||
+    values.length === 0 ||
+    (value !== null && values.includes(value))
+  );
 }
 
 function buildExportQuery(filters: ExportFilters) {
@@ -1376,17 +1627,25 @@ function availableIds(
 }
 
 function withSelected(available: Set<number>, selectedIds: number[]) {
-  selectedIds.forEach((id) => available.add(id));
+  selectedIds.forEach((id) => {
+    available.add(id);
+  });
   return available;
 }
 
-function buildSpeciesOptions(options: ExportOptions, available: Set<number>): FilterOption[] {
+function buildSpeciesOptions(
+  options: ExportOptions,
+  available: Set<number>,
+): FilterOption[] {
   return options.species
     .filter((species) => available.has(species.id))
     .map((species) => ({ id: species.id, label: species.name }));
 }
 
-function buildStrainOptions(options: ExportOptions, available: Set<number>): FilterOption[] {
+function buildStrainOptions(
+  options: ExportOptions,
+  available: Set<number>,
+): FilterOption[] {
   return options.strains
     .filter((strain) => available.has(strain.id))
     .map((strain) => ({
@@ -1396,7 +1655,10 @@ function buildStrainOptions(options: ExportOptions, available: Set<number>): Fil
     }));
 }
 
-function buildZoneOptions(options: ExportOptions, available: Set<number>): FilterOption[] {
+function buildZoneOptions(
+  options: ExportOptions,
+  available: Set<number>,
+): FilterOption[] {
   return options.zones
     .filter((zone) => available.has(zone.id))
     .map((zone) => ({
@@ -1405,7 +1667,10 @@ function buildZoneOptions(options: ExportOptions, available: Set<number>): Filte
     }));
 }
 
-function buildBoxOptions(options: ExportOptions, available: Set<number>): FilterOption[] {
+function buildBoxOptions(
+  options: ExportOptions,
+  available: Set<number>,
+): FilterOption[] {
   return options.boxes
     .filter((box) => available.has(box.id))
     .map((box) => ({
@@ -1420,8 +1685,12 @@ function buildPreviewBoxOptions(
   options: ExportOptions,
   latestMeasurementDates: Record<string, string>,
 ): PreviewBoxOption[] {
-  const speciesById = new Map(options.species.map((species) => [species.id, species.name]));
-  const strainsById = new Map(options.strains.map((strain) => [strain.id, strain]));
+  const speciesById = new Map(
+    options.species.map((species) => [species.id, species.name]),
+  );
+  const strainsById = new Map(
+    options.strains.map((strain) => [strain.id, strain]),
+  );
   const zonesById = new Map(options.zones.map((zone) => [zone.id, zone.name]));
 
   return boxes
@@ -1430,9 +1699,14 @@ function buildPreviewBoxOptions(
       return {
         id: box.id,
         label: box.global_code,
-        detail: [speciesById.get(box.species_id), strain?.code].filter(Boolean).join(', '),
+        detail: [speciesById.get(box.species_id), strain?.code]
+          .filter(Boolean)
+          .join(', '),
         latestMeasurementOn: latestMeasurementDates[String(box.id)] ?? null,
-        zone: box.thermal_zone_id === null ? null : zonesById.get(box.thermal_zone_id) ?? null,
+        zone:
+          box.thermal_zone_id === null
+            ? null
+            : (zonesById.get(box.thermal_zone_id) ?? null),
       };
     })
     .sort((left, right) => left.label.localeCompare(right.label));
@@ -1459,9 +1733,11 @@ function buildPreviewWindow(
 
   return {
     endDate,
-    startDate: dateFrom || (dateTo
-      ? toChartDateString(addChartMonths(parseChartDate(dateTo), -6))
-      : toChartDateString(addChartMonths(parseChartDate(endDate), -6))),
+    startDate:
+      dateFrom ||
+      (dateTo
+        ? toChartDateString(addChartMonths(parseChartDate(dateTo), -6))
+        : toChartDateString(addChartMonths(parseChartDate(endDate), -6))),
   };
 }
 
@@ -1475,7 +1751,11 @@ function formatPeriod(dateFrom: string, dateTo: string, language: Language) {
     month: 'short',
     year: 'numeric',
   });
-  const start = dateFrom ? formatter.format(new Date(`${dateFrom}T00:00:00`)) : '…';
+  const start = dateFrom
+    ? formatter.format(new Date(`${dateFrom}T00:00:00`))
+    : '…';
   const end = dateTo ? formatter.format(new Date(`${dateTo}T00:00:00`)) : '…';
-  return language === 'fr' ? `du ${start} au ${end}` : `from ${start} to ${end}`;
+  return language === 'fr'
+    ? `du ${start} au ${end}`
+    : `from ${start} to ${end}`;
 }

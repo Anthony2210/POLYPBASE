@@ -271,7 +271,7 @@ test('weekly points are plotted with a real zero next to current zone readings',
 test('chart renders week-only readings as a titled week with a measured period, not a date', () => {
   assert.match(
     chartSource,
-    /point\.week \? `\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
+    /point\.week\s+\?\s+`\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
   );
   assert.match(chartSource, /bio-trend-week-span/);
   assert.match(
@@ -360,7 +360,7 @@ test('weekly and daily points share visibility while preserving ids, square mark
   );
   assert.match(
     chartSource,
-    /<rect className=\{`bio-trend-dot is-temperature\$\{point\.week \? ' is-weekly' : ''\}`\}/,
+    /<rect\s+className=\{`bio-trend-dot is-temperature\$\{point\.week \? ' is-weekly' : ''\}`\}/,
   );
   assert.doesNotMatch(
     chartSource,
@@ -368,7 +368,7 @@ test('weekly and daily points share visibility while preserving ids, square mark
   );
   assert.match(
     chartSource,
-    /point\.week \? <line className="bio-trend-week-span"/,
+    /point\.week\s+\?\s*\(\s*<line\s+className="bio-trend-week-span"/,
   );
   assert.match(chartSource, /historicalTemperature\?: string/);
   assert.match(chartSource, /labels\.temperature\} \(°C\)/);
@@ -383,7 +383,7 @@ test('weekly and daily points share visibility while preserving ids, square mark
   const css = read('../src/styles/components/biological-trend-chart.css');
   assert.doesNotMatch(css, /\.bio-trend-legend button\.is-weekly::before/);
   const tracking = read('../src/components/BoxTrackingChart.tsx');
-  assert.match(tracking, /temperatureStatus=\{boxId != null/);
+  assert.match(tracking, /temperatureStatus=\{\s*boxId\s+!=\s+null/);
   assert.match(
     tracking,
     /historicalTemperature: createTranslator\(language\)\('temperature'\)/,
@@ -530,7 +530,7 @@ test('zero, negative and above-usual-range weekly values retain exact text on an
   );
   assert.match(
     chartSource,
-    /point\.average_temperature_c === 0 \? layout\.zeroRadius/,
+    /point\.average_temperature_c === 0\s+\?\s+layout\.zeroRadius/,
   );
 });
 
@@ -807,7 +807,7 @@ test('box publication is wired through both chart consumers, not just count/date
   );
   assert.match(
     tracking,
-    /useHistoricalTemperatures\(boxId, extentStart, extentEnd, historicalRefreshScope\)/,
+    /useHistoricalTemperatures\(\s*boxId,\s*extentStart,\s*extentEnd,\s*historicalRefreshScope,\s*\)/,
   );
 });
 

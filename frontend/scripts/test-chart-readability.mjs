@@ -939,9 +939,9 @@ test('temperature uses an independent right axis without synthesizing sparse sam
   assert.match(chartSource, /className="bio-trend-temperature-axis"/);
   assert.match(
     chartSource,
-    /x1=\{width - padding.right\} x2=\{width - padding.right\}/,
+    /x1=\{width - padding.right\}\s+x2=\{width - padding.right\}/,
   );
-  assert.match(chartSource, /role="button" tabIndex=\{0\}/);
+  assert.match(chartSource, /role="button"\s+tabIndex=\{0\}/);
   assert.match(chartSource, /\{value\} °C/);
   assert.match(css, /--series-color: var\(--color-temperature\)/);
 });
@@ -1070,11 +1070,11 @@ test('value axis typography and spacing are shared while the existing olive toke
   assert.doesNotMatch(css, /\.bio-trend-temperature-axis line\s*\{/);
   assert.match(
     chartSource,
-    /className="bio-trend-axis" x1=\{width - padding.right\}/,
+    /className="bio-trend-axis"\s+x1=\{width - padding.right\}/,
   );
   assert.match(
     chartSource,
-    /x=\{width - padding.right \+ 8\} y=\{yTemperature\(value\) \+ 4\}/,
+    /x=\{width\s+-\s+padding.right\s+\+\s+8\}\s+y=\{yTemperature\(value\)\s+\+\s+4\}/,
   );
   assert.match(
     chartSource,
@@ -2334,9 +2334,9 @@ test('desktop sizing and markers stay unchanged; responsive points are modestly 
   );
   assert.match(
     chartSource,
-    /visibleSeries\.ephyrae && measurement\.ephyraeCount != null && layout\.responsive/,
+    /visibleSeries\.ephyrae\s+&&\s+measurement\.ephyraeCount\s+!=\s+null\s+&&\s+layout\.responsive/,
   );
-  assert.match(chartSource, /<circle className=\{`bio-trend-dot is-polyps/);
+  assert.match(chartSource, /<circle\s+className=\{`bio-trend-dot\s+is-polyps/);
 });
 
 test('dense series keep every reading and partition hit areas instead of covering earlier points', () => {
@@ -2421,7 +2421,7 @@ test('responsive CSS contracts keep text readable, canvas fitted, and shape/colo
   assert.match(chartSource, /entry\.contentRect\.width/);
   assert.match(
     chartSource,
-    /canvas\.clientWidth - parseFloat\(style\.paddingLeft\) - parseFloat\(style\.paddingRight\)/,
+    /canvas\.clientWidth\s+-\s+parseFloat\(style\.paddingLeft\)\s+-\s+parseFloat\(style\.paddingRight\)/,
   );
   assert.doesNotMatch(chartSource, /className="bio-trend-location-band"/);
   assert.match(chartSource, /const chartId = useId\(\)/);
