@@ -121,8 +121,11 @@ you exported data during the session, which the safety rules above forbid.
 ## The anonymize_prod_copy command
 
 `manage.py anonymize_prod_copy` rewrites the personal and secret data of a
-restored copy in one transaction and prints counts only. It refuses to run
-unless:
+restored copy in one transaction and prints counts only. The rewrite includes
+the trigger-protected groups: on PostgreSQL the command suspends their user
+triggers inside the transaction and verifies they fire again before
+committing (see [the trigger-protected groups](#the-trigger-protected-groups)).
+It refuses to run unless:
 
 - the configured database name ends with `_prodcopy`;
 - the database host is `localhost`, `127.0.0.1` or `::1`;
@@ -168,10 +171,11 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `Box.notes`, `Box.stop_reason` | Cleared |
 | `BoxLocation.notes` | Cleared |
 | `BoxMovement.notes` | Cleared |
-| `SubcultureEvent.reason`, `.notes`, `.author_name` (legacy rows, `occurred_at` NULL) | Cleared / replaced with `user-<user_id>` |
+| `SubcultureEvent.reason`, `.notes`, `.author_name` (all rows; the quantitative rows are rewritten with their user triggers suspended) | Cleared / replaced with `user-<user_id>` |
 | `BoxLineage.notes` | Cleared |
 | `BoxTransfer.notes` | Cleared |
 | `HistoricalBoxMovement.notes` | Cleared |
+| `BoxHistoryRevision.author_label` | Replaced with `user-<author_identifier>` (user triggers suspended) |
 | `BoxDnaValidation.evidence_url` | Replaced with `https://example.invalid/dna-evidence` |
 | `BiologicalMeasurement.notes` | Cleared |
 | `Observation.notes` | Cleared |
@@ -179,6 +183,8 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `ThermalAnomaly.notes` | Cleared |
 | `Probe.notes`, `Probe.location` | Cleared |
 | `Probe.external_serial`, `.external_channel` | Set to empty / `NULL` (no cloud collection identifiers) |
+| `MeasurementImportReceipt.source_bytes`, `.preparation`, `.accepted_plan`, `.result` | Blanked; ids, fingerprints and timestamps kept (user triggers suspended) |
+| `HistoricalTemperatureImportReceipt.source_archive`, `.accepted_plan`, `.results` | Blanked; ids, fingerprints and timestamps kept (user triggers suspended) |
 | `ExcelImport.file_name` | Replaced with `import-<pk>.csv` |
 | `ExcelImport.notes` | Cleared |
 | `ExcelImportRow.raw_data`, `.errors` | Cleared |
@@ -191,21 +197,39 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 
 Scientific data is kept with all ids: boxes, records, temperatures,
 locations, species, strains, lineage, history, organization names and codes,
-probe readings, and the filters of recorded exports.
+probe readings, and the filters of recorded exports. History revisions keep
+their reason, sequence, fingerprints and author ids; import receipts keep
+their ids, fingerprints and timestamps.
 
-Three groups are protected by database integrity triggers (installed by the
-migrations on both vendors) and are kept intact, personal fields included;
-the command prints their counts as "left intact":
+### The trigger-protected groups
 
-- `BoxHistoryRevision` rows, including `author_label`, a stored author name;
-  history is immutable and belongs to the scientific record;
+Three groups are additionally protected by database integrity triggers
+(installed by the migrations on both vendors):
+
 - `SubcultureEvent` rows with `occurred_at` set (quantitative history):
   `reason`, `notes`, `author_name`;
-- `MeasurementImportReceipt` and `HistoricalTemperatureImportReceipt` rows:
-  the raw imported files and their plans can contain free-text observer
-  names, but accepted import evidence is permanently immutable.
+- `BoxHistoryRevision.author_label`, a stored author name;
+- the payloads of `MeasurementImportReceipt` and
+  `HistoricalTemperatureImportReceipt`: imported files and plans can contain
+  free-text observer names.
 
-These are the known residuals: a history page on the copy can therefore
-display a real author name, and receipt payloads (not reachable from the
-frontend) can contain free text. If that matters for a planned use of the
-copy, decide on a separate procedure before relying on this one.
+On PostgreSQL the command anonymizes these groups fully, inside the same
+transaction, with the product decision taken for this copy:
+
+1. it disables only the user triggers of exactly those tables
+   (`ALTER TABLE ... DISABLE TRIGGER USER`, which the local restore owner
+   can do), never any other trigger or table;
+2. it clears the free-text fields, replaces author names and labels with the
+   stable `user-<id>` fakes, and blanks the receipt payloads, which cannot
+   be parsed safely enough to only replace names;
+3. it re-enables the triggers and refuses to commit until it has verified
+   they fire again; any failure rolls the data and the trigger state back
+   together, and the command never touches triggers when a guard fails.
+
+Because the payloads are blanked, the copy no longer holds the imported
+files; receipt diagnostics show empty file contents, and the ids,
+fingerprints and timestamps kept for traceability no longer resolve to the
+original bytes. On SQLite, a test-only database for this feature, no
+per-table trigger switch exists, so the groups are only counted as left
+intact there; the backend PostgreSQL CI job runs the tests that prove the
+triggers are re-enabled and the groups are anonymized.
