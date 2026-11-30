@@ -63,10 +63,6 @@ function createView(
       formatDisplayDateTime: (value) => value,
       getDocumentLocale: () => 'en',
     },
-    '../utils/probeStatus': {
-      formatProbeReadingTime: (value) => value,
-      getProbeElapsedTime: () => null,
-    },
     '../utils/errors': {
       getErrorMessage: (error) => {
         presentedErrors.push(error);
@@ -76,14 +72,9 @@ function createView(
     '../hooks/useProbeMonitoring': {
       default: () => ({ monitoring: null, error: null, revalidate() {} }),
     },
-    // ZoneFunctionalSections does not render the thermal panel; fail if it ever runs here.
     './ZoneProbeCharts': {
       ZoneProbeChart: Placeholder,
       useZoneChartReadings: () => ({ initial: { settled: true, data: null } }),
-    },
-    './ZoneThermalSummary': {
-      default: () =>
-        assert.fail('Salinity sections must not render thermal monitoring'),
     },
     './BoxTrackingPreview': { default: Placeholder },
     './DetailBackButton': { default: Placeholder },

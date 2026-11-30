@@ -92,6 +92,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
       useZoneChartReadings: () => ({ initial: { settled: true, data: null } }),
     },
     '../utils/dateFormat': {
+      ...load(read('../src/utils/dateFormat.ts'), {}),
       formatDisplayDate: (value) => value,
       formatDisplayDateTime: (value) => value,
       getDocumentLocale: () => 'en',

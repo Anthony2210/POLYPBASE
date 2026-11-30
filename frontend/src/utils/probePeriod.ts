@@ -6,7 +6,7 @@ const DAY_MS = 24 * HOUR_MS;
 /** Rolling windows offered by the period control. Display choices, not thresholds. */
 export const RELATIVE_PERIOD_HOURS = [24, 7 * 24, 30 * 24] as const;
 export type RelativePeriodHours = (typeof RELATIVE_PERIOD_HOURS)[number];
-/** Opens on 24 h, which covers the four-hour summary shown above the chart. */
+/** Opens on the 24-hour window approved for the location probe chart. */
 export const DEFAULT_PERIOD_HOURS: RelativePeriodHours = 24;
 
 /** A rolling window ending now, or exact bounds chosen by the user. */
