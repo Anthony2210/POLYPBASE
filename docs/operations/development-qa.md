@@ -324,6 +324,10 @@ Before making a requested commit, verify that every file is in scope and no loca
 
 Each failed check names the check and how to fix it.
 
+### Line endings on Windows checkouts
+
+On Windows with `core.autocrlf=true`, working-tree text files have CRLF endings while the committed blobs and CI are LF. `scripts/check_changed_quality.py` reads each changed frontend file and passes Biome `--line-ending=crlf` or `--line-ending=lf` to match the working tree, so `dev.ps1 check` and the pre-push hook give the same Biome result as CI: a correctly formatted CRLF file passes, and a genuinely misformatted file still fails. Ruff needs no equivalent option: `ruff format` preserves each file's own line ending, so CRLF files are already checked like CI's LF checkout. This involves no `.gitattributes` or CI change, and no file is ever reformatted to pass.
+
 ### Pre-push hook
 
 `scripts/install-hooks.ps1` installs an opt-in pre-push hook for the clone:

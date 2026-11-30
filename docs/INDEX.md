@@ -36,6 +36,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Release, backups, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
+| Sync the FR/EN/JA review queue to the Google Sheet | [i18n sheet sync](operations/i18n-sheet-sync.md) |
 | Use Polypbase in the laboratory or Administration | [User guide](user/guide.md) |
 
 ### Technical annexes (as needed)
