@@ -1,6 +1,9 @@
 """Targeted tests for the changed-source quality gate, without Git writes."""
 
+import importlib.util
 import io
+import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -98,8 +101,57 @@ class GateTests(unittest.TestCase):
         self.assertEqual(format_check[-2:], lint[-2:])
         self.assertEqual(biome[-2:], ["--", "./-sample.ts"])
         self.assertIn("--error-on-warnings", biome)
+        self.assertIn("--line-ending=lf", biome)
         self.assertFalse(any("--write" in args for args in (lint, format_check, biome)))
         self.assertEqual(run.call_args.kwargs["cwd"], Path.cwd() / "frontend")
+
+    def test_biome_line_ending_follows_the_working_tree_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "frontend").mkdir()
+            (root / "frontend/crlf.ts").write_bytes(b"const a = 1;\r\n")
+            (root / "frontend/lf.ts").write_bytes(b"const a = 1;\n")
+            (root / "frontend/missing.ts").unlink(missing_ok=True)
+            paths = [
+                PurePosixPath("frontend/crlf.ts"),
+                PurePosixPath("frontend/lf.ts"),
+                PurePosixPath("frontend/missing.ts"),
+            ]
+            with patch.object(quality.subprocess, "run") as run:
+                run.return_value = subprocess.CompletedProcess([], 0)
+                self.assertEqual(quality.run_checks(root, [], paths), 0)
+        biome = [
+            call.args[0] for call in run.call_args_list if "biome" in call.args[0][1]
+        ]
+        self.assertEqual(len(biome), 2)
+        by_ending = {
+            next(arg for arg in command if arg.startswith("--line-ending=")): command
+            for command in biome
+        }
+        self.assertEqual(sorted(by_ending), ["--line-ending=crlf", "--line-ending=lf"])
+        self.assertEqual(by_ending["--line-ending=crlf"][-2:], ["--", "./crlf.ts"])
+        self.assertEqual(
+            by_ending["--line-ending=lf"][-3:], ["--", "./lf.ts", "./missing.ts"]
+        )
+
+    def test_detect_line_ending_reads_working_tree_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "crlf.ts").write_bytes(b"const a = 1;\r\n")
+            (root / "lf.ts").write_bytes(b"const a = 1;\n")
+            (root / "empty.ts").write_bytes(b"")
+            self.assertEqual(
+                quality.detect_line_ending(root, PurePosixPath("crlf.ts")), "crlf"
+            )
+            self.assertEqual(
+                quality.detect_line_ending(root, PurePosixPath("lf.ts")), "lf"
+            )
+            self.assertEqual(
+                quality.detect_line_ending(root, PurePosixPath("empty.ts")), "lf"
+            )
+            self.assertEqual(
+                quality.detect_line_ending(root, PurePosixPath("gone.ts")), "lf"
+            )
 
     def test_length_and_duplicates_do_not_fail_the_gate(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -130,6 +182,59 @@ class GateTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as output:
                 quality.warn(root, [PurePosixPath("repeat.py")])
             self.assertEqual(output.getvalue(), "")
+
+
+class BiomeLineEndingTests(unittest.TestCase):
+    """Real Biome run: a CRLF working tree must check exactly like CI's LF one."""
+
+    GOOD = b"const value = 1;\n\nexport default value;\n"
+    BAD = b"const value=1;\n\nexport default value;\n"
+
+    def setUp(self):
+        frontend = quality.ROOT / "frontend"
+        biome = frontend / "node_modules/@biomejs/biome/bin/biome"
+        if not biome.is_file() or shutil.which("node") is None:
+            self.skipTest(
+                "needs node and frontend/node_modules (npm ci --prefix frontend)"
+            )
+        self.directory = frontend / f"qa-line-ending-{os.getpid()}"
+        self.directory.mkdir()
+        self.addCleanup(shutil.rmtree, self.directory, True)
+
+    def fixture(self, name, content):
+        (self.directory / name).write_bytes(content)
+        return PurePosixPath("frontend") / self.directory.name / name
+
+    def test_crlf_and_lf_working_trees_give_the_ci_result(self):
+        good_crlf = self.fixture("good-crlf.ts", self.GOOD.replace(b"\n", b"\r\n"))
+        bad_crlf = self.fixture("bad-crlf.ts", self.BAD.replace(b"\n", b"\r\n"))
+        good_lf = self.fixture("good-lf.ts", self.GOOD)
+        # Correctly formatted files pass with either line ending.
+        self.assertEqual(quality.run_checks(quality.ROOT, [], [good_crlf, good_lf]), 0)
+        # A truly misformatted CRLF file still fails.
+        self.assertEqual(quality.run_checks(quality.ROOT, [], [bad_crlf]), 1)
+
+
+class RuffLineEndingTests(unittest.TestCase):
+    """Real ruff run: ruff format preserves each file's own ending, so CRLF
+    working-tree files already check like CI without any extra option."""
+
+    def setUp(self):
+        if importlib.util.find_spec("ruff") is None:
+            self.skipTest("needs the quality dependency group (ruff)")
+
+    def test_crlf_working_tree_gives_the_ci_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copy(quality.ROOT / "pyproject.toml", root / "pyproject.toml")
+            (root / "good.py").write_bytes(
+                b"x = 1\r\n\r\n\r\ndef f():\r\n    return x\r\n"
+            )
+            (root / "bad.py").write_bytes(b"x=1\r\ndef f():\r\n        return x\r\n")
+            self.assertEqual(
+                quality.run_checks(root, [PurePosixPath("good.py")], []), 0
+            )
+            self.assertEqual(quality.run_checks(root, [PurePosixPath("bad.py")], []), 1)
 
 
 if __name__ == "__main__":

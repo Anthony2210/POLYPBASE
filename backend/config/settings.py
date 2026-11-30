@@ -10,14 +10,20 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import logging
 import os
+import re
 import sys
+import tempfile
+from email.utils import parseaddr
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 from .demo import demo_configuration
+
+logger = logging.getLogger(__name__)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,9 +36,16 @@ DEMO_MODE = _demo_mode == "1"
 if DEMO_MODE:
     _demo_origin, _demo_secret, _demo_databases = demo_configuration(os.environ)
 else:
-    if any(name in os.environ for name in (
-        "DEMO_PUBLIC_ORIGIN", "DEMO_SECRET_KEY", "DEMO_DB_NAME", "DEMO_DB_USER", "DEMO_DB_PASSWORD",
-    )):
+    if any(
+        name in os.environ
+        for name in (
+            "DEMO_PUBLIC_ORIGIN",
+            "DEMO_SECRET_KEY",
+            "DEMO_DB_NAME",
+            "DEMO_DB_USER",
+            "DEMO_DB_PASSWORD",
+        )
+    ):
         raise ImproperlyConfigured("Demo settings require POLYPBASE_DEMO=1.")
     load_dotenv(BASE_DIR / ".env")
 
@@ -66,7 +79,7 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured(
             "DJANGO_SECRET_KEY must be set when DEBUG is off. "
-            "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(64))\""
+            'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(64))"'
         )
 
 ALLOWED_HOSTS = [
@@ -83,6 +96,58 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+EMAIL_ADDRESS_PATTERN = re.compile(r"[^@\s]+@[^@\s]+")
+
+
+def _split_admin_entries(raw):
+    """Split on commas, ignoring commas inside quoted display names."""
+    entries = []
+    current = []
+    in_quotes = False
+    for character in raw:
+        if character == '"':
+            in_quotes = not in_quotes
+            current.append(character)
+        elif character == "," and not in_quotes:
+            entries.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    entries.append("".join(current))
+    return [entry.strip() for entry in entries if entry.strip()]
+
+
+def _parse_admins(raw):
+    """Parse the DJANGO_ADMINS value into Django's ADMINS list of 2-tuples.
+
+    The format is a comma-separated list of `Name <address>` or bare `address`
+    entries; quoted names may contain commas and dotless domains (ops@localhost)
+    are accepted. An empty value means no error email at all. Invalid entries
+    never stop the service: they are ignored with one startup WARNING naming
+    their position, not their value.
+    """
+    admins = []
+    invalid = []
+    for position, entry in enumerate(_split_admin_entries(raw), start=1):
+        name, address = parseaddr(entry)
+        if not EMAIL_ADDRESS_PATTERN.fullmatch(address or ""):
+            invalid.append(position)
+            continue
+        admins.append((name.strip(), address))
+    if invalid:
+        logger.warning(
+            "DJANGO_ADMINS: ignoring invalid entries at position(s) %s; expected "
+            "'Name <address>' or 'address' (quoted names may contain commas).",
+            ", ".join(str(position) for position in invalid),
+        )
+    return admins
+
+
+# Recipients of the error emails sent on unhandled production errors and
+# security events (see the LOGGING configuration below). Empty means no email
+# and no error at startup.
+ADMINS = [] if DEMO_MODE else _parse_admins(os.getenv("DJANGO_ADMINS", ""))
 
 # Public base URL embedded in QR codes (no trailing slash). A scanned QR code
 # points to {PUBLIC_BASE_URL}/bac/<id>/, so this must be the address the
@@ -122,7 +187,9 @@ if not DEBUG and not RUNNING_TESTS:
     # forwards the original scheme in this header.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-    SECURE_SSL_REDIRECT = DEMO_MODE or env_flag("DJANGO_SECURE_SSL_REDIRECT", default=True)
+    SECURE_SSL_REDIRECT = DEMO_MODE or env_flag(
+        "DJANGO_SECURE_SSL_REDIRECT", default=True
+    )
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
@@ -154,60 +221,106 @@ LOCAL_APPS = [
 INSTALLED_APPS = [
     *LOCAL_APPS,
     "rest_framework",
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'config.middleware.BrowserSecurityHeadersMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "config.middleware.BrowserSecurityHeadersMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.UserInterfaceLanguageMiddleware",
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 POLYPBASE_LOG_SLOW_API = env_flag("POLYPBASE_LOG_SLOW_API")
+
+# Unhandled request errors (HTTP 500) and security events (DisallowedHost,
+# other SuspiciousOperation, CSRF failures) are emailed to ADMINS through
+# Django's mail_admins path, throttled so a repeating failure cannot flood the
+# mailbox (config.error_email.ThrottledAdminEmailHandler). The email handlers
+# sit on the django.request and django.security loggers only: automatic jobs
+# (probe collection, backups) run as management commands and never log there,
+# so they stay out of scope.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+        "require_debug_true": {"()": "django.utils.log.RequireDebugTrue"},
+    },
+    "handlers": {
+        "console": {
+            "level": "INFO",
+            "filters": ["require_debug_true"],
+            "class": "logging.StreamHandler",
+        },
+        "mail_admins": {
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+            "class": "config.error_email.ThrottledAdminEmailHandler",
+        },
+        # Security events are logged at WARNING (CSRF) or ERROR
+        # (SuspiciousOperation), production only via require_debug_false.
+        "mail_admins_security": {
+            "level": "WARNING",
+            "filters": ["require_debug_false"],
+            "class": "config.error_email.ThrottledAdminEmailHandler",
+        },
+    },
+    "loggers": {
+        # Same console behavior as Django's defaults; error emails are scoped to
+        # django.request and django.security so only unhandled request errors
+        # and security events are emailed.
+        "django": {"handlers": ["console"], "level": "INFO"},
+        "django.request": {
+            "handlers": ["console", "mail_admins"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "django.security": {
+            "handlers": ["console", "mail_admins_security"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}
+
 if POLYPBASE_LOG_SLOW_API:
     MIDDLEWARE.insert(0, "config.middleware.SlowApiLoggingMiddleware")
-    LOGGING = {
-        "version": 1,
-        "disable_existing_loggers": False,
-        "handlers": {"slow_api": {"class": "logging.StreamHandler"}},
-        "loggers": {
-            "polypbase.slow_api": {
-                "handlers": ["slow_api"],
-                "level": "WARNING",
-                "propagate": False,
-            },
-        },
+    LOGGING["handlers"]["slow_api"] = {"class": "logging.StreamHandler"}
+    LOGGING["loggers"]["polypbase.slow_api"] = {
+        "handlers": ["slow_api"],
+        "level": "WARNING",
+        "propagate": False,
     }
 
-ROOT_URLCONF = 'config.urls'
+ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'config.wsgi.application'
+WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
@@ -250,28 +363,38 @@ PASSWORD_RESET_TIMEOUT = int(os.getenv("DJANGO_PASSWORD_RESET_TIMEOUT", "3600"))
 AUTH_LOGIN_IP_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_IP_MAX_FAILURES", "10"))
 AUTH_LOGIN_IP_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_IP_WINDOW_SECONDS", "900"))
 AUTH_LOGIN_IP_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_IP_BLOCK_SECONDS", "900"))
-AUTH_LOGIN_ACCOUNT_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", "20"))
-AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS", "3600"))
-AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS", "1800"))
+AUTH_LOGIN_ACCOUNT_MAX_FAILURES = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", "20")
+)
+AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS", "3600")
+)
+AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS", "1800")
+)
 AUTH_RESET_IP_MAX_REQUESTS = int(os.getenv("AUTH_RESET_IP_MAX_REQUESTS", "5"))
 AUTH_RESET_IP_WINDOW_SECONDS = int(os.getenv("AUTH_RESET_IP_WINDOW_SECONDS", "900"))
 AUTH_RESET_IP_BLOCK_SECONDS = int(os.getenv("AUTH_RESET_IP_BLOCK_SECONDS", "900"))
 AUTH_RESET_ACCOUNT_MAX_REQUESTS = int(os.getenv("AUTH_RESET_ACCOUNT_MAX_REQUESTS", "3"))
-AUTH_RESET_ACCOUNT_WINDOW_SECONDS = int(os.getenv("AUTH_RESET_ACCOUNT_WINDOW_SECONDS", "3600"))
-AUTH_RESET_ACCOUNT_BLOCK_SECONDS = int(os.getenv("AUTH_RESET_ACCOUNT_BLOCK_SECONDS", "3600"))
+AUTH_RESET_ACCOUNT_WINDOW_SECONDS = int(
+    os.getenv("AUTH_RESET_ACCOUNT_WINDOW_SECONDS", "3600")
+)
+AUTH_RESET_ACCOUNT_BLOCK_SECONDS = int(
+    os.getenv("AUTH_RESET_ACCOUNT_BLOCK_SECONDS", "3600")
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -312,7 +435,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # In development, emails are printed in the terminal. Production should set a
 # real SMTP backend through environment variables.
@@ -325,7 +448,9 @@ else:
         "EMAIL_BACKEND",
         "django.core.mail.backends.console.EmailBackend",
     )
-    DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Polypbase <noreply@polypbase.org>")
+    DEFAULT_FROM_EMAIL = os.getenv(
+        "DEFAULT_FROM_EMAIL", "Polypbase <noreply@polypbase.org>"
+    )
     EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
     EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
@@ -342,6 +467,10 @@ else:
         },
     )
 
+# The 500 error emails (mail_admins) are sent from SERVER_EMAIL. Default to the
+# ordinary sender identity so the existing SMTP settings are enough.
+SERVER_EMAIL = os.getenv("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
+
 
 def _optional_positive_seconds(name):
     """Read an explicit positive duration; unset or blank means not configured."""
@@ -354,14 +483,34 @@ def _optional_positive_seconds(name):
     return value
 
 
+# Flood protection for the error emails: at most one email per distinct error
+# per period, and at most ERROR_EMAIL_MAX_PER_PERIOD emails in total per period,
+# recorded in marker files under ERROR_EMAIL_THROTTLE_DIR.
+ERROR_EMAIL_THROTTLE_SECONDS = (
+    _optional_positive_seconds("ERROR_EMAIL_THROTTLE_SECONDS") or 3600
+)
+ERROR_EMAIL_MAX_PER_PERIOD = int(os.getenv("ERROR_EMAIL_MAX_PER_PERIOD", "10"))
+if ERROR_EMAIL_MAX_PER_PERIOD <= 0:
+    raise ImproperlyConfigured("ERROR_EMAIL_MAX_PER_PERIOD must be a positive integer.")
+ERROR_EMAIL_THROTTLE_DIR = Path(tempfile.gettempdir()) / "polypbase-error-emails"
+
+
 # External read-only Box sharing. No lifetime has a product-approved default:
 # both upper bounds must be configured explicitly. While either is unset, no
 # share can be created, extended or have its invitation reissued.
-BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS = None if DEMO_MODE else _optional_positive_seconds(
-    "BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS",
+BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS = (
+    None
+    if DEMO_MODE
+    else _optional_positive_seconds(
+        "BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS",
+    )
 )
-BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS = None if DEMO_MODE else _optional_positive_seconds(
-    "BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS",
+BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS = (
+    None
+    if DEMO_MODE
+    else _optional_positive_seconds(
+        "BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS",
+    )
 )
 # Frozen captures are only guaranteed consistent on PostgreSQL. SQLite is
 # refused unless a verified environment (the isolated test settings) opts in.
@@ -392,7 +541,11 @@ REST_FRAMEWORK = {
 # iMinilide cloud collection. Credentials come only from the environment of the
 # collection service (never from the repository). Without them the collection
 # command refuses to run and the rest of the application is unaffected.
-IMINILIDE_BASE_URL = "" if DEMO_MODE else os.getenv("IMINILIDE_BASE_URL", "https://iminilide.com").rstrip("/")
+IMINILIDE_BASE_URL = (
+    ""
+    if DEMO_MODE
+    else os.getenv("IMINILIDE_BASE_URL", "https://iminilide.com").rstrip("/")
+)
 IMINILIDE_EMAIL = "" if DEMO_MODE else os.getenv("IMINILIDE_EMAIL", "")
 IMINILIDE_PASSWORD = "" if DEMO_MODE else os.getenv("IMINILIDE_PASSWORD", "")
 # Local time zone of the timestamps returned by the cloud.
