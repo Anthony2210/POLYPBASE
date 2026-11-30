@@ -10,6 +10,14 @@ backend/db.sqlite3
 .env
 .vscode/
 
+# Production backups and local prod-copy environment files must never
+# enter Git; see docs/operations/local-prod-copy.md.
+*.dump
+*.sql.gz
+*.prodcopy.env
+backend/.env.prodcopy
+backend/.env.prod-copy
+
 # Real Aquarium files and temporary prototypes stay outside Git.
 /data/
 /.codex_rebuild/
