@@ -162,6 +162,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "subcultureCopyPlannedWeekday": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "dbbc1bfe987a584eb48597158533d4bdb8008a782edab2d7e36a3d9e737318fe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d9d104f163a3171208389d9162d46fbe6053e848198633c6a55e88797ee1dc28"
+    }
+  },
   "subcultureCreating": {
     "en": {
       "status": "validated",

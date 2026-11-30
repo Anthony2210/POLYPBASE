@@ -180,7 +180,7 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
 test('desktop and tablet create boxes from the shared page header and reused modal form', () => {
   assert.match(
     appSource,
-    /<header className=\{activeTab === 'pilotage' \? 'page-heading pilotage-page-heading'/,
+    /<header\s+className=\{\s*activeTab === 'pilotage'\s*\?\s*'page-heading pilotage-page-heading'/,
   );
   assert.match(
     appSource,
