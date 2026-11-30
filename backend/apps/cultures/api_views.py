@@ -43,6 +43,7 @@ from apps.accounts.permissions import (
     get_active_organization_ids,
     get_authorized_organization_ids,
     get_required_active_organization_from_request,
+    user_can_administer_organization,
     user_can_write_lab_data,
 )
 from apps.audit.models import AuditLog
@@ -99,6 +100,7 @@ from .serializers import (
     BiologicalMeasurementSerializer,
     BoxActivateSerializer,
     BoxBatchQualifySerializer,
+    BoxBulkPlannedWeekdaySerializer,
     BoxDeactivateSerializer,
     BoxDetailSerializer,
     BoxInitialLocationSerializer,
@@ -174,6 +176,7 @@ from .services import (
     qualify_pending_box,
     reactivate_box,
     set_box_planned_weekday,
+    set_boxes_planned_weekday,
 )
 from .weekly_planning import overview_weekly_status, weekly_record_annotations
 
@@ -1673,6 +1676,30 @@ class BoxDeactivateAPIView(APIView):
             BoxDetailSerializer(updated_box, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
+
+
+class BoxBulkPlannedWeekdayAPIView(APIView):
+    """Set or clear the planned weekday of a batch in the active institution."""
+
+    def post(self, request):
+        organization = get_active_organization_from_request(request)
+        if organization is None or not user_can_administer_organization(
+            request.user, organization
+        ):
+            raise PermissionDenied()
+        serializer = BoxBulkPlannedWeekdaySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            set_boxes_planned_weekday(
+                organization=organization,
+                user=request.user,
+                **serializer.validated_data,
+            )
+        except Box.DoesNotExist as exc:
+            raise Http404 from exc
+        except DjangoValidationError as exc:
+            raise DRFValidationError(exc.messages) from exc
+        return Response(serializer.data)
 
 
 class BoxPlannedWeekdayAPIView(APIView):

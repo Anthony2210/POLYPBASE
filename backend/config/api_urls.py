@@ -47,6 +47,7 @@ from apps.cultures.api_views import (
     AutomaticBoxStrainOptionsAPIView,
     BoxAccessAPIView,
     BoxActivateAPIView,
+    BoxBulkPlannedWeekdayAPIView,
     BoxDeactivateAPIView,
     BoxDetailAPIView,
     BoxDetailByCodeAPIView,
@@ -335,6 +336,11 @@ urlpatterns = [
         "boxes/<int:box_id>/activate/",
         BoxActivateAPIView.as_view(),
         name="api_box_activate",
+    ),
+    path(
+        "boxes/planned-weekday/bulk/",
+        BoxBulkPlannedWeekdayAPIView.as_view(),
+        name="api_box_bulk_planned_weekday",
     ),
     path(
         "boxes/<int:box_id>/planned-weekday/",
