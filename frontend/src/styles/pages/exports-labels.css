@@ -918,7 +918,7 @@
   display: none;
 }
 
-.labels-page.has-selection {
+.labels-page {
   padding-bottom: calc(88px + var(--space-3));
 }
 
@@ -1021,6 +1021,12 @@
   justify-content: center;
   gap: var(--space-2);
   font-size: 0.78rem;
+}
+
+.labels-page .label-species-bulk {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-2) var(--space-2);
 }
 
 .labels-page .profile-label-selector {
@@ -1204,6 +1210,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The printed label carries species + strain: the row shows the strain too. */
+.labels-page .profile-label-selector .label-box-copy .label-box-strain {
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+
 
 @media (max-width: 1119px) {
   .labels-page .label-species-rows:not([hidden]) {
@@ -1286,7 +1298,7 @@
     display: inline;
   }
 
-  .labels-page.has-selection {
+  .labels-page {
     --label-selection-clearance: calc(150px + var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))));
     padding-bottom: var(--label-selection-clearance);
   }
@@ -1386,7 +1398,7 @@
     overflow-wrap: anywhere;
   }
 
-  .labels-page.has-selection :is(.label-species-group, .label-box-row) {
+  .labels-page :is(.label-species-group, .label-box-row) {
     scroll-margin-block-end: var(--label-selection-clearance);
   }
 

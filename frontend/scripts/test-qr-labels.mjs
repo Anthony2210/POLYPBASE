@@ -99,7 +99,7 @@ const labelsViewSource = readFileSync(
 
 const EmptyIcon = () => null;
 
-function renderLabelsSelection(selected) {
+function renderLabelsSelection(selected, total) {
   const { outputText } = ts.transpileModule(labelsViewSource, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -111,20 +111,18 @@ function renderLabelsSelection(selected) {
   const view = { exports: {} };
   const selectedCount =
     typeof selected === 'number' ? selected : selected ? 1 : 0;
-  const boxes = Array.from(
-    { length: Math.max(selectedCount, 1) },
-    (_, index) => ({
-      id: index + 1,
-      global_code: `AAU-ATL-1.00${index + 1}`,
-      local_code: 'AAU-ATL-1',
-      status: 'active',
-      species: { id: 1, scientific_name: 'Aurelia aurita' },
-      strain: { code: 'AAU-ATL-1' },
-      organization: { id: 1 },
-      thermal_zone: { id: 2, name: 'Armoire 15°C' },
-      latest_measurement: { measured_on: '2099-01-01' },
-    }),
-  );
+  const boxCount = total ?? Math.max(selectedCount, 1);
+  const boxes = Array.from({ length: boxCount }, (_, index) => ({
+    id: index + 1,
+    global_code: `AAU-ATL-1.00${index + 1}`,
+    local_code: 'AAU-ATL-1',
+    status: 'active',
+    species: { id: 1, scientific_name: 'Aurelia aurita' },
+    strain: { code: `AAU-ATL-${index + 1}`, name: `Demo strain ${index + 1}` },
+    organization: { id: 1 },
+    thermal_zone: { id: 2, name: 'Armoire 15°C' },
+    latest_measurement: { measured_on: '2099-01-01' },
+  }));
 
   const modules = {
     react: React,
@@ -140,6 +138,7 @@ function renderLabelsSelection(selected) {
         id: item.id,
         globalCode: item.global_code,
         speciesName: item.species.scientific_name,
+        strainName: item.strain?.name,
         zoneName: item.thermal_zone?.name ?? '',
         qrImageUrl: '',
       }),
@@ -147,6 +146,28 @@ function renderLabelsSelection(selected) {
     },
     './BoxTrackingPreview': ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
+    './ExpandCollapseAll': ({
+      label,
+      expandLabel,
+      collapseLabel,
+      allExpanded,
+      anyExpanded,
+      disabled,
+    }) =>
+      React.createElement(
+        'div',
+        { role: 'group', 'aria-label': label },
+        React.createElement(
+          'button',
+          { type: 'button', disabled: disabled || allExpanded },
+          expandLabel,
+        ),
+        React.createElement(
+          'button',
+          { type: 'button', disabled: disabled || !anyExpanded },
+          collapseLabel,
+        ),
+      ),
     './ModalPortal': ({ children }) => children,
     './PageLoader': () => null,
   };
@@ -165,22 +186,27 @@ function renderLabelsSelection(selected) {
     close: 'Fermer',
     noZone: 'Sans zone',
     pageTitle: 'Étiquettes',
-    qrLabelAddResults: (count) => `Ajouter les ${count} résultats`,
+    qrLabelAddResults: (count) =>
+      count === 1
+        ? `Ajouter le ${count} résultat`
+        : `Ajouter les ${count} résultats`,
     qrLabelAddResultsCompact: (count) => `Ajouter ${count}`,
     qrLabelClearSelection: 'Vider la liste',
+    qrLabelCollapseAll: 'Tout replier',
+    qrLabelExpandAll: 'Tout déplier',
     qrLabelNoEligibleBoxes: 'Aucune boîte',
     qrLabelNoMatches: 'Aucun résultat',
     qrLabelRemove: 'Retirer',
     qrLabelPrintCount: (count) => `Imprimer ${count}`,
     qrLabelRemoveBox: (code) => `Retirer ${code}`,
     qrLabelSearchTitle: 'Rechercher',
-    qrLabelSelectedSingular: 'étiquette sélectionnée',
-    qrLabelSelectedPlural: 'étiquettes sélectionnées',
-    qrLabelSelectionCountText: (count) =>
-      `${count} étiquette${count === 1 ? '' : 's'}`,
+    qrLabelSelected: (count) =>
+      count === 1 ? 'étiquette sélectionnée' : 'étiquettes sélectionnées',
+    qrLabelSpeciesGroups: 'Groupes d’espèces',
     qrLabelSearchPlaceholder: 'Rechercher',
-    qrLabelSpeciesCount: (count) => `${count} boîtes`,
-    qrLabelSpeciesSelected: (count) => `${count} sélectionnées`,
+    qrLabelSpeciesCount: (count) => `${count} boîte${count === 1 ? '' : 's'}`,
+    qrLabelSpeciesSelected: (count) =>
+      `${count} sélectionnée${count === 1 ? '' : 's'}`,
     qrLabelSpeciesSelectedCompact: (count) => `${count} sélec.`,
     qrLabelSelectSpecies: (count, species) =>
       `Sélectionner les ${count} résultats de ${species}`,
@@ -738,11 +764,11 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   assert.doesNotMatch(hover, /transform|translate|box-shadow|transition/);
   assert.match(
     labelsViewSource,
-    /aria-label=\{labels\.qrLabelAddResults\(labelBoxes\.length\)\}/,
+    /aria-label=\{labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)\}/,
   );
   assert.match(
     labelsViewSource,
-    /labels\.qrLabelAddResultsCompact\(labelBoxes\.length\)/,
+    /labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)/,
   );
   assert.match(
     css,
@@ -754,7 +780,12 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     labelsViewSource,
-    /selectedLabels\.length > 0 \? \(\s*<div className="label-selection-dock"/,
+    /<div className="label-selection-dock">[\s\S]*?label-selection-bar/,
+  );
+  assert.doesNotMatch(
+    labelsViewSource,
+    /selectedLabels\.length > 0 \? \(/,
+    'the dock no longer waits for a selection',
   );
   assert.match(
     css,
@@ -766,7 +797,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     css,
-    /\.labels-page\.has-selection\s*\{[^}]*padding-bottom:\s*calc\(88px/s,
+    /\.labels-page\s*\{[^}]*padding-bottom:\s*calc\(88px/s,
   );
   assert.match(
     css,
@@ -782,7 +813,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page\.has-selection\s*\{[^}]*--label-selection-clearance:\s*calc\(150px \+ var\(--phone-nav-clearance,[^}]*padding-bottom:\s*var\(--label-selection-clearance\)/,
+    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page\s*\{[^}]*--label-selection-clearance:\s*calc\(150px \+ var\(--phone-nav-clearance,[^}]*padding-bottom:\s*var\(--label-selection-clearance\)/,
   );
   assert.match(
     labelsViewSource,
@@ -1108,15 +1139,15 @@ test('search and zone filters limit results and bulk add without clearing select
   );
   assert.match(
     labelsViewSource,
-    /labels\.qrLabelAddResults\(labelBoxes\.length\)/,
+    /labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)/,
   );
   assert.match(
     labelsViewSource,
-    /aria-label=\{labels\.qrLabelAddResults\(labelBoxes\.length\)\}/,
+    /aria-label=\{labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)\}/,
   );
   assert.match(
     labelsViewSource,
-    /labels\.qrLabelAddResultsCompact\(labelBoxes\.length\)/,
+    /labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)/,
   );
   const css = readFileSync(
     new URL('../src/styles/pages/exports-labels.css', import.meta.url),
@@ -1131,11 +1162,12 @@ test('search and zone filters limit results and bulk add without clearing select
 test('compact selection bar provides only count, clear, and print actions', () => {
   assert.match(
     labelsViewSource,
-    /selectedLabels\.length > 0 \? \(\s*<div className="label-selection-dock">[\s\S]*?<div\s+className="label-selection-bar"/,
+    /<div className="label-selection-dock">[\s\S]*?<div\s+className="label-selection-bar"/,
   );
+  assert.doesNotMatch(labelsViewSource, /selectedLabels\.length > 0 \? \(/);
   assert.match(
     labelsViewSource,
-    /<div className="label-selection-summary" role="status">[\s\S]*?<strong>[\s\S]*?qrLabelSelectedSingular[\s\S]*?qrLabelSelectedPlural[\s\S]*?<\/strong>[\s\S]*?<\/div>\s*<div className="label-selection-actions">/,
+    /<div className="label-selection-summary" role="status">[\s\S]*?<strong>[\s\S]*?labels\.qrLabelSelected\(selectedLabels\.length\)[\s\S]*?<\/strong>[\s\S]*?<\/div>\s*<div className="label-selection-actions">/,
   );
   assert.match(
     labelsViewSource,
@@ -1151,7 +1183,10 @@ test('compact selection bar provides only count, clear, and print actions', () =
     /const result = await printQrLabels\(selectedLabels, printSettings\)/,
   );
   assert.match(labelsViewSource, /onClick=\{\(\) => void handlePrint\(\)\}/);
-  assert.match(labelsViewSource, /disabled=\{isPreparing\}/);
+  assert.match(
+    labelsViewSource,
+    /className="primary-button label-selection-print"[\s\S]*?disabled=\{isPreparing \|\| !selectedLabels\.length\}/,
+  );
   assert.match(
     labelsViewSource,
     /isExpanded \? \(\s*<ChevronDown size=\{18\} \/>\s*\) : \(\s*<ChevronRight size=\{18\} \/>/,
@@ -1223,17 +1258,25 @@ test('Labels reuses Inventory box identity and keeps navigation distinct from se
   assert.doesNotMatch(css, /\.label-review-modal\s*\{[^}]*box-shadow:/s);
 });
 
-test('rendered Labels bar appears only when a box is selected', () => {
+test('rendered Labels dock stays visible at zero with Print disabled', () => {
   const empty = renderLabelsSelection(false);
   const populated = renderLabelsSelection(true);
   const plural = renderLabelsSelection(3);
-  assert.doesNotMatch(empty, /label-selection-bar|Imprimer 0|Vider la liste/);
-  assert.match(populated, /class="label-selection-dock"/);
-  assert.match(populated, /class="label-selection-bar"/);
+  assert.match(empty, /class="label-selection-dock"/);
+  assert.match(empty, /class="label-selection-bar"/);
+  assert.match(empty, /<b>0<\/b> étiquettes sélectionnées/);
+  assert.match(
+    empty,
+    /<button class="primary-button label-selection-print" type="button" disabled=""[^>]*>.*?Imprimer 0/s,
+    'Print is disabled at zero',
+  );
+  assert.match(empty, /Vider la liste/);
   assert.match(populated, /<b>1<\/b> étiquette sélectionnée/);
-  assert.match(populated, /Imprimer 1/);
-  assert.match(populated, /Vider la liste/);
-  assert.doesNotMatch(populated, /Préparation des étiquettes/);
+  assert.match(
+    populated,
+    /<button class="primary-button label-selection-print" type="button"(?! disabled)[^>]*>.*?Imprimer 1/s,
+    'Print is enabled with one selection',
+  );
   assert.match(plural, /<b>3<\/b> étiquettes sélectionnées/);
   assert.match(plural, /Imprimer 3/);
   assert.match(empty, /Armoire 15°C/);
@@ -1241,7 +1284,47 @@ test('rendered Labels bar appears only when a box is selected', () => {
   assert.doesNotMatch(empty, /AAU-ATL-1 · Armoire/);
 });
 
-test('Labels rows show only the current zone beneath the canonical box code', () => {
+test('bulk add counts only filtered boxes that are not selected yet', () => {
+  const partial = renderLabelsSelection(1, 3);
+  assert.match(partial, /Ajouter les 2 résultats/);
+  assert.doesNotMatch(partial, /Ajouter les 3 résultats/);
+  assert.match(
+    partial,
+    /<button class="secondary-button label-add-results" type="button"(?! disabled)[^>]*aria-label="Ajouter les 2 résultats"/,
+  );
+  const all = renderLabelsSelection(3, 3);
+  assert.match(all, /aria-label="Ajouter les 0 résultats"/);
+  assert.match(
+    all,
+    /<button class="secondary-button label-add-results" type="button" aria-label="Ajouter les 0 résultats" disabled=""/,
+    'Nothing left to add disables the bulk button',
+  );
+  const single = renderLabelsSelection(0, 1);
+  assert.match(single, /aria-label="Ajouter le 1 résultat"/);
+});
+
+test('species groups expose expand all and collapse all controls', () => {
+  const markup = renderLabelsSelection(1, 2);
+  assert.match(
+    markup,
+    /<div role="group" aria-label="Groupes d’espèces"><button type="button"[^>]*>Tout déplier<\/button><button type="button" disabled=""[^>]*>Tout replier<\/button><\/div>/,
+  );
+  assert.match(
+    labelsViewSource,
+    /<ExpandCollapseAll[\s\S]*?label=\{labels\.qrLabelSpeciesGroups\}[\s\S]*?expandLabel=\{labels\.qrLabelExpandAll\}[\s\S]*?collapseLabel=\{labels\.qrLabelCollapseAll\}/,
+  );
+  assert.match(
+    labelsViewSource,
+    /onExpandAll=\{\(\) =>\s*setExpandedSpecies\(\s*new Set\(labelGroups\.map\(\(group\) => group\.key\)\)/,
+  );
+  assert.match(
+    labelsViewSource,
+    /onCollapseAll=\{\(\) => setExpandedSpecies\(new Set\(\)\)\}/,
+  );
+  assert.match(labelsViewSource, /disabled=\{Boolean\(normalizedLabelSearch\)\}/);
+});
+
+test('Labels rows show the strain name beside the box code and zone', () => {
   const rowStart = labelsViewSource.indexOf(
     'className="box-inventory-cell box-inventory-identity label-box-copy"',
   );
@@ -1254,12 +1337,20 @@ test('Labels rows show only the current zone beneath the canonical box code', ()
   );
   assert.match(
     rowIdentity,
+    /box\.strain\.name \? \(\s*<small className="label-box-strain">\s*\{box\.strain\.name\}\s*<\/small>/,
+  );
+  assert.match(
+    rowIdentity,
     /<small>\s*\{box\.thermal_zone\?\.name \?\? labels\.noZone\}\s*<\/small>/,
   );
   assert.doesNotMatch(
     rowIdentity,
     /box\.strain\.code|box\.local_code|<strong>\{box\.global_code\}/,
   );
+  const markup = renderLabelsSelection(0, 1);
+  assert.match(markup, /<small class="label-box-strain">Demo strain 1<\/small>/);
+  assert.match(markup, /<small>Armoire 15°C<\/small>/);
+  assert.match(markup, />1 boîte</, 'singular species count');
 });
 
 test('Labels has no redundant subtitle or sheet preview', () => {

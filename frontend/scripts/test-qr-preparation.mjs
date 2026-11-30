@@ -724,7 +724,7 @@ test('one overflowing label blocks the entire batch and the message says so', as
   );
   assert.equal(
     api.getQrLabelPreparationMessage(result, overflowFeedback, true),
-    'DEMO-BOX-171: The strain name is too long for this label format. No labels were printed or downloaded.',
+    'DEMO-BOX-171: The strain name is too long for this label format. No labels were printed.',
   );
 });
 
@@ -847,6 +847,7 @@ function componentHarness(file, api) {
     './box-utility-dialogs.css': {},
     'lucide-react': { ChevronDown() {}, ChevronRight() {}, Printer() {} },
     './BoxTrackingPreview': () => null,
+    './ExpandCollapseAll': () => null,
     './PageLoader': () => null,
   };
   const exports = {};
@@ -1173,6 +1174,10 @@ test('Labels popup cancellation unlocks print and keeps selection without failur
       qrLabelSpeciesSelected: () => '1 selected',
       qrLabelDeselectSpecies: () => 'Deselect',
       qrLabelSelectSpecies: () => 'Select',
+      qrLabelSelected: (count) => `Selected ${count}`,
+      qrLabelExpandAll: 'Expand all',
+      qrLabelCollapseAll: 'Collapse all',
+      qrLabelSpeciesGroups: 'Species groups',
     },
     onAddQrLabel() {
       assert.fail('selection changed');
@@ -1255,6 +1260,10 @@ test('Labels failure and retry preserve selection, search and zone state', async
       qrLabelSpeciesSelected: () => '1 selected',
       qrLabelDeselectSpecies: () => 'Deselect',
       qrLabelSelectSpecies: () => 'Select',
+      qrLabelSelected: (count) => `Selected ${count}`,
+      qrLabelExpandAll: 'Expand all',
+      qrLabelCollapseAll: 'Collapse all',
+      qrLabelSpeciesGroups: 'Species groups',
     },
     onAddQrLabel() {
       assert.fail('selection changed');
