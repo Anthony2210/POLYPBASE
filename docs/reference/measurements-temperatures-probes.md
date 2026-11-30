@@ -242,7 +242,7 @@ Only iMinilide ingestion is implemented. `collect_iminilide` collects from the i
 
 On location detail, manual entry belongs in the **Probe readings** block. Show it only to users authorized to write when `probe_monitoring.manual_entry_available` is true: with no connected (active collected) probe, with an active collected probe but no stored reading, or with a stale reading as determined by the server. With no connected probe, the block shows a short empty message and no chart or setpoint. When connected probes stop sending data, the authorized fallback shows a short message and the same text button as the no-probe state. An empty selected period is not a reason to enable entry; the manual POST still rechecks eligibility and can return `409` if readings have resumed.
 
-Regression references: `backend/apps/measurements/test_probe_collection.py` covers server eligibility and the `409` guard. Frontend regression checks belong with `frontend/scripts/test-probe-chart.mjs` (chart behavior), `test-probe-interactions.mjs` (status refresh and probe interactions), and `test-zone-detail.mjs` (location layout and manual entry).
+Regression references: `backend/apps/measurements/test_probe_collection.py` covers server eligibility and the `409` guard. Frontend regression checks belong with `frontend/scripts/test-probe-chart.mjs` (chart behavior), `test-probe-interactions.mjs` (status refresh, probe interactions, and the manual-entry fallback with its permission and server grant), `test-zone-trend-fallback.mjs` (the stale, no-probe and never-sent fallback states and the polling grant), and `test-zone-detail.mjs` (location layout).
 
 #### Historical assignment and replacement
 
