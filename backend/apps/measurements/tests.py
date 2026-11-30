@@ -31,10 +31,16 @@ class MeasurementEditingApiTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
 
-        self.organization = Organization.objects.create(name="Aquarium de Paris", slug="paris")
-        self.other_organization = Organization.objects.create(name="Aquarium de Tokyo", slug="tokyo")
+        self.organization = Organization.objects.create(
+            name="Aquarium de Paris", slug="paris"
+        )
+        self.other_organization = Organization.objects.create(
+            name="Aquarium de Tokyo", slug="tokyo"
+        )
 
-        self.technician = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.technician = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=self.technician,
             organization=self.organization,
@@ -52,7 +58,9 @@ class MeasurementEditingApiTests(TestCase):
             role=OrganizationMembership.Role.ADMIN,
         )
 
-        self.viewer = user_model.objects.create_user(username="viewer", email="viewer@example.org",password="secret")
+        self.viewer = user_model.objects.create_user(
+            username="viewer", email="viewer@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=self.viewer,
             organization=self.organization,
@@ -113,17 +121,24 @@ class MeasurementEditingApiTests(TestCase):
 
     def test_measurement_corrections_to_zero_and_recovery_do_not_sync_alerts(self):
         BiologicalMeasurement.objects.create(
-            box=self.box, measured_on=self.today - timedelta(days=7), polyp_count=80,
+            box=self.box,
+            measured_on=self.today - timedelta(days=7),
+            polyp_count=80,
         )
         measurement = BiologicalMeasurement.objects.create(
-            box=self.box, measured_on=self.today, polyp_count=60, ephyrae_count=2,
+            box=self.box,
+            measured_on=self.today,
+            polyp_count=60,
+            ephyrae_count=2,
         )
         self.client.login(username="admin", password="secret")
         for history in (False, True):
             before = self._historical_alerts() if history else []
             for count in (40, 0, 82):
                 response = self.patch_measurement(
-                    self.box, measurement, {"polyp_count": count, "ephyrae_count": 0},
+                    self.box,
+                    measurement,
+                    {"polyp_count": count, "ephyrae_count": 0},
                 )
                 self.assertEqual(response.status_code, 200)
                 measurement.refresh_from_db()
@@ -233,7 +248,9 @@ class MeasurementEditingApiTests(TestCase):
             ).count(),
             1,
         )
-        measurement = BiologicalMeasurement.objects.get(box=self.box, measured_on=self.today)
+        measurement = BiologicalMeasurement.objects.get(
+            box=self.box, measured_on=self.today
+        )
         self.assertEqual(measurement.polyp_count, 12)
         self.assertEqual(measurement.ephyrae_count, 3)
         audits = list(
@@ -256,10 +273,13 @@ class MeasurementEditingApiTests(TestCase):
         before = self._historical_alerts()
         self.client.login(username="tech", password="secret")
 
-        with patch(
-            "apps.measurements.services._record_measurement_audit",
-            side_effect=RuntimeError("forced audit failure"),
-        ), self.assertRaises(RuntimeError):
+        with (
+            patch(
+                "apps.measurements.services._record_measurement_audit",
+                side_effect=RuntimeError("forced audit failure"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             self.client.post(
                 reverse("api_box_measurements", args=[self.box.id]),
                 data={
@@ -277,7 +297,9 @@ class MeasurementEditingApiTests(TestCase):
             ).exists()
         )
         self.assertEqual(list(Alert.objects.order_by("pk").values()), before)
-        self.assertFalse(AuditLog.objects.filter(object_id=self.box.global_code).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(object_id=self.box.global_code).exists()
+        )
 
     def test_database_rejects_a_second_measurement_for_the_same_box_and_date(self):
         BiologicalMeasurement.objects.create(
@@ -363,16 +385,21 @@ class MeasurementEditingApiTests(TestCase):
         before = self._historical_alerts()
         self.client.login(username="tech", password="secret")
 
-        with patch(
-            "apps.measurements.services._record_measurement_audit",
-            side_effect=RuntimeError("forced audit failure"),
-        ), self.assertRaises(RuntimeError):
+        with (
+            patch(
+                "apps.measurements.services._record_measurement_audit",
+                side_effect=RuntimeError("forced audit failure"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             self.patch_measurement(self.box, measurement, {"polyp_count": 5})
 
         measurement.refresh_from_db()
         self.assertEqual(measurement.polyp_count, 15)
         self.assertEqual(list(Alert.objects.order_by("pk").values()), before)
-        self.assertFalse(AuditLog.objects.filter(object_id=self.box.global_code).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(object_id=self.box.global_code).exists()
+        )
 
     def test_read_only_user_cannot_update_a_measurement(self):
         measurement = BiologicalMeasurement.objects.create(
@@ -400,7 +427,9 @@ class MeasurementEditingApiTests(TestCase):
         self.client.login(username="tech", password="secret")
 
         # The measurement belongs to self.box, not self.other_box.
-        response = self.patch_measurement(self.other_box, measurement, {"polyp_count": 99})
+        response = self.patch_measurement(
+            self.other_box, measurement, {"polyp_count": 99}
+        )
 
         self.assertEqual(response.status_code, 404)
         measurement.refresh_from_db()
@@ -455,11 +484,14 @@ class MeasurementEditingApiTests(TestCase):
 
         canonical_rows = MagicMock()
         canonical_rows.values.return_value = rows
-        with patch.object(
-            BiologicalMeasurement.objects,
-            "weekly_slot",
-            return_value=canonical_rows,
-        ), self.assertRaises(CommandError):
+        with (
+            patch.object(
+                BiologicalMeasurement.objects,
+                "weekly_slot",
+                return_value=canonical_rows,
+            ),
+            self.assertRaises(CommandError),
+        ):
             call_command(
                 "check_biological_measurement_duplicates",
                 stdout=output,
@@ -527,7 +559,9 @@ class MeasurementEditingApiTests(TestCase):
         self.assertEqual(response.json()["code"], "measurement_week_conflict")
         self.assertEqual(response.json()["week_start"], "2026-09-14")
         self.assertEqual(BiologicalMeasurement.objects.filter(box=self.box).count(), 1)
-        self.assertFalse(AuditLog.objects.filter(object_id=self.box.global_code).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(object_id=self.box.global_code).exists()
+        )
 
     def test_next_week_and_separate_boxes_are_independent(self):
         self.client.login(username="tech", password="secret")
@@ -547,7 +581,9 @@ class MeasurementEditingApiTests(TestCase):
             self.assertEqual(response.status_code, 201)
 
         self.assertEqual(BiologicalMeasurement.objects.filter(box=self.box).count(), 2)
-        self.assertEqual(BiologicalMeasurement.objects.filter(box=self.other_box).count(), 1)
+        self.assertEqual(
+            BiologicalMeasurement.objects.filter(box=self.other_box).count(), 1
+        )
 
     def test_viewer_cannot_create_a_measurement(self):
         self.client.login(username="viewer", password="secret")
@@ -572,7 +608,9 @@ class MeasurementEditingApiTests(TestCase):
             polyp_count=10,
         )
         created_at = datetime(2026, 9, 16, 8, 0, tzinfo=datetime_timezone.utc)
-        BiologicalMeasurement.objects.filter(pk=measurement.pk).update(created_at=created_at)
+        BiologicalMeasurement.objects.filter(pk=measurement.pk).update(
+            created_at=created_at
+        )
         measurement.refresh_from_db()
         self.client.login(username="tech", password="secret")
 
@@ -616,7 +654,9 @@ class MeasurementEditingApiTests(TestCase):
         self.assertEqual(audits.count(), 1)
         self.assertEqual(audits.get().action, AuditLog.Action.UPDATE)
 
-    def test_repeated_technician_patches_preserve_identity_deadline_and_append_updates(self):
+    def test_repeated_technician_patches_preserve_identity_deadline_and_append_updates(
+        self,
+    ):
         measurement = BiologicalMeasurement.objects.create(
             box=self.box,
             measured_on=self.today,
@@ -624,7 +664,9 @@ class MeasurementEditingApiTests(TestCase):
             ephyrae_count=2,
         )
         created_at = datetime(2026, 9, 16, 8, 0, tzinfo=datetime_timezone.utc)
-        BiologicalMeasurement.objects.filter(pk=measurement.pk).update(created_at=created_at)
+        BiologicalMeasurement.objects.filter(pk=measurement.pk).update(
+            created_at=created_at
+        )
         measurement.refresh_from_db()
         self.client.login(username="tech", password="secret")
 
@@ -652,7 +694,9 @@ class MeasurementEditingApiTests(TestCase):
         self.assertEqual(measurement.polyp_count, 7)
         self.assertEqual(measurement.ephyrae_count, 0)
         events = list(
-            AuditLog.objects.filter(metadata__measurement_id=measurement.id).order_by("id")
+            AuditLog.objects.filter(metadata__measurement_id=measurement.id).order_by(
+                "id"
+            )
         )
         self.assertEqual(
             [event.action for event in events],
@@ -730,7 +774,9 @@ class MeasurementEditingApiTests(TestCase):
         self.assertEqual(response.json()["code"], "measurement_week_conflict")
         second.refresh_from_db()
         self.assertEqual(second.measured_on, date(2026, 9, 21))
-        self.assertFalse(AuditLog.objects.filter(metadata__measurement_id=second.id).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(metadata__measurement_id=second.id).exists()
+        )
         self.assertEqual(BiologicalMeasurement.objects.filter(pk=first.pk).count(), 1)
 
     # -- salinity persistence ----------------------------------------------
@@ -775,7 +821,9 @@ class MeasurementEditingApiTests(TestCase):
         self.client.login(username="tech", password="secret")
 
         payload = self.client.get(reverse("api_box_list")).json()
-        box_payload = next(item for item in payload["results"] if item["id"] == self.box.id)
+        box_payload = next(
+            item for item in payload["results"] if item["id"] == self.box.id
+        )
 
         self.assertEqual(box_payload["latest_salinity_psu"], "35.00")
 

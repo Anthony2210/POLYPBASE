@@ -148,7 +148,10 @@ class Box1902HarnessTests(SimpleTestCase):
         installed = baseline | set(loader.graph.forwards_plan(harness.MIGRATION))
         self.assertEqual(
             set(loader.disk_migrations) - installed,
-            {("measurements", "0019_box_creation_initial_origin"), ("measurements", "0020_bonus_record_week_slot")},
+            {
+                ("measurements", "0019_box_creation_initial_origin"),
+                ("measurements", "0020_bonus_record_week_slot"),
+            },
         )
         complete = set().union(
             *(

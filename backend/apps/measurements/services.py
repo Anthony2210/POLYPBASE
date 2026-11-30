@@ -95,7 +95,9 @@ class MeasurementWeekConflict(MeasurementWriteError):
     def __init__(self, *, measurement_id, week_start):
         self.measurement_id = measurement_id
         self.week_start = week_start
-        super().__init__("A biological measurement already exists for this box and ISO week.")
+        super().__init__(
+            "A biological measurement already exists for this box and ISO week."
+        )
 
 
 def _json_value(value):
@@ -142,7 +144,8 @@ def _record_measurement_audit(*, box, measurement, user, action, metadata):
 
 def _get_measurement_box(*, box_id, organization_ids, for_update=False):
     queryset = Box.objects.select_related("organization").filter(
-        organization_id__in=organization_ids, merged_into__isnull=True,
+        organization_id__in=organization_ids,
+        merged_into__isnull=True,
     )
     if for_update:
         lock_local_id_registry()
@@ -170,7 +173,9 @@ def _validated_measurement_data(*, data, measurement=None):
     if callable(data):
         data = data()
     serializer = BiologicalMeasurementCreateSerializer(
-        measurement, data=data, partial=measurement is not None,
+        measurement,
+        data=data,
+        partial=measurement is not None,
     )
     if not serializer.is_valid():
         raise MeasurementWriteInvalid(serializer.errors)
@@ -185,8 +190,13 @@ def _check_measurement_week(*, box, measured_on, measurement=None):
     """
 
     week_start = BiologicalMeasurement.week_start_for(measured_on)
-    queryset = BiologicalMeasurement.objects.weekly_slot().select_for_update().filter(
-        box=box, week_start=week_start,
+    queryset = (
+        BiologicalMeasurement.objects.weekly_slot()
+        .select_for_update()
+        .filter(
+            box=box,
+            week_start=week_start,
+        )
     )
     if measurement is not None:
         queryset = queryset.exclude(pk=measurement.pk)
@@ -211,17 +221,24 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
 
     with transaction.atomic():
         box = _get_measurement_box(
-            box_id=box_id, organization_ids=organization_ids, for_update=True,
+            box_id=box_id,
+            organization_ids=organization_ids,
+            for_update=True,
         )
         _validate_measurement_create_permission(user=user, box=box)
         _check_measurement_week(box=box, measured_on=values["measured_on"])
         if box.status == Box.Status.INACTIVE:
-            raise MeasurementWriteInvalid("An inactive box cannot receive a new measurement.")
+            raise MeasurementWriteInvalid(
+                "An inactive box cannot receive a new measurement."
+            )
         measurement = BiologicalMeasurement.objects.create(
-            box=box, user=user, original_observer=user,
+            box=box,
+            user=user,
+            original_observer=user,
             observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
             origin=BiologicalMeasurement.Origin.DIRECT_ENTRY,
-            temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE, **values,
+            temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
+            **values,
         )
         _record_measurement_audit(
             box=box,
@@ -246,23 +263,36 @@ def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
     the known observer and audit actor, as for ordinary entry.
     """
     if type(polyp_count) is not int or polyp_count < 0:
-        raise MeasurementWriteInvalid({"initial_polyp_count": ["A known initial polyp count is required."]})
+        raise MeasurementWriteInvalid(
+            {"initial_polyp_count": ["A known initial polyp count is required."]}
+        )
     with transaction.atomic():
-        box = _get_measurement_box(box_id=box.pk, organization_ids=(box.organization_id,), for_update=True)
+        box = _get_measurement_box(
+            box_id=box.pk, organization_ids=(box.organization_id,), for_update=True
+        )
         _validate_measurement_create_permission(user=user, box=box)
         if box.status != Box.Status.ACTIVE:
-            raise MeasurementWriteInvalid("An inactive box cannot receive a new measurement.")
+            raise MeasurementWriteInvalid(
+                "An inactive box cannot receive a new measurement."
+            )
         if BiologicalMeasurement.objects.filter(box=box).exists():
             # Never relabel or add to an existing history: the initial count
             # belongs to a newly created Box only.
-            raise MeasurementWriteInvalid("The initial measurement requires a Box without measurements.")
+            raise MeasurementWriteInvalid(
+                "The initial measurement requires a Box without measurements."
+            )
         _check_measurement_week(box=box, measured_on=measured_on)
         measurement = BiologicalMeasurement.objects.create(
-            box=box, user=user, original_observer=user,
+            box=box,
+            user=user,
+            original_observer=user,
             observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
             origin=BiologicalMeasurement.Origin.BOX_CREATION,
             temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
-            measured_on=measured_on, polyp_count=polyp_count, ephyrae_count=0, strobila_count=None,
+            measured_on=measured_on,
+            polyp_count=polyp_count,
+            ephyrae_count=0,
+            strobila_count=None,
         )
         _record_measurement_audit(
             box=box,
@@ -279,7 +309,9 @@ def create_box_creation_measurement(*, box, user, measured_on, polyp_count):
 
 
 @transaction.atomic
-def correct_biological_measurement(*, box_id, measurement_id, organization_ids, user, data):
+def correct_biological_measurement(
+    *, box_id, measurement_id, organization_ids, user, data
+):
     """Correct one locked row without changing its identity or source sequence.
 
     Historical rows on inactive boxes remain correctable under the existing
@@ -287,16 +319,21 @@ def correct_biological_measurement(*, box_id, measurement_id, organization_ids, 
     measurement.user; created_at and the original source order are retained.
     """
     box = _get_measurement_box(
-        box_id=box_id, organization_ids=organization_ids, for_update=True,
+        box_id=box_id,
+        organization_ids=organization_ids,
+        for_update=True,
     )
     role = get_active_measurement_role(user=user, organization=box.organization)
     try:
         measurement = BiologicalMeasurement.objects.select_for_update().get(
-            box=box, pk=measurement_id,
+            box=box,
+            pk=measurement_id,
         )
     except BiologicalMeasurement.DoesNotExist as exc:
         raise MeasurementNotFound("BiologicalMeasurement") from exc
-    editability = get_measurement_editability(user=user, measurement=measurement, role=role)
+    editability = get_measurement_editability(
+        user=user, measurement=measurement, role=role
+    )
     if not editability["can_edit"]:
         raise MeasurementWriteForbidden(
             "This biological measurement can no longer be corrected by this account.",
@@ -304,33 +341,59 @@ def correct_biological_measurement(*, box_id, measurement_id, organization_ids, 
         )
 
     values = _validated_measurement_data(data=data, measurement=measurement)
-    corrected_week = BiologicalMeasurement.week_start_for(values.get("measured_on", measurement.measured_on))
-    if corrected_week != measurement.week_start and measurement.duplicate_measurements.exists():
-        raise MeasurementWriteInvalid("The correction would invalidate retained duplicate evidence.")
+    corrected_week = BiologicalMeasurement.week_start_for(
+        values.get("measured_on", measurement.measured_on)
+    )
+    if (
+        corrected_week != measurement.week_start
+        and measurement.duplicate_measurements.exists()
+    ):
+        raise MeasurementWriteInvalid(
+            "The correction would invalidate retained duplicate evidence."
+        )
     _check_measurement_week(
         box=box,
         measured_on=values.get("measured_on", measurement.measured_on),
         measurement=measurement,
     )
-    historical = HistoricalTemperatureReading.objects.select_for_update().filter(
-        biological_measurement=measurement,
-    ).first()
+    historical = (
+        HistoricalTemperatureReading.objects.select_for_update()
+        .filter(
+            biological_measurement=measurement,
+        )
+        .first()
+    )
     historical_audit = None
     if historical is not None:
         previous_status = historical.association_status
         uncertain = (
-            values.get("polyp_count", measurement.polyp_count) != measurement.polyp_count
-            or values.get("ephyrae_count", measurement.ephyrae_count) != measurement.ephyrae_count
-            or BiologicalMeasurement.week_start_for(values.get("measured_on", measurement.measured_on))
+            values.get("polyp_count", measurement.polyp_count)
+            != measurement.polyp_count
+            or values.get("ephyrae_count", measurement.ephyrae_count)
+            != measurement.ephyrae_count
+            or BiologicalMeasurement.week_start_for(
+                values.get("measured_on", measurement.measured_on)
+            )
             != measurement.week_start
         )
-        if uncertain and previous_status == HistoricalTemperatureReading.AssociationStatus.CONFIRMED:
+        if (
+            uncertain
+            and previous_status
+            == HistoricalTemperatureReading.AssociationStatus.CONFIRMED
+        ):
             # Only this monotone status transition bypasses the append-only ORM
             # manager. SQL guards independently enforce it for all other writers.
-            models.QuerySet(model=HistoricalTemperatureReading, using=measurement._state.db).filter(
-                pk=historical.pk, association_status=previous_status,
-            ).update(association_status=HistoricalTemperatureReading.AssociationStatus.PENDING_REVIEW)
-            historical.association_status = HistoricalTemperatureReading.AssociationStatus.PENDING_REVIEW
+            models.QuerySet(
+                model=HistoricalTemperatureReading, using=measurement._state.db
+            ).filter(
+                pk=historical.pk,
+                association_status=previous_status,
+            ).update(
+                association_status=HistoricalTemperatureReading.AssociationStatus.PENDING_REVIEW
+            )
+            historical.association_status = (
+                HistoricalTemperatureReading.AssociationStatus.PENDING_REVIEW
+            )
         historical_audit = {
             "reading_id": historical.pk,
             "before": previous_status,
@@ -353,7 +416,11 @@ def correct_biological_measurement(*, box_id, measurement_id, organization_ids, 
             "after": after_values,
             "valeurs": after_values,
             "modifications": _changed_values(before_values, after_values),
-            **({"historical_temperature": historical_audit} if historical_audit is not None else {}),
+            **(
+                {"historical_temperature": historical_audit}
+                if historical_audit is not None
+                else {}
+            ),
         },
     )
     return measurement

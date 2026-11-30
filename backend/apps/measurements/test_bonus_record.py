@@ -32,30 +32,51 @@ class BonusRecordTests(TestCase):
     def setUp(self):
         self.org = Organization.objects.create(name="Bonus laboratory")
         users = get_user_model()
-        self.admin = users.objects.create_user(username="bonus-admin", email="bonus-admin@example.org")
-        self.technician = users.objects.create_user(username="bonus-tech", email="bonus-tech@example.org")
+        self.admin = users.objects.create_user(
+            username="bonus-admin", email="bonus-admin@example.org"
+        )
+        self.technician = users.objects.create_user(
+            username="bonus-tech", email="bonus-tech@example.org"
+        )
         for user, role in ((self.admin, "admin"), (self.technician, "lab_technician")):
-            OrganizationMembership.objects.create(user=user, organization=self.org, role=role)
-        species = Species.objects.create(scientific_name="Aurelia bonus", genus_species_code="BON")
-        self.strain = Strain.objects.create(organization=self.org, species=species, code="BON-QA-1")
+            OrganizationMembership.objects.create(
+                user=user, organization=self.org, role=role
+            )
+        species = Species.objects.create(
+            scientific_name="Aurelia bonus", genus_species_code="BON"
+        )
+        self.strain = Strain.objects.create(
+            organization=self.org, species=species, code="BON-QA-1"
+        )
         self.zone = ThermalZone.objects.create(organization=self.org, name="Bonus zone")
         self.box = Box.objects.create(
-            organization=self.org, strain=self.strain, thermal_zone=self.zone,
-            global_code="BON-QA-1.001", box_number="001",
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="BON-QA-1.001",
+            box_number="001",
         )
         # Monday of the ISO week used by the tests.
         self.monday = date(2026, 9, 28)
 
     def create_bonus(self, *, measured_on=None, polyp_count=12):
         return create_box_creation_measurement(
-            box=self.box, user=self.technician,
-            measured_on=measured_on or self.monday, polyp_count=polyp_count,
+            box=self.box,
+            user=self.technician,
+            measured_on=measured_on or self.monday,
+            polyp_count=polyp_count,
         )
 
     def create_regular(self, measured_on, *, polyp_count=3, box=None):
         return create_biological_measurement(
-            box_id=(box or self.box).pk, organization_ids=[self.org.pk], user=self.technician,
-            data={"measured_on": measured_on.isoformat(), "polyp_count": polyp_count, "ephyrae_count": 0},
+            box_id=(box or self.box).pk,
+            organization_ids=[self.org.pk],
+            user=self.technician,
+            data={
+                "measured_on": measured_on.isoformat(),
+                "polyp_count": polyp_count,
+                "ephyrae_count": 0,
+            },
         )
 
     def test_bonus_plus_regular_coexist_in_one_week_and_two_regulars_do_not(self):
@@ -72,13 +93,19 @@ class BonusRecordTests(TestCase):
         # still rejects two regular canonical rows in one week.
         with self.assertRaises(IntegrityError), transaction.atomic():
             BiologicalMeasurement.objects.create(
-                box=self.box, measured_on=self.monday + timedelta(days=5), polyp_count=1,
-                origin="direct_entry", observer_status="known", original_observer=self.technician,
+                box=self.box,
+                measured_on=self.monday + timedelta(days=5),
+                polyp_count=1,
+                origin="direct_entry",
+                observer_status="known",
+                original_observer=self.technician,
                 user=self.technician,
             )
         self.assertEqual(BiologicalMeasurement.objects.count(), 2)
 
-    def test_regular_record_is_allowed_the_same_day_and_the_next_day_of_the_bonus_week(self):
+    def test_regular_record_is_allowed_the_same_day_and_the_next_day_of_the_bonus_week(
+        self,
+    ):
         self.create_bonus()
         same_day = self.create_regular(self.monday)
         self.assertEqual(same_day.week_start, self.monday)
@@ -100,25 +127,35 @@ class BonusRecordTests(TestCase):
         bonus = self.create_bonus()
         regular = self.create_regular(self.monday + timedelta(days=7))
         moved = correct_biological_measurement(
-            box_id=self.box.pk, measurement_id=regular.pk, organization_ids=[self.org.pk],
-            user=self.admin, data={"measured_on": (self.monday + timedelta(days=1)).isoformat()},
+            box_id=self.box.pk,
+            measurement_id=regular.pk,
+            organization_ids=[self.org.pk],
+            user=self.admin,
+            data={"measured_on": (self.monday + timedelta(days=1)).isoformat()},
         )
         self.assertEqual(moved.week_start, self.monday)
         self.assertEqual(
-            BiologicalMeasurement.objects.filter(box=self.box, week_start=self.monday).count(), 2
+            BiologicalMeasurement.objects.filter(
+                box=self.box, week_start=self.monday
+            ).count(),
+            2,
         )
         self.assertNotEqual(bonus.pk, moved.pk)
 
     def test_bonus_never_validates_the_week_but_a_regular_record_does(self):
         self.create_bonus()
-        box = Box.objects.filter(pk=self.box.pk).annotate(
-            **weekly_record_annotations(self.monday + timedelta(days=2))
-        ).get()
+        box = (
+            Box.objects.filter(pk=self.box.pk)
+            .annotate(**weekly_record_annotations(self.monday + timedelta(days=2)))
+            .get()
+        )
         self.assertFalse(box.recorded_current_week)
         self.create_regular(self.monday + timedelta(days=1))
-        box = Box.objects.filter(pk=self.box.pk).annotate(
-            **weekly_record_annotations(self.monday + timedelta(days=2))
-        ).get()
+        box = (
+            Box.objects.filter(pk=self.box.pk)
+            .annotate(**weekly_record_annotations(self.monday + timedelta(days=2)))
+            .get()
+        )
         self.assertTrue(box.recorded_current_week)
 
     def test_bonus_record_keeps_its_audit_and_history(self):
@@ -128,24 +165,38 @@ class BonusRecordTests(TestCase):
         self.assertEqual(audit.metadata["origin"], "box_creation")
         self.assertEqual(audit.metadata["valeurs"]["polypes"], 12)
         # The bonus row stays in the canonical history readers and the polyp state.
-        self.assertIn(bonus.pk, list(self.box.biological_measurements.values_list("pk", flat=True)))
+        self.assertIn(
+            bonus.pk,
+            list(self.box.biological_measurements.values_list("pk", flat=True)),
+        )
         self.assertEqual(resolve_current_polyp_state(self.box)["polyp_count"], 12)
 
     def test_transplant_child_can_receive_a_regular_record_the_same_day(self):
         parent = Box.objects.create(
-            organization=self.org, strain=self.strain, thermal_zone=self.zone,
-            global_code="BON-QA-1.002", box_number="002",
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="BON-QA-1.002",
+            box_number="002",
         )
         self.create_bonus()
         # The parent needs a known state for a transplant.
-        with patch.object(timezone, "now", return_value=timezone.make_aware(
-            timezone.datetime.combine(self.monday, timezone.datetime.min.time())
-        )):
+        with patch.object(
+            timezone,
+            "now",
+            return_value=timezone.make_aware(
+                timezone.datetime.combine(self.monday, timezone.datetime.min.time())
+            ),
+        ):
             parent.refresh_from_db()
             self.box.refresh_from_db()
             _event, (child,) = create_subculture(
-                parent_box=self.box, user=self.technician, organization=self.org,
-                expected_current_state_revision=resolve_current_polyp_state(self.box)["revision"],
+                parent_box=self.box,
+                user=self.technician,
+                organization=self.org,
+                expected_current_state_revision=resolve_current_polyp_state(self.box)[
+                    "revision"
+                ],
                 children=[{"thermal_zone": self.zone, "allocated_polyps": 2}],
             )
         # The transplant allocation is not a record: the child's week slot is free.
@@ -162,7 +213,8 @@ class BonusRecordTests(TestCase):
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
         trend = self.client.get(
             reverse("api_export_box_trend", args=[self.box.pk]),
-            {"date_from": "2026-09-01", "date_to": "2026-10-31"}, **headers,
+            {"date_from": "2026-09-01", "date_to": "2026-10-31"},
+            **headers,
         )
         self.assertEqual(trend.status_code, 200, trend.content)
         rows = trend.json()["biological_measurements"]
@@ -171,10 +223,18 @@ class BonusRecordTests(TestCase):
             [("box_creation", 12), ("direct_entry", 3)],
         )
         self.assertEqual({bonus.pk, regular.pk}, {row["id"] for row in rows})
-        with patch.object(timezone, "now", return_value=timezone.make_aware(
-            timezone.datetime.combine(self.monday + timedelta(days=2), timezone.datetime.min.time())
-        )):
-            response = self.client.get(reverse("api_overview_active_boxes"), {"history": "full"}, **headers)
+        with patch.object(
+            timezone,
+            "now",
+            return_value=timezone.make_aware(
+                timezone.datetime.combine(
+                    self.monday + timedelta(days=2), timezone.datetime.min.time()
+                )
+            ),
+        ):
+            response = self.client.get(
+                reverse("api_overview_active_boxes"), {"history": "full"}, **headers
+            )
         self.assertEqual(response.status_code, 200, response.content)
         points = response.json()["results"][0]["measurements"]
         self.assertEqual(

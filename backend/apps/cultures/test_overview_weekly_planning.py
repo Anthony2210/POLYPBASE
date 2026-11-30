@@ -237,7 +237,9 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         # Sunday is the last day of ISO week 2026-W13 (Monday 2026-03-23).
         self.configure(self.box, weekday=None)  # no_day: never an anomaly
         sunday_box = self.planned_box(2, 7, created=date(2026, 3, 27))
-        saturday = datetime(2026, 3, 28, 22, 59, tzinfo=utc_timezone.utc)  # Sat 23:59 CET
+        saturday = datetime(
+            2026, 3, 28, 22, 59, tzinfo=utc_timezone.utc
+        )  # Sat 23:59 CET
         planning, rows = self.overview(saturday)
         self.assertEqual(planning["current_week"], "2026-W13")
         self.assert_status(rows, sunday_box, "upcoming")
@@ -256,9 +258,17 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         # Deactivated during the DST Sunday (03:30 CEST), reactivated Monday
         # 00:30 CEST (= 2026-03-29 22:30 UTC): the audits must land on their own
         # local days, so the planned Sunday does not count as active.
-        with patch.object(timezone, "now", return_value=datetime(2026, 3, 29, 1, 30, tzinfo=utc_timezone.utc)):
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 3, 29, 1, 30, tzinfo=utc_timezone.utc),
+        ):
             deactivate_box(box=sunday_box, user=self.admin, reason="DST Sunday stop")
-        with patch.object(timezone, "now", return_value=datetime(2026, 3, 29, 22, 30, tzinfo=utc_timezone.utc)):
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 3, 29, 22, 30, tzinfo=utc_timezone.utc),
+        ):
             sunday_box.refresh_from_db()
             reactivate_box(box=sunday_box, user=self.admin, thermal_zone=self.zone)
         monday = datetime(2026, 3, 30, 10, 0, tzinfo=utc_timezone.utc)  # Mon 12:00 CEST
@@ -280,10 +290,18 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         self.configure(self.box, weekday=None)  # no_day: never an anomaly
         sunday_box = self.planned_box(2, 7, created=date(2026, 10, 23))
         # 2026-10-25 01:30 UTC is the second (CET) occurrence of 02:30 local.
-        with patch.object(timezone, "now", return_value=datetime(2026, 10, 25, 1, 30, tzinfo=utc_timezone.utc)):
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 10, 25, 1, 30, tzinfo=utc_timezone.utc),
+        ):
             deactivate_box(box=sunday_box, user=self.admin, reason="DST Sunday stop")
         # 2026-10-25 23:30 UTC is already Monday 00:30 CET.
-        with patch.object(timezone, "now", return_value=datetime(2026, 10, 25, 23, 30, tzinfo=utc_timezone.utc)):
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 10, 25, 23, 30, tzinfo=utc_timezone.utc),
+        ):
             sunday_box.refresh_from_db()
             reactivate_box(box=sunday_box, user=self.admin, thermal_zone=self.zone)
         monday = datetime(2026, 10, 26, 11, 0, tzinfo=utc_timezone.utc)  # Mon 12:00 CET

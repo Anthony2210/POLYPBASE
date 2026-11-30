@@ -29,8 +29,14 @@ class BonusRecordMigrationTests(DisposablePostgresFlushMixin, TransactionTestCas
         try:
             with transaction.atomic():
                 BiologicalMeasurement.objects.create(
-                    box=box, measured_on=measured_on, week_start=week_start,
-                    polyp_count=1, ephyrae_count=0, strobila_count=0, origin=origin, observer_status="known",
+                    box=box,
+                    measured_on=measured_on,
+                    week_start=week_start,
+                    polyp_count=1,
+                    ephyrae_count=0,
+                    strobila_count=0,
+                    origin=origin,
+                    observer_status="known",
                 )
             return True
         except IntegrityError:
@@ -50,30 +56,50 @@ class BonusRecordMigrationTests(DisposablePostgresFlushMixin, TransactionTestCas
             species=species, code="BNM-QA-1"
         )
         self.box = apps.get_model("cultures", "Box").objects.create(
-            organization=organization, strain=strain,
-            global_code="BNM-QA-1.001", box_number="001",
+            organization=organization,
+            strain=strain,
+            global_code="BNM-QA-1.001",
+            box_number="001",
         )
         BiologicalMeasurement = apps.get_model("measurements", "BiologicalMeasurement")
         self.bonus = BiologicalMeasurement.objects.create(
-            box=self.box, measured_on="2026-09-28", week_start="2026-09-28",
-            polyp_count=12, ephyrae_count=0, strobila_count=0, origin="box_creation", observer_status="known",
+            box=self.box,
+            measured_on="2026-09-28",
+            week_start="2026-09-28",
+            polyp_count=12,
+            ephyrae_count=0,
+            strobila_count=0,
+            origin="box_creation",
+            observer_status="known",
         )
         self.apps = self.migrate(AFTER)
 
     def test_forward_frees_the_week_and_rollback_is_guarded(self):
-        BiologicalMeasurement = self.apps.get_model("measurements", "BiologicalMeasurement")
+        BiologicalMeasurement = self.apps.get_model(
+            "measurements", "BiologicalMeasurement"
+        )
         box = self.apps.get_model("cultures", "Box").objects.get(pk=self.box.pk)
         # A regular record now fits in the bonus record's week.
-        self.assertTrue(self.constraint_allows(
-            self.apps, box=box, measured_on="2026-09-30", week_start="2026-09-28",
-            origin="direct_entry",
-        ))
+        self.assertTrue(
+            self.constraint_allows(
+                self.apps,
+                box=box,
+                measured_on="2026-09-30",
+                week_start="2026-09-28",
+                origin="direct_entry",
+            )
+        )
         regular = BiologicalMeasurement.objects.get(origin="direct_entry")
         # Two regular records in one week are still refused.
-        self.assertFalse(self.constraint_allows(
-            self.apps, box=box, measured_on="2026-10-01", week_start="2026-09-28",
-            origin="direct_entry",
-        ))
+        self.assertFalse(
+            self.constraint_allows(
+                self.apps,
+                box=box,
+                measured_on="2026-10-01",
+                week_start="2026-09-28",
+                origin="direct_entry",
+            )
+        )
         self.assertEqual(BiologicalMeasurement.objects.count(), 2)
 
         # Direct executor use skips the preflight; the migration's own guard
@@ -91,15 +117,22 @@ class BonusRecordMigrationTests(DisposablePostgresFlushMixin, TransactionTestCas
         apps = self.migrate(BEFORE)
         self.assertNotIn(AFTER, MigrationExecutor(connection).loader.applied_migrations)
         old_box = apps.get_model("cultures", "Box").objects.get(pk=self.box.pk)
-        self.assertFalse(self.constraint_allows(
-            apps, box=old_box, measured_on="2026-09-30", week_start="2026-09-28",
-            origin="direct_entry",
-        ))
+        self.assertFalse(
+            self.constraint_allows(
+                apps,
+                box=old_box,
+                measured_on="2026-09-30",
+                week_start="2026-09-28",
+                origin="direct_entry",
+            )
+        )
         # The bonus row itself was never rewritten or dropped.
         self.assertEqual(
-            list(apps.get_model("measurements", "BiologicalMeasurement").objects.values_list(
-                "pk", "origin", "polyp_count"
-            )),
+            list(
+                apps.get_model(
+                    "measurements", "BiologicalMeasurement"
+                ).objects.values_list("pk", "origin", "polyp_count")
+            ),
             [(self.bonus.pk, "box_creation", 12)],
         )
 
@@ -108,7 +141,9 @@ class BonusRecordMigrationTests(DisposablePostgresFlushMixin, TransactionTestCas
     connection.vendor == "postgresql",
     "Bonus-record rollback rehearsal requires PostgreSQL constraints.",
 )
-class BonusRecordRollbackPostgresTests(DisposablePostgresFlushMixin, TransactionTestCase):
+class BonusRecordRollbackPostgresTests(
+    DisposablePostgresFlushMixin, TransactionTestCase
+):
     """Run in CI by scripts/run_backend_postgres_ci.py on a migrated clone."""
 
     def setUp(self):
@@ -127,21 +162,37 @@ class BonusRecordRollbackPostgresTests(DisposablePostgresFlushMixin, Transaction
             species=species, code="BPG-QA-1"
         )
         box = apps.get_model("cultures", "Box").objects.create(
-            organization=organization, strain=strain,
-            global_code="BPG-QA-1.001", box_number="001",
+            organization=organization,
+            strain=strain,
+            global_code="BPG-QA-1.001",
+            box_number="001",
         )
         apps.get_model("measurements", "BiologicalMeasurement").objects.create(
-            box=box, measured_on="2026-09-28", week_start="2026-09-28",
-            polyp_count=5, ephyrae_count=0, strobila_count=0, origin="box_creation", observer_status="known",
+            box=box,
+            measured_on="2026-09-28",
+            week_start="2026-09-28",
+            polyp_count=5,
+            ephyrae_count=0,
+            strobila_count=0,
+            origin="box_creation",
+            observer_status="known",
         )
         apps = self.migrate(AFTER)
         BiologicalMeasurement = apps.get_model("measurements", "BiologicalMeasurement")
         box = apps.get_model("cultures", "Box").objects.get(pk=box.pk)
         BiologicalMeasurement.objects.create(
-            box=box, measured_on="2026-09-29", week_start="2026-09-28",
-            polyp_count=2, ephyrae_count=0, strobila_count=0, origin="direct_entry", observer_status="known",
+            box=box,
+            measured_on="2026-09-29",
+            week_start="2026-09-28",
+            polyp_count=2,
+            ephyrae_count=0,
+            strobila_count=0,
+            origin="direct_entry",
+            observer_status="known",
         )
-        with self.assertRaisesRegex(IrreversibleError, "bonus initial count and a regular record"):
+        with self.assertRaisesRegex(
+            IrreversibleError, "bonus initial count and a regular record"
+        ):
             self.migrate(BEFORE)
         self.assertIn(AFTER, MigrationExecutor(connection).loader.applied_migrations)
         BiologicalMeasurement.objects.filter(origin="direct_entry").delete()

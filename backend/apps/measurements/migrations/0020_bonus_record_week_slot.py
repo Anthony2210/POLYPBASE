@@ -43,22 +43,28 @@ def refuse_bonus_week_rollback(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         # No cultures dependency: unapplying a cultures migration (for example
         # the protected 0026) must stay a single-migration rollback plan.
-        ('measurements', '0019_box_creation_initial_origin'),
+        ("measurements", "0019_box_creation_initial_origin"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.RemoveConstraint(
-            model_name='biologicalmeasurement',
-            name='unique_biological_measurement_per_box_week',
+            model_name="biologicalmeasurement",
+            name="unique_biological_measurement_per_box_week",
         ),
         migrations.AddConstraint(
-            model_name='biologicalmeasurement',
-            constraint=models.UniqueConstraint(condition=models.Q(('duplicate_of__isnull', True), models.Q(('origin', 'box_creation'), _negated=True)), fields=('box', 'week_start'), name='unique_biological_measurement_per_box_week'),
+            model_name="biologicalmeasurement",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(
+                    ("duplicate_of__isnull", True),
+                    models.Q(("origin", "box_creation"), _negated=True),
+                ),
+                fields=("box", "week_start"),
+                name="unique_biological_measurement_per_box_week",
+            ),
         ),
         # Reversed first on rollback, while the new rows still exist.
         migrations.RunPython(migrations.RunPython.noop, refuse_bonus_week_rollback),

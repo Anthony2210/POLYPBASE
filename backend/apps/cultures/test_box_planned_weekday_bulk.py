@@ -135,7 +135,6 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         self.assertFalse(self.audits().exists())
 
 
-
 @skipUnless(
     connection.vendor == "postgresql",
     "Planned-weekday write races require PostgreSQL row locks.",
@@ -155,19 +154,32 @@ class BulkPlannedWeekdayConcurrencyTests(
 
         users = get_user_model().objects
         self.org = Organization.objects.create(name="Bulk race laboratory")
-        self.admin_one = users.create_user(username="race-admin-one", email="one@example.org")
-        self.admin_two = users.create_user(username="race-admin-two", email="two@example.org")
+        self.admin_one = users.create_user(
+            username="race-admin-one", email="one@example.org"
+        )
+        self.admin_two = users.create_user(
+            username="race-admin-two", email="two@example.org"
+        )
         for user in (self.admin_one, self.admin_two):
             OrganizationMembership.objects.create(
-                user=user, organization=self.org, role=Role.ADMIN,
+                user=user,
+                organization=self.org,
+                role=Role.ADMIN,
             )
-        species = Species.objects.create(scientific_name="Aurelia race", genus_species_code="RAC")
-        strain = Strain.objects.create(organization=self.org, species=species, code="RAC-QA-1")
+        species = Species.objects.create(
+            scientific_name="Aurelia race", genus_species_code="RAC"
+        )
+        strain = Strain.objects.create(
+            organization=self.org, species=species, code="RAC-QA-1"
+        )
         zone = ThermalZone.objects.create(organization=self.org, name="Race zone")
         self.boxes = [
             Box.objects.create(
-                organization=self.org, strain=strain, thermal_zone=zone,
-                global_code=f"RAC-QA-1.{number:03d}", box_number=f"{number:03d}",
+                organization=self.org,
+                strain=strain,
+                thermal_zone=zone,
+                global_code=f"RAC-QA-1.{number:03d}",
+                box_number=f"{number:03d}",
             )
             for number in (1, 2, 3)
         ]
@@ -193,17 +205,28 @@ class BulkPlannedWeekdayConcurrencyTests(
         shared = self.boxes[0]
 
         def bulk():
-            return self._run(lambda: set_boxes_planned_weekday(
-                box_ids=[box.pk for box in self.boxes],
-                organization=self.org, planned_weekday=3, user=self.admin_one,
-            ))
+            return self._run(
+                lambda: set_boxes_planned_weekday(
+                    box_ids=[box.pk for box in self.boxes],
+                    organization=self.org,
+                    planned_weekday=3,
+                    user=self.admin_one,
+                )
+            )
 
         def single():
-            return self._run(lambda: set_box_planned_weekday(
-                box=shared, organization=self.org, planned_weekday=5, user=self.admin_two,
-            ))
+            return self._run(
+                lambda: set_box_planned_weekday(
+                    box=shared,
+                    organization=self.org,
+                    planned_weekday=5,
+                    user=self.admin_two,
+                )
+            )
 
-        with patch.object(cultures_services, "lock_local_id_registry", synchronized_lock):
+        with patch.object(
+            cultures_services, "lock_local_id_registry", synchronized_lock
+        ):
             with ThreadPoolExecutor(max_workers=2) as pool:
                 bulk_future = pool.submit(bulk)
                 single_future = pool.submit(single)
@@ -219,15 +242,14 @@ class BulkPlannedWeekdayConcurrencyTests(
         # shared box: the registry and Box locks serialized both writers.
         self.assertEqual(len(audits), 4)
         self.assertEqual(
-            [box_id for box_id, _ in audits].count(shared.pk), 2,
+            [box_id for box_id, _ in audits].count(shared.pk),
+            2,
         )
         for box in self.boxes[1:]:
             box.refresh_from_db()
             self.assertEqual(box.planned_weekday, 3)
         shared.refresh_from_db()
-        chain = [
-            change for box_id, change in audits if box_id == shared.pk
-        ]
+        chain = [change for box_id, change in audits if box_id == shared.pk]
         self.assertEqual(chain[0]["avant"], None)
         self.assertEqual(chain[1]["avant"], chain[0]["apres"])
         self.assertIn(chain[1]["apres"], (3, 5))
