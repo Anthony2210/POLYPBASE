@@ -1,0 +1,137 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../api/client', () => {
+  // A pending fetch keeps the render static: the label images stay without a
+  // source and the hidden print sheet keeps its fallback branch.
+  const pending = () => new Promise<string>(() => {});
+  const contextSignal = new AbortController().signal;
+  return {
+    ApiError: class ApiError extends Error {},
+    ApiResourceCancelledError: class ApiResourceCancelledError extends Error {},
+    apiGetResource: vi.fn(pending),
+    getOrganizationResourceSignal: () => contextSignal,
+  };
+});
+
+import { createTranslator, type Translator } from '../i18n';
+import type { BoxItem } from '../types';
+import QrLabelModal from './QrLabelModal';
+
+function modalLabels(t: Translator) {
+  return {
+    addToSelection: t('qrLabelAddToSelection'),
+    alreadySelected: t('qrLabelAlreadySelected'),
+    close: t('close'),
+    physicalPreview: t('qrLabelPhysicalPreview'),
+    print: t('print'),
+    qrCode: t('qrCode'),
+    qrLabelImagePreparationFailed: t('qrLabelImagePreparationFailed'),
+    qrLabelPopupBlocked: t('qrLabelPopupBlocked'),
+    qrLabelPreparing: t('qrLabelPreparing'),
+    qrLabelPreparationFailed: t('qrLabelPreparationFailed'),
+    qrLabelQrUnavailable: t('qrLabelQrUnavailable'),
+    qrLabelResourceUnavailable: t('qrLabelResourceUnavailable'),
+    qrLabelRetry: t('qrLabelRetry'),
+    qrLabelStrainNameTooLong: t('qrLabelStrainNameTooLong'),
+    qrLabelStrainNameTooLongBatch: t('qrLabelStrainNameTooLongBatch'),
+    selectionCount: (count: number) =>
+      count === 1 ? t('qrLabelSelectedSingular') : t('qrLabelSelectedPlural'),
+    title: t('qrLabelTitle'),
+    viewSelection: t('qrLabelViewSelection'),
+  };
+}
+
+function makeBox(overrides: Partial<BoxItem> = {}): BoxItem {
+  const organization = { id: 1, name: 'Demo Lab', slug: 'demo-lab' };
+  const species = {
+    id: 1,
+    scientific_name: 'Aurelia aurita',
+    common_name: '',
+    genus_species_code: 'AAU',
+  };
+  return {
+    id: 17,
+    global_code: 'ATL-AAU-1.001',
+    local_code: 'AAU-1.001',
+    box_number: '001',
+    status: 'active',
+    organization,
+    species,
+    strain: {
+      id: 1,
+      code: 'AAU-ATL-1',
+      number: 1,
+      origin_code: 'ATL',
+      species,
+      name: 'Demo strain',
+    },
+    thermal_zone: { id: 2, name: 'Zone 15' },
+    entered_on: '2026-11-27',
+    current_location_started_at: null,
+    latest_measurement: null,
+    current_polyp_state: {
+      polyp_count: 12,
+      revision: 'demo',
+      source: null,
+    },
+    latest_salinity_psu: null,
+    ...overrides,
+  } as BoxItem;
+}
+
+function renderModal(language: 'fr' | 'en', box: BoxItem) {
+  const t = createTranslator(language);
+  return render(
+    <QrLabelModal
+      box={box}
+      labels={modalLabels(t)}
+      onAddToSelection={() => {}}
+      onClose={() => {}}
+      onViewSelection={() => {}}
+      qrImageUrl="/boites/17/qr.svg"
+      selectedLabels={[]}
+    />,
+  );
+}
+
+describe('QrLabelModal', () => {
+  it('shows the on-screen preview in the rotation wrapper, without a scan QR', () => {
+    renderModal('fr', makeBox());
+
+    const dialog = screen.getByRole('dialog', { name: 'Étiquette QR code' });
+    const preview = dialog.querySelector('.qr-label-modal-preview');
+    expect(preview).toBeInstanceOf(HTMLElement);
+    const frame = preview?.querySelector('.qr-label-print-frame');
+    expect(frame).toBeInstanceOf(HTMLElement);
+    expect(frame?.getAttribute('role')).toBe('img');
+    expect(frame?.getAttribute('aria-label')).toBe(
+      'Étiquette physique 41 × 28 mm',
+    );
+    expect(
+      (frame as HTMLElement)?.style.getPropertyValue('--label-preview-ratio'),
+    ).toBe('41 / 28');
+    expect(frame?.querySelector('.qr-label--label')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(
+      dialog.querySelector('.utility-qr-scan, .qr-label--preview'),
+    ).toBeNull();
+  });
+
+  it('keeps the hidden print sheet separate from the rotated preview', () => {
+    renderModal('en', makeBox());
+
+    const physical = document.querySelector('.utility-qr-physical');
+    expect(physical?.getAttribute('aria-hidden')).toBe('true');
+    const sheet = physical?.querySelector('.qr-label-print-sheet');
+    expect(sheet).toBeInstanceOf(HTMLElement);
+    expect(sheet?.textContent).toContain('ATL-AAU-1.001');
+    // The rotated preview and the print sheet are siblings: rotating the
+    // screen preview cannot touch the print path.
+    expect(
+      document.querySelector('.qr-label-modal-preview .qr-label-print-sheet'),
+    ).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Print' })).toHaveLength(1);
+  });
+});

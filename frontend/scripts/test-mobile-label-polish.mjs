@@ -306,8 +306,8 @@ for (const language of ['fr', 'en']) {
         'the dock stays visible even at zero',
       );
       assert.ok(
-        nodes(tree).some((node) => hasClass(node, 'label-species-bulk')),
-        'the expand/collapse control renders above the groups',
+        nodes(tree).some((node) => hasClass(node, 'label-toolbar-actions')),
+        'the expand/collapse control travels with the toolbar actions',
       );
       assert.ok(
         nodes(tree).some((node) => hasClass(node, 'label-box-strain')),

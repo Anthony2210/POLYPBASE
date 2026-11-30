@@ -769,7 +769,7 @@
 }
 .profile-label-toolbar :is(input, select) {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--control-height);
 }
 .label-empty-state {
   margin: 0;
@@ -906,21 +906,22 @@
     padding-inline: var(--space-2);
   }
 
-  .qr-label-print-frame {
-    width: min(100%, 260px);
+  .qr-label-modal-preview {
+    width: min(100%, 170px);
   }
 
   .qr-label-selection-panel {
     grid-template-columns: 1fr;
   }
 }
-
-/* Screen presentation only: keep the inner frame's physical landscape geometry. */
+/* Screen presentation only: the wrapper rotates the physical landscape
+   label for reading (text horizontal, QR upright). The inner frame keeps the
+   print geometry via the preview CSS variables; printing stays unrotated. */
 @media screen {
   .qr-label-modal-preview {
     position: relative;
     justify-self: center;
-    width: min(100%, 160px);
+    width: min(100%, 200px);
     aspect-ratio: 28 / 41;
   }
 
@@ -929,8 +930,16 @@
     top: 50%;
     left: 50%;
     width: calc(100% * 41 / 28);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-xs);
     transform: translate(-50%, -50%) rotate(90deg);
     transform-origin: center;
+  }
+
+  @media (max-height: 600px) {
+    .qr-label-modal-preview {
+      width: min(100%, 160px);
+    }
   }
 }
 
@@ -943,15 +952,42 @@
   background: transparent;
 }
 
+/* One toolbar row: the fields absorb the free width, and the add and
+   expand/collapse actions travel as one group when the row wraps. */
 .labels-page .profile-label-toolbar {
   position: static;
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(150px, 0.4fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: var(--space-3);
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.labels-page .label-toolbar-filters {
+  display: flex;
+  flex: 1 1 340px;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.labels-page .label-toolbar-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.labels-page .profile-label-search {
+  flex: 1 1 220px;
+}
+
+.labels-page .label-filter-panel {
+  flex: 1 1 150px;
 }
 
 .labels-page .label-add-results {
@@ -962,6 +998,11 @@
   color: var(--color-muted);
   font-size: 0.76rem;
   white-space: nowrap;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: toolbar button sizing follows the add-results button rule */
+.labels-page .label-toolbar-actions button {
+  min-block-size: var(--control-height);
 }
 
 .labels-page .label-add-results:hover:not(:disabled) {
@@ -1078,12 +1119,6 @@
   justify-content: center;
   gap: var(--space-2);
   font-size: 0.78rem;
-}
-
-.labels-page .label-species-bulk {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--space-2) var(--space-2);
 }
 
 .labels-page .profile-label-selector {
@@ -1284,12 +1319,9 @@
 
 @media (min-width: 760px) and (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
-  .labels-page .profile-label-toolbar {
-    grid-template-columns: minmax(0, 1fr) minmax(135px, 0.35fr) auto;
-  }
-
-  .labels-page .label-add-results {
-    justify-self: stretch;
+  /* Wrapping on tablet: fields keep the first row, the action pair takes the next. */
+  .labels-page .label-toolbar-filters {
+    flex-basis: 100%;
   }
 
   .labels-page .label-add-results-full {
@@ -1329,23 +1361,17 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .labels-page .profile-label-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-
   .labels-page .profile-label-search {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
 
   .labels-page .label-filter-panel {
-    grid-column: 1;
-    min-width: 0;
+    flex: 1 1 100%;
   }
 
-  .labels-page .label-add-results {
-    grid-column: 2;
-    justify-self: stretch;
+  .labels-page .label-toolbar-actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
   }
 
   .labels-page .label-add-results-full {

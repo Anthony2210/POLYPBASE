@@ -1120,15 +1120,16 @@ test('modal runs the fit check on open and disables Print for an overflowing str
   ok.unmount();
 });
 
-test('modal shows the physical label preview next to the scan QR', () => {
+test('modal shows the rotated physical label preview without a standalone scan QR', () => {
   const h = componentHarness('QrLabelModal', componentApi);
   h.render(modalProps());
+  const preview = h
+    .nodes()
+    .find((node) => node.props?.className === 'qr-label-modal-preview');
+  assert.ok(preview, 'the preview wrapper rotates the on-screen label');
   const frame = h
     .nodes()
-    .find(
-      (node) =>
-        node.props?.className === 'qr-label-print-frame utility-qr-frame',
-    );
+    .find((node) => node.props?.className === 'qr-label-print-frame');
   assert.ok(frame, 'the print frame wraps the on-screen label');
   assert.equal(frame.props.role, 'img');
   assert.equal(frame.props['aria-label'], 'Physical label');
@@ -1137,10 +1138,11 @@ test('modal shows the physical label preview next to the scan QR', () => {
     '41 / 28',
     'the frame carries the physical geometry variables',
   );
-  const stage = h
-    .nodes()
-    .find((node) => node.props?.className === 'utility-qr-stage');
-  assert.ok(stage?.props.children, 'scan QR and physical label share a stage');
+  assert.equal(
+    h.nodes().some((node) => node.props?.variant === 'preview'),
+    false,
+    'the standalone scan QR is gone',
+  );
   h.unmount();
 });
 

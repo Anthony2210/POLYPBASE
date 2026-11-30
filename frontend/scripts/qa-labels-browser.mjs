@@ -404,7 +404,7 @@ test('Labels counts only the results that would actually be added', async (t) =>
 
 test('Labels expands and collapses every species group at once', async (t) => {
   const { page } = await openPicker(t);
-  const bulk = page.locator('.label-species-bulk');
+  const bulk = page.locator('.label-toolbar-actions');
   await bulk.waitFor();
   const expand = bulk.getByRole('button', { name: 'Expand all', exact: true });
   const collapse = bulk.getByRole('button', {
@@ -611,22 +611,39 @@ test('Labels refuses the whole batch and names the overflowing box', async (t) =
 });
 
 for (const box of [named, longName, japanese, unnamed]) {
-  test(`QR modal shows the physical 41 x 28 mm label on screen for ${box.global_code}`, async (t) => {
+  test(`QR modal shows the rotated 41 x 28 mm label on screen for ${box.global_code}`, async (t) => {
     const { page, dialog } = await openQrModal(t, box);
-    const frame = dialog.locator('.utility-qr-stage .qr-label-print-frame');
+    const frame = dialog.locator(
+      '.qr-label-modal-preview .qr-label-print-frame',
+    );
     await frame.waitFor();
     assert.equal(await frame.getAttribute('role'), 'img');
     assert.equal(
       await frame.getAttribute('aria-label'),
       'Physical label 41 × 28 mm',
     );
+    assert.match(
+      await frame.getAttribute('style'),
+      /--label-preview-ratio:\s*41 \/ 28/,
+    );
+    assert.equal(
+      await dialog.locator('.utility-qr-scan, .qr-label--preview').count(),
+      0,
+      'the standalone scan QR is gone',
+    );
     const label = frame.locator('.qr-label--label');
     const rect = await label.boundingBox();
-    assertNear(rect.width, 41, 'on-screen label width');
-    assertNear(rect.height, 28, 'on-screen label height');
+    // Rotated for reading: the 41 mm edge stands vertical, the 28 mm edge horizontal.
+    const proportions = rect.width / rect.height;
     assert.ok(
-      await frame.locator('.qr-label__image').isVisible(),
-      'The scan QR sits next to the physical label',
+      Math.abs(proportions - 28 / 41) < 0.01,
+      `Rotated label keeps the 28:41 proportions, got ${proportions}`,
+    );
+    const qr = await frame.locator('.qr-label__image').boundingBox();
+    assert.ok(qr, 'the label QR renders on screen');
+    assert.ok(
+      qr.y + qr.height / 2 < rect.y + rect.height / 2,
+      'rotation puts the upright QR at the top of the preview',
     );
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
