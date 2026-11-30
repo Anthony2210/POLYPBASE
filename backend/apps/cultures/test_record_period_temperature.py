@@ -20,6 +20,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
+    HistoricalTemperatureEvidence,
     HistoricalTemperatureReading,
 )
 from apps.organizations.models import Organization
@@ -221,11 +222,30 @@ class RecordPeriodTemperatureTests(TestCase):
         self.location(self.zone, "2026-02-20T00:00:00", "2026-04-01T00:00:00")
         self.record(date(2026, 3, 2))
         second = self.record(date(2026, 3, 16))
-        HistoricalTemperatureReading.objects.create(
+        weekly = HistoricalTemperatureReading.objects.create(
             biological_measurement=second,
             iso_year=2026,
             iso_week=12,
             temperature_c="16.30",
+        )
+        # The PostgreSQL guards require source evidence for every reading.
+        HistoricalTemperatureEvidence.objects.create(
+            reading=weekly,
+            source_file="synthetic.xlsx",
+            source_sha256="a" * 64,
+            sheet="S",
+            temperature_cell="C3",
+            temperature_merged_range="C3:C4",
+            source_value="16.30",
+            source_box=self.box.global_code,
+            polyp_cell="F3",
+            polyp_value="10",
+            ephyrae_cell="F4",
+            ephyrae_value="0",
+            week_cell="F1",
+            week_value="12",
+            source_iso_year=2026,
+            source_iso_week=12,
         )
         periods = self.detail_periods()
         self.assertIsNone(periods["2026-03-02"])
