@@ -24,8 +24,32 @@ const labels = {
 };
 
 const measurements: TrendMeasurement[] = [
-  { id: 1, date: '2026-01-10', polypCount: 5, ephyraeCount: 2 },
-  { id: 2, date: '2026-01-13', polypCount: 8, ephyraeCount: 4 },
+  {
+    id: 1,
+    date: '2026-01-10',
+    polypCount: 5,
+    ephyraeCount: 2,
+    periodTemperature: {
+      mean_c: '15.00',
+      min_c: '14.00',
+      max_c: '16.00',
+      start: '2026-01-08',
+      end: '2026-01-10',
+    },
+  },
+  {
+    id: 2,
+    date: '2026-01-13',
+    polypCount: 8,
+    ephyraeCount: 4,
+    periodTemperature: {
+      mean_c: '15.48',
+      min_c: '14.90',
+      max_c: '17.00',
+      start: '2026-01-11',
+      end: '2026-01-13',
+    },
+  },
 ];
 
 const temperatures: TrendTemperature[] = [
@@ -71,13 +95,12 @@ const temperatures: TrendTemperature[] = [
   },
 ];
 
-function renderChart() {
+function renderChart(recordMeasurements = measurements) {
   const view = render(
     <BiologicalTrendChart
-      boxCreatedOn="2026-01-08"
       endDate="2026-01-31"
       labels={labels}
-      measurements={measurements}
+      measurements={recordMeasurements}
       startDate="2026-01-01"
       temperatures={temperatures}
     />,
@@ -93,8 +116,6 @@ function tooltip() {
   return document.querySelector('.bio-trend-tooltip');
 }
 
-const firstRecord = () =>
-  screen.getByRole('button', { name: /10 janv\. 2026, Polypes/ });
 const secondRecord = () =>
   screen.getByRole('button', { name: /13 janv\. 2026, Polypes/ });
 const temperaturePoint = () =>
@@ -136,12 +157,25 @@ describe('BiologicalTrendChart tooltips', () => {
     expect(within(panel as HTMLElement).getByText('15,5 °C'));
   });
 
-  it('starts the first record period at the box creation date', () => {
-    renderChart();
-    fireEvent.mouseEnter(firstRecord());
+  it('shows no period temperature when the server reports none', () => {
+    // Missing data is null, never zero: the record tooltip keeps its lines.
+    renderChart([
+      {
+        id: 1,
+        date: '2026-01-10',
+        polypCount: 5,
+        ephyraeCount: 2,
+        periodTemperature: null,
+      },
+    ]);
+    fireEvent.mouseEnter(
+      screen.getByRole('button', { name: /10 janv\. 2026, Polypes/ }),
+    );
     const panel = tooltip() as HTMLElement;
-    expect(within(panel).getByText('15,0 °C'));
-    expect(within(panel).getByText('(14,0 – 16,0 °C)'));
+    expect(
+      within(panel).queryByText('Température depuis le relevé précédent'),
+    ).toBeNull();
+    expect(within(panel).getByText('5'));
   });
 
   it('renders every temperature range at the smaller detail size', () => {

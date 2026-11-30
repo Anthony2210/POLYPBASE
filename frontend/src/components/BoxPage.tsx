@@ -1502,7 +1502,6 @@ export default function BoxPage({
         <section className="box-insights-section">
           <BoxInsights
             boxId={box.id}
-            boxCreatedOn={'created_on' in box ? box.created_on : null}
             activeTab={activeInsightTab}
             graph={lineageGraph}
             graphError={lineageGraphError}

@@ -27,7 +27,6 @@ import {
   parseChartDate,
   toChartDateString,
 } from '../utils/chartWindow';
-import { recordTemperatureLoadStart } from '../utils/chartBiology';
 import { useTemperatureHistory } from '../hooks/useTemperatureHistory';
 import { useHistoricalTemperatures } from '../hooks/useHistoricalTemperatures';
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
@@ -534,17 +533,6 @@ export default function ExportsView({
       ? selectedPreviewOption.id
       : undefined;
   const boxHistory = useBoxHistory(temperatureBoxId, selectedPreviewDetail);
-  const visiblePreviewMeasurements = selectedPreviewDetail
-    ? selectedPreviewDetail.biological_measurements
-        .filter(
-          (measurement) =>
-            measurement.measured_on >= previewWindow.startDate &&
-            measurement.measured_on <= previewWindow.endDate,
-        )
-        .sort((left, right) =>
-          left.measured_on.localeCompare(right.measured_on),
-        )
-    : [];
   const historyProjection = useMemo(
     () =>
       projectBoxHistory(
@@ -557,15 +545,9 @@ export default function ExportsView({
       ),
     [boxHistory.events, selectedPreviewDetail, language],
   );
-  // The trend payload has no creation date and starts at the preview window;
-  // the first plotted record falls back to the 7 days before it.
-  const temperatureLoadStart = recordTemperatureLoadStart(
-    previewWindow.startDate,
-    visiblePreviewMeasurements.map((measurement) => measurement.measured_on),
-  );
   const temperatureHistory = useTemperatureHistory(
     temperatureBoxId,
-    temperatureLoadStart,
+    previewWindow.startDate,
     previewWindow.endDate,
     temperatureScope,
   );
@@ -801,6 +783,17 @@ export default function ExportsView({
     setPreviewError(null);
   }
 
+  const visiblePreviewMeasurements = selectedPreviewDetail
+    ? selectedPreviewDetail.biological_measurements
+        .filter(
+          (measurement) =>
+            measurement.measured_on >= previewWindow.startDate &&
+            measurement.measured_on <= previewWindow.endDate,
+        )
+        .sort((left, right) =>
+          left.measured_on.localeCompare(right.measured_on),
+        )
+    : [];
   const visiblePreviewMeasurementCount = visiblePreviewMeasurements.length;
 
   function selectAdjacentPreviewBox(offset: number) {
@@ -1088,6 +1081,7 @@ export default function ExportsView({
                 salinity: measurement.salinity_psu,
                 user_identity: measurement.user_identity,
                 note: measurement.notes,
+                periodTemperature: measurement.period_temperature,
               }))}
               locations={historyProjection.locations}
               events={historyProjection.events}

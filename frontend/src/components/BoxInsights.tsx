@@ -99,7 +99,6 @@ type BoxInsightsLabels = {
 
 export default function BoxInsights({
   boxId,
-  boxCreatedOn,
   activeTab,
   biologicalTimeline,
   graph,
@@ -122,8 +121,6 @@ export default function BoxInsights({
   onSelectTab,
 }: {
   boxId?: number;
-  // Box creation date: anchors the first record's period temperature.
-  boxCreatedOn?: string | null;
   activeTab: BoxInsightTab;
   biologicalTimeline?: readonly BiologicalTimelineEntry[];
   graph: LineageGraph | null;
@@ -206,7 +203,6 @@ export default function BoxInsights({
         >
           <BoxTrackingChart
             boxId={boxId}
-            boxCreatedOn={boxCreatedOn}
             history={history}
             biologicalTimeline={biologicalTimeline}
             events={lifecycleEvents}

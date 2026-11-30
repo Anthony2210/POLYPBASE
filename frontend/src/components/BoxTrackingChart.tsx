@@ -25,7 +25,6 @@ import {
   prepareBiologicalChartData,
   type BiologicalTimelineEntry,
 } from '../utils/biologicalTimeline';
-import { recordTemperatureLoadStart } from '../utils/chartBiology';
 import ChartWindowControls from './ChartWindowControls';
 import { useTemperatureHistory } from '../hooks/useTemperatureHistory';
 import TemperatureHistoryStatus from './TemperatureHistoryStatus';
@@ -64,7 +63,6 @@ type LifecycleEvent = {
 
 export default function BoxTrackingChart({
   compact = false,
-  boxCreatedOn,
   boxId,
   history: suppliedHistory,
   initialWindowOffset,
@@ -79,8 +77,6 @@ export default function BoxTrackingChart({
   historicalTemperatureRefreshKey,
 }: {
   compact?: boolean;
-  // Box creation date: anchors the first record's period temperature.
-  boxCreatedOn?: string | null;
   boxId?: number;
   history?: BoxHistoryState;
   initialWindowOffset?: number;
@@ -244,16 +240,9 @@ export default function BoxTrackingChart({
       : currentWindow.startDate >= endDate
         ? extentStart
         : currentWindow.startDate;
-  // Cover the period before the first plotted record: its temperature tooltip
-  // reaches back to the previous record or the box creation date.
-  const temperatureLoadStart = recordTemperatureLoadStart(
-    startDate,
-    measurements.map((measurement) => measurement.measured_on),
-    boxCreatedOn,
-  );
   const temperatureHistory = useTemperatureHistory(
     boxId,
-    temperatureLoadStart,
+    startDate,
     endDate,
     locations,
   );
@@ -338,7 +327,6 @@ export default function BoxTrackingChart({
         <div className="chart-window-content">
           <BiologicalTrendChart
             compact={compact}
-            boxCreatedOn={boxCreatedOn}
             startDate={preparedData.startDate}
             endDate={preparedData.endDate}
             measurements={preparedData.measurements}

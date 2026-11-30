@@ -869,12 +869,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     },
   );
   const { weeklyTrendTemperatures } = historicalUtility;
-  const { recordTemperatureLoadStart } = loadModule(
-    '../src/utils/chartBiology.ts',
-    {
-      './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
-    },
-  );
   const { useTemperatureChartActivation } = loadModule(
     '../src/hooks/useTemperatureChartActivation.ts',
     {
@@ -915,7 +909,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       useTemperatureChartActivation,
       useHistoricalTemperatures,
       weeklyTrendTemperatures,
-      recordTemperatureLoadStart,
       HistoricalTemperatureStatus,
       createOverviewHistory(...args) {
         const controller = createOverviewHistory(...args);
@@ -1223,39 +1216,14 @@ test('mini-chart loads in-range temperatures independently without bounded paylo
       view.select(range);
       await view.flush();
       assert.deepEqual(plain(view.chart.temperatures), []);
-      // A record's period starts after its previous record, so the daily load
-      // extends to the first record's anchor when it precedes the range.
-      const firstRecordAnchor = '2024-02-12';
-      const loadStart =
-        range.startDate < firstRecordAnchor
-          ? range.startDate
-          : firstRecordAnchor;
+      const request = view.temperatureRequests.at(-1);
+      const query = new URL(request.url, 'https://test').searchParams;
+      assert.equal(query.get('start'), range.startDate);
+      assert.equal(query.get('end'), range.endDate);
       const inRange = loadedTemperatures.filter(
         (point) => point.date >= range.startDate && point.date <= range.endDate,
       );
-      let firstChunk = true;
-      // The loader fetches the extended period in at-most-yearly chunks.
-      for (;;) {
-        const pending = view.temperatureRequests.filter(
-          (request) => !request.settled,
-        );
-        if (!pending.length) break;
-        const query = new URL(pending[0].url, 'https://test').searchParams;
-        if (firstChunk) {
-          assert.equal(query.get('start'), loadStart);
-          firstChunk = false;
-        }
-        assert.ok(query.get('end') <= range.endDate);
-        await view.settleTemperature(
-          pending[0],
-          inRange.filter(
-            (point) =>
-              point.date >= query.get('start') &&
-              point.date <= query.get('end'),
-          ),
-        );
-        await view.flush();
-      }
+      await view.settleTemperature(request, inRange);
       assert.deepEqual(plain(view.chart.temperatures), inRange);
       assert.equal(view.temperatureStatus.loading, false);
       assert.equal(view.temperatureStatus.failed, false);

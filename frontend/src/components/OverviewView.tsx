@@ -26,7 +26,6 @@ import {
 import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
 import { useTemperatureChartActivation } from '../hooks/useTemperatureChartActivation';
 import { loadTemperatureHistory } from '../utils/temperatureHistory';
-import { recordTemperatureLoadStart } from '../utils/chartBiology';
 
 import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
 
@@ -578,15 +577,9 @@ function OverviewMiniChart({
   const { startDate, endDate } = history.range;
   const temperatureActivation = useTemperatureChartActivation(box.id);
   const temperatureBoxId = temperatureActivation.active ? box.id : undefined;
-  // The overview payload has no creation date; the first record's period falls
-  // back to the 7 days before it, so cover that window in the daily load.
-  const temperatureLoadStart = recordTemperatureLoadStart(
-    startDate,
-    orderedMeasurements.map((point) => point.date),
-  );
   const temperatureHistory = useTemperatureHistory(
     temperatureBoxId,
-    temperatureLoadStart,
+    startDate,
     endDate,
     box,
     temperatureLoaders.daily,
@@ -661,6 +654,7 @@ function OverviewMiniChart({
           polypCount: point.polyp_count,
           ephyraeCount: point.ephyrae_count,
           salinity: point.salinity_psu,
+          periodTemperature: point.period_temperature,
           environmentLocations:
             point.environment_locations === undefined &&
             point.environment_source_box != null

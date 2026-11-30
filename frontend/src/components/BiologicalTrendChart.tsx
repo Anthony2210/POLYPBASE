@@ -19,14 +19,15 @@ import {
   type ReadableUserIdentity,
 } from '../utils/userIdentity';
 import {
-  buildRecordPeriodTemperatures,
   chartBiologicalValues,
+  formatPeriodTemperature,
   resolveChartDetail,
   watchChartTooltip,
   splitMeasurementsOnGaps,
   toggleChartSeries,
-  type RecordPeriodTemperature,
+  type FormattedPeriodTemperature,
 } from '../utils/chartBiology';
+import type { RecordPeriodTemperature } from '../types';
 import {
   findChartLocationAtDate,
   findSourceChartLocationAtDate,
@@ -45,6 +46,8 @@ export type TrendMeasurement = {
   user_identity?: ReadableUserIdentity | null;
   note?: string | null;
   environmentLocations?: readonly ChartLocation[] | null;
+  // Server-computed period temperature of the record; null without data.
+  periodTemperature?: RecordPeriodTemperature | null;
   // Explicit Box-creation initial measurement (server origin), never inferred from its date.
   isInitial?: boolean;
 };
@@ -393,7 +396,6 @@ export function countAxisMaximum(counts: Iterable<number | null | undefined>) {
 }
 
 export default function BiologicalTrendChart({
-  boxCreatedOn,
   compact = false,
   endDate,
   events = [],
@@ -406,8 +408,6 @@ export default function BiologicalTrendChart({
   temperatures = [],
   temperatureStatus,
 }: {
-  // Box creation date: the first record's period starts here when known.
-  boxCreatedOn?: string | null;
   compact?: boolean;
   endDate: string;
   events?: TrendEvent[];
@@ -629,16 +629,6 @@ export default function BiologicalTrendChart({
   );
   // The chain covers every loaded record, including those outside the window:
   // a plotted record's previous record can sit before the visible range.
-  const recordPeriodTemperatures = useMemo(
-    () =>
-      buildRecordPeriodTemperatures(
-        measurements.map((measurement) => measurement.date),
-        temperatures,
-        boxCreatedOn,
-        labels.temperatureLocale,
-      ),
-    [boxCreatedOn, labels.temperatureLocale, measurements, temperatures],
-  );
   const plottedReadingDetails = visiblePoints.map((measurement) => {
     const x = xPosition(measurement.date);
     const topY = Math.min(
@@ -663,7 +653,10 @@ export default function BiologicalTrendChart({
         undefined,
         'kind' in measurement
           ? undefined
-          : recordPeriodTemperatures.get(measurement.date),
+          : formatPeriodTemperature(
+              measurement.periodTemperature,
+              labels.temperatureLocale,
+            ),
       ),
     };
     return { detail, measurement, x };
@@ -1627,7 +1620,7 @@ function buildMeasurementDetailLines(
   labels: TrendLabels,
   locations: TrendLocation[],
   knownLocationName?: string,
-  periodTemperature?: RecordPeriodTemperature,
+  periodTemperature?: FormattedPeriodTemperature | null,
 ): DetailLine[] {
   const sourceLocations =
     'kind' in measurement ? null : measurement.environmentLocations;

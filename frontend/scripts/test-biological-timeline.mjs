@@ -418,24 +418,44 @@ for (const [language, catalog] of [
     const sourceLocations = [
       location(200, 'JKA zone 2', '2026-01-12', null, true),
     ];
+    // The server reports each record's own-day period summary; the chart
+    // formats it without recomputing anything from the plotted samples.
+    const serverPeriod = (meanC, start, end) => ({
+      mean_c: meanC,
+      min_c: null,
+      max_c: null,
+      start,
+      end,
+    });
     const raw = [
       {
         ...reading(41, '2025-12-29', 0),
         environment_source_box: 2141,
         environment_locations: [],
+        period_temperature: serverPeriod('15.00', '2025-12-29', '2025-12-29'),
       },
       {
         ...reading(42, '2026-01-12', 1),
         environment_source_box: 2141,
         environment_locations: sourceLocations,
+        period_temperature: serverPeriod('15.00', '2026-01-12', '2026-01-12'),
       },
       {
         ...reading(43, '2026-01-19', 2),
         environment_source_box: 2141,
         environment_locations: sourceLocations,
+        period_temperature: serverPeriod('15.00', '2026-01-19', '2026-01-19'),
       },
-      { ...reading(44, '2026-10-05', 3), environment_locations: null },
-      { ...reading(45, '2026-10-12', 4), environment_locations: null },
+      {
+        ...reading(44, '2026-10-05', 3),
+        environment_locations: null,
+        period_temperature: serverPeriod('15.00', '2026-10-05', '2026-10-05'),
+      },
+      {
+        ...reading(45, '2026-10-12', 4),
+        environment_locations: null,
+        period_temperature: serverPeriod('10.00', '2026-10-12', '2026-10-12'),
+      },
     ];
     const before = JSON.stringify({ raw, canonicalLocations, sourceLocations });
     const temperatures = raw.map((point) => ({
@@ -698,8 +718,8 @@ for (const [language, catalog] of [
       [44, 'CHO 15 C'],
       [45, 'CHO 10 C'],
     ]);
-    // One temperature sample sits on each record day, so every record period
-    // resolves to its own day's value: the period is never the next record's data.
+    // Each record's server payload resolves to its own day's value, so the
+    // period never shows the next record's data.
     const expectedPeriod = new Map([
       [41, 15],
       [42, 15],
