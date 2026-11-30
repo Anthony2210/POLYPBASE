@@ -137,6 +137,8 @@ export const usageExceptions = Object.freeze({
     'B13 thermal-control relabel (cbc513f) superseded it with temperatureNoRecent and the daily period line; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
   zoneMovementHistoricalTotals:
     'Location history update (2026-11-12): historical entry/exit totals are no longer shown on the chart; retain historical catalog and Japanese review provenance pending an explicit i18n removal batch.',
+  zoneSalinityShort:
+    'Box header cleanup (2026-11-30): the Sal. armoire zone salinity pill was removed from the box sheet header at product request; the zone page still shows the salinity. Validated EN/JA records block catalog deletion in check-i18n-sections --delta, so retain this key pending an explicit i18n removal batch.',
 });
 
 export function isUsageSource(filename) {
