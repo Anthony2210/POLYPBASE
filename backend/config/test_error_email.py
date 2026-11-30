@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import tempfile
+import time
 from importlib.util import module_from_spec, spec_from_file_location
 from io import StringIO
 from pathlib import Path
@@ -62,6 +63,14 @@ def other_failing_view(request):
 
 def varying_message_view(request):
     raise RuntimeError(f"failure for item {request.POST.get('item', '')}")
+
+
+def _raise_inspect_boom(*args, **kwargs):
+    raise RuntimeError("inspect invitation boom")
+
+
+def _raise_accept_boom(*args, **kwargs):
+    raise RuntimeError("accept invitation boom")
 
 
 def _make_cap_view(index):
@@ -242,6 +251,34 @@ class ErrorEmailTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 10)
 
+    def test_cap_budget_is_separate_per_stream(self):
+        with self.settings(ERROR_EMAIL_MAX_PER_PERIOD=2):
+            with patch(
+                "config.error_email._now",
+                side_effect=[1000.0 + index for index in range(4)],
+            ):
+                self.client.post("/cap-0/")  # error stream: sent
+                self.client.post("/cap-1/")  # error stream: sent, cap reached
+                self.client.post("/cap-2/")  # error stream: capped
+                # Security stream has its own budget: still sent.
+                self.client.get("/fail/", HTTP_HOST="evil.example")
+
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(len(list(THROTTLE_DIR.glob("error-*.sent"))), 2)
+        self.assertEqual(len(list(THROTTLE_DIR.glob("security-*.sent"))), 1)
+
+    def test_cap_suppression_logs_one_warning(self):
+        with self.settings(ERROR_EMAIL_MAX_PER_PERIOD=1):
+            with patch("config.error_email._now", side_effect=[1000.0, 1100.0]):
+                with self.assertLogs("config.error_email", level="WARNING") as logged:
+                    self.client.post("/cap-0/")
+                    self.client.post("/cap-1/")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(logged.output), 1)
+        self.assertIn("error stream", logged.output[0])
+        self.assertIn("cap of 1 emails", logged.output[0])
+
     def test_error_emails_resume_after_the_throttle_period(self):
         with patch(
             "config.error_email._now",
@@ -343,6 +380,33 @@ class DecoratedViewMaskingTests(TestCase):
         self.assertNotIn("s3cr3t-new-password", body)
         self.assertIn("********************", body)
 
+    def test_sharing_invitation_views_mask_the_token(self):
+        user = get_user_model().objects.create_user(
+            username="sharer", email="sharer@example.invalid", password="secret"
+        )
+        self.client.force_login(user)
+        with patch(
+            "apps.sharing.services.inspect_invitation", side_effect=_raise_inspect_boom
+        ):
+            response = self.client.post(
+                "/api/shared-boxes/invitations/inspect/",
+                {"token": "s3cr3t-share-token"},
+            )
+        self.assertEqual(response.status_code, 500)
+        with patch(
+            "apps.sharing.services.accept_invitation", side_effect=_raise_accept_boom
+        ):
+            response = self.client.post(
+                "/api/shared-boxes/invitations/accept/", {"token": "s3cr3t-other-token"}
+            )
+        self.assertEqual(response.status_code, 500)
+
+        self.assertEqual(len(mail.outbox), 2)
+        for email in mail.outbox:
+            self.assertNotIn("s3cr3t-share-token", email.body)
+            self.assertNotIn("s3cr3t-other-token", email.body)
+            self.assertIn("********************", email.body)
+
 
 @override_settings(
     ADMINS=ADMINS,
@@ -416,3 +480,15 @@ class SendTestErrorEmailCommandTests(SimpleTestCase):
         self.assertIn("Throttled", throttled)
         self.assertIn("Throttle bypassed", forced)
         self.assertEqual(len(mail.outbox), 2)
+
+    @override_settings(ERROR_EMAIL_MAX_PER_PERIOD=1)
+    def test_capped_outcome_is_reported(self):
+        # A recent marker from another error already exhausts the error budget,
+        # so this send is suppressed by the cap (not by the per-error throttle).
+        marker = THROTTLE_DIR / f"error-{'0' * 64}.sent"
+        marker.write_text(f"{time.time():.0f}\n", encoding="ascii")
+
+        output = self.call_command()
+
+        self.assertIn("Capped", output)
+        self.assertEqual(mail.outbox, [])
