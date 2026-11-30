@@ -1,0 +1,105 @@
+name: i18n sheet sync
+
+# Pushes to main and manual dispatch rebuild the bot-owned "À vérifier" tab of
+# the existing review spreadsheet. Workload Identity Federation needs no secret,
+# only id-token: write; see docs/operations/i18n-sheet-sync.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: i18n-sheet-sync-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Sheet sync tests and dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce8c0c15c1 # v7.1.0
+        with:
+          node-version: "22.15.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run sheet sync unit tests
+        run: node --test scripts/test-i18n-sheet-sync.mjs
+
+      # Must pass with no Google credentials: dry-run never calls Google.
+      - name: Dry-run the export without credentials
+        env:
+          I18N_SHEET_SPREADSHEET_ID: ""
+          GOOGLE_APPLICATION_CREDENTIALS: ""
+        run: node scripts/i18n-sheet-sync-cli.mjs export --dry-run
+
+  sync:
+    name: Sync review queue to the sheet
+    needs: test
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce8c0c15c1 # v7.1.0
+        with:
+          node-version: "22.15.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      # The writer only runs when every repository variable it needs is set;
+      # otherwise this job does a dry-run and still exits successfully.
+      - name: Check repository configuration
+        id: config
+        env:
+          SPREADSHEET_ID: ${{ vars.I18N_SHEET_SPREADSHEET_ID }}
+          SERVICE_ACCOUNT: ${{ vars.I18N_SHEET_SYNC_SERVICE_ACCOUNT }}
+          PROVIDER: ${{ vars.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER }}
+        run: |
+          if [ -n "$SPREADSHEET_ID" ] && [ -n "$SERVICE_ACCOUNT" ] && [ -n "$PROVIDER" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Repository variables are not all set; running a dry-run instead of the writer."
+          fi
+
+      - name: Sync the review queue
+        env:
+          I18N_SHEET_SPREADSHEET_ID: ${{ vars.I18N_SHEET_SPREADSHEET_ID }}
+          I18N_SHEET_SYNC_SERVICE_ACCOUNT: ${{ vars.I18N_SHEET_SYNC_SERVICE_ACCOUNT }}
+          I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER }}
+        run: |
+          if [ "${{ steps.config.outputs.configured }}" = "true" ]; then
+            node scripts/i18n-sheet-sync-cli.mjs export --apply
+          else
+            node scripts/i18n-sheet-sync-cli.mjs export --dry-run
+          fi
