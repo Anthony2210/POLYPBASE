@@ -630,6 +630,26 @@ for (const language of ['fr', 'en', 'ja']) {
       ]),
     ]);
   });
+
+  test(`dialog save button uses the fully localized save key (${language})`, () => {
+    const { render } = dialogRuntime();
+    const tree = render({
+      box: {
+        global_code: 'BOX-7',
+        species: { scientific_name: 'Aurelia aurita' },
+        planned_weekday: 3,
+      },
+      language,
+      isSaving: false,
+      error: null,
+      onClose: () => {},
+      onSubmit: async () => {},
+    });
+    assert.equal(
+      dialogSubmitButton(tree).props.children,
+      translations[language].adminSaveZone,
+    );
+  });
 }
 
 test('dialog submits the selected ISO day, null for none, and blocks an unchanged value', async () => {

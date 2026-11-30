@@ -367,7 +367,7 @@ export default function App() {
     useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh-recovery flags are scoped to the organization; any other change must not discard an in-flight recovery.
   useEffect(() => {
     setRefreshRecovery(null);
     setIsRecoveringRefresh(false);
@@ -417,7 +417,7 @@ export default function App() {
   const navigationPolicyRef = useRef({ isDesktopApp, canUseAdmin });
   navigationPolicyRef.current = { isDesktopApp, canUseAdmin };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The in-app history is a mount-time singleton; later renders reuse it without re-creating it.
   useLayoutEffect(() => {
     getInAppHistory();
   }, []);
@@ -955,7 +955,7 @@ export default function App() {
     }
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The popstate handler reads refs and stable setters only, so it is registered once on mount.
   useEffect(() => {
     function syncRoute() {
       const path = getCurrentAppPath();
@@ -982,13 +982,13 @@ export default function App() {
     if (!isTabletLayout) setIsTabletScannerOpen(false);
   }, [isTabletLayout]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Organization switches close transient scanner overlays; other state changes must leave them alone.
   useEffect(() => {
     setIsPhoneQrOpen(false);
     setIsTabletScannerOpen(false);
   }, [activeOrganizationId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The loader reads the auth path from the URL and guards organization switches with the request-generation ref.
   useEffect(() => {
     if (isPublicAuthPath(window.location.pathname)) {
       setError(null);
@@ -1120,7 +1120,7 @@ export default function App() {
     data.profile != null &&
     error == null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A scan handoff runs once per scanned box; stale results are discarded via the generation refs inside.
   useEffect(() => {
     if (!isScanReady || route.scanBoxId == null) return;
     const scanBoxId = route.scanBoxId;
@@ -1171,7 +1171,7 @@ export default function App() {
     };
   }, [activeOrganizationId, isScanReady, route.scanBoxId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The overview loader is bound to the organization lifetime and operation generation; the box id is an argument.
   const loadOverviewHistory = useCallback(
     async (boxId: number) => {
       const { apiGet, assertCurrent } =
@@ -1247,7 +1247,7 @@ export default function App() {
     isAdminAvailable: canUseAdmin && isDesktopApp,
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The collection request is gated on readiness flags; requestBoxCollection deduplicates in-flight reads itself.
   useEffect(() => {
     if (!needsBoxCollection) {
       // Leaving the routes that need the list lets the next visit try again.
@@ -1325,7 +1325,7 @@ export default function App() {
     selectedBoxId == null &&
     !isBoxCodeResolved;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A code resolution runs once per entered code; stale resolutions are discarded via the generation refs inside.
   useEffect(() => {
     if (!isBoxCodePending || route.boxCode == null) return;
     if (
@@ -1467,7 +1467,7 @@ export default function App() {
   const isBoxDetailPending =
     selectedBoxId != null && !selectedBoxDetail && !selectedBox;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The detail load keys on the selected box; the presence flag avoids refetching an already loaded detail.
   useEffect(() => {
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
@@ -1542,7 +1542,7 @@ export default function App() {
 
   // Recent boxes come from the dashboard's recent accesses. Only the few that
   // are displayed are fetched, one by one, instead of downloading every box.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Recent-box details load once per recent list; already requested ids are tracked in a ref, so re-runs are no-ops.
   useEffect(() => {
     if (
       activeTab !== 'pilotage' ||
@@ -1775,7 +1775,7 @@ export default function App() {
     if (!isPhoneLayout) setIsPhoneQrOpen(false);
   }, [isPhoneLayout]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The guard redirects only when the active tab becomes unavailable; replaceRoute is stable and idempotent.
   useLayoutEffect(() => {
     if (activeTab === 'admin' && !isDesktopApp) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);

@@ -133,7 +133,7 @@ export default function PlannedWeekdayDialog({
                 type="submit"
                 disabled={isBusy || isUnchanged}
               >
-                {isSaving ? t('saving') : t('dnaSave')}
+                {isSaving ? t('saving') : t('adminSaveZone')}
               </button>
             </footer>
           </form>

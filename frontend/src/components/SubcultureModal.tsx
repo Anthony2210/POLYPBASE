@@ -130,7 +130,7 @@ export default function SubcultureModal({
             ? text.invalidCount
             : null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The hook intentionally depends on a subset of reactive values.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Focus moves to the newly added child only when the list changes or saving ends; the pending key lives in a ref.
   useLayoutEffect(() => {
     if (isBusy || pendingFocusKey.current === null) return;
     dialogRef.current
