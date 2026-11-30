@@ -3242,7 +3242,7 @@ test('shared primitives sr-only contract is global and remains accessible at eve
   const indexCss = readFileSync(indexUrl, 'utf8');
   assert.match(
     indexCss,
-    /@import '\.\/components\/primitives\.css' layer\(components\)/,
+    /@import ["']\.\/components\/primitives\.css["'] layer\(components\)/,
   );
   const occurrences = [];
   for (const match of indexCss.matchAll(/@import\s+['"]([^'"]+)['"]/g)) {

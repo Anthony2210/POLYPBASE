@@ -178,7 +178,7 @@ test('salinity utility repeated fractional steps never display binary drift or m
 test('metadata shares a responsive grid while desktop keeps the original date location', () => {
   assert.match(app, /\{isDesktopApp \? \(\s*<div className="box-small-facts"/);
   assert.match(app, /box-summary-metadata is-compact/);
-  assert.match(boxCss, /\.box-summary-metadata \{ display: contents; \}/);
+  assert.match(boxCss, /\.box-summary-metadata \{\s*display: contents;\s*\}/);
   assert.match(
     boxCss,
     /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/,
@@ -192,7 +192,7 @@ test('phone scan uses a reserved larger button track and shared navigation clear
   assert.match(phoneCss, /--phone-qr-size: 76px;/);
   assert.match(
     phoneCss,
-    /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) var\(--phone-qr-size\) repeat\(2, minmax\(0, 1fr\)\)/,
+    /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) var\(--phone-qr-size\) repeat\(\s*2,\s*minmax\(0, 1fr\)\s*\)/,
   );
   assert.match(
     phoneCss,

@@ -150,7 +150,7 @@ test('zone page contains box-detail grid areas without implicit page columns', (
     assert.match(
       boxStylesSource,
       new RegExp(
-        `\\.box-page-grid > \\.${selector} \\{ grid-area: ${area}; \\}`,
+        `\\.box-page-grid > \\.${selector} \\{\\s*grid-area: ${area};\\s*\\}`,
       ),
     );
     assert.doesNotMatch(

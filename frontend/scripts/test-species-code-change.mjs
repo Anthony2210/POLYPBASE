@@ -169,14 +169,14 @@ test('a historical Species or a Species without code offers no code-change previ
 test('the tracking preview loads Box detail only when opened', () => {
   const tracking = read('../src/components/BoxTrackingPreview.tsx');
   // Data is requested by the popover content only, once it is opened.
-  assert.match(tracking, /\{isOpen \? createPortal\(/);
+  assert.match(tracking, /\{isOpen\s*\? createPortal\(/);
   assert.match(
     tracking,
-    /apiGet<TrackingBoxDetail>\(`\/api\/boxes\/\$\{boxId\}\/`, \{ signal: controller\.signal \}\)/,
+    /apiGet<TrackingBoxDetail>\(`\/api\/boxes\/\$\{boxId\}\/`, \{\s*signal: controller\.signal,?\s*\}\)/,
   );
   assert.match(
     tracking,
-    /onFocus=\{\(\) => \{ if \(!suppressFocus\.current\) \{ clearTimers\(\); setIsOpen\(true\); \} \}\}/,
+    /onFocus=\{\(\) => \{\s*if \(!suppressFocus\.current\) \{\s*clearTimers\(\);\s*setIsOpen\(true\);\s*\}\s*\}\}/,
   );
 });
 

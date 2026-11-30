@@ -185,7 +185,7 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
   );
   assert.match(
     compact,
-    /\.is-tablet \.box-hero-qr \{ width: 64px; min-width: 64px;/,
+    /\.is-tablet \.box-hero-qr \{\s*width: 64px;\s*min-width: 64px;/,
   );
   assert.match(compact, /--qr-label-image-size: 54px;/);
   assert.match(compact, /--qr-label-padding: 4px;/);
@@ -195,12 +195,12 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
   );
   assert.match(
     compact,
-    /\.is-tablet \.box-subculture-glyph \{ transform: rotate\(90deg\); \}/,
+    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
   );
   assert.match(compact, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(
     compact,
-    /\.box-summary-metadata\.is-compact \{ display: contents; \}/,
+    /\.box-summary-metadata\.is-compact \{\s*display: contents;\s*\}/,
   );
   assert.doesNotMatch(compact, /display: none|overflow: hidden/);
   assert.match(tablet, /@container box-detail \(width < 991px\)/);
@@ -213,8 +213,8 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
     /\.is-phone \.box-header-tools \.row-action-menu-trigger \{[^}]*width: 48px;[^}]*height: 48px;/,
   );
   const boxCss = read('../src/styles/pages/box-detail.css');
-  assert.match(boxCss, /quick-counts button\) \{ min-height: 52px/);
-  assert.match(boxCss, /quick-counts button\) \{ min-height: 56px/);
+  assert.match(boxCss, /quick-counts button\) \{\s*min-height: 52px/);
+  assert.match(boxCss, /quick-counts button\) \{\s*min-height: 56px/);
   assert.match(
     boxCss,
     /\.measurement-form-section \.quick-counts \{\s*display: none/,

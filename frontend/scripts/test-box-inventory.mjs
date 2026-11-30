@@ -456,16 +456,16 @@ test('inventory selection is an explicit row-checkbox mode with compact actions'
   assert.match(component, /aria-pressed=\{isSelectionMode\}/);
   assert.match(
     component,
-    /isSelectionMode \? \(\s*<div className="box-inventory-cell box-inventory-selection-cell"/s,
+    /isSelectionMode \? \(\s*<div\s+className="box-inventory-cell box-inventory-selection-cell"/s,
   );
   assert.match(component, /box\.status === 'pending_review' \? \(/);
   assert.match(
     component,
-    /onChange=\{\(event\) => toggleBoxSelection\(box, event\.target\.checked\)\}/,
+    /onChange=\{\(event\) =>\s*toggleBoxSelection\(box, event\.target\.checked\)\s*\}/,
   );
   assert.match(
     component,
-    /selectedBoxes\.size === 1 \? 'boxInventoryBatchSelectedOne'/,
+    /selectedBoxes\.size === 1\s*\? 'boxInventoryBatchSelectedOne'/,
   );
   assert.match(component, /boxInventoryBatchMakeActive/);
   assert.match(component, /boxInventoryBatchMakeInactive/);

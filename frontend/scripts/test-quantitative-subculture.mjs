@@ -941,12 +941,14 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
   );
   assert.match(
     css,
-    /\.quantitative-subculture-row \+ \.quantitative-subculture-row \{[^}]*border-top: 1px solid var\(--color-line-soft\)/,
+    /\.quantitative-subculture-row\s+\+ \.quantitative-subculture-row \{[^}]*border-top: 1px solid var\(--color-line-soft\)/,
   );
   for (const area of ['zone', 'count'])
     assert.match(
       css,
-      new RegExp(`\\.quantitative-subculture-${area} \\{ grid-area: ${area};`),
+      new RegExp(
+        `\\.quantitative-subculture-${area} \\{\\s*grid-area: ${area};`,
+      ),
     );
   assert.doesNotMatch(
     css.match(/\.quantitative-subculture-row \{[^}]*\}/)[0],
@@ -966,7 +968,7 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
   );
   assert.match(
     css,
-    /\.quantitative-subculture :is\(input, select, textarea\) \{ font-size: 16px;/,
+    /\.quantitative-subculture :is\(input, select, textarea\) \{\s*font-size: 16px;/,
   );
   assert.doesNotMatch(
     css,

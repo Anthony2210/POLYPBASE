@@ -364,11 +364,11 @@ test('Box preserves capability expressions, shared back control and QR modal res
   );
   assert.match(
     tablet,
-    /\.is-tablet \.box-hero-qr \{ width: 64px; min-width: 64px/,
+    /\.is-tablet \.box-hero-qr \{\s*width: 64px;\s*min-width: 64px/,
   );
   assert.match(
     tablet,
-    /\.is-tablet \.box-subculture-glyph \{ transform: rotate\(90deg\); \}/,
+    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
   );
   assert.match(
     tablet,
@@ -378,7 +378,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
   assert.match(tablet, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(
     read('../src/styles/responsive/phone.css'),
-    /\.is-phone \.box-species-name \{ overflow-wrap: anywhere; \}/,
+    /\.is-phone \.box-species-name \{\s*overflow-wrap: anywhere;\s*\}/,
   );
 });
 
@@ -419,7 +419,7 @@ test('RowActionMenu skips disabled items for initial and arrow/Home/End focus an
   };
   evaluate(
     read('../src/components/RowActionMenu.tsx')
-      .replace(/^import .*;\r?\n/gm, '')
+      .replace(/^import [^;]*;\r?\n/gm, '')
       .replace(/export /g, ''),
     context,
   );
