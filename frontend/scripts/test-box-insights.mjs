@@ -1125,7 +1125,7 @@ test('only audited operational movements receive the POLYPBASE label without cha
 test('historical interval and exact date share typography and can wrap in the temporal column', () => {
   assert.match(
     css,
-    /\.movement-timeline time,\s*\.movement-timeline \.movement-interval\s*\{[^}]*font-size: \.76rem;[^}]*line-height: 1\.5;[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/,
+    /\.movement-timeline time,\s*\.movement-timeline \.movement-interval\s*\{[^}]*font-size: 0?\.76rem;[^}]*line-height: 1\.5;[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/,
   );
 });
 
@@ -2110,7 +2110,7 @@ test('details action is locally subordinate with a 44px target and no callback r
   assert.match(button, /font-weight: 700/);
   assert.match(
     css,
-    /\.box-insights \.chart-window-action \.secondary-button:is\(:hover, :focus-visible\)/,
+    /\.box-insights\s+\.chart-window-action\s+\.secondary-button:is\(:hover, :focus-visible\)/,
   );
 });
 
@@ -2129,7 +2129,7 @@ test('typed operation details wrap within the existing scrollable history styles
   );
   assert.match(
     css,
-    /\.measurement-history-operation-details \{ flex-basis: 100%; \}/,
+    /\.measurement-history-operation-details\s*\{[^}]*flex-basis: 100%;[^}]*\}/,
   );
   assert.match(
     rule('.measurement-history-entry--operation'),
@@ -2140,7 +2140,7 @@ test('typed operation details wrap within the existing scrollable history styles
 test('modal density preserves scroll ownership, sticky headers, focus and compact scientific columns', () => {
   assert.match(
     rule('.measurement-history-table'),
-    /min-height: 0; overflow: auto; overscroll-behavior: contain/,
+    /min-height: 0;\s*overflow: auto;\s*overscroll-behavior: contain/,
   );
   assert.match(rule('.measurement-history-columns'), /position: sticky/);
   assert.match(
@@ -2149,9 +2149,9 @@ test('modal density preserves scroll ownership, sticky headers, focus and compac
   );
   assert.match(
     css,
-    /\.measurement-history-entry \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/,
+    /\.measurement-history-entry\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
   );
-  assert.match(css, /measurement-history-table\):focus-visible/);
+  assert.match(css, /measurement-history-table\s*\):focus-visible/);
   for (const selector of [
     '.measurement-history-toolbar select',
     '.measurement-history-note button',

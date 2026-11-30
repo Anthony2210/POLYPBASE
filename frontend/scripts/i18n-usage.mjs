@@ -25,6 +25,13 @@ export const usageExceptions = Object.freeze({
     'B02 deferred legacy temperature refusal with no source usage; B03/B06 explicitly preserve it pending permission-copy review.',
 
   ...Object.fromEntries(
+    ['historyYear', 'qrLabelDownload', 'qrLabelSelectionCount'].map((key) => [
+      key,
+      'Labels/QR and records-history UX fixes (2026-11-27): the QR dialog download button and the "(s)" selection count were removed, and the history date column moved from historyYear to historyDate. Validated EN/JA records block catalog deletion in check-i18n-sections --delta, so retain these keys pending an explicit i18n removal batch.',
+    ]),
+  ),
+
+  ...Object.fromEntries(
     [
       'adminEnvironmentCapacityCount',
       'adminEnvironmentNoProbe',
