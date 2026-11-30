@@ -140,6 +140,17 @@ function harness(
 }
 
 const chartUtils = loadModule('../src/utils/probeChart.ts');
+const PROBE_TEST_NOW = Date.parse('2026-11-30T12:00:00Z');
+class FixedDate extends Date {
+  static now() {
+    return PROBE_TEST_NOW;
+  }
+}
+const dateFormat = loadModule(
+  '../src/utils/dateFormat.ts',
+  {},
+  { Date: FixedDate },
+);
 class ApiResourceCancelledError extends Error {}
 class ApiError extends Error {
   status = 409;
@@ -256,6 +267,7 @@ function manualEntry({
   writable = true,
   granted = true,
   lastReading = null,
+  omitMonitoring = false,
   onRecordManualTemperature,
 } = {}) {
   const capability = {
@@ -272,7 +284,7 @@ function manualEntry({
   };
   const chart = zoneChartReadings({});
   const chartEnabled = [];
-  const now = Date.parse('2026-11-30T12:00:00Z');
+  const now = PROBE_TEST_NOW;
   class TestDate extends Date {
     static now() {
       return now;
@@ -284,6 +296,7 @@ function manualEntry({
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../hooks/useProbeMonitoring': { default: () => capability },
     '../utils/dateFormat': {
+      ...dateFormat,
       getDocumentLocale: () => 'fr-FR',
       formatDisplayDateTime: (value) => value,
     },
@@ -325,12 +338,10 @@ function manualEntry({
   );
   const { translations } = loadI18n();
   const copy = translations.fr;
+  const zone = { id: 7, target_temperature_c: '22.50' };
+  if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
   panel.render({
-    zone: {
-      id: 7,
-      probe_monitoring: { ...capability.monitoring },
-      target_temperature_c: '22.50',
-    },
+    zone,
     canRecordManualTemperature: writable,
     onRecordManualTemperature,
     t: (key) => copy[key],
@@ -433,10 +444,39 @@ test('connected fallback requires write permission and a current server grant', 
     assert.equal(fallback().length, Number(writable && granted));
     capability.error = 'Offline';
     panel.render();
-    assert.equal(action(), undefined);
-    assert.equal(fallback().length, 0);
+    if (writable && granted) {
+      assert.equal(
+        action().props.disabled,
+        true,
+        'A failed refresh blocks writes but keeps the fallback mounted',
+      );
+    } else {
+      assert.equal(action(), undefined);
+    }
+    assert.equal(fallback().length, Number(writable && granted));
     assert.equal(panel.find((node) => node.props.role === 'status').length, 1);
   }
+});
+
+test('a zone payload without probe_monitoring is unknown, not "no connected probe"', () => {
+  const { panel, action, chartEnabled } = manualEntry({ omitMonitoring: true });
+  const headings = panel.find((node) => node.type === 'h2');
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].props.children, 'Mesures des sondes');
+  const texts = [];
+  const collect = (node) => {
+    if (Array.isArray(node)) return node.forEach(collect);
+    if (node == null || typeof node === 'boolean') return;
+    if (typeof node === 'string') return texts.push(node);
+    if (React.isValidElement(node)) collect(node.props.children);
+  };
+  collect(panel.tree);
+  assert.ok(
+    !texts.includes('Aucune sonde connectée.'),
+    'An unknown status must not claim that no probe is connected',
+  );
+  assert.equal(action(), undefined);
+  assert.deepEqual(chartEnabled, [false]);
 });
 
 test('manual entry opens a focused dialog and Escape returns focus to its action', () => {
@@ -513,7 +553,11 @@ test('manual entry submits zero, preserves the exact 409, and blocks another wri
   assert.equal(writes.length, 1);
   editor().props.onCancel();
   panel.render();
-  assert.equal(action(), undefined);
+  assert.equal(
+    action().props.disabled,
+    true,
+    'The action stays mounted but disabled while the status is revalidated',
+  );
   let headingFocused = false;
   panel.find(
     (node) => node.type === ZoneProbeChart,

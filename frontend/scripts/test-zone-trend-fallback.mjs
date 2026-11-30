@@ -545,9 +545,9 @@ test('only a current server decision can enable fallback for a connected probe',
   const view = bench({ initialZone });
   await view.start();
   assert.equal(
-    manualAction(view),
-    undefined,
-    'Old list capability is not used while loading',
+    manualAction(view)?.props.disabled,
+    true,
+    'The list capability only mounts a disabled action while loading',
   );
   const first = view.series()[0];
   await answer(view, first);
@@ -565,17 +565,22 @@ test('only a current server decision can enable fallback for a connected probe',
   });
   await view.step();
   assert.ok(manualAction(view), 'Only the server grants stale-probe fallback');
+  assert.equal(
+    manualAction(view).props.disabled,
+    false,
+    'A settled grant enables the action',
+  );
   await view.advance(MINUTE);
   assert.equal(
-    manualAction(view),
-    undefined,
-    'Refresh fails closed while pending',
+    manualAction(view)?.props.disabled,
+    true,
+    'A pending refresh blocks writes but keeps the action mounted',
   );
   await fail(view, view.ofLength(1)[1]);
   assert.equal(
-    manualAction(view),
-    undefined,
-    'A failed refresh does not reuse the previous grant',
+    manualAction(view)?.props.disabled,
+    true,
+    'A failed refresh does not reuse the previous grant for writes',
   );
   assert.match(view.error(), /probeMonitoringError/);
   view.retryButton().props.onClick();
@@ -584,6 +589,7 @@ test('only a current server decision can enable fallback for a connected probe',
   retry.resolve({ ...response(retry), monitoring: stale(retry) });
   await view.step();
   assert.ok(manualAction(view));
+  assert.equal(manualAction(view).props.disabled, false);
   assert.equal(view.error(), '');
   assert.ok(
     view.requests.every((request) => request.path.includes('/probe-readings/')),
@@ -607,6 +613,7 @@ test('connected probes that never sent a reading get their own sentence with the
     if (canRecord) {
       assert.equal(sentence.props.children, 'probeNeverSentReading');
       assert.ok(manualAction(view), 'Same server grant as the stale case');
+      assert.equal(manualAction(view).props.disabled, false);
     } else {
       assert.equal(sentence, undefined, 'No fallback without permission');
       assert.equal(manualAction(view), undefined);

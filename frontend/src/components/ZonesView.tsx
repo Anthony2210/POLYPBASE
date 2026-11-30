@@ -19,7 +19,9 @@ import type {
 import {
   formatDisplayDate,
   formatDisplayDateTime,
+  formatProbeReadingTime,
   getDocumentLocale,
+  getProbeElapsedTime,
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
@@ -888,27 +890,6 @@ function formatZoneOccupancy(
   return capacity == null ? String(boxCount) : `${boxCount} / ${capacity}`;
 }
 
-function getProbeElapsedTime(value: string, now = Date.now()) {
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return null;
-  const minutes = Math.floor(Math.max(0, now - timestamp) / 60_000);
-  if (minutes < 60) return { count: minutes, unit: 'minute' as const };
-  if (minutes < 1440)
-    return { count: Math.floor(minutes / 60), unit: 'hour' as const };
-  return { count: Math.floor(minutes / 1440), unit: 'day' as const };
-}
-
-function formatProbeReadingTime(value: string, locale: string) {
-  const formatted = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
-  return locale.startsWith('fr') ? formatted.replace(' à ', ', à ') : formatted;
-}
-
 function renderLastProbeReading(timestamp: string, t: Translator) {
   const elapsed = getProbeElapsedTime(timestamp);
   if (!elapsed) return null;
@@ -949,24 +930,26 @@ function TemperatureControlPanel({
   ) => Promise<ThermalZone>;
   t: Translator;
 }) {
-  const hasConnectedProbe =
-    zone.probe_monitoring?.has_collected_probes === true;
+  const probeMonitoring = zone.probe_monitoring;
+  const hasConnectedProbe = probeMonitoring?.has_collected_probes === true;
+  const noConnectedProbe = probeMonitoring?.has_collected_probes === false;
   const chart = useZoneChartReadings(zone, hasConnectedProbe);
   const [isEditingTemperature, setIsEditingTemperature] = useState(false);
   const {
-    monitoring: probeMonitoring,
+    monitoring: probeStatus,
     error: monitoringError,
     isLoading: isMonitoringLoading,
     revalidate: revalidateMonitoring,
   } = useProbeMonitoring(zone, chart.initial);
-  const canEnterManually =
+  // The server grant keeps the fallback mounted while the status is revalidated;
+  // only a write is blocked during the round trip or after a failed refresh.
+  const manualEntryGranted =
     canRecordManualTemperature &&
     (hasConnectedProbe
-      ? !isMonitoringLoading &&
-        monitoringError === null &&
-        probeMonitoring?.manual_entry_available === true
-      : zone.probe_monitoring?.has_collected_probes === false &&
-        zone.probe_monitoring.manual_entry_available === true);
+      ? probeStatus?.manual_entry_available === true
+      : noConnectedProbe && probeMonitoring.manual_entry_available === true);
+  const canEnterManually =
+    manualEntryGranted && !isMonitoringLoading && monitoringError === null;
   const [temperatureDate, setTemperatureDate] = useState(getTodayInputValue);
   const [manualTemperature, setManualTemperature] = useState('');
   const [isSavingTemperature, setIsSavingTemperature] = useState(false);
@@ -1020,11 +1003,12 @@ function TemperatureControlPanel({
   }
 
   const manualAction =
-    canEnterManually && !isEditingTemperature ? (
+    manualEntryGranted && !isEditingTemperature ? (
       <button
         className="text-button zone-temperature-action"
         ref={temperatureActionRef}
         type="button"
+        disabled={!canEnterManually}
         onClick={() => {
           restoreTemperatureFocus.current = true;
           setIsEditingTemperature(true);
@@ -1033,13 +1017,13 @@ function TemperatureControlPanel({
         {t('manualTemperatureAction')}
       </button>
     ) : null;
-  const lastReadingAt = probeMonitoring?.has_collected_probes
-    ? probeMonitoring.last_reading_at
+  const lastReadingAt = probeStatus?.has_collected_probes
+    ? probeStatus.last_reading_at
     : null;
   // Connected probes with no reading at all get their own sentence; only a
   // lapsed last reading means the probes no longer send data.
   const probesNeverSentReading =
-    probeMonitoring?.has_collected_probes === true && lastReadingAt === null;
+    probeStatus?.has_collected_probes === true && lastReadingAt === null;
   const monitoringStatus = monitoringError ? (
     <div className="probe-series-status" role="status">
       <p>{t('probeMonitoringError')}</p>
@@ -1063,7 +1047,7 @@ function TemperatureControlPanel({
             lastReadingAt ? renderLastProbeReading(lastReadingAt, t) : null
           }
           manualFallback={
-            canEnterManually ? (
+            manualEntryGranted ? (
               <div className="zone-probe-manual-fallback">
                 <p className="zone-probe-empty">
                   {probesNeverSentReading
@@ -1085,7 +1069,9 @@ function TemperatureControlPanel({
               {t('probeReadingsTitle')}
             </h2>
           </div>
-          <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
+          {noConnectedProbe ? (
+            <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
+          ) : null}
           {manualAction}
         </section>
       )}
