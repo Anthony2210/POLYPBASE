@@ -8,7 +8,8 @@
     "dev:lan": "vite --host 0.0.0.0",
     "check:css": "node scripts/check-css.mjs",
     "typecheck": "tsc --noEmit",
-    "test:all": "node scripts/check-i18n-sections.mjs --delta && node scripts/run-tests.mjs",
+    "test:all": "node scripts/check-i18n-sections.mjs --delta && npm run test:unit && node scripts/run-tests.mjs",
+    "test:unit": "vitest run",
     "test:i18n": "node --test scripts/test-i18n-sections.mjs scripts/test-i18n-usage.mjs scripts/test-i18n-types.mjs scripts/test-i18n-catalogs.mjs scripts/test-i18n-japanese.mjs scripts/test-i18n-copy.mjs",
     "check:i18n-sections": "node scripts/check-i18n-sections.mjs",
     "check:i18n-usage": "node scripts/check-i18n-usage.mjs",
@@ -51,14 +52,18 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/d3-scale": "^4.0.9",
     "@types/d3-shape": "^3.2.0",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "31.0.1",
     "lighthouse": "12.8.2",
     "playwright": "1.65.1",
     "typescript": "5.8.3",
-    "vite": "~8.3.8"
+    "vite": "~8.3.8",
+    "vitest": "5.1.2"
   }
 }
