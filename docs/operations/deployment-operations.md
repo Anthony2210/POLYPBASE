@@ -13,7 +13,7 @@ report. Never add secrets or private credentials to the repository.
 | Service account | `polypbase` |
 | Backend | Django served by Gunicorn on `127.0.0.1:8000` |
 | Frontend | Vite build served by Nginx |
-| Nginx | Active; public ports 80 and 443 allowed by UFW |
+| Nginx | Active; full configuration (HTTPS included) version-controlled in `deploy/nginx/polypbase.conf`; public ports 80 and 443 allowed by UFW |
 | Production PostgreSQL | Version 18, cluster `18/main`, local port 5433 |
 | Active database | `polypbase`, local role `polypbase`, `peer` authentication |
 | Old local cluster | PostgreSQL 17, empty, still present on port 5432 |
@@ -664,9 +664,10 @@ emergency procedure. A restore, rollback, or intervention outside deployment
 requires its own reviewed procedure and explicit approval. Never edit code
 directly in the production checkout.
 
-After Certbot is enabled, do not directly overwrite the active Nginx
-configuration with the repository's HTTP template. Carry the new directives
-into the generated HTTPS block, then validate with `nginx -t` before reloading.
+The repository template `deploy/nginx/polypbase.conf` is the source of truth
+for the full Nginx configuration, HTTPS included. Apply it on the VM with the
+procedure in [HTTPS](#https); never edit the live files directly from the
+checkout, and validate with `nginx -t` before every reload.
 
 ## DNS status
 
@@ -693,8 +694,77 @@ Both names must continue to resolve to the VM's IPv4 address.
 
 ## HTTPS
 
-The certificate is active and HTTP redirects to HTTPS. The remaining
-operational checks are:
+The certificate is a Let's Encrypt certificate for `polypbase.org` and
+`www.polypbase.org`, managed by Certbot, and HTTP redirects to HTTPS. The
+repository template `deploy/nginx/polypbase.conf` defines the full Nginx
+configuration: the HTTPS server block for both names with the Certbot
+certificate paths, the HTTP-to-HTTPS redirect, a `default_server` on 443 that
+rejects unknown names at the TLS handshake (`ssl_reject_handshake on;`,
+nginx >= 1.19.4; Debian 13 ships a newer nginx), and a `default_server` on 80
+that returns 444. The HTTPS block also keeps the Host guard (`return 444` for
+any other host) on top of the handshake rejection.
+
+### Applying the template on the VM
+
+1. Back up the current configuration:
+
+   ```bash
+   sudo cp -a /etc/nginx "/etc/nginx.backup-$(date +%Y%m%d-%H%M%S)"
+   ```
+
+2. Copy the template to the active site file (adjust the path to the include
+   used on the VM, typically `/etc/nginx/sites-available/polypbase.conf` with a
+   symlink in `sites-enabled`), then compare the Certbot-generated HTTPS block
+   with the new one before replacing it:
+
+   ```bash
+   sudo diff /etc/nginx/sites-enabled/<certbot-ssl-block>.conf /etc/nginx/sites-available/polypbase.conf
+   ```
+
+   Review every difference by hand: the new block must carry the same proxy,
+   static-file and security-header directives as the Certbot block it replaces.
+
+3. Validate, then reload:
+
+   ```bash
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+4. Verify:
+
+   ```bash
+   # Unknown Host: the connection is closed, curl reports HTTP code 000.
+   curl -sk -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://127.0.0.1/
+   # Expected: 000
+
+   # The real site still answers.
+   curl -sk -o /dev/null -w '%{http_code}\n' https://polypbase.org/
+   # Expected: 200
+
+   # HTTP still redirects to HTTPS.
+   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
+   # Expected: 301 https://polypbase.org/
+   ```
+
+5. Rollback: restore the backup, validate, reload:
+
+   ```bash
+   sudo cp -a /etc/nginx.backup-<timestamp>/. /etc/nginx/
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+### Certbot renewals
+
+`certbot renew` only replaces the certificate files under
+`/etc/letsencrypt/live/polypbase.org/`; it does not rewrite the server block,
+because that block lives in a file Certbot did not generate. The template
+points `ssl_certificate` and `ssl_certificate_key` at the `live/` paths, so a
+renewal is picked up with `sudo nginx -t && sudo systemctl reload nginx`,
+without any configuration change.
+
+The remaining operational checks are:
 
 ```bash
 systemctl status certbot.timer --no-pager
