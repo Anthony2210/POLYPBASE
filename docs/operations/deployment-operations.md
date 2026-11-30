@@ -287,7 +287,8 @@ Broker exit codes:
 
 A pre-deploy retention failure never fails the backup or the deployment. A
 nightly one fails `polypbase-backup.service` with status 3, so `OnFailure=`
-alerting can report it; check the `RETENTION` lines in the journal.
+alerting can report it (see [Ops alerts](ops-alerts.md)); check the `RETENTION`
+lines in the journal.
 
 Preview the plan without deleting anything. Root runs it as the backup account;
 the broker refuses root itself. It needs no database access and writes no backup.
