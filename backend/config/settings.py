@@ -30,9 +30,16 @@ DEMO_MODE = _demo_mode == "1"
 if DEMO_MODE:
     _demo_origin, _demo_secret, _demo_databases = demo_configuration(os.environ)
 else:
-    if any(name in os.environ for name in (
-        "DEMO_PUBLIC_ORIGIN", "DEMO_SECRET_KEY", "DEMO_DB_NAME", "DEMO_DB_USER", "DEMO_DB_PASSWORD",
-    )):
+    if any(
+        name in os.environ
+        for name in (
+            "DEMO_PUBLIC_ORIGIN",
+            "DEMO_SECRET_KEY",
+            "DEMO_DB_NAME",
+            "DEMO_DB_USER",
+            "DEMO_DB_PASSWORD",
+        )
+    ):
         raise ImproperlyConfigured("Demo settings require POLYPBASE_DEMO=1.")
     load_dotenv(BASE_DIR / ".env")
 
@@ -66,7 +73,7 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured(
             "DJANGO_SECRET_KEY must be set when DEBUG is off. "
-            "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(64))\""
+            'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(64))"'
         )
 
 ALLOWED_HOSTS = [
@@ -122,7 +129,9 @@ if not DEBUG and not RUNNING_TESTS:
     # forwards the original scheme in this header.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-    SECURE_SSL_REDIRECT = DEMO_MODE or env_flag("DJANGO_SECURE_SSL_REDIRECT", default=True)
+    SECURE_SSL_REDIRECT = DEMO_MODE or env_flag(
+        "DJANGO_SECURE_SSL_REDIRECT", default=True
+    )
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
@@ -154,24 +163,24 @@ LOCAL_APPS = [
 INSTALLED_APPS = [
     *LOCAL_APPS,
     "rest_framework",
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'config.middleware.BrowserSecurityHeadersMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "config.middleware.BrowserSecurityHeadersMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.UserInterfaceLanguageMiddleware",
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 POLYPBASE_LOG_SLOW_API = env_flag("POLYPBASE_LOG_SLOW_API")
@@ -190,24 +199,24 @@ if POLYPBASE_LOG_SLOW_API:
         },
     }
 
-ROOT_URLCONF = 'config.urls'
+ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'config.wsgi.application'
+WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
@@ -250,28 +259,38 @@ PASSWORD_RESET_TIMEOUT = int(os.getenv("DJANGO_PASSWORD_RESET_TIMEOUT", "3600"))
 AUTH_LOGIN_IP_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_IP_MAX_FAILURES", "10"))
 AUTH_LOGIN_IP_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_IP_WINDOW_SECONDS", "900"))
 AUTH_LOGIN_IP_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_IP_BLOCK_SECONDS", "900"))
-AUTH_LOGIN_ACCOUNT_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", "20"))
-AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS", "3600"))
-AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS", "1800"))
+AUTH_LOGIN_ACCOUNT_MAX_FAILURES = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", "20")
+)
+AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS", "3600")
+)
+AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS = int(
+    os.getenv("AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS", "1800")
+)
 AUTH_RESET_IP_MAX_REQUESTS = int(os.getenv("AUTH_RESET_IP_MAX_REQUESTS", "5"))
 AUTH_RESET_IP_WINDOW_SECONDS = int(os.getenv("AUTH_RESET_IP_WINDOW_SECONDS", "900"))
 AUTH_RESET_IP_BLOCK_SECONDS = int(os.getenv("AUTH_RESET_IP_BLOCK_SECONDS", "900"))
 AUTH_RESET_ACCOUNT_MAX_REQUESTS = int(os.getenv("AUTH_RESET_ACCOUNT_MAX_REQUESTS", "3"))
-AUTH_RESET_ACCOUNT_WINDOW_SECONDS = int(os.getenv("AUTH_RESET_ACCOUNT_WINDOW_SECONDS", "3600"))
-AUTH_RESET_ACCOUNT_BLOCK_SECONDS = int(os.getenv("AUTH_RESET_ACCOUNT_BLOCK_SECONDS", "3600"))
+AUTH_RESET_ACCOUNT_WINDOW_SECONDS = int(
+    os.getenv("AUTH_RESET_ACCOUNT_WINDOW_SECONDS", "3600")
+)
+AUTH_RESET_ACCOUNT_BLOCK_SECONDS = int(
+    os.getenv("AUTH_RESET_ACCOUNT_BLOCK_SECONDS", "3600")
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -312,7 +331,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # In development, emails are printed in the terminal. Production should set a
 # real SMTP backend through environment variables.
@@ -325,7 +344,9 @@ else:
         "EMAIL_BACKEND",
         "django.core.mail.backends.console.EmailBackend",
     )
-    DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Polypbase <noreply@polypbase.org>")
+    DEFAULT_FROM_EMAIL = os.getenv(
+        "DEFAULT_FROM_EMAIL", "Polypbase <noreply@polypbase.org>"
+    )
     EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
     EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
@@ -357,11 +378,19 @@ def _optional_positive_seconds(name):
 # External read-only Box sharing. No lifetime has a product-approved default:
 # both upper bounds must be configured explicitly. While either is unset, no
 # share can be created, extended or have its invitation reissued.
-BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS = None if DEMO_MODE else _optional_positive_seconds(
-    "BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS",
+BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS = (
+    None
+    if DEMO_MODE
+    else _optional_positive_seconds(
+        "BOX_SHARING_INVITATION_MAX_LIFETIME_SECONDS",
+    )
 )
-BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS = None if DEMO_MODE else _optional_positive_seconds(
-    "BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS",
+BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS = (
+    None
+    if DEMO_MODE
+    else _optional_positive_seconds(
+        "BOX_SHARING_ACCESS_MAX_LIFETIME_SECONDS",
+    )
 )
 # Frozen captures are only guaranteed consistent on PostgreSQL. SQLite is
 # refused unless a verified environment (the isolated test settings) opts in.
@@ -392,7 +421,11 @@ REST_FRAMEWORK = {
 # iMinilide cloud collection. Credentials come only from the environment of the
 # collection service (never from the repository). Without them the collection
 # command refuses to run and the rest of the application is unaffected.
-IMINILIDE_BASE_URL = "" if DEMO_MODE else os.getenv("IMINILIDE_BASE_URL", "https://iminilide.com").rstrip("/")
+IMINILIDE_BASE_URL = (
+    ""
+    if DEMO_MODE
+    else os.getenv("IMINILIDE_BASE_URL", "https://iminilide.com").rstrip("/")
+)
 IMINILIDE_EMAIL = "" if DEMO_MODE else os.getenv("IMINILIDE_EMAIL", "")
 IMINILIDE_PASSWORD = "" if DEMO_MODE else os.getenv("IMINILIDE_PASSWORD", "")
 # Local time zone of the timestamps returned by the cloud.

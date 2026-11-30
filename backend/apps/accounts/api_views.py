@@ -335,7 +335,9 @@ class PasswordResetRequestAPIView(APIView):
                 get_user_model().objects.filter(email=email, is_active=True)[:2]
             )
             if len(matching_users) > 1:
-                logger.error("Ambiguous email identity encountered during password reset.")
+                logger.error(
+                    "Ambiguous email identity encountered during password reset."
+                )
             user = matching_users[0] if len(matching_users) == 1 else None
             if user is not None:
                 account_retry = consume_event(
@@ -381,7 +383,9 @@ class PasswordResetConfirmAPIView(APIView):
         try:
             validate_password(password, user)
         except DjangoValidationError as error:
-            return Response({"password": list(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"password": list(error.messages)}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         with transaction.atomic():
             user = self._valid_user(user, token, lock=True)
@@ -509,11 +513,15 @@ class UserProfileAPIView(APIView):
         user = request.user
         organizations = get_authorized_organizations(user).order_by("name")
         active_organization = get_active_organization_from_request(request)
-        memberships = OrganizationMembership.objects.filter(
-            user=user,
-            is_active=True,
-            organization__is_active=True,
-        ).select_related("organization").order_by("organization__name")
+        memberships = (
+            OrganizationMembership.objects.filter(
+                user=user,
+                is_active=True,
+                organization__is_active=True,
+            )
+            .select_related("organization")
+            .order_by("organization__name")
+        )
         serializer = UserProfileSerializer(
             {
                 "id": user.id,
@@ -726,7 +734,9 @@ class OrganizationInvitationListAPIView(APIView):
     def get(self, request):
         organization = _require_active_admin_organization(request)
         now = invitations.invitation_now()
-        can_manage_admins = user_can_manage_admin_memberships(request.user, organization)
+        can_manage_admins = user_can_manage_admin_memberships(
+            request.user, organization
+        )
         # Hidden memberships are a display exclusion only: resend and every
         # permission or safety check still see them.
         memberships = (
@@ -773,8 +783,13 @@ class OrganizationInvitationResendAPIView(APIView):
             )
             if membership is None:
                 raise Http404
-            can_manage_admins = user_can_manage_admin_memberships(request.user, organization)
-            if membership.role == OrganizationMembership.Role.ADMIN and not can_manage_admins:
+            can_manage_admins = user_can_manage_admin_memberships(
+                request.user, organization
+            )
+            if (
+                membership.role == OrganizationMembership.Role.ADMIN
+                and not can_manage_admins
+            ):
                 raise AccountPermissionDenied(
                     "Only an institution Responsable can manage an Admin invitation.",
                     error_code="responsable_required",
@@ -789,7 +804,9 @@ class OrganizationInvitationResendAPIView(APIView):
                 .filter(membership=membership)
                 .first()
             )
-            user = get_user_model().objects.select_for_update().get(pk=membership.user_id)
+            user = (
+                get_user_model().objects.select_for_update().get(pk=membership.user_id)
+            )
             if user.has_usable_password() or not user.is_active:
                 raise InvitationConflict(
                     "This invitation is no longer pending.",
@@ -845,7 +862,9 @@ class OrganizationMemberListCreateAPIView(APIView):
 
         organization_ids = get_active_admin_organization_ids(request)
         if not organization_ids:
-            raise PermissionDenied("This account cannot manage members for the selected organization.")
+            raise PermissionDenied(
+                "This account cannot manage members for the selected organization."
+            )
         # Hidden memberships and accounts that have not accepted their invitation
         # yet are product-display exclusions only; permissions still see them.
         visible_memberships = OrganizationMembership.objects.filter(
@@ -855,9 +874,18 @@ class OrganizationMemberListCreateAPIView(APIView):
         memberships = (
             visible_memberships.exclude(unaccepted_invitation_q())
             .select_related("organization", "user")
-            .order_by("organization__name", "user__last_name", "user__first_name", "user__email")
+            .order_by(
+                "organization__name",
+                "user__last_name",
+                "user__first_name",
+                "user__email",
+            )
         )
-        organizations = get_admin_organizations(request.user).filter(id__in=organization_ids).order_by("name")
+        organizations = (
+            get_admin_organizations(request.user)
+            .filter(id__in=organization_ids)
+            .order_by("name")
+        )
         active_organization = organizations.get(pk=organization_ids[0])
 
         return Response(
@@ -883,14 +911,20 @@ class OrganizationMemberListCreateAPIView(APIView):
 
         admin_org_ids = get_active_admin_organization_ids(request)
         if not admin_org_ids:
-            raise PermissionDenied("This account cannot manage members for the selected organization.")
+            raise PermissionDenied(
+                "This account cannot manage members for the selected organization."
+            )
         data = request.data
         if "is_responsable" in data:
             raise ValidationError(
-                {"is_responsable": "Responsable status cannot be assigned by invitation."}
+                {
+                    "is_responsable": "Responsable status cannot be assigned by invitation."
+                }
             )
 
-        organization = self._get_managed_organization(data.get("organization_id"), admin_org_ids)
+        organization = self._get_managed_organization(
+            data.get("organization_id"), admin_org_ids
+        )
         capabilities = _account_management_capabilities(request.user, organization)
         role = self._validate_role(
             data.get("role"),
@@ -906,7 +940,9 @@ class OrganizationMemberListCreateAPIView(APIView):
             raise ValidationError({"email": error.detail})
         if data.get("password") not in (None, ""):
             raise ValidationError(
-                {"password": "Un mot de passe ne peut pas être défini par un administrateur."}
+                {
+                    "password": "Un mot de passe ne peut pas être défini par un administrateur."
+                }
             )
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
@@ -983,9 +1019,7 @@ class OrganizationMemberListCreateAPIView(APIView):
             raise ValidationError({"email": "Cette adresse email est déjà utilisée."})
 
     def _validate_role(self, role, *, allowed_roles):
-        stored_roles = {
-            value for value, _label in OrganizationMembership.Role.choices
-        }
+        stored_roles = {value for value, _label in OrganizationMembership.Role.choices}
         if role not in stored_roles:
             raise ValidationError({"role": "Rôle invalide."})
         if role not in allowed_roles:
@@ -1009,11 +1043,14 @@ class OrganizationMemberListCreateAPIView(APIView):
                     user.save(force_insert=True)
             except IntegrityError:
                 if user_model.objects.filter(email=email).exists():
-                    raise ValidationError({"email": "Cette adresse email est déjà utilisée."})
+                    raise ValidationError(
+                        {"email": "Cette adresse email est déjà utilisée."}
+                    )
                 continue
             return user
-        raise ValidationError({"detail": "Unable to create the account. Please try again."})
-
+        raise ValidationError(
+            {"detail": "Unable to create the account. Please try again."}
+        )
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -1027,7 +1064,9 @@ class OrganizationMembershipDetailAPIView(APIView):
 
         admin_org_ids = get_active_admin_organization_ids(request)
         if not admin_org_ids:
-            raise PermissionDenied("This account cannot manage members for the selected organization.")
+            raise PermissionDenied(
+                "This account cannot manage members for the selected organization."
+            )
         try:
             initial_membership = OrganizationMembership.objects.only(
                 "organization_id"
@@ -1142,9 +1181,7 @@ class OrganizationMembershipDetailAPIView(APIView):
                 error_code="responsable_membership_protected",
             )
 
-        actor_can_manage_admins = (
-            actor.is_superuser or actor_membership.is_responsable
-        )
+        actor_can_manage_admins = actor.is_superuser or actor_membership.is_responsable
         target_is_self = membership.user_id == actor.id
         original_is_admin = membership.role == OrganizationMembership.Role.ADMIN
         final_is_admin = final_role == OrganizationMembership.Role.ADMIN
@@ -1190,11 +1227,15 @@ class OrganizationMembershipDetailAPIView(APIView):
             )
 
     def _other_active_admin_exists(self, membership):
-        return OrganizationMembership.objects.filter(
-            organization=membership.organization,
-            is_active=True,
-            role=OrganizationMembership.Role.ADMIN,
-        ).exclude(pk=membership.pk).exists()
+        return (
+            OrganizationMembership.objects.filter(
+                organization=membership.organization,
+                is_active=True,
+                role=OrganizationMembership.Role.ADMIN,
+            )
+            .exclude(pk=membership.pk)
+            .exists()
+        )
 
     def _validate_stored_role(self, role):
         valid_roles = {value for value, _label in OrganizationMembership.Role.choices}
@@ -1272,12 +1313,16 @@ class InstitutionResponsableRelinquishAPIView(APIView):
             ) from error
 
     def _ensure_another_active_responsable(self, membership):
-        if not OrganizationMembership.objects.filter(
-            organization=membership.organization,
-            is_active=True,
-            role=OrganizationMembership.Role.ADMIN,
-            is_responsable=True,
-        ).exclude(pk=membership.pk).exists():
+        if (
+            not OrganizationMembership.objects.filter(
+                organization=membership.organization,
+                is_active=True,
+                role=OrganizationMembership.Role.ADMIN,
+                is_responsable=True,
+            )
+            .exclude(pk=membership.pk)
+            .exists()
+        ):
             raise AccountPermissionDenied(
                 "The last active institution Responsable cannot relinquish status.",
                 error_code="last_active_responsable",
@@ -1313,7 +1358,8 @@ class PersonalAuditLogListAPIView(APIView):
             organization_id=organization.id,
         )
         accounts_by_log_id = resolve_audit_accounts(
-            logs, organization_id=organization.id,
+            logs,
+            organization_id=organization.id,
         )
         return Response(
             {
@@ -1351,7 +1397,9 @@ class AdminAuditLogListAPIView(APIView):
 
         organization_ids = get_active_admin_organization_ids(request)
         if not organization_ids:
-            raise PermissionDenied("This account cannot view the audit log for the selected organization.")
+            raise PermissionDenied(
+                "This account cannot view the audit log for the selected organization."
+            )
         logs_query = impactful_audit_logs(organization_id=organization_ids[0])
 
         date_filter = request.query_params.get("date", "").strip()
@@ -1391,9 +1439,7 @@ class AdminAuditLogListAPIView(APIView):
         action_filter = request.query_params.get("action", "").strip()
         if action_filter:
             selected_actions = [
-                action.strip()
-                for action in action_filter.split(",")
-                if action.strip()
+                action.strip() for action in action_filter.split(",") if action.strip()
             ]
             valid_actions = {value for value, _label in AuditLog.Action.choices}
             invalid_actions = [
@@ -1406,9 +1452,7 @@ class AdminAuditLogListAPIView(APIView):
         family_filter = request.query_params.get("family", "").strip()
         if family_filter:
             selected_families = [
-                family.strip()
-                for family in family_filter.split(",")
-                if family.strip()
+                family.strip() for family in family_filter.split(",") if family.strip()
             ]
             invalid_families = [
                 family for family in selected_families if family not in AUDIT_FAMILIES
@@ -1448,7 +1492,8 @@ class AdminAuditLogListAPIView(APIView):
         )
 
         accounts_by_log_id = resolve_audit_accounts(
-            logs, organization_id=organization_ids[0],
+            logs,
+            organization_id=organization_ids[0],
         )
         payload = {
             "results": [
@@ -1581,7 +1626,9 @@ class AdminAuditLogListAPIView(APIView):
             "polyp_count": measurement.polyp_count,
             "ephyrae_count": measurement.ephyrae_count,
             "salinity_psu": (
-                str(measurement.salinity_psu) if measurement.salinity_psu is not None else ""
+                str(measurement.salinity_psu)
+                if measurement.salinity_psu is not None
+                else ""
             ),
             "notes": measurement.notes or "",
         }
@@ -1601,7 +1648,9 @@ class AdminAuditLogListAPIView(APIView):
                 "polypes": measurement.polyp_count,
                 "ephyrules": measurement.ephyrae_count,
                 "strobiles": measurement.strobila_count,
-                "salinite_psu": str(measurement.salinity_psu) if measurement.salinity_psu is not None else None,
+                "salinite_psu": str(measurement.salinity_psu)
+                if measurement.salinity_psu is not None
+                else None,
                 "statut_culture": measurement.culture_status,
                 "a_verifier": measurement.needs_attention,
                 "note": measurement.notes,
