@@ -10,12 +10,15 @@ planning. The current frontend does not consume the new planning fields yet.
 Weeks run Monday through Sunday in Django's configured `TIME_ZONE`
 (`Europe/Paris`). A record is a canonical `BiologicalMeasurement`, grouped by
 its `measured_on` date (via its stored ISO Monday, `week_start`). There is at
-most one canonical row per box and week. Records dated after today, retained
-duplicates, and the initial `origin=box_creation` count do not complete a week.
+most one canonical row per box and week. Records dated after today and retained
+duplicates do not complete a week. Neither initial count completes the week:
+ordinary creation stores it as an `origin=box_creation` row excluded from
+planning, while transplant stores it as a child allocation, not a measurement.
 Imported or legacy canonical records count; no count or other measured value is
 tested. In particular, a record with `0` counts. The existing uniqueness rule
-still reserves the week for the initial count; this read API does not change
-entry or catch-up rules for that week.
+still reserves the week for the ordinary creation row. A separate bonus record
+for initial counts is planned for a later change; this API does not change
+storage, entry, or catch-up rules.
 
 Each result has `weekly_status`:
 

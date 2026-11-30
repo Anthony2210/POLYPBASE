@@ -10,7 +10,13 @@ from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
 from .models import Box
-from .services import deactivate_box, qualify_pending_box, reactivate_box
+from .polyp_state import resolve_current_polyp_state
+from .services import (
+    create_subculture,
+    deactivate_box,
+    qualify_pending_box,
+    reactivate_box,
+)
 from .test_box_planned_weekday import PlannedWeekdayTestBase, Role
 
 
@@ -116,6 +122,37 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         self.assertEqual(
             planning["counters"], {"to_record": 1, "done": 0, "anomalies": 0}
         )
+
+    def test_transplant_initial_count_does_not_complete_the_childs_week(self):
+        monday = datetime(2025, 12, 29, 12, tzinfo=utc_timezone.utc)
+        BiologicalMeasurement.objects.create(
+            box=self.box, measured_on=monday.date(), polyp_count=10
+        )
+        with patch.object(timezone, "now", return_value=monday):
+            self.box.refresh_from_db()
+            _, (child,) = create_subculture(
+                parent_box=self.box,
+                user=self.technician,
+                organization=self.org,
+                expected_current_state_revision=resolve_current_polyp_state(self.box)[
+                    "revision"
+                ],
+                children=[{"thermal_zone": self.zone, "allocated_polyps": 2}],
+            )
+        planning, rows = self.overview(monday)
+        self.assertEqual(rows[child.pk]["current_polyp_state"]["polyp_count"], 2)
+        self.assertEqual(rows[child.pk]["measurements"], [])
+        self.assert_status(rows, child, "due_today")
+        self.assertEqual(planning["counters"]["done"], 1)
+        self.assertEqual(planning["counters"]["to_record"], 1)
+
+        BiologicalMeasurement.objects.create(
+            box=child, measured_on=monday.date(), polyp_count=0
+        )
+        planning, rows = self.overview(monday)
+        self.assert_status(rows, child, "recorded")
+        self.assertEqual(planning["counters"]["done"], 2)
+        self.assertEqual(planning["counters"]["to_record"], 0)
 
     def test_misses_require_an_existing_active_box_on_the_planned_day(self):
         new = self.planned_box(2, 1, created=date(2025, 12, 31))
