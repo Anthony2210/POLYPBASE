@@ -154,6 +154,8 @@ class PreflightSettingsTests(unittest.TestCase):
             "demo.py",
             "test_settings.py",
             "preflight_settings.py",
+            # settings.LOGGING references the throttled mail_admins handler.
+            "error_email.py",
             "__init__.py",
         ):
             shutil.copyfile(CONFIG_DIR / name, config / name)
