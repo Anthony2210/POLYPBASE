@@ -1036,6 +1036,10 @@ function TemperatureControlPanel({
   const lastReadingAt = probeMonitoring?.has_collected_probes
     ? probeMonitoring.last_reading_at
     : null;
+  // Connected probes with no reading at all get their own sentence; only a
+  // lapsed last reading means the probes no longer send data.
+  const probesNeverSentReading =
+    probeMonitoring?.has_collected_probes === true && lastReadingAt === null;
   const monitoringStatus = monitoringError ? (
     <div className="probe-series-status" role="status">
       <p>{t('probeMonitoringError')}</p>
@@ -1061,7 +1065,11 @@ function TemperatureControlPanel({
           manualFallback={
             canEnterManually ? (
               <div className="zone-probe-manual-fallback">
-                <p className="zone-probe-empty">{t('probeNoRecentReadings')}</p>
+                <p className="zone-probe-empty">
+                  {probesNeverSentReading
+                    ? t('probeNeverSentReading')
+                    : t('probeNoRecentReadings')}
+                </p>
                 {manualAction}
               </div>
             ) : null

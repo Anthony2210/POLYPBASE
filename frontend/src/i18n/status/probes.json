@@ -171,6 +171,16 @@
       "source_sha256": "ed473250d75c26016f0d21501ae48c58b45223db9b4c7d4bdd5d59ff1864ff60"
     }
   },
+  "probeNeverSentReading": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "b81a5db6df273472ef46da7e8e9b1f14dba0aad16d96fa18d68ed60e463801d5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b32a8e08daa3f28502a55c8458aa625ba358a3fe7aeca06127bb53e6b64f037e"
+    }
+  },
   "probeNoCollectedProbe": {
     "en": {
       "status": "ai",

@@ -67,6 +67,11 @@ export const probes = {
     en: 'The probe status could not be refreshed. The last known status is retained.',
     ja: 'センサーの状態を更新できませんでした。最後に確認できた状態を保持しています。',
   },
+  probeNeverSentReading: {
+    fr: 'Les sondes n’ont encore envoyé aucune mesure.',
+    en: 'The probes have not sent any reading yet.',
+    ja: 'センサーからまだ測定値が届いていません。',
+  },
   probeNoCollectedProbe: {
     fr: 'Aucune sonde n’est reliée à cet emplacement.',
     en: 'No probe is linked to this location.',

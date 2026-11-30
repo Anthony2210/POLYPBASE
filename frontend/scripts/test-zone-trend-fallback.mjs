@@ -591,6 +591,48 @@ test('only a current server decision can enable fallback for a connected probe',
   view.unmount();
 });
 
+test('connected probes that never sent a reading get their own sentence with the same manual action', async () => {
+  for (const canRecord of [true, false]) {
+    const view = bench({ canRecord });
+    await view.start();
+    const first = view.series()[0];
+    const data = response(first, { values: [] });
+    data.monitoring.last_reading_at = null;
+    data.monitoring.manual_entry_available = true;
+    first.resolve(data);
+    await view.step();
+    const sentence = view.find(
+      (node) => node.props.className === 'zone-probe-empty',
+    )[0];
+    if (canRecord) {
+      assert.equal(sentence.props.children, 'probeNeverSentReading');
+      assert.ok(manualAction(view), 'Same server grant as the stale case');
+    } else {
+      assert.equal(sentence, undefined, 'No fallback without permission');
+      assert.equal(manualAction(view), undefined);
+    }
+    assert.equal(view.empty(), 'probeNoReadings');
+    view.unmount();
+  }
+  // A lapsed last reading keeps the stale sentence.
+  const view = bench();
+  await view.start();
+  const first = view.series()[0];
+  const data = response(first, { values: [] });
+  data.monitoring.last_reading_at = new Date(
+    first.end - 7 * 60 * MINUTE,
+  ).toISOString();
+  data.monitoring.manual_entry_available = true;
+  first.resolve(data);
+  await view.step();
+  const sentence = view.find(
+    (node) => node.props.className === 'zone-probe-empty',
+  )[0];
+  assert.equal(sentence.props.children, 'probeNoRecentReadings');
+  assert.ok(manualAction(view));
+  view.unmount();
+});
+
 test('a server grant does not enable manual entry without permission', async () => {
   const view = bench({ canRecord: false });
   await view.start();
