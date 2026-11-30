@@ -802,7 +802,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-selection-dock\s*\{[^}]*bottom:\s*calc\(var\(--phone-nav-clearance,/,
+    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-selection-dock\s*\{[^}]*bottom:\s*calc\(\s*var\(--phone-nav-clearance,/,
   );
   assert.match(
     css,
@@ -810,7 +810,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page\s*\{[^}]*--label-selection-clearance:\s*calc\(150px \+ var\(--phone-nav-clearance,[^}]*padding-bottom:\s*var\(--label-selection-clearance\)/,
+    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page\s*\{[^}]*--label-selection-clearance:\s*calc\(\s*150px\s*\+\s*var\(--phone-nav-clearance,[^}]*padding-bottom:\s*var\(--label-selection-clearance\)/,
   );
   assert.match(
     labelsViewSource,

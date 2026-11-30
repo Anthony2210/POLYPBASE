@@ -46,14 +46,17 @@ const phoneModal = mediaBlock(modalsCss, phoneMedia);
 test('phone selection dock clears raised navigation and the safe area', () => {
   const clearance =
     'var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom)))';
+  const flat = (value) => value.replace(/\s+/g, '');
   assert.ok(
-    rule(phoneLabels, '.labels-page .label-selection-dock').includes(
-      `bottom: calc(${clearance} + var(--space-3))`,
+    flat(rule(phoneLabels, '.labels-page .label-selection-dock')).includes(
+      flat(`bottom: calc(${clearance} + var(--space-3))`),
     ),
   );
   const page = rule(phoneLabels, '.labels-page');
   assert.ok(
-    page.includes(`--label-selection-clearance: calc(150px + ${clearance})`),
+    flat(page).includes(
+      flat(`--label-selection-clearance: calc(150px + ${clearance})`),
+    ),
   );
   assert.match(page, /padding-bottom:\s*var\(--label-selection-clearance\)/);
   assert.match(
