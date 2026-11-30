@@ -6,13 +6,16 @@ with ``_prodcopy``, the database host is loopback and DEBUG is enabled, so it
 can never target the shared local database, production or Neon. It prints
 counts only, never row contents.
 
-Three groups are protected by database integrity triggers and stay intact,
-personal fields included; the command counts them as "left intact" and they
-are documented as residuals in docs/operations/local-prod-copy.md:
+Three groups are additionally protected by database integrity triggers:
 quantitative subculture events (``occurred_at`` set), history revisions
-(including ``author_label``), and accepted import receipts (raw source
-bytes and plans). The full field inventory (model.field and the action
-applied) lives in the same guide.
+(including ``author_label``) and accepted import receipts (raw source bytes
+and plans). On PostgreSQL the command anonymizes them too: inside the same
+transaction it disables only the user triggers of exactly those tables, fakes
+or blanks the personal fields, re-enables the triggers and refuses to commit
+before verifying they fire again; any failure rolls the data and the trigger
+state back together. SQLite has no per-table trigger switch, so on that vendor
+the groups are only counted as left intact. The full field inventory
+(model.field and the action applied) lives in the same guide.
 """
 
 from django.conf import settings
@@ -20,7 +23,7 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
 
@@ -58,6 +61,14 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 TEMPORARY_PREFIX = "prodcopy-anonymizing-"
 DNA_EVIDENCE_URL = f"https://{FAKE_DOMAIN}/dna-evidence"
 AUDIT_ACCOUNT_TYPE = "account"
+# Exactly the tables whose user triggers protect the trigger-protected groups;
+# nothing else is ever suspended, and only while the guards have passed.
+PROTECTED_TABLES = (
+    SubcultureEvent._meta.db_table,
+    BoxHistoryRevision._meta.db_table,
+    MeasurementImportReceipt._meta.db_table,
+    HistoricalTemperatureImportReceipt._meta.db_table,
+)
 
 
 def require_prod_copy_target():
@@ -89,8 +100,12 @@ class Command(BaseCommand):
         "Anonymize a restored production copy in one transaction: fake user"
         " identities and contact emails, delete sessions, invitations, throttles"
         " and tokens, clear free-text fields that may hold names, and keep all"
-        " scientific data and ids. Refuses to run unless the database name ends"
-        " with '_prodcopy', the host is local and DEBUG is on. Prints counts only."
+        " scientific data and ids. The trigger-protected groups (quantitative"
+        " subculture events, history revision author labels, import receipt"
+        " payloads) are anonymized too, by suspending only their user triggers"
+        " inside the transaction on PostgreSQL. Refuses to run unless the"
+        " database name ends with '_prodcopy', the host is local and DEBUG is"
+        " on. Prints counts only."
     )
 
     def handle(self, *args, **options):
@@ -108,7 +123,7 @@ class Command(BaseCommand):
         counts.extend(self._anonymize_organizations())
         counts.extend(self._anonymize_sharing())
         counts.extend(self._anonymize_cultures())
-        counts.extend(self._anonymize_history_revisions())
+        counts.extend(self._anonymize_protected_groups())
         counts.extend(self._anonymize_measurements())
         counts.extend(self._anonymize_exports())
         counts.extend(self._anonymize_audit())
@@ -295,10 +310,6 @@ class Command(BaseCommand):
                 self._fake_legacy_subculture_authors(),
             ),
             (
-                "quantitative subculture events left intact",
-                SubcultureEvent.objects.filter(occurred_at__isnull=False).count(),
-            ),
-            (
                 "historical movement notes cleared",
                 self._clear_text(HistoricalBoxMovement._base_manager, "notes"),
             ),
@@ -313,45 +324,158 @@ class Command(BaseCommand):
     def _fake_legacy_subculture_authors(self):
         """Fake author name snapshots on legacy rows, keeping the account link.
 
-        INVARIANT: quantitative subculture history (``occurred_at`` set) is
-        protected by database triggers on both vendors and stays intact,
-        personal fields included; those rows are reported as left intact.
-        Legacy rows without ``occurred_at`` are correctable by design, so only
-        their author name, a personal snapshot, is faked here.
+        INVARIANT: legacy rows without ``occurred_at`` are correctable by
+        design, so they are handled here with the default manager; the
+        quantitative rows need their triggers suspended and are handled by
+        the protected-group pass.
         """
-        legacy = SubcultureEvent.objects.filter(occurred_at__isnull=True)
+        return self._fake_author_names(
+            SubcultureEvent.objects.filter(occurred_at__isnull=True)
+        )
+
+    @staticmethod
+    def _fake_author_names(rows):
+        """Replace author name snapshots with stable account-derived fakes."""
         faked = 0
         for user_id in (
-            legacy.exclude(user=None).values_list("user_id", flat=True).distinct()
+            rows.exclude(user=None).values_list("user_id", flat=True).distinct()
         ):
-            faked += legacy.filter(user_id=user_id).update(
-                author_name=f"user-{user_id}"
-            )
-        faked += legacy.filter(user=None).update(author_name="")
+            faked += rows.filter(user_id=user_id).update(author_name=f"user-{user_id}")
+        faked += rows.filter(user=None).update(author_name="")
         return faked
 
-    def _anonymize_history_revisions(self):
-        """Report immutable history revisions instead of rewriting them.
+    def _anonymize_protected_groups(self):
+        """Fully anonymize the trigger-protected groups on PostgreSQL.
 
-        INVARIANT: history revisions are immutable through both the default
-        manager and database triggers, which also protect the author label.
-        History is scientific data this command must keep, so the revisions
-        are only counted; ``author_label`` may still hold a real name and is
-        documented as a residual in docs/operations/local-prod-copy.md.
+        SECURITY: the product decision requires full anonymization, personal
+        fields of the trigger-protected groups included. Triggers are only
+        ever touched after every guard has passed, and only the user triggers
+        of exactly the protected tables are suspended, inside this
+        transaction. Any failure rolls the data and the trigger state back
+        together (PostgreSQL transactional DDL), and the command refuses to
+        commit until it verifies the triggers fire again. SQLite has no
+        per-table trigger switch, so on that vendor the groups are only
+        counted and stay intact.
         """
+        if connection.vendor != "postgresql":
+            return [
+                (
+                    "quantitative subculture events left intact",
+                    SubcultureEvent.objects.filter(occurred_at__isnull=False).count(),
+                ),
+                ("history revisions left intact", BoxHistoryRevision.objects.count()),
+                (
+                    "measurement import receipts left intact",
+                    MeasurementImportReceipt.objects.count(),
+                ),
+                (
+                    "historical temperature receipts left intact",
+                    HistoricalTemperatureImportReceipt.objects.count(),
+                ),
+            ]
+        counts = []
+        with connection.cursor() as cursor:
+            self._alter_protected_triggers(cursor, "DISABLE")
+            try:
+                counts.extend(self._anonymize_quantitative_subcultures())
+                counts.extend(self._fake_history_revision_labels())
+                counts.extend(self._blank_receipt_payloads())
+            finally:
+                self._alter_protected_triggers(cursor, "ENABLE")
+            counts.append(self._verify_protected_triggers(cursor))
+        return counts
+
+    def _anonymize_quantitative_subcultures(self):
+        """Clear free text and fake author names of quantitative events."""
+        quantitative = SubcultureEvent._base_manager.filter(occurred_at__isnull=False)
         return [
             (
-                "history revisions left intact",
-                BoxHistoryRevision.objects.count(),
+                "quantitative subculture reasons cleared",
+                self._clear_text(quantitative, "reason"),
+            ),
+            (
+                "quantitative subculture notes cleared",
+                self._clear_text(quantitative, "notes"),
+            ),
+            (
+                "quantitative subculture author names faked",
+                self._fake_author_names(quantitative),
+            ),
+        ]
+
+    def _fake_history_revision_labels(self):
+        """Fake revision author labels, keeping author ids and history."""
+        return [
+            (
+                "history revision author labels faked",
+                BoxHistoryRevision._base_manager.update(
+                    author_label=Concat(
+                        Value("user-"),
+                        Cast("author_identifier", output_field=CharField()),
+                    )
+                ),
             )
         ]
 
+    def _blank_receipt_payloads(self):
+        """Blank raw import payloads; embedded names cannot be located safely.
+
+        SECURITY: receipts keep raw user files (observer names, free-text
+        notes) inside binary payloads and JSON plans, which cannot be parsed
+        reliably enough to only replace personal values. The decision accepts
+        blanking: ids, fingerprints and timestamps stay for traceability, the
+        payloads go.
+        """
+        return [
+            (
+                "measurement import receipt payloads blanked",
+                MeasurementImportReceipt._base_manager.update(
+                    source_bytes=b"", preparation={}, accepted_plan={}, result={}
+                ),
+            ),
+            (
+                "historical temperature receipt payloads blanked",
+                HistoricalTemperatureImportReceipt._base_manager.update(
+                    source_archive=b"", accepted_plan={}, results={}
+                ),
+            ),
+        ]
+
+    def _alter_protected_triggers(self, cursor, action):
+        """Suspend or restore only the user triggers of the protected tables."""
+        for table in PROTECTED_TABLES:
+            cursor.execute(
+                f"ALTER TABLE {connection.ops.quote_name(table)} {action} TRIGGER USER"
+            )
+
+    def _verify_protected_triggers(self, cursor):
+        """Refuse to commit while any protected user trigger is disabled."""
+        disabled = []
+        enabled = 0
+        for table in PROTECTED_TABLES:
+            cursor.execute(
+                "SELECT tgname FROM pg_trigger"
+                " WHERE tgrelid = %s::regclass AND NOT tgisinternal"
+                " AND tgenabled = 'D'",
+                [table],
+            )
+            disabled.extend(row[0] for row in cursor.fetchall())
+            cursor.execute(
+                "SELECT count(*) FROM pg_trigger"
+                " WHERE tgrelid = %s::regclass AND NOT tgisinternal",
+                [table],
+            )
+            enabled += cursor.fetchone()[0]
+        if disabled:
+            raise CommandError(
+                "Refusing to commit: user triggers were not re-enabled on the"
+                " protected tables: " + ", ".join(sorted(disabled))
+            )
+        return ("protected triggers verified enabled", enabled)
+
     def _anonymize_measurements(self):
-        # INVARIANT: accepted import receipts are immutable through both the
-        # default manager and database triggers. Their raw payloads can hold
-        # free-text observer names, but they cannot be rewritten or deleted
-        # without breaking the integrity guards, so they are only counted and
-        # documented as residual personal data in the local prod copy guide.
+        # INVARIANT: receipt payloads are blanked by the protected-group pass,
+        # inside the same transaction that suspends their user triggers.
         return [
             (
                 "measurement notes cleared",
@@ -374,14 +498,6 @@ class Command(BaseCommand):
             (
                 "probe external channels cleared",
                 Probe.objects.update(external_serial="", external_channel=None),
-            ),
-            (
-                "measurement import receipts left intact",
-                MeasurementImportReceipt.objects.count(),
-            ),
-            (
-                "historical temperature receipts left intact",
-                HistoricalTemperatureImportReceipt.objects.count(),
             ),
         ]
 

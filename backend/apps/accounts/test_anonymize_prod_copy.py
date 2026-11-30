@@ -3,6 +3,11 @@
 The guards read settings.DATABASES, so the tests override that setting to
 simulate a ``*_prodcopy`` target while the actual test connection stays the
 isolated SQLite test database. No real data is involved anywhere.
+
+The command only suspends the integrity triggers of the protected groups on
+PostgreSQL; test_anonymize_prod_copy_postgres.py covers that path against a
+real PostgreSQL test database. SQLite has no per-table trigger switch, so
+here the protected groups stay intact, which these tests pin down.
 """
 
 from datetime import timedelta
@@ -492,10 +497,10 @@ class AnonymizeProdCopyTests(TestCase):
         self.dna_validation.refresh_from_db()
         self.assertEqual(self.dna_validation.evidence_url, DNA_EVIDENCE_URL)
 
-    def test_keeps_trigger_protected_history_and_receipts(self):
-        # Quantitative history, history revisions and accepted import receipts
-        # are protected by database integrity triggers on both vendors; the
-        # command keeps them intact and reports them as left intact.
+    def test_keeps_protected_groups_intact_on_sqlite(self):
+        # SQLite offers no per-table trigger switch, so the trigger-protected
+        # groups stay intact there and are only reported as left intact; the
+        # PostgreSQL suite covers their full anonymization.
         self._anonymize()
         self.subculture.refresh_from_db()
         self.assertEqual(self.subculture.reason, "Marine decided to split the culture")

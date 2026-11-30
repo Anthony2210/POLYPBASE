@@ -90,6 +90,16 @@ PLANNED_WEEKDAY_REQUIRED = {
         )
     ),
 }
+PRODCOPY_LABELS = ("apps.accounts.test_anonymize_prod_copy_postgres",)
+PRODCOPY_REQUIRED = {
+    f"{PRODCOPY_LABELS[0]}.AnonymizeProdCopyPostgresTests.{method}"
+    for method in (
+        "test_anonymizes_protected_groups_and_reenables_triggers",
+        "test_keeps_scientific_data_and_ids_on_postgresql",
+        "test_refuses_a_non_prodcopy_database",
+        "test_is_idempotent_on_postgresql",
+    )
+}
 
 
 def prepare_environment():
@@ -304,6 +314,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    PRODCOPY_LABELS,
+                    template=template,
+                    suffix="prodcopy",
+                    required=PRODCOPY_REQUIRED,
                 )
             service.drop_roles()
             service.use_django_database(bootstrap)
