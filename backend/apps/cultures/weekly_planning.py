@@ -113,8 +113,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
             for week, planned_date in candidates.get(box.pk, ())
             if _was_active(box, planned_date, transitions.get(box.pk, ()))
         ]
-        if missed:
-            counters["anomalies"] += 1
+        counters["anomalies"] += len(missed)
         if box.recorded_current_week:
             counters["done"] += 1
         if box.planned_weekday is None:

@@ -76,7 +76,7 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         tuesday = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
         planning, rows = self.overview(tuesday)
         self.assert_status(rows, self.box, "missed", "2026-W01", "2025-W52")
-        self.assertEqual(planning["counters"]["anomalies"], 2)
+        self.assertEqual(planning["counters"]["anomalies"], 3)
         for box in (self.box, no_day, wednesday_box):
             BiologicalMeasurement.objects.create(
                 box=box, measured_on=tuesday.date(), polyp_count=0
@@ -173,7 +173,7 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         self.assertEqual(set(rows), {self.box.pk})
         self.assert_status(rows, self.box, "missed", "2026-W01", "2025-W52")
         self.assertEqual(
-            planning["counters"], {"to_record": 0, "done": 0, "anomalies": 1}
+            planning["counters"], {"to_record": 0, "done": 0, "anomalies": 2}
         )
 
     def test_query_budget_with_misses_is_constant_across_box_count_and_chart_window(

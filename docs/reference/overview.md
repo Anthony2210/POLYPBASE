@@ -1,0 +1,67 @@
+# Overview
+
+`GET /api/overview/active-boxes/` returns active, unmerged boxes in the selected
+institution. Inactive and pending-review boxes are not in the result or counters.
+The `months` and `history=full` options affect the existing chart data, not weekly
+planning. The current frontend does not consume the new planning fields yet.
+
+## Weekly planning
+
+Weeks run Monday through Sunday in Django's configured `TIME_ZONE`
+(`Europe/Paris`). A record is a canonical `BiologicalMeasurement`, grouped by
+its `measured_on` date (via its stored ISO Monday, `week_start`). There is at
+most one canonical row per box and week. Records dated after today, retained
+duplicates, and the initial `origin=box_creation` count do not complete a week.
+Imported or legacy canonical records count; no count or other measured value is
+tested. In particular, a record with `0` counts. The existing uniqueness rule
+still reserves the week for the initial count; this read API does not change
+entry or catch-up rules for that week.
+
+Each result has `weekly_status`:
+
+| Status | Meaning |
+| --- | --- |
+| `no_day` | No planned weekday. This box is never an anomaly. |
+| `recorded` | This week's record exists, on any day of the week. |
+| `due_today` | The planned day is today and this week's record is missing. |
+| `missed` | This week is an anomaly. |
+| `upcoming` | The planned day is ahead, or it passed when the box wasn't yet eligible. |
+
+`missed_weeks` lists the current and/or previous week as `YYYY-Www`, newest first.
+A week is missed from the day after the planned date until a record for that
+week exists. A box must have been created by that date (`Box.created_on`) and
+active at the end of that local day. The server works back from the current
+active state through later dated lifecycle audits (including reactivation and
+qualification); it does not infer activity from a location. If the recent audit
+sequence is inconsistent, it does not establish a miss. The box's **current**
+weekday applies to both weeks. Changing or clearing it can recalculate or remove
+an anomaly; historical schedules and older anomalies are outside this API.
+
+`planning.counters.to_record` counts today's planned boxes with no record this
+week. `done` counts all boxes with a record this week, including `no_day` boxes.
+`anomalies` counts missed box–week pairs: a box missed in both weeks contributes
+2 and lists both week IDs. The counters can overlap: a box recorded this week
+can still have an anomaly for last week.
+
+The response changes are additive. Excerpt with demo IDs (chart fields omitted):
+
+```json
+{
+  "planning": {
+    "current_week": "2026-W01",
+    "previous_week": "2025-W52",
+    "counters": {"to_record": 1, "done": 1, "anomalies": 3}
+  },
+  "results": [
+    {"id": 101, "planned_weekday": 1, "weekly_status": "recorded", "missed_weeks": ["2025-W52"]},
+    {"id": 102, "planned_weekday": 2, "weekly_status": "due_today", "missed_weeks": []},
+    {"id": 103, "planned_weekday": 1, "weekly_status": "missed", "missed_weeks": ["2026-W01", "2025-W52"]}
+  ]
+}
+```
+
+The two record checks use the canonical box/week index in the box query. One
+additional query loads recent lifecycle transitions if there are candidate
+misses. Neither of these checks depends on the chart history window.
+
+To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).
