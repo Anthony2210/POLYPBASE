@@ -5,8 +5,10 @@ data approach: one clean and one failing case per check.
 """
 
 from datetime import date, timedelta
+from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TransactionTestCase
 
 from apps.audit.models import AuditLog
@@ -292,6 +294,8 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
 class DataHealthHistorySchemaTests(
     SchemaSurgeryMixin, DataHealthFixtures, TransactionTestCase
 ):
+    """CHECK-constraint failing case; runs on SQLite (PRAGMA) and PostgreSQL."""
+
     def setUp(self):
         self._build_baseline()
 
@@ -319,6 +323,20 @@ class DataHealthHistorySchemaTests(
         result = self.check(report, "movement_week_key_mismatch")
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [movement.pk])
+
+
+@skipUnless(
+    connection.vendor == "postgresql",
+    "unique-constraint surgery uses the PostgreSQL schema editor and runs in "
+    "the PostgreSQL CI job",
+)
+class DataHealthUniqueConstraintPostgresTests(
+    SchemaSurgeryMixin, DataHealthFixtures, TransactionTestCase
+):
+    """Unique-constraint failing cases: PostgreSQL CI job only."""
+
+    def setUp(self):
+        self._build_baseline()
 
     def test_measurement_week_duplicates(self):
         code, report = self.run_json()

@@ -8,14 +8,19 @@ reviewable.
 
 import json
 from datetime import timedelta
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.db import connection
+from django.db.utils import DatabaseError
 from django.test import TransactionTestCase
 
 from apps.audit.models import AuditLog
+from apps.cultures.data_health import run_data_health
+from apps.cultures.location_history_diagnostics import _read_only_snapshot
 from apps.cultures.models import Box, BoxLocation, BoxMovement
 from apps.measurements.models import BiologicalMeasurement
+from apps.organizations.models import Organization
 
 from .test_data_health import (
     DataHealthFixtures,
@@ -162,6 +167,11 @@ class DataHealthCommandTests(DataHealthTestCase):
         self.assertTrue(json.loads(out)["read_only"])
 
 
+@skipUnless(
+    connection.vendor == "postgresql",
+    "constraint surgery uses the PostgreSQL schema editor and runs in the "
+    "PostgreSQL CI job",
+)
 class DataHealthSchemaTests(
     SchemaSurgeryMixin, DataHealthFixtures, TransactionTestCase
 ):
@@ -170,7 +180,8 @@ class DataHealthSchemaTests(
     These checks are defense in depth for databases where the constraint is
     missing (pre-migration schemas, partial restores), so the fake violation is
     created after dropping the constraint; the constraint is restored in a
-    cleanup so later tests keep the real schema.
+    cleanup so later tests keep the real schema. The surgery uses the schema
+    editor, so the class runs only in the PostgreSQL CI job.
     """
 
     def setUp(self):
@@ -198,3 +209,22 @@ class DataHealthSchemaTests(
         self.assertEqual(
             {e["id"] for e in scoped["examples"]}, {self.box.pk, duplicate.pk}
         )
+
+
+@skipUnless(
+    connection.vendor == "postgresql",
+    "the READ ONLY transaction is a PostgreSQL feature",
+)
+class ReadOnlySnapshotPostgresTests(TransactionTestCase):
+    """Prove the read-only snapshot is really enforced on PostgreSQL."""
+
+    def test_write_inside_the_read_only_snapshot_fails(self):
+        with _read_only_snapshot() as database_read_only:
+            self.assertTrue(database_read_only)
+            with self.assertRaises(DatabaseError):
+                Organization.objects.create(name="must not be written")
+
+    def test_run_data_health_reports_the_read_only_transaction(self):
+        report = run_data_health()
+        self.assertTrue(report["read_only"])
+        self.assertTrue(report["database_read_only_transaction"])
