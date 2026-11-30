@@ -5,6 +5,9 @@ Local development helper: dev servers, related tests, and CI-equivalent checks.
 .DESCRIPTION
 dev.ps1 (no mode)  Start the backend (Django, http://127.0.0.1:8000) and the
                    frontend (Vite, http://127.0.0.1:5173) dev servers.
+dev.ps1 -ProdCopy  Same, but with POSTGRES_DB=polypbase_prodcopy and the
+                   console email backend for those processes only, plus a
+                   banner identifying the session as the production copy.
 dev.ps1 test       Run the tests related to the files changed versus the merge
                    base with origin/main, using CI's selection (ci_changes.py).
 dev.ps1 check      Run the CI checks on the changed files and commits: commit
@@ -16,6 +19,10 @@ dev.ps1 check -Fast
 Every check reuses the CI scripts in scripts/ so local runs and CI always
 agree. Python steps need uv; frontend steps need npm ci in frontend/.
 
+Without -ProdCopy nothing changes. The production copy must be restored and
+anonymized first; see docs/operations/local-prod-copy.md. Nothing from a
+production-copy session may be committed, pushed, or shared.
+
 .EXAMPLE
 powershell -File scripts/dev.ps1 check
 #>
@@ -26,7 +33,9 @@ param(
     [string]$Mode = 'dev',
 
     [Parameter(Position = 1)]
-    [switch]$Fast
+    [switch]$Fast,
+
+    [switch]$ProdCopy
 )
 
 $script:Root = Split-Path -Parent $PSScriptRoot
@@ -36,14 +45,16 @@ $script:Failures = New-Object System.Collections.Generic.List[string]
 
 function Show-DevHelp {
     <# Print the dev.ps1 usage. #>
-    Write-Host 'Usage: powershell -File scripts/dev.ps1 [mode] [-Fast]'
+    Write-Host 'Usage: powershell -File scripts/dev.ps1 [mode] [-Fast] [-ProdCopy]'
     Write-Host '  (no mode)   start the backend and frontend dev servers'
+    Write-Host '  -ProdCopy   dev servers on the local polypbase_prodcopy production copy'
     Write-Host '  test        run the tests selected for the changed files'
     Write-Host '  check       run the CI checks on changed files and commits'
     Write-Host '  check -Fast run only headlines + changed-file quality (pre-push hook)'
     Write-Host '  help        show this help'
     Write-Host ''
     Write-Host 'All checks reuse the CI scripts; see docs/operations/development-qa.md.'
+    Write-Host 'For the production copy, see docs/operations/local-prod-copy.md.'
 }
 
 function Get-DevBaseSha {
@@ -309,7 +320,7 @@ function Invoke-DevTest {
 function Start-DevEnvironment {
     <# Start the backend and frontend dev servers; Ctrl+C stops both. #>
     [CmdletBinding(SupportsShouldProcess)]
-    param()
+    param([switch]$ProdCopy)
     $backendDir = Join-Path $script:Root 'backend'
     $frontendDir = Join-Path $script:Root 'frontend'
     $viteBin = Join-Path $frontendDir 'node_modules/vite/bin/vite.js'
@@ -322,13 +333,34 @@ function Start-DevEnvironment {
     $nodePath = (Get-Command node -CommandType Application -ErrorAction Stop |
         Select-Object -First 1).Source
     if (-not $PSCmdlet.ShouldProcess('local dev servers', 'Start the backend and frontend dev servers')) { return }
-    Write-Host 'Starting backend (Django, http://127.0.0.1:8000) and frontend (Vite, http://127.0.0.1:5173)...'
-    $backend = Start-Process -PassThru -NoNewWindow -WorkingDirectory $backendDir `
-        -FilePath $script:UvPath -ArgumentList @('run', '--frozen', 'python', 'manage.py', 'runserver', '127.0.0.1:8000')
-    $frontend = Start-Process -PassThru -NoNewWindow -WorkingDirectory $frontendDir `
-        -FilePath $nodePath -ArgumentList @("`"$viteBin`"", '--host', '127.0.0.1')
-    Write-Host "Backend pid $($backend.Id); frontend pid $($frontend.Id). Press Ctrl+C to stop both."
+
+    # The production-copy overrides stay scoped to the spawned servers: the
+    # previous process values are restored when the servers stop, so without
+    # the switch nothing changes and with it the caller's session keeps its
+    # own database selection.
+    $savedEnv = @{}
+    if ($ProdCopy) {
+        $names = @('POSTGRES_DB', 'EMAIL_BACKEND', 'EMAIL_DELIVERY_ENABLED')
+        foreach ($name in $names) {
+            $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+        }
+        Set-Item -Path 'Env:POSTGRES_DB' -Value 'polypbase_prodcopy'
+        Set-Item -Path 'Env:EMAIL_BACKEND' -Value 'django.core.mail.backends.console.EmailBackend'
+        Set-Item -Path 'Env:EMAIL_DELIVERY_ENABLED' -Value '0'
+        Write-Host ''
+        Write-Host '================================================================' -ForegroundColor Yellow
+        Write-Host ' PRODUCTION COPY (polypbase_prodcopy), local and anonymized.' -ForegroundColor Yellow
+        Write-Host ' Nothing from this session may be committed, pushed,' -ForegroundColor Yellow
+        Write-Host ' screenshot for GitHub, or shared.' -ForegroundColor Yellow
+        Write-Host '================================================================' -ForegroundColor Yellow
+    }
     try {
+        Write-Host 'Starting backend (Django, http://127.0.0.1:8000) and frontend (Vite, http://127.0.0.1:5173)...'
+        $backend = Start-Process -PassThru -NoNewWindow -WorkingDirectory $backendDir `
+            -FilePath $script:UvPath -ArgumentList @('run', '--frozen', 'python', 'manage.py', 'runserver', '127.0.0.1:8000')
+        $frontend = Start-Process -PassThru -NoNewWindow -WorkingDirectory $frontendDir `
+            -FilePath $nodePath -ArgumentList @("`"$viteBin`"", '--host', '127.0.0.1')
+        Write-Host "Backend pid $($backend.Id); frontend pid $($frontend.Id). Press Ctrl+C to stop both."
         while (-not ($backend.HasExited -and $frontend.HasExited)) { Start-Sleep -Seconds 1 }
     }
     catch [System.Management.Automation.PipelineStoppedException] {
@@ -336,7 +368,17 @@ function Start-DevEnvironment {
     }
     finally {
         foreach ($server in @($backend, $frontend)) {
-            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+            if ($null -ne $server -and -not $server.HasExited) {
+                Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+        foreach ($name in $savedEnv.Keys) {
+            if ($null -ne $savedEnv[$name]) {
+                Set-Item -Path "Env:$name" -Value $savedEnv[$name]
+            }
+            else {
+                [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+            }
         }
     }
 }
@@ -344,9 +386,10 @@ function Start-DevEnvironment {
 Push-Location -LiteralPath $script:Root
 try {
     if ($Fast -and $Mode -ne 'check') { throw '-Fast only applies to the check mode.' }
+    if ($ProdCopy -and $Mode -ne 'dev') { throw '-ProdCopy only applies to the dev mode.' }
     switch ($Mode) {
         'help' { Show-DevHelp }
-        'dev' { Start-DevEnvironment }
+        'dev' { Start-DevEnvironment -ProdCopy:$ProdCopy }
         'test' { Invoke-DevTest }
         'check' { Invoke-DevCheck -Fast:$Fast }
     }
