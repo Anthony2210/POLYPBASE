@@ -182,15 +182,6 @@ def main(argv=None):
             file = ROOT / path
             if not file.is_file() or file.resolve() != file:
                 raise ValueError(f"Expected a regular checkout file: {str(path)!r}")
-        biome = (
-            ROOT / "frontend" / "node_modules" / "@biomejs" / "biome" / "bin" / "biome"
-        )
-        if frontend and not biome.is_file():
-            print(
-                "Note: frontend/node_modules is missing; skipping Biome "
-                '(run "npm ci --prefix frontend" to enable it).'
-            )
-            frontend = []
         print(
             f"Checking {len(python)} Python and {len(frontend)} frontend files.",
             flush=True,
