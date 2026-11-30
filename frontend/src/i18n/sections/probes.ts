@@ -47,9 +47,9 @@ export const probes = {
   probeInactive: { fr: 'inactive', en: 'inactive', ja: '無効' },
   probeIntervalMean: { fr: 'Moy.', en: 'Mean' },
   probeLastReading: {
-    fr: 'Dernière mesure reçue',
-    en: 'Last reading received',
-    ja: '最後に受信した測定値',
+    fr: 'Dernière mesure reçue : {time} ({ago})',
+    en: 'Last reading received: {time} ({ago})',
+    ja: '最後に受信した測定値：{time}（{ago}）',
   },
   probeLatestInWindow: { fr: 'Dernière', en: 'Latest', ja: '最新' },
   probeLatestInterval: {
@@ -57,11 +57,6 @@ export const probes = {
     en: 'Latest {minutes}-min mean',
   },
   probeLegendProbe: { fr: 'Sonde', en: 'Probe' },
-  probeManualFallbackAction: {
-    fr: 'Saisir une température à la main',
-    en: 'Enter a temperature manually',
-    ja: '水温を手入力',
-  },
   probeMeasurementCount: {
     fr: 'Nombre de mesures',
     en: 'Measurement count',
@@ -72,19 +67,29 @@ export const probes = {
     en: 'The probe status could not be refreshed. The last known status is retained.',
     ja: 'センサーの状態を更新できませんでした。最後に確認できた状態を保持しています。',
   },
+  probeNeverSentReading: {
+    fr: 'Les sondes n’ont encore envoyé aucune mesure.',
+    en: 'The probes have not sent any reading yet.',
+    ja: 'センサーからまだ測定値が届いていません。',
+  },
   probeNoCollectedProbe: {
     fr: 'Aucune sonde n’est reliée à cet emplacement.',
     en: 'No probe is linked to this location.',
   },
-  probeNoReadingYet: {
-    fr: 'Aucune mesure reçue pour l’instant',
-    en: 'No reading received yet',
-    ja: 'まだ測定値を受信していません',
+  probeNoConnectedProbe: {
+    fr: 'Aucune sonde connectée.',
+    en: 'No connected probe.',
+    ja: '接続中のセンサーはありません。',
   },
   probeNoReadings: {
     fr: 'Aucune mesure sur cette période',
     en: 'No readings in this period',
     ja: 'この期間の水温データはありません。',
+  },
+  probeNoRecentReadings: {
+    fr: 'Les sondes ne transmettent plus de données.',
+    en: 'The probes are no longer sending data.',
+    ja: 'センサーからのデータ送信が止まっています。',
   },
   probePartialCoverage: {
     fr: 'Tranches partiellement affichées : les statistiques complètes peuvent inclure des mesures hors de la sélection.',

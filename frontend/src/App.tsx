@@ -30,7 +30,10 @@ import {
   type Translator,
 } from './i18n';
 import type { AdminSectionKey } from './components/AdminView';
-import { adminSpeciesPath, type AdminSpeciesTarget } from './utils/speciesCatalog';
+import {
+  adminSpeciesPath,
+  type AdminSpeciesTarget,
+} from './utils/speciesCatalog';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
 import BoxPage from './components/BoxPage';
 
@@ -45,7 +48,9 @@ import PilotageView from './components/PilotageView';
 import LoginPage from './components/LoginPage';
 import PasswordResetPage from './components/PasswordResetPage';
 import PageLoader from './components/PageLoader';
-import PolypbaseIcon, { type PolypbaseIconName } from './components/PolypbaseIcon';
+import PolypbaseIcon, {
+  type PolypbaseIconName,
+} from './components/PolypbaseIcon';
 import ProfileView from './components/ProfileView';
 import QrSearchModal from './components/QrSearchModal';
 import TabletQrScannerModal from './components/TabletQrScannerModal';
@@ -76,6 +81,7 @@ import type {
   OverviewBox,
   OverviewResponse,
   PaginatedResponse,
+  PlannedWeekday,
   SubculturePayload,
   SubcultureResult,
   ThermalZone,
@@ -91,7 +97,11 @@ import type {
   ThermalZoneUpdatePayload,
 } from './types/admin';
 import { getAccountMemberRoleLabel } from './utils/accountMembers';
-import { userCanCreateBoxes, userCanWriteLabData, userHasAdminRole } from './utils/profilePermissions';
+import {
+  userCanCreateBoxes,
+  userCanWriteLabData,
+  userHasAdminRole,
+} from './utils/profilePermissions';
 import {
   IDLE_BOX_COLLECTION,
   getRecentBoxIds,
@@ -115,8 +125,14 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
-import { PHONE_NAVIGATION_ITEMS, type PhoneDestination } from './utils/phoneNavigation';
-import { getLabelsViewLabels, getProfileLabels } from './utils/presentationLabels';
+import {
+  PHONE_NAVIGATION_ITEMS,
+  type PhoneDestination,
+} from './utils/phoneNavigation';
+import {
+  getLabelsViewLabels,
+  getProfileLabels,
+} from './utils/presentationLabels';
 import type { QrLabelItem } from './utils/qrLabels';
 import { isBoxLocationChangedError } from './utils/boxErrors';
 import { isRouteRequestCurrent } from './utils/routeSafety';
@@ -127,14 +143,22 @@ const ExportsView = lazy(() => import('./components/ExportsView'));
 const LabelsView = lazy(() => import('./components/LabelsView'));
 const OverviewView = lazy(() => import('./components/OverviewView'));
 const ZoneDetailPage = lazy(() =>
-  import('./components/ZonesView').then((module) => ({ default: module.ZoneDetailPage })),
+  import('./components/ZonesView').then((module) => ({
+    default: module.ZoneDetailPage,
+  })),
 );
 const ZoneBoxesPage = lazy(() =>
-  import('./components/ZonesView').then((module) => ({ default: module.ZoneBoxesPage })),
+  import('./components/ZonesView').then((module) => ({
+    default: module.ZoneBoxesPage,
+  })),
 );
-const ZoneMovementHistoryPage = lazy(() => import('./components/ZoneMovementHistory'));
+const ZoneMovementHistoryPage = lazy(
+  () => import('./components/ZoneMovementHistory'),
+);
 const ZonesView = lazy(() =>
-  import('./components/ZonesView').then((module) => ({ default: module.ZonesView })),
+  import('./components/ZonesView').then((module) => ({
+    default: module.ZonesView,
+  })),
 );
 
 // Vite provides its exact development proxy origin; production accepts only the app origin.
@@ -143,7 +167,14 @@ declare const __API_PROXY_ORIGIN__: string | null;
 // The full box list is filtered client-side and loaded on demand; exhaust pages rather than assuming a total limit.
 const BOX_LIST_LIMIT = 100;
 
-type TabId = 'pilotage' | 'overview' | 'zones' | 'exports' | 'labels' | 'admin' | 'profile';
+type TabId =
+  | 'pilotage'
+  | 'overview'
+  | 'zones'
+  | 'exports'
+  | 'labels'
+  | 'admin'
+  | 'profile';
 
 const TAB_ICONS: Record<TabId, PolypbaseIconName> = {
   pilotage: 'box-alt',
@@ -159,7 +190,9 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = 'polypbase.sidebarCollapsed';
 
 function getStoredSidebarCollapsed(): boolean {
   try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+    return (
+      window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true'
+    );
   } catch {
     return false;
   }
@@ -167,7 +200,10 @@ function getStoredSidebarCollapsed(): boolean {
 
 function setStoredSidebarCollapsed(collapsed: boolean): void {
   try {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(collapsed));
+    window.localStorage.setItem(
+      SIDEBAR_COLLAPSED_STORAGE_KEY,
+      String(collapsed),
+    );
   } catch {
     // Local storage unavailable
   }
@@ -175,7 +211,9 @@ function setStoredSidebarCollapsed(collapsed: boolean): void {
 
 class BoxDetailSupersededError extends Error {}
 
-type MutationRefreshRecovery = (() => Promise<void>) & { isFresh?: () => boolean };
+type MutationRefreshRecovery = (() => Promise<void>) & {
+  isFresh?: () => boolean;
+};
 
 type AppData = {
   boxes: BoxItem[];
@@ -219,36 +257,52 @@ const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
 // Species detail pages: an institutional profile, or a historical reference
 // used by the institution without a profile (read-only).
 function parseAdminSpeciesPath(pathname: string): AdminSpeciesTarget | null {
-  const match = pathname.match(/^\/administration\/species-strains\/(?:(historical)\/)?(\d+)\/?$/);
+  const match = pathname.match(
+    /^\/administration\/species-strains\/(?:(historical)\/)?(\d+)\/?$/,
+  );
   if (!match) return null;
   const id = Number(match[2]);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   return { kind: match[1] ? 'historical' : 'profile', id };
 }
 
-
 type TFunction = Translator;
 
 const labTabs: TabId[] = ['pilotage', 'overview', 'zones', 'labels', 'profile'];
-const desktopTabs: TabId[] = ['pilotage', 'overview', 'zones', 'exports', 'labels', 'profile'];
+const desktopTabs: TabId[] = [
+  'pilotage',
+  'overview',
+  'zones',
+  'exports',
+  'labels',
+  'profile',
+];
 
 export default function App() {
   const [demoMode, setDemoMode] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     void apiGet<{ demo_mode?: boolean }>('/api/auth/session/', {
-      skipOrganizationContext: true, cache: 'no-store', signal: controller.signal,
-    }).then((session) => {
-      if (!controller.signal.aborted) setDemoMode(session.demo_mode === true);
-    }).catch(() => undefined);
+      skipOrganizationContext: true,
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((session) => {
+        if (!controller.signal.aborted) setDemoMode(session.demo_mode === true);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
   const [route, setRoute] = useState<RouteState>(() => getCurrentRoute());
-  const [isLoginRoute, setIsLoginRoute] = useState(() => window.location.pathname === '/login');
+  const [isLoginRoute, setIsLoginRoute] = useState(
+    () => window.location.pathname === '/login',
+  );
   // Reached from the link emailed by the "forgot password" flow, so it has to
   // render before any authentication check.
-  const [passwordReset, setPasswordReset] = useState(() => getPasswordResetRoute(window.location.pathname));
+  const [passwordReset, setPasswordReset] = useState(() =>
+    getPasswordResetRoute(window.location.pathname),
+  );
   const [search, setSearch] = useState('');
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
@@ -258,13 +312,18 @@ export default function App() {
   const [adminBoxStrainId, setAdminBoxStrainId] = useState<number | null>(null);
   // Values carried over when the history sends the user to correct a
   // measurement; consumed once by the box sheet, then cleared.
-  const [measurementPrefill, setMeasurementPrefill] = useState<HistoryMeasurementPrefill | null>(null);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<number | null>(() => getStoredActiveOrganizationId());
+  const [measurementPrefill, setMeasurementPrefill] =
+    useState<HistoryMeasurementPrefill | null>(null);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<
+    number | null
+  >(() => getStoredActiveOrganizationId());
   const [needsOrganizationChoice, setNeedsOrganizationChoice] = useState(false);
   const [isOrganizationMenuOpen, setIsOrganizationMenuOpen] = useState(false);
   const lastRecordedBoxIdRef = useRef<number | null>(null);
   const navigationGenerationRef = useRef(0);
-  const inAppHistoryRef = useRef<ReturnType<typeof createInAppHistory> | null>(null);
+  const inAppHistoryRef = useRef<ReturnType<typeof createInAppHistory> | null>(
+    null,
+  );
   const navigationOrganizationRef = useRef(activeOrganizationId);
   const organizationRequestGenerationRef = useRef(0);
   const openBoxRequestGenerationRef = useRef(0);
@@ -285,9 +344,13 @@ export default function App() {
   const [isBoxLoading, setIsBoxLoading] = useState(false);
   // data.boxes holds the boxes known so far. It is complete only while
   // boxCollection.status is 'ready'; routes that need every box wait for that.
-  const [boxCollection, setBoxCollection] = useState<BoxCollectionState>(IDLE_BOX_COLLECTION);
+  const [boxCollection, setBoxCollection] =
+    useState<BoxCollectionState>(IDLE_BOX_COLLECTION);
   const boxCollectionRef = useRef<BoxCollectionState>(IDLE_BOX_COLLECTION);
-  const boxCollectionRequestRef = useRef<{ generation: number; promise: Promise<void> } | null>(null);
+  const boxCollectionRequestRef = useRef<{
+    generation: number;
+    promise: Promise<void>;
+  } | null>(null);
   const boxCollectionRevisionRef = useRef(0);
   const requestedRecentBoxIdsRef = useRef(new Set<number>());
   // One scoped resolution of the current Box route: a Local ID code, or a
@@ -300,16 +363,19 @@ export default function App() {
   } | null>(null);
   const [exportOptionsRequested, setExportOptionsRequested] = useState(false);
   const [error, setError] = useState<ApplicationError | null>(null);
-  const [refreshRecovery, setRefreshRecovery] = useState<MutationRefreshRecovery | null>(null);
+  const [refreshRecovery, setRefreshRecovery] =
+    useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh-recovery flags are scoped to the organization; any other change must not discard an in-flight recovery.
   useEffect(() => {
     setRefreshRecovery(null);
     setIsRecoveringRefresh(false);
   }, [activeOrganizationId]);
 
   const activeTab = route.tab;
-  const isBoxRoute = route.boxCode != null || route.boxId != null || route.globalBoxId != null;
+  const isBoxRoute =
+    route.boxCode != null || route.boxId != null || route.globalBoxId != null;
   const isZoneRoute = activeTab === 'zones' && route.zoneId != null;
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
@@ -318,7 +384,9 @@ export default function App() {
   const isPhoneLayout = useIsPhoneLayout();
   const isTabletLayout = useIsTabletLayout();
   const recentBoxLimit = useRecentBoxLimit();
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => getStoredSidebarCollapsed());
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
+    getStoredSidebarCollapsed(),
+  );
   const [isTabletScannerOpen, setIsTabletScannerOpen] = useState(false);
 
   function toggleSidebar() {
@@ -340,24 +408,34 @@ export default function App() {
   }, [language]);
 
   useEffect(() => {
-    if (activeTab !== 'pilotage' || isBoxRoute || isPhoneLayout) setIsCreateBoxOpen(false);
-    if (activeTab !== 'admin' || isBoxRoute || !isDesktopApp) setAdminBoxStrainId(null);
+    if (activeTab !== 'pilotage' || isBoxRoute || isPhoneLayout)
+      setIsCreateBoxOpen(false);
+    if (activeTab !== 'admin' || isBoxRoute || !isDesktopApp)
+      setAdminBoxStrainId(null);
   }, [activeTab, isBoxRoute, isPhoneLayout, isDesktopApp]);
   const canUseAdmin = hasAdminRole;
   const navigationPolicyRef = useRef({ isDesktopApp, canUseAdmin });
   navigationPolicyRef.current = { isDesktopApp, canUseAdmin };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The in-app history is a mount-time singleton; later renders reuse it without re-creating it.
   useLayoutEffect(() => {
     getInAppHistory();
   }, []);
-  const isExportOptionsLoading = (
-    activeTab === 'exports' || exportOptionsRequested
-  ) && data.exportOptions === null;
+  const isExportOptionsLoading =
+    (activeTab === 'exports' || exportOptionsRequested) &&
+    data.exportOptions === null;
   const isOverviewLoading = activeTab === 'overview' && data.overview === null;
-  const zonePageKey = route.zoneHistory ? 'history' : route.zoneBoxes ? 'boxes' : 'detail';
+  const zonePageKey = route.zoneHistory
+    ? 'history'
+    : route.zoneBoxes
+      ? 'boxes'
+      : 'detail';
   const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${route.boxCode ?? route.boxId ?? route.globalBoxId ?? 'list'}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
   const brandOrganizationName = getBrandOrganizationName(data.profile, t);
-  const selectableOrganizations = useMemo(() => getSelectableOrganizations(data.profile), [data.profile]);
+  const selectableOrganizations = useMemo(
+    () => getSelectableOrganizations(data.profile),
+    [data.profile],
+  );
   const activeOrganization = useMemo(
     () => getOrganizationById(data.profile, activeOrganizationId),
     [activeOrganizationId, data.profile],
@@ -369,7 +447,10 @@ export default function App() {
 
   const operationGeneration = organizationRequestGenerationRef.current;
 
-  function invalidateBoxDetail(boxId: number, generation = organizationRequestGenerationRef.current) {
+  function invalidateBoxDetail(
+    boxId: number,
+    generation = organizationRequestGenerationRef.current,
+  ) {
     const key = `${generation}:${boxId}`;
     // Allocate client boundary tokens within this organization lifetime, not server commit order.
     const sequenceKey = `${generation}:sequence`;
@@ -377,52 +458,72 @@ export default function App() {
     boxDetailRevisionsRef.current.set(sequenceKey, revision);
     boxDetailRevisionsRef.current.set(key, revision);
     invalidateInFlightGet(`/api/boxes/${boxId}/`, activeOrganizationId);
-    setRefreshRecovery((current) => current?.isFresh && !current.isFresh() ? null : current);
+    setRefreshRecovery((current) =>
+      current?.isFresh && !current.isFresh() ? null : current,
+    );
     return revision;
   }
 
   function beginBoxMutation(affectsZones = false) {
     const generation = operationGeneration;
     // A scalar watermark also covers IDs learned from creation/subculture responses.
-    const startedRevision = boxDetailRevisionsRef.current.get(`${generation}:sequence`) ?? 0;
+    const startedRevision =
+      boxDetailRevisionsRef.current.get(`${generation}:sequence`) ?? 0;
     return (boxId: number) => {
       const key = `${generation}:${boxId}`;
-      const safe = (boxDetailRevisionsRef.current.get(key) ?? 0) <= startedRevision;
+      const safe =
+        (boxDetailRevisionsRef.current.get(key) ?? 0) <= startedRevision;
       // Success invalidates reads even when response ordering cannot establish freshness.
       const revision = invalidateBoxDetail(boxId, generation);
       if (affectsZones) zoneCollectionRevisionRef.current += 1;
       const { setData, assertCurrent } = getOperationRequests(generation);
-      const isCurrent = () => generation === organizationRequestGenerationRef.current
-        && revision === boxDetailRevisionsRef.current.get(key);
+      const isCurrent = () =>
+        generation === organizationRequestGenerationRef.current &&
+        revision === boxDetailRevisionsRef.current.get(key);
       return {
         isCurrent,
-        setData: (update: (current: AppData) => AppData) => setData((current) => (
-          safe && isCurrent() ? update(current) : current
-        )),
-        reconcile: (afterRead?: () => Promise<unknown>) => safe && !afterRead ? Promise.resolve() : refreshAfterMutation(
-          async () => {
-            if (!safe && isCurrent()) {
-              try {
-                await refreshBoxAfterMeasurement(boxId);
-              } catch (requestError) {
-                if (!(requestError instanceof BoxDetailSupersededError) && isCurrent()) throw requestError;
-              }
-            }
-            if (afterRead) await afterRead();
-          }, assertCurrent, afterRead
-            // Side-resource recovery remains needed even after this Box is superseded.
-            ? () => generation === organizationRequestGenerationRef.current
-            : isCurrent,
-        ),
+        setData: (update: (current: AppData) => AppData) =>
+          setData((current) =>
+            safe && isCurrent() ? update(current) : current,
+          ),
+        reconcile: (afterRead?: () => Promise<unknown>) =>
+          safe && !afterRead
+            ? Promise.resolve()
+            : refreshAfterMutation(
+                async () => {
+                  if (!safe && isCurrent()) {
+                    try {
+                      await refreshBoxAfterMeasurement(boxId);
+                    } catch (requestError) {
+                      if (
+                        !(requestError instanceof BoxDetailSupersededError) &&
+                        isCurrent()
+                      )
+                        throw requestError;
+                    }
+                  }
+                  if (afterRead) await afterRead();
+                },
+                assertCurrent,
+                afterRead
+                  ? // Side-resource recovery remains needed even after this Box is superseded.
+                    () =>
+                      generation === organizationRequestGenerationRef.current
+                  : isCurrent,
+              ),
       };
     };
   }
 
-  function getOperationRequests(generation = organizationRequestGenerationRef.current) {
+  function getOperationRequests(
+    generation = organizationRequestGenerationRef.current,
+  ) {
     const detailReads = new Map<string, number>();
-    const areDetailsCurrent = (reads = detailReads) => [...reads].every(
-      ([key, revision]) => revision === (boxDetailRevisionsRef.current.get(key) ?? 0),
-    );
+    const areDetailsCurrent = (reads = detailReads) =>
+      [...reads].every(
+        ([key, revision]) =>
+          revision === (boxDetailRevisionsRef.current.get(key) ?? 0),
+      );
     const assertCurrent = () => {
       if (generation !== organizationRequestGenerationRef.current) {
         throw new ApiResourceCancelledError();
@@ -448,20 +549,33 @@ export default function App() {
           detailReads.set(key, boxDetailRevisionsRef.current.get(key) ?? 0);
         }
         // Zone snapshots must not join pages or histories captured before a boundary.
-        return run(() => apiGet<T>(path, fresh || path.startsWith('/api/thermal-zones/') ? { cache: 'no-store' } : {}));
+        return run(() =>
+          apiGet<T>(
+            path,
+            fresh || path.startsWith('/api/thermal-zones/')
+              ? { cache: 'no-store' }
+              : {},
+          ),
+        );
       },
-      apiPost: <T,>(path: string, payload: unknown) => run(() => apiPost<T>(path, payload)),
-      apiPatch: <T,>(path: string, payload: unknown) => run(() => apiPatch<T>(path, payload)),
+      apiPost: <T,>(path: string, payload: unknown) =>
+        run(() => apiPost<T>(path, payload)),
+      apiPatch: <T,>(path: string, payload: unknown) =>
+        run(() => apiPatch<T>(path, payload)),
       apiDelete: <T,>(path: string) => run(() => apiDelete<T>(path)),
       assertCurrent,
-      isCurrent: () => generation === organizationRequestGenerationRef.current && areDetailsCurrent(),
+      isCurrent: () =>
+        generation === organizationRequestGenerationRef.current &&
+        areDetailsCurrent(),
       setData: (update: (current: AppData) => AppData) => {
         // React may apply this updater after another mutation has committed.
         const reads = new Map(detailReads);
-        setData((current) => (
-          generation === organizationRequestGenerationRef.current && areDetailsCurrent(reads)
-            ? update(current) : current
-        ));
+        setData((current) =>
+          generation === organizationRequestGenerationRef.current &&
+          areDetailsCurrent(reads)
+            ? update(current)
+            : current,
+        );
       },
     };
   }
@@ -480,18 +594,30 @@ export default function App() {
     while (next) {
       const url = new URL(next, window.location.origin);
       const requestPath = `${url.pathname}${url.search}`;
-      const isTrustedOrigin = url.origin === window.location.origin
-        || (__API_PROXY_ORIGIN__ !== null && url.origin === __API_PROXY_ORIGIN__);
-      if (!isTrustedOrigin || !['http:', 'https:'].includes(url.protocol)
-        || url.username || url.password || url.hash || !url.pathname.startsWith('/api/')
-        || url.pathname !== collectionPath || visited.has(requestPath)) {
+      const isTrustedOrigin =
+        url.origin === window.location.origin ||
+        (__API_PROXY_ORIGIN__ !== null && url.origin === __API_PROXY_ORIGIN__);
+      if (
+        !isTrustedOrigin ||
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        !url.pathname.startsWith('/api/') ||
+        url.pathname !== collectionPath ||
+        visited.has(requestPath)
+      ) {
         throw new Error('Invalid pagination link.');
       }
       // Normalize DRF proxy-origin links to same-origin requests and cycle keys.
       visited.add(requestPath);
-      const page: PaginatedResponse<T> = await apiGet<PaginatedResponse<T>>(requestPath, fresh);
+      const page: PaginatedResponse<T> = await apiGet<PaginatedResponse<T>>(
+        requestPath,
+        fresh,
+      );
       for (const item of page.results) {
-        if (!Number.isSafeInteger(item.id)) throw new Error('Invalid pagination item ID.');
+        if (!Number.isSafeInteger(item.id))
+          throw new Error('Invalid pagination item ID.');
         if (seenIds.has(item.id)) continue;
         seenIds.add(item.id);
         results.push(item);
@@ -508,9 +634,12 @@ export default function App() {
     const revision = (zoneRevisionsRef.current.get(key) ?? 0) + 1;
     zoneRevisionsRef.current.set(key, revision);
     const { setData } = getOperationRequests(operationGeneration);
-    return (update: (current: AppData) => AppData) => setData((current) => (
-      zoneRevisionsRef.current.get(key) === revision ? update(current) : current
-    ));
+    return (update: (current: AppData) => AppData) =>
+      setData((current) =>
+        zoneRevisionsRef.current.get(key) === revision
+          ? update(current)
+          : current,
+      );
   }
 
   function beginZoneMutation(zoneId: number) {
@@ -523,31 +652,51 @@ export default function App() {
     return () => {
       assertCurrent();
       // Overlapping full snapshots cannot establish server commit order, even for different fields.
-      const safe = startedRevision === (zoneRevisionsRef.current.get(key) ?? 0)
-        && startedCapability === (zoneRevisionsRef.current.get(capabilityKey) ?? 0);
+      const safe =
+        startedRevision === (zoneRevisionsRef.current.get(key) ?? 0) &&
+        startedCapability ===
+          (zoneRevisionsRef.current.get(capabilityKey) ?? 0);
       const publish = publishZoneUpdate(zoneId);
       const revision = zoneRevisionsRef.current.get(key);
-      const isFresh = () => generation === organizationRequestGenerationRef.current
-        && revision === zoneRevisionsRef.current.get(key);
+      const isFresh = () =>
+        generation === organizationRequestGenerationRef.current &&
+        revision === zoneRevisionsRef.current.get(key);
       return {
-        setData: (update: (current: AppData) => AppData) => publish((current) => safe ? update(current) : current),
-        reconcile: () => safe ? Promise.resolve() : refreshAfterMutation(async () => {
-          const collectionRead = zoneCollectionReadRef.current;
-          const capability = zoneRevisionsRef.current.get(capabilityKey) ?? 0;
-          const isReadCurrent = () => collectionRead === zoneCollectionReadRef.current
-            && capability === (zoneRevisionsRef.current.get(capabilityKey) ?? 0);
-          // Detail GET uses the write serializer. Find this zone's complete summary instead.
-          const zones = await fetchAllPages<ThermalZone>(
-            '/api/thermal-zones/?limit=80', (items) => items.some((zone) => zone.id === zoneId),
-          );
-          assertCurrent();
-          if (!isFresh() || !isReadCurrent()) return;
-          const zone = zones.find((item) => item.id === zoneId);
-          if (!zone) throw new Error('Zone summary not found.');
-          publish((current) => isReadCurrent() ? {
-            ...current, zones: upsertThermalZones(current.zones, [zone]),
-          } : current);
-        }, assertCurrent, isFresh),
+        setData: (update: (current: AppData) => AppData) =>
+          publish((current) => (safe ? update(current) : current)),
+        reconcile: () =>
+          safe
+            ? Promise.resolve()
+            : refreshAfterMutation(
+                async () => {
+                  const collectionRead = zoneCollectionReadRef.current;
+                  const capability =
+                    zoneRevisionsRef.current.get(capabilityKey) ?? 0;
+                  const isReadCurrent = () =>
+                    collectionRead === zoneCollectionReadRef.current &&
+                    capability ===
+                      (zoneRevisionsRef.current.get(capabilityKey) ?? 0);
+                  // Detail GET uses the write serializer. Find this zone's complete summary instead.
+                  const zones = await fetchAllPages<ThermalZone>(
+                    '/api/thermal-zones/?limit=80',
+                    (items) => items.some((zone) => zone.id === zoneId),
+                  );
+                  assertCurrent();
+                  if (!isFresh() || !isReadCurrent()) return;
+                  const zone = zones.find((item) => item.id === zoneId);
+                  if (!zone) throw new Error('Zone summary not found.');
+                  publish((current) =>
+                    isReadCurrent()
+                      ? {
+                          ...current,
+                          zones: upsertThermalZones(current.zones, [zone]),
+                        }
+                      : current,
+                  );
+                },
+                assertCurrent,
+                isFresh,
+              ),
       };
     };
   }
@@ -557,8 +706,9 @@ export default function App() {
     const revision = ++zoneCollectionRevisionRef.current;
     zoneCollectionReadRef.current += 1;
     const { assertCurrent } = getOperationRequests(generation);
-    const isCurrent = () => generation === organizationRequestGenerationRef.current
-      && revision === zoneCollectionRevisionRef.current;
+    const isCurrent = () =>
+      generation === organizationRequestGenerationRef.current &&
+      revision === zoneCollectionRevisionRef.current;
     try {
       const zones = await fetchAllPages<ThermalZone>(path);
       return { zones, isCurrent };
@@ -571,10 +721,13 @@ export default function App() {
   }
 
   async function refreshZones(path = '/api/thermal-zones/?limit=80') {
-    const { setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     assertCurrent();
     const read = await readZoneCollection(path);
-    setData((current) => read.isCurrent() ? { ...current, zones: read.zones } : current);
+    setData((current) =>
+      read.isCurrent() ? { ...current, zones: read.zones } : current,
+    );
   }
 
   async function fetchScopedData(profile: UserProfile, organizationId: number) {
@@ -618,42 +771,73 @@ export default function App() {
    * background once it is old. A failure stays local to the routes that need
    * the list and never replaces the whole application with an error.
    */
-  function requestBoxCollection(options: { retry?: boolean; force?: boolean } = {}): Promise<void> {
+  function requestBoxCollection(
+    options: { retry?: boolean; force?: boolean } = {},
+  ): Promise<void> {
     const generation = organizationRequestGenerationRef.current;
     const pending = boxCollectionRequestRef.current;
-    if (!options.force && pending && pending.generation === generation) return pending.promise;
+    if (!options.force && pending && pending.generation === generation)
+      return pending.promise;
 
     const current = boxCollectionRef.current;
     const isRetry = options.retry === true && current.status === 'error';
-    if (!options.force && !isRetry && !shouldLoadBoxCollection(current, Date.now())) return Promise.resolve();
+    if (
+      !options.force &&
+      !isRetry &&
+      !shouldLoadBoxCollection(current, Date.now())
+    )
+      return Promise.resolve();
 
     const baselineBoxes = data.boxes;
     const revision = ++boxCollectionRevisionRef.current;
     const { setData } = getOperationRequests(generation);
-    if (options.force || current.status !== 'ready') writeBoxCollection({ status: 'loading', loadedAt: null });
+    if (options.force || current.status !== 'ready')
+      writeBoxCollection({ status: 'loading', loadedAt: null });
 
-    const request: Promise<void> = fetchAllPages<BoxItem>(`/api/boxes/?limit=${BOX_LIST_LIMIT}`, undefined, options.force)
+    const request: Promise<void> = fetchAllPages<BoxItem>(
+      `/api/boxes/?limit=${BOX_LIST_LIMIT}`,
+      undefined,
+      options.force,
+    )
       .then((boxes) => {
-        if (generation !== organizationRequestGenerationRef.current || boxCollectionRequestRef.current?.promise !== request) return;
-        setData((latest) => revision === boxCollectionRevisionRef.current
-          ? { ...latest, boxes: mergeLoadedBoxes(latest.boxes, boxes, baselineBoxes) }
-          : latest);
+        if (
+          generation !== organizationRequestGenerationRef.current ||
+          boxCollectionRequestRef.current?.promise !== request
+        )
+          return;
+        setData((latest) =>
+          revision === boxCollectionRevisionRef.current
+            ? {
+                ...latest,
+                boxes: mergeLoadedBoxes(latest.boxes, boxes, baselineBoxes),
+              }
+            : latest,
+        );
         writeBoxCollection({ status: 'ready', loadedAt: Date.now() });
       })
       .catch(() => {
-        if (generation !== organizationRequestGenerationRef.current || boxCollectionRequestRef.current?.promise !== request) return;
+        if (
+          generation !== organizationRequestGenerationRef.current ||
+          boxCollectionRequestRef.current?.promise !== request
+        )
+          return;
         // A failed background refresh keeps the list that was already loaded.
-        if (boxCollectionRef.current.status === 'loading') writeBoxCollection({ status: 'error', loadedAt: null });
+        if (boxCollectionRef.current.status === 'loading')
+          writeBoxCollection({ status: 'error', loadedAt: null });
       })
       .finally(() => {
-        if (boxCollectionRequestRef.current?.promise === request) boxCollectionRequestRef.current = null;
+        if (boxCollectionRequestRef.current?.promise === request)
+          boxCollectionRequestRef.current = null;
       });
     boxCollectionRequestRef.current = { generation, promise: request };
     return request;
   }
 
   // Resolve one box through the organization-scoped search, without the full list.
-  async function findBoxBySearch(code: string, matches: (box: BoxItem) => boolean): Promise<BoxItem | null> {
+  async function findBoxBySearch(
+    code: string,
+    matches: (box: BoxItem) => boolean,
+  ): Promise<BoxItem | null> {
     const query = code.trim();
     if (!query) return null;
     const results = await fetchAllPages<BoxItem>(
@@ -665,27 +849,35 @@ export default function App() {
 
   async function findBoxIdByCode(code: string): Promise<number | null> {
     const needle = code.trim().toLowerCase();
-    const box = await findBoxBySearch(code, (item) => (
-      item.global_code.toLowerCase() === needle || item.local_code.toLowerCase() === needle
-      || item.previous_global_code?.toLowerCase() === needle
-    ));
+    const box = await findBoxBySearch(
+      code,
+      (item) =>
+        item.global_code.toLowerCase() === needle ||
+        item.local_code.toLowerCase() === needle ||
+        item.previous_global_code?.toLowerCase() === needle,
+    );
     return box?.id ?? null;
   }
 
-  function updateProfileMembershipResponsable(organizationId: number, isResponsable: boolean) {
-    setData((current) => current.profile
-      ? {
-          ...current,
-          profile: {
-            ...current.profile,
-            memberships: current.profile.memberships.map((membership) =>
-              membership.organization.id === organizationId
-                ? { ...membership, is_responsable: isResponsable }
-                : membership,
-            ),
-          },
-        }
-      : current);
+  function updateProfileMembershipResponsable(
+    organizationId: number,
+    isResponsable: boolean,
+  ) {
+    setData((current) =>
+      current.profile
+        ? {
+            ...current,
+            profile: {
+              ...current.profile,
+              memberships: current.profile.memberships.map((membership) =>
+                membership.organization.id === organizationId
+                  ? { ...membership, is_responsable: isResponsable }
+                  : membership,
+              ),
+            },
+          }
+        : current,
+    );
   }
 
   async function chooseOrganization(organizationId: number) {
@@ -706,9 +898,12 @@ export default function App() {
     setNeedsOrganizationChoice(false);
     setIsCreateBoxOpen(false);
     setAdminBoxStrainId(null);
-    const organizationPath = isBoxRoute || isZoneRoute
-      ? (activeTab === 'zones' ? '/zones' : '/')
-      : getCurrentAppPath();
+    const organizationPath =
+      isBoxRoute || isZoneRoute
+        ? activeTab === 'zones'
+          ? '/zones'
+          : '/'
+        : getCurrentAppPath();
     resetNavigation(organizationPath, organizationId);
     setActiveOrganizationId(organizationId);
     setIsLoading(true);
@@ -733,27 +928,44 @@ export default function App() {
     }
 
     try {
-      const { zoneRead, ...nextData } = await fetchScopedData(data.profile, organizationId);
-      if (requestGeneration !== organizationRequestGenerationRef.current) return;
-      setData((current) => requestGeneration === organizationRequestGenerationRef.current
-        ? { ...nextData, zones: zoneRead.isCurrent() ? nextData.zones : current.zones } : current);
+      const { zoneRead, ...nextData } = await fetchScopedData(
+        data.profile,
+        organizationId,
+      );
+      if (requestGeneration !== organizationRequestGenerationRef.current)
+        return;
+      setData((current) =>
+        requestGeneration === organizationRequestGenerationRef.current
+          ? {
+              ...nextData,
+              zones: zoneRead.isCurrent() ? nextData.zones : current.zones,
+            }
+          : current,
+      );
       setRecentBoxIds(getRecentBoxIds(nextData.dashboard));
     } catch (requestError) {
-      if (requestGeneration !== organizationRequestGenerationRef.current) return;
+      if (requestGeneration !== organizationRequestGenerationRef.current)
+        return;
       const applicationError = await getApplicationError(requestError);
-      if (requestGeneration === organizationRequestGenerationRef.current) setError(applicationError);
+      if (requestGeneration === organizationRequestGenerationRef.current)
+        setError(applicationError);
     } finally {
-      if (requestGeneration === organizationRequestGenerationRef.current) setIsLoading(false);
+      if (requestGeneration === organizationRequestGenerationRef.current)
+        setIsLoading(false);
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The popstate handler reads refs and stable setters only, so it is registered once on mount.
   useEffect(() => {
     function syncRoute() {
       const path = getCurrentAppPath();
       if (isPublicAuthPath(window.location.pathname)) {
         resetNavigation(path, null);
       } else {
-        getInAppHistory().sync({ path, organization: navigationOrganizationRef.current });
+        getInAppHistory().sync({
+          path,
+          organization: navigationOrganizationRef.current,
+        });
         navigationGenerationRef.current += 1;
       }
       setIsTabletScannerOpen(false);
@@ -770,11 +982,13 @@ export default function App() {
     if (!isTabletLayout) setIsTabletScannerOpen(false);
   }, [isTabletLayout]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Organization switches close transient scanner overlays; other state changes must leave them alone.
   useEffect(() => {
     setIsPhoneQrOpen(false);
     setIsTabletScannerOpen(false);
   }, [activeOrganizationId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The loader reads the auth path from the URL and guards organization switches with the request-generation ref.
   useEffect(() => {
     if (isPublicAuthPath(window.location.pathname)) {
       setError(null);
@@ -786,7 +1000,9 @@ export default function App() {
     const requestGeneration = ++organizationRequestGenerationRef.current;
     boxDetailRevisionsRef.current.clear();
     zoneRevisionsRef.current.clear();
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current;
 
     async function loadData() {
       let profileLoaded = false;
@@ -796,7 +1012,9 @@ export default function App() {
         setError(null);
         resetBoxCollection();
 
-        const profile = await apiGet<UserProfile>('/api/profile/', { skipOrganizationContext: true });
+        const profile = await apiGet<UserProfile>('/api/profile/', {
+          skipOrganizationContext: true,
+        });
         profileLoaded = true;
 
         if (!isCurrentRequest()) return;
@@ -804,8 +1022,12 @@ export default function App() {
         setStoredInterfaceLanguage(profile.interface_language);
 
         const organizations = getSelectableOrganizations(profile);
-        const preferredOrganizationId = activeOrganizationId ?? getStoredActiveOrganizationId();
-        const resolvedOrganizationId = resolveActiveOrganizationId(profile, preferredOrganizationId);
+        const preferredOrganizationId =
+          activeOrganizationId ?? getStoredActiveOrganizationId();
+        const resolvedOrganizationId = resolveActiveOrganizationId(
+          profile,
+          preferredOrganizationId,
+        );
 
         if (organizations.length > 1 && resolvedOrganizationId == null) {
           setActiveOrganizationContext(null);
@@ -843,16 +1065,26 @@ export default function App() {
         updateNavigationOrganization(resolvedOrganizationId);
         setNeedsOrganizationChoice(false);
 
-        const { zoneRead, ...nextData } = await fetchScopedData(profile, resolvedOrganizationId);
+        const { zoneRead, ...nextData } = await fetchScopedData(
+          profile,
+          resolvedOrganizationId,
+        );
         if (!isCurrentRequest()) return;
 
-        setData((current) => isCurrentRequest()
-          ? { ...nextData, zones: zoneRead.isCurrent() ? nextData.zones : current.zones } : current);
+        setData((current) =>
+          isCurrentRequest()
+            ? {
+                ...nextData,
+                zones: zoneRead.isCurrent() ? nextData.zones : current.zones,
+              }
+            : current,
+        );
         setRecentBoxIds(getRecentBoxIds(nextData.dashboard));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
 
-        const status = requestError instanceof ApiError ? requestError.status : null;
+        const status =
+          requestError instanceof ApiError ? requestError.status : null;
         if (shouldRedirectToLogin(profileLoaded, status)) {
           const requestedPath = `${window.location.pathname}${window.location.search}`;
           const loginPath = `/login?next=${encodeURIComponent(requestedPath)}`;
@@ -879,9 +1111,16 @@ export default function App() {
     };
   }, [isLoginRoute, passwordReset]);
 
-  const isScanReady = !isLoginRoute && !passwordReset && !isLoading && !needsOrganizationChoice
-    && activeOrganizationId != null && data.profile != null && error == null;
+  const isScanReady =
+    !isLoginRoute &&
+    !passwordReset &&
+    !isLoading &&
+    !needsOrganizationChoice &&
+    activeOrganizationId != null &&
+    data.profile != null &&
+    error == null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A scan handoff runs once per scanned box; stale results are discarded via the generation refs inside.
   useEffect(() => {
     if (!isScanReady || route.scanBoxId == null) return;
     const scanBoxId = route.scanBoxId;
@@ -890,9 +1129,10 @@ export default function App() {
     const organizationGeneration = organizationRequestGenerationRef.current;
     const requestGeneration = ++openBoxRequestGenerationRef.current;
     const navigationGeneration = navigationGenerationRef.current;
-    const isCurrentRequest = () => isActive
-      && organizationGeneration === organizationRequestGenerationRef.current
-      && isRouteRequestCurrent(
+    const isCurrentRequest = () =>
+      isActive &&
+      organizationGeneration === organizationRequestGenerationRef.current &&
+      isRouteRequestCurrent(
         requestGeneration,
         openBoxRequestGenerationRef.current,
         navigationGeneration,
@@ -902,7 +1142,10 @@ export default function App() {
     async function handoffScan() {
       setIsBoxLoading(true);
       try {
-        const result = await apiPost<{ id: number; global_code: string }>(`/api/boxes/${scanBoxId}/scan/`, {});
+        const result = await apiPost<{ id: number; global_code: string }>(
+          `/api/boxes/${scanBoxId}/scan/`,
+          {},
+        );
         if (!isCurrentRequest()) return;
         replaceRoute(
           { tab: 'pilotage', boxCode: result.global_code, boxId: result.id },
@@ -914,8 +1157,11 @@ export default function App() {
         if (!isCurrentRequest()) return;
         setError(applicationError);
       } finally {
-        if (organizationGeneration === organizationRequestGenerationRef.current
-          && requestGeneration === openBoxRequestGenerationRef.current) setIsBoxLoading(false);
+        if (
+          organizationGeneration === organizationRequestGenerationRef.current &&
+          requestGeneration === openBoxRequestGenerationRef.current
+        )
+          setIsBoxLoading(false);
       }
     }
 
@@ -925,28 +1171,49 @@ export default function App() {
     };
   }, [activeOrganizationId, isScanReady, route.scanBoxId]);
 
-  const loadOverviewHistory = useCallback(async (boxId: number) => {
-    const { apiGet, assertCurrent } = getOperationRequests(operationGeneration);
-    const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
-    assertCurrent();
-    return detail;
-  }, [activeOrganizationId, operationGeneration]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The overview loader is bound to the organization lifetime and operation generation; the box id is an argument.
+  const loadOverviewHistory = useCallback(
+    async (boxId: number) => {
+      const { apiGet, assertCurrent } =
+        getOperationRequests(operationGeneration);
+      const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
+      assertCurrent();
+      return detail;
+    },
+    [activeOrganizationId, operationGeneration],
+  );
 
   useEffect(() => {
-    if (isLoginRoute || needsOrganizationChoice || activeOrganizationId == null || activeTab !== 'overview' || data.overview !== null) return;
+    if (
+      isLoginRoute ||
+      needsOrganizationChoice ||
+      activeOrganizationId == null ||
+      activeTab !== 'overview' ||
+      data.overview !== null
+    )
+      return;
 
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current;
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>('/api/overview/active-boxes/?months=3&history=full');
+        const overview = await apiGet<OverviewResponse>(
+          '/api/overview/active-boxes/?months=3&history=full',
+        );
         if (!isCurrentRequest()) return;
-        setData((current) => ({ ...current, overview: overview.results.map((box) => ({
-                  ...box, history_start_date: overview.history_start_date, history_end_date: overview.history_end_date,
-                  history_complete: overview.complete_history === true,
-                })) }));
+        setData((current) => ({
+          ...current,
+          overview: overview.results.map((box) => ({
+            ...box,
+            history_start_date: overview.history_start_date,
+            history_end_date: overview.history_end_date,
+            history_complete: overview.complete_history === true,
+          })),
+        }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
         const applicationError = await getApplicationError(requestError);
@@ -960,7 +1227,13 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, activeTab, data.overview, isLoginRoute, needsOrganizationChoice]);
+  }, [
+    activeOrganizationId,
+    activeTab,
+    data.overview,
+    isLoginRoute,
+    needsOrganizationChoice,
+  ]);
 
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const hasSearch = search.trim() !== '';
@@ -974,13 +1247,22 @@ export default function App() {
     isAdminAvailable: canUseAdmin && isDesktopApp,
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The collection request is gated on readiness flags; requestBoxCollection deduplicates in-flight reads itself.
   useEffect(() => {
     if (!needsBoxCollection) {
       // Leaving the routes that need the list lets the next visit try again.
-      if (boxCollectionRef.current.status === 'error') writeBoxCollection(IDLE_BOX_COLLECTION);
+      if (boxCollectionRef.current.status === 'error')
+        writeBoxCollection(IDLE_BOX_COLLECTION);
       return;
     }
-    if (isLoginRoute || isLoading || needsOrganizationChoice || activeOrganizationId == null || !data.profile) return;
+    if (
+      isLoginRoute ||
+      isLoading ||
+      needsOrganizationChoice ||
+      activeOrganizationId == null ||
+      !data.profile
+    )
+      return;
     void requestBoxCollection();
   }, [
     activeOrganizationId,
@@ -1003,48 +1285,72 @@ export default function App() {
     if (activeTab === 'pilotage' && !isBoxRoute) setSearch('');
   }, [activeTab, isBoxRoute]);
 
-  const isBoxCodeResolved = resolvedBoxCode != null
-    && resolvedBoxCode.organizationId === activeOrganizationId
-    && resolvedBoxCode.code != null
-    && resolvedBoxCode.code === route.boxCode;
+  const isBoxCodeResolved =
+    resolvedBoxCode != null &&
+    resolvedBoxCode.organizationId === activeOrganizationId &&
+    resolvedBoxCode.code != null &&
+    resolvedBoxCode.code === route.boxCode;
 
   // Direct Local ID URLs must revalidate every claim on the server, even if
   // the collection already contains a Box with that current code.
   const selectedBoxId = useMemo(() => {
     if (route.boxId != null) return route.boxId;
     if (route.globalBoxId != null) {
-      return resolvedBoxCode?.organizationId === activeOrganizationId
-        && resolvedBoxCode.globalId === route.globalBoxId ? resolvedBoxCode.boxId : null;
+      return resolvedBoxCode?.organizationId === activeOrganizationId &&
+        resolvedBoxCode.globalId === route.globalBoxId
+        ? resolvedBoxCode.boxId
+        : null;
     }
     if (route.boxCode) {
-      return isBoxCodeResolved ? resolvedBoxCode?.boxId ?? null : null;
+      return isBoxCodeResolved ? (resolvedBoxCode?.boxId ?? null) : null;
     }
     return null;
-  }, [activeOrganizationId, isBoxCodeResolved, resolvedBoxCode,
-    route.boxCode, route.boxId, route.globalBoxId]);
+  }, [
+    activeOrganizationId,
+    isBoxCodeResolved,
+    resolvedBoxCode,
+    route.boxCode,
+    route.boxId,
+    route.globalBoxId,
+  ]);
 
   const selectedBox = useMemo(() => {
     if (selectedBoxId == null) return null;
     return data.boxes.find((box) => box.id === selectedBoxId) ?? null;
   }, [data.boxes, selectedBoxId]);
-  const isBoxCodePending = isBoxRoute && route.boxCode != null && route.boxId == null
-    && selectedBoxId == null && !isBoxCodeResolved;
+  const isBoxCodePending =
+    isBoxRoute &&
+    route.boxCode != null &&
+    route.boxId == null &&
+    selectedBoxId == null &&
+    !isBoxCodeResolved;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A code resolution runs once per entered code; stale resolutions are discarded via the generation refs inside.
   useEffect(() => {
     if (!isBoxCodePending || route.boxCode == null) return;
-    if (isLoginRoute || isLoading || needsOrganizationChoice || activeOrganizationId == null) return;
+    if (
+      isLoginRoute ||
+      isLoading ||
+      needsOrganizationChoice ||
+      activeOrganizationId == null
+    )
+      return;
 
     const code = route.boxCode;
     const organizationId = activeOrganizationId;
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
     const navigationGeneration = navigationGenerationRef.current;
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current
-      && navigationGeneration === navigationGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current &&
+      navigationGeneration === navigationGenerationRef.current;
 
     async function resolveBoxCode() {
       try {
-        const box = await apiGet<BoxDetail>(`/api/boxes/by-code/${encodeURIComponent(code)}/`);
+        const box = await apiGet<BoxDetail>(
+          `/api/boxes/by-code/${encodeURIComponent(code)}/`,
+        );
         if (!isCurrentRequest()) return;
         setResolvedBoxCode({ organizationId, code, boxId: box.id });
         if (box.global_code !== code) {
@@ -1069,39 +1375,67 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, isBoxCodePending, isLoading, isLoginRoute, needsOrganizationChoice, route.boxCode]);
+  }, [
+    activeOrganizationId,
+    isBoxCodePending,
+    isLoading,
+    isLoginRoute,
+    needsOrganizationChoice,
+    route.boxCode,
+  ]);
 
-  const isGlobalBoxResolved = resolvedBoxCode != null
-    && resolvedBoxCode.organizationId === activeOrganizationId
-    && resolvedBoxCode.globalId === route.globalBoxId;
+  const isGlobalBoxResolved =
+    resolvedBoxCode != null &&
+    resolvedBoxCode.organizationId === activeOrganizationId &&
+    resolvedBoxCode.globalId === route.globalBoxId;
   const isGlobalBoxPending = route.globalBoxId != null && !isGlobalBoxResolved;
 
   // A Global ID resolves only within the active institution. The UUID URL is
   // kept: refresh and history reopen the same physical Box, never a Local ID.
   useEffect(() => {
     if (!isGlobalBoxPending || route.globalBoxId == null) return;
-    if (isLoginRoute || isLoading || needsOrganizationChoice || activeOrganizationId == null) return;
+    if (
+      isLoginRoute ||
+      isLoading ||
+      needsOrganizationChoice ||
+      activeOrganizationId == null
+    )
+      return;
 
     const globalId = route.globalBoxId;
     const organizationId = activeOrganizationId;
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
     const navigationGeneration = navigationGenerationRef.current;
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current
-      && navigationGeneration === navigationGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current &&
+      navigationGeneration === navigationGenerationRef.current;
 
     async function resolveGlobalBoxId() {
       try {
-        const result = await apiGet<{ id: number; global_id: string; global_code: string }>(
-          `/api/boxes/global/${encodeURIComponent(globalId)}/`,
-        );
+        const result = await apiGet<{
+          id: number;
+          global_id: string;
+          global_code: string;
+        }>(`/api/boxes/global/${encodeURIComponent(globalId)}/`);
         if (!isCurrentRequest()) return;
-        setResolvedBoxCode({ organizationId, code: null, globalId, boxId: result.id });
+        setResolvedBoxCode({
+          organizationId,
+          code: null,
+          globalId,
+          boxId: result.id,
+        });
       } catch (requestError) {
         if (!isCurrentRequest()) return;
         // Unknown, uninitialized and foreign identities share one not-found state.
         if (requestError instanceof ApiError && requestError.status === 404) {
-          setResolvedBoxCode({ organizationId, code: null, globalId, boxId: null });
+          setResolvedBoxCode({
+            organizationId,
+            code: null,
+            globalId,
+            boxId: null,
+          });
           return;
         }
         const applicationError = await getApplicationError(requestError);
@@ -1114,23 +1448,39 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, isGlobalBoxPending, isLoading, isLoginRoute, needsOrganizationChoice, route.globalBoxId]);
+  }, [
+    activeOrganizationId,
+    isGlobalBoxPending,
+    isLoading,
+    isLoginRoute,
+    needsOrganizationChoice,
+    route.globalBoxId,
+  ]);
   const selectedZone = useMemo(() => {
     if (route.zoneId == null) return null;
     return data.zones.find((zone) => zone.id === route.zoneId) ?? null;
   }, [data.zones, route.zoneId]);
 
-  const selectedBoxDetail = selectedBoxId != null ? data.boxDetails[selectedBoxId] ?? null : null;
+  const selectedBoxDetail =
+    selectedBoxId != null ? (data.boxDetails[selectedBoxId] ?? null) : null;
   // The detail request starts after the first render of a box reached by id or code.
-  const isBoxDetailPending = selectedBoxId != null && !selectedBoxDetail && !selectedBox;
+  const isBoxDetailPending =
+    selectedBoxId != null && !selectedBoxDetail && !selectedBox;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The detail load keys on the selected box; the presence flag avoids refetching an already loaded detail.
   useEffect(() => {
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current;
 
     async function loadBoxDetail(boxId: number) {
-      const { apiGet, setData, isCurrent: isDetailCurrent } = getOperationRequests(requestGeneration);
+      const {
+        apiGet,
+        setData,
+        isCurrent: isDetailCurrent,
+      } = getOperationRequests(requestGeneration);
       try {
         setIsBoxLoading(true);
         const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
@@ -1161,10 +1511,12 @@ export default function App() {
       return;
     }
 
-    setRecentBoxIds((currentIds) => [
-      selectedBoxId,
-      ...currentIds.filter((currentId) => currentId !== selectedBoxId),
-    ].slice(0, 6));
+    setRecentBoxIds((currentIds) =>
+      [
+        selectedBoxId,
+        ...currentIds.filter((currentId) => currentId !== selectedBoxId),
+      ].slice(0, 6),
+    );
 
     if (lastRecordedBoxIdRef.current === selectedBoxId) return;
     lastRecordedBoxIdRef.current = selectedBoxId;
@@ -1172,7 +1524,10 @@ export default function App() {
     // Access tracking must never prevent someone from opening a box.
     const generation = organizationRequestGenerationRef.current;
     void apiPost<void>(`/api/boxes/${selectedBoxId}/access/`, {}).catch(() => {
-      if (generation === organizationRequestGenerationRef.current && lastRecordedBoxIdRef.current === selectedBoxId) {
+      if (
+        generation === organizationRequestGenerationRef.current &&
+        lastRecordedBoxIdRef.current === selectedBoxId
+      ) {
         lastRecordedBoxIdRef.current = null;
       }
     });
@@ -1187,23 +1542,39 @@ export default function App() {
 
   // Recent boxes come from the dashboard's recent accesses. Only the few that
   // are displayed are fetched, one by one, instead of downloading every box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Recent-box details load once per recent list; already requested ids are tracked in a ref, so re-runs are no-ops.
   useEffect(() => {
-    if (activeTab !== 'pilotage' || isBoxRoute || isLoading || needsOrganizationChoice) return;
+    if (
+      activeTab !== 'pilotage' ||
+      isBoxRoute ||
+      isLoading ||
+      needsOrganizationChoice
+    )
+      return;
     if (activeOrganizationId == null || !data.profile) return;
 
     const requestedIds = requestedRecentBoxIdsRef.current;
     const missingIds = recentBoxIds
       .slice(0, recentBoxLimit)
-      .filter((boxId) => !requestedIds.has(boxId) && !data.boxes.some((box) => box.id === boxId));
+      .filter(
+        (boxId) =>
+          !requestedIds.has(boxId) &&
+          !data.boxes.some((box) => box.id === boxId),
+      );
     if (!missingIds.length) return;
 
-    missingIds.forEach((boxId) => requestedIds.add(boxId));
+    missingIds.forEach((boxId) => {
+      requestedIds.add(boxId);
+    });
     missingIds.forEach((boxId) => {
       // Keep each publication independent: one changed Box must not discard its siblings.
       const { apiGet, setData } = getOperationRequests();
       void apiGet<BoxDetail>(`/api/boxes/${boxId}/`)
         .then((detail) => {
-          setData((current) => ({ ...current, boxes: upsertBoxes(current.boxes, [detail]) }));
+          setData((current) => ({
+            ...current,
+            boxes: upsertBoxes(current.boxes, [detail]),
+          }));
         })
         .catch(() => {
           // A failed recent box is only left out; it is retried on a later visit.
@@ -1238,44 +1609,68 @@ export default function App() {
     const requestGeneration = ++openBoxRequestGenerationRef.current;
     // Cached codes can belong to a retired identity. Resolve before selecting action targets.
     const navigationGeneration = navigationGenerationRef.current;
-    const { apiGet, setData, isCurrent: isDetailCurrent } = getOperationRequests(organizationGeneration);
+    const {
+      apiGet,
+      setData,
+      isCurrent: isDetailCurrent,
+    } = getOperationRequests(organizationGeneration);
     setIsBoxLoading(true);
     void apiGet<BoxDetail>(`/api/boxes/${boxId}/`)
       .then((detail) => {
-        if (organizationGeneration !== organizationRequestGenerationRef.current) return;
-        if (!isRouteRequestCurrent(
-          requestGeneration,
-          openBoxRequestGenerationRef.current,
-          navigationGeneration,
-          navigationGenerationRef.current,
-        )) return;
+        if (organizationGeneration !== organizationRequestGenerationRef.current)
+          return;
+        if (
+          !isRouteRequestCurrent(
+            requestGeneration,
+            openBoxRequestGenerationRef.current,
+            navigationGeneration,
+            navigationGenerationRef.current,
+          )
+        )
+          return;
         setData((current) => mergeBoxDetail(current, detail));
-        navigateTo({ tab: 'pilotage', boxCode: detail.global_code, boxId: detail.id }, `/boxes/${encodeURIComponent(detail.global_code)}`);
+        navigateTo(
+          { tab: 'pilotage', boxCode: detail.global_code, boxId: detail.id },
+          `/boxes/${encodeURIComponent(detail.global_code)}`,
+        );
       })
       .catch(async (requestError) => {
         if (!isDetailCurrent()) return;
-        if (!isRouteRequestCurrent(
-          requestGeneration,
-          openBoxRequestGenerationRef.current,
-          navigationGeneration,
-          navigationGenerationRef.current,
-        )) return;
+        if (
+          !isRouteRequestCurrent(
+            requestGeneration,
+            openBoxRequestGenerationRef.current,
+            navigationGeneration,
+            navigationGenerationRef.current,
+          )
+        )
+          return;
         const applicationError = await getApplicationError(requestError);
-        if (isDetailCurrent() && isRouteRequestCurrent(
-          requestGeneration,
-          openBoxRequestGenerationRef.current,
-          navigationGeneration,
-          navigationGenerationRef.current,
-        )) setError(applicationError);
+        if (
+          isDetailCurrent() &&
+          isRouteRequestCurrent(
+            requestGeneration,
+            openBoxRequestGenerationRef.current,
+            navigationGeneration,
+            navigationGenerationRef.current,
+          )
+        )
+          setError(applicationError);
       })
       .finally(() => {
-        if (organizationGeneration === organizationRequestGenerationRef.current
-          && requestGeneration === openBoxRequestGenerationRef.current) setIsBoxLoading(false);
+        if (
+          organizationGeneration === organizationRequestGenerationRef.current &&
+          requestGeneration === openBoxRequestGenerationRef.current
+        )
+          setIsBoxLoading(false);
       });
   }
 
   function openZone(zoneId: number) {
-    navigateTo({ tab: 'zones', boxCode: null, boxId: null, zoneId }, `/zones/${zoneId}`);
+    navigateTo(
+      { tab: 'zones', boxCode: null, boxId: null, zoneId },
+      `/zones/${zoneId}`,
+    );
   }
 
   function openZoneBoxes(zoneId: number) {
@@ -1285,11 +1680,24 @@ export default function App() {
     );
   }
 
-  function openZoneHistory(zoneId: number, direction: 'arrival' | 'departure' = 'arrival') {
+  function openZoneHistory(
+    zoneId: number,
+    direction: 'arrival' | 'departure' = 'arrival',
+  ) {
     const currentRoute = getCurrentRoute();
-    const navigate = currentRoute.zoneHistory && currentRoute.zoneId === zoneId ? replaceRoute : navigateTo;
+    const navigate =
+      currentRoute.zoneHistory && currentRoute.zoneId === zoneId
+        ? replaceRoute
+        : navigateTo;
     navigate(
-      { tab: 'zones', boxCode: null, boxId: null, zoneId, zoneHistory: true, zoneHistoryDirection: direction },
+      {
+        tab: 'zones',
+        boxCode: null,
+        boxId: null,
+        zoneId,
+        zoneHistory: true,
+        zoneHistoryDirection: direction,
+      },
       `/zones/${zoneId}/history?direction=${direction}`,
     );
   }
@@ -1326,7 +1734,13 @@ export default function App() {
 
   function openAdminSpecies(target: AdminSpeciesTarget) {
     navigateTo(
-      { tab: 'admin', boxCode: null, boxId: null, adminSection: 'species', adminSpecies: target },
+      {
+        tab: 'admin',
+        boxCode: null,
+        boxId: null,
+        adminSection: 'species',
+        adminSpecies: target,
+      },
       adminSpeciesPath(target),
     );
   }
@@ -1336,9 +1750,11 @@ export default function App() {
   }
 
   function addQrLabelToSelection(label: QrLabelItem) {
-    setQrLabelSelection((current) => (
-      current.some((item) => item.id === label.id) ? current : [...current, label]
-    ));
+    setQrLabelSelection((current) =>
+      current.some((item) => item.id === label.id)
+        ? current
+        : [...current, label],
+    );
   }
 
   function clearQrLabelSelection() {
@@ -1346,7 +1762,9 @@ export default function App() {
   }
 
   function removeQrLabelFromSelection(labelId: number) {
-    setQrLabelSelection((current) => current.filter((label) => label.id !== labelId));
+    setQrLabelSelection((current) =>
+      current.filter((label) => label.id !== labelId),
+    );
   }
 
   function openQrLabelSelection() {
@@ -1357,6 +1775,7 @@ export default function App() {
     if (!isPhoneLayout) setIsPhoneQrOpen(false);
   }, [isPhoneLayout]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The guard redirects only when the active tab becomes unavailable; replaceRoute is stable and idempotent.
   useLayoutEffect(() => {
     if (activeTab === 'admin' && !isDesktopApp) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
@@ -1364,12 +1783,20 @@ export default function App() {
     }
     if (isLoading || !data.profile) return;
     if (
-      availableTabs.includes(activeTab)
-      || (activeTab === 'admin' && canUseAdmin && isDesktopApp)
-    ) return;
+      availableTabs.includes(activeTab) ||
+      (activeTab === 'admin' && canUseAdmin && isDesktopApp)
+    )
+      return;
 
     replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
-  }, [activeTab, availableTabs, canUseAdmin, data.profile, isDesktopApp, isLoading]);
+  }, [
+    activeTab,
+    availableTabs,
+    canUseAdmin,
+    data.profile,
+    isDesktopApp,
+    isLoading,
+  ]);
 
   useEffect(() => {
     const shouldLoadExportOptions =
@@ -1380,15 +1807,20 @@ export default function App() {
       activeOrganizationId == null ||
       data.exportOptions ||
       !shouldLoadExportOptions
-    ) return;
+    )
+      return;
 
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;
-    const isCurrentRequest = () => isActive && requestGeneration === organizationRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isActive &&
+      requestGeneration === organizationRequestGenerationRef.current;
 
     async function loadExportOptions() {
       try {
-        const exportOptions = await apiGet<ExportOptions>('/api/exports/options/');
+        const exportOptions = await apiGet<ExportOptions>(
+          '/api/exports/options/',
+        );
         if (!isCurrentRequest()) return;
         setData((current) => ({ ...current, exportOptions }));
         setExportOptionsRequested(false);
@@ -1406,13 +1838,23 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, activeTab, data.exportOptions, exportOptionsRequested, isLoginRoute, needsOrganizationChoice]);
+  }, [
+    activeOrganizationId,
+    activeTab,
+    data.exportOptions,
+    exportOptionsRequested,
+    isLoginRoute,
+    needsOrganizationChoice,
+  ]);
 
   function getInAppHistory() {
     if (!inAppHistoryRef.current) {
       inAppHistoryRef.current = createInAppHistory(
         window.history,
-        { path: getCurrentAppPath(), organization: navigationOrganizationRef.current },
+        {
+          path: getCurrentAppPath(),
+          organization: navigationOrganizationRef.current,
+        },
         (path) => {
           const { isDesktopApp, canUseAdmin } = navigationPolicyRef.current;
           return isRecognizedAppPath(path, isDesktopApp, canUseAdmin);
@@ -1422,7 +1864,10 @@ export default function App() {
     return inAppHistoryRef.current;
   }
 
-  function resetNavigation(path: string, organization = navigationOrganizationRef.current) {
+  function resetNavigation(
+    path: string,
+    organization = navigationOrganizationRef.current,
+  ) {
     getInAppHistory().reset({ path, organization });
     navigationOrganizationRef.current = organization;
     navigationGenerationRef.current += 1;
@@ -1437,7 +1882,10 @@ export default function App() {
 
   function goBack(fallbackPath: string) {
     const result = getInAppHistory().back(
-      { path: getCurrentAppPath(), organization: navigationOrganizationRef.current },
+      {
+        path: getCurrentAppPath(),
+        organization: navigationOrganizationRef.current,
+      },
       fallbackPath,
     );
     if (result === 'pending') return;
@@ -1465,18 +1913,28 @@ export default function App() {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
       return;
     }
-    const result = getInAppHistory().push({ path, organization: navigationOrganizationRef.current });
+    const result = getInAppHistory().push({
+      path,
+      organization: navigationOrganizationRef.current,
+    });
     if (result === 'pending') return;
     navigationGenerationRef.current += 1;
     // A same-path noop can still refresh the resolved box identity.
     setRoute(nextRoute);
   }
 
-  function replaceRoute(nextRoute: RouteState, path: string, invalidate = false) {
+  function replaceRoute(
+    nextRoute: RouteState,
+    path: string,
+    invalidate = false,
+  ) {
     if (invalidate) {
       resetNavigation(path);
     } else {
-      const result = getInAppHistory().replace({ path, organization: navigationOrganizationRef.current });
+      const result = getInAppHistory().replace({
+        path,
+        organization: navigationOrganizationRef.current,
+      });
       if (result === 'pending') return;
       navigationGenerationRef.current += 1;
     }
@@ -1484,7 +1942,8 @@ export default function App() {
   }
 
   async function updateLanguage(language: string) {
-    const { apiPatch, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPatch, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const previousLanguage = getLanguage(data.profile);
     const nextLanguage = setStoredInterfaceLanguage(language);
 
@@ -1548,7 +2007,9 @@ export default function App() {
   }
 
   async function refreshAfterMutation(
-    refresh: () => Promise<unknown>, assertCurrent: () => void, isFresh = () => true,
+    refresh: () => Promise<unknown>,
+    assertCurrent: () => void,
+    isFresh = () => true,
   ) {
     const generation = organizationRequestGenerationRef.current;
     assertCurrent();
@@ -1559,9 +2020,14 @@ export default function App() {
     } catch (requestError) {
       assertCurrent();
       // A later committed Box mutation owns the refresh now; this is not a read failure.
-      if (requestError instanceof BoxDetailSupersededError || !isFresh()) return;
+      if (requestError instanceof BoxDetailSupersededError || !isFresh())
+        return;
       setRefreshRecovery((current) => {
-        if (generation !== organizationRequestGenerationRef.current || !isFresh()) return current;
+        if (
+          generation !== organizationRequestGenerationRef.current ||
+          !isFresh()
+        )
+          return current;
         const recovery = async () => {
           assertCurrent();
           if (isFresh()) {
@@ -1570,10 +2036,16 @@ export default function App() {
               assertCurrent();
             } catch (requestError) {
               assertCurrent();
-              if (!(requestError instanceof BoxDetailSupersededError) && isFresh()) throw requestError;
+              if (
+                !(requestError instanceof BoxDetailSupersededError) &&
+                isFresh()
+              )
+                throw requestError;
             }
           }
-          setRefreshRecovery((pending) => pending === recovery ? null : pending);
+          setRefreshRecovery((pending) =>
+            pending === recovery ? null : pending,
+          );
         };
         recovery.isFresh = isFresh;
         return recovery;
@@ -1590,26 +2062,40 @@ export default function App() {
     } catch {
       // Keep the read-only recovery available; never repeat the mutation.
     } finally {
-      if (generation === organizationRequestGenerationRef.current) setIsRecoveringRefresh(false);
+      if (generation === organizationRequestGenerationRef.current)
+        setIsRecoveringRefresh(false);
     }
   }
 
   function applyMeasurementResult(
-    boxId: number, measurement: BiologicalMeasurement,
+    boxId: number,
+    measurement: BiologicalMeasurement,
     setData: (update: (current: AppData) => AppData) => void,
   ) {
     setData((current) => {
       const detail = current.boxDetails[boxId];
       if (!detail) return current;
-      const measurements = [measurement, ...detail.biological_measurements.filter((item) => item.id !== measurement.id)]
-        .sort((left, right) => right.measured_on.localeCompare(left.measured_on));
+      const measurements = [
+        measurement,
+        ...detail.biological_measurements.filter(
+          (item) => item.id !== measurement.id,
+        ),
+      ].sort((left, right) =>
+        right.measured_on.localeCompare(left.measured_on),
+      );
       return {
         ...mergeBoxDetail(current, {
           ...detail,
           biological_measurements: measurements,
           latest_measurement: measurements[0] ?? null,
-          current_polyp_state: { polyp_count: null, revision: '', source: null },
-          latest_salinity_psu: measurements.find((item) => item.salinity_psu != null)?.salinity_psu ?? null,
+          current_polyp_state: {
+            polyp_count: null,
+            revision: '',
+            source: null,
+          },
+          latest_salinity_psu:
+            measurements.find((item) => item.salinity_psu != null)
+              ?.salinity_psu ?? null,
         }),
         overview: null,
       };
@@ -1617,7 +2103,8 @@ export default function App() {
   }
 
   async function refreshBoxAfterMeasurement(boxId: number) {
-    const { apiGet, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiGet, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
     assertCurrent();
     setData((current) => ({
@@ -1628,20 +2115,33 @@ export default function App() {
     return detail;
   }
 
-  async function mutateDnaValidation(boxId: number, mutation: DnaValidationMutation) {
-    const { apiPost, apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+  async function mutateDnaValidation(
+    boxId: number,
+    mutation: DnaValidationMutation,
+  ) {
+    const { apiPost, apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation();
     const path = `/api/boxes/${boxId}/dna-validation/`;
     if (mutation.operation === 'add') {
       await apiPost(path, { evidence_url: mutation.evidence_url });
     } else if (mutation.operation === 'update') {
-      await apiPatch(path, { evidence_url: mutation.evidence_url, expected_revision: mutation.expected_revision });
+      await apiPatch(path, {
+        evidence_url: mutation.evidence_url,
+        expected_revision: mutation.expected_revision,
+      });
     } else {
-      await apiPost(`${path}revoke/`, { expected_revision: mutation.expected_revision });
+      await apiPost(`${path}revoke/`, {
+        expected_revision: mutation.expected_revision,
+      });
     }
     assertCurrent();
     const publication = commit(boxId);
-    await refreshAfterMutation(() => refreshBoxAfterMeasurement(boxId), assertCurrent, publication.isCurrent);
+    await refreshAfterMutation(
+      () => refreshBoxAfterMeasurement(boxId),
+      assertCurrent,
+      publication.isCurrent,
+    );
     assertCurrent();
   }
 
@@ -1650,10 +2150,44 @@ export default function App() {
     return refreshBoxAfterMeasurement(boxId);
   }
 
-  async function correctMovement(boxId: number, movementId: number, payload: BoxMovementCorrectionPayload) {
-    const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+  // Admin-only write; Django stays the authority and a 403 surfaces to the caller.
+  async function updatePlannedWeekday(
+    boxId: number,
+    plannedWeekday: PlannedWeekday | null,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation();
+    const detail = await apiPatch<BoxDetail>(
+      `/api/boxes/${boxId}/planned-weekday/`,
+      { planned_weekday: plannedWeekday },
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+    }));
+    await refreshAfterMutation(
+      () => refreshBoxAfterMeasurement(boxId),
+      assertCurrent,
+      publication.isCurrent,
+    );
+    assertCurrent();
+  }
+
+  async function correctMovement(
+    boxId: number,
+    movementId: number,
+    payload: BoxMovementCorrectionPayload,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const detail = await apiPatch<BoxDetail>(`/api/boxes/${boxId}/movements/${movementId}/`, payload);
+    const detail = await apiPatch<BoxDetail>(
+      `/api/boxes/${boxId}/movements/${movementId}/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit(boxId);
     // The component owns the subsequent guarded detail and movement refresh.
@@ -1665,7 +2199,8 @@ export default function App() {
   }
 
   async function refreshMovementState(boxId: number) {
-    const { apiGet, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiGet, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const [detail] = await Promise.all([
       apiGet<BoxDetail>(`/api/boxes/${boxId}/`),
       refreshZones('/api/thermal-zones/'),
@@ -1680,18 +2215,29 @@ export default function App() {
   }
 
   async function createMeasurement(boxId: number, payload: MeasurementPayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation();
     try {
-      const created = await apiPost<BiologicalMeasurement>(`/api/boxes/${boxId}/measurements/`, payload);
+      const created = await apiPost<BiologicalMeasurement>(
+        `/api/boxes/${boxId}/measurements/`,
+        payload,
+      );
       assertCurrent();
       const publication = commit(boxId);
       applyMeasurementResult(boxId, created, publication.setData);
-      await refreshAfterMutation(() => refreshBoxAfterMeasurement(boxId), assertCurrent, publication.isCurrent);
+      await refreshAfterMutation(
+        () => refreshBoxAfterMeasurement(boxId),
+        assertCurrent,
+        publication.isCurrent,
+      );
       assertCurrent();
       return created;
     } catch (requestError) {
-      if (isMeasurementWeekConflict(requestError) || isMeasurementEditWindowExpired(requestError)) {
+      if (
+        isMeasurementWeekConflict(requestError) ||
+        isMeasurementEditWindowExpired(requestError)
+      ) {
         try {
           await refreshBoxAfterMeasurement(boxId);
           assertCurrent();
@@ -1704,22 +2250,37 @@ export default function App() {
   }
 
   async function createBox(payload: BoxCreationIntent) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    let result = await apiPost<BoxCreationIntentResult>('/api/boxes/automatic/intents/', payload);
+    let result = await apiPost<BoxCreationIntentResult>(
+      '/api/boxes/automatic/intents/',
+      payload,
+    );
     assertCurrent();
     if (result.status === 'pending') {
-      result = await apiPost<BoxCreationIntentResult>('/api/boxes/automatic/intents/execute/', {
-        request_id: payload.request_id, resume_token: payload.resume_token,
-      });
+      result = await apiPost<BoxCreationIntentResult>(
+        '/api/boxes/automatic/intents/execute/',
+        {
+          request_id: payload.request_id,
+          resume_token: payload.resume_token,
+        },
+      );
       assertCurrent();
     }
     if (result.status === 'rejected' || result.status === 'cancelled') {
       const errors = result.status === 'rejected' ? result.errors : {};
-      const message = Object.values(errors).flat().find((value): value is string => typeof value === 'string') ?? '';
-      throw new ApiError(422, message, { ...errors, code: 'box_creation_intent_settled' });
+      const message =
+        Object.values(errors)
+          .flat()
+          .find((value): value is string => typeof value === 'string') ?? '';
+      throw new ApiError(422, message, {
+        ...errors,
+        code: 'box_creation_intent_settled',
+      });
     }
-    if (result.status !== 'created') throw new TypeError('Unexpected box creation outcome');
+    if (result.status !== 'created')
+      throw new TypeError('Unexpected box creation outcome');
     const detail = result.box;
     const publication = commit(detail.id);
 
@@ -1734,10 +2295,16 @@ export default function App() {
     return detail;
   }
 
-  async function resolveBoxCreation(requestId: string): Promise<BoxCreationResolution> {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+  async function resolveBoxCreation(
+    requestId: string,
+  ): Promise<BoxCreationResolution> {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const result = await apiPost<BoxCreationResolution>('/api/boxes/automatic/resolve/', { request_id: requestId });
+    const result = await apiPost<BoxCreationResolution>(
+      '/api/boxes/automatic/resolve/',
+      { request_id: requestId },
+    );
     assertCurrent();
     if (result.status === 'created') {
       const detail = result.box;
@@ -1754,8 +2321,13 @@ export default function App() {
     return result;
   }
 
-  async function updateMeasurement(boxId: number, measurementId: number, payload: MeasurementPayload) {
-    const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+  async function updateMeasurement(
+    boxId: number,
+    measurementId: number,
+    payload: MeasurementPayload,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation();
     try {
       const updated = await apiPatch<BiologicalMeasurement>(
@@ -1765,11 +2337,18 @@ export default function App() {
       assertCurrent();
       const publication = commit(boxId);
       applyMeasurementResult(boxId, updated, publication.setData);
-      await refreshAfterMutation(() => refreshBoxAfterMeasurement(boxId), assertCurrent, publication.isCurrent);
+      await refreshAfterMutation(
+        () => refreshBoxAfterMeasurement(boxId),
+        assertCurrent,
+        publication.isCurrent,
+      );
       assertCurrent();
       return updated;
     } catch (requestError) {
-      if (isMeasurementWeekConflict(requestError) || isMeasurementEditWindowExpired(requestError)) {
+      if (
+        isMeasurementWeekConflict(requestError) ||
+        isMeasurementEditWindowExpired(requestError)
+      ) {
         try {
           await refreshBoxAfterMeasurement(boxId);
           assertCurrent();
@@ -1782,23 +2361,42 @@ export default function App() {
   }
 
   async function createSubculture(boxId: number, payload: SubculturePayload) {
-    const { apiPost, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const conflictRevision = boxDetailRevisionsRef.current.get(`${operationGeneration}:${boxId}`) ?? 0;
+    const conflictRevision =
+      boxDetailRevisionsRef.current.get(`${operationGeneration}:${boxId}`) ?? 0;
     let result: SubcultureResult;
     try {
-      result = await apiPost<SubcultureResult>(`/api/boxes/${boxId}/subcultures/`, payload);
+      result = await apiPost<SubcultureResult>(
+        `/api/boxes/${boxId}/subcultures/`,
+        payload,
+      );
     } catch (requestError) {
       assertCurrent();
-      if (requestError instanceof ApiError && requestError.status === 409
-          && requestError.data && typeof requestError.data === 'object'
-          && 'code' in requestError.data && requestError.data.code === 'subculture_current_state_changed') {
+      if (
+        requestError instanceof ApiError &&
+        requestError.status === 409 &&
+        requestError.data &&
+        typeof requestError.data === 'object' &&
+        'code' in requestError.data &&
+        requestError.data.code === 'subculture_current_state_changed'
+      ) {
         if ('current_polyp_state' in requestError.data) {
-          const state = requestError.data.current_polyp_state as CurrentPolypState;
+          const state = requestError.data
+            .current_polyp_state as CurrentPolypState;
           setData((current) => {
             const detail = current.boxDetails[boxId];
-            return detail && conflictRevision === (boxDetailRevisionsRef.current.get(`${operationGeneration}:${boxId}`) ?? 0)
-              ? mergeBoxDetail(current, { ...detail, current_polyp_state: state }) : current;
+            return detail &&
+              conflictRevision ===
+                (boxDetailRevisionsRef.current.get(
+                  `${operationGeneration}:${boxId}`,
+                ) ?? 0)
+              ? mergeBoxDetail(current, {
+                  ...detail,
+                  current_polyp_state: state,
+                })
+              : current;
           });
         }
         try {
@@ -1811,20 +2409,29 @@ export default function App() {
     }
     assertCurrent();
     const publication = commit(boxId);
-    const children = result.children.map((child) => ({ child, publication: commit(child.id) }));
+    const children = result.children.map((child) => ({
+      child,
+      publication: commit(child.id),
+    }));
     publication.setData((current) => {
       const detail = current.boxDetails[boxId];
-      const updated = detail ? mergeBoxDetail(current, {
-        ...detail,
-        current_polyp_state: {
-          ...(typeof result.allocated_polyp_count === 'number' && typeof result.parent_polyp_count_after === 'number'
-              && result.allocations.length > 0 && result.allocations.every((allocation) => allocation.allocated_polyps !== null)
-            ? { polyp_count: result.parent_polyp_count_after, source: null }
-            : detail.current_polyp_state),
-          // Every committed event invalidates the intent, even without a quantitative transition.
-          revision: '',
-        },
-      }) : current;
+      const updated = detail
+        ? mergeBoxDetail(current, {
+            ...detail,
+            current_polyp_state: {
+              ...(typeof result.allocated_polyp_count === 'number' &&
+              typeof result.parent_polyp_count_after === 'number' &&
+              result.allocations.length > 0 &&
+              result.allocations.every(
+                (allocation) => allocation.allocated_polyps !== null,
+              )
+                ? { polyp_count: result.parent_polyp_count_after, source: null }
+                : detail.current_polyp_state),
+              // Every committed event invalidates the intent, even without a quantitative transition.
+              revision: '',
+            },
+          })
+        : current;
       return {
         ...updated,
         overview: null,
@@ -1832,21 +2439,34 @@ export default function App() {
       };
     });
     children.forEach(({ child, publication: childPublication }) => {
-      childPublication.setData((current) => ({ ...current, boxes: upsertBoxes(current.boxes, [child]) }));
+      childPublication.setData((current) => ({
+        ...current,
+        boxes: upsertBoxes(current.boxes, [child]),
+      }));
     });
     await Promise.all([
-      refreshAfterMutation(() => refreshBoxAfterMeasurement(boxId), assertCurrent, publication.isCurrent),
-      ...children.map(({ publication: childPublication }) => childPublication.reconcile()),
+      refreshAfterMutation(
+        () => refreshBoxAfterMeasurement(boxId),
+        assertCurrent,
+        publication.isCurrent,
+      ),
+      ...children.map(({ publication: childPublication }) =>
+        childPublication.reconcile(),
+      ),
     ]);
     assertCurrent();
     return result;
   }
 
   async function moveBox(boxId: number, payload: BoxMovePayload) {
-    const { apiGet, apiPost, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiGet, apiPost, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
     try {
-      const detail = await apiPost<BoxDetail>(`/api/boxes/${boxId}/move/`, payload);
+      const detail = await apiPost<BoxDetail>(
+        `/api/boxes/${boxId}/move/`,
+        payload,
+      );
       assertCurrent();
       const publication = commit(boxId);
       publication.setData((current) => ({
@@ -1884,9 +2504,13 @@ export default function App() {
   }
 
   async function deactivateBox(boxId: number, payload: BoxDeactivatePayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const detail = await apiPost<BoxDetail>(`/api/boxes/${boxId}/deactivate/`, payload);
+    const detail = await apiPost<BoxDetail>(
+      `/api/boxes/${boxId}/deactivate/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit(boxId);
 
@@ -1901,9 +2525,13 @@ export default function App() {
   }
 
   async function reactivateBox(boxId: number, payload: BoxActivatePayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const detail = await apiPost<BoxDetail>(`/api/boxes/${boxId}/activate/`, payload);
+    const detail = await apiPost<BoxDetail>(
+      `/api/boxes/${boxId}/activate/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit(boxId);
 
@@ -1918,9 +2546,13 @@ export default function App() {
   }
 
   async function qualifyBox(boxId: number, payload: BoxQualifyPayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
-    const detail = await apiPost<BoxDetail>(`/api/boxes/${boxId}/qualify/`, payload);
+    const detail = await apiPost<BoxDetail>(
+      `/api/boxes/${boxId}/qualify/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit(boxId);
 
@@ -1934,8 +2566,12 @@ export default function App() {
     assertCurrent();
   }
 
-  async function assignBoxInitialLocation(boxId: number, payload: BoxInitialLocationPayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+  async function assignBoxInitialLocation(
+    boxId: number,
+    payload: BoxInitialLocationPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
     const detail = await apiPost<BoxDetail>(
       `/api/admin/box-inventory/${boxId}/assign-location/`,
@@ -1958,7 +2594,8 @@ export default function App() {
   }
 
   async function qualifyBoxesBatch(payload: BoxInventoryBatchQualifyPayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginBoxMutation(true);
     const result = await apiPost<BoxInventoryBatchResult>(
       '/api/admin/box-inventory/batch-qualify/',
@@ -1969,21 +2606,28 @@ export default function App() {
       const publication = commit(item.box_id);
       publication.setData((current) => {
         const project = <T extends BoxItem>(box: T): T => ({
-          ...box, status: item.status,
+          ...box,
+          status: item.status,
           thermal_zone: item.status === 'inactive' ? null : box.thermal_zone,
         });
         const detail = current.boxDetails[item.box_id];
         return {
           ...current,
-          boxes: current.boxes.map((box) => box.id === item.box_id ? project(box) : box),
-          boxDetails: detail ? { ...current.boxDetails, [item.box_id]: project(detail) } : current.boxDetails,
+          boxes: current.boxes.map((box) =>
+            box.id === item.box_id ? project(box) : box,
+          ),
+          boxDetails: detail
+            ? { ...current.boxDetails, [item.box_id]: project(detail) }
+            : current.boxDetails,
           overview: null,
           exportOptions: null,
         };
       });
       return publication;
     });
-    await Promise.all(publications.map((publication) => publication.reconcile()));
+    await Promise.all(
+      publications.map((publication) => publication.reconcile()),
+    );
     assertCurrent();
     return result;
   }
@@ -1996,8 +2640,12 @@ export default function App() {
   }
 
   async function createThermalZone(payload: ThermalZonePayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
-    const created = await apiPost<Pick<ThermalZone, 'id'>>('/api/thermal-zones/', payload);
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const created = await apiPost<Pick<ThermalZone, 'id'>>(
+      '/api/thermal-zones/',
+      payload,
+    );
     assertCurrent();
     zoneCollectionRevisionRef.current += 1;
     await refreshAfterMutation(async () => {
@@ -2009,8 +2657,12 @@ export default function App() {
     return { id: created.id };
   }
 
-  async function updateThermalZone(zoneId: number, payload: ThermalZoneUpdatePayload) {
-    const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+  async function updateThermalZone(
+    zoneId: number,
+    payload: ThermalZoneUpdatePayload,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginZoneMutation(zoneId);
     await apiPatch<ThermalZone>(`/api/thermal-zones/${zoneId}/`, payload);
     assertCurrent();
@@ -2025,13 +2677,16 @@ export default function App() {
 
   async function getThermalZoneDeletion(zoneId: number) {
     const { apiGet, assertCurrent } = getOperationRequests(operationGeneration);
-    const eligibility = await apiGet<ThermalZoneDeletionEligibility>(`/api/thermal-zones/${zoneId}/deletion/`);
+    const eligibility = await apiGet<ThermalZoneDeletionEligibility>(
+      `/api/thermal-zones/${zoneId}/deletion/`,
+    );
     assertCurrent();
     return eligibility;
   }
 
   async function deleteThermalZone(zoneId: number) {
-    const { apiDelete, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiDelete, assertCurrent } =
+      getOperationRequests(operationGeneration);
     // The server deletes only a never-used location; a refusal is thrown as is.
     await apiDelete<void>(`/api/thermal-zones/${zoneId}/`);
     assertCurrent();
@@ -2044,10 +2699,17 @@ export default function App() {
     assertCurrent();
   }
 
-  async function recordManualTemperature(zoneId: number, payload: ManualTemperaturePayload) {
-    const { apiPost, setData, assertCurrent } = getOperationRequests(operationGeneration);
+  async function recordManualTemperature(
+    zoneId: number,
+    payload: ManualTemperaturePayload,
+  ) {
+    const { apiPost, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginZoneMutation(zoneId);
-    const zone = await apiPost<ThermalZone>(`/api/thermal-zones/${zoneId}/temperature/`, payload);
+    const zone = await apiPost<ThermalZone>(
+      `/api/thermal-zones/${zoneId}/temperature/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit();
     publication.setData((current) => ({
@@ -2062,16 +2724,18 @@ export default function App() {
   }
 
   async function refreshZoneSalinityCapability(zoneId: number) {
-    const { apiGet, setData, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiGet, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const key = String(zoneId);
     const revision = zoneRevisionsRef.current.get(key) ?? 0;
     const readKey = `salinity:${zoneId}`;
     const readRevision = (zoneRevisionsRef.current.get(readKey) ?? 0) + 1;
     zoneRevisionsRef.current.set(readKey, readRevision);
     const collectionRead = zoneCollectionReadRef.current;
-    const isCurrent = () => revision === (zoneRevisionsRef.current.get(key) ?? 0)
-      && readRevision === zoneRevisionsRef.current.get(readKey)
-      && collectionRead === zoneCollectionReadRef.current;
+    const isCurrent = () =>
+      revision === (zoneRevisionsRef.current.get(key) ?? 0) &&
+      readRevision === zoneRevisionsRef.current.get(readKey) &&
+      collectionRead === zoneCollectionReadRef.current;
     const readings = await apiGet<ZoneSalinityMeasurement[]>(
       `/api/thermal-zones/${zoneId}/salinity/history/`,
     );
@@ -2079,21 +2743,37 @@ export default function App() {
     if (!isCurrent()) return;
     // A partial salinity projection must not cancel an independent queued zone payload.
     const capabilityKey = `capability:${zoneId}`;
-    zoneRevisionsRef.current.set(capabilityKey, (zoneRevisionsRef.current.get(capabilityKey) ?? 0) + 1);
+    zoneRevisionsRef.current.set(
+      capabilityKey,
+      (zoneRevisionsRef.current.get(capabilityKey) ?? 0) + 1,
+    );
     zoneCollectionRevisionRef.current += 1;
-    setData((current) => isCurrent() ? {
-      ...current,
-      zones: current.zones.map((zone) => zone.id === zoneId
-        ? { ...zone, latest_salinity: readings[0] ?? null }
-        : zone),
-    } : current);
+    setData((current) =>
+      isCurrent()
+        ? {
+            ...current,
+            zones: current.zones.map((zone) =>
+              zone.id === zoneId
+                ? { ...zone, latest_salinity: readings[0] ?? null }
+                : zone,
+            ),
+          }
+        : current,
+    );
     assertCurrent();
   }
 
-  async function recordManualSalinity(zoneId: number, payload: ManualSalinityPayload) {
-    const { apiPost, assertCurrent } = getOperationRequests(operationGeneration);
+  async function recordManualSalinity(
+    zoneId: number,
+    payload: ManualSalinityPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginZoneMutation(zoneId);
-    const zone = await apiPost<ThermalZone>(`/api/thermal-zones/${zoneId}/salinity/`, payload);
+    const zone = await apiPost<ThermalZone>(
+      `/api/thermal-zones/${zoneId}/salinity/`,
+      payload,
+    );
     assertCurrent();
     const publication = commit();
     publication.setData((current) => ({
@@ -2110,7 +2790,8 @@ export default function App() {
     measurementId: number,
     payload: ManualSalinityUpdatePayload,
   ) {
-    const { apiPatch, assertCurrent } = getOperationRequests(operationGeneration);
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
     const commit = beginZoneMutation(zoneId);
     const zone = await apiPatch<ThermalZone>(
       `/api/thermal-zones/${zoneId}/salinity/${measurementId}/`,
@@ -2131,7 +2812,8 @@ export default function App() {
     const nextPath = new URLSearchParams(window.location.search).get('next');
     // Access is checked by the existing guards after profile bootstrap. Recognize
     // the destination now without treating an unknown parser fallback as home.
-    const destination = nextPath && isRecognizedAppPath(nextPath, true, true) ? nextPath : '/';
+    const destination =
+      nextPath && isRecognizedAppPath(nextPath, true, true) ? nextPath : '/';
     if (isSharedPath(destination)) {
       navigateShared(destination, true);
       return;
@@ -2164,7 +2846,12 @@ export default function App() {
   }
 
   if (isLoginRoute) {
-    return <>{demoBanner}<LoginPage onAuthenticated={handleAuthenticated} t={t} /></>;
+    return (
+      <>
+        {demoBanner}
+        <LoginPage onAuthenticated={handleAuthenticated} t={t} />
+      </>
+    );
   }
 
   if (needsOrganizationChoice && data.profile) {
@@ -2186,17 +2873,24 @@ export default function App() {
 
   // Routes that need every box wait for the list on their own, so the rest of
   // the application stays usable while it loads or if it fails.
-  const isBoxCollectionLoading = !isBoxCollectionReady && boxCollection.status !== 'error';
-  const requestBoxCollectionRetry = () => void requestBoxCollection({ retry: true });
-  const boxCollectionError = boxCollection.status === 'error' ? (
-    <section className="login-notice" role="alert">
-      <h2>{t('pageLoadErrorTitle')}</h2>
-      <p>{t('boxCollectionLoadError')}</p>
-      <button className="secondary-button" type="button" onClick={requestBoxCollectionRetry}>
-        {t('boxCollectionRetry')}
-      </button>
-    </section>
-  ) : null;
+  const isBoxCollectionLoading =
+    !isBoxCollectionReady && boxCollection.status !== 'error';
+  const requestBoxCollectionRetry = () =>
+    void requestBoxCollection({ retry: true });
+  const boxCollectionError =
+    boxCollection.status === 'error' ? (
+      <section className="login-notice" role="alert">
+        <h2>{t('pageLoadErrorTitle')}</h2>
+        <p>{t('boxCollectionLoadError')}</p>
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={requestBoxCollectionRetry}
+        >
+          {t('boxCollectionRetry')}
+        </button>
+      </section>
+    ) : null;
 
   const brandIdentity = (
     <>
@@ -2214,7 +2908,9 @@ export default function App() {
     <main
       className={`app-shell${isEffectiveCollapsed ? ' is-sidebar-collapsed' : ''}${isTabletLayout ? ' is-tablet-rail' : ''}`}
     >
-      <aside className={isEffectiveCollapsed ? 'sidebar is-collapsed' : 'sidebar'}>
+      <aside
+        className={isEffectiveCollapsed ? 'sidebar is-collapsed' : 'sidebar'}
+      >
         <div className="brand-switcher">
           {selectableOrganizations.length > 1 ? (
             <button
@@ -2232,7 +2928,9 @@ export default function App() {
 
           {isOrganizationMenuOpen && selectableOrganizations.length > 1 ? (
             <div className="organization-menu" role="menu">
-              <p className="organization-menu-title">{t('organizationMenuTitle')}</p>
+              <p className="organization-menu-title">
+                {t('organizationMenuTitle')}
+              </p>
               {selectableOrganizations.map((organization) => {
                 const role = getMembershipRoleLabel(
                   data.profile,
@@ -2242,7 +2940,11 @@ export default function App() {
                 return (
                   <button
                     key={organization.id}
-                    className={organization.id === activeOrganization?.id ? 'is-active' : ''}
+                    className={
+                      organization.id === activeOrganization?.id
+                        ? 'is-active'
+                        : ''
+                    }
                     type="button"
                     role="menuitem"
                     onClick={() => void chooseOrganization(organization.id)}
@@ -2251,7 +2953,11 @@ export default function App() {
                       <strong>{organization.name}</strong>
                       {role ? <small>{role}</small> : null}
                     </span>
-                    {organization.id === activeOrganization?.id ? <span aria-hidden="true">{t('profileDefaultOrganization')}</span> : null}
+                    {organization.id === activeOrganization?.id ? (
+                      <span aria-hidden="true">
+                        {t('profileDefaultOrganization')}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -2277,7 +2983,11 @@ export default function App() {
             return (
               <button
                 key={tab}
-                className={tab === activeTab ? `tab tab-${tab} is-active` : `tab tab-${tab}`}
+                className={
+                  tab === activeTab
+                    ? `tab tab-${tab} is-active`
+                    : `tab tab-${tab}`
+                }
                 type="button"
                 aria-label={isNavLabelHidden ? label : undefined}
                 title={isNavLabelHidden ? label : undefined}
@@ -2286,7 +2996,11 @@ export default function App() {
                 {isDesktopApp || isTabletLayout ? (
                   <span className="tab-icon-slot" aria-hidden="true">
                     <PolypbaseIcon
-                      name={tab === 'labels' && isTabletLayout ? 'label-qr' : TAB_ICONS[tab]}
+                      name={
+                        tab === 'labels' && isTabletLayout
+                          ? 'label-qr'
+                          : TAB_ICONS[tab]
+                      }
                       size={isTabletLayout ? 22 : 19}
                       className="tab-icon"
                     />
@@ -2313,8 +3027,12 @@ export default function App() {
               className="sidebar-toggle"
               type="button"
               onClick={toggleSidebar}
-              aria-label={isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')}
-              title={isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')}
+              aria-label={
+                isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')
+              }
+              title={
+                isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')
+              }
             >
               <PolypbaseIcon
                 name={isSidebarCollapsed ? 'chevrons-right' : 'chevrons-left'}
@@ -2328,8 +3046,20 @@ export default function App() {
 
       <section className="workspace">
         {demoBanner}
-        {!isBoxRoute && !isZoneRoute && !(activeTab === 'admin' && route.adminSection === 'species' && route.adminSpecies) ? (
-          <header className={activeTab === 'pilotage' ? 'page-heading pilotage-page-heading' : 'page-heading'}>
+        {!isBoxRoute &&
+        !isZoneRoute &&
+        !(
+          activeTab === 'admin' &&
+          route.adminSection === 'species' &&
+          route.adminSpecies
+        ) ? (
+          <header
+            className={
+              activeTab === 'pilotage'
+                ? 'page-heading pilotage-page-heading'
+                : 'page-heading'
+            }
+          >
             <h1>{getTitle(activeTab, t)}</h1>
             {activeTab === 'pilotage' && !isPhoneLayout && canCreateBox ? (
               <button
@@ -2347,7 +3077,12 @@ export default function App() {
         {refreshRecovery ? (
           <section className="login-notice" role="status">
             <p>{t('mutationRefreshFailed')}</p>
-            <button className="secondary-button" type="button" disabled={isRecoveringRefresh} onClick={() => void recoverMutationRefresh()}>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={isRecoveringRefresh}
+              onClick={() => void recoverMutationRefresh()}
+            >
               {t('reloadAction')}
             </button>
           </section>
@@ -2356,12 +3091,18 @@ export default function App() {
         {error ? (
           <div className="workspace-page">
             <ApplicationErrorNotice
-              actionHref={error.requiresAuthentication
-                ? `/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`
-                : `${window.location.pathname}${window.location.search}`}
+              actionHref={
+                error.requiresAuthentication
+                  ? `/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`
+                  : `${window.location.pathname}${window.location.search}`
+              }
               labels={{
-                action: error.requiresAuthentication ? t('loginAction') : t('reloadAction'),
-                title: error.requiresAuthentication ? t('loginRequired') : t('pageLoadErrorTitle'),
+                action: error.requiresAuthentication
+                  ? t('loginAction')
+                  : t('reloadAction'),
+                title: error.requiresAuthentication
+                  ? t('loginRequired')
+                  : t('pageLoadErrorTitle'),
               }}
               message={error.message}
             />
@@ -2371,237 +3112,279 @@ export default function App() {
         {!error && (
           <div className="workspace-page" key={workspacePageKey}>
             <Suspense
-              fallback={(
+              fallback={
                 <PageLoader
                   label={t('pageLoading')}
-                  variant={getRouteLoaderVariant(activeTab, isBoxRoute, isZoneRoute)}
+                  variant={getRouteLoaderVariant(
+                    activeTab,
+                    isBoxRoute,
+                    isZoneRoute,
+                  )}
+                />
+              }
+            >
+              {activeTab === 'pilotage' && isBoxRoute && (
+                <BoxPage
+                  key={`${activeOrganizationId}:${selectedBoxId}`}
+                  box={selectedBoxDetail ?? selectedBox}
+                  zones={data.zones}
+                  profile={data.profile}
+                  language={language}
+                  qrLabelSelection={qrLabelSelection}
+                  isLoading={
+                    isLoading ||
+                    isBoxLoading ||
+                    isBoxCodePending ||
+                    isGlobalBoxPending ||
+                    isBoxDetailPending
+                  }
+                  onCreateMeasurement={createMeasurement}
+                  isOperationCurrent={() =>
+                    operationGeneration ===
+                    organizationRequestGenerationRef.current
+                  }
+                  onUpdateMeasurement={updateMeasurement}
+                  onRefreshMeasurementState={refreshBoxAfterMeasurement}
+                  onCorrectMovement={correctMovement}
+                  onRefreshMovementState={refreshMovementState}
+                  onMutateDnaValidation={mutateDnaValidation}
+                  onRefreshDnaValidation={refreshDnaValidation}
+                  onUpdatePlannedWeekday={updatePlannedWeekday}
+                  onCreateSubculture={createSubculture}
+                  onMoveBox={moveBox}
+                  onDeactivateBox={deactivateBox}
+                  onReactivateBox={reactivateBox}
+                  onLoadLineageGraph={loadLineageGraph}
+                  measurementPrefill={measurementPrefill}
+                  onMeasurementPrefillConsumed={() =>
+                    setMeasurementPrefill(null)
+                  }
+                  onOpenBox={openBox}
+                  onOpenZone={openZone}
+                  onAddQrLabel={addQrLabelToSelection}
+                  onBack={closeBoxPage}
+                  onOpenQrLabelSelection={openQrLabelSelection}
+                  confirmAction={confirmAction}
+                  t={t}
                 />
               )}
-            >
-            {activeTab === 'pilotage' && isBoxRoute && (
-              <BoxPage
-                key={`${activeOrganizationId}:${selectedBoxId}`}
-                box={selectedBoxDetail ?? selectedBox}
-                zones={data.zones}
-                profile={data.profile}
-                language={language}
-                qrLabelSelection={qrLabelSelection}
-                isLoading={isLoading || isBoxLoading || isBoxCodePending || isGlobalBoxPending || isBoxDetailPending}
-                onCreateMeasurement={createMeasurement}
-                isOperationCurrent={() => operationGeneration === organizationRequestGenerationRef.current}
-                onUpdateMeasurement={updateMeasurement}
-                onRefreshMeasurementState={refreshBoxAfterMeasurement}
-                onCorrectMovement={correctMovement}
-                onRefreshMovementState={refreshMovementState}
-                onMutateDnaValidation={mutateDnaValidation}
-                onRefreshDnaValidation={refreshDnaValidation}
-                onCreateSubculture={createSubculture}
-                onMoveBox={moveBox}
-                onDeactivateBox={deactivateBox}
-                onReactivateBox={reactivateBox}
-                onLoadLineageGraph={loadLineageGraph}
-                measurementPrefill={measurementPrefill}
-                onMeasurementPrefillConsumed={() => setMeasurementPrefill(null)}
-                onOpenBox={openBox}
-                onOpenZone={openZone}
-                onAddQrLabel={addQrLabelToSelection}
-                onBack={closeBoxPage}
-                onOpenQrLabelSelection={openQrLabelSelection}
-                confirmAction={confirmAction}
-                t={t}
-              />
-            )}
 
-            {activeTab === 'pilotage' && !isBoxRoute && (
-              <PilotageView
-                activeOrganizationId={activeOrganizationId}
-                boxes={data.boxes}
-                boxCollectionStatus={boxCollection.status}
-                onRetryBoxCollection={requestBoxCollectionRetry}
-                onResolveBoxCode={findBoxIdByCode}
-                exportOptions={data.exportOptions}
-                isLoading={isLoading}
-                isCreateBoxOpen={isCreateBoxOpen}
-                isPhoneLayout={isPhoneLayout}
-                isOptionsLoading={isExportOptionsLoading}
-                profile={data.profile}
-                search={search}
-                searchResults={filteredBoxes}
-                recentBoxes={recentBoxes}
-                onCreateBox={createBox}
-                onResolveBoxCreation={resolveBoxCreation}
-                isOperationCurrent={() => operationGeneration === organizationRequestGenerationRef.current}
-                onCreateBoxOpenChange={setIsCreateBoxOpen}
-                onRequestOptions={() => setExportOptionsRequested(true)}
-                onSearch={setSearch}
-                onSelectBox={openBox}
-                t={t}
-              />
-            )}
-
-            {activeTab === 'overview' && (
-              <OverviewView
-                key={activeOrganizationId}
-                loadHistory={loadOverviewHistory}
-                boxes={data.overview}
-                isLoading={isLoading || isOverviewLoading}
-                language={language}
-                onSelectBox={openBox}
-                onOpenZone={openZone}
-                t={t}
-              />
-            )}
-
-            {activeTab === 'zones' && (
-              route.zoneId != null ? (
-                route.zoneHistory ? (
-                  <ZoneMovementHistoryPage
-                    direction={route.zoneHistoryDirection ?? 'arrival'}
-                    isLoading={isLoading}
-                    language={language}
-                    zone={selectedZone}
-                    onBack={() => closeZoneSubview(route.zoneId as number)}
-                    onChangeDirection={(direction) => openZoneHistory(route.zoneId as number, direction)}
-                    onOpenBox={openBox}
-                    t={t}
-                  />
-                ) : boxCollectionError ? (
-                  boxCollectionError
-                ) : route.zoneBoxes ? (
-                  <ZoneBoxesPage
-                    boxes={data.boxes}
-                    isLoading={isLoading || isBoxCollectionLoading}
-                    language={language}
-                    zone={selectedZone}
-                    onBack={() => closeZoneSubview(route.zoneId as number)}
-                    onOpenBox={openBox}
-                    t={t}
-                  />
-                ) : (
-                  <ZoneDetailPage
-                    boxes={data.boxes}
-                    isLoading={isLoading || isBoxCollectionLoading}
-                    language={language}
-                    zone={selectedZone}
-                    canRecordManualTemperature={userCanWriteLabData(
-                      data.profile,
-                      selectedZone?.organization.id ?? -1,
-                    )}
-                    onBack={closeZonePage}
-                    onOpenBox={openBox}
-                    onOpenBoxes={openZoneBoxes}
-                    onOpenHistory={openZoneHistory}
-                    onRecordManualSalinity={recordManualSalinity}
-                    onRefreshZoneSalinityCapability={refreshZoneSalinityCapability}
-                    onRecordManualTemperature={recordManualTemperature}
-                    onUpdateManualSalinity={updateManualSalinity}
-                    t={t}
-                  />
-                )
-              ) : boxCollectionError ?? (
-                <ZonesView
+              {activeTab === 'pilotage' && !isBoxRoute && (
+                <PilotageView
+                  activeOrganizationId={activeOrganizationId}
                   boxes={data.boxes}
-                  isLoading={isLoading || isBoxCollectionLoading}
-                  zones={data.zones}
+                  boxCollectionStatus={boxCollection.status}
+                  onRetryBoxCollection={requestBoxCollectionRetry}
+                  onResolveBoxCode={findBoxIdByCode}
+                  exportOptions={data.exportOptions}
+                  isLoading={isLoading}
+                  isCreateBoxOpen={isCreateBoxOpen}
+                  isPhoneLayout={isPhoneLayout}
+                  isOptionsLoading={isExportOptionsLoading}
+                  profile={data.profile}
+                  search={search}
+                  searchResults={filteredBoxes}
+                  recentBoxes={recentBoxes}
+                  onCreateBox={createBox}
+                  onResolveBoxCreation={resolveBoxCreation}
+                  isOperationCurrent={() =>
+                    operationGeneration ===
+                    organizationRequestGenerationRef.current
+                  }
+                  onCreateBoxOpenChange={setIsCreateBoxOpen}
+                  onRequestOptions={() => setExportOptionsRequested(true)}
+                  onSearch={setSearch}
+                  onSelectBox={openBox}
+                  t={t}
+                />
+              )}
+
+              {activeTab === 'overview' && (
+                <OverviewView
+                  key={activeOrganizationId}
+                  loadHistory={loadOverviewHistory}
+                  boxes={data.overview}
+                  isLoading={isLoading || isOverviewLoading}
+                  language={language}
+                  onSelectBox={openBox}
                   onOpenZone={openZone}
                   t={t}
                 />
-              )
-            )}
+              )}
 
-            {activeTab === 'exports' && (
-              <ExportsView
-                isLoading={isLoading || isExportOptionsLoading}
-                options={data.exportOptions}
-                language={language}
-              />
-            )}
+              {activeTab === 'zones' &&
+                (route.zoneId != null ? (
+                  route.zoneHistory ? (
+                    <ZoneMovementHistoryPage
+                      direction={route.zoneHistoryDirection ?? 'arrival'}
+                      isLoading={isLoading}
+                      language={language}
+                      zone={selectedZone}
+                      onBack={() => closeZoneSubview(route.zoneId as number)}
+                      onChangeDirection={(direction) =>
+                        openZoneHistory(route.zoneId as number, direction)
+                      }
+                      onOpenBox={openBox}
+                      t={t}
+                    />
+                  ) : boxCollectionError ? (
+                    boxCollectionError
+                  ) : route.zoneBoxes ? (
+                    <ZoneBoxesPage
+                      boxes={data.boxes}
+                      isLoading={isLoading || isBoxCollectionLoading}
+                      language={language}
+                      zone={selectedZone}
+                      onBack={() => closeZoneSubview(route.zoneId as number)}
+                      onOpenBox={openBox}
+                      t={t}
+                    />
+                  ) : (
+                    <ZoneDetailPage
+                      boxes={data.boxes}
+                      isLoading={isLoading || isBoxCollectionLoading}
+                      language={language}
+                      zone={selectedZone}
+                      canRecordManualTemperature={userCanWriteLabData(
+                        data.profile,
+                        selectedZone?.organization.id ?? -1,
+                      )}
+                      onBack={closeZonePage}
+                      onOpenBox={openBox}
+                      onOpenBoxes={openZoneBoxes}
+                      onOpenHistory={openZoneHistory}
+                      onRecordManualSalinity={recordManualSalinity}
+                      onRefreshZoneSalinityCapability={
+                        refreshZoneSalinityCapability
+                      }
+                      onRecordManualTemperature={recordManualTemperature}
+                      onUpdateManualSalinity={updateManualSalinity}
+                      t={t}
+                    />
+                  )
+                ) : (
+                  (boxCollectionError ?? (
+                    <ZonesView
+                      boxes={data.boxes}
+                      isLoading={isLoading || isBoxCollectionLoading}
+                      zones={data.zones}
+                      onOpenZone={openZone}
+                      t={t}
+                    />
+                  ))
+                ))}
 
-            {activeTab === 'admin' && isDesktopApp && (
-              <AdminView
-                activeOrganizationId={activeOrganizationId}
-                activeSection={route.adminSection ?? 'accounts'}
-                speciesTarget={route.adminSpecies ?? null}
-                onOpenSpecies={openAdminSpecies}
-                onCloseSpecies={closeAdminSpecies}
-                boxes={data.boxes}
-                boxCollectionStatus={boxCollection.status}
-                onRetryBoxCollection={() => void requestBoxCollection({ retry: true, force: route.adminSection === 'species' })}
-                isLoading={isLoading}
-                language={language}
-                profile={data.profile}
-                onResponsableChange={updateProfileMembershipResponsable}
-                onSelectSection={openAdminSection}
-                onCreateZone={createThermalZone}
-                onUpdateZone={updateThermalZone}
-                onLoadZoneDeletion={getThermalZoneDeletion}
-                onDeleteZone={deleteThermalZone}
-                onAssignBoxLocation={assignBoxInitialLocation}
-                onOpenBox={openBox}
-                onOpenZone={openZone}
-                onBatchQualifyBoxes={qualifyBoxesBatch}
-                onDeactivateBox={deactivateBox}
-                onQualifyBox={qualifyBox}
-                onReactivateBox={reactivateBox}
-                onEditMeasurement={editMeasurementFromHistory}
-                onCreateBoxForStrain={canCreateBox ? setAdminBoxStrainId : undefined}
-                t={t}
-                zones={data.zones}
-              />
-            )}
+              {activeTab === 'exports' && (
+                <ExportsView
+                  isLoading={isLoading || isExportOptionsLoading}
+                  options={data.exportOptions}
+                  language={language}
+                />
+              )}
 
-            {activeTab === 'admin' && canCreateBox && isDesktopApp && adminBoxStrainId != null ? (
-              <CreateBoxPanel
-                key={`admin:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${adminBoxStrainId}`}
-                exportOptions={data.exportOptions}
-                initialStrainId={adminBoxStrainId}
-                lockStrain
-                isOpen
-                isOptionsLoading={isExportOptionsLoading}
-                presentation="modal"
-                profile={data.profile}
-                t={t}
-                onCreateBox={createBox}
-                onResolveBoxCreation={resolveBoxCreation}
-                isOperationCurrent={() => operationGeneration === organizationRequestGenerationRef.current}
-                onOpenChange={(isOpen) => { if (!isOpen) setAdminBoxStrainId(null); }}
-                onRequestOptions={() => setExportOptionsRequested(true)}
-                onSelectBox={openBox}
-              />
-            ) : null}
+              {activeTab === 'admin' && isDesktopApp && (
+                <AdminView
+                  activeOrganizationId={activeOrganizationId}
+                  activeSection={route.adminSection ?? 'accounts'}
+                  speciesTarget={route.adminSpecies ?? null}
+                  onOpenSpecies={openAdminSpecies}
+                  onCloseSpecies={closeAdminSpecies}
+                  boxes={data.boxes}
+                  boxCollectionStatus={boxCollection.status}
+                  onRetryBoxCollection={() =>
+                    void requestBoxCollection({
+                      retry: true,
+                      force: route.adminSection === 'species',
+                    })
+                  }
+                  isLoading={isLoading}
+                  language={language}
+                  profile={data.profile}
+                  onResponsableChange={updateProfileMembershipResponsable}
+                  onSelectSection={openAdminSection}
+                  onCreateZone={createThermalZone}
+                  onUpdateZone={updateThermalZone}
+                  onLoadZoneDeletion={getThermalZoneDeletion}
+                  onDeleteZone={deleteThermalZone}
+                  onAssignBoxLocation={assignBoxInitialLocation}
+                  onOpenBox={openBox}
+                  onOpenZone={openZone}
+                  onBatchQualifyBoxes={qualifyBoxesBatch}
+                  onDeactivateBox={deactivateBox}
+                  onQualifyBox={qualifyBox}
+                  onReactivateBox={reactivateBox}
+                  onEditMeasurement={editMeasurementFromHistory}
+                  onCreateBoxForStrain={
+                    canCreateBox ? setAdminBoxStrainId : undefined
+                  }
+                  t={t}
+                  zones={data.zones}
+                />
+              )}
 
-            {activeTab === 'labels' && (boxCollectionError ?? (
-              <LabelsView
-                boxes={data.boxes}
-                isLoading={isLoading || isBoxCollectionLoading}
-                labels={getLabelsViewLabels(t)}
-                language={language}
-                profile={data.profile}
-                qrLabelSelection={qrLabelSelection}
-                t={t}
-                onOpenBox={openBox}
-                onAddQrLabel={addQrLabelToSelection}
-                onClearQrLabelSelection={clearQrLabelSelection}
-                onRemoveQrLabel={removeQrLabelFromSelection}
-              />
-            ))}
+              {activeTab === 'admin' &&
+              canCreateBox &&
+              isDesktopApp &&
+              adminBoxStrainId != null ? (
+                <CreateBoxPanel
+                  key={`admin:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${adminBoxStrainId}`}
+                  exportOptions={data.exportOptions}
+                  initialStrainId={adminBoxStrainId}
+                  lockStrain
+                  isOpen
+                  isOptionsLoading={isExportOptionsLoading}
+                  presentation="modal"
+                  profile={data.profile}
+                  t={t}
+                  onCreateBox={createBox}
+                  onResolveBoxCreation={resolveBoxCreation}
+                  isOperationCurrent={() =>
+                    operationGeneration ===
+                    organizationRequestGenerationRef.current
+                  }
+                  onOpenChange={(isOpen) => {
+                    if (!isOpen) setAdminBoxStrainId(null);
+                  }}
+                  onRequestOptions={() => setExportOptionsRequested(true)}
+                  onSelectBox={openBox}
+                />
+              ) : null}
 
-            {activeTab === 'profile' && (
-              <ProfileView
-                isLoading={isLoading}
-                labels={getProfileLabels(t)}
-                language={language}
-                profile={data.profile}
-                activeOrganizationId={activeOrganizationId}
-                canOpenAdmin={canUseAdmin && isDesktopApp}
-                onSelectOrganization={(organizationId) => void chooseOrganization(organizationId)}
-                onOpenAdmin={() => openTab('admin')}
-                onOpenBox={openBox}
-                onLogout={logoutCurrentUser}
-                onUpdateLanguage={updateLanguage}
-                t={t}
-              />
-            )}
+              {activeTab === 'labels' &&
+                (boxCollectionError ?? (
+                  <LabelsView
+                    boxes={data.boxes}
+                    isLoading={isLoading || isBoxCollectionLoading}
+                    labels={getLabelsViewLabels(t)}
+                    language={language}
+                    profile={data.profile}
+                    qrLabelSelection={qrLabelSelection}
+                    t={t}
+                    onOpenBox={openBox}
+                    onAddQrLabel={addQrLabelToSelection}
+                    onClearQrLabelSelection={clearQrLabelSelection}
+                    onRemoveQrLabel={removeQrLabelFromSelection}
+                  />
+                ))}
+
+              {activeTab === 'profile' && (
+                <ProfileView
+                  isLoading={isLoading}
+                  labels={getProfileLabels(t)}
+                  language={language}
+                  profile={data.profile}
+                  activeOrganizationId={activeOrganizationId}
+                  canOpenAdmin={canUseAdmin && isDesktopApp}
+                  onSelectOrganization={(organizationId) =>
+                    void chooseOrganization(organizationId)
+                  }
+                  onOpenAdmin={() => openTab('admin')}
+                  onOpenBox={openBox}
+                  onLogout={logoutCurrentUser}
+                  onUpdateLanguage={updateLanguage}
+                  t={t}
+                />
+              )}
             </Suspense>
           </div>
         )}
@@ -2701,10 +3484,16 @@ function PhoneBottomNavigation({
   );
 }
 
-function getRouteLoaderVariant(activeTab: TabId, isBoxRoute: boolean, isZoneRoute: boolean) {
-  if (activeTab === 'pilotage') return isBoxRoute ? 'box' as const : 'pilotage' as const;
+function getRouteLoaderVariant(
+  activeTab: TabId,
+  isBoxRoute: boolean,
+  isZoneRoute: boolean,
+) {
+  if (activeTab === 'pilotage')
+    return isBoxRoute ? ('box' as const) : ('pilotage' as const);
   if (activeTab === 'overview') return 'overview' as const;
-  if (activeTab === 'zones') return isZoneRoute ? 'zone' as const : 'zones' as const;
+  if (activeTab === 'zones')
+    return isZoneRoute ? ('zone' as const) : ('zones' as const);
   if (activeTab === 'exports') return 'exports' as const;
   if (activeTab === 'labels') return 'labels' as const;
   if (activeTab === 'profile') return 'profile' as const;
@@ -2725,7 +3514,9 @@ function OrganizationChoiceScreen({
   onSelect: (organizationId: number) => void;
 }) {
   if (isLoading) {
-    return <PageLoader variant="profile" label={t('organizationChoiceLoading')} />;
+    return (
+      <PageLoader variant="profile" label={t('organizationChoiceLoading')} />
+    );
   }
 
   return (
@@ -2747,11 +3538,12 @@ function OrganizationChoiceScreen({
 
         <div className="organization-choice-list">
           {organizations.map((organization) => {
-            const roleLabel = getMembershipRoleLabel(
-              profile,
-              organization.id,
-              t('roleResponsable'),
-            ) ?? t('profileFullAccess');
+            const roleLabel =
+              getMembershipRoleLabel(
+                profile,
+                organization.id,
+                t('roleResponsable'),
+              ) ?? t('profileFullAccess');
             return (
               <button
                 key={organization.id}
@@ -2784,9 +3576,14 @@ function mergeBoxDetail(current: AppData, detail: BoxDetail): AppData {
   };
 }
 
-function upsertThermalZones(currentZones: ThermalZone[], updatedZones: ThermalZone[]) {
+function upsertThermalZones(
+  currentZones: ThermalZone[],
+  updatedZones: ThermalZone[],
+) {
   const updatedById = new Map(updatedZones.map((zone) => [zone.id, zone]));
-  const mergedZones = currentZones.map((zone) => updatedById.get(zone.id) ?? zone);
+  const mergedZones = currentZones.map(
+    (zone) => updatedById.get(zone.id) ?? zone,
+  );
   const existingIds = new Set(currentZones.map((zone) => zone.id));
   return [
     ...mergedZones,
@@ -2794,43 +3591,63 @@ function upsertThermalZones(currentZones: ThermalZone[], updatedZones: ThermalZo
   ];
 }
 
-
 function getLanguage(profile: UserProfile | null): Language {
   return resolveLanguage(
-    profile?.interface_language
-      ?? getStoredInterfaceLanguage()
-      ?? window.navigator.language,
+    profile?.interface_language ??
+      getStoredInterfaceLanguage() ??
+      window.navigator.language,
   );
 }
 
 function getSelectableOrganizations(profile: UserProfile | null) {
   if (!profile) return [];
 
-  const organizations = profile.memberships.length > 0
-    ? profile.memberships.map((membership) => membership.organization)
-    : profile.organizations;
+  const organizations =
+    profile.memberships.length > 0
+      ? profile.memberships.map((membership) => membership.organization)
+      : profile.organizations;
 
   return organizations.filter(
     (organization, index) =>
-      organizations.findIndex((candidate) => candidate.id === organization.id) === index,
+      organizations.findIndex(
+        (candidate) => candidate.id === organization.id,
+      ) === index,
   );
 }
 
-function getOrganizationById(profile: UserProfile | null, organizationId: number | null) {
+function getOrganizationById(
+  profile: UserProfile | null,
+  organizationId: number | null,
+) {
   if (organizationId == null) return null;
-  return getSelectableOrganizations(profile).find((organization) => organization.id === organizationId) ?? null;
+  return (
+    getSelectableOrganizations(profile).find(
+      (organization) => organization.id === organizationId,
+    ) ?? null
+  );
 }
 
-function resolveActiveOrganizationId(profile: UserProfile | null, preferredOrganizationId: number | null) {
+function resolveActiveOrganizationId(
+  profile: UserProfile | null,
+  preferredOrganizationId: number | null,
+) {
   const organizations = getSelectableOrganizations(profile);
-  if (preferredOrganizationId != null && organizations.some((organization) => organization.id === preferredOrganizationId)) {
+  if (
+    preferredOrganizationId != null &&
+    organizations.some(
+      (organization) => organization.id === preferredOrganizationId,
+    )
+  ) {
     return preferredOrganizationId;
   }
   if (organizations.length === 1) return organizations[0].id;
   return null;
 }
 
-function setProfileActiveOrganization(profile: UserProfile, organizationId: number): UserProfile {
+function setProfileActiveOrganization(
+  profile: UserProfile,
+  organizationId: number,
+): UserProfile {
   const organization = getOrganizationById(profile, organizationId);
   return {
     ...profile,
@@ -2844,8 +3661,12 @@ function getMembershipRoleLabel(
   responsableLabel: string,
 ) {
   if (!profile || organizationId == null) return null;
-  const membership = profile.memberships.find((item) => item.organization.id === organizationId);
-  return membership ? getAccountMemberRoleLabel(membership, responsableLabel) : null;
+  const membership = profile.memberships.find(
+    (item) => item.organization.id === organizationId,
+  );
+  return membership
+    ? getAccountMemberRoleLabel(membership, responsableLabel)
+    : null;
 }
 
 function getBrandOrganizationName(profile: UserProfile | null, t: TFunction) {
@@ -2878,10 +3699,13 @@ async function getApplicationError(error: unknown): Promise<ApplicationError> {
   // 403 as logout.
   if (status === 403) {
     try {
-      await apiGet<UserProfile>('/api/profile/', { skipOrganizationContext: true });
+      await apiGet<UserProfile>('/api/profile/', {
+        skipOrganizationContext: true,
+      });
       profileStatus = 200;
     } catch (profileError) {
-      profileStatus = profileError instanceof ApiError ? profileError.status : null;
+      profileStatus =
+        profileError instanceof ApiError ? profileError.status : null;
     }
   }
 
@@ -2895,9 +3719,19 @@ function getCurrentAppPath(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
-function isRecognizedAppPath(path: string, isDesktopApp: boolean, canUseAdmin: boolean): boolean {
+function isRecognizedAppPath(
+  path: string,
+  isDesktopApp: boolean,
+  canUseAdmin: boolean,
+): boolean {
   // Keep this positive list aligned with getCurrentRoute, never its default home.
-  if (!path.startsWith('/') || path.startsWith('//') || /[\\\s\u0000-\u001f\u007f]/.test(path)) return false;
+  if (
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: The control-character range is an intentional path-safety check.
+    /[\\\s\u0000-\u001f\u007f]/.test(path)
+  )
+    return false;
   try {
     const url = new URL(path, 'https://in-app.invalid');
     if (`${url.pathname}${url.search}${url.hash}` !== path) return false;
@@ -2905,25 +3739,46 @@ function isRecognizedAppPath(path: string, isDesktopApp: boolean, canUseAdmin: b
     const decoded = decodeURIComponent(pathname);
     // Match the encoded segment, not a decoded Box code containing slashes.
     const isBoxPath = /^\/boxes\/[^/]+\/?$/.test(pathname);
-    if (/[\\\u0000-\u001f\u007f]/.test(decoded)
-      || /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded)
-      || (/%2f/i.test(pathname) && !isBoxPath)) return false;
-    if (['/', '/zones', '/overview', '/labels', '/profile'].includes(pathname)) return true;
-    if (/^\/shared-boxes(?:\/(?:accept|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}))?\/?$/i.test(pathname)) return !url.search && !url.hash;
+    if (
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: The control-character range is an intentional path-safety check.
+      /[\\\u0000-\u001f\u007f]/.test(decoded) ||
+      /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded) ||
+      (/%2f/i.test(pathname) && !isBoxPath)
+    )
+      return false;
+    if (['/', '/zones', '/overview', '/labels', '/profile'].includes(pathname))
+      return true;
+    if (
+      /^\/shared-boxes(?:\/(?:accept|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}))?\/?$/i.test(
+        pathname,
+      )
+    )
+      return !url.search && !url.hash;
     if (pathname === '/exports') return isDesktopApp;
     if (isBoxPath) return true;
-    if (/^\/boxes\/global\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname)) return true;
-    const idMatch = pathname.match(/^\/(?:bac\/(\d+)|zones\/(\d+)(?:\/(?:boxes|history))?)\/?$/);
+    if (
+      /^\/boxes\/global\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(
+        pathname,
+      )
+    )
+      return true;
+    const idMatch = pathname.match(
+      /^\/(?:bac\/(\d+)|zones\/(\d+)(?:\/(?:boxes|history))?)\/?$/,
+    );
     if (idMatch) {
       const id = Number(idMatch[1] ?? idMatch[2]);
       return Number.isSafeInteger(id) && id > 0;
     }
     if (!isDesktopApp || !canUseAdmin) return false;
-    return pathname === '/administration' || pathname === '/administration/'
-      || parseAdminSpeciesPath(pathname) !== null
-      || Object.values(ADMIN_SECTION_PATHS).some((sectionPath) => (
-        pathname === sectionPath || pathname === `${sectionPath}/`
-      ));
+    return (
+      pathname === '/administration' ||
+      pathname === '/administration/' ||
+      parseAdminSpeciesPath(pathname) !== null ||
+      Object.values(ADMIN_SECTION_PATHS).some(
+        (sectionPath) =>
+          pathname === sectionPath || pathname === `${sectionPath}/`,
+      )
+    );
   } catch {
     return false;
   }
@@ -2934,7 +3789,11 @@ function getCurrentRoute(): RouteState {
 
   // Keep the QR handoff pending until the authenticated organization is ready.
   const scanMatch = path.match(/^\/bac\/(\d+)\/?$/);
-  const scanBoxValue = scanMatch?.[1] ?? (path === '/' ? new URLSearchParams(window.location.search).get('scan_box') : null);
+  const scanBoxValue =
+    scanMatch?.[1] ??
+    (path === '/'
+      ? new URLSearchParams(window.location.search).get('scan_box')
+      : null);
   if (scanBoxValue && /^\d+$/.test(scanBoxValue)) {
     const scanBoxId = Number(scanBoxValue);
     if (Number.isSafeInteger(scanBoxId) && scanBoxId > 0) {
@@ -2943,15 +3802,24 @@ function getCurrentRoute(): RouteState {
   }
 
   // Two segments, so never an encoded Local ID (a code is one opaque segment).
-  const globalBoxMatch = path.match(/^\/boxes\/global\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i);
+  const globalBoxMatch = path.match(
+    /^\/boxes\/global\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i,
+  );
   if (globalBoxMatch) {
-    return { tab: 'pilotage', boxCode: null, boxId: null, globalBoxId: globalBoxMatch[1].toLowerCase() };
+    return {
+      tab: 'pilotage',
+      boxCode: null,
+      boxId: null,
+      globalBoxId: globalBoxMatch[1].toLowerCase(),
+    };
   }
 
   if (path.startsWith('/boxes/')) {
     return {
       tab: 'pilotage',
-      boxCode: decodeURIComponent(path.replace('/boxes/', '').replace(/\/$/, '')),
+      boxCode: decodeURIComponent(
+        path.replace('/boxes/', '').replace(/\/$/, ''),
+      ),
       boxId: null,
     };
   }
@@ -2970,8 +3838,11 @@ function getCurrentRoute(): RouteState {
 
   const zoneHistoryMatch = path.match(/^\/zones\/(\d+)\/history\/?$/);
   if (zoneHistoryMatch) {
-    const requestedDirection = new URLSearchParams(window.location.search).get('direction');
-    const zoneHistoryDirection = requestedDirection === 'departure' ? 'departure' : 'arrival';
+    const requestedDirection = new URLSearchParams(window.location.search).get(
+      'direction',
+    );
+    const zoneHistoryDirection =
+      requestedDirection === 'departure' ? 'departure' : 'arrival';
     return {
       tab: 'zones',
       boxCode: null,
@@ -3008,17 +3879,28 @@ function getCurrentRoute(): RouteState {
   }
 
   if (path === '/administration' || path === '/administration/') {
-    return { tab: 'admin', boxCode: null, boxId: null, adminSection: 'accounts' };
+    return {
+      tab: 'admin',
+      boxCode: null,
+      boxId: null,
+      adminSection: 'accounts',
+    };
   }
 
   const adminSpecies = parseAdminSpeciesPath(path);
   if (adminSpecies) {
-    return { tab: 'admin', boxCode: null, boxId: null, adminSection: 'species', adminSpecies };
+    return {
+      tab: 'admin',
+      boxCode: null,
+      boxId: null,
+      adminSection: 'species',
+      adminSpecies,
+    };
   }
 
-  const adminSection = Object.entries(ADMIN_SECTION_PATHS).find(([, sectionPath]) => (
-    path === sectionPath || path === `${sectionPath}/`
-  ));
+  const adminSection = Object.entries(ADMIN_SECTION_PATHS).find(
+    ([, sectionPath]) => path === sectionPath || path === `${sectionPath}/`,
+  );
   if (adminSection) {
     return {
       tab: 'admin',

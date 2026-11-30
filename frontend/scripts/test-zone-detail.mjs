@@ -40,13 +40,6 @@ const requiredKeys = [
   'zoneSalinityEditTitle',
   'zoneSalinityNotes',
 
-  'temperatureAverage',
-  'temperatureRecentError',
-  'thermalMonitoringPeriod',
-  'thermalMonitoringDeviation',
-  'thermalMonitoringExtrema',
-  'thermalMonitoringEmpty',
-  'thermalMonitoringKeyboard',
   'zoneCapacityMissing',
   'zoneNoProbe',
   'zoneRecentMovementsTitle',
@@ -72,70 +65,6 @@ test('zone hero keeps identity without KPIs, local alert, or duplicate box actio
 test('zone detail removes biological summary and activity components', () => {
   assert.doesNotMatch(zonesSource, /ZoneLatestCountsChart|ZoneRecentActivity/);
   assert.doesNotMatch(detailSource, /latestCounts|zoneActivityTitle/);
-});
-
-test('thermal monitoring replaces ruler and daily facts without changing the historical chart', () => {
-  const panel = zonesSource.slice(
-    zonesSource.indexOf('function TemperatureControlPanel'),
-    zonesSource.indexOf('function TemperatureEntryModal'),
-  );
-  assert.match(
-    zonesSource,
-    /import ThermalMonitoringChart from '.\/ThermalMonitoringChart'/,
-  );
-  assert.match(panel, /<ThermalMonitoringChart zone=\{zone\} t=\{t\} \/>/);
-  assert.equal(
-    (panel.match(/t\('thermalMonitoringPeriod'\)/g) ?? []).length,
-    1,
-  );
-  assert.match(
-    panel,
-    /<h2>\{t\('temperatureControl'\)\}<\/h2>\s*<p>\{t\('thermalMonitoringPeriod'\)\}<\/p>/,
-  );
-  assert.match(panel, /useZoneChartReadings\(zone, hasCollectedProbe\)/);
-  assert.match(panel, /useProbeMonitoring\(zone, chart.initial\)/);
-  assert.match(
-    panel,
-    /hasCollectedProbe \? <ZoneProbeChart chart=\{chart\} zone=\{zone\} t=\{t\} \/>/,
-  );
-  assert.doesNotMatch(
-    panel,
-    /temperature-ruler|temperature-summary|temperatureDaily|temperatureRecentMean|latest_temperature|useThermalControl|buildTemperatureSummary/,
-  );
-});
-
-test('manual temperature editor is progressive and supports cancel', () => {
-  const temperaturePanel = zonesSource.slice(
-    zonesSource.indexOf('function TemperatureControlPanel'),
-    zonesSource.indexOf('function Metric'),
-  );
-  assert.match(temperaturePanel, /isEditingTemperature/);
-  assert.match(temperaturePanel, /manualTemperatureAction/);
-  assert.match(temperaturePanel, /closeTemperatureEditor/);
-  assert.match(temperaturePanel, /setIsEditingTemperature\(false\)/);
-  assert.match(temperaturePanel, /<TemperatureEntryModal/);
-  assert.match(temperaturePanel, /<ModalPortal>/);
-  assert.match(temperaturePanel, /role="dialog"/);
-  assert.match(
-    temperaturePanel,
-    /dialogRef\.current\?\.focus\(\{ preventScroll: true \}\)/,
-  );
-  assert.match(
-    temperaturePanel,
-    /className="zone-temperature-modal"\s+tabIndex=\{-1\}/,
-  );
-  assert.match(temperaturePanel, /type="date"\s+value=\{date\}/);
-  assert.doesNotMatch(temperaturePanel, /dateRef|autoFocus|\.select\(/);
-  assert.match(temperaturePanel, /temperatureActionRef\.current\?\.focus\(\)/);
-  assert.match(temperaturePanel, /restoreTemperatureFocus\.current = true/);
-  assert.match(temperaturePanel, /event\.key === 'Escape'/);
-  assert.match(temperaturePanel, /event\.key !== 'Tab'/);
-  assert.match(temperaturePanel, /onSubmit=\{handleManualTemperatureSubmit\}/);
-  assert.match(temperaturePanel, /onClick=\{onCancel\}/);
-  assert.doesNotMatch(
-    temperaturePanel,
-    /secondary-button zone-temperature-action/,
-  );
 });
 
 test('occupancy distinguishes zero capacity from missing capacity without available-space copy', () => {
@@ -288,7 +217,7 @@ test('salinity reuses the compact reading summary and progressive editor for cre
   assert.match(detailSource, /rows=\{3\}/);
   assert.match(
     stylesSource,
-    /\.zone-page \.last-reading-card\.measurement-summary\.zone-salinity-section \{[^}]*minmax\(0, 1fr\)/s,
+    /\.zone-page\s+\.last-reading-card\.measurement-summary\.zone-salinity-section\s*\{[^}]*minmax\(\s*0,\s*1fr\s*\)/,
   );
   assert.match(
     stylesSource,
@@ -352,7 +281,7 @@ test('salinity uses server capability for correction versus a new reading', () =
   );
   assert.match(
     appSource,
-    /apiPost<ThermalZone>\(`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
+    /apiPost<ThermalZone>\(\s*`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
   );
   assert.match(detailSource, /salinity_edit_window_expired/);
   assert.match(
@@ -377,7 +306,7 @@ test('zone card shows only the latest salinity and never renders business histor
   assert.match(detailSource, /zone\.latest_salinity\?\.notes/);
   assert.match(
     zonesSource,
-    /if \(salinity === null \|\| salinity === undefined \|\| salinity === ''\) return '-';/,
+    /if \(salinity === null \|\| salinity === undefined \|\| salinity === ''\)\s+return '-';/,
   );
   assert.match(
     zonesSource,
@@ -412,25 +341,10 @@ test('zone card shows only the latest salinity and never renders business histor
   );
 });
 
-test('temperature keeps its compact named action and existing manual-entry modal', () => {
-  const panel = zonesSource.slice(
-    zonesSource.indexOf('function TemperatureControlPanel'),
-    zonesSource.indexOf('function Metric'),
-  );
-  assert.match(panel, /className="icon-button zone-temperature-action"/);
-  assert.match(panel, /aria-label=\{t\('manualTemperatureAction'\)\}/);
-  assert.match(panel, /<PolypbaseIcon name="plus"/);
-  assert.match(panel, /<ThermalMonitoringChart/);
-  assert.match(panel, /<TemperatureEntryModal/);
-  assert.match(panel, /className="zone-inline-editor"/);
-  assert.match(panel, /className="primary-button" type="submit"/);
+test('manual temperature modal retains its compact width', () => {
   assert.match(
     stylesSource,
     /\.zone-temperature-modal \{[^}]*width: min\(100%, 540px\)/s,
-  );
-  assert.ok(
-    panel.indexOf('id="zone-temperature-error"') <
-      panel.indexOf('zone-inline-editor-actions'),
   );
 });
 

@@ -186,7 +186,7 @@ async function demoPage(
   {
     language = 'en',
     width = 1440,
-    height = 900,
+    height = 1000,
     hasTouch = false,
     boxes = catalogue,
   } = {},
@@ -368,6 +368,74 @@ test('Labels searches the wire strain.name, not just strain code', async (t) => 
   await page.getByRole('button', { name: 'Print 1', exact: true }).waitFor();
 });
 
+test('Labels keeps the selection dock visible with Print disabled at zero', async (t) => {
+  const { page } = await openPicker(t);
+  const dock = page.locator('.label-selection-dock');
+  await dock.waitFor();
+  assert.ok(
+    await dock.isVisible(),
+    'The dock stays visible without a selection',
+  );
+  assert.match(
+    await dock.locator('.label-selection-summary').textContent(),
+    /0\s*labels selected/,
+    'Zero is announced as a real count',
+  );
+  const print = dock.getByRole('button', { name: 'Print 0', exact: true });
+  await print.waitFor();
+  assert.ok(await print.isDisabled(), 'Print is disabled at zero');
+});
+
+test('Labels counts only the results that would actually be added', async (t) => {
+  const { page, search } = await openPicker(t);
+  await search.fill('ATL-CCH-1.00');
+  await page
+    .getByRole('button', { name: 'Add 9 results', exact: true })
+    .waitFor();
+  await resultFor(page, named).check();
+  await page
+    .getByRole('button', { name: 'Add 8 results', exact: true })
+    .waitFor();
+  await search.fill(secondNamed.global_code);
+  await page
+    .getByRole('button', { name: 'Add 1 result', exact: true })
+    .waitFor();
+});
+
+test('Labels expands and collapses every species group at once', async (t) => {
+  const { page } = await openPicker(t);
+  const bulk = page.locator('.label-species-bulk');
+  await bulk.waitFor();
+  const expand = bulk.getByRole('button', { name: 'Expand all', exact: true });
+  const collapse = bulk.getByRole('button', {
+    name: 'Collapse all',
+    exact: true,
+  });
+  assert.ok(await expand.isEnabled());
+  assert.ok(await collapse.isDisabled());
+  await expand.click();
+  assert.ok(await collapse.isEnabled());
+  assert.ok(await expand.isDisabled());
+  const heads = page.locator('.label-species-group h3 button');
+  assert.ok((await heads.count()) >= 1);
+  for (const head of await heads.all())
+    assert.equal(await head.getAttribute('aria-expanded'), 'true');
+  await collapse.click();
+  for (const head of await heads.all())
+    assert.equal(await head.getAttribute('aria-expanded'), 'false');
+});
+
+test('Labels shows the strain name on each box row', async (t) => {
+  const { page, search } = await openPicker(t);
+  await search.fill(named.global_code);
+  const row = page.locator('.label-box-row:visible');
+  await row.waitFor();
+  assert.equal(
+    await row.locator('.label-box-strain').textContent(),
+    named.strain.name,
+  );
+});
+
 async function openQrModal(t, box, options) {
   const { page } = await demoPage(t, options);
   const title = options?.language === 'ja' ? 'QRコードラベル' : 'QR code label';
@@ -384,19 +452,6 @@ async function openQrModal(t, box, options) {
 async function interceptPrint(page) {
   await page.evaluate(() => {
     window.qaPrints = 0;
-    window.qaDownloads = 0;
-    document.addEventListener(
-      'click',
-      (event) => {
-        if (
-          event.target instanceof HTMLAnchorElement &&
-          event.target.hasAttribute('download')
-        ) {
-          window.qaDownloads += 1;
-        }
-      },
-      true,
-    );
     const open = window.open.bind(window);
     window.open = (...args) => {
       const popup = open(...args);
@@ -546,12 +601,9 @@ test('Labels refuses the whole batch and names the overflowing box', async (t) =
   await alert.waitFor();
   assert.equal(
     await alert.textContent(),
-    `${overflow.global_code}: The strain name is too long for this label format. No labels were printed or downloaded.`,
+    `${overflow.global_code}: The strain name is too long for this label format. No labels were printed.`,
   );
-  assert.deepEqual(
-    await page.evaluate(() => [window.qaPrints, window.qaDownloads]),
-    [0, 0],
-  );
+  assert.deepEqual(await page.evaluate(() => window.qaPrints), 0);
   assert.equal(
     await page.getByRole('button', { name: 'Retry', exact: true }).count(),
     0,
@@ -559,64 +611,32 @@ test('Labels refuses the whole batch and names the overflowing box', async (t) =
 });
 
 for (const box of [named, longName, japanese, unnamed]) {
-  test(`download and browser print preserve the SVG text for ${box.global_code}`, async (t) => {
+  test(`QR modal shows the physical 41 x 28 mm label on screen for ${box.global_code}`, async (t) => {
     const { page, dialog } = await openQrModal(t, box);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      dialog.getByRole('button', { name: 'Download', exact: true }).click(),
-    ]);
-    let svg = '';
-    for await (const chunk of await download.createReadStream())
-      svg += chunk.toString();
-    const layout = await page.evaluate((markup) => {
-      const root = new DOMParser().parseFromString(
-        markup,
-        'image/svg+xml',
-      ).documentElement;
-      if (root.localName !== 'svg') throw new Error('Invalid SVG');
-      document.body.append(root);
-      try {
-        const taxon = [...root.querySelectorAll('.label-species')];
-        const strains = [...root.querySelectorAll('.label-strain')];
-        const { x, y, width, height } = root
-          .querySelector('.label-text')
-          .getBBox();
-        return {
-          text: taxon
-            .map((node) => node.textContent)
-            .join(strains.length ? '' : ' '),
-          styles: strains.map((node) => getComputedStyle(node).fontStyle),
-          inside:
-            x >= -13.5 && x + width <= 13.5 && y >= -7.15 && y + height <= 7.15,
-          qr: root.querySelector('image').getAttribute('href'),
-        };
-      } finally {
-        root.remove();
-      }
-    }, svg);
+    const frame = dialog.locator('.utility-qr-stage .qr-label-print-frame');
+    await frame.waitFor();
+    assert.equal(await frame.getAttribute('role'), 'img');
     assert.equal(
-      layout.text,
-      [box.species.scientific_name, box.strain.name].filter(Boolean).join(' '),
+      await frame.getAttribute('aria-label'),
+      'Physical label 41 × 28 mm',
     );
-    assert.ok(layout.inside, 'The SVG text stays inside the rotated text band');
-    assert.ok(layout.styles.every((style) => style === 'normal'));
-    assert.equal(layout.styles.length > 0, Boolean(box.strain.name));
-    assert.match(layout.qr, /^data:image\/svg\+xml;base64,/);
-    if (box.strain.name) {
-      await page.emulateMedia({ media: 'print' });
-      const native = page.locator('.qr-label-print-svg');
-      await native.waitFor();
-      assert.ok(
-        await native.evaluate((img) =>
-          img.decode().then(() => img.naturalWidth > 0),
-        ),
-      );
-      assertNear(
-        (await native.boundingBox()).width,
-        41,
-        'browser-print SVG width',
-      );
-    }
+    const label = frame.locator('.qr-label--label');
+    const rect = await label.boundingBox();
+    assertNear(rect.width, 41, 'on-screen label width');
+    assertNear(rect.height, 28, 'on-screen label height');
+    assert.ok(
+      await frame.locator('.qr-label__image').isVisible(),
+      'The scan QR sits next to the physical label',
+    );
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      dialog.getByRole('button', { name: 'Print', exact: true }).click(),
+    ]);
+    await page.waitForFunction(() => window.qaPrints === 1);
+    const expected = [box.species.scientific_name, box.strain.name]
+      .filter(Boolean)
+      .join(' ');
+    assert.equal(await popup.locator('.label-species').textContent(), expected);
   });
 }
 
@@ -643,28 +663,23 @@ test('QR modal shows the full strain name even when it will not fit on the stock
   );
 });
 
-for (const action of ['Print', 'Download']) {
-  test(`QR modal refuses an overflowing ${action.toLowerCase()}`, async (t) => {
-    const { page, dialog } = await openQrModal(t, overflow);
-    await dialog.getByRole('button', { name: action, exact: true }).click();
-    await dialog.and(page.locator('[aria-busy="false"]')).waitFor();
-    const handoffs = await page.evaluate(() => ({
-      prints: window.qaPrints,
-      downloads: window.qaDownloads,
-    }));
-    assert.deepEqual(
-      handoffs,
-      { prints: 0, downloads: 0 },
-      'An overflowing label must not reach the browser',
-    );
-    const alert = dialog.getByRole('alert');
-    assert.equal(
-      await alert.textContent(),
-      `${overflow.global_code}: The strain name is too long for this label format.`,
-    );
-    assert.equal(
-      await dialog.getByRole('button', { name: 'Retry', exact: true }).count(),
-      0,
-    );
-  });
-}
+test('QR modal blocks an overflowing strain name on open and disables Print', async (t) => {
+  const { page, dialog } = await openQrModal(t, overflow);
+  const alert = dialog.getByRole('alert');
+  await alert.waitFor();
+  assert.equal(
+    await alert.textContent(),
+    `${overflow.global_code}: The strain name is too long for this label format.`,
+  );
+  const print = dialog.getByRole('button', { name: 'Print', exact: true });
+  assert.ok(await print.isDisabled(), 'Print must be disabled while blocked');
+  assert.equal(
+    await page.evaluate(() => window.qaPrints),
+    0,
+    'No print handoff may happen for an overflowing label',
+  );
+  assert.equal(
+    await dialog.getByRole('button', { name: 'Retry', exact: true }).count(),
+    0,
+  );
+});

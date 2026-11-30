@@ -1087,9 +1087,9 @@ test('history correction requests honour the unchanged eligibility rules', () =>
   const source = read('components/BoxInsights.tsx');
   assert.match(
     source,
-    /movement\.can_correct && movement\.recorded_movement_id != null\s*&& movement\.recorded_movement_id === correctableMovementId/,
+    /movement\.can_correct &&\s*movement\.recorded_movement_id != null\s*&&\s*movement\.recorded_movement_id === correctableMovementId/,
   );
-  assert.match(source, /onCorrectMovement\(movement\.recorded_movement_id!\)/);
+  assert.match(source, /if \(movementId\) onCorrectMovement\(movementId\)/);
   assert.match(
     read('components/BoxPage.tsx'),
     /correctableLifecycleMovement\(box\)/,

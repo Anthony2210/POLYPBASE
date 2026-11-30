@@ -307,11 +307,16 @@ test('thermal retention is exact and does not exempt other unused temperature ke
     'temperatureMeasurement',
     'temperatureMissing',
   ];
-  assert.equal(
-    usageExceptions.temperatureAverage,
-    undefined,
-    'The four-hour mean reuses this key',
-  );
+  for (const key of ['temperatureAverage', 'temperatureControl']) {
+    assert.match(
+      usageExceptions[key],
+      /Retain the validated English and Japanese translations/,
+    );
+    assert.match(
+      analyze([key], `t('${key}')`, usageExceptions).errors.join('\n'),
+      /stale exception: source reference/,
+    );
+  }
   const result = analyze(
     [...retained, 'temperatureUnreviewed'],
     'export {};',

@@ -167,34 +167,13 @@ export const locationsThermal = {
     fr: 'Valeur hors de la plage habituelle 0–40 °C : échelle étendue.',
     en: 'Value outside the usual 0–40 °C range: expanded scale.',
   },
-  temperatureRecentError: {
-    fr: 'Actualisation des mesures indisponible',
-    en: 'Measurement refresh unavailable',
-  },
   temperatureRecentMean: { fr: 'Moyenne récente', en: 'Recent mean' },
   temperatureRecentPeriod: {
     fr: '{count} sonde(s) : {period}',
     en: '{count} probe(s): {period}',
   },
   temperatureShort: { fr: 'Temp.', en: 'Temp.', ja: '水温' },
-  temperatureTrendTitle: {
-    fr: 'Évolution sur {hours} h',
-    en: 'Change over {hours} h',
-  },
-  thermalMonitoringDeviation: {
-    fr: 'Écart à la consigne',
-    en: 'Deviation from target',
-  },
-  thermalMonitoringEmpty: {
-    fr: 'Aucune mesure de sonde sur cette période',
-    en: 'No probe measurements in this period',
-  },
-  thermalMonitoringExtrema: { fr: 'Min. / Max.', en: 'Min. / Max.' },
-  thermalMonitoringKeyboard: {
-    fr: 'Flèches gauche et droite : parcourir les mesures. Échap : fermer l’infobulle.',
-    en: 'Left and right arrows: browse measurements. Escape: close the tooltip.',
-  },
-  thermalMonitoringPeriod: { fr: '4 dernières heures', en: 'Last 4 hours' },
+
   zoneAddProbeTitle: {
     fr: 'Nouvelle sonde',
     en: 'New probe',

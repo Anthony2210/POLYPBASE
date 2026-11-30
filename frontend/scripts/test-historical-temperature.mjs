@@ -216,6 +216,9 @@ const chart = compile(chartSource, {
   '../utils/dateFormat': compile(read('../src/utils/dateFormat.ts')),
   '../utils/chartBiology': compile(read('../src/utils/chartBiology.ts')),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
+  '../utils/environmentFormat': compile(
+    read('../src/utils/environmentFormat.ts'),
+  ),
 });
 
 test('weekly points are plotted with a real zero next to current zone readings', () => {
@@ -271,7 +274,7 @@ test('weekly points are plotted with a real zero next to current zone readings',
 test('chart renders week-only readings as a titled week with a measured period, not a date', () => {
   assert.match(
     chartSource,
-    /point\.week \? `\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
+    /point\.week\s*\?\s*`\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
   );
   assert.match(chartSource, /bio-trend-week-span/);
   assert.match(
@@ -280,10 +283,34 @@ test('chart renders week-only readings as a titled week with a measured period, 
   );
   assert.equal(
     chart.buildTemperatureConnections([
-      { date: '2026-01-08', average_temperature_c: 0, week: { id: 1 } },
-      { date: '2026-01-15', average_temperature_c: 12, week: { id: 2 } },
+      {
+        date: '2026-01-08',
+        average_temperature_c: 0,
+        week: { id: 1, start: '2026-01-05', end: '2026-01-11' },
+      },
+      {
+        date: '2026-01-15',
+        average_temperature_c: 12,
+        week: { id: 2, start: '2026-01-12', end: '2026-01-18' },
+      },
     ])[0].uncertain,
     true,
+  );
+  assert.equal(
+    chart.buildTemperatureConnections([
+      {
+        date: '2026-01-08',
+        average_temperature_c: 0,
+        week: { id: 1, start: '2026-01-05', end: '2026-01-11' },
+      },
+      {
+        date: '2026-01-22',
+        average_temperature_c: 12,
+        week: { id: 3, start: '2026-01-19', end: '2026-01-25' },
+      },
+    ]).length,
+    0,
+    'a week without a reading is never bridged',
   );
 });
 
@@ -360,15 +387,15 @@ test('weekly and daily points share visibility while preserving ids, square mark
   );
   assert.match(
     chartSource,
-    /<rect className=\{`bio-trend-dot is-temperature\$\{point\.week \? ' is-weekly' : ''\}`\}/,
+    /<rect\s+className="bio-trend-dot is-temperature is-weekly"/,
   );
   assert.doesNotMatch(
     chartSource,
-    /<circle className="bio-trend-dot is-temperature"/,
+    /<circle\s+className="bio-trend-dot is-temperature"/,
   );
   assert.match(
     chartSource,
-    /point\.week \? <line className="bio-trend-week-span"/,
+    /point\.week\s*\?\s*\(?\s*<line\s+className="bio-trend-week-span"/,
   );
   assert.match(chartSource, /historicalTemperature\?: string/);
   assert.match(chartSource, /labels\.temperature\} \(°C\)/);
@@ -383,7 +410,7 @@ test('weekly and daily points share visibility while preserving ids, square mark
   const css = read('../src/styles/components/biological-trend-chart.css');
   assert.doesNotMatch(css, /\.bio-trend-legend button\.is-weekly::before/);
   const tracking = read('../src/components/BoxTrackingChart.tsx');
-  assert.match(tracking, /temperatureStatus=\{boxId != null/);
+  assert.match(tracking, /temperatureStatus=\{\s*boxId != null/);
   assert.match(
     tracking,
     /historicalTemperature: createTranslator\(language\)\('temperature'\)/,
@@ -530,7 +557,7 @@ test('zero, negative and above-usual-range weekly values retain exact text on an
   );
   assert.match(
     chartSource,
-    /point\.average_temperature_c === 0 \? layout\.zeroRadius/,
+    /point\.average_temperature_c === 0\s*\?\s*layout\.zeroRadius/,
   );
 });
 
@@ -807,7 +834,7 @@ test('box publication is wired through both chart consumers, not just count/date
   );
   assert.match(
     tracking,
-    /useHistoricalTemperatures\(boxId, extentStart, extentEnd, historicalRefreshScope\)/,
+    /useHistoricalTemperatures\(\s*boxId,\s*extentStart,\s*extentEnd,\s*historicalRefreshScope,?\s*\)/,
   );
 });
 

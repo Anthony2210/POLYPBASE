@@ -651,7 +651,7 @@ test('local Move CSS gives phone fields 16px, visible focus and no nested histor
   );
   assert.match(
     css,
-    /\.box-dialog--move :is\(input, select, textarea\) \{ font-size: 16px;/,
+    /\.box-dialog--move :is\(\s*input,\s*select,\s*textarea\s*\)\s*\{\s*font-size: 16px;/,
   );
   assert.match(
     css,
@@ -679,17 +679,17 @@ test('local Move CSS gives phone fields 16px, visible focus and no nested histor
   );
   assert.match(
     css,
-    /@media \(max-width: 639px\)[\s\S]*\.box-dialog--move \.box-dialog-location-flow \{ grid-template-columns: minmax\(0, 1fr\)/,
+    /@media \(max-width: 639px\)[\s\S]*\.box-dialog--move \.box-dialog-location-flow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
   );
   assert.doesNotMatch(css, /move-direction/);
-  assert.match(css, /\.box-dialog--move \{ --box-dialog-width: 620px;/);
+  assert.match(css, /\.box-dialog--move\s*\{\s*--box-dialog-width: 620px;/);
   assert.match(
     css,
-    /\.box-dialog--move \.box-dialog-heading \{ align-items: center;/,
+    /\.box-dialog--move \.box-dialog-heading\s*\{\s*align-items: center;/,
   );
   assert.match(
     css,
-    /\.box-dialog--move \.box-dialog-close \{ border-radius: 50%;/,
+    /\.box-dialog--move \.box-dialog-close\s*\{\s*border-radius: 50%;/,
   );
   assert.match(
     css,

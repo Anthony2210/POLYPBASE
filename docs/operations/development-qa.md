@@ -280,7 +280,17 @@ npm run test:inventory
 npm run check:css
 ```
 
-`npm run test:all` discovers `frontend/scripts/test-*.mjs` files and runs the suite with the Node runner, including in CI. Static imports between test modules define the groups: each module runs once, preserving isolation between entry points. The command rejects an empty suite, a cycle with no entry point, or a module shared across groups rather than omitting or duplicating tests. New tests must follow this convention and use direct static imports between sibling files; helpers and the CSS check are not part of discovery. Concurrency is limited to two processes to cap resource use by the TypeScript/VM harnesses. The existing targeted commands remain available.
+`npm run test:all` runs the Vitest component suite (see below), then discovers `frontend/scripts/test-*.mjs` files and runs them with the Node runner, including in CI. Static imports between test modules define the groups: each module runs once, preserving isolation between entry points. The command rejects an empty suite, a cycle with no entry point, or a module shared across groups rather than omitting or duplicating tests. Modules added to that Node suite must follow this convention and use direct static imports between sibling files; helpers and the CSS check are not part of discovery. Concurrency is limited to two processes to cap resource use by the TypeScript/VM harnesses. The existing targeted commands remain available.
+
+### Component render tests (Vitest)
+
+New component tests render the component instead of reading its source. They use Vitest with Testing Library under jsdom:
+
+- Run `npm run test:unit` from `frontend/`; it also runs as part of `npm run test:all` and the CI `Frontend checks` job. `vitest.config.ts` reuses the application Vite config, so tests compile components exactly as the build does, and test files live under `src/` and are type-checked by the same strict `tsc --noEmit` pass.
+- Place each test next to its component as `<Component>.test.tsx` (for example `src/components/SegmentedControl.test.tsx`); shared test helpers go in `src/test/`. Import `describe`, `it`, and `expect` from `vitest`; globals stay off, and `src/test/setup.ts` unmounts between tests.
+- Query by role and accessible name (`screen.getByRole`, `getByRole('group', { name })`, `getByLabelText`) instead of CSS classes or source text. Drive the keyboard and pointer with `@testing-library/user-event` (`user.keyboard`, `user.click`) rather than synthetic events, so tests cover focus and tabbing behavior.
+- For components that receive translated copy, render through `renderWithLocale(language, (t) => ...)` from `src/test/renderWithLocale.ts` and assert the text of that locale, so tests verify what users see without hard-coding copy.
+- No snapshot tests: assert observable behavior (roles, labels, focus, values, callbacks), never markup, so refactors do not churn snapshots.
 
 `npm run build` reruns the CSS and TypeScript checks before the Vite build. The targeted scripts cover API error handling, chart windows, and Inventaire logic, respectively; they do not replace browser QA for visual interactions.
 

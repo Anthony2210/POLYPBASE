@@ -173,6 +173,7 @@ function chartHarness() {
     '../utils/dateFormat': utility('dateFormat'),
     '../utils/chartBiology': utility('chartBiology'),
     '../utils/chartLocations': utility('chartLocations'),
+    '../utils/environmentFormat': utility('environmentFormat'),
   });
   return {
     chart,
@@ -1355,7 +1356,7 @@ test('movement chart lines and labels use the existing red token for exact and r
   );
   assert.match(
     css,
-    /\.bio-trend-event\.is-historical_movement \.bio-trend-event-label\s*\{ fill: var\(--color-danger-hover\)/,
+    /\.bio-trend-event\.is-historical_movement\s+\.bio-trend-event-label\s*\{\s*fill: var\(--color-danger-hover\)/,
   );
   // No badge list duplicates the chart markers below the chart.
   assert.doesNotMatch(
@@ -1458,7 +1459,7 @@ test('a reconstructed historical movement draws a red labelled line and the temp
   assert.doesNotMatch(plain.props.d, /H/);
 });
 
-test('timeline points respect gaps and chart windows without changing overflow behavior', () => {
+test('timeline points respect gaps and chart windows and stay on the count scale', () => {
   const { chart } = chartHarness();
   const state = {
     id: 1,
@@ -1478,7 +1479,9 @@ test('timeline points respect gaps and chart windows without changing overflow b
     [state],
   );
   assert.equal(result.plottedMeasurements.length, 1);
-  assert.equal(result.yCount(1200), result.yCount(1000));
+  // A subculture count above 1000 is plotted, not clamped to a fixed ceiling.
+  assert.ok(result.maxCount >= 1200);
+  assert.ok(result.yCount(1200) < result.yCount(1000));
   assert.equal(
     chart.splitTrendPointsOnGaps([state, { ...state, date: '2026-09-26' }])
       .length,

@@ -6,17 +6,26 @@ import React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
 
+import { loadI18n } from './i18n-runtime-test-helper.mjs';
 import { zoneChartReadings } from './zone-chart-test-harness.mjs';
 
 function loadModule(path, imports = {}, globals = {}, extra = '') {
-  const { outputText } = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8') + extra, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  });
+  const { outputText } = ts.transpileModule(
+    readFileSync(new URL(path, import.meta.url), 'utf8') + extra,
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  );
   const exports = {};
   vm.runInNewContext(outputText, {
-    exports, URLSearchParams,
+    exports,
+    URLSearchParams,
     require(name) {
-      assert.ok(Object.hasOwn(imports, name), 'Unexpected import: ' + name);
+      assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`);
       return imports[name];
     },
     ...globals,
@@ -26,45 +35,79 @@ function loadModule(path, imports = {}, globals = {}, extra = '') {
 
 // Explicit render/commit phases exercise the frame before passive effects.
 // Browser focus, touch and screen-reader behavior still require browser QA.
-function harness(path, imports = {}, globals = {}, extra = '', exportName = 'default') {
+function harness(
+  path,
+  imports = {},
+  globals = {},
+  extra = '',
+  exportName = 'default',
+) {
   const slots = [];
   let cursor = 0;
   let effects = new Map();
-  const sameDeps = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
-  const useEffect = (effect, deps) => {
+  const sameDeps = (a, b) =>
+    a &&
+    b &&
+    a.length === b.length &&
+    a.every((value, i) => Object.is(value, b[i]));
+  const scheduleEffect = (effect, deps) => {
     const index = cursor++;
-    if (!sameDeps(slots[index]?.deps, deps)) effects.set(index, { effect, deps });
+    if (!sameDeps(slots[index]?.deps, deps))
+      effects.set(index, { effect, deps });
   };
   const hooks = {
     useState(initial) {
       const index = cursor++;
-      if (!(index in slots)) slots[index] = { value: typeof initial === 'function' ? initial() : initial };
-      return [slots[index].value, (next) => {
-        slots[index].value = typeof next === 'function' ? next(slots[index].value) : next;
-      }];
+      if (!(index in slots))
+        slots[index] = {
+          value: typeof initial === 'function' ? initial() : initial,
+        };
+      return [
+        slots[index].value,
+        (next) => {
+          slots[index].value =
+            typeof next === 'function' ? next(slots[index].value) : next;
+        },
+      ];
     },
     useRef(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = { current: initial };
       return slots[index];
     },
-    useId() { return 'probe-test-' + cursor++; },
+    useId() {
+      return `probe-test-${cursor++}`;
+    },
     useMemo(factory, deps) {
       const index = cursor++;
-      if (!sameDeps(slots[index]?.deps, deps)) slots[index] = { deps, value: factory() };
+      if (!sameDeps(slots[index]?.deps, deps))
+        slots[index] = { deps, value: factory() };
       return slots[index].value;
     },
-    useCallback(callback, deps) { return hooks.useMemo(() => callback, deps); },
-    useEffect,
-    useLayoutEffect: useEffect,
+    useCallback(callback, deps) {
+      return hooks.useMemo(() => callback, deps);
+    },
+    useEffect: scheduleEffect,
+    useLayoutEffect: scheduleEffect,
   };
-  const component = loadModule(path, { react: hooks, 'react/jsx-runtime': jsxRuntime, ...imports }, globals, extra)[exportName];
+  const component = loadModule(
+    path,
+    { react: hooks, 'react/jsx-runtime': jsxRuntime, ...imports },
+    globals,
+    extra,
+  )[exportName];
   let props;
   let tree;
   return {
-    get tree() { return tree; },
+    get tree() {
+      return tree;
+    },
     render(next = props) {
-      props = next; cursor = 0; effects = new Map(); tree = component(props); return tree;
+      props = next;
+      cursor = 0;
+      effects = new Map();
+      tree = component(props);
+      return tree;
     },
     commit() {
       for (const [index, { effect, deps }] of effects) {
@@ -73,12 +116,23 @@ function harness(path, imports = {}, globals = {}, extra = '', exportName = 'def
       }
       effects = new Map();
     },
-    unmount() { slots.forEach((slot) => slot?.cleanup?.()); },
+    unmount() {
+      slots.forEach((slot) => {
+        slot?.cleanup?.();
+      });
+    },
     find(predicate) {
       function visit(node) {
         if (Array.isArray(node)) return node.flatMap(visit);
         if (!React.isValidElement(node)) return [];
-        return [...(predicate(node) ? [node] : []), ...visit(node.props.children)];
+        // Include the slots passed from the panel to the probe chart.
+        return [
+          ...(predicate(node) ? [node] : []),
+          ...visit(node.props.children),
+          ...visit(node.props.lastReading),
+          ...visit(node.props.manualFallback),
+          ...visit(node.props.monitoringStatus),
+        ];
       }
       return visit(tree);
     },
@@ -86,17 +140,35 @@ function harness(path, imports = {}, globals = {}, extra = '', exportName = 'def
 }
 
 const chartUtils = loadModule('../src/utils/probeChart.ts');
-const probeStatus = loadModule('../src/utils/probeStatus.ts');
+const PROBE_TEST_NOW = Date.parse('2026-11-30T12:00:00Z');
+class FixedDate extends Date {
+  static now() {
+    return PROBE_TEST_NOW;
+  }
+}
+const dateFormat = loadModule(
+  '../src/utils/dateFormat.ts',
+  {},
+  { Date: FixedDate },
+);
 class ApiResourceCancelledError extends Error {}
+class ApiError extends Error {
+  status = 409;
+}
 const errors = { getErrorMessage: (error) => error.message };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const noop = () => null;
+const ZoneProbeChart = () => null;
+
 const pendingApi = () => {
   const requests = [];
   return {
-    requests, ApiResourceCancelledError,
+    requests,
+    ApiResourceCancelledError,
     apiGet(path, options) {
-      return new Promise((resolve, reject) => requests.push({ path, options, resolve, reject }));
+      return new Promise((resolve, reject) =>
+        requests.push({ path, options, resolve, reject }),
+      );
     },
   };
 };
@@ -107,95 +179,413 @@ test('monitoring revalidates at the boundary, retains server decisions on failur
   let timerId = 0;
   const globals = {
     AbortController,
-    setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay }); return id; },
-    clearTimeout(id) { timers.delete(id); },
-    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
-    addEventListener(name, fn) { events[name] = fn; }, removeEventListener(name) { delete events[name]; },
+    setTimeout(fn, delay) {
+      const id = ++timerId;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    document: {
+      visibilityState: 'visible',
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    addEventListener(name, fn) {
+      events[name] = fn;
+    },
+    removeEventListener(name) {
+      delete events[name];
+    },
   };
-  const view = harness('../src/hooks/useProbeMonitoring.ts', {
-    '../api/client': api, '../utils/errors': errors, '../utils/probeChart': chartUtils,
-  }, globals);
-  const fresh = { has_collected_probes: true, manual_entry_available: false,
-    last_reading_at: new Date(Date.now() - 6 * 3600000 + 10000).toISOString(), fallback_after_hours: 6 };
-  const zone = { id: 7, probes: [{ is_collected: true }], probe_monitoring: fresh };
-  view.render(zone); view.commit();
-  api.requests[0].resolve({ monitoring: fresh }); await tick(); view.render();
+  const view = harness(
+    '../src/hooks/useProbeMonitoring.ts',
+    {
+      '../api/client': api,
+      '../utils/errors': errors,
+      '../utils/probeChart': chartUtils,
+    },
+    globals,
+  );
+  const fresh = {
+    has_collected_probes: true,
+    manual_entry_available: false,
+    last_reading_at: new Date(Date.now() - 6 * 3600000 + 10000).toISOString(),
+    fallback_after_hours: 6,
+  };
+  const zone = {
+    id: 7,
+    probes: [{ is_collected: true }],
+    probe_monitoring: fresh,
+  };
+  view.render(zone);
+  view.commit();
+  api.requests[0].resolve({ monitoring: fresh });
+  await tick();
+  view.render();
   assert.equal(view.tree.monitoring.manual_entry_available, false);
-  const timer = [...timers.values()][0]; assert.ok(timer.delay > 0 && timer.delay <= 11000);
+  const timer = [...timers.values()][0];
+  assert.ok(timer.delay > 0 && timer.delay <= 11000);
   timer.fn();
-  assert.equal(view.tree.monitoring.manual_entry_available, false, 'A timer cannot grant manual access');
+  assert.equal(
+    view.tree.monitoring.manual_entry_available,
+    false,
+    'A timer cannot grant manual access',
+  );
   const stale = { ...fresh, manual_entry_available: true };
-  api.requests[1].resolve({ monitoring: stale }); await tick(); view.render();
+  api.requests[1].resolve({ monitoring: stale });
+  await tick();
+  view.render();
   assert.equal(view.tree.monitoring.manual_entry_available, true);
-  events.focus(); api.requests[2].reject(new Error('Offline')); await tick(); view.render();
+  events.focus();
+  api.requests[2].reject(new Error('Offline'));
+  await tick();
+  view.render();
   assert.equal(view.tree.error, 'Offline');
   assert.equal(view.tree.monitoring.manual_entry_available, true);
-  view.tree.revalidate(); view.render(); view.commit(); view.render();
-  assert.equal(view.tree.monitoring.manual_entry_available, true, 'Retry retains the last server status');
+  view.tree.revalidate();
+  view.render();
+  view.commit();
+  view.render();
+  assert.equal(
+    view.tree.monitoring.manual_entry_available,
+    true,
+    'Retry retains the last server status',
+  );
   const late = api.requests[3];
-  view.unmount(); assert.equal(late.options.signal.aborted, true);
-  late.resolve({ monitoring: fresh }); await tick(); view.render();
+  view.unmount();
+  assert.equal(late.options.signal.aborted, true);
+  late.resolve({ monitoring: fresh });
+  await tick();
+  view.render();
   assert.equal(view.tree.monitoring.manual_entry_available, true);
 });
 
-function panelView(zone) {
-  let refreshes = 0;
-  const chart = () => null;
-  // A settled chart read with no reading: the panel shows no recent mean.
-  const readings = zoneChartReadings({ data: { zone_id: zone.id, resolution_minutes: 1, target_temperature_c: null, probes: [], probe_average: [] } });
-  const chartCalls = [];
-  const view = harness('../src/components/ZonesView.tsx', {
-    '../api/client': { ApiResourceCancelledError, ApiError: Error },
-    '../hooks/useProbeMonitoring': { default: (value) => ({ monitoring: value.probe_monitoring, error: null, revalidate() { refreshes++; } }) },
-    '../utils/dateFormat': { formatDisplayDate: (date) => date, formatDisplayDateTime: (date) => date, getDocumentLocale: () => 'en' },
-    '../utils/probeStatus': probeStatus,
+function manualEntry({
+  connected = true,
+  writable = true,
+  granted = true,
+  lastReading = null,
+  omitMonitoring = false,
+  onRecordManualTemperature,
+} = {}) {
+  const capability = {
+    monitoring: {
+      has_collected_probes: connected,
+      manual_entry_available: granted,
+      last_reading_at: lastReading,
+    },
+    error: null,
+    isLoading: false,
+    revalidate() {
+      capability.isLoading = true;
+    },
+  };
+  const chart = zoneChartReadings({});
+  const chartEnabled = [];
+  const now = PROBE_TEST_NOW;
+  class TestDate extends Date {
+    static now() {
+      return now;
+    }
+  }
+  const globals = { Date: TestDate };
+
+  const imports = {
+    '../api/client': { ApiError, ApiResourceCancelledError },
+    '../hooks/useProbeMonitoring': { default: () => capability },
+    '../utils/dateFormat': {
+      ...dateFormat,
+      getDocumentLocale: () => 'fr-FR',
+      formatDisplayDateTime: (value) => value,
+    },
     '../utils/errors': errors,
-    './ThermalMonitoringChart': { default: noop },
-    './BoxTrackingPreview': { default: noop }, './DetailBackButton': { default: noop },
-    './ModalPortal': { default: noop }, './PageLoader': { default: noop }, './PolypbaseIcon': { default: noop },
-    './ZoneProbeCharts': { ZoneProbeChart: chart, useZoneChartReadings: (value, enabled) => { chartCalls.push({ value, enabled }); return readings; } }, './ZoneMovementHistory': { ZoneRecentMovements: noop },
-  }, {}, '\nexport { TemperatureControlPanel };', 'TemperatureControlPanel');
-  view.render({ zone, canRecordManualTemperature: true, onRecordManualTemperature() {}, t: (key) => key });
-  return { view, chart, readings, chartCalls, get refreshes() { return refreshes; } };
+    './ZoneProbeCharts': {
+      ZoneProbeChart,
+      useZoneChartReadings: (_zone, enabled) => {
+        chartEnabled.push(enabled);
+        return chart;
+      },
+    },
+    './ZoneMovementHistory': { ZoneRecentMovements: noop },
+    './BoxTrackingPreview': { default: noop },
+    './DetailBackButton': { default: noop },
+    './ModalPortal': { default: noop },
+    './PageLoader': { default: noop },
+    './PolypbaseIcon': { default: noop },
+  };
+  const path = '../src/components/ZonesView.tsx';
+  const panel = harness(
+    path,
+    imports,
+    globals,
+    '\nexport { TemperatureControlPanel };',
+    'TemperatureControlPanel',
+  );
+  const listeners = new Map();
+  const modal = harness(
+    path,
+    imports,
+    {
+      window: {
+        addEventListener: (name, handler) => listeners.set(name, handler),
+        removeEventListener: (name) => listeners.delete(name),
+      },
+    },
+    '\nexport { TemperatureEntryModal };',
+    'TemperatureEntryModal',
+  );
+  const { translations } = loadI18n();
+  const copy = translations.fr;
+  const zone = { id: 7, target_temperature_c: '22.50' };
+  if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
+  panel.render({
+    zone,
+    canRecordManualTemperature: writable,
+    onRecordManualTemperature,
+    t: (key) => copy[key],
+  });
+  panel.commit();
+  const action = () =>
+    panel.find(
+      (node) =>
+        node.type === 'button' &&
+        node.props.children === 'Saisir une température',
+    )[0];
+  const editor = () =>
+    panel.find((node) => node.type.name === 'TemperatureEntryModal')[0];
+  return {
+    panel,
+    modal,
+    listeners,
+    action,
+    editor,
+    capability,
+    chartEnabled,
+    ZoneProbeChart,
+  };
 }
 
-for (const origin of [true, false, undefined]) {
-  test('aggregate provenance is no longer displayed: ' + origin, () => {
-    const { view } = panelView({ id: 7, target_temperature_c: null, probes: [{ is_collected: true, is_active: true }],
-      latest_temperature: { date: '2026-10-29', average_temperature_c: 0, measurement_count: 1, computed_from_probes: origin },
-      probe_monitoring: { has_collected_probes: true, manual_entry_available: false },
-    });
-    assert.equal(view.find((node) => node.props.className === 'zone-probe-source').length, 0);
-    assert.equal(view.find((node) => node.props.children === 'probeComputedFromProbes').length, 0);
-    assert.equal(view.find((node) => node.props.className === 'zone-probe-reading').length, 1);
-  });
-}
-
-test('a collected inactive probe keeps its location chart, without a modal or an empty status row', () => {
-  const panel = panelView({ id: 7, target_temperature_c: null, latest_temperature: null,
-    probes: [{ is_collected: true, is_active: false }],
-    probe_monitoring: { has_collected_probes: false, manual_entry_available: true },
-  });
-  const { view } = panel;
-  const charts = view.find((node) => node.type === panel.chart);
-  assert.equal(charts.length, 1);
-  // The panel and the chart share one read: the chart receives the hook's own result.
-  assert.equal(charts[0].props.chart, panel.readings);
-  assert.ok(panel.chartCalls.every((call) => call.enabled === true));
-  assert.equal(view.find((node) => node.props.className === 'secondary-button zone-probe-readings-action').length, 0);
-  assert.equal(view.find((node) => node.props.role === 'dialog').length, 0);
-  assert.equal(view.find((node) => node.props.className === 'zone-probe-status').length, 0);
-  assert.equal(view.find((node) => node.props['aria-label'] === 'manualTemperatureAction').length, 1);
+test('only scoped monitoring supplies the latest reading and its elapsed age', () => {
+  const timestamp = '2026-11-30T11:41:00Z';
+  const { panel, capability } = manualEntry({ granted: false });
+  const times = () => panel.find((node) => node.type === 'time');
+  assert.equal(times().length, 0);
+  for (const last_reading_at of ['invalid', timestamp]) {
+    capability.monitoring = { ...capability.monitoring, last_reading_at };
+    panel.render();
+    assert.equal(times().length, last_reading_at === timestamp ? 1 : 0);
+  }
+  assert.equal(times()[0].props.dateTime, timestamp);
+  assert.match(times()[0].props.children, /lundi 30 novembre/);
+  const lastReading = panel.find(
+    (node) => node.props.className === 'zone-probe-last-reading',
+  )[0].props.children;
+  assert.equal(lastReading[0], 'Dernière mesure reçue : ');
+  assert.equal(lastReading.at(-1), ' (il y a 19 min)');
+  capability.error = 'Offline';
+  panel.render();
+  assert.equal(times()[0].props.dateTime, timestamp);
+  capability.monitoring = { ...capability.monitoring, last_reading_at: null };
+  panel.render();
+  assert.equal(times().length, 0);
 });
 
-for (const manual_entry_available of [true, false]) {
-  test('active probe manual-entry affordance follows the server: ' + manual_entry_available, () => {
-    const { view } = panelView({ id: 7, target_temperature_c: null, probes: [{ is_collected: true, is_active: true }],
-      probe_monitoring: { has_collected_probes: true, manual_entry_available, last_reading_at: null, fallback_after_hours: 6 },
+test('disconnected zones show the empty state without a chart or setpoint', () => {
+  for (const [writable, granted] of [
+    [true, true],
+    [false, true],
+    [true, false],
+  ]) {
+    const { panel, action, chartEnabled } = manualEntry({
+      connected: false,
+      writable,
+      granted,
+      lastReading: '2026-11-30T11:41:00Z',
     });
-    assert.equal(view.find((node) => node.props['aria-label'] === 'manualTemperatureAction').length, manual_entry_available ? 1 : 0);
+    const [section] = panel.find((node) => node.type === 'section');
+    const sectionChildren = section.props.children;
+    assert.equal(sectionChildren[0].props.children.type, 'h2');
+    assert.equal(sectionChildren[1].props.children, 'Aucune sonde connectée.');
+    assert.equal(Boolean(action()), writable && granted);
+    assert.deepEqual(chartEnabled, [false]);
+    assert.equal(
+      panel.find(
+        (node) =>
+          node.type === ZoneProbeChart ||
+          node.type === 'time' ||
+          (typeof node.props.children === 'string' &&
+            /22[.,]50|Consigne/.test(node.props.children)),
+      ).length,
+      0,
+    );
+  }
+});
+
+test('connected fallback requires write permission and a current server grant', () => {
+  const staleReading = '2026-11-29T12:00:00Z';
+  for (const [writable, granted] of [
+    [true, true],
+    [false, true],
+    [true, false],
+  ]) {
+    const { panel, action, capability } = manualEntry({
+      writable,
+      granted,
+      lastReading: staleReading,
+    });
+    const fallback = () =>
+      panel.find(
+        (node) =>
+          node.props.children === 'Les sondes ne transmettent plus de données.',
+      );
+    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(fallback().length, Number(writable && granted));
+    capability.error = 'Offline';
+    panel.render();
+    if (writable && granted) {
+      assert.equal(
+        action().props.disabled,
+        true,
+        'A failed refresh blocks writes but keeps the fallback mounted',
+      );
+    } else {
+      assert.equal(action(), undefined);
+    }
+    assert.equal(fallback().length, Number(writable && granted));
+    assert.equal(panel.find((node) => node.props.role === 'status').length, 1);
+  }
+});
+
+test('a zone payload without probe_monitoring is unknown, not "no connected probe"', () => {
+  const { panel, action, chartEnabled } = manualEntry({ omitMonitoring: true });
+  const headings = panel.find((node) => node.type === 'h2');
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].props.children, 'Mesures des sondes');
+  const texts = [];
+  const collect = (node) => {
+    if (Array.isArray(node)) return node.forEach(collect);
+    if (node == null || typeof node === 'boolean') return;
+    if (typeof node === 'string') return texts.push(node);
+    if (React.isValidElement(node)) collect(node.props.children);
+  };
+  collect(panel.tree);
+  assert.ok(
+    !texts.includes('Aucune sonde connectée.'),
+    'An unknown status must not claim that no probe is connected',
+  );
+  assert.equal(action(), undefined);
+  assert.deepEqual(chartEnabled, [false]);
+});
+
+test('manual entry opens a focused dialog and Escape returns focus to its action', () => {
+  const { panel, modal, action, editor, listeners } = manualEntry({
+    connected: false,
   });
-}
+  action().props.onClick();
+  panel.render();
+  panel.commit();
+  assert.equal(action(), undefined);
+  modal.render(editor().props);
+  const [dialog] = modal.find((node) => node.props.role === 'dialog');
+  assert.equal(dialog.props['aria-modal'], 'true');
+  let focused = false;
+  dialog.ref.current = {
+    focus: ({ preventScroll }) => {
+      focused = preventScroll;
+    },
+  };
+  modal.commit();
+  assert.equal(focused, true);
+  assert.ok(modal.find((node) => node.props.type === 'date')[0].props.value);
+  assert.equal(
+    modal.find((node) => node.props.type === 'number')[0].props.value,
+    '',
+  );
+  listeners.get('keydown')({ key: 'Escape' });
+  panel.render();
+  assert.equal(editor(), undefined);
+  let restored = false;
+  action().ref.current = {
+    focus: ({ preventScroll }) => {
+      restored = preventScroll;
+    },
+  };
+  panel.commit();
+  assert.equal(restored, true);
+  modal.unmount();
+});
+
+test('manual entry submits zero, preserves the exact 409, and blocks another write while revalidating', async () => {
+  const detail =
+    'La température de cet emplacement provient de ses sondes, qui transmettent encore des mesures récentes.';
+  const writes = [];
+  const { panel, modal, action, editor, capability, ZoneProbeChart } =
+    manualEntry({
+      onRecordManualTemperature(zoneId, payload) {
+        writes.push({ zoneId, payload });
+        throw new ApiError(detail);
+      },
+    });
+  action().props.onClick();
+  panel.render();
+  panel.commit();
+  editor().props.onValueChange('0');
+  panel.render();
+  await editor().props.onSubmit({ preventDefault() {} });
+  panel.render();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].zoneId, 7);
+  assert.equal(writes[0].payload.temperature_c, '0');
+  assert.equal(editor().props.value, '0');
+  assert.equal(capability.isLoading, true);
+  modal.render(editor().props);
+  assert.equal(
+    modal.find((node) => node.props.role === 'alert')[0].props.children,
+    detail,
+  );
+  assert.equal(
+    modal.find((node) => node.props.type === 'submit')[0].props.disabled,
+    true,
+  );
+  await editor().props.onSubmit({ preventDefault() {} });
+  assert.equal(writes.length, 1);
+  editor().props.onCancel();
+  panel.render();
+  assert.equal(
+    action().props.disabled,
+    true,
+    'The action stays mounted but disabled while the status is revalidated',
+  );
+  let headingFocused = false;
+  panel.find(
+    (node) => node.type === ZoneProbeChart,
+  )[0].props.headingRef.current = {
+    focus: () => {
+      headingFocused = true;
+    },
+  };
+  panel.commit();
+  assert.equal(headingFocused, true);
+});
+
+test('the disconnected empty state has distinct FR, EN and JA copy', () => {
+  const { translations } = loadI18n();
+  for (const language of ['fr', 'en', 'ja']) {
+    const copy = translations[language];
+    assert.ok(copy.probeNoConnectedProbe);
+    assert.notEqual(copy.probeNoConnectedProbe, copy.probeNoReadings);
+  }
+  assert.equal(
+    new Set(
+      ['fr', 'en', 'ja'].map(
+        (language) => translations[language].probeNoConnectedProbe,
+      ),
+    ).size,
+    3,
+  );
+});
 
 function seededMonitoring({ visibilityState = 'visible', initialRead } = {}) {
   const api = pendingApi();
@@ -203,24 +593,80 @@ function seededMonitoring({ visibilityState = 'visible', initialRead } = {}) {
   const events = {};
   const documentEvents = {};
   let timerId = 0;
-  const documentStub = { visibilityState,
-    addEventListener(name, fn) { documentEvents[name] = fn; }, removeEventListener(name) { delete documentEvents[name]; } };
-  const globals = {
-    AbortController, document: documentStub,
-    setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay }); return id; },
-    clearTimeout(id) { timers.delete(id); },
-    addEventListener(name, fn) { events[name] = fn; }, removeEventListener(name) { delete events[name]; },
+  const documentStub = {
+    visibilityState,
+    addEventListener(name, fn) {
+      documentEvents[name] = fn;
+    },
+    removeEventListener(name) {
+      delete documentEvents[name];
+    },
   };
-  const view = harness('../src/hooks/useProbeMonitoring.ts', {
-    '../api/client': api, '../utils/errors': errors, '../utils/probeChart': chartUtils,
-  }, globals, '\nexport function probe(args) { return useProbeMonitoring(args.zone, args.initialRead); }', 'probe');
-  const zone = { id: 7, probes: [{ is_collected: true }], probe_monitoring: { has_collected_probes: true, manual_entry_available: false, last_reading_at: null, fallback_after_hours: 6 } };
+  const globals = {
+    AbortController,
+    document: documentStub,
+    setTimeout(fn, delay) {
+      const id = ++timerId;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    addEventListener(name, fn) {
+      events[name] = fn;
+    },
+    removeEventListener(name) {
+      delete events[name];
+    },
+  };
+  const view = harness(
+    '../src/hooks/useProbeMonitoring.ts',
+    {
+      '../api/client': api,
+      '../utils/errors': errors,
+      '../utils/probeChart': chartUtils,
+    },
+    globals,
+    '\nexport function probe(args) { return useProbeMonitoring(args.zone, args.initialRead); }',
+    'probe',
+  );
+  const zone = {
+    id: 7,
+    probes: [{ is_collected: true }],
+    probe_monitoring: {
+      has_collected_probes: true,
+      manual_entry_available: false,
+      last_reading_at: null,
+      fallback_after_hours: 6,
+    },
+  };
   const props = { zone, initialRead };
-  view.render(props); view.commit();
-  return { api, view, timers, events, documentEvents, documentStub, zone, props,
-    update(next) { Object.assign(props, next); view.render(props); view.commit(); view.render(props); } };
+  view.render(props);
+  view.commit();
+  return {
+    api,
+    view,
+    timers,
+    events,
+    documentEvents,
+    documentStub,
+    zone,
+    props,
+    update(next) {
+      Object.assign(props, next);
+      view.render(props);
+      view.commit();
+      view.render(props);
+    },
+  };
 }
-const served = { has_collected_probes: true, manual_entry_available: false, last_reading_at: new Date().toISOString(), fallback_after_hours: 6 };
+const served = {
+  has_collected_probes: true,
+  manual_entry_available: false,
+  last_reading_at: new Date().toISOString(),
+  fallback_after_hours: 6,
+};
 
 test('monitoring waits for the first chart read instead of adding its own request', () => {
   const m = seededMonitoring({ initialRead: { settled: false, data: null } });
@@ -232,18 +678,36 @@ test('monitoring waits for the first chart read instead of adding its own reques
 test('monitoring reuses the first chart status once, then keeps polling on its own schedule', async () => {
   const m = seededMonitoring({ initialRead: { settled: false, data: null } });
   m.update({ initialRead: { settled: true, data: { monitoring: served } } });
-  assert.equal(m.api.requests.length, 0, 'The chart response already carried this status');
+  assert.equal(
+    m.api.requests.length,
+    0,
+    'The chart response already carried this status',
+  );
   assert.equal(m.view.tree.monitoring, served);
   assert.equal(m.timers.size, 1);
   const [timer] = m.timers.values();
   assert.equal(timer.delay, 60000);
   timer.fn();
-  assert.equal(m.api.requests.length, 1, 'Monitoring stays independent after opening');
+  assert.equal(
+    m.api.requests.length,
+    1,
+    'Monitoring stays independent after opening',
+  );
   assert.match(m.api.requests[0].path, /probe-readings/);
   const url = new URL(m.api.requests[0].path, 'https://qa.invalid');
-  assert.equal(Date.parse(url.searchParams.get('end')) - Date.parse(url.searchParams.get('start')), 60000);
-  m.view.tree.revalidate(); m.view.render(m.props); m.view.commit();
-  assert.equal(m.api.requests.length, 2, 'An explicit retry reads the server again instead of reusing the seed');
+  assert.equal(
+    Date.parse(url.searchParams.get('end')) -
+      Date.parse(url.searchParams.get('start')),
+    60000,
+  );
+  m.view.tree.revalidate();
+  m.view.render(m.props);
+  m.view.commit();
+  assert.equal(
+    m.api.requests.length,
+    2,
+    'An explicit retry reads the server again instead of reusing the seed',
+  );
   m.view.unmount();
 });
 
@@ -255,7 +719,10 @@ test('monitoring reads for itself when the first chart read fails', () => {
 });
 
 test('a hidden page does not poll monitoring, and returning refreshes it', () => {
-  const m = seededMonitoring({ visibilityState: 'hidden', initialRead: { settled: true, data: { monitoring: served } } });
+  const m = seededMonitoring({
+    visibilityState: 'hidden',
+    initialRead: { settled: true, data: { monitoring: served } },
+  });
   const [timer] = m.timers.values();
   timer.fn();
   assert.equal(m.api.requests.length, 0);
@@ -268,7 +735,11 @@ test('a hidden page does not poll monitoring, and returning refreshes it', () =>
 
 test('unmounting cancels the pending monitoring timer and in-flight read', () => {
   const m = seededMonitoring();
-  assert.equal(m.api.requests.length, 1, 'Without a shared chart read the hook still reads immediately');
+  assert.equal(
+    m.api.requests.length,
+    1,
+    'Without a shared chart read the hook still reads immediately',
+  );
   m.view.unmount();
   assert.equal(m.api.requests[0].options.signal.aborted, true);
   assert.equal(m.events.focus, undefined);
