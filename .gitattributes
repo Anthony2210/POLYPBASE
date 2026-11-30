@@ -1,5 +1,6 @@
 *.sh text eol=lf
 *.ps1 text eol=crlf
+.githooks/* text eol=lf
 
 # Keep the independently reviewed Japanese CSV evidence byte-exact across platforms.
 /docs/translation-review/japanese/POLYPBASE_JA_59_candidates_revisees.csv -text

@@ -379,6 +379,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # dev.ps1 compares HEAD with origin/main, so the test below needs it.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up uv and Python
@@ -412,6 +414,9 @@ jobs:
         shell: pwsh
         run: |
           & (Join-Path $PWD 'scripts/test_pr_tools.ps1')
+
+      - name: Test dev.ps1 and the pre-push hook end to end
+        run: uv run --frozen python -B -m unittest discover -s scripts -p test_dev_ps1.py
 
       - name: Test deployment scripts
         run: uv run --frozen python -B -m unittest discover -s deploy/tests
