@@ -1,7 +1,8 @@
 import { createSign } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 import {
+  BACKUP_TAB_TITLE,
   SHEET_HEADER,
   TAB_TITLE,
   buildSheetRows,
@@ -185,16 +186,18 @@ export async function getAccessToken(config, fetchImpl = fetch) {
     : keyAccessToken(config.auth, fetchImpl);
 }
 
-const tabRange = (range) => `'${TAB_TITLE}'!${range}`;
-const encodedRange = (range) => encodeURIComponent(tabRange(range));
+const tabRange = (title, range) => `'${title}'!${range}`;
+const encodedRange = (title, range) =>
+  encodeURIComponent(tabRange(title, range));
 
 /** Thrown when the bot tab is missing and the caller must not create it. */
 export class MissingTabError extends Error {}
 
 /**
- * Sheets client scoped to the bot-owned tab. Value reads and writes only ever
- * address that tab by title; the only other call lists sheet titles (metadata,
- * no cell values) to detect a missing tab and to create it when asked.
+ * Sheets client scoped to the two bot-owned tabs (`À vérifier` and its
+ * backup). Value reads and writes only ever address those two tabs by title;
+ * the only other call lists sheet titles (metadata, no cell values) to detect
+ * missing tabs and create them when asked. Import reads only the main tab.
  */
 export async function createSheetsClient(config, fetchImpl = fetch) {
   const token = await getAccessToken(config, fetchImpl);
@@ -216,59 +219,65 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
         .filter(Boolean);
     },
 
-    async tabExists() {
-      return (await client.listTabTitles()).includes(TAB_TITLE);
+    async tabExists(title) {
+      return (await client.listTabTitles()).includes(title);
     },
 
-    /** Create the bot tab. Only used by the export writer. */
-    async addTab() {
+    /** Create the given bot-owned tabs when absent (one batchUpdate). */
+    async ensureTabs(titles) {
+      const existing = new Set(await client.listTabTitles());
+      const missing = titles.filter((title) => !existing.has(title));
+      if (!missing.length) return;
       await call(
         `${base}:batchUpdate`,
         {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
           body: JSON.stringify({
-            requests: [{ addSheet: { properties: { title: TAB_TITLE } } }],
+            requests: missing.map((title) => ({
+              addSheet: { properties: { title } },
+            })),
           }),
         },
-        'create bot tab',
+        'create bot tabs',
       );
     },
 
-    /** Current cells of the bot tab, rendered as entered (FORMULA). */
-    async getTabValues() {
+    /** Current cells of a bot-owned tab, rendered as entered (FORMULA). */
+    async getTabValues(title = TAB_TITLE) {
       return call(
-        `${base}/values/${encodedRange('A1:J')}?valueRenderOption=FORMULA`,
+        `${base}/values/${encodedRange(title, 'A1:J')}?valueRenderOption=FORMULA`,
         {},
         'read bot tab',
       );
     },
 
     /**
-     * Read-only read of the bot tab for import: never creates it, throws
-     * MissingTabError when absent, and never issues a write.
+     * Read-only read of the main bot tab for import: never creates it, never
+     * reads the backup tab, throws MissingTabError when absent, and never
+     * issues a write.
      */
     async readTab() {
-      if (!(await client.tabExists()))
+      if (!(await client.tabExists(TAB_TITLE)))
         throw new MissingTabError(
           `tab ${JSON.stringify(TAB_TITLE)} is missing`,
         );
-      return client.getTabValues();
+      return client.getTabValues(TAB_TITLE);
     },
 
     /**
-     * Replace the whole bot tab in one call: a single values.update padded
-     * with blank rows up to the previous row count, so the tab ends up
-     * containing exactly the new rows and no stale row survives below them.
+     * Replace a whole bot-owned tab in one call: a single values.update
+     * padded with blank rows up to the previous row count, so the tab ends
+     * up containing exactly the given rows and no stale row survives below.
      */
-    async writeTab(rows, previousRowCount) {
+    async writeTab(rows, previousRowCount, title = TAB_TITLE) {
       const rowCount = Math.max(rows.length, previousRowCount, 1);
       const blank = Array(SHEET_HEADER.length).fill('');
       const values = [...rows];
       while (values.length < rowCount) values.push([...blank]);
-      const range = tabRange(`A1:J${rowCount}`);
+      const range = tabRange(title, `A1:J${rowCount}`);
       await call(
-        `${base}/values/${encodedRange(`A1:J${rowCount}`)}?valueInputOption=RAW`,
+        `${base}/values/${encodedRange(title, `A1:J${rowCount}`)}?valueInputOption=RAW`,
         {
           method: 'PUT',
           headers: { ...headers, 'content-type': 'application/json' },
@@ -288,17 +297,20 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
 const normalize = (values) => JSON.stringify(values?.values ?? []);
 
 /**
- * Export orchestration: read (creating the tab when missing), rebuild the
- * rows, re-read before writing and abort when the tab changed, save the
- * previous snapshot for recovery, then write in a single call.
+ * Export orchestration. The export writes only the two bot-owned tabs: the
+ * previous main-tab cells are copied to the backup tab first (fully
+ * overwritten, padded so no stale backup row survives), then the rebuilt
+ * rows are written to the main tab. Before writing, the main tab is re-read
+ * and the run aborts without writing anything when it changed. The backup
+ * never leaves the private spreadsheet: no artifact, no log file.
  */
-export async function syncBotTab(client, queue, { snapshotPath } = {}) {
-  const existed = await client.tabExists();
-  const first = existed ? await client.getTabValues() : { values: [] };
-  if (!existed) await client.addTab();
+export async function syncBotTab(client, queue) {
+  await client.ensureTabs([TAB_TITLE, BACKUP_TAB_TITLE]);
+  const first = await client.getTabValues(TAB_TITLE);
+  const backup = await client.getTabValues(BACKUP_TAB_TITLE);
   const previous = parseSheetValues(first).rows;
   const { rows, changes } = buildSheetRows(queue, previous);
-  const reread = await client.getTabValues();
+  const reread = await client.getTabValues(TAB_TITLE);
   if (normalize(reread) !== normalize(first)) {
     return {
       aborted: true,
@@ -310,21 +322,11 @@ export async function syncBotTab(client, queue, { snapshotPath } = {}) {
         'aborting without writing, the next run retries',
     };
   }
-  if (snapshotPath) {
-    // Recovery copy of the reviewer input: cells only, never the spreadsheet id.
-    writeFileSync(
-      snapshotPath,
-      `${JSON.stringify(
-        {
-          tab: TAB_TITLE,
-          savedAt: new Date().toISOString(),
-          values: first.values ?? [],
-        },
-        null,
-        2,
-      )}\n`,
-    );
-  }
-  await client.writeTab(rows, (first.values ?? []).length);
+  await client.writeTab(
+    first.values ?? [],
+    (backup.values ?? []).length,
+    BACKUP_TAB_TITLE,
+  );
+  await client.writeTab(rows, (first.values ?? []).length, TAB_TITLE);
   return { aborted: false, rows, changes, previous };
 }

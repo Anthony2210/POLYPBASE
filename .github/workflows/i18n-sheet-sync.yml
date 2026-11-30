@@ -98,22 +98,13 @@ jobs:
           I18N_SHEET_SPREADSHEET_ID: ${{ vars.I18N_SHEET_SPREADSHEET_ID }}
           I18N_SHEET_SYNC_SERVICE_ACCOUNT: ${{ vars.I18N_SHEET_SYNC_SERVICE_ACCOUNT }}
           I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER }}
-          # Recovery copy of the tab as read before the write: cells only,
-          # never the spreadsheet id.
-          I18N_SHEET_SYNC_SNAPSHOT: ${{ runner.temp }}/i18n-sheet-sync-previous-tab.json
+        # The writer copies the previous "À vérifier" cells into the backup
+        # tab "À vérifier (sauvegarde)" inside the private spreadsheet before
+        # each write. Nothing is uploaded: the repository is public, so
+        # artifacts would be downloadable by any signed-in GitHub user.
         run: |
           if [ "${{ steps.config.outputs.configured }}" = "true" ]; then
             node scripts/i18n-sheet-sync-cli.mjs export --apply
           else
             node scripts/i18n-sheet-sync-cli.mjs export --dry-run
           fi
-
-      # Uploaded even when the sync step failed, so reviewer input in the
-      # previous tab can be recovered. No secrets, no spreadsheet id.
-      - name: Upload previous tab snapshot
-        if: always() && steps.config.outputs.configured == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: i18n-sheet-sync-previous-tab
-          path: ${{ runner.temp }}/i18n-sheet-sync-previous-tab.json
-          if-no-files-found: warn

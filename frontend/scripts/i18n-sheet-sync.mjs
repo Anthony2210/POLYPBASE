@@ -15,6 +15,9 @@ import {
 // Bot-owned tab in the existing review spreadsheet. The writer only ever
 // addresses this tab by title; other tabs are never read or written.
 export const TAB_TITLE = 'À vérifier';
+// Second bot-owned tab holding the previous "À vérifier" cells as an in-sheet
+// backup. It stays inside the private spreadsheet and is never uploaded.
+export const BACKUP_TAB_TITLE = 'À vérifier (sauvegarde)';
 
 export const SHEET_HEADER = [
   'section',

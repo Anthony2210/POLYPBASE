@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  BACKUP_TAB_TITLE,
   TAB_TITLE,
   buildReviewQueue,
   buildSheetRows,
@@ -69,20 +70,15 @@ async function exportCommand(args) {
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    const result = await google.syncBotTab(client, queue, {
-      snapshotPath: process.env.I18N_SHEET_SYNC_SNAPSHOT,
-    });
+    const result = await google.syncBotTab(client, queue);
     if (result.aborted) {
       console.error(`i18n sheet sync export aborted: ${result.reason}`);
       return 1;
     }
-    if (process.env.I18N_SHEET_SYNC_SNAPSHOT)
-      console.log(
-        `Previous tab snapshot saved to ${process.env.I18N_SHEET_SYNC_SNAPSHOT}.`,
-      );
     console.log(
       `Wrote ${result.rows.length - 1} rows to tab ${JSON.stringify(TAB_TITLE)} ` +
-        'of the configured spreadsheet (id never logged).',
+        `and backed up the previous cells to ${JSON.stringify(BACKUP_TAB_TITLE)} ` +
+        'in the same spreadsheet (id never logged).',
     );
     for (const line of formatChanges(result.changes)) console.log(line);
     return 0;

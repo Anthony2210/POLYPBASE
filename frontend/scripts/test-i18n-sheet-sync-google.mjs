@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
 
-import { SHEET_HEADER, TAB_TITLE } from './i18n-sheet-sync.mjs';
+import {
+  BACKUP_TAB_TITLE,
+  SHEET_HEADER,
+  TAB_TITLE,
+} from './i18n-sheet-sync.mjs';
 import {
   MissingTabError,
   createSheetsClient,
@@ -22,9 +23,11 @@ const ENV = {
 };
 
 const BASE = `https://sheets.googleapis.com/v4/spreadsheets/${ENV.I18N_SHEET_SPREADSHEET_ID}`;
-// encodeURIComponent keeps the single quotes, encodes À, space, é.
-const ENCODED_TAB = encodeURIComponent(`'${TAB_TITLE}'`);
-assert.equal(ENCODED_TAB, `'%C3%80%20v%C3%A9rifier'`);
+// encodeURIComponent keeps quotes and parentheses, encodes À, space, é.
+const ENCODED_MAIN = encodeURIComponent(`'${TAB_TITLE}'`);
+const ENCODED_BACKUP = encodeURIComponent(`'${BACKUP_TAB_TITLE}'`);
+assert.equal(ENCODED_MAIN, `'%C3%80%20v%C3%A9rifier'`);
+assert.equal(ENCODED_BACKUP, `'%C3%80%20v%C3%A9rifier%20(sauvegarde)'`);
 
 function mockFetch(handler) {
   const calls = [];
@@ -48,12 +51,12 @@ function mockFetch(handler) {
 }
 
 function sheetsHandler({
-  titles = [TAB_TITLE, 'Reviewers'],
-  values = [],
-  valuesSequence = null,
-  putStatus = 200,
+  titles = [TAB_TITLE, BACKUP_TAB_TITLE, 'Reviewers'],
+  valuesByTitle = {},
+  mainValuesSequence = null,
+  failMainPut = false,
 } = {}) {
-  let valuesReads = 0;
+  let mainReads = 0;
   return (call) => {
     const { url, method } = call;
     if (url.startsWith(ENV.ACTIONS_ID_TOKEN_REQUEST_URL))
@@ -68,17 +71,30 @@ function sheetsHandler({
         json: { sheets: titles.map((title) => ({ properties: { title } })) },
       };
     if (url.startsWith(`${BASE}/values/`)) {
+      const isMain = url.includes(ENCODED_MAIN);
       if (method === 'GET') {
-        valuesReads += 1;
-        const value =
-          valuesSequence?.[valuesReads - 1] ?? valuesSequence?.[0] ?? values;
-        return { status: 200, json: { majorDimension: 'ROWS', values: value } };
-      }
-      if (method === 'PUT')
+        if (isMain) {
+          mainReads += 1;
+          const values =
+            mainValuesSequence?.[mainReads - 1] ??
+            mainValuesSequence?.[0] ??
+            valuesByTitle[TAB_TITLE] ??
+            [];
+          return { status: 200, json: { majorDimension: 'ROWS', values } };
+        }
         return {
-          status: putStatus,
-          json: putStatus < 400 ? { updatedCells: 1 } : { error: 'boom' },
+          status: 200,
+          json: {
+            majorDimension: 'ROWS',
+            values: valuesByTitle[BACKUP_TAB_TITLE] ?? [],
+          },
         };
+      }
+      if (method === 'PUT') {
+        if (isMain && failMainPut)
+          return { status: 500, json: { error: 'boom' } };
+        return { status: 200, json: { updatedCells: 1 } };
+      }
     }
     if (url === `${BASE}:batchUpdate`)
       return { status: 200, json: { replies: [{}] } };
@@ -102,34 +118,43 @@ const queueItem = (n) => ({
   role: 'english-reviewer',
 });
 const makeQueue = (n) => Array.from({ length: n }, (_, i) => queueItem(i));
+const mainRow = (n, reviewer = ['Done', '', 'remark']) => [
+  'demo-widgets',
+  `oldKey${n}`,
+  'en',
+  'AI text',
+  `Old source ${n}`,
+  `Old text ${n}`,
+  'english-reviewer',
+  ...reviewer,
+];
 
 const sheetCalls = (calls) => calls.filter((call) => call.url.startsWith(BASE));
 const writeCalls = (calls) =>
   sheetCalls(calls).filter((call) => call.method !== 'GET');
-const putBodies = (calls) =>
-  sheetCalls(calls)
-    .filter((call) => call.method === 'PUT')
-    .map((call) => JSON.parse(call.body));
+const putCalls = (calls) =>
+  sheetCalls(calls).filter((call) => call.method === 'PUT');
+const putTo = (calls, encodedTab) =>
+  putCalls(calls).filter((call) => call.url.includes(encodedTab));
 
-async function withTemp(callback) {
-  const directory = mkdtempSync(join(tmpdir(), 'polypbase-sheet-google-'));
-  try {
-    return await callback(directory);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-test('every URL addresses only the bot tab, correctly quoted and encoded', async () => {
+test('every URL targets one of the two bot-owned tabs only', async () => {
   const { client, calls } = await makeClient(
-    sheetsHandler({ values: [SHEET_HEADER] }),
+    sheetsHandler({ valuesByTitle: { [TAB_TITLE]: [SHEET_HEADER] } }),
   );
-  await client.tabExists();
-  await client.getTabValues();
-  await client.writeTab([SHEET_HEADER, ...makeQueue(1)], 1);
+  await client.tabExists(TAB_TITLE);
+  await client.getTabValues(TAB_TITLE);
+  await client.getTabValues(BACKUP_TAB_TITLE);
+  await client.writeTab([SHEET_HEADER, ...makeQueue(1)], 1, TAB_TITLE);
+  await client.writeTab([SHEET_HEADER], 2, BACKUP_TAB_TITLE);
   const sheet = sheetCalls(calls);
-  assert.ok(sheet.length >= 3);
-  for (const call of sheet) assert.ok(!call.url.includes('Reviewers'));
+  assert.ok(sheet.length >= 5);
+  for (const call of sheet) {
+    assert.ok(!call.url.includes('Reviewers'));
+    if (call.url.includes('/values/'))
+      assert.ok(
+        call.url.includes(ENCODED_MAIN) || call.url.includes(ENCODED_BACKUP),
+      );
+  }
   assert.ok(
     sheet.some(
       (call) =>
@@ -142,7 +167,7 @@ test('every URL addresses only the bot tab, correctly quoted and encoded', async
       (call) =>
         call.method === 'GET' &&
         call.url ===
-          `${BASE}/values/${ENCODED_TAB}!A1%3AJ?valueRenderOption=FORMULA`,
+          `${BASE}/values/${ENCODED_MAIN}!A1%3AJ?valueRenderOption=FORMULA`,
     ),
   );
   assert.ok(
@@ -150,99 +175,117 @@ test('every URL addresses only the bot tab, correctly quoted and encoded', async
       (call) =>
         call.method === 'PUT' &&
         call.url ===
-          `${BASE}/values/${ENCODED_TAB}!A1%3AJ2?valueInputOption=RAW`,
+          `${BASE}/values/${ENCODED_MAIN}!A1%3AJ2?valueInputOption=RAW`,
+    ),
+  );
+  assert.ok(
+    sheet.some(
+      (call) =>
+        call.method === 'PUT' &&
+        call.url ===
+          `${BASE}/values/${ENCODED_BACKUP}!A1%3AJ2?valueInputOption=RAW`,
     ),
   );
 });
 
-test('shrink and grow write the exact final grid in one PUT', async () => {
-  // Shrink: 5 previous rows, 2 new rows -> 5 rows written, 3 blank.
-  const previous5 = [
+test('sync writes the exact main grid and copies the previous cells to the backup tab', async () => {
+  const previousMain = [
     SHEET_HEADER,
-    ...makeQueue(4).map((q) => [
-      q.section,
-      q.key,
-      q.language,
-      q.reason,
-      q.frSource,
-      q.currentText,
-      q.role,
-      'Done',
-      '',
-      '',
-    ]),
+    mainRow(0),
+    mainRow(1),
+    mainRow(2),
+    mainRow(3),
   ];
-  const shrink = await makeClient(sheetsHandler({ values: previous5 }));
-  await syncBotTab(shrink.client, makeQueue(1));
-  assert.equal(putBodies(shrink.calls).length, 1);
-  const shrinkBody = putBodies(shrink.calls)[0];
-  assert.equal(shrinkBody.range, `'${TAB_TITLE}'!A1:J5`);
-  assert.equal(shrinkBody.values.length, 5);
-  assert.deepEqual(shrinkBody.values[0], SHEET_HEADER);
-  for (let i = 2; i < 5; i += 1)
-    assert.deepEqual(shrinkBody.values[i], Array(10).fill(''));
-  assert.ok(!shrink.calls.some((call) => call.url.includes(':clear')));
-
-  // Grow: 2 previous rows, 5 new rows -> exactly 5 rows, no padding needed.
-  const grow = await makeClient(
-    sheetsHandler({ values: [SHEET_HEADER, ['old']] }),
-  );
-  await syncBotTab(grow.client, makeQueue(4));
-  const growBody = putBodies(grow.calls)[0];
-  assert.equal(growBody.range, `'${TAB_TITLE}'!A1:J5`);
-  assert.equal(growBody.values.length, 5);
-  assert.equal(growBody.values[4][1], 'demoKey3');
-});
-
-test('a write failure leaves the previous content untouched', async () => {
-  await withTemp(async (directory) => {
-    const previous = [SHEET_HEADER, ['demo-widgets', 'old', 'en']];
-    const { client, calls } = await makeClient(
-      sheetsHandler({ values: previous, putStatus: 500 }),
-    );
-    await assert.rejects(
-      syncBotTab(client, makeQueue(2), {
-        snapshotPath: join(directory, 'previous-tab.json'),
-      }),
-      /HTTP 500/,
-    );
-    assert.equal(writeCalls(calls).length, 1);
-    assert.equal(writeCalls(calls)[0].method, 'PUT');
-    assert.ok(!calls.some((call) => call.url.includes(':clear')));
-    // The recovery snapshot was saved before the failed write.
-    const snapshot = readFileSync(join(directory, 'previous-tab.json'), 'utf8');
-    assert.ok(snapshot.includes('old'));
-    assert.ok(!snapshot.includes(ENV.I18N_SHEET_SPREADSHEET_ID));
-  });
-});
-
-test('a missing tab is created via addSheet before writing', async () => {
+  const previousBackup = [
+    SHEET_HEADER,
+    ...Array.from({ length: 7 }, () => ['old']),
+  ];
   const { client, calls } = await makeClient(
-    sheetsHandler({ titles: ['Reviewers'], values: [] }),
+    sheetsHandler({
+      valuesByTitle: {
+        [TAB_TITLE]: previousMain,
+        [BACKUP_TAB_TITLE]: previousBackup,
+      },
+    }),
+  );
+  const result = await syncBotTab(client, makeQueue(1));
+  assert.equal(result.aborted, false);
+
+  // Main shrinks from 5 to 2 rows: one PUT, 5 rows, 3 blank padding rows.
+  const mainPuts = putTo(calls, ENCODED_MAIN);
+  assert.equal(mainPuts.length, 1);
+  const mainBody = JSON.parse(mainPuts[0].body);
+  assert.equal(mainBody.range, `'${TAB_TITLE}'!A1:J5`);
+  assert.equal(mainBody.values.length, 5);
+  assert.deepEqual(mainBody.values[0], SHEET_HEADER);
+  assert.equal(mainBody.values[1][1], 'demoKey0');
+  for (let i = 2; i < 5; i += 1)
+    assert.deepEqual(mainBody.values[i], Array(10).fill(''));
+
+  // Backup is fully overwritten with the previous main cells, padded to its
+  // own previous row count (8): 5 previous main rows + 3 blank rows.
+  const backupPuts = putTo(calls, ENCODED_BACKUP);
+  assert.equal(backupPuts.length, 1);
+  const backupBody = JSON.parse(backupPuts[0].body);
+  assert.equal(backupBody.range, `'${BACKUP_TAB_TITLE}'!A1:J8`);
+  assert.equal(backupBody.values.length, 8);
+  assert.deepEqual(backupBody.values[0], SHEET_HEADER);
+  assert.deepEqual(backupBody.values[1], mainRow(0));
+  assert.deepEqual(backupBody.values[4], mainRow(3));
+  for (let i = 5; i < 8; i += 1)
+    assert.deepEqual(backupBody.values[i], Array(10).fill(''));
+
+  // The backup is written before the main tab, and no clear call exists.
+  assert.ok(!calls.some((call) => call.url.includes(':clear')));
+  assert.ok(
+    putCalls(calls).findIndex((call) => call.url.includes(ENCODED_BACKUP)) <
+      putCalls(calls).findIndex((call) => call.url.includes(ENCODED_MAIN)),
+  );
+});
+
+test('a main write failure still leaves the backup written, previous content otherwise untouched', async () => {
+  const previousMain = [SHEET_HEADER, mainRow(0)];
+  const { client, calls } = await makeClient(
+    sheetsHandler({
+      valuesByTitle: { [TAB_TITLE]: previousMain },
+      failMainPut: true,
+    }),
+  );
+  await assert.rejects(syncBotTab(client, makeQueue(2)), /HTTP 500/);
+  assert.equal(writeCalls(calls).length, 2);
+  assert.equal(putTo(calls, ENCODED_BACKUP).length, 1);
+  assert.equal(putTo(calls, ENCODED_MAIN).length, 1);
+  assert.ok(!calls.some((call) => call.url.includes(':clear')));
+  const backupBody = JSON.parse(putTo(calls, ENCODED_BACKUP)[0].body);
+  assert.deepEqual(backupBody.values[1], mainRow(0));
+});
+
+test('missing bot tabs are created in one batchUpdate, including the backup tab', async () => {
+  const { client, calls } = await makeClient(
+    sheetsHandler({ titles: ['Reviewers'] }),
   );
   const result = await syncBotTab(client, makeQueue(2));
   assert.equal(result.aborted, false);
-  const batch = sheetCalls(calls).find(
+  const batches = sheetCalls(calls).filter(
     (call) => call.url === `${BASE}:batchUpdate`,
   );
-  assert.equal(batch.method, 'POST');
-  const body = JSON.parse(batch.body);
-  assert.equal(body.requests[0].addSheet.properties.title, TAB_TITLE);
-  assert.equal(putBodies(calls).length, 1);
-  assert.equal(putBodies(calls)[0].values.length, 3);
+  assert.equal(batches.length, 1);
+  const requests = JSON.parse(batches[0].body).requests;
+  assert.deepEqual(
+    requests.map((request) => request.addSheet.properties.title),
+    [TAB_TITLE, BACKUP_TAB_TITLE],
+  );
+  // Main tab received the new rows; backup received the (empty) previous main.
+  assert.equal(putTo(calls, ENCODED_MAIN).length, 1);
+  assert.equal(JSON.parse(putTo(calls, ENCODED_MAIN)[0].body).values.length, 3);
+  assert.equal(putTo(calls, ENCODED_BACKUP).length, 1);
 });
 
-test('re-read abort: a tab change before writing aborts without writing', async () => {
-  const first = [
-    SHEET_HEADER,
-    ['demo-widgets', 'old', 'en', '', '', '', '', 'Done', '', ''],
-  ];
-  const second = [
-    SHEET_HEADER,
-    ['demo-widgets', 'old', 'en', '', '', '', '', 'Done', 'x', ''],
-  ];
+test('re-read abort: a main tab change before writing aborts without any write', async () => {
+  const first = [SHEET_HEADER, mainRow(0)];
+  const second = [SHEET_HEADER, mainRow(0, ['Done', 'x', ''])];
   const { client, calls } = await makeClient(
-    sheetsHandler({ valuesSequence: [first, second] }),
+    sheetsHandler({ mainValuesSequence: [first, second] }),
   );
   const result = await syncBotTab(client, makeQueue(1));
   assert.equal(result.aborted, true);
@@ -250,17 +293,26 @@ test('re-read abort: a tab change before writing aborts without writing', async 
   assert.equal(writeCalls(calls).length, 0);
 });
 
-test('import read is read-only: never creates, never writes', async () => {
+test('import read is read-only: main tab only, never the backup, never writes', async () => {
   const present = await makeClient(
-    sheetsHandler({ values: [SHEET_HEADER, ['r']] }),
+    sheetsHandler({ valuesByTitle: { [TAB_TITLE]: [SHEET_HEADER, ['r']] } }),
   );
   const values = await present.client.readTab();
   assert.equal(values.values.length, 2);
   assert.equal(writeCalls(present.calls).length, 0);
-  assert.ok(sheetCalls(present.calls).every((call) => call.method === 'GET'));
+  assert.ok(
+    sheetCalls(present.calls).every(
+      (call) => call.method === 'GET' && !call.url.includes(ENCODED_BACKUP),
+    ),
+  );
 
   const missing = await makeClient(sheetsHandler({ titles: ['Reviewers'] }));
   await assert.rejects(missing.client.readTab(), MissingTabError);
   assert.equal(writeCalls(missing.calls).length, 0);
-  assert.ok(!missing.calls.some((call) => call.url === `${BASE}:batchUpdate`));
+  assert.ok(
+    !missing.calls.some(
+      (call) =>
+        call.url === `${BASE}:batchUpdate` || call.url.includes(ENCODED_BACKUP),
+    ),
+  );
 });
