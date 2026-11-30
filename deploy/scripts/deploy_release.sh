@@ -5,7 +5,6 @@ IFS=$'\n\t'
 umask 027
 
 APP_DIR="${POLYPBASE_APP_DIR:-/srv/polypbase/app}"
-BACKUP_DIR="${POLYPBASE_BACKUP_DIR:-/srv/polypbase/backups}"
 DEPLOY_DIR="${POLYPBASE_DEPLOY_DIR:-/srv/polypbase/deployments}"
 LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/srv/polypbase/deploy.lock}"
 TARGET_COMMIT="${1:-}"
