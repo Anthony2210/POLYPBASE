@@ -127,3 +127,114 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         self.box.refresh_from_db()
         self.assertIsNone(self.box.planned_weekday)
         self.assertFalse(self.audits().exists())
+
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest import skipUnless
+from unittest.mock import patch
+
+from django.db import close_old_connections, connection, connections
+from django.test import TransactionTestCase
+
+from config.disposable_postgres import DisposablePostgresFlushMixin
+
+from .services import set_box_planned_weekday, set_boxes_planned_weekday
+
+
+@skipUnless(
+    connection.vendor == "postgresql",
+    "Planned-weekday write races require PostgreSQL row locks.",
+)
+class BulkPlannedWeekdayConcurrencyTests(
+    DisposablePostgresFlushMixin, TransactionTestCase
+):
+    """A bulk batch and a single PATCH on the same box serialize on PostgreSQL."""
+
+    reset_sequences = True
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from apps.organizations.models import Organization
+        from apps.taxonomy.models import Species, Strain
+
+        users = get_user_model().objects
+        self.org = Organization.objects.create(name="Bulk race laboratory")
+        self.admin_one = users.create_user(username="race-admin-one", email="one@example.org")
+        self.admin_two = users.create_user(username="race-admin-two", email="two@example.org")
+        for user in (self.admin_one, self.admin_two):
+            OrganizationMembership.objects.create(
+                user=user, organization=self.org, role=Role.ADMIN,
+            )
+        species = Species.objects.create(scientific_name="Aurelia race", genus_species_code="RAC")
+        strain = Strain.objects.create(organization=self.org, species=species, code="RAC-QA-1")
+        zone = ThermalZone.objects.create(organization=self.org, name="Race zone")
+        self.boxes = [
+            Box.objects.create(
+                organization=self.org, strain=strain, thermal_zone=zone,
+                global_code=f"RAC-QA-1.{number:03d}", box_number=f"{number:03d}",
+            )
+            for number in (1, 2, 3)
+        ]
+
+    def _run(self, callable_):
+        close_old_connections()
+        try:
+            return callable_()
+        finally:
+            connections.close_all()
+
+    def test_bulk_batch_and_single_patch_serialize_on_the_shared_box(self):
+        from apps.cultures import services as cultures_services
+
+        barrier = Barrier(2, timeout=10)
+        original_lock = cultures_services.lock_local_id_registry
+
+        def synchronized_lock(*args, **kwargs):
+            # Both writers reach the registry lock before either proceeds.
+            barrier.wait()
+            return original_lock(*args, **kwargs)
+
+        shared = self.boxes[0]
+
+        def bulk():
+            return self._run(lambda: set_boxes_planned_weekday(
+                box_ids=[box.pk for box in self.boxes],
+                organization=self.org, planned_weekday=3, user=self.admin_one,
+            ))
+
+        def single():
+            return self._run(lambda: set_box_planned_weekday(
+                box=shared, organization=self.org, planned_weekday=5, user=self.admin_two,
+            ))
+
+        with patch.object(cultures_services, "lock_local_id_registry", synchronized_lock):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                bulk_future = pool.submit(bulk)
+                single_future = pool.submit(single)
+                bulk_future.result(timeout=30)
+                single_future.result(timeout=30)
+
+        audits = list(
+            AuditLog.objects.filter(metadata__event="box_planned_weekday_updated")
+            .order_by("pk")
+            .values_list("metadata__box_id", "metadata__modifications__planned_weekday")
+        )
+        # One audited change per untouched batch box, two chained changes on the
+        # shared box: the registry and Box locks serialized both writers.
+        self.assertEqual(len(audits), 4)
+        self.assertEqual(
+            [box_id for box_id, _ in audits].count(shared.pk), 2,
+        )
+        for box in self.boxes[1:]:
+            box.refresh_from_db()
+            self.assertEqual(box.planned_weekday, 3)
+        shared.refresh_from_db()
+        chain = [
+            change for box_id, change in audits if box_id == shared.pk
+        ]
+        self.assertEqual(chain[0]["avant"], None)
+        self.assertEqual(chain[1]["avant"], chain[0]["apres"])
+        self.assertIn(chain[1]["apres"], (3, 5))
+        self.assertEqual(shared.planned_weekday, chain[1]["apres"])

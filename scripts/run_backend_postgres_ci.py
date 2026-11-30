@@ -86,6 +86,18 @@ PLANNED_WEEKDAY_REQUIRED = {
         "test_later_failure_rolls_back_earlier_box_and_audit"
     ),
     (
+        f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
+        "test_dst_spring_forward_keeps_the_weekly_status_on_local_days"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
+        "test_dst_fall_back_attributes_ambiguous_hours_to_the_right_local_day"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[1]}.BulkPlannedWeekdayConcurrencyTests."
+        "test_bulk_batch_and_single_patch_serialize_on_the_shared_box"
+    ),
+    (
         "apps.cultures.test_box_planned_weekday_migrations.BoxPlannedWeekdayMigrationTests."
         "test_applies_without_data_changes_enforces_range_and_reverses"
     ),
