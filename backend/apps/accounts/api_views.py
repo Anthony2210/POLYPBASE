@@ -7,7 +7,6 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404
@@ -15,8 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import translation
 from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
@@ -67,6 +65,7 @@ from .invitations import (
     unaccepted_invitation_q,
 )
 from .models import AccountInvitation, OrganizationMembership, UserPreference
+from .password_emails import queue_password_reset_email, send_password_email
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
@@ -184,47 +183,6 @@ def _too_many_attempts(retry_seconds):
     return response
 
 
-def _password_setup_link(user, *, invitation=None):
-    """Build a setup link; `invitation` is the issued AccountInvitation, or None for a reset."""
-    uid = urlsafe_base64_encode(force_bytes(user.pk))
-    if invitation is not None:
-        token = f"{INVITATION_TOKEN_PREFIX}{invitation_token_generator.make_token(invitation)}"
-    else:
-        token = default_token_generator.make_token(user)
-    return f"{settings.PUBLIC_BASE_URL}/reset-password/{uid}/{token}"
-
-
-def _send_password_email(user, *, invitation=None):
-    link = _password_setup_link(user, invitation=invitation)
-    if invitation is not None:
-        subject = "Invitation Polypbase"
-        message = (
-            "Hello,\n\n"
-            "A Polypbase account has been created for you.\n\n"
-            "Use this one-time link to choose your password:\n"
-            f"{link}\n\n"
-            "This link is valid for 24 hours and can only be used once.\n"
-        )
-    else:
-        subject = "Réinitialisation de votre mot de passe Polypbase"
-        message = (
-            "Bonjour,\n\n"
-            "Vous avez demandé la réinitialisation de votre mot de passe Polypbase.\n"
-            "Choisissez un nouveau mot de passe avec ce lien à usage unique :\n"
-            f"{link}\n\n"
-            "Ce lien est valable une heure. Si vous n'êtes pas à l'origine de cette "
-            "demande, ignorez ce message : votre mot de passe reste inchangé.\n"
-        )
-
-    return send_mail(
-        subject,
-        message,
-        settings.DEFAULT_FROM_EMAIL,
-        [user.email],
-        fail_silently=False,
-    )
-
-
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class SessionLoginAPIView(APIView):
@@ -310,7 +268,8 @@ class PasswordResetRequestAPIView(APIView):
     """Email a reset link to whoever owns the address.
 
     The answer is deliberately identical whether or not an account exists: a
-    different response would let anyone probe which addresses are registered.
+    different response, or a response that waits for the email send, would let
+    anyone probe which addresses are registered.
     """
 
     permission_classes = [AllowAny]
@@ -344,16 +303,11 @@ class PasswordResetRequestAPIView(APIView):
                     password_reset_account_policy(),
                 )
                 if not account_retry and settings.EMAIL_DELIVERY_ENABLED:
-                    self._send_reset_link(user)
+                    # Off the request thread: waiting for SMTP here would make
+                    # the response time reveal that the address has an account.
+                    queue_password_reset_email(user.pk)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-    def _send_reset_link(self, user):
-        try:
-            _send_password_email(user)
-        except Exception:
-            # The public response stays identical to avoid revealing accounts.
-            logger.exception("Password-reset email delivery failed")
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -674,7 +628,7 @@ def _format_last_name(value):
 
 def _deliver_invitation_email(user, invitation):
     try:
-        sent_count = _send_password_email(user, invitation=invitation)
+        sent_count = send_password_email(user, invitation=invitation)
     except Exception as error:
         raise EmailDeliveryUnavailable() from error
     if sent_count != 1:

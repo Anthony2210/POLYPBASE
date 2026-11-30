@@ -19,6 +19,7 @@ from apps.organizations.models import Organization
 from .invitations import issue_invitation
 from .models import AuthenticationThrottle, OrganizationMembership, UserPreference
 from .api_views import normalize_email, validate_email_identity
+from .password_emails import deliver_password_reset_email
 from .tokens import INVITATION_TOKEN_PREFIX, invitation_token_generator
 
 
@@ -588,7 +589,7 @@ class AccountMemberManagementTests(TestCase):
         self.assertEqual(log.user, self.admin)
         self.assertEqual(log.metadata["valeurs"]["role"], OrganizationMembership.Role.LAB_TECHNICIAN)
 
-    @patch("apps.accounts.api_views._send_password_email")
+    @patch("apps.accounts.api_views.send_password_email")
     def test_invitation_audit_is_created_in_transaction_before_email_send(
         self, send_password_email
     ):
@@ -762,7 +763,7 @@ class AccountMemberManagementTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertFalse(get_user_model().objects.filter(email="no-smtp@example.test").exists())
 
-    @patch("apps.accounts.api_views.send_mail")
+    @patch("apps.accounts.password_emails.send_mail")
     def test_member_creation_rolls_back_when_email_sending_fails(self, send_mail):
         self.client.login(username="admin", password="secret")
         invitation_object_ids = {}
@@ -825,7 +826,7 @@ class AccountMemberManagementTests(TestCase):
 
         for send_count in (0, 2):
             with self.subTest(send_count=send_count), patch(
-                "apps.accounts.api_views.send_mail"
+                "apps.accounts.password_emails.send_mail"
             ) as send_mail:
                 email = f"send-count-{send_count}@example.test"
                 invitation_object_ids = {}
@@ -1305,6 +1306,14 @@ class PasswordResetTests(TestCase):
         self.user = user_model.objects.create_user(username="biologiste", email="bio@example.org",
             password="ancien-mot-de-passe",
         )
+        # Deliver the queued reset emails inline so the locmem outbox is
+        # deterministic; the threaded default is covered in test_auth_hardening.
+        queue_patcher = patch(
+            "apps.accounts.api_views.queue_password_reset_email",
+            side_effect=lambda user_id: deliver_password_reset_email(user_id),
+        )
+        self.addCleanup(queue_patcher.stop)
+        queue_patcher.start()
 
     def request_reset(self, email):
         return self.client.post(
@@ -1341,9 +1350,9 @@ class PasswordResetTests(TestCase):
         self.assertIn("une heure", mail.outbox[0].body)
         self.assertNotIn("24 hours", mail.outbox[0].body)
 
-    @patch("apps.accounts.api_views.send_mail", side_effect=OSError("SMTP unavailable"))
+    @patch("apps.accounts.password_emails.send_mail", side_effect=OSError("SMTP unavailable"))
     def test_smtp_failure_keeps_password_reset_response_indistinguishable(self, _send_mail):
-        with self.assertLogs("apps.accounts.api_views", level="ERROR"):
+        with self.assertLogs("apps.accounts.password_emails", level="ERROR"):
             response = self.request_reset("bio@example.org")
 
         self.assertEqual(response.status_code, 204)

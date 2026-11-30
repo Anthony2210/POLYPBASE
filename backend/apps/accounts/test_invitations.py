@@ -397,7 +397,7 @@ class InvitationLifecycleTests(InvitationTestCase):
         membership = self.make_legacy_invitation()
         self.login(self.admin)
 
-        with patch("apps.accounts.api_views._send_password_email", side_effect=OSError("smtp")):
+        with patch("apps.accounts.api_views.send_password_email", side_effect=OSError("smtp")):
             response = self.resend(membership.id)
 
         self.assertEqual(response.status_code, 503)
@@ -418,7 +418,7 @@ class InvitationLifecycleTests(InvitationTestCase):
     def test_creation_email_failure_leaves_no_invitation_row(self):
         self.login(self.admin)
 
-        with patch("apps.accounts.api_views._send_password_email", side_effect=OSError("smtp")):
+        with patch("apps.accounts.api_views.send_password_email", side_effect=OSError("smtp")):
             response = self.invite("fails@example.org")
 
         self.assertEqual(response.status_code, 503)
