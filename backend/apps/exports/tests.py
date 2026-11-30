@@ -35,7 +35,9 @@ class CsvCellTests(SimpleTestCase):
 class MeasurementExportApiTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
-        self.user = user_model.objects.create_user(username="exporter", email="exporter@example.org",password="secret")
+        self.user = user_model.objects.create_user(
+            username="exporter", email="exporter@example.org", password="secret"
+        )
         self.organization = Organization.objects.create(
             name="Aquarium de Paris",
             slug="aquarium-de-paris",
@@ -148,36 +150,58 @@ class MeasurementExportApiTests(TestCase):
             ],
         )
         self.assertEqual(rows[1], ["2026_S18", "2026", "1", "18", "1.03", "", "", ""])
-        self.assertEqual(rows[2], ["2026_S19", "2026", "2", "19", "1.03", "100", "5", "10.25"])
-        self.assertEqual(rows[3], ["2026_S20", "2026", "3", "20", "1.03", "0", "0", "10"])
+        self.assertEqual(
+            rows[2], ["2026_S19", "2026", "2", "19", "1.03", "100", "5", "10.25"]
+        )
+        self.assertEqual(
+            rows[3], ["2026_S20", "2026", "3", "20", "1.03", "0", "0", "10"]
+        )
         self.assertEqual(DataExport.objects.count(), 1)
         self.assertEqual(
             AuditLog.objects.filter(action=AuditLog.Action.EXPORT).count(),
             1,
         )
 
-    def test_weekly_csv_sanitizes_dynamic_headers_and_data_without_losing_measurements(self):
+    def test_weekly_csv_sanitizes_dynamic_headers_and_data_without_losing_measurements(
+        self,
+    ):
         # Force the global-code fallback for legacy text labels.
         boxes = Box.objects.filter(pk=self.box.pk)
         boxes.update(local_code="", box_number="box")
-        DailyTemperature.objects.filter(thermal_zone=self.zone).update(average_temperature_c=Decimal("-1.25"))
-        ThermalZone.objects.filter(pk=self.zone.pk).update(target_temperature_c=Decimal("0"))
+        DailyTemperature.objects.filter(thermal_zone=self.zone).update(
+            average_temperature_c=Decimal("-1.25")
+        )
+        ThermalZone.objects.filter(pk=self.zone.pk).update(
+            target_temperature_c=Decimal("0")
+        )
         self.client.force_login(self.user)
-        filters = {"boxes": str(self.box.id), "date_from": "2026-05-01", "date_to": "2026-05-17"}
+        filters = {
+            "boxes": str(self.box.id),
+            "date_from": "2026-05-01",
+            "date_to": "2026-05-17",
+        }
 
         for code in ('@Box, "sample"\nline', "\rBox"):
             with self.subTest(code=code):
                 boxes.update(global_code=code)
-                response = self.client.get(reverse("api_export_measurements_csv"), filters)
+                response = self.client.get(
+                    reverse("api_export_measurements_csv"), filters
+                )
 
                 self.assertEqual(response.status_code, 200)
                 content = StringIO(response.content.decode("utf-8-sig"), newline="")
                 rows = list(csv.reader(content, strict=True))
                 safe_code = "'" + code
                 self.assertEqual(len(rows), 4)
-                self.assertEqual(rows[0][4:], [
-                    "numéro de boite", f"{safe_code}_polypes", f"{safe_code}_ephyrules", f"{safe_code}_temperature",
-                ])
+                self.assertEqual(
+                    rows[0][4:],
+                    [
+                        "numéro de boite",
+                        f"{safe_code}_polypes",
+                        f"{safe_code}_ephyrules",
+                        f"{safe_code}_temperature",
+                    ],
+                )
                 self.assertEqual(rows[1][4:], [safe_code, "", "", ""])
                 self.assertEqual(rows[2][4:], [safe_code, "100", "5", "-1.25"])
                 self.assertEqual(rows[3][4:], [safe_code, "0", "0", "0"])
@@ -185,8 +209,85 @@ class MeasurementExportApiTests(TestCase):
         preview = self.client.get(reverse("api_export_measurements_preview"), filters)
         self.assertEqual(preview.status_code, 200)
         points = preview.json()["points"]
-        self.assertEqual([point["average_temperature_c"] for point in points], [None, -1.25, 0])
+        self.assertEqual(
+            [point["average_temperature_c"] for point in points], [None, -1.25, 0]
+        )
         self.assertEqual([point["measurement_count"] for point in points], [0, 1, 1])
+
+    def _weekly_csv_cell(self, box_id, week_label):
+        self.client.login(username="exporter", password="secret")
+        response = self.client.get(
+            reverse("api_export_measurements_csv"),
+            {
+                "boxes": str(box_id),
+                "date_from": "2026-05-01",
+                "date_to": "2026-05-17",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = list(csv.reader(StringIO(response.content.decode("utf-8-sig"))))
+        row = next(row for row in rows[1:] if row[0] == week_label)
+        return row[5], row[6]
+
+    def _create_bonus(self, box, measured_on, polyp_count):
+        return BiologicalMeasurement.objects.create(
+            box=box,
+            measured_on=measured_on,
+            polyp_count=polyp_count,
+            ephyrae_count=0,
+            user=self.user,
+            original_observer=self.user,
+            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+            origin=BiologicalMeasurement.Origin.BOX_CREATION,
+        )
+
+    def _create_second_box(self):
+        return Box.objects.create(
+            organization=self.organization,
+            global_code="ALA-1.004-ATL",
+            local_code="1.04",
+            box_number="004",
+            strain=self.strain,
+            thermal_zone=self.zone,
+        )
+
+    def test_weekly_csv_week_with_only_a_bonus_shows_the_bonus(self):
+        box = self._create_second_box()
+        self._create_bonus(box, date(2026, 5, 6), 42)
+
+        self.assertEqual(self._weekly_csv_cell(box.id, "2026_S19"), ("42", "0"))
+
+    def test_weekly_csv_week_with_only_a_regular_record_shows_the_regular(self):
+        box = self._create_second_box()
+        BiologicalMeasurement.objects.create(
+            box=box,
+            measured_on=date(2026, 5, 6),
+            polyp_count=7,
+            ephyrae_count=1,
+            user=self.user,
+        )
+
+        self.assertEqual(self._weekly_csv_cell(box.id, "2026_S19"), ("7", "1"))
+
+    def test_weekly_csv_regular_wins_over_a_later_bonus_in_the_same_week(self):
+        # The regular record (2026-05-06) is backdated earlier than the bonus
+        # (2026-05-08): it still wins the week cell, never last-wins by date.
+        self._create_bonus(self.box, date(2026, 5, 8), 42)
+
+        self.assertEqual(self._weekly_csv_cell(self.box.id, "2026_S19"), ("100", "5"))
+
+    def test_weekly_csv_regular_wins_over_an_earlier_bonus_in_the_same_week(self):
+        box = self._create_second_box()
+        self._create_bonus(box, date(2026, 5, 4), 42)
+        BiologicalMeasurement.objects.create(
+            box=box,
+            measured_on=date(2026, 5, 6),
+            polyp_count=7,
+            ephyrae_count=1,
+            user=self.user,
+        )
+
+        self.assertEqual(self._weekly_csv_cell(box.id, "2026_S19"), ("7", "1"))
 
     def test_box_trend_returns_only_period_chart_data(self):
         BoxLocation.objects.create(
@@ -211,7 +312,10 @@ class MeasurementExportApiTests(TestCase):
             {"id", "biological_measurements", "locations", "movements"},
         )
         self.assertEqual(
-            [measurement["measured_on"] for measurement in payload["biological_measurements"]],
+            [
+                measurement["measured_on"]
+                for measurement in payload["biological_measurements"]
+            ],
             ["2026-05-06"],
         )
         self.assertEqual(payload["locations"][0]["thermal_zone"]["id"], self.zone.id)
@@ -219,16 +323,21 @@ class MeasurementExportApiTests(TestCase):
 
     def test_box_trend_observer_identities_have_constant_query_count(self):
         observer = get_user_model().objects.create_user(
-            username="export-observer", email="observer@example.org",
-            first_name="Alice", last_name="Observer",
+            username="export-observer",
+            email="observer@example.org",
+            first_name="Alice",
+            last_name="Observer",
         )
         importer = get_user_model().objects.create_user(
-            username="export-importer", email="importer@example.org",
-            first_name="Bob", last_name="Importer",
+            username="export-importer",
+            email="importer@example.org",
+            first_name="Bob",
+            last_name="Importer",
         )
         for account in (observer, importer):
             OrganizationMembership.objects.create(
-                user=account, organization=self.organization,
+                user=account,
+                organization=self.organization,
                 role=OrganizationMembership.Role.VIEWER,
             )
         provenance = {
@@ -241,32 +350,48 @@ class MeasurementExportApiTests(TestCase):
         self.box.biological_measurements.update(**provenance)
         for index in range(4):
             BiologicalMeasurement.objects.create(
-                box=self.box, measured_on=date(2026, 5, 18) + timedelta(weeks=index),
-                polyp_count=index, ephyrae_count=0,
+                box=self.box,
+                measured_on=date(2026, 5, 18) + timedelta(weeks=index),
+                polyp_count=index,
+                ephyrae_count=0,
                 strobila_count=None if index == 0 else 0,
-                salinity_psu=Decimal("0.00"), notes=f"Export row {index}",
-                user=self.user, **provenance,
+                salinity_psu=Decimal("0.00"),
+                notes=f"Export row {index}",
+                user=self.user,
+                **provenance,
             )
         foreign_box = Box.objects.create(
-            organization=self.other_organization, strain=self.strain,
-            global_code="ALA-9.002-PAR", box_number="002",
+            organization=self.other_organization,
+            strain=self.strain,
+            global_code="ALA-9.002-PAR",
+            box_number="002",
         )
         foreign_measurement = BiologicalMeasurement.objects.create(
-            box=foreign_box, measured_on=date(2026, 5, 6), polyp_count=999,
+            box=foreign_box,
+            measured_on=date(2026, 5, 6),
+            polyp_count=999,
         )
         self.client.force_login(self.user)
         url = reverse("api_export_box_trend", args=[self.box.id])
         # Initialize the active-organization session before measuring requests.
         self.client.get(url, {"date_from": "2026-05-01", "date_to": "2026-05-10"})
         with CaptureQueriesContext(connection) as single_queries:
-            single_response = self.client.get(url, {
-                "date_from": "2026-05-01", "date_to": "2026-05-10",
-            })
+            single_response = self.client.get(
+                url,
+                {
+                    "date_from": "2026-05-01",
+                    "date_to": "2026-05-10",
+                },
+            )
         single_query_count = len(single_queries)
         with CaptureQueriesContext(connection) as multiple_queries:
-            multiple_response = self.client.get(url, {
-                "date_from": "2026-05-01", "date_to": "2026-06-14",
-            })
+            multiple_response = self.client.get(
+                url,
+                {
+                    "date_from": "2026-05-01",
+                    "date_to": "2026-06-14",
+                },
+            )
 
         multiple_query_count = len(multiple_queries)
         self.assertGreater(single_query_count, 0)
@@ -278,7 +403,10 @@ class MeasurementExportApiTests(TestCase):
         self.assertEqual(len(rows), 6)
         self.assertEqual(rows[0], single_rows[0])
         self.assertEqual(
-            [(row["polyp_count"], row["ephyrae_count"], row["strobila_count"]) for row in rows],
+            [
+                (row["polyp_count"], row["ephyrae_count"], row["strobila_count"])
+                for row in rows
+            ],
             [(100, 5, 0), (0, 0, 0), (0, 0, None), (1, 0, 0), (2, 0, 0), (3, 0, 0)],
         )
         self.assertEqual(rows[2]["salinity_psu"], "0.00")
@@ -396,12 +524,18 @@ class MeasurementExportApiTests(TestCase):
 
         self.assertEqual(strict_response.status_code, 200)
         self.assertEqual(
-            [item["measured_on"] for item in strict_response.json()["biological_measurements"]],
+            [
+                item["measured_on"]
+                for item in strict_response.json()["biological_measurements"]
+            ],
             ["2026-05-06"],
         )
         self.assertEqual(extended_response.status_code, 200)
         self.assertEqual(
-            [item["measured_on"] for item in extended_response.json()["biological_measurements"]],
+            [
+                item["measured_on"]
+                for item in extended_response.json()["biological_measurements"]
+            ],
             ["2026-05-06", "2026-05-11"],
         )
 
@@ -424,8 +558,12 @@ class MeasurementExportApiTests(TestCase):
             reverse("api_export_measurements_csv"),
             {**filters, "include_other_zones": "true"},
         )
-        strict_rows = list(csv.reader(StringIO(strict_csv_response.content.decode("utf-8-sig"))))
-        extended_rows = list(csv.reader(StringIO(extended_csv_response.content.decode("utf-8-sig"))))
+        strict_rows = list(
+            csv.reader(StringIO(strict_csv_response.content.decode("utf-8-sig")))
+        )
+        extended_rows = list(
+            csv.reader(StringIO(extended_csv_response.content.decode("utf-8-sig")))
+        )
         polyp_column = strict_rows[0].index("1.03_polypes")
         strict_week_20 = next(row for row in strict_rows if row[0] == "2026_S20")
         extended_week_20 = next(row for row in extended_rows if row[0] == "2026_S20")
@@ -475,7 +613,9 @@ class MeasurementExportApiTests(TestCase):
             ],
         )
         self.assertEqual(DataExport.objects.count(), 0)
-        self.assertEqual(AuditLog.objects.filter(action=AuditLog.Action.EXPORT).count(), 0)
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.EXPORT).count(), 0
+        )
 
     def test_csv_filters_are_cumulative(self):
         other_species = Species.objects.create(scientific_name="Cassiopea andromeda")
