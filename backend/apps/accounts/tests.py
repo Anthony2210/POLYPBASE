@@ -156,7 +156,7 @@ class SessionLoginApiTests(TestCase):
         )
         self.assertTrue(
             AuthenticationThrottle.objects.filter(
-                scope="login_account",
+                scope="login_client_account",
                 key_hash__isnull=False,
             ).exists()
         )
@@ -168,7 +168,7 @@ class SessionLoginApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(
-            AuthenticationThrottle.objects.filter(scope="login_account").exists()
+            AuthenticationThrottle.objects.filter(scope="login_client_account").exists()
         )
         self.assertTrue(
             AuthenticationThrottle.objects.filter(scope="login_ip").exists()

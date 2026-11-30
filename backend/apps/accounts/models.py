@@ -114,6 +114,8 @@ class AuthenticationThrottle(models.Model):
     scope = models.CharField(max_length=40)
     key_hash = models.CharField(max_length=64)
     event_count = models.PositiveIntegerField(default=0)
+    # Consecutive blocks on this key; drives the escalating block duration.
+    block_count = models.PositiveIntegerField(default=0)
     window_started_at = models.DateTimeField()
     blocked_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

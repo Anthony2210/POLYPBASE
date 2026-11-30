@@ -16,6 +16,8 @@ class ThrottlePolicy:
     max_events: int
     window: timedelta
     block_for: timedelta
+    # Ceiling of the escalating block; None keeps a fixed block duration.
+    max_block_for: timedelta | None = None
 
 
 def login_ip_policy():
@@ -23,14 +25,21 @@ def login_ip_policy():
         max_events=settings.AUTH_LOGIN_IP_MAX_FAILURES,
         window=timedelta(seconds=settings.AUTH_LOGIN_IP_WINDOW_SECONDS),
         block_for=timedelta(seconds=settings.AUTH_LOGIN_IP_BLOCK_SECONDS),
+        max_block_for=timedelta(seconds=settings.AUTH_LOGIN_IP_MAX_BLOCK_SECONDS),
     )
 
 
-def login_account_policy():
+def login_client_policy():
+    """Per (client, account) pair: bounds password guessing per source.
+
+    The account alone is deliberately never a throttle key, so failures from
+    one client cannot lock the account for everybody else.
+    """
     return ThrottlePolicy(
-        max_events=settings.AUTH_LOGIN_ACCOUNT_MAX_FAILURES,
-        window=timedelta(seconds=settings.AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS),
-        block_for=timedelta(seconds=settings.AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS),
+        max_events=settings.AUTH_LOGIN_CLIENT_MAX_FAILURES,
+        window=timedelta(seconds=settings.AUTH_LOGIN_CLIENT_WINDOW_SECONDS),
+        block_for=timedelta(seconds=settings.AUTH_LOGIN_CLIENT_BLOCK_SECONDS),
+        max_block_for=timedelta(seconds=settings.AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS),
     )
 
 
@@ -84,21 +93,41 @@ def record_event(scope, identifier, policy):
         defaults={"window_started_at": now},
     )
 
-    block_has_expired = throttle.blocked_until and throttle.blocked_until <= now
+    block_has_expired = throttle.blocked_until is not None and throttle.blocked_until <= now
     window_has_expired = throttle.window_started_at + policy.window <= now
     if block_has_expired or window_has_expired:
+        # Blocks that follow each other within one window keep escalating;
+        # a block long over (more than a window ago) cools the backoff down.
+        cooled_down = (
+            throttle.blocked_until is not None
+            and throttle.blocked_until + policy.window <= now
+        )
         throttle.event_count = 0
         throttle.window_started_at = now
-        throttle.blocked_until = None
+        if block_has_expired:
+            throttle.blocked_until = None
+            if cooled_down:
+                throttle.block_count = 0
 
     if throttle.blocked_until and throttle.blocked_until > now:
         return math.ceil((throttle.blocked_until - now).total_seconds())
 
     throttle.event_count += 1
     if throttle.event_count >= policy.max_events:
-        throttle.blocked_until = now + policy.block_for
+        throttle.block_count += 1
+        throttle.blocked_until = now + _block_duration(throttle.block_count, policy)
     throttle.save()
     return 0
+
+
+def _block_duration(block_count, policy):
+    """Escalating block: `block_for` doubled per consecutive block, capped."""
+    if policy.max_block_for is None:
+        return policy.block_for
+    block_seconds = int(policy.block_for.total_seconds())
+    max_seconds = int(policy.max_block_for.total_seconds())
+    backoff_seconds = min(block_seconds * (1 << min(block_count - 1, 20)), max_seconds)
+    return timedelta(seconds=backoff_seconds)
 
 
 def consume_event(scope, identifier, policy):

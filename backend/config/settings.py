@@ -246,13 +246,18 @@ PASSWORD_RESET_TIMEOUT = int(os.getenv("DJANGO_PASSWORD_RESET_TIMEOUT", "3600"))
 
 # Authentication limits are stored in the database so every Gunicorn worker
 # shares the same counters. Values can be tuned without changing application
-# code, while the defaults remain deliberately conservative.
+# code, while the defaults remain deliberately conservative. Failed sign-ins
+# throttle the client IP and the (client, account) pair with an escalating
+# block; the account alone is never a throttle key, so knowing a username
+# cannot lock the account remotely.
 AUTH_LOGIN_IP_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_IP_MAX_FAILURES", "10"))
 AUTH_LOGIN_IP_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_IP_WINDOW_SECONDS", "900"))
 AUTH_LOGIN_IP_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_IP_BLOCK_SECONDS", "900"))
-AUTH_LOGIN_ACCOUNT_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", "20"))
-AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS", "3600"))
-AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_ACCOUNT_BLOCK_SECONDS", "1800"))
+AUTH_LOGIN_IP_MAX_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_IP_MAX_BLOCK_SECONDS", "3600"))
+AUTH_LOGIN_CLIENT_MAX_FAILURES = int(os.getenv("AUTH_LOGIN_CLIENT_MAX_FAILURES", "5"))
+AUTH_LOGIN_CLIENT_WINDOW_SECONDS = int(os.getenv("AUTH_LOGIN_CLIENT_WINDOW_SECONDS", "900"))
+AUTH_LOGIN_CLIENT_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_CLIENT_BLOCK_SECONDS", "900"))
+AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS = int(os.getenv("AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS", "86400"))
 AUTH_RESET_IP_MAX_REQUESTS = int(os.getenv("AUTH_RESET_IP_MAX_REQUESTS", "5"))
 AUTH_RESET_IP_WINDOW_SECONDS = int(os.getenv("AUTH_RESET_IP_WINDOW_SECONDS", "900"))
 AUTH_RESET_IP_BLOCK_SECONDS = int(os.getenv("AUTH_RESET_IP_BLOCK_SECONDS", "900"))

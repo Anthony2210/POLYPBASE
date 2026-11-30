@@ -75,7 +75,7 @@ from .throttling import (
     clear_events,
     consume_event,
     get_client_ip,
-    login_account_policy,
+    login_client_policy,
     login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
@@ -91,7 +91,7 @@ from .tokens import (
 logger = logging.getLogger(__name__)
 
 LOGIN_IP_SCOPE = "login_ip"
-LOGIN_ACCOUNT_SCOPE = "login_account"
+LOGIN_CLIENT_ACCOUNT_SCOPE = "login_client_account"
 PASSWORD_RESET_IP_SCOPE = "password_reset_ip"
 PASSWORD_RESET_ACCOUNT_SCOPE = "password_reset_account"
 
@@ -183,6 +183,36 @@ def _too_many_attempts(retry_seconds):
     return response
 
 
+def _client_account_identifier(client_ip, account_pk):
+    """Throttle key of one (client, account) pair.
+
+    SECURITY: guessing is bounded per source, while the account alone is
+    never a throttle key, so failures from one client cannot lock the
+    account for the real user on another client.
+    """
+    return f"{client_ip}|{account_pk}"
+
+
+def _record_failed_login(*, account, email, client_ip):
+    """Audit and log every failed sign-in; the password is never recorded."""
+    logger.warning(
+        "Failed login attempt",
+        extra={
+            "email": email,
+            "client_ip": client_ip,
+            "account_id": account.pk if account is not None else None,
+        },
+    )
+    AuditLog.objects.create(
+        user=account,
+        action=AuditLog.Action.LOGIN,
+        object_type="account",
+        object_id=account.get_username() if account is not None else "",
+        description="Failed login attempt",
+        metadata={"client_ip": client_ip},
+    )
+
+
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class SessionLoginAPIView(APIView):
@@ -214,13 +244,18 @@ class SessionLoginAPIView(APIView):
         account = matching_accounts[0] if len(matching_accounts) == 1 else None
 
         retry_seconds = retry_after(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-        if account is not None:
+        client_account = (
+            _client_account_identifier(client_ip, account.pk)
+            if account is not None
+            else None
+        )
+        if client_account is not None:
             retry_seconds = max(
                 retry_seconds,
                 retry_after(
-                    LOGIN_ACCOUNT_SCOPE,
-                    account.pk,
-                    login_account_policy(),
+                    LOGIN_CLIENT_ACCOUNT_SCOPE,
+                    client_account,
+                    login_client_policy(),
                 ),
             )
         if retry_seconds:
@@ -234,18 +269,20 @@ class SessionLoginAPIView(APIView):
 
         if user is None or not user.is_active:
             record_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-            if account is not None:
+            if client_account is not None:
                 record_event(
-                    LOGIN_ACCOUNT_SCOPE,
-                    account.pk,
-                    login_account_policy(),
+                    LOGIN_CLIENT_ACCOUNT_SCOPE,
+                    client_account,
+                    login_client_policy(),
                 )
+            _record_failed_login(account=account, email=email, client_ip=client_ip)
             return Response(
                 {"detail": "Invalid credentials."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        clear_events(LOGIN_ACCOUNT_SCOPE, user.pk)
+        if client_account is not None:
+            clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
         login(request, user)
         preference, _created = UserPreference.objects.get_or_create(user=user)
         request.session["interface_language"] = preference.interface_language
