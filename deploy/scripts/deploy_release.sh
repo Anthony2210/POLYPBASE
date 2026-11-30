@@ -85,6 +85,17 @@ AVAILABLE_KB="$(df -Pk "$APP_DIR" | awk 'NR == 2 {print $4}')"
 [[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "could not determine free disk space"
 (( AVAILABLE_KB >= 1048576 )) || fail "less than 1 GiB is available on the application disk"
 
+CURRENT_STEP="build input preflight"
+# The staged build sees only tracked files plus the linked backend/.env. Vite
+# would read an untracked or ignored frontend/.env* in the live checkout, so
+# refuse instead of silently building something different.
+for env_file in "$APP_DIR"/frontend/.env*; do
+    [[ -e "$env_file" || -L "$env_file" ]] || continue
+    relative_path="frontend/${env_file##*/}"
+    git -C "$APP_DIR" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1 || \
+        fail "untracked or ignored $relative_path is not a supported build input; the staged frontend build would differ from the live checkout"
+done
+
 CURRENT_STEP="stage release"
 # Export the target tree from the object store without touching the live
 # checkout, its index, or its .git metadata.

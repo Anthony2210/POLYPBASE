@@ -143,7 +143,7 @@ class DeployReleaseFlowTests(unittest.TestCase):
         self.git_in(work, "commit", "--quiet", "-m", message)
         return self.git_in(work, "rev-parse", "HEAD")
 
-    def build_fixture(self, root, next_files):
+    def build_fixture(self, root, next_files, current_files=None):
         """Create origin, a live checkout at the current commit, and push the next one."""
         origin = root / "origin.git"
         work = root / "work"
@@ -177,6 +177,7 @@ class DeployReleaseFlowTests(unittest.TestCase):
                 APPLIED_MIGRATION: "# fixture\n",
                 "frontend/package.json": "{}\n",
                 "frontend/package-lock.json": "{}\n",
+                **(current_files or {}),
             },
             "current release",
         )
@@ -199,11 +200,20 @@ class DeployReleaseFlowTests(unittest.TestCase):
         (app / "backend" / ".env").write_text("FIXTURE=1\n", encoding="utf-8")
         return app, current, target
 
-    def run_release(self, next_files, fail_args=""):
+    def run_release(
+        self, next_files, fail_args="", current_files=None, ignored_live_files=None
+    ):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        app, current, target = self.build_fixture(root, next_files)
+        app, current, target = self.build_fixture(root, next_files, current_files)
+        # Ignored through the local exclude file, so the clean-worktree
+        # preflight passes and only the build input guard can see them.
+        for name, content in (ignored_live_files or {}).items():
+            exclude = app / ".git" / "info" / "exclude"
+            with exclude.open("a", encoding="utf-8") as handle:
+                handle.write(name + "\n")
+            (app / name).write_text(content, encoding="utf-8")
 
         bin_dir = root / "bin"
         bin_dir.mkdir()
@@ -306,6 +316,30 @@ class DeployReleaseFlowTests(unittest.TestCase):
                     "python role=staged args=backend/manage.py migrate --check --noinput",
                     run["calls"],
                 )
+
+    def test_ignored_frontend_env_file_stops_before_staging(self):
+        for name in ("frontend/.env", "frontend/.env.production"):
+            with self.subTest(name=name):
+                run = self.run_release(
+                    {"backend/apps/demo/views.py": "# change\n"},
+                    ignored_live_files={name: "VITE_FIXTURE=1\n"},
+                )
+                self.assert_live_unchanged(run)
+                self.assertIn("step=build input preflight", run["output"])
+                self.assertIn(
+                    f"untracked or ignored {name} is not a supported build input",
+                    run["output"],
+                )
+                self.assertIn("staged frontend build would differ", run["output"])
+                self.assertEqual(run["calls"], [])
+
+    def test_tracked_frontend_env_file_is_a_supported_build_input(self):
+        run = self.run_release(
+            {"backend/apps/demo/views.py": "# change\n"},
+            current_files={"frontend/.env.example": "VITE_FIXTURE=\n"},
+        )
+        self.assertEqual(run["result"].returncode, 0, run["output"])
+        self.assertEqual(self.git_in(run["app"], "rev-parse", "HEAD"), run["target"])
 
     def test_no_pending_migration_checks_staged_code_then_backs_up_then_updates(self):
         run = self.run_release({"backend/apps/demo/views.py": "# change\n"})
