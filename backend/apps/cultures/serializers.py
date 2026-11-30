@@ -802,6 +802,23 @@ class BoxPlannedWeekdaySerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+def _validate_distinct_box_ids(box_ids):
+    if len(box_ids) != len(set(box_ids)):
+        raise serializers.ValidationError("Each box can only be selected once.")
+    return box_ids
+
+
+class BoxBulkPlannedWeekdaySerializer(BoxPlannedWeekdaySerializer):
+    box_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+        allow_empty=False,
+        max_length=100,
+    )
+
+    def validate_box_ids(self, box_ids):
+        return _validate_distinct_box_ids(box_ids)
+
+
 class BoxActivateSerializer(serializers.Serializer):
     thermal_zone_id = serializers.PrimaryKeyRelatedField(
         queryset=ThermalZone.objects.filter(is_active=True),
@@ -902,9 +919,7 @@ class BoxBatchQualifySerializer(serializers.Serializer):
     )
 
     def validate_box_ids(self, box_ids):
-        if len(box_ids) != len(set(box_ids)):
-            raise serializers.ValidationError("Each box can only be selected once.")
-        return box_ids
+        return _validate_distinct_box_ids(box_ids)
 
     def validate(self, attrs):
         target_status = attrs["target_status"]
