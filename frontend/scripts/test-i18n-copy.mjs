@@ -42,7 +42,9 @@ import {
   statusDirectory,
 } from './i18n-sections.mjs';
 
-const scriptPath = fileURLToPath(new URL('./check-i18n-copy.mjs', import.meta.url));
+const scriptPath = fileURLToPath(
+  new URL('./check-i18n-copy.mjs', import.meta.url),
+);
 
 const pathOf = (name) => `${sectionsDirectory}/${name}`;
 
@@ -114,7 +116,11 @@ test('keys are classified as help text by role suffix, everything else is a labe
 });
 
 test('length rule flags labels over 60 and help text over 140, boundaries pass', () => {
-  const long = (n) => ({ fr: 'a'.repeat(n), en: 'b'.repeat(n), ja: 'c'.repeat(n) });
+  const long = (n) => ({
+    fr: 'a'.repeat(n),
+    en: 'b'.repeat(n),
+    ja: 'c'.repeat(n),
+  });
   assert.deepEqual(lintLength(entry('zoneLabel', long(60))), []);
   const labelIssues = lintLength(entry('zoneLabel', long(61)));
   assert.equal(labelIssues.length, 3);
@@ -123,7 +129,10 @@ test('length rule flags labels over 60 and help text over 140, boundaries pass',
   assert.deepEqual(lintLength(entry('zoneHelp', long(140))), []);
   const helpIssues = lintLength(entry('zoneHelp', long(141)));
   assert.equal(helpIssues.length, 3);
-  assert.match(helpIssues[0].hint, /141 chars exceeds the 140-char help text limit/);
+  assert.match(
+    helpIssues[0].hint,
+    /141 chars exceeds the 140-char help text limit/,
+  );
 });
 
 test('banned phrase data file stays well-formed and extensible', () => {
@@ -141,12 +150,20 @@ test('banned phrases flag the matching language, case-insensitively, with typogr
   const cases = [
     ['fr', 'N’hésitez pas à revenir plus tard.', "n'hésitez pas"],
     ['fr', 'En toute simplicité, cliquez ici.', 'en toute simplicité'],
-    ['fr', 'Veuillez noter que le relevé est enregistré.', 'veuillez noter que'],
+    [
+      'fr',
+      'Veuillez noter que le relevé est enregistré.',
+      'veuillez noter que',
+    ],
     ['en', 'Feel free to ask questions.', 'feel free to'],
     ['en', 'Please note that the box is archived.', 'please note that'],
     ['en', 'A seamless experience awaits.', 'seamless'],
     ['en', 'It syncs effortlessly.', 'effortlessly'],
-    ['en', 'Downloads remain subject to institution permissions.', 'subject to'],
+    [
+      'en',
+      'Downloads remain subject to institution permissions.',
+      'subject to',
+    ],
     ['fr', 'Les téléchargements restent soumis aux autorisations.', 'soumis'],
   ];
   for (const [language, text, phrase] of cases) {
@@ -163,7 +180,11 @@ test('banned phrases flag the matching language, case-insensitively, with typogr
 test('banned phrases do not fire in another language or inside a larger word', () => {
   assert.deepEqual(
     lintBannedPhrases(
-      entry('someKey', { fr: 'Seamless integration', en: 'Intégration', ja: '統合' }),
+      entry('someKey', {
+        fr: 'Seamless integration',
+        en: 'Intégration',
+        ja: '統合',
+      }),
     ),
     [],
   );
@@ -211,7 +232,10 @@ test('placeholders rule compares the sorted placeholder multiset with fr', () =>
   const issues = lintPlaceholders(mismatched, 'error');
   assert.equal(issues.length, 2);
   assert.ok(issues.every((issue) => issue.rule === 'placeholders'));
-  assert.match(issues.find((i) => i.language === 'en').hint, /\[\{zone\}\] differ from fr \[\{date\}, \{zone\}\]/);
+  assert.match(
+    issues.find((i) => i.language === 'en').hint,
+    /\[\{zone\}\] differ from fr \[\{date\}, \{zone\}\]/,
+  );
   assert.deepEqual(lintPlaceholders(entry('ok', values)), []);
 });
 
@@ -221,12 +245,18 @@ test('lintEntry combines every rule and keeps only warnings for non-new keys', (
     en: `Feel free to ${'b'.repeat(130)}`,
   });
   const warnings = lintEntry(dirty);
-  assert.ok(warnings.some((i) => i.rule === 'banned-phrase' && i.language === 'fr'));
-  assert.ok(warnings.some((i) => i.rule === 'banned-phrase' && i.language === 'en'));
+  assert.ok(
+    warnings.some((i) => i.rule === 'banned-phrase' && i.language === 'fr'),
+  );
+  assert.ok(
+    warnings.some((i) => i.rule === 'banned-phrase' && i.language === 'en'),
+  );
   assert.ok(warnings.some((i) => i.rule === 'middle-dot'));
   assert.ok(warnings.some((i) => i.rule === 'length'));
   assert.ok(
-    warnings.some((i) => i.rule === 'missing-language' && i.severity === 'warning'),
+    warnings.some(
+      (i) => i.rule === 'missing-language' && i.severity === 'warning',
+    ),
   );
   const hard = lintEntry(dirty, { hard: true });
   assert.ok(
@@ -308,19 +338,19 @@ test('delta lints only new or changed keys versus the origin/main merge base', (
 
     const { base, changed, issues } = lintChanged({ directory });
     assert.equal(base, fork);
-    assert.deepEqual(
-      [...changed.keys()].sort(),
-      ['coffee', 'newLongHelp', 'newMissingJa', 'tea'],
-    );
+    assert.deepEqual([...changed.keys()].sort(), [
+      'coffee',
+      'newLongHelp',
+      'newMissingJa',
+      'tea',
+    ]);
     assert.equal(changed.get('newMissingJa').isNew, true);
     assert.equal(changed.get('coffee').isNew, false);
 
     // Unchanged keys are not linted, even when they would violate a rule.
     assert.ok(!issues.some((issue) => issue.key === 'legacyLongLabel'));
 
-    const newKeyErrors = issues.filter(
-      (issue) => issue.key === 'newMissingJa',
-    );
+    const newKeyErrors = issues.filter((issue) => issue.key === 'newMissingJa');
     assert.deepEqual(
       newKeyErrors.map(({ language, rule, severity }) => ({
         language,

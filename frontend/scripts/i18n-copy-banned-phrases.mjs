@@ -13,8 +13,16 @@
 export const bannedPhrases = [
   // AI-sounding filler, FR.
   { phrase: "n'hésitez pas", languages: ['fr'], why: 'AI-sounding filler' },
-  { phrase: 'en toute simplicité', languages: ['fr'], why: 'AI-sounding filler' },
-  { phrase: 'veuillez noter que', languages: ['fr'], why: 'AI-sounding filler' },
+  {
+    phrase: 'en toute simplicité',
+    languages: ['fr'],
+    why: 'AI-sounding filler',
+  },
+  {
+    phrase: 'veuillez noter que',
+    languages: ['fr'],
+    why: 'AI-sounding filler',
+  },
   // AI-sounding filler, EN.
   { phrase: 'feel free to', languages: ['en'], why: 'AI-sounding filler' },
   { phrase: 'please note that', languages: ['en'], why: 'AI-sounding filler' },
@@ -27,7 +35,11 @@ export const bannedPhrases = [
   { phrase: 'pursuant to', languages: ['en'], why: 'legal-sounding' },
   { phrase: 'in accordance with', languages: ['en'], why: 'legal-sounding' },
   { phrase: 'without prejudice', languages: ['en'], why: 'legal-sounding' },
-  { phrase: 'for the avoidance of doubt', languages: ['en'], why: 'legal-sounding' },
+  {
+    phrase: 'for the avoidance of doubt',
+    languages: ['en'],
+    why: 'legal-sounding',
+  },
   { phrase: 'provided that', languages: ['en'], why: 'legal-sounding' },
   { phrase: 'in the event that', languages: ['en'], why: 'legal-sounding' },
   { phrase: 'to the extent', languages: ['en'], why: 'legal-sounding' },

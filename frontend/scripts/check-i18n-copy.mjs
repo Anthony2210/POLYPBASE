@@ -74,8 +74,7 @@ export function lintLength(entry) {
     }));
 }
 
-const normalize = (text) =>
-  text.toLowerCase().replace(/[‘’‛`]/g, "'");
+const normalize = (text) => text.toLowerCase().replace(/[‘’‛`]/g, "'");
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -178,7 +177,8 @@ export function changedKeys(previousEntries, currentEntries) {
       !isNew &&
       LANGUAGES.some(
         (language) =>
-          (before.values[language] ?? null) !== (entry.values[language] ?? null),
+          (before.values[language] ?? null) !==
+          (entry.values[language] ?? null),
       );
     if (isNew || isChanged) changed.set(key, { entry, isNew });
   }
