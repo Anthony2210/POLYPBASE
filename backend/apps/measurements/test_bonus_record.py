@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
+from apps.cultures.biological_timeline import biological_timeline
 from apps.cultures.models import Box, ThermalZone
 from apps.cultures.polyp_state import resolve_current_polyp_state
 from apps.cultures.services import create_subculture
@@ -171,7 +172,7 @@ class BonusRecordTests(TestCase):
         )
         self.assertEqual(resolve_current_polyp_state(self.box)["polyp_count"], 12)
 
-    def test_transplant_child_can_receive_a_regular_record_the_same_day(self):
+    def test_transplant_creates_a_bonus_record_for_the_allocated_polyps(self):
         parent = Box.objects.create(
             organization=self.org,
             strain=self.strain,
@@ -199,14 +200,46 @@ class BonusRecordTests(TestCase):
                 ],
                 children=[{"thermal_zone": self.zone, "allocated_polyps": 2}],
             )
-        # The transplant allocation is not a record: the child's week slot is free.
-        self.assertFalse(BiologicalMeasurement.objects.filter(box=child).exists())
+        # The allocated polyps become the child's bonus record, created in the
+        # same transaction as the transplant, with audit.
+        bonus = BiologicalMeasurement.objects.get(box=child)
+        self.assertEqual(bonus.origin, BiologicalMeasurement.Origin.BOX_CREATION)
+        self.assertEqual(bonus.polyp_count, 2)
+        self.assertEqual(bonus.ephyrae_count, 0)
+        self.assertEqual(bonus.measured_on, self.monday)
+        audit = AuditLog.objects.get(metadata__measurement_id=bonus.pk)
+        self.assertEqual(audit.action, AuditLog.Action.ENTRY)
+        self.assertEqual(audit.metadata["origin"], "box_creation")
+        self.assertEqual(audit.metadata["valeurs"]["polypes"], 2)
+        # The bonus is the child's first point and carries the allocated count.
+        self.assertEqual(resolve_current_polyp_state(child)["polyp_count"], 2)
+        # The transplant bonus never validates the week, exactly like the
+        # creation bonus.
+        child_annotated = (
+            Box.objects.filter(pk=child.pk)
+            .annotate(**weekly_record_annotations(self.monday + timedelta(days=2)))
+            .get()
+        )
+        self.assertFalse(child_annotated.recorded_current_week)
+        # The bonus never takes the weekly slot: a regular record can be
+        # entered the same day, and the timeline shows no double count.
         regular = self.create_regular(self.monday, box=child)
         self.assertEqual(regular.box_id, child.pk)
-        # The same-day record supersedes the allocation as the child's state.
+        self.assertEqual(BiologicalMeasurement.objects.filter(box=child).count(), 2)
+        timeline = biological_timeline(child, context={})
+        kinds = [entry["kind"] for entry in timeline]
+        self.assertEqual(kinds.count("measurement"), 2)
+        self.assertNotIn("subculture_initialization", kinds)
+        # The same-day record supersedes the bonus as the child's state.
         self.assertEqual(resolve_current_polyp_state(child)["polyp_count"], 3)
+        child_annotated = (
+            Box.objects.filter(pk=child.pk)
+            .annotate(**weekly_record_annotations(self.monday + timedelta(days=2)))
+            .get()
+        )
+        self.assertTrue(child_annotated.recorded_current_week)
 
-    def test_overview_and_export_readers_expose_both_rows_with_origin(self):
+    def test_overview_and_export_readers_expose_both_rows_without_double_counting(self):
         self.client.force_login(self.admin)
         bonus = self.create_bonus()
         regular = self.create_regular(self.monday + timedelta(days=1))
@@ -237,7 +270,9 @@ class BonusRecordTests(TestCase):
             )
         self.assertEqual(response.status_code, 200, response.content)
         points = response.json()["results"][0]["measurements"]
+        # Both rows are chart points exactly once: the bonus is the first point,
+        # the regular record does not double count the week.
         self.assertEqual(
-            [(point["origin"], point["polyp_count"]) for point in points],
-            [("box_creation", 12), ("direct_entry", 3)],
+            [(point["date"], point["polyp_count"]) for point in points],
+            [("2026-09-28", 12), ("2026-09-29", 3)],
         )
