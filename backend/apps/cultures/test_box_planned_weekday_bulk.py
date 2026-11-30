@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, get_ident, Lock
 from unittest import skipUnless
 from unittest.mock import patch
 
@@ -196,10 +196,18 @@ class BulkPlannedWeekdayConcurrencyTests(
 
         barrier = Barrier(2, timeout=10)
         original_lock = cultures_services.lock_local_id_registry
+        synced_threads = set()
+        synced_guard = Lock()
 
         def synchronized_lock(*args, **kwargs):
-            # Both writers reach the registry lock before either proceeds.
-            barrier.wait()
+            # Both writers reach the registry lock once, before either proceeds.
+            # The bulk path re-enters the lock per box; only the first call syncs.
+            with synced_guard:
+                first_call = get_ident() not in synced_threads
+                if first_call:
+                    synced_threads.add(get_ident())
+            if first_call:
+                barrier.wait()
             return original_lock(*args, **kwargs)
 
         shared = self.boxes[0]
