@@ -9,7 +9,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, SimpleTestCase, TestCase, override_settings
@@ -187,54 +186,3 @@ class ErrorEmailTests(TestCase):
             self.client.post("/fail/")
 
         self.assertEqual(len(mail.outbox), 2)
-
-
-@override_settings(
-    ADMINS=ADMINS,
-    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    EMAIL_DELIVERY_ENABLED=True,
-    ERROR_EMAIL_THROTTLE_DIR=THROTTLE_DIR,
-    ERROR_EMAIL_THROTTLE_SECONDS=3600,
-)
-class ErrorEmailEndpointTests(TestCase):
-    """The staff-only endpoint used to verify error emails on the server."""
-
-    def setUp(self):
-        self.client = Client(raise_request_exception=False)
-        mail.outbox = []
-        for marker in THROTTLE_DIR.iterdir():
-            marker.unlink()
-        user_model = get_user_model()
-        self.staff = user_model.objects.create_user(
-            username="staff",
-            email="staff@example.invalid",
-            password="secret",
-            is_staff=True,
-        )
-        self.regular = user_model.objects.create_user(
-            username="regular", email="regular@example.invalid", password="secret"
-        )
-
-    def test_anonymous_and_non_staff_users_get_no_error_email(self):
-        response = self.client.get("/api/admin/error-email-test/")
-        self.assertEqual(response.status_code, 403)
-
-        self.client.force_login(self.regular)
-        response = self.client.get("/api/admin/error-email-test/")
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(mail.outbox, [])
-
-    def test_staff_trigger_sends_one_filtered_error_email(self):
-        self.client.force_login(self.staff)
-        response = self.client.post(
-            "/api/admin/error-email-test/",
-            {"password": "s3cr3t-post-value", "token": "s3cr3t-token-value"},
-        )
-
-        self.assertEqual(response.status_code, 500)
-        self.assertEqual(len(mail.outbox), 1)
-        email = mail.outbox[0]
-        self.assertEqual(email.to, ["ops@example.invalid"])
-        self.assertIn("Error-email test endpoint triggered", email.body)
-        self.assertNotIn("s3cr3t-post-value", email.body)
-        self.assertNotIn("s3cr3t-token-value", email.body)

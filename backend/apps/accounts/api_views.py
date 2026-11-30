@@ -1732,28 +1732,3 @@ class AdminAuditLogLinkedAPIView(AdminAuditLogListAPIView):
                 ]
             }
         )
-
-
-@method_decorator(sensitive_post_parameters("password", "token"), name="dispatch")
-@method_decorator(sensitive_variables("password", "token"), name="dispatch")
-class AdminErrorEmailTestAPIView(APIView):
-    """Staff-only endpoint that raises, to verify the 500 error email on the server.
-
-    With DEBUG off, a request from a staff account becomes an unhandled error:
-    Django logs it on django.request and the throttled mail_admins handler
-    emails ADMINS. See docs/operations/deployment-operations.md.
-    """
-
-    def get(self, request):
-        self._raise_for_staff(request)
-
-    def post(self, request):
-        self._raise_for_staff(request)
-
-    @staticmethod
-    def _raise_for_staff(request):
-        if not request.user.is_staff:
-            raise PermissionDenied(
-                "Only staff accounts can trigger the error-email test."
-            )
-        raise RuntimeError("Error-email test endpoint triggered by a staff account.")

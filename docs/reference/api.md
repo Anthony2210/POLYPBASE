@@ -40,7 +40,6 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/box-shares/options/` | `GET` | `apps.sharing.api_views.BoxShareOptionsAPIView` |
 | `/api/admin/box-shares/preview/` | `POST` | `apps.sharing.api_views.BoxSharePreviewAPIView` |
 | `/api/admin/collection-locations/` | `GET` | `apps.taxonomy.institution_species_api.CollectionLocationListAPIView` |
-| `/api/admin/error-email-test/` | `GET`, `POST` | `apps.accounts.api_views.AdminErrorEmailTestAPIView` |
 | `/api/admin/institution-species/` | `GET`, `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesListCreateAPIView` |
 | `/api/admin/institution-species/<int:pk>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.InstitutionSpeciesDetailAPIView` |
 | `/api/admin/institution-species/<int:pk>/code-change-preview/` | `GET` | `apps.taxonomy.institution_species_api.InstitutionSpeciesCodeChangePreviewAPIView` |
