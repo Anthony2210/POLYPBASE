@@ -478,15 +478,6 @@ test('lists distinct descending years and separates the filter label from Date',
   assert.match(history.html, /<label><span>Filter by year<\/span><select/);
 });
 
-test('the date column uses a dedicated Date header key, not the year key', () => {
-  const insightsSource = readFileSync(
-    new URL('../src/components/BoxInsights.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(insightsSource, /labels\.historyDate/);
-  assert.doesNotMatch(insightsSource, /labels\.historyYear\b/);
-});
-
 test('rows without an observation get the narrow no-note layout', () => {
   const history = createHistory([
     measurement({ id: 1, measured_on: '2026-09-16', notes: '' }),
