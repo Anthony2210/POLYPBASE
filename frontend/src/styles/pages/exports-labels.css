@@ -4,7 +4,6 @@
   gap: var(--space-4);
 }
 
-
 :where(.export-step, .export-preview, .label-step-card) {
   display: grid;
   gap: var(--space-4);
@@ -87,7 +86,12 @@
   font-weight: 750;
 }
 
-:where(.export-period label, .export-box-search, .admin-label-search, .label-filter-panel label) {
+:where(
+  .export-period label,
+  .export-box-search,
+  .admin-label-search,
+  .label-filter-panel label
+) {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -132,20 +136,21 @@
 }
 
 .export-filter summary::after {
-  content: '+';
+  content: "+";
   color: var(--color-primary);
   font-size: 1.2rem;
   text-align: center;
 }
 
 .export-filter[open] summary::after {
-  content: '\2212';
+  content: "\2212";
 }
 
 .export-filter summary > strong {
   font-size: 0.84rem;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: summary span follows the summary strong rule */
 .export-filter summary > span {
   overflow: hidden;
   color: var(--color-muted);
@@ -207,11 +212,13 @@
   accent-color: var(--color-primary);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: scope span follows the scope input rule */
 .export-zone-scope span {
   display: grid;
   gap: 2px;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: scope strong follows the scope span rule */
 .export-zone-scope strong {
   color: var(--color-ink-soft);
   font-size: 0.78rem;
@@ -240,11 +247,14 @@
   background: var(--color-primary-faint);
 }
 
-:where(.export-filter-options > label, .admin-label-selector label):has(input:checked) {
+:where(.export-filter-options > label, .admin-label-selector label):has(
+  input:checked
+) {
   border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-line));
   background: var(--color-primary-soft);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: shared input sizing follows the checked-state rule */
 :where(.export-filter-options, .admin-label-selector) input {
   width: 16px;
   height: 16px;
@@ -252,13 +262,15 @@
   accent-color: var(--color-primary);
 }
 
-:where(.export-filter-options, .admin-label-selector) :where(strong, small, em) {
+:where(.export-filter-options, .admin-label-selector)
+  :where(strong, small, em) {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: shared strong follows the shared input rule */
 :where(.export-filter-options, .admin-label-selector) strong {
   font-size: 0.8rem;
 }
@@ -312,6 +324,7 @@
   background: var(--color-primary-soft);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: disabled state follows the hover state */
 .export-preview-selector > button:disabled {
   opacity: 0.38;
 }
@@ -336,7 +349,7 @@
 }
 
 .export-preview-picker-trigger:hover,
-.export-preview-picker-trigger[aria-expanded='true'] {
+.export-preview-picker-trigger[aria-expanded="true"] {
   border-color: var(--color-primary);
   background: var(--color-primary-faint);
 }
@@ -346,6 +359,7 @@
   outline-offset: 2px;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: trigger span follows the trigger focus ring */
 .export-preview-picker-trigger > span {
   display: grid;
   gap: 1px;
@@ -364,6 +378,7 @@
   font-weight: 700;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: trigger strong follows the trigger small */
 .export-preview-picker-trigger strong {
   color: var(--color-primary-hover);
   font-size: 0.86rem;
@@ -423,6 +438,7 @@
   white-space: nowrap;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: picker summary strong reuses the filter summary strong sizing */
 .export-preview-picker-summary strong {
   color: var(--color-primary-hover);
   font-size: 0.84rem;
@@ -438,9 +454,13 @@
   background: var(--color-surface);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: picker option button follows the selector button states above */
 .export-preview-picker-options > button {
   display: grid;
-  grid-template-columns: minmax(135px, 0.55fr) minmax(220px, 1.4fr) minmax(100px, 0.55fr);
+  grid-template-columns: minmax(135px, 0.55fr) minmax(220px, 1.4fr) minmax(
+      100px,
+      0.55fr
+    );
   gap: var(--space-3);
   align-items: center;
   min-height: 50px;
@@ -453,8 +473,9 @@
   text-align: left;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: picker option states build on the base option button */
 .export-preview-picker-options > button:hover,
-.export-preview-picker-options > button[aria-selected='true'] {
+.export-preview-picker-options > button[aria-selected="true"] {
   background: var(--color-primary-soft);
 }
 
@@ -465,6 +486,7 @@
   white-space: nowrap;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: picker option strong reuses the summary strong sizing */
 .export-preview-picker-options strong {
   color: var(--color-primary-hover);
   font-size: 0.8rem;
@@ -476,6 +498,7 @@
   font-weight: 650;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: picker option small reuses the trigger small styling */
 .export-preview-picker-options small {
   color: var(--color-ink-soft);
   text-align: right;
@@ -503,6 +526,7 @@
   background: var(--color-surface-subtle);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: pagination button follows the picker option rules */
 .export-preview-picker-pagination button {
   display: grid;
   width: 30px;
@@ -524,17 +548,19 @@
   color: var(--color-primary-hover);
 }
 
-.export-preview-picker-pagination button[aria-current='page'] {
+.export-preview-picker-pagination button[aria-current="page"] {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: #fff;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: pagination disabled state follows its base button */
 .export-preview-picker-pagination button:disabled {
   color: var(--color-line-strong);
   cursor: default;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: pagination indicator follows its buttons */
 .export-preview-picker-pagination > span {
   display: grid;
   width: 24px;
@@ -559,7 +585,10 @@
 
 .export-trend-context {
   display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) minmax(150px, 1fr) minmax(90px, 0.45fr);
+  grid-template-columns: minmax(220px, 1.5fr) minmax(150px, 1fr) minmax(
+      90px,
+      0.45fr
+    );
   min-width: 0;
   margin: 0;
 }
@@ -641,11 +670,13 @@
   text-align: center;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: trend empty strong follows the review strong */
 .export-trend-empty strong {
   color: var(--color-ink);
   font-size: 0.9rem;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: trend empty span follows the review span */
 .export-trend-empty span {
   color: var(--color-muted);
   font-size: 0.76rem;
@@ -694,16 +725,19 @@
   margin: var(--space-1) 0;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: review count strong follows the trend strong */
 .export-review-count strong {
   font-size: 1.15rem;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: review count span follows the trend span */
 .export-review-count span,
 .export-format {
   color: var(--color-muted);
   font-size: 0.76rem;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: review button follows the review count rules */
 .export-review > button,
 .admin-print-labels-button {
   min-height: 46px;
@@ -716,17 +750,39 @@
 }
 
 /* Label selector shares the page frame. */
-.labels-page .profile-label-section { padding: 0; border: 0; background: transparent; }
-.labels-page .label-step-card { gap: var(--space-4); padding: var(--space-4); }
-.label-filter-panel { display: grid; min-width: 0; gap: var(--space-2); color: var(--color-muted); font-size: 0.76rem; font-weight: 700; }
-.profile-label-toolbar :is(input, select) { width: 100%; min-height: 40px; }
-.label-empty-state { margin: 0; padding: var(--space-5); color: var(--color-muted); text-align: center; }
+.labels-page .profile-label-section {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.labels-page .label-step-card {
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+.label-filter-panel {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.profile-label-toolbar :is(input, select) {
+  width: 100%;
+  min-height: 40px;
+}
+.label-empty-state {
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--color-muted);
+  text-align: center;
+}
 
 /* Single-label modal */
 .qr-label-modal-species {
   margin: 0;
   color: var(--color-muted);
-  font-size: .86rem;
+  font-size: 0.86rem;
   font-style: italic;
   text-align: center;
   overflow-wrap: anywhere;
@@ -764,7 +820,7 @@
 
 .qr-label-selection-panel > div:first-child strong {
   color: var(--color-primary-hover);
-  font-size: .9rem;
+  font-size: 0.9rem;
 }
 
 .qr-label-selection-panel > div:first-child span {
@@ -794,6 +850,7 @@
   text-decoration: none;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: primary modal action follows the secondary action rule */
 .qr-label-modal-actions button:not(.is-secondary),
 .qr-label-selection-actions button:not(.is-secondary):not(.is-ghost) {
   border-color: var(--color-primary);
@@ -886,7 +943,6 @@
   background: transparent;
 }
 
-
 .labels-page .profile-label-toolbar {
   position: static;
   display: grid;
@@ -897,7 +953,6 @@
   border: 0;
   background: transparent;
 }
-
 
 .labels-page .label-add-results {
   min-height: var(--control-height);
@@ -918,7 +973,7 @@
   display: none;
 }
 
-.labels-page.has-selection {
+.labels-page {
   padding-bottom: calc(88px + var(--space-3));
 }
 
@@ -967,7 +1022,7 @@
   white-space: nowrap;
 }
 
-
+/* biome-ignore lint/style/noDescendingSpecificity: selection summary strong follows the review count strong */
 .labels-page .label-selection-summary strong {
   color: var(--color-ink);
   font-size: 0.84rem;
@@ -998,6 +1053,7 @@
   color: var(--color-ink);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: clear focus ring follows the selection summary */
 .labels-page .label-selection-clear:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -1010,6 +1066,7 @@
   gap: var(--space-2);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: selection action button follows the shared modal action rule */
 .labels-page .label-selection-actions button {
   min-height: var(--control-height);
   white-space: nowrap;
@@ -1021,6 +1078,12 @@
   justify-content: center;
   gap: var(--space-2);
   font-size: 0.78rem;
+}
+
+.labels-page .label-species-bulk {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-2) var(--space-2);
 }
 
 .labels-page .profile-label-selector {
@@ -1044,6 +1107,7 @@
   margin: 0;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: species heading button follows the selection actions */
 .labels-page .label-species-group h3 button {
   display: flex;
   min-width: 0;
@@ -1061,15 +1125,17 @@
 }
 
 .labels-page .label-species-group h3 button:hover:not(:disabled),
-.labels-page .label-species-group h3 button[aria-expanded='true'] {
+.labels-page .label-species-group h3 button[aria-expanded="true"] {
   background: var(--color-surface-subtle);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: heading button disabled state follows its hover state */
 .labels-page .label-species-group h3 button:disabled {
   opacity: 1;
   cursor: default;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: heading focus ring follows its hover state */
 .labels-page .label-species-group h3 button:focus-visible,
 .labels-page .label-box-row:focus-within {
   outline: 2px solid var(--color-primary);
@@ -1113,6 +1179,7 @@
   flex: 1 1 auto;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: heading copy strong follows the species heading button */
 .labels-page .label-species-heading-copy strong {
   font-size: 0.98rem;
   font-style: italic;
@@ -1204,6 +1271,10 @@
   overflow-wrap: anywhere;
 }
 
+.labels-page .profile-label-selector .label-box-copy .label-box-strain {
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
 
 @media (max-width: 1119px) {
   .labels-page .label-species-rows:not([hidden]) {
@@ -1249,7 +1320,6 @@
     gap: 0;
     padding: 0;
   }
-
 }
 
 @media (min-width: 920px) and (max-width: 1180px) and (pointer: coarse) {
@@ -1286,14 +1356,20 @@
     display: inline;
   }
 
-  .labels-page.has-selection {
-    --label-selection-clearance: calc(150px + var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))));
+  .labels-page {
+    --label-selection-clearance: calc(
+      150px +
+      var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom)))
+    );
     padding-bottom: var(--label-selection-clearance);
   }
 
   .labels-page .label-selection-dock {
     right: 0;
-    bottom: calc(var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) + var(--space-3));
+    bottom: calc(
+      var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) +
+      var(--space-3)
+    );
     left: 0;
     padding-inline: 10px;
   }
@@ -1315,13 +1391,12 @@
     overflow-wrap: anywhere;
   }
 
-
   .labels-page .label-selection-summary strong {
-    font-size: .78rem;
+    font-size: 0.78rem;
   }
 
   .labels-page .label-selection-summary strong b {
-    font-size: .94rem;
+    font-size: 0.94rem;
   }
 
   .labels-page .label-selection-clear {
@@ -1338,7 +1413,7 @@
     min-width: 0;
     min-height: var(--touch-target);
     padding: var(--space-1);
-    font-size: .72rem;
+    font-size: 0.72rem;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -1350,14 +1425,14 @@
     gap: var(--space-1);
     background: transparent;
     border-color: transparent;
-    font-size: .72rem;
+    font-size: 0.72rem;
   }
 
   .labels-page .label-selection-print::before {
     position: absolute;
     z-index: -1;
     inset: var(--space-1) var(--space-2);
-    content: '';
+    content: "";
     background: var(--color-primary);
     border-radius: var(--radius-sm);
     pointer-events: none;
@@ -1386,7 +1461,7 @@
     overflow-wrap: anywhere;
   }
 
-  .labels-page.has-selection :is(.label-species-group, .label-box-row) {
+  .labels-page :is(.label-species-group, .label-box-row) {
     scroll-margin-block-end: var(--label-selection-clearance);
   }
 

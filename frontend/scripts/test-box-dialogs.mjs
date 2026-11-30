@@ -108,12 +108,11 @@ const components = {
 const labelKeys = {
   title: 'qrLabelTitle',
   close: 'close',
-  download: 'qrLabelDownload',
+  physicalPreview: 'qrLabelPhysicalPreview',
   print: 'print',
   qrCode: 'qrCode',
   addToSelection: 'qrLabelAddToSelection',
   alreadySelected: 'qrLabelAlreadySelected',
-  selectionCount: 'qrLabelSelectionCount',
   viewSelection: 'qrLabelViewSelection',
   ...Object.fromEntries(
     [
@@ -123,6 +122,8 @@ const labelKeys = {
       'qrLabelResourceUnavailable',
       'qrLabelImagePreparationFailed',
       'qrLabelPreparationFailed',
+      'qrLabelStrainNameTooLong',
+      'qrLabelStrainNameTooLongBatch',
       'qrLabelRetry',
     ].map((key) => [key, key]),
   ),
@@ -180,6 +181,10 @@ function render(kind, language, sourceBox = box, overrides = {}) {
       return [prop, catalogues[language][key]];
     }),
   );
+  labels.selectionCount = (count) =>
+    count === 1
+      ? catalogues[language].qrLabelSelectedSingular
+      : catalogues[language].qrLabelSelectedPlural;
   return components[kind]({
     box: sourceBox,
     language,
@@ -280,7 +285,7 @@ for (const kind of Object.keys(components)) {
       }
       assert.equal(
         nodes(footer).filter((node) => node.type === 'button').length,
-        2,
+        kind === 'qr' ? 1 : 2,
       );
       const html = renderToStaticMarkup(tree);
       assert.match(html, /class="icon-button box-dialog-close"/);
@@ -362,6 +367,16 @@ for (const language of ['fr', 'en']) {
     const body = one(tree, 'box-dialog-body');
     const scan = one(tree, 'utility-qr-scan');
     const physical = one(tree, 'utility-qr-physical');
+    const stage = one(tree, 'utility-qr-stage');
+    const frame = one(tree, 'utility-qr-frame');
+    assert.ok(nodes(stage).includes(scan), 'scan QR and label share the stage');
+    assert.ok(nodes(stage).includes(frame));
+    assert.equal(frame.props.role, 'img');
+    assert.equal(
+      frame.props['aria-label'],
+      catalogues[language].qrLabelPhysicalPreview,
+    );
+    assert.equal(frame.props.style['--label-preview-ratio'], '41 / 28');
     assert.ok(nodes(body).includes(scan));
     assert.ok(nodes(body).includes(physical));
     assert.equal(nodes(scan).includes(physical), false);
@@ -381,7 +396,8 @@ for (const language of ['fr', 'en']) {
         .filter((node) => node.type === 'button')
         .map(text)
         .join('|'),
-      `${catalogues[language].qrLabelDownload}|${catalogues[language].print}`,
+      catalogues[language].print,
+      'the dialog footer offers Print only',
     );
   });
 
@@ -518,7 +534,7 @@ for (const [component, digest] of [
 for (const [path, digest] of [
   [
     'components/box-utility-dialogs.css',
-    'b885eb6ab879543d710d2912847d6330152f4b8595d2fe5d74a1a6f40ddf83ae',
+    '5882c47e62c5c7cb06cbef8d638e94df4b17bf5accfa528c545445a043b5563c',
   ],
   [
     'styles/responsive/tablet.css',

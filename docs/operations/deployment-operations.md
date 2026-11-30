@@ -13,13 +13,13 @@ report. Never add secrets or private credentials to the repository.
 | Service account | `polypbase` |
 | Backend | Django served by Gunicorn on `127.0.0.1:8000` |
 | Frontend | Vite build served by Nginx |
-| Nginx | Active; public ports 80 and 443 allowed by UFW |
+| Nginx | Active (version 1.26.3); full configuration (HTTPS included) version-controlled in `deploy/nginx/polypbase.conf` and installed at `/etc/nginx/sites-available/polypbase`; public ports 80 and 443 allowed by UFW |
 | Production PostgreSQL | Version 18, cluster `18/main`, local port 5433 |
 | Active database | `polypbase`, local role `polypbase`, `peer` authentication |
 | Old local cluster | PostgreSQL 17, empty, still present on port 5432 |
 | PostgreSQL clients | `/usr/bin/pg_dump`/`pg_restore` = Debian `pg_wrapper`; without `--cluster`, `/usr/bin/pg_restore --version` selects 17.10. Version 18 clients: `/usr/lib/postgresql/18/bin/` (required by the version-controlled backup procedure) |
 | Domain | `polypbase.org` and `www.polypbase.org` point to the VM |
-| HTTPS | Active on both names, with HTTP redirected to HTTPS |
+| HTTPS | Let's Encrypt via Certbot (nginx authenticator and installer) on both names, with HTTP redirected to HTTPS |
 | Deployment | Automated and controlled by `deploy/deploy_vm.ps1` |
 | iMinilide collection | Version-controlled `polypbase-iminilide.timer` and `.service`: cloud collection every 10 minutes. Installation and active status have not been verified here; see [iMinilide collection](#exploitation-des-sondes-iminilide). |
 
@@ -739,9 +739,10 @@ emergency procedure. A restore, rollback, or intervention outside deployment
 requires its own reviewed procedure and explicit approval. Never edit code
 directly in the production checkout.
 
-After Certbot is enabled, do not directly overwrite the active Nginx
-configuration with the repository's HTTP template. Carry the new directives
-into the generated HTTPS block, then validate with `nginx -t` before reloading.
+The repository template `deploy/nginx/polypbase.conf` is the source of truth
+for the full Nginx configuration, HTTPS included. Apply it on the VM with the
+procedure in [HTTPS](#https); never edit the live files directly from the
+checkout, and validate with `nginx -t` before every reload.
 
 ## DNS status
 
@@ -768,8 +769,103 @@ Both names must continue to resolve to the VM's IPv4 address.
 
 ## HTTPS
 
-The certificate is active and HTTP redirects to HTTPS. The remaining
-operational checks are:
+The certificate is a Let's Encrypt certificate for `polypbase.org` and
+`www.polypbase.org`, managed by Certbot, and HTTP redirects to HTTPS. On the VM
+(checked read-only on November 30, 2026), the only active site file is
+`/etc/nginx/sites-available/polypbase`, symlinked from
+`/etc/nginx/sites-enabled/polypbase`; nginx is version 1.26.3; the 443 block
+includes `/etc/letsencrypt/options-ssl-nginx.conf` and sets
+`ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem`.
+
+The repository template `deploy/nginx/polypbase.conf` is the source of truth
+for that file: its 443 block matches the live one directive for directive,
+plus the Host guard (`return 444` for any other host), and the template adds a
+`default_server` on 443 that rejects unknown names at the TLS handshake
+(`ssl_reject_handshake on;`, nginx >= 1.19.4) and a `default_server` on 80 that
+returns 444. Applying the template therefore changes nothing on the site
+except those guards.
+
+### Applying the template on the VM
+
+Run these steps on the VM, from the production checkout
+(`/srv/polypbase/app`, branch `main`):
+
+1. Back up the active site file (the `sites-enabled` symlink stays in place):
+
+   ```bash
+   sudo cp -a /etc/nginx/sites-available/polypbase "/etc/nginx/sites-available/polypbase.backup-$(date +%Y%m%d-%H%M%S)"
+   ```
+
+2. Compare the backup with the template before overwriting anything:
+
+   ```bash
+   sudo diff /etc/nginx/sites-available/polypbase.backup-<timestamp> /srv/polypbase/app/deploy/nginx/polypbase.conf
+   ```
+
+   Review every difference by hand. The expected differences are exactly the
+   Host guard and the two default servers; anything else must be understood
+   before proceeding.
+
+3. Overwrite that same file with the template:
+
+   ```bash
+   sudo install -m 0644 /srv/polypbase/app/deploy/nginx/polypbase.conf /etc/nginx/sites-available/polypbase
+   ```
+
+4. Validate, then reload:
+
+   ```bash
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+5. Verify:
+
+   ```bash
+   # The real site answers on both names.
+   curl -sk -o /dev/null -w '%{http_code}\n' https://polypbase.org/
+   curl -sk -o /dev/null -w '%{http_code}\n' https://www.polypbase.org/
+   # Expected: 200 and 200
+
+   # HTTP still redirects to HTTPS.
+   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
+   # Expected: 301 https://polypbase.org/
+
+   # Unknown Host with valid SNI: the connection is closed, curl reports 000.
+   curl -sk --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
+   # Expected: 000
+
+   # No SNI (bare IP): the handshake itself is rejected, curl reports 000.
+   curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/
+   # Expected: 000
+
+   # Certbot renewal still works with the nginx authenticator.
+   sudo certbot renew --dry-run
+   # Expected: success
+   ```
+
+6. Rollback: copy the backup back over that one file, validate, reload:
+
+   ```bash
+   sudo cp -a /etc/nginx/sites-available/polypbase.backup-<timestamp> /etc/nginx/sites-available/polypbase
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+### Certbot renewals
+
+Renewal relies on the Certbot nginx authenticator with the nginx installer
+(`authenticator = nginx`, `installer = nginx`, checked on the VM on November
+30, 2026): no webroot location is needed or present in the template. `certbot
+renew` replaces the certificate files under
+`/etc/letsencrypt/live/polypbase.org/` and reloads nginx through the installer;
+it does not replace the server block. The template points `ssl_certificate`
+and `ssl_certificate_key` at the `live/` paths and includes
+`/etc/letsencrypt/options-ssl-nginx.conf`, so renewals keep working without
+configuration changes. Run `sudo certbot renew --dry-run` as part of the
+verification above.
+
+The remaining operational checks are:
 
 ```bash
 systemctl status certbot.timer --no-pager

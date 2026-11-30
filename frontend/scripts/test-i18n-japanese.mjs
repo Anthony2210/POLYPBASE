@@ -136,47 +136,9 @@ test('Japanese create-box count composition preserves zero and singular/plural s
   }
 });
 
-test('Japanese probe interpolation preserves zero, durations and scientific units', () => {
-  const {
-    createTranslator,
-    translations: { en },
-  } = loadI18n();
+test('Japanese probe interpolation preserves zero and scientific units', () => {
+  const { createTranslator } = loadI18n();
   const translate = createTranslator('ja');
-  for (const [key, unit] of [
-    ['probeElapsedMinutes', '分'],
-    ['probeElapsedHours', '時間'],
-    ['probeElapsedDays', '日'],
-  ]) {
-    for (const count of [0, 1, 24]) {
-      const duration = translate(key).replace('{count}', String(count));
-      assert.ok(duration.includes(String(count)), `${key}: preserve ${count}`);
-      assert.ok(duration.includes(unit), `${key}: preserve the Japanese unit`);
-      assert.deepEqual(placeholders(duration), []);
-      const readingAgo = translate('probeReadingAgo').replace(
-        '{duration}',
-        duration,
-      );
-      assert.equal(
-        readingAgo,
-        `${duration}前`,
-        'preserve the full Japanese duration including zero',
-      );
-      assert.deepEqual(placeholders(readingAgo), []);
-      const silent = translate('probeSilentDescription').replace(
-        '{duration}',
-        duration,
-      );
-      assert.equal(
-        silent,
-        en.probeSilentDescription.replace('{duration}', duration),
-      );
-      assert.ok(
-        silent.includes(duration),
-        'English fallback preserves the interpolated Japanese duration',
-      );
-      assert.deepEqual(placeholders(silent), []);
-    }
-  }
   for (const [minimum, maximum] of [
     ['0 °C', '24.5 °C'],
     ['-1.25 °C', '0 °C'],

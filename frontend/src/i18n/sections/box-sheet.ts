@@ -109,6 +109,7 @@ export const boxSheet = {
   historicalTemperatureWeek: { fr: 'Semaine', en: 'Week', ja: '週' },
   historyAllYears: { fr: 'Toutes les années', en: 'All years', ja: '全期間' },
   historyButton: { fr: 'Voir détails', en: 'View details', ja: '詳細を見る' },
+  historyDate: { fr: 'Date', en: 'Date', ja: '日付' },
   historyEnteredBy: { fr: 'Saisi par', en: 'Entered by', ja: '入力者' },
   historyHideComment: { fr: 'Réduire', en: 'Show less', ja: '折りたたむ' },
   historyObservation: { fr: 'Observation', en: 'Observation', ja: '観察記録' },

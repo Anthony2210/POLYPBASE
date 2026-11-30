@@ -25,6 +25,13 @@ export const usageExceptions = Object.freeze({
     'B02 deferred legacy temperature refusal with no source usage; B03/B06 explicitly preserve it pending permission-copy review.',
 
   ...Object.fromEntries(
+    ['historyYear', 'qrLabelDownload', 'qrLabelSelectionCount'].map((key) => [
+      key,
+      'Labels/QR and records-history UX fixes (2026-11-27): the QR dialog download button and the "(s)" selection count were removed, and the history date column moved from historyYear to historyDate. Validated EN/JA records block catalog deletion in check-i18n-sections --delta, so retain these keys pending an explicit i18n removal batch.',
+    ]),
+  ),
+
+  ...Object.fromEntries(
     [
       'adminEnvironmentCapacityCount',
       'adminEnvironmentNoProbe',
@@ -116,14 +123,18 @@ export const usageExceptions = Object.freeze({
       'Four-hour monitoring (2026-11-17): the location panel now uses a fixed-window chart and period metrics, not daily statistics or a latest-reading summary. Retain reviewed catalogs and Japanese provenance; translation deletion is outside this change.',
     ]),
   ),
+  ...Object.fromEntries(
+    ['temperatureAverage', 'temperatureControl'].map((key) => [
+      key,
+      'Location chart rework: the thermal summary was removed. Retain the validated English and Japanese translations.',
+    ]),
+  ),
   temperatureGap:
     'B13 thermal-control relabel (cbc513f) superseded it with temperatureDailyGap; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
   temperatureMeasurement:
     'B13 thermal-control relabel (cbc513f) superseded it with temperatureRecentMean; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
   temperatureMissing:
     'B13 thermal-control relabel (cbc513f) superseded it with temperatureNoRecent and the daily period line; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
-  temperatureTrendTitle:
-    'Location thermal chart update (2026-11-12): the six-hour trend and its heading were removed from the location page; retain historical catalog and Japanese review provenance pending an explicit i18n removal batch.',
   zoneMovementHistoricalTotals:
     'Location history update (2026-11-12): historical entry/exit totals are no longer shown on the chart; retain historical catalog and Japanese review provenance pending an explicit i18n removal batch.',
 });
