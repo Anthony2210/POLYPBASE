@@ -9,7 +9,7 @@ export const labelsQr = {
   print: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
   qrCode: { fr: 'QR code', en: 'QR code', ja: 'QRコード' },
   qrLabelAddResults: {
-    fr: 'Ajouter les {count} résultats',
+    fr: 'Ajouter {count} résultats',
     en: 'Add {count} results',
     ja: '{count}件の結果をすべて追加',
   },
@@ -19,7 +19,7 @@ export const labelsQr = {
     ja: '{count}件を追加',
   },
   qrLabelAddResultsSingular: {
-    fr: 'Ajouter le {count} résultat',
+    fr: 'Ajouter {count} résultat',
     en: 'Add {count} result',
     ja: '{count}件の結果を追加',
   },
@@ -68,6 +68,11 @@ export const labelsQr = {
     fr: 'Aucune boîte ne correspond à la recherche et à la zone choisies.',
     en: 'No boxes match the search and selected location.',
     ja: '検索条件と選択した設置場所に一致する容器はありません。',
+  },
+  qrLabelNoResultsToAdd: {
+    fr: 'Aucun résultat à ajouter',
+    en: 'No results to add',
+    ja: '追加できる結果はありません',
   },
   qrLabelPhysicalPreview: {
     fr: 'Étiquette physique 41 × 28 mm',
