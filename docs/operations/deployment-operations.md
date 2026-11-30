@@ -180,7 +180,8 @@ The command performs the following steps itself:
 3. verifies the VM's public SSH fingerprint;
 4. transfers the version-controlled Linux runner and verifies its SHA-256 digest;
 5. acquires a lock to prevent simultaneous deployments;
-6. fetches `origin/main` and checks that it is the requested commit and a fast-forward from production;
+6. fetches `origin/main` and checks that it is the requested commit and a fast-forward
+   from production, then refuses unsupported build inputs (see below);
 7. stages the requested commit with `git archive` in the release directory
    (`/srv/polypbase/deployments/releases/<timestamp>-<commit>/source`), with its own
    locked virtual environment and `node_modules`, and links the live `backend/.env`
@@ -204,6 +205,26 @@ stay in the release directory.
 
 On failure, `deploy/deploy_vm.ps1` prints `DEPLOYMENT STOPPED`, shows the service
 status and recent logs read-only, and does not restart the service.
+
+#### Supported build inputs
+
+The staged checks and build use only:
+
+- the files tracked in the requested commit;
+- the live `backend/.env`, linked (never copied) into the staged tree.
+
+Untracked or ignored files in the live checkout are not build inputs. Before
+staging, the runner refuses any untracked or ignored `frontend/.env*` file with
+`live=unchanged`. Vite would read it during a live build, so the staged frontend
+build would differ. Commit the setting or remove the file before deploying.
+Tracked `frontend/.env*` files are included normally.
+
+The ignored `historical_2026` directory under the cultures app on the VM is
+operator-only data and is not needed for deploys. No tracked code, setting,
+migration, management command, or test imports it, so the staged
+`check`, `check --deploy`, `migrate --plan`, and `migrate --check` do not see it,
+and the runner does not link or copy it. Never commit it, copy it into a release
+directory, or quote its contents in logs, issues, or pull requests.
 
 ### Deployment backup broker
 
@@ -620,7 +641,8 @@ python -m unittest discover -s deploy/tests -v
 These tests exercise the actual Bash functions and checks, and the PowerShell
 blocks with a mock transport. `test_deploy_release_flow.py` also runs the whole
 release runner against a local Git fixture with fake `uv`, `npm`, Python,
-`sudo`, `flock`, and `df`: a pending migration or a failed staged check must
+`sudo`, `flock`, and `df`: a pending migration, a failed staged check, or an
+ignored `frontend/.env*` file must
 leave the live checkout and frontend unchanged and take no backup. Shellcheck
 runs on the runner when it is installed. Bash is required; on
 Windows, PowerShell 5.1 and PowerShell 7 are checked if available. Missing
