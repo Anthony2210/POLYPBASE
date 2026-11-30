@@ -34,6 +34,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Windows worktrees, draft PRs, merges, Dependabot, and cleanup | [Local pull request workflow](operations/local-pr-workflow.md) |
 | Tests, browser QA, and migrations in an isolated environment | [Development and QA](operations/development-qa.md) |
 | Release, backups, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
+| Nightly read-only data health check | [Data health checks](operations/data-health.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
 | Use Polypbase in the laboratory or Administration | [User guide](user/guide.md) |
 
