@@ -13,6 +13,7 @@ import { scaleLinear, scaleTime } from 'd3-scale';
 import { line } from 'd3-shape';
 
 import { formatDisplayDate } from '../utils/dateFormat';
+import { createOneDecimalFormatter } from '../utils/environmentFormat';
 import {
   formatReadableUserIdentity,
   type ReadableUserIdentity,
@@ -139,7 +140,7 @@ type TrendLabels = {
   temperatureOutsideScale?: string;
 
   dailyTemperature?: string;
-  temperatureExtrema?: { locale: string; minimum: string; maximum: string };
+  temperatureLocale?: string;
   temperatureMultipleSources?: string;
   temperatureCombinedSources?: string;
   temperatureHistoricalSource?: string;
@@ -160,7 +161,6 @@ type ActiveDetail = {
   title: string;
   // Screen readers still get the exact event time; it is not shown in the visible tooltip.
   accessibleTitle?: string;
-  temperatureRange?: string;
   lines: DetailLine[];
 };
 
@@ -685,14 +685,9 @@ export default function BiologicalTrendChart({
     };
     return { detail, measurement, x };
   });
-  const extremaLabels = labels.temperatureExtrema;
-  const extremaFormat = useMemo(
-    () =>
-      new Intl.NumberFormat(extremaLabels?.locale, {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2,
-      }),
-    [extremaLabels?.locale],
+  const dailyTemperatureFormat = useMemo(
+    () => createOneDecimalFormatter(labels.temperatureLocale),
+    [labels.temperatureLocale],
   );
   const rawTemperatureDetails = plottedTemperatures.map((point) => {
     const x = xPosition(point.date);
@@ -702,29 +697,18 @@ export default function BiologicalTrendChart({
     const temperatureLabel = daily
       ? (labels.dailyTemperature ?? labels.temperature)
       : labels.temperature;
-    const temperatureValue =
-      point.week?.valueText ?? String(point.average_temperature_c);
     const { min_temperature_c: min, max_temperature_c: max } = point;
-    const minimum =
-      daily && min != null && Number.isFinite(min)
-        ? extremaFormat.format(min)
-        : undefined;
-    const maximum =
-      daily && max != null && Number.isFinite(max)
-        ? extremaFormat.format(max)
-        : undefined;
-    const minLabel =
-      extremaLabels && minimum != null
-        ? `${extremaLabels.minimum} ${minimum} °C`
-        : undefined;
-    const maxLabel =
-      extremaLabels && maximum != null
-        ? `${extremaLabels.maximum} ${maximum} °C`
-        : undefined;
     const temperatureRange =
-      extremaLabels && minimum != null && maximum != null
-        ? `${minimum} – ${maximum} °C`
-        : (minLabel ?? maxLabel);
+      daily &&
+      min != null &&
+      max != null &&
+      Number.isFinite(min) &&
+      Number.isFinite(max)
+        ? ` (${dailyTemperatureFormat.format(Math.min(min, max))} – ${dailyTemperatureFormat.format(Math.max(min, max))} °C)`
+        : '';
+    const temperatureValue = daily
+      ? `${dailyTemperatureFormat.format(point.average_temperature_c)} °C${temperatureRange}`
+      : (point.week?.valueText ?? String(point.average_temperature_c));
     const detail: ActiveDetail = {
       id: temperaturePointId(point),
       date: point.date,
@@ -733,11 +717,10 @@ export default function BiologicalTrendChart({
       title: point.week
         ? `${labels.historicalWeek ?? ''} ${point.week.number}, ${point.week.year}`.trim()
         : formatDisplayDate(point.date),
-      temperatureRange,
       lines: [
         {
           kind: 'temperature',
-          label: `${temperatureLabel} (°C)`,
+          label: daily ? (temperatureLabel ?? '') : `${temperatureLabel} (°C)`,
           value: temperatureValue,
         },
         ...(point.week
@@ -772,9 +755,7 @@ export default function BiologicalTrendChart({
     };
     const accessibleLabel = [
       detail.title,
-      `${temperatureLabel}: ${temperatureValue} °C`,
-      minLabel,
-      maxLabel,
+      `${temperatureLabel}: ${temperatureValue}${daily ? '' : ' °C'}`,
       point.zone_name != null
         ? `${labels.location}: ${point.zone_name}`
         : undefined,
@@ -848,7 +829,7 @@ export default function BiologicalTrendChart({
       };
     });
   const temperatureDetails = temperatureVisible ? allTemperatureDetails : [];
-  // Shared interactions retain every source marker and never change the plotted series.
+  // Shared interactions never change the plotted series.
   const temperatureSteps = new Map<string, number>();
   // Semantic owners survive zoom even when their markers are outside the viewport.
   for (const event of events) {
@@ -1390,16 +1371,16 @@ export default function BiologicalTrendChart({
                                 : layout.pointRadius) * 2
                             }
                           />
-                        ) : (
-                          // Daily values are drawn by the curve. The dot shows for a lone day, a real
-                          // zero (which may sit on the axis line) and the active reading.
+                        ) : observations.length === 1 ? (
+                          // A shared anchor uses the weekly square; a daily circle would obscure it.
+                          // Otherwise show the dot for a lone day, real zero or active reading.
                           <circle
                             className={`bio-trend-temperature-marker${connectedTemperatures.has(point) ? '' : ' is-isolated'}${point.average_temperature_c === 0 ? ' is-zero' : ''}`}
                             cx={x}
                             cy={y}
                             r={TEMPERATURE_MARKER_RADIUS}
                           />
-                        )}
+                        ) : null}
                       </g>
                     ),
                   )}
@@ -1556,9 +1537,6 @@ export default function BiologicalTrendChart({
                     <span key={item.kind} className="is-temperature">
                       <small>{item.label}</small>
                       <strong>{item.value}</strong>
-                      {visibleDetail.temperatureRange ? (
-                        <small>{visibleDetail.temperatureRange}</small>
-                      ) : null}
                     </span>
                   ))}
               </div>
@@ -1661,7 +1639,9 @@ export default function BiologicalTrendChart({
               type="button"
               className="bio-trend-event-choice is-temperature"
               aria-pressed={selectedTemperature?.detail.id === detail.id}
-              aria-label={detail.temperatureRange ? accessibleLabel : undefined}
+              aria-label={
+                isDailyTemperature(point) ? accessibleLabel : undefined
+              }
               onClick={() => setPinnedDetail(detail)}
               onFocus={() => setFocusedDetail(detail)}
               onBlur={() => setFocusedDetail(null)}

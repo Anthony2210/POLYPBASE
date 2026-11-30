@@ -382,11 +382,7 @@ export default function BoxTrackingChart({
               dailyTemperature: createTranslator(language)(
                 'dailyTemperatureAggregate',
               ),
-              temperatureExtrema: {
-                locale: language,
-                minimum: createTranslator(language)('minTemperature'),
-                maximum: createTranslator(language)('maxTemperature'),
-              },
+              temperatureLocale: language,
               temperatureMultipleSources: createTranslator(language)(
                 'temperatureMultipleSources',
               ),

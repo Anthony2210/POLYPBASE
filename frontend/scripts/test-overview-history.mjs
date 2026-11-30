@@ -67,6 +67,7 @@ const trendChart = loadModule('../src/components/BiologicalTrendChart.tsx', {
   '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
   '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts'),
   '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
+  '../utils/environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
 });
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
@@ -2062,6 +2063,9 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
       '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts'),
       '../utils/chartLocations': chartLocations,
+      '../utils/environmentFormat': loadModule(
+        '../src/utils/environmentFormat.ts',
+      ),
     });
     const tree = chart.default({
       ...view.chart,
@@ -2087,7 +2091,11 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
         detail.lines.some(
           (line) =>
             line.kind === 'temperature' &&
-            line.value === String(expected.average_temperature_c),
+            line.value ===
+              `${new Intl.NumberFormat(view.chart.labels.temperatureLocale, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              }).format(expected.average_temperature_c)} °C`,
         ),
       );
       assert.ok(

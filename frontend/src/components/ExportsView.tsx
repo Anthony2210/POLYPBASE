@@ -1112,11 +1112,7 @@ export default function ExportsView({
                 temperature: translations[language].temperature,
                 dailyTemperature:
                   translations[language].dailyTemperatureAggregate,
-                temperatureExtrema: {
-                  locale: language,
-                  minimum: translations[language].minTemperature,
-                  maximum: translations[language].maxTemperature,
-                },
+                temperatureLocale: language,
                 temperatureMultipleSources:
                   translations[language].temperatureMultipleSources,
                 temperatureCombinedSources:

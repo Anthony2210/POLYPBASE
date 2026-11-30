@@ -216,6 +216,9 @@ const chart = compile(chartSource, {
   '../utils/dateFormat': compile(read('../src/utils/dateFormat.ts')),
   '../utils/chartBiology': compile(read('../src/utils/chartBiology.ts')),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
+  '../utils/environmentFormat': compile(
+    read('../src/utils/environmentFormat.ts'),
+  ),
 });
 
 test('weekly points are plotted with a real zero next to current zone readings', () => {

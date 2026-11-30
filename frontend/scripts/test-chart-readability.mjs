@@ -41,6 +41,7 @@ const utility = (name) =>
   compile(
     readFileSync(new URL(`../src/utils/${name}.ts`, import.meta.url), 'utf8'),
   );
+const environmentFormat = utility('environmentFormat');
 const chart = compile(chartSource, {
   'react/jsx-runtime': {},
   react: {},
@@ -50,6 +51,7 @@ const chart = compile(chartSource, {
   '../utils/dateFormat': utility('dateFormat'),
   '../utils/chartBiology': utility('chartBiology'),
   '../utils/chartLocations': utility('chartLocations'),
+  '../utils/environmentFormat': environmentFormat,
 });
 const reading = (id, date, polypCount, ephyraeCount) => ({
   id,
@@ -124,6 +126,7 @@ function mountTrendChart(overrides = {}) {
       movement: 'Move',
       polyps: 'Polyps',
       temperature: 'Temperature',
+      temperatureLocale: 'en',
       historicalTemperature: 'Imported temperature',
       temperatureOutsideScale: 'Outside usual 0–40 °C range; axis expanded',
     },
@@ -183,6 +186,7 @@ function mountTrendChart(overrides = {}) {
     '../utils/dateFormat': utility('dateFormat'),
     '../utils/chartBiology': utility('chartBiology'),
     '../utils/chartLocations': utility('chartLocations'),
+    '../utils/environmentFormat': environmentFormat,
   }).default;
   return {
     render(patch = {}) {
@@ -1313,7 +1317,7 @@ test('temperature hover/focus are transient; click, Enter and Space pin exact de
     );
     assert.ok(hasClass(point, 'is-selected'));
     assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
-    assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature (°C)22'));
+    assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature22.0 °C'));
     const dot = temperatureMarker(point);
     assert.equal(selectionGuide(nodes).props.x1, markerX(dot));
     assert.equal(selectionGuide(nodes).props.x2, markerX(dot));
@@ -1546,7 +1550,7 @@ test('temperature zone/date identity retains a pin across overlapping windows an
   });
   assert.equal(temperatureControls(nodes)[0].key, selected.key);
   assert.equal(temperatureControls(nodes)[0].props['aria-pressed'], true);
-  assert.ok(nodeText(chartTooltip(nodes)).includes('21.75'));
+  assert.ok(nodeText(chartTooltip(nodes)).includes('21.8 °C'));
   assert.ok(
     nodeText(chartTooltip(nodes)).includes('Renamed room'),
     'Details resolve from current data, not stale pin objects',
@@ -1601,7 +1605,7 @@ test('removed or null temperature sources cannot display stale hovered, focused 
   }
 });
 
-test('rendered sparse observations retain zero and exact decimals without inventing null samples', () => {
+test('rendered sparse daily observations retain zero and round only the displayed value', () => {
   const temperatures = [
     { date: '2026-01-22', average_temperature_c: 22.125, zone_id: 7 },
     { date: '2026-01-01', average_temperature_c: 0, zone_id: 7 },
@@ -1634,8 +1638,8 @@ test('rendered sparse observations retain zero and exact decimals without invent
     hasClass(dots[0], 'is-zero'),
     'Zero retains its deliberate visible marker',
   );
-  assert.ok(points[0].props['aria-label'].includes('Temperature: 0 °C'));
-  assert.ok(points[1].props['aria-label'].includes('22.125 °C'));
+  assert.ok(points[0].props['aria-label'].includes('Temperature: 0.0 °C'));
+  assert.ok(points[1].props['aria-label'].includes('22.1 °C'));
   assert.equal(
     temperaturePaths(nodes).length,
     0,
@@ -1647,7 +1651,7 @@ test('rendered sparse observations retain zero and exact decimals without invent
   );
   points[0].props.onClick(clickEvent());
   nodes = harness.render();
-  assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature (°C)0'));
+  assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature0.0 °C'));
   assert.equal(JSON.stringify(temperatures), original);
 });
 
@@ -1702,12 +1706,13 @@ test('outlier -2/43 temperatures use one continuous line and exact details on th
       hasClass(node, 'bio-trend-temperature-hit'),
     );
     assert.equal(hit.props.cy, center(squares[index]));
-    assert.ok(point.props['aria-label'].includes(`${value} °C`));
+    const displayedValue = `${value.toFixed(1)} °C`;
+    assert.ok(point.props['aria-label'].includes(displayedValue));
     assert.ok(point.props['aria-label'].includes(note));
     point.props.onClick(clickEvent());
     nodes = harness.render();
     assert.ok(
-      nodeText(chartTooltip(nodes)).includes(`Temperature (°C)${value}`),
+      nodeText(chartTooltip(nodes)).includes(`Temperature${displayedValue}`),
     );
     assert.ok(nodeText(chartTooltip(nodes)).includes(note));
     assert.equal(temperatureControls(nodes)[index].props['aria-pressed'], true);
@@ -1766,7 +1771,10 @@ test('capture coincidence shares one tooltip value and real sources without any 
           compact,
           startDate: '2026-09-01',
           endDate: '2026-09-30',
-          labels: temperatureLabels(catalog),
+          labels: {
+            ...temperatureLabels(catalog),
+            temperatureLocale: language,
+          },
         });
         let nodes = harness.render();
         assert.equal(temperatureControls(nodes).length, 1);
@@ -1782,10 +1790,10 @@ test('capture coincidence shares one tooltip value and real sources without any 
             (hasClass(node, 'bio-trend-dot') &&
               hasClass(node, 'is-temperature')),
         );
-        assert.equal(
-          markers.length,
-          2,
-          'Both source observations remain drawn',
+        assert.deepEqual(
+          markers.map((marker) => marker.type),
+          ['rect'],
+          'The weekly square represents the shared anchor without a daily dot over it',
         );
         assert.equal(
           markers.filter((node) => hasClass(node, 'is-weekly')).length,
@@ -1815,6 +1823,10 @@ test('capture coincidence shares one tooltip value and real sources without any 
         temperatureControls(nodes)[0].props.onFocus();
         nodes = harness.render();
         const tooltip = chartTooltip(nodes);
+        assert.equal(
+          temperatureMarker(temperatureControls(nodes)[0]).type,
+          'rect',
+        );
         const text = nodeText(tooltip);
         assert.equal(
           chartNodes(tooltip).filter(
@@ -1822,7 +1834,11 @@ test('capture coincidence shares one tooltip value and real sources without any 
           ).length,
           1,
         );
-        assert.ok(text.includes(`${catalog.temperature} (°C)${value}`));
+        assert.ok(
+          text.includes(
+            `${catalog.temperature}${value}${language === 'fr' ? ',' : '.'}0 °C`,
+          ),
+        );
         assert.ok(
           text.includes(
             catalog.temperatureMultipleSources +
@@ -1840,6 +1856,10 @@ test('capture coincidence shares one tooltip value and real sources without any 
         temperatureControls(nodes)[0].props.onClick(clickEvent());
         nodes = harness.render();
         assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
+        assert.equal(
+          temperatureMarker(temperatureControls(nodes)[0]).type,
+          'rect',
+        );
         assert.equal(
           temperatureChoices(nodes).length,
           0,
@@ -1949,7 +1969,7 @@ test('shared tooltip preserves every original temperature connection and its com
             hasClass(node, 'bio-trend-dot'),
         ),
       ).length,
-      4,
+      3,
     );
     const queries = [];
     const svg = {
@@ -2036,7 +2056,7 @@ test('different values, distinct days, unknown sources, nulls and single sources
       temperatures: points,
       startDate: '2026-09-01',
       endDate: '2026-09-30',
-      labels: temperatureLabels(catalog),
+      labels: { ...temperatureLabels(catalog), temperatureLocale: 'fr' },
     });
     let nodes = harness.render();
     assert.equal(temperatureControls(nodes).length, count);
@@ -2058,7 +2078,13 @@ test('different values, distinct days, unknown sources, nulls and single sources
     }
     assert.deepEqual(
       displayedValues.sort(),
-      values.map((point) => String(point.average_temperature_c)).sort(),
+      values
+        .map((point) =>
+          point.week || point.source_kind
+            ? String(point.average_temperature_c)
+            : `${point.average_temperature_c.toFixed(1).replace('.', ',')} °C`,
+        )
+        .sort(),
     );
   }
   // Clipping a weekly anchor to a daily point must not create a shared tooltip.
@@ -2073,12 +2099,25 @@ test('different values, distinct days, unknown sources, nulls and single sources
   assert.equal(temperatureChoices(nodes).length, 2);
 });
 
-test('daily extrema use a localized probe-style range and label only known bounds', () => {
+test('the shared one-decimal formatter localizes numeric text without units', () => {
+  for (const [locale, zero, rounded, negative] of [
+    ['en', '0.0', '21.3', '-2.3'],
+    ['fr', '0,0', '21,3', '-2,3'],
+    ['ja', '0.0', '21.3', '-2.3'],
+  ]) {
+    const { format } = environmentFormat.createOneDecimalFormatter(locale);
+    assert.deepEqual(
+      [format(0), format(21.25), format(-2.25)],
+      [zero, rounded, negative],
+    );
+  }
+});
+
+test('daily temperature and sorted complete bounds share one localized tooltip and accessible value', () => {
   for (const language of ['fr', 'en', 'ja']) {
     const catalog = loadI18n().translations[language];
     const decimal = language === 'fr' ? ',' : '.';
-    const zero = `0${decimal}0`;
-    const high = `2${decimal}25`;
+    const zero = `0${decimal}0 °C`;
     const daily = {
       date: '2026-01-08',
       average_temperature_c: 0,
@@ -2086,70 +2125,56 @@ test('daily extrema use a localized probe-style range and label only known bound
       zone_name: 'Cold room',
     };
     const bounds = { min_temperature_c: 0, max_temperature_c: 2.25 };
-    const minimum = `${catalog.minTemperature} ${zero} °C`;
-    const maximum = `${catalog.maxTemperature} ${high} °C`;
     const cases = [
-      [{ ...daily, ...bounds }, `${zero} – ${high} °C`, [minimum, maximum]],
-      [
-        { ...daily, max_temperature_c: 0, min_temperature_c: null },
-        `${catalog.maxTemperature} ${zero} °C`,
-        [`${catalog.maxTemperature} ${zero} °C`],
-      ],
-      [{ ...daily, min_temperature_c: 0 }, minimum, [minimum]],
-      [{ ...daily, min_temperature_c: null }, undefined, []],
-      [{ ...daily, ...bounds, source_kind: 'unknown' }, undefined, []],
       [
         {
-          ...bounds,
-          date: daily.date,
-          average_temperature_c: 15,
-          week: {
-            id: 2,
-            year: 2026,
-            number: 2,
-            start: '2026-01-05',
-            end: '2026-01-11',
-            valueText: '15.00',
-          },
+          ...daily,
+          average_temperature_c: 21,
+          min_temperature_c: 22.3,
+          max_temperature_c: 19.5,
         },
-        undefined,
-        [],
+        `21${decimal}0 °C (19${decimal}5 – 22${decimal}3 °C)`,
       ],
+      [{ ...daily, ...bounds }, `${zero} (0${decimal}0 – 2${decimal}3 °C)`],
+      [{ ...daily, max_temperature_c: 0, min_temperature_c: null }, zero],
+      [{ ...daily, min_temperature_c: 0 }, zero],
+      [{ ...daily, ...bounds, max_temperature_c: Infinity }, zero],
+      [{ ...daily, ...bounds, source_kind: 'unknown' }, '0', false],
+      [{ ...septemberWeek(15), ...bounds }, '15', false],
     ];
-    for (const [point, range, expectedLabels] of cases) {
+    for (const [point, value, isDaily = true] of cases) {
       const harness = mountTrendChart({
         temperatures: [point],
-        labels: {
-          ...temperatureLabels(catalog),
-          temperatureExtrema: {
-            locale: language,
-            minimum: catalog.minTemperature,
-            maximum: catalog.maxTemperature,
-          },
-        },
+        startDate: '2026-01-01',
+        endDate: '2026-09-30',
+        labels: { ...temperatureLabels(catalog), temperatureLocale: language },
       });
       const [control] = temperatureControls(harness.render());
-      const name = control.props['aria-label'];
-      const extrema = name
-        .split(', ')
-        .filter((text) =>
-          [catalog.minTemperature, catalog.maxTemperature].some((label) =>
-            text.startsWith(`${label} `),
-          ),
-        );
-      assert.deepEqual(extrema, expectedLabels);
+      const label = isDaily
+        ? catalog.dailyTemperatureAggregate
+        : catalog.temperature;
+      const accessibleValue = isDaily ? value : `${value} °C`;
+      assert.ok(
+        control.props['aria-label'].includes(`${label}: ${accessibleValue}`),
+      );
+      assert.equal(
+        control.props['aria-label'].includes('('),
+        value.includes('('),
+      );
       control.props.onFocus();
       const tooltip = chartTooltip(harness.render());
       const valueRow = chartNodes(tooltip).find(
         (node) => node.type === 'span' && hasClass(node, 'is-temperature'),
       );
-      const [label, ...values] = valueRow.props.children.filter(Boolean);
-      assert.ok(nodeText(label).endsWith('(°C)'));
+      assert.equal(
+        nodeText(valueRow),
+        `${label}${isDaily ? '' : ' (°C)'}${value}`,
+      );
       assert.deepEqual(
-        values.map(nodeText),
-        range
-          ? [String(daily.average_temperature_c), range]
-          : [point.week?.valueText ?? '0'],
+        chartNodes(valueRow)
+          .filter((node) => node.type === 'strong')
+          .map(nodeText),
+        [value],
       );
     }
   }
@@ -2177,7 +2202,7 @@ test('coincident same-day same-value zones retain separate native temperature bu
     ],
     labels: {
       ...temperatureLabels(loadI18n().translations.en),
-      temperatureExtrema: { locale: 'en', minimum: 'Min.', maximum: 'Max.' },
+      temperatureLocale: 'en',
     },
   });
   const choices = (nodes) =>
@@ -2210,7 +2235,7 @@ test('coincident same-day same-value zones retain separate native temperature bu
     assert.equal(button.props['aria-label'], points[index].props['aria-label']);
     assert.ok(
       button.props['aria-label'].includes(
-        index ? 'Min. 21.0 °C, Max. 24.0 °C' : 'Min. 0.0 °C, Max. 23.0 °C',
+        index ? '22.0 °C (21.0 – 24.0 °C)' : '22.0 °C (0.0 – 23.0 °C)',
       ),
     );
     assert.ok(nodeText(button).includes('22 °C'));
@@ -2296,6 +2321,7 @@ test('location changes use the shared movement translation in every chart entry 
       '../utils/dateFormat': utility('dateFormat'),
       '../utils/chartBiology': utility('chartBiology'),
       '../utils/chartLocations': utility('chartLocations'),
+      '../utils/environmentFormat': environmentFormat,
     }).default({
       startDate: '2026-01-01',
       endDate: '2026-06-30',
@@ -2313,6 +2339,7 @@ test('location changes use the shared movement translation in every chart entry 
       ],
       labels: {
         temperature: locale.temperature,
+        temperatureLocale: language,
         chartTitle: 'Chart',
         empty: 'Empty',
         ephyrae: 'Ephyrae',
@@ -2343,7 +2370,7 @@ test('location changes use the shared movement translation in every chart entry 
     assert.equal(temperaturePoints.length, 2);
     assert.ok(
       temperaturePoints[0].props['aria-label'].includes(
-        `${locale.temperature}: 0 °C`,
+        `${locale.temperature}: ${language === 'fr' ? '0,0' : '0.0'} °C`,
       ),
     );
     assert.equal(temperaturePoints[0].props.tabIndex, 0);
@@ -2794,6 +2821,7 @@ test('same-day events stay separate chart controls with exact details and no bad
       '../utils/dateFormat': utility('dateFormat'),
       '../utils/chartBiology': utility('chartBiology'),
       '../utils/chartLocations': utility('chartLocations'),
+      '../utils/environmentFormat': environmentFormat,
     }).default;
     const props = {
       startDate: '2026-01-01',

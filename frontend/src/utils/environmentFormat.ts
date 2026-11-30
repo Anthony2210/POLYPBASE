@@ -1,6 +1,15 @@
+/** Localized numeric text with exactly one decimal place; callers supply the unit. */
+export function createOneDecimalFormatter(locale?: string): Intl.NumberFormat {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
 export function formatTemperature(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === '') return '-';
-  const numericValue = typeof value === 'number' ? value : Number.parseFloat(value);
+  const numericValue =
+    typeof value === 'number' ? value : Number.parseFloat(value);
   return Number.isFinite(numericValue) ? `${numericValue.toFixed(1)}°C` : '-';
 }
 
@@ -11,9 +20,12 @@ export function formatSignedTemperature(value: number) {
   return `${sign}${magnitude}`;
 }
 
-export function formatTemperatureValue(value: string | number | null | undefined) {
+export function formatTemperatureValue(
+  value: string | number | null | undefined,
+) {
   if (value === null || value === undefined || value === '') return '-';
-  const numericValue = typeof value === 'number' ? value : Number.parseFloat(value);
+  const numericValue =
+    typeof value === 'number' ? value : Number.parseFloat(value);
   return Number.isFinite(numericValue) ? `${numericValue.toFixed(1)}°C` : '-';
 }
 

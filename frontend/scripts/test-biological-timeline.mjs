@@ -173,6 +173,7 @@ function chartHarness() {
     '../utils/dateFormat': utility('dateFormat'),
     '../utils/chartBiology': utility('chartBiology'),
     '../utils/chartLocations': utility('chartLocations'),
+    '../utils/environmentFormat': utility('environmentFormat'),
   });
   return {
     chart,
