@@ -46,6 +46,7 @@
 
 - Validate in proportion to risk: run targeted tests first, then broader checks if a cross-cutting invariant is affected.
 - As relevant, run isolated Django tests, migration checks, TypeScript, CSS, a Vite build, browser QA, and `git diff --check`. Follow the [development and QA guide](docs/operations/development-qa.md).
+- Run `scripts/dev.ps1 check` before pushing (see [development and QA](docs/operations/development-qa.md#local-dev-test-and-check-commands)); `scripts/install-hooks.ps1` installs an opt-in pre-push hook.
 - Any production mutation requires explicit approval. Follow the [deployment and operations guide](docs/operations/deployment-operations.md) and use existing automation rather than rebuilding its steps.
 
 ## Agent skills
