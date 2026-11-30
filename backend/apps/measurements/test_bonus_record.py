@@ -1,9 +1,11 @@
 """Bonus records: the Box-creation initial count never occupies the weekly slot."""
 
+import json
 from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -12,7 +14,7 @@ from django.utils import timezone
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.cultures.biological_timeline import biological_timeline
-from apps.cultures.models import Box, ThermalZone
+from apps.cultures.models import Box, SubcultureEvent, ThermalZone
 from apps.cultures.polyp_state import resolve_current_polyp_state
 from apps.cultures.services import create_subculture
 from apps.cultures.weekly_planning import weekly_record_annotations
@@ -22,6 +24,7 @@ from apps.taxonomy.models import Species, Strain
 from .models import BiologicalMeasurement
 from .services import (
     MeasurementWeekConflict,
+    MeasurementWriteForbidden,
     correct_biological_measurement,
     create_biological_measurement,
     create_box_creation_measurement,
@@ -238,6 +241,136 @@ class BonusRecordTests(TestCase):
             .get()
         )
         self.assertTrue(child_annotated.recorded_current_week)
+
+    def _transplant_as(self, user, allocated_polyps=2):
+        self.create_bonus()
+        with patch.object(
+            timezone,
+            "now",
+            return_value=timezone.make_aware(
+                timezone.datetime.combine(self.monday, timezone.datetime.min.time())
+            ),
+        ):
+            self.box.refresh_from_db()
+            return create_subculture(
+                parent_box=self.box,
+                user=user,
+                organization=self.org,
+                expected_current_state_revision=resolve_current_polyp_state(self.box)[
+                    "revision"
+                ],
+                children=[
+                    {"thermal_zone": self.zone, "allocated_polyps": allocated_polyps}
+                ],
+            )
+
+    def test_superuser_without_membership_can_transplant_and_the_child_gets_its_bonus(
+        self,
+    ):
+        # The transplant's own permission (user_can_write_lab_data) admits
+        # superusers; the child's bonus must follow it, not the stricter
+        # measurement role check.
+        superuser = get_user_model().objects.create_superuser(
+            username="bonus-super", email="bonus-super@example.org", password="secret"
+        )
+        _event, (child,) = self._transplant_as(superuser)
+        bonus = BiologicalMeasurement.objects.get(box=child)
+        self.assertEqual(bonus.origin, BiologicalMeasurement.Origin.BOX_CREATION)
+        self.assertEqual(bonus.polyp_count, 2)
+        self.assertEqual(bonus.measured_on, self.monday)
+        # Institution scoping is kept: no attribution to an account outside the
+        # institution, but the actor is the record's user and audit actor.
+        self.assertEqual(bonus.user_id, superuser.pk)
+        self.assertIsNone(bonus.original_observer_id)
+        audit = AuditLog.objects.get(metadata__measurement_id=bonus.pk)
+        self.assertEqual(audit.action, AuditLog.Action.ENTRY)
+        self.assertEqual(audit.metadata["origin"], "box_creation")
+        self.assertEqual(audit.user_id, superuser.pk)
+
+    def test_superuser_without_membership_transplant_api_returns_201_not_500(self):
+        superuser = get_user_model().objects.create_superuser(
+            username="bonus-super-api",
+            email="bonus-super-api@example.org",
+            password="secret",
+        )
+        self.create_bonus()
+        self.client.force_login(superuser)
+        with patch.object(
+            timezone,
+            "now",
+            return_value=timezone.make_aware(
+                timezone.datetime.combine(self.monday, timezone.datetime.min.time())
+            ),
+        ):
+            self.box.refresh_from_db()
+            revision = resolve_current_polyp_state(self.box)["revision"]
+        response = self.client.post(
+            reverse("api_box_subcultures", args=[self.box.pk]),
+            data=json.dumps(
+                {
+                    "expected_current_state_revision": revision,
+                    "children": [
+                        {"thermal_zone_id": self.zone.pk, "allocated_polyps": 2}
+                    ],
+                }
+            ),
+            content_type="application/json",
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        child = Box.objects.get(pk=response.json()["children"][0]["id"])
+        bonus = BiologicalMeasurement.objects.get(box=child)
+        self.assertEqual(bonus.origin, BiologicalMeasurement.Origin.BOX_CREATION)
+        self.assertEqual(bonus.polyp_count, 2)
+
+    def test_user_without_write_rights_is_still_refused(self):
+        viewer = get_user_model().objects.create_user(
+            username="bonus-viewer", email="bonus-viewer@example.org"
+        )
+        OrganizationMembership.objects.create(
+            user=viewer, organization=self.org, role=OrganizationMembership.Role.VIEWER
+        )
+        self.create_bonus()
+        with patch.object(
+            timezone,
+            "now",
+            return_value=timezone.make_aware(
+                timezone.datetime.combine(self.monday, timezone.datetime.min.time())
+            ),
+        ):
+            self.box.refresh_from_db()
+            with self.assertRaises(PermissionDenied):
+                create_subculture(
+                    parent_box=self.box,
+                    user=viewer,
+                    organization=self.org,
+                    expected_current_state_revision=resolve_current_polyp_state(
+                        self.box
+                    )["revision"],
+                    children=[{"thermal_zone": self.zone, "allocated_polyps": 2}],
+                )
+        self.assertFalse(SubcultureEvent.objects.exists())
+        # Only the parent's creation bonus exists: no child, no child bonus.
+        self.assertEqual(BiologicalMeasurement.objects.count(), 1)
+
+    def test_ordinary_record_by_superuser_without_membership_is_still_forbidden(self):
+        superuser = get_user_model().objects.create_superuser(
+            username="bonus-super-entry",
+            email="bonus-super-entry@example.org",
+            password="secret",
+        )
+        with self.assertRaises(MeasurementWriteForbidden):
+            create_biological_measurement(
+                box_id=self.box.pk,
+                organization_ids=[self.org.pk],
+                user=superuser,
+                data={
+                    "measured_on": self.monday.isoformat(),
+                    "polyp_count": 3,
+                    "ephyrae_count": 0,
+                },
+            )
+        self.assertFalse(BiologicalMeasurement.objects.exists())
 
     def test_overview_and_export_readers_expose_both_rows_without_double_counting(self):
         self.client.force_login(self.admin)
