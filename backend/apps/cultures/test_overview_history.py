@@ -23,12 +23,9 @@ class OverviewHistoryTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.organization = Organization.objects.create(name="Overview laboratory")
-        cls.foreign_organization = Organization.objects.create(
-            name="Other overview laboratory"
-        )
+        cls.foreign_organization = Organization.objects.create(name="Other overview laboratory")
         cls.user = get_user_model().objects.create_user(
-            username="overview_history_viewer",
-            email="overview_history_viewer@example.org",
+            username="overview_history_viewer", email="overview_history_viewer@example.org"
         )
         for organization in (cls.organization, cls.foreign_organization):
             OrganizationMembership.objects.create(
@@ -75,9 +72,7 @@ class OverviewHistoryTests(TestCase):
         self.client.force_login(self.user)
 
     def get_overview(self, today=date(2026, 10, 3), params=None):
-        with patch(
-            "apps.cultures.api_views.timezone.localdate", return_value=today
-        ) as localdate:
+        with patch("apps.cultures.api_views.timezone.localdate", return_value=today) as localdate:
             response = self.client.get(
                 reverse("api_overview_active_boxes"),
                 data=params or {},
@@ -87,9 +82,7 @@ class OverviewHistoryTests(TestCase):
         localdate.assert_called_once_with()
         return response.json()
 
-    def test_default_three_calendar_months_includes_exact_boundary_and_both_counts(
-        self,
-    ):
+    def test_default_three_calendar_months_includes_exact_boundary_and_both_counts(self):
         BiologicalMeasurement.objects.create(
             box=self.box, measured_on=date(2026, 7, 3), polyp_count=0, ephyrae_count=0
         )
@@ -97,10 +90,7 @@ class OverviewHistoryTests(TestCase):
             box=self.box, measured_on=date(2026, 7, 10), polyp_count=12, ephyrae_count=7
         )
         BiologicalMeasurement.objects.create(
-            box=self.empty_box,
-            measured_on=date(2026, 7, 2),
-            polyp_count=99,
-            ephyrae_count=88,
+            box=self.empty_box, measured_on=date(2026, 7, 2), polyp_count=99, ephyrae_count=88
         )
         for measured_on in (date(2026, 7, 2), date(2026, 7, 3)):
             DailyTemperature.objects.create(
@@ -115,20 +105,8 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(
             boxes[self.box.pk]["measurements"],
             [
-                {
-                    "date": "2026-07-03",
-                    "polyp_count": 0,
-                    "ephyrae_count": 0,
-                    "salinity_psu": None,
-                    "origin": "legacy_unclassified",
-                },
-                {
-                    "date": "2026-07-10",
-                    "polyp_count": 12,
-                    "ephyrae_count": 7,
-                    "salinity_psu": None,
-                    "origin": "legacy_unclassified",
-                },
+                {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None},
+                {"date": "2026-07-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None},
             ],
         )
         self.assertEqual(boxes[self.empty_box.pk]["measurements"], [])
@@ -156,10 +134,7 @@ class OverviewHistoryTests(TestCase):
             (date(2026, 8, 10), 12, 7),
         ):
             BiologicalMeasurement.objects.create(
-                box=self.box,
-                measured_on=measured_on,
-                polyp_count=polyps,
-                ephyrae_count=ephyrae,
+                box=self.box, measured_on=measured_on, polyp_count=polyps, ephyrae_count=ephyrae
             )
         # Initialize the active-organization session before comparing query counts.
         self.get_overview()
@@ -205,39 +180,21 @@ class OverviewHistoryTests(TestCase):
                 self.assertEqual(len(overview_queries), len(baseline_queries))
                 self.assertEqual(payload["history_start_date"], "2026-07-03")
                 self.assertEqual(payload["history_end_date"], "2026-10-03")
-                box = next(
-                    box for box in payload["results"] if box["id"] == self.box.pk
-                )
+                box = next(box for box in payload["results"] if box["id"] == self.box.pk)
                 expected_locations = [
                     {
                         **period,
-                        "thermal_zone": {
-                            key: period["thermal_zone"][key] for key in ("id", "name")
-                        },
+                        "thermal_zone": {key: period["thermal_zone"][key] for key in ("id", "name")},
                     }
                     for period in BoxLocationSerializer(locations, many=True).data
                 ]
                 self.assertEqual(box["locations"], expected_locations)
-                self.assertNotIn(
-                    foreign_location.pk, [period["id"] for period in box["locations"]]
-                )
+                self.assertNotIn(foreign_location.pk, [period["id"] for period in box["locations"]])
                 self.assertEqual(
                     box["measurements"],
                     [
-                        {
-                            "date": "2026-07-03",
-                            "polyp_count": 0,
-                            "ephyrae_count": 0,
-                            "salinity_psu": None,
-                            "origin": "legacy_unclassified",
-                        },
-                        {
-                            "date": "2026-08-10",
-                            "polyp_count": 12,
-                            "ephyrae_count": 7,
-                            "salinity_psu": None,
-                            "origin": "legacy_unclassified",
-                        },
+                        {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": None},
+                        {"date": "2026-08-10", "polyp_count": 12, "ephyrae_count": 7, "salinity_psu": None},
                     ],
                 )
                 response = self.client.get(
@@ -248,9 +205,8 @@ class OverviewHistoryTests(TestCase):
                 detail_locations = [
                     {
                         **period,
-                        "thermal_zone": {
-                            key: period["thermal_zone"][key] for key in ("id", "name")
-                        },
+                        "thermal_zone": {key: period["thermal_zone"][key] for key in ("id", "name")},
+
                     }
                     for period in reversed(response.json()["locations"])
                 ]
@@ -269,9 +225,7 @@ class OverviewHistoryTests(TestCase):
             "2026-07-03T08:30:00+09:00", "2026-08-03T08:45:00+09:00"
         )
 
-    def assert_overnight_location_dates_match_detail(
-        self, expected_start, expected_end
-    ):
+    def assert_overnight_location_dates_match_detail(self, expected_start, expected_end):
         previous_zone = ThermalZone.objects.create(
             organization=self.organization,
             name="Overnight previous zone",
@@ -307,8 +261,7 @@ class OverviewHistoryTests(TestCase):
                 {
                     **detail[location.pk],
                     "thermal_zone": {
-                        key: detail[location.pk]["thermal_zone"][key]
-                        for key in ("id", "name")
+                        key: detail[location.pk]["thermal_zone"][key] for key in ("id", "name")
                     },
                 }
                 for location in (previous, current)
@@ -331,23 +284,15 @@ class OverviewHistoryTests(TestCase):
                     box=self.box, measured_on=cutoff, polyp_count=0, ephyrae_count=5
                 )
                 before_boundary = BiologicalMeasurement.objects.create(
-                    box=self.empty_box,
-                    measured_on=cutoff - timedelta(days=1),
-                    polyp_count=6,
+                    box=self.empty_box, measured_on=cutoff - timedelta(days=1), polyp_count=6
                 )
                 payload = self.get_overview(today=today)
                 self.assertEqual(payload["history_start_date"], cutoff.isoformat())
                 self.assertEqual(payload["history_end_date"], today.isoformat())
                 boxes = {box["id"]: box for box in payload["results"]}
-                self.assertEqual(
-                    boxes[self.box.pk]["measurements"][0]["date"], cutoff.isoformat()
-                )
-                self.assertEqual(
-                    boxes[self.box.pk]["measurements"][0]["polyp_count"], 0
-                )
-                self.assertEqual(
-                    boxes[self.box.pk]["measurements"][0]["ephyrae_count"], 5
-                )
+                self.assertEqual(boxes[self.box.pk]["measurements"][0]["date"], cutoff.isoformat())
+                self.assertEqual(boxes[self.box.pk]["measurements"][0]["polyp_count"], 0)
+                self.assertEqual(boxes[self.box.pk]["measurements"][0]["ephyrae_count"], 5)
                 self.assertEqual(boxes[self.empty_box.pk]["measurements"], [])
                 at_boundary.delete()
                 before_boundary.delete()
@@ -357,25 +302,14 @@ class OverviewHistoryTests(TestCase):
             box=self.box, measured_on=date(2025, 1, 1), polyp_count=0, ephyrae_count=0
         )
         BiologicalMeasurement.objects.create(
-            box=self.box,
-            measured_on=date(2026, 7, 3),
-            polyp_count=2,
-            ephyrae_count=3,
-            user=self.user,
+            box=self.box, measured_on=date(2026, 7, 3), polyp_count=2, ephyrae_count=3, user=self.user
         )
         payload = self.get_overview()
         boxes = {box["id"]: box for box in payload["results"]}
-        self.assertEqual(
-            boxes[self.box.pk]["earliest_biological_measurement_on"], "2025-01-01"
-        )
-        self.assertEqual(
-            [point["date"] for point in boxes[self.box.pk]["measurements"]],
-            ["2026-07-03"],
-        )
+        self.assertEqual(boxes[self.box.pk]["earliest_biological_measurement_on"], "2025-01-01")
+        self.assertEqual([point["date"] for point in boxes[self.box.pk]["measurements"]], ["2026-07-03"])
         self.assertTrue(boxes[self.box.pk]["tracked_in_app"])
-        self.assertIsNone(
-            boxes[self.empty_box.pk]["earliest_biological_measurement_on"]
-        )
+        self.assertIsNone(boxes[self.empty_box.pk]["earliest_biological_measurement_on"])
         self.assertEqual(boxes[self.empty_box.pk]["measurements"], [])
 
     def test_old_only_box_keeps_earliest_metadata_without_loading_old_history(self):
@@ -383,9 +317,7 @@ class OverviewHistoryTests(TestCase):
             box=self.box, measured_on=date(2025, 1, 1), polyp_count=0, ephyrae_count=0
         )
         boxes = {box["id"]: box for box in self.get_overview()["results"]}
-        self.assertEqual(
-            boxes[self.box.pk]["earliest_biological_measurement_on"], "2025-01-01"
-        )
+        self.assertEqual(boxes[self.box.pk]["earliest_biological_measurement_on"], "2025-01-01")
         self.assertEqual(boxes[self.box.pk]["measurements"], [])
         self.assertFalse(boxes[self.box.pk]["tracked_in_app"])
 
@@ -396,10 +328,7 @@ class OverviewHistoryTests(TestCase):
             (date(2024, 5, 6), 9, 0),
         ):
             BiologicalMeasurement.objects.create(
-                box=self.box,
-                measured_on=measured_on,
-                polyp_count=polyps,
-                ephyrae_count=ephyrae,
+                box=self.box, measured_on=measured_on, polyp_count=polyps, ephyrae_count=ephyrae
             )
         BiologicalMeasurement.objects.create(
             box=self.empty_box, measured_on=date(2022, 1, 3), polyp_count=1
@@ -413,18 +342,11 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(payload["months"], 3)
         boxes = {box["id"]: box for box in payload["results"]}
         self.assertEqual(
-            [
-                (p["date"], p["polyp_count"], p["ephyrae_count"])
-                for p in boxes[self.box.pk]["measurements"]
-            ],
+            [(p["date"], p["polyp_count"], p["ephyrae_count"]) for p in boxes[self.box.pk]["measurements"]],
             [("2023-02-01", 0, 0), ("2024-05-06", 9, 0), ("2026-07-03", 4, 1)],
         )
-        self.assertEqual(
-            boxes[self.box.pk]["earliest_biological_measurement_on"], "2023-02-01"
-        )
-        self.assertEqual(
-            boxes[self.empty_box.pk]["measurements"][0]["date"], "2022-01-03"
-        )
+        self.assertEqual(boxes[self.box.pk]["earliest_biological_measurement_on"], "2023-02-01")
+        self.assertEqual(boxes[self.empty_box.pk]["measurements"][0]["date"], "2022-01-03")
         self.assertEqual(boxes[self.box.pk]["temperatures"], [])
 
     def test_full_history_query_budget_is_constant_as_boxes_and_history_grow(self):
@@ -432,9 +354,7 @@ class OverviewHistoryTests(TestCase):
             box=self.box, measured_on=date(2024, 1, 1), polyp_count=1
         )
         params = {"history": "full"}
-        self.get_overview(
-            params=params
-        )  # Initialize user preferences outside the budget.
+        self.get_overview(params=params)  # Initialize user preferences outside the budget.
         with self.assertNumQueries(14):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
@@ -451,9 +371,7 @@ class OverviewHistoryTests(TestCase):
             BoxLocation.objects.create(box=box, thermal_zone=self.zone, starts_at=start)
             for week in range(12):
                 BiologicalMeasurement.objects.create(
-                    box=box,
-                    measured_on=start.date() + timedelta(weeks=week),
-                    polyp_count=week,
+                    box=box, measured_on=start.date() + timedelta(weeks=week), polyp_count=week
                 )
 
         with self.assertNumQueries(14):
@@ -469,88 +387,49 @@ class OverviewHistoryTests(TestCase):
             box=self.box, measured_on=date(2023, 2, 1), polyp_count=8
         )
         BiologicalMeasurement.objects.create(
-            box=self.box,
-            measured_on=date(2023, 1, 30),
-            polyp_count=99,
-            user=self.user,
+            box=self.box, measured_on=date(2023, 1, 30), polyp_count=99, user=self.user,
             duplicate_of=first,
         )
         latest = BiologicalMeasurement.objects.create(
-            box=self.box,
-            measured_on=date(2026, 7, 3),
-            polyp_count=0,
-            ephyrae_count=0,
+            box=self.box, measured_on=date(2026, 7, 3), polyp_count=0, ephyrae_count=0,
             salinity_psu="0.00",
         )
         BiologicalMeasurement.objects.create(
-            box=self.empty_box,
-            measured_on=date(2023, 3, 1),
-            polyp_count=7,
-            user=self.user,
+            box=self.empty_box, measured_on=date(2023, 3, 1), polyp_count=7, user=self.user
         )
         self.box.refresh_from_db()
         windowed = self.get_overview()
         full = self.get_overview(params={"history": "full"})
         for payload in (windowed, full):
-            self.assertEqual(
-                [box["id"] for box in payload["results"]],
-                [self.box.pk, self.empty_box.pk],
-            )
+            self.assertEqual([box["id"] for box in payload["results"]], [self.box.pk, self.empty_box.pk])
             first_box, second_box = payload["results"]
-            self.assertEqual(
-                first_box["earliest_biological_measurement_on"], "2023-02-01"
-            )
+            self.assertEqual(first_box["earliest_biological_measurement_on"], "2023-02-01")
             self.assertFalse(first_box["tracked_in_app"])
-            self.assertEqual(
-                first_box["current_polyp_state"],
-                {
-                    "polyp_count": 0,
-                    "source": {
-                        "kind": "measurement",
-                        "id": latest.pk,
-                        "timestamp": latest.created_at.isoformat(),
-                        "measured_on": "2026-07-03",
-                    },
-                    "revision": f"box:{self.box.pk}:{self.box.polyp_state_revision}",
+            self.assertEqual(first_box["current_polyp_state"], {
+                "polyp_count": 0,
+                "source": {
+                    "kind": "measurement", "id": latest.pk,
+                    "timestamp": latest.created_at.isoformat(), "measured_on": "2026-07-03",
                 },
-            )
+                "revision": f"box:{self.box.pk}:{self.box.polyp_state_revision}",
+            })
             self.assertTrue(second_box["tracked_in_app"])
-            self.assertEqual(
-                second_box["earliest_biological_measurement_on"], "2023-03-01"
-            )
+            self.assertEqual(second_box["earliest_biological_measurement_on"], "2023-03-01")
 
-        zero = {
-            "date": "2026-07-03",
-            "polyp_count": 0,
-            "ephyrae_count": 0,
-            "salinity_psu": "0.00",
-            "origin": "legacy_unclassified",
-        }
+        zero = {"date": "2026-07-03", "polyp_count": 0, "ephyrae_count": 0, "salinity_psu": "0.00"}
         self.assertEqual(windowed["results"][0]["measurements"], [zero])
         self.assertEqual(windowed["results"][1]["measurements"], [])
-        self.assertEqual(
-            full["results"][0]["measurements"],
-            [
-                {
-                    "date": "2023-02-01",
-                    "polyp_count": 8,
-                    "ephyrae_count": 0,
-                    "salinity_psu": None,
-                    "origin": "legacy_unclassified",
-                },
-                zero,
-            ],
-        )
+        self.assertEqual(full["results"][0]["measurements"], [
+            {"date": "2023-02-01", "polyp_count": 8, "ephyrae_count": 0, "salinity_psu": None},
+            zero,
+        ])
         self.assertEqual(len(full["results"][1]["measurements"]), 1)
 
     def test_full_history_handles_empty_and_old_only_boxes(self):
         BiologicalMeasurement.objects.create(
             box=self.box, measured_on=date(2020, 1, 6), polyp_count=0, ephyrae_count=0
         )
-        boxes = {
-            box["id"]: box
-            for box in self.get_overview(params={"history": "full"})["results"]
-        }
+        boxes = {box["id"]: box for box in self.get_overview(params={"history": "full"})["results"]}
         self.assertEqual(len(boxes[self.box.pk]["measurements"]), 1)
         self.assertEqual(boxes[self.box.pk]["measurements"][0]["polyp_count"], 0)
         self.assertEqual(boxes[self.empty_box.pk]["measurements"], [])
@@ -563,9 +442,7 @@ class OverviewHistoryTests(TestCase):
             box=self.foreign_box, measured_on=date(2000, 1, 3), polyp_count=88
         )
         payload = self.get_overview(params={"history": "full"})
-        self.assertEqual(
-            {box["id"] for box in payload["results"]}, {self.box.pk, self.empty_box.pk}
-        )
+        self.assertEqual({box["id"] for box in payload["results"]}, {self.box.pk, self.empty_box.pk})
         self.assertTrue(all(box["measurements"] == [] for box in payload["results"]))
 
     def test_foreign_organization_history_is_absent_even_with_membership(self):
@@ -576,15 +453,8 @@ class OverviewHistoryTests(TestCase):
             box=self.foreign_box, measured_on=date(2026, 7, 3), ephyrae_count=99
         )
         payload = self.get_overview()
-        self.assertEqual(
-            {box["id"] for box in payload["results"]}, {self.box.pk, self.empty_box.pk}
-        )
-        self.assertTrue(
-            all(
-                box["earliest_biological_measurement_on"] is None
-                for box in payload["results"]
-            )
-        )
+        self.assertEqual({box["id"] for box in payload["results"]}, {self.box.pk, self.empty_box.pk})
+        self.assertTrue(all(box["earliest_biological_measurement_on"] is None for box in payload["results"]))
         self.assertTrue(all(box["measurements"] == [] for box in payload["results"]))
         self.assertNotIn(self.foreign_box.global_code, str(payload))
         response = self.client.get(
@@ -620,10 +490,7 @@ class OverviewHistoryTests(TestCase):
             HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
         )
         self.assertEqual(response.status_code, 200)
-        measurements = {
-            point["measured_on"]: point
-            for point in response.json()["biological_measurements"]
-        }
+        measurements = {point["measured_on"]: point for point in response.json()["biological_measurements"]}
         self.assertEqual(set(measurements), {"2025-01-01", "2026-07-03"})
         self.assertEqual(measurements["2025-01-01"]["polyp_count"], 0)
         self.assertEqual(measurements["2025-01-01"]["ephyrae_count"], 0)

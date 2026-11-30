@@ -654,7 +654,6 @@ function OverviewMiniChart({
           polypCount: point.polyp_count,
           ephyraeCount: point.ephyrae_count,
           salinity: point.salinity_psu,
-          isInitial: point.origin === 'box_creation',
           environmentLocations:
             point.environment_locations === undefined &&
             point.environment_source_box != null
@@ -691,7 +690,6 @@ function OverviewMiniChart({
               : 'overviewNoHistory',
           ),
           ephyrae: t('ephyraeCountLabel'),
-          initialCount: t('historyInitialMeasurement'),
           location: language === 'fr' ? 'Emplacement' : 'Location',
           missingReading: t('chartMissingReading'),
           locationChange: t('locationPeriodChange'),

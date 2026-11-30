@@ -741,7 +741,6 @@ class OverviewActiveBoxesAPIView(APIView):
             "ephyrae_count",
             "salinity_psu",
             "user_id",
-            "origin",
         )
         for (
             box_id,
@@ -750,7 +749,6 @@ class OverviewActiveBoxesAPIView(APIView):
             ephyrae_count,
             salinity_psu,
             user_id,
-            origin,
         ) in points:
             if complete_history:
                 # The first chart point is also the earliest canonical measurement.
@@ -763,9 +761,6 @@ class OverviewActiveBoxesAPIView(APIView):
                     "polyp_count": polyp_count,
                     "ephyrae_count": ephyrae_count,
                     "salinity_psu": _json_value(salinity_psu),
-                    # Lets the chart label the Box-creation initial count as the
-                    # first point without hiding the regular record of its week.
-                    "origin": origin,
                 }
             )
 

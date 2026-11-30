@@ -45,27 +45,19 @@ class ProjectionResult:
 
 def _authorized_source(actor, source_organization):
     if (
-        actor is None
-        or not getattr(actor, "is_authenticated", False)
-        or not actor.is_active
+        actor is None or not getattr(actor, "is_authenticated", False) or not actor.is_active
         or getattr(source_organization, "pk", None) is None
     ):
         raise PermissionDenied("Source organization access is required.")
     # Reuse the existing read rule (active membership, technical superuser);
     # never trust the passed instance's state.
-    source = (
-        get_authorized_organizations(actor)
-        .filter(pk=source_organization.pk, is_active=True)
-        .first()
-    )
+    source = get_authorized_organizations(actor).filter(pk=source_organization.pk, is_active=True).first()
     if source is None:
         raise PermissionDenied("Source organization access is required.")
     return source
 
 
-def project_box_snapshot(
-    *, actor, source_organization, box_id, selectors, required_selectors=frozenset()
-):
+def project_box_snapshot(*, actor, source_organization, box_id, selectors, required_selectors=frozenset()):
     """Project one Box of the explicitly selected source institution.
 
     `selectors` may come from a client and is validated against the catalogue
@@ -78,16 +70,11 @@ def project_box_snapshot(
     """
     source = _authorized_source(actor, source_organization)
     return project_verified_source_box_snapshot(
-        source=source,
-        box_id=box_id,
-        selectors=selectors,
-        required_selectors=required_selectors,
+        source=source, box_id=box_id, selectors=selectors, required_selectors=required_selectors,
     )
 
 
-def project_verified_source_box_snapshot(
-    *, source, box_id, selectors, required_selectors=frozenset()
-):
+def project_verified_source_box_snapshot(*, source, box_id, selectors, required_selectors=frozenset()):
     """Project one Box of a source institution the caller already authorized.
 
     Trusted internal entry: it performs no actor check. `source` must be an
@@ -106,20 +93,15 @@ def project_verified_source_box_snapshot(
     # Mandatory scope read: institution, merge state and existence are decided
     # in the WHERE clause on cultures_box alone, whatever the disclosure.
     # Columns and identity joins are then limited to what is disclosed.
-    boxes = Box.objects.filter(
-        pk=box_id, organization_id=source.pk, merged_into__isnull=True
-    )
+    boxes = Box.objects.filter(pk=box_id, organization_id=source.pk, merged_into__isnull=True)
     columns = ["id", "strain"]
     if "source.box_code" in disclosure:
         columns.append("global_code")
     if disclosure.any_of(IDENTITY_SELECTORS):
         boxes = boxes.select_related("strain__species", "strain__global_identity")
         columns += [
-            "strain__code",
-            "strain__species",
-            "strain__species__scientific_name",
-            "strain__global_identity",
-            "strain__global_identity__global_id",
+            "strain__code", "strain__species", "strain__species__scientific_name",
+            "strain__global_identity", "strain__global_identity__global_id",
         ]
     box = boxes.only(*columns).first()
     if box is None:
@@ -127,9 +109,7 @@ def project_verified_source_box_snapshot(
 
     source_values = {}
     if "source.institution_portable_id" in disclosure:
-        source_values["source.institution_portable_id"] = FieldValue.of(
-            str(source.portable_id)
-        )
+        source_values["source.institution_portable_id"] = FieldValue.of(str(source.portable_id))
     if "source.institution_name" in disclosure:
         source_values["source.institution_name"] = FieldValue.of_text(source.name)
     if "source.box_code" in disclosure:
@@ -140,14 +120,10 @@ def project_verified_source_box_snapshot(
         # A Strain only qualifies when eligible in the source institution;
         # never disclose another institution's strain reference.
         if not eligible_strains(source).filter(pk=box.strain_id).exists():
-            return ProjectionResult(
-                None, (Diagnostic("strain_not_eligible", "identity"),)
-            )
+            return ProjectionResult(None, (Diagnostic("strain_not_eligible", "identity"),))
         strain = box.strain
         if "identity.species_scientific_name" in disclosure:
-            identity_values["identity.species_scientific_name"] = FieldValue.of_text(
-                strain.species.scientific_name
-            )
+            identity_values["identity.species_scientific_name"] = FieldValue.of_text(strain.species.scientific_name)
         if "identity.strain_code" in disclosure:
             identity_values["identity.strain_code"] = FieldValue.of_text(strain.code)
         if "identity.global_strain_id" in disclosure:
@@ -163,18 +139,12 @@ def project_verified_source_box_snapshot(
         diagnostics = []
         for index, row in enumerate(_observation_rows(source, box, disclosure)):
             try:
-                time = ObservationTime(
-                    row["temporal_precision"], row["measured_on"], row["week_start"]
-                )
+                time = ObservationTime(row["temporal_precision"], row["measured_on"], row["week_start"])
             except ValueError:
                 # A technical write bypassed save(); never repair it silently.
-                diagnostics.append(
-                    Diagnostic("stored_time_inconsistent", f"observations[{index}]")
-                )
+                diagnostics.append(Diagnostic("stored_time_inconsistent", f"observations[{index}]"))
                 continue
-            observations.append(
-                ObservationRecord(time, _observation_fields(row, disclosure))
-            )
+            observations.append(ObservationRecord(time, _observation_fields(row, disclosure)))
         if diagnostics:
             return ProjectionResult(None, tuple(diagnostics))
 
@@ -192,17 +162,12 @@ def project_verified_source_box_snapshot(
 
 def _observation_rows(source, box, disclosure):
     columns = ["measured_on", "week_start", "temporal_precision"]
-    columns += [
-        OBSERVATION_VALUE_SELECTORS[s]
-        for s in sorted(OBSERVATION_VALUE_SELECTORS)
-        if s in disclosure
-    ]
+    columns += [OBSERVATION_VALUE_SELECTORS[s] for s in sorted(OBSERVATION_VALUE_SELECTORS) if s in disclosure]
     for selector in sorted(OBSERVATION_PROVENANCE_SELECTORS):
         if selector in disclosure:
             columns += OBSERVATION_PROVENANCE_SELECTORS[selector]
     # One query; only disclosed columns are read. pk breaks no real tie because
-    # a box holds at most one regular canonical row per (box, week_start); the
-    # bonus initial count may share the week and is disclosed with its origin.
+    # canonical rows are unique per (box, week_start); it keeps order total.
     return (
         BiologicalMeasurement.objects.canonical()
         .filter(box_id=box.pk, box__organization_id=source.pk)
@@ -223,7 +188,5 @@ def _observation_fields(row, disclosure):
             "import_format": FieldValue.of(row["import_format"] or None),
         }
     if "observation.observer_status" in disclosure:
-        fields["observation.observer_status"] = {
-            "observer_status": FieldValue.of(row["observer_status"])
-        }
+        fields["observation.observer_status"] = {"observer_status": FieldValue.of(row["observer_status"])}
     return fields

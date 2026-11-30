@@ -1431,7 +1431,7 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/BoxTrackingChart.tsx'),
-    /useTemperatureHistory\(\s*boxId,\s*startDate,\s*endDate,\s*locations,\s*\)/,
+    /useTemperatureHistory\(boxId, startDate, endDate, locations\)/,
   );
   assert.match(
     source('components/OverviewView.tsx'),
@@ -1467,7 +1467,7 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/BoxTrackingChart.tsx'),
-    /temperatureStatus=\{\s*boxId\s+!=\s+null\s+\?\s*\(\s+<>\s*<TemperatureHistoryStatus/,
+    /temperatureStatus=\{boxId != null \? <>\s*<TemperatureHistoryStatus/,
   );
   assert.match(
     source('components/BoxTrackingPreview.tsx'),
