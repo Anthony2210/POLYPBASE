@@ -5,12 +5,14 @@ import os
 import sys
 import tempfile
 from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import path
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -185,4 +187,63 @@ class ErrorEmailTests(TestCase):
             self.client.post("/fail/")
             self.client.post("/fail/")
 
+        self.assertEqual(len(mail.outbox), 2)
+
+
+@override_settings(
+    ADMINS=ADMINS,
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_DELIVERY_ENABLED=True,
+    ERROR_EMAIL_THROTTLE_DIR=THROTTLE_DIR,
+    ERROR_EMAIL_THROTTLE_SECONDS=3600,
+)
+class SendTestErrorEmailCommandTests(SimpleTestCase):
+    """The send_test_error_email command exercises the real 500 email path."""
+
+    def setUp(self):
+        mail.outbox = []
+        for marker in THROTTLE_DIR.iterdir():
+            marker.unlink()
+
+    def call_command(self, **options):
+        output = StringIO()
+        call_command("send_test_error_email", stdout=output, **options)
+        return output.getvalue()
+
+    def test_logs_one_filtered_error_email_through_django_request(self):
+        output = self.call_command()
+
+        self.assertIn("ADMINS is set", output)
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, ["ops@example.invalid"])
+        self.assertIn("Internal Server Error", email.subject)
+        self.assertIn("synthetic 500 error", email.body)
+        for secret in (
+            "synthetic-test-password",
+            "synthetic-test-token",
+            "synthetic-test-session-cookie",
+            settings.SECRET_KEY,
+        ):
+            self.assertNotIn(secret, email.body)
+        self.assertIn("********************", email.body)
+
+    def test_without_admins_prints_empty_and_sends_nothing(self):
+        with self.settings(ADMINS=[]):
+            output = self.call_command()
+
+        self.assertIn("ADMINS is empty", output)
+        self.assertEqual(mail.outbox, [])
+
+    def test_repeated_calls_are_throttled_and_force_bypasses_it(self):
+        with patch(
+            "config.error_email._now",
+            side_effect=[1000.0, 1100.0, 1200.0, 1300.0],
+        ):
+            self.call_command()  # sends
+            self.call_command()  # throttled
+            forced_output = self.call_command(force=True)  # bypasses, sends
+            self.call_command()  # still throttled: --force records nothing
+
+        self.assertIn("Throttle bypassed", forced_output)
         self.assertEqual(len(mail.outbox), 2)

@@ -59,6 +59,12 @@ class ThrottledAdminEmailHandler(AdminEmailHandler):
     """
 
     def emit(self, record):
+        # A record flagged by send_test_error_email --force bypasses the
+        # throttle and does not record a send, so a test cannot suppress
+        # later real error emails.
+        if getattr(record, "force_error_email", False):
+            super().emit(record)
+            return
         if self._is_throttled(record):
             return
         super().emit(record)
