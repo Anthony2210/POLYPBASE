@@ -1,0 +1,27 @@
+[Unit]
+Description=Polypbase ops alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=polypbase
+Group=polypbase
+WorkingDirectory=/srv/polypbase/app/backend
+EnvironmentFile=/srv/polypbase/app/backend/.env
+Environment=PYTHONUNBUFFERED=1
+# Started by the OnFailure= drop-ins of the monitored units. systemd passes the
+# failed unit's result and exit status through MONITOR_SERVICE_RESULT and
+# MONITOR_EXIT_STATUS (the OnFailure contract since systemd 251).
+ExecStart=/srv/polypbase/app/.venv/bin/python manage.py send_ops_alert %i
+TimeoutStartSec=5min
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+UMask=0077
+# The command keeps its one-alert-per-unit-per-hour throttle markers here:
+# PrivateTmp wipes /tmp after every activation, so it cannot hold them.
+StateDirectory=polypbase-ops-alerts
+StateDirectoryMode=0700

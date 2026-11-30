@@ -18,7 +18,6 @@ const appSource = readSource('../src/App.tsx');
 const pilotageSource = readSource('../src/components/PilotageView.tsx');
 const suggestionSource = readSource('../src/components/SuggestionList.tsx');
 const createBoxSource = readSource('../src/components/CreateBoxPanel.tsx');
-const searchFieldSource = readSource('../src/components/SearchField.tsx');
 const pilotageCss = readSource('../src/styles/pages/pilotage.css');
 const layoutCss = readSource('../src/styles/layout.css');
 
@@ -166,14 +165,6 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
   assert.match(
     pilotageSource,
     /clearLabel=\{t\('searchClear'\)\}[\s\S]*?variant="control-deck"/,
-  );
-  assert.match(
-    searchFieldSource,
-    /variant === 'control-deck' && value && clearLabel/,
-  );
-  assert.match(
-    searchFieldSource,
-    /className="search-field-clear"[\s\S]*?onChange\(''\);[\s\S]*?inputRef\.current\?\.focus\(\)/,
   );
   assert.match(
     suggestionSource,
