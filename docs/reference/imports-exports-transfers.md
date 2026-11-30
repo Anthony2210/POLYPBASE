@@ -67,7 +67,7 @@ Key contracts:
 - The zone filter uses the historical location on the date of the record.
 - Temperature uses the daily aggregate when available, otherwise the zone setpoint. Do not present this fallback as an observed temperature.
 - In the preview, `measurement_count=0` distinguishes aggregate zeros for a week with no record from a real zero record. A child's quantitative initialization alone is not an exportable record.
-- A week can hold a bonus initial count plus a regular record. The weekly CSV keeps one cell per box and week: what that cell shows when both exist is an open product choice (show the regular record, show the bonus, add initial-count columns, or list bonus records separately). Until it is decided, the export code is unchanged.
+- A week can hold a bonus initial count plus a regular record. The weekly CSV keeps one cell per box and week and is deterministic, never last-wins by date: the cell shows the regular record when one exists in that week, otherwise the bonus initial count. A regular record backdated earlier than the bonus in the same week still wins the cell.
 - `include_other_zones` also includes records made in other zones for boxes that contributed records in the selected zone.
 - Selection, generation, and audit remain tied to the active institution.
 
