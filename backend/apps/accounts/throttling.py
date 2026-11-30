@@ -87,13 +87,17 @@ def retry_after(scope, identifier, policy):
 def record_event(scope, identifier, policy):
     now = timezone.now()
     key_hash = _hash_identifier(scope, identifier)
-    throttle, _created = AuthenticationThrottle.objects.select_for_update().get_or_create(
-        scope=scope,
-        key_hash=key_hash,
-        defaults={"window_started_at": now},
+    throttle, _created = (
+        AuthenticationThrottle.objects.select_for_update().get_or_create(
+            scope=scope,
+            key_hash=key_hash,
+            defaults={"window_started_at": now},
+        )
     )
 
-    block_has_expired = throttle.blocked_until is not None and throttle.blocked_until <= now
+    block_has_expired = (
+        throttle.blocked_until is not None and throttle.blocked_until <= now
+    )
     window_has_expired = throttle.window_started_at + policy.window <= now
     if block_has_expired or window_has_expired:
         # Blocks that follow each other within one window keep escalating;

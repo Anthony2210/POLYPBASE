@@ -33,7 +33,9 @@ def at_invitation_time(moment):
 class AccountPreferenceTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
-        self.user = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.user = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
 
     def test_account_settings_defaults_to_french(self):
         self.client.login(username="tech", password="secret")
@@ -43,7 +45,9 @@ class AccountPreferenceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Langue de l&#x27;interface")
         preference = UserPreference.objects.get(user=self.user)
-        self.assertEqual(preference.interface_language, UserPreference.InterfaceLanguage.FRENCH)
+        self.assertEqual(
+            preference.interface_language, UserPreference.InterfaceLanguage.FRENCH
+        )
 
     def test_account_settings_updates_interface_language(self):
         self.client.login(username="tech", password="secret")
@@ -77,7 +81,9 @@ class AccountPreferenceTests(TestCase):
 class SessionLoginApiTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
-        self.user = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.user = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
         self.user.email = "tech@example.org"
         self.user.save(update_fields=["email"])
         self.login_url = reverse("api_session_login")
@@ -98,8 +104,14 @@ class SessionLoginApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["interface_language"], UserPreference.InterfaceLanguage.ENGLISH)
-        self.assertEqual(client.session["interface_language"], UserPreference.InterfaceLanguage.ENGLISH)
+        self.assertEqual(
+            response.json()["interface_language"],
+            UserPreference.InterfaceLanguage.ENGLISH,
+        )
+        self.assertEqual(
+            client.session["interface_language"],
+            UserPreference.InterfaceLanguage.ENGLISH,
+        )
         profile_response = client.get(reverse("api_profile"))
         self.assertEqual(profile_response.status_code, 200)
         self.assertEqual(profile_response.json()["email"], self.user.email)
@@ -205,7 +217,9 @@ class SessionLoginApiTests(TestCase):
     def test_database_identity_index_rejects_trimmed_case_duplicate(self):
         user_model = get_user_model()
         with self.assertRaises(IntegrityError):
-            user_model.objects.create_user(username="duplicate", email=self.user.email,
+            user_model.objects.create_user(
+                username="duplicate",
+                email=self.user.email,
                 password="secret",
             )
 
@@ -409,9 +423,15 @@ class AccountMemberManagementTests(TestCase):
         self.paris = Organization.objects.create(name="Paris")
         self.partner = Organization.objects.create(name="Partner")
 
-        self.admin = user_model.objects.create_user(username="admin", email="admin@example.org",password="secret")
-        self.viewer = user_model.objects.create_user(username="viewer", email="viewer@example.org",password="secret")
-        self.tech = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.admin = user_model.objects.create_user(
+            username="admin", email="admin@example.org", password="secret"
+        )
+        self.viewer = user_model.objects.create_user(
+            username="viewer", email="viewer@example.org", password="secret"
+        )
+        self.tech = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
 
         for user, email in (
             (self.admin, "admin@example.org"),
@@ -422,14 +442,20 @@ class AccountMemberManagementTests(TestCase):
             user.save(update_fields=["email"])
 
         OrganizationMembership.objects.create(
-            user=self.admin, organization=self.paris, role=OrganizationMembership.Role.ADMIN
+            user=self.admin,
+            organization=self.paris,
+            role=OrganizationMembership.Role.ADMIN,
         )
         OrganizationMembership.objects.create(
-            user=self.viewer, organization=self.paris, role=OrganizationMembership.Role.VIEWER
+            user=self.viewer,
+            organization=self.paris,
+            role=OrganizationMembership.Role.VIEWER,
         )
         # Membership in an organization the admin does not administer.
         OrganizationMembership.objects.create(
-            user=self.tech, organization=self.partner, role=OrganizationMembership.Role.LAB_TECHNICIAN
+            user=self.tech,
+            organization=self.partner,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
         )
 
         self.list_url = reverse("api_account_members")
@@ -587,7 +613,9 @@ class AccountMemberManagementTests(TestCase):
         )
         self.assertEqual(log.organization, self.paris)
         self.assertEqual(log.user, self.admin)
-        self.assertEqual(log.metadata["valeurs"]["role"], OrganizationMembership.Role.LAB_TECHNICIAN)
+        self.assertEqual(
+            log.metadata["valeurs"]["role"], OrganizationMembership.Role.LAB_TECHNICIAN
+        )
 
     @patch("apps.accounts.api_views.send_password_email")
     def test_invitation_audit_is_created_in_transaction_before_email_send(
@@ -743,7 +771,9 @@ class AccountMemberManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertFalse(get_user_model().objects.filter(email="nopwd@example.test").exists())
+        self.assertFalse(
+            get_user_model().objects.filter(email="nopwd@example.test").exists()
+        )
         self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(EMAIL_DELIVERY_ENABLED=False)
@@ -761,7 +791,9 @@ class AccountMemberManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 503)
-        self.assertFalse(get_user_model().objects.filter(email="no-smtp@example.test").exists())
+        self.assertFalse(
+            get_user_model().objects.filter(email="no-smtp@example.test").exists()
+        )
 
     @patch("apps.accounts.password_emails.send_mail")
     def test_member_creation_rolls_back_when_email_sending_fails(self, send_mail):
@@ -825,16 +857,15 @@ class AccountMemberManagementTests(TestCase):
         ]
 
         for send_count in (0, 2):
-            with self.subTest(send_count=send_count), patch(
-                "apps.accounts.password_emails.send_mail"
-            ) as send_mail:
+            with (
+                self.subTest(send_count=send_count),
+                patch("apps.accounts.password_emails.send_mail") as send_mail,
+            ):
                 email = f"send-count-{send_count}@example.test"
                 invitation_object_ids = {}
 
                 def return_count_after_recording_invitation(*_args, **_kwargs):
-                    invitation_object_ids.update(
-                        self._invitation_object_ids(email)
-                    )
+                    invitation_object_ids.update(self._invitation_object_ids(email))
                     return send_count
 
                 send_mail.side_effect = return_count_after_recording_invitation
@@ -869,7 +900,9 @@ class AccountMemberManagementTests(TestCase):
 
     def test_admin_cannot_reuse_an_existing_email_from_another_organization(self):
         self.client.login(username="admin", password="secret")
-        existing_user = get_user_model().objects.create_user(username="existing", email="existing@example.test",
+        existing_user = get_user_model().objects.create_user(
+            username="existing",
+            email="existing@example.test",
             password="secret",
         )
         OrganizationMembership.objects.create(
@@ -894,12 +927,16 @@ class AccountMemberManagementTests(TestCase):
             "Cette adresse email est déjà utilisée.",
         )
         self.assertFalse(
-            OrganizationMembership.objects.filter(user=existing_user, organization=self.paris).exists()
+            OrganizationMembership.objects.filter(
+                user=existing_user, organization=self.paris
+            ).exists()
         )
 
     def test_admin_cannot_reuse_an_existing_email_with_a_new_username(self):
         self.client.login(username="admin", password="secret")
-        existing_user = get_user_model().objects.create_user(username="existing", email="existing@example.test",
+        existing_user = get_user_model().objects.create_user(
+            username="existing",
+            email="existing@example.test",
             password="secret",
         )
 
@@ -919,7 +956,9 @@ class AccountMemberManagementTests(TestCase):
             "Cette adresse email est déjà utilisée.",
         )
         self.assertFalse(
-            OrganizationMembership.objects.filter(user=existing_user, organization=self.paris).exists()
+            OrganizationMembership.objects.filter(
+                user=existing_user, organization=self.paris
+            ).exists()
         )
         self.assertEqual(
             get_user_model().objects.filter(email="existing@example.test").count(),
@@ -965,9 +1004,9 @@ class AccountMemberManagementTests(TestCase):
         self.assertEqual(first.status_code, 201)
         self.assertEqual(second.status_code, 201)
         usernames = set(
-            get_user_model().objects.filter(
-                email__in=["first@example.org", "second@example.org"]
-            ).values_list("username", flat=True)
+            get_user_model()
+            .objects.filter(email__in=["first@example.org", "second@example.org"])
+            .values_list("username", flat=True)
         )
         self.assertEqual(len(usernames), 2)
         self.assertTrue(all(username.startswith("internal_") for username in usernames))
@@ -1090,7 +1129,9 @@ class AccountMemberManagementTests(TestCase):
 
     def test_admin_can_change_own_role_when_another_admin_exists(self):
         self.client.login(username="admin", password="secret")
-        other_admin = get_user_model().objects.create_user(username="admin2", email="admin2@example.org",password="secret")
+        other_admin = get_user_model().objects.create_user(
+            username="admin2", email="admin2@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=other_admin,
             organization=self.paris,
@@ -1126,7 +1167,9 @@ class AccountMemberManagementTests(TestCase):
 
     def test_ordinary_admin_cannot_downgrade_another_admin(self):
         self.client.login(username="admin", password="secret")
-        other_admin = get_user_model().objects.create_user(username="admin2", email="admin2@example.org",password="secret")
+        other_admin = get_user_model().objects.create_user(
+            username="admin2", email="admin2@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=other_admin,
             organization=self.paris,
@@ -1303,7 +1346,9 @@ class PasswordResetTests(TestCase):
 
     def setUp(self):
         user_model = get_user_model()
-        self.user = user_model.objects.create_user(username="biologiste", email="bio@example.org",
+        self.user = user_model.objects.create_user(
+            username="biologiste",
+            email="bio@example.org",
             password="ancien-mot-de-passe",
         )
         # Deliver the queued reset emails inline so the locmem outbox is
@@ -1350,8 +1395,13 @@ class PasswordResetTests(TestCase):
         self.assertIn("une heure", mail.outbox[0].body)
         self.assertNotIn("24 hours", mail.outbox[0].body)
 
-    @patch("apps.accounts.password_emails.send_mail", side_effect=OSError("SMTP unavailable"))
-    def test_smtp_failure_keeps_password_reset_response_indistinguishable(self, _send_mail):
+    @patch(
+        "apps.accounts.password_emails.send_mail",
+        side_effect=OSError("SMTP unavailable"),
+    )
+    def test_smtp_failure_keeps_password_reset_response_indistinguishable(
+        self, _send_mail
+    ):
         with self.assertLogs("apps.accounts.password_emails", level="ERROR"):
             response = self.request_reset("bio@example.org")
 
@@ -1452,7 +1502,9 @@ class PasswordResetTests(TestCase):
     def test_tampered_token_is_refused(self):
         uid, _token = self.make_link_parts()
 
-        response = self.confirm_reset(uid, "pas-un-vrai-token", "un-mot-de-passe-solide-42")
+        response = self.confirm_reset(
+            uid, "pas-un-vrai-token", "un-mot-de-passe-solide-42"
+        )
 
         self.assertEqual(response.status_code, 400)
         self.user.refresh_from_db()
@@ -1465,8 +1517,9 @@ class PasswordResetTests(TestCase):
         # (A timeout of 0 would not do: a token minted in the same second is
         # still "0 seconds old", which is not *greater* than the limit.)
         later = datetime.now() + timedelta(hours=2)
-        with override_settings(PASSWORD_RESET_TIMEOUT=3600), patch.object(
-            type(default_token_generator), "_now", return_value=later
+        with (
+            override_settings(PASSWORD_RESET_TIMEOUT=3600),
+            patch.object(type(default_token_generator), "_now", return_value=later),
         ):
             response = self.confirm_reset(uid, token, "un-mot-de-passe-solide-42")
 
@@ -1482,10 +1535,15 @@ class PasswordResetTests(TestCase):
             uid, reset_token = self.make_link_parts()
 
         checked_at = issued_at + timedelta(hours=2)
-        with override_settings(PASSWORD_RESET_TIMEOUT=3600), patch.object(
-            type(default_token_generator), "_now", return_value=checked_at
+        with (
+            override_settings(PASSWORD_RESET_TIMEOUT=3600),
+            patch.object(
+                type(default_token_generator), "_now", return_value=checked_at
+            ),
         ):
-            self.assertFalse(default_token_generator.check_token(self.user, reset_token))
+            self.assertFalse(
+                default_token_generator.check_token(self.user, reset_token)
+            )
             response = self.confirm_reset(
                 uid,
                 f"{INVITATION_TOKEN_PREFIX}{reset_token}",

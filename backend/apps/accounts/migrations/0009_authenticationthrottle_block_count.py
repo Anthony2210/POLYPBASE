@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('accounts', '0008_interface_language_japanese'),
+        ("accounts", "0008_interface_language_japanese"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='authenticationthrottle',
-            name='block_count',
+            model_name="authenticationthrottle",
+            name="block_count",
             field=models.PositiveIntegerField(default=0),
         ),
     ]

@@ -71,9 +71,10 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertIn("/reset-password/", mail.outbox[0].body)
 
     def test_nothing_is_queued_when_email_delivery_is_disabled(self):
-        with override_settings(EMAIL_DELIVERY_ENABLED=False), patch(
-            "apps.accounts.password_emails._executor"
-        ) as executor:
+        with (
+            override_settings(EMAIL_DELIVERY_ENABLED=False),
+            patch("apps.accounts.password_emails._executor") as executor,
+        ):
             response = self.post_reset("bio@example.org")
 
         self.assertEqual(response.status_code, 204)
@@ -124,7 +125,9 @@ class SessionLoginHardeningTests(TestCase):
         self.assertIn("Retry-After", response)
 
         # ...but the real user signs in from another client.
-        response = self.post_login(self.user.email, "secret", REMOTE_ADDR="198.51.100.7")
+        response = self.post_login(
+            self.user.email, "secret", REMOTE_ADDR="198.51.100.7"
+        )
         self.assertEqual(response.status_code, 200)
 
     @override_settings(

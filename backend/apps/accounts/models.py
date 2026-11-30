@@ -33,10 +33,7 @@ class OrganizationMembership(models.Model):
                 name="unique_user_organization_membership",
             ),
             models.CheckConstraint(
-                condition=(
-                    models.Q(is_responsable=False)
-                    | models.Q(role="admin")
-                ),
+                condition=(models.Q(is_responsable=False) | models.Q(role="admin")),
                 name="responsable_requires_admin_role",
             ),
         ]
@@ -45,7 +42,9 @@ class OrganizationMembership(models.Model):
         super().clean()
         if self.is_responsable and self.role != self.Role.ADMIN:
             raise ValidationError(
-                {"is_responsable": "An institution Responsable must have the admin role."}
+                {
+                    "is_responsable": "An institution Responsable must have the admin role."
+                }
             )
 
     def __str__(self):
