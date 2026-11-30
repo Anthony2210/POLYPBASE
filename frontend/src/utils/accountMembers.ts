@@ -60,7 +60,10 @@ export function filterMembersByRole(
  * the backend remains authoritative when a mutation is submitted.
  */
 export function getMemberRowActions(
-  member: Pick<AccountMember, 'role' | 'is_active' | 'is_self' | 'is_responsable'>,
+  member: Pick<
+    AccountMember,
+    'role' | 'is_active' | 'is_self' | 'is_responsable'
+  >,
   context: MemberRowActionContext,
 ): MemberRowActionItem[] {
   if (member.is_responsable) {
@@ -75,22 +78,26 @@ export function getMemberRowActions(
     actions.push({ action: 'promote' });
   } else if (member.role === 'lab_technician') {
     actions.push({ action: 'demote', danger: true });
-  } else if (member.role === 'admin' && context.canManageAdminMemberships && !member.is_self) {
+  } else if (
+    member.role === 'admin' &&
+    context.canManageAdminMemberships &&
+    !member.is_self
+  ) {
     actions.push({ action: 'demote_to_technician', danger: true });
   }
 
-  if (
-    context.canManageAdminMemberships
-    && member.role !== 'admin'
-  ) {
+  if (context.canManageAdminMemberships && member.role !== 'admin') {
     actions.push({ action: 'promote_to_admin' });
   }
 
-  const canManageActivation = member.role !== 'admin' || context.canManageAdminMemberships;
+  const canManageActivation =
+    member.role !== 'admin' || context.canManageAdminMemberships;
   if (!member.is_self && canManageActivation) {
-    actions.push(member.is_active
-      ? { action: 'deactivate', danger: true }
-      : { action: 'reactivate' });
+    actions.push(
+      member.is_active
+        ? { action: 'deactivate', danger: true }
+        : { action: 'reactivate' },
+    );
   }
 
   return actions;

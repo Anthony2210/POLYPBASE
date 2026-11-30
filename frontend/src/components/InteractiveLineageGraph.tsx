@@ -13,7 +13,11 @@ import {
 
 import { getBoxStatusPresentation } from '../boxStatus';
 import { selectLocalCopy, type Language } from '../i18n';
-import type { LineageGraph, LineageGraphEdge, LineageGraphNode } from '../types';
+import type {
+  LineageGraph,
+  LineageGraphEdge,
+  LineageGraphNode,
+} from '../types';
 
 type Props = {
   graph: LineageGraph;
@@ -36,11 +40,13 @@ const ROW_GAP = 112;
 const labels = {
   fr: {
     current: 'Boîte actuelle',
-    truncated: 'La famille est très grande. Seuls les 250 premiers éléments sont affichés.',
+    truncated:
+      'La famille est très grande. Seuls les 250 premiers éléments sont affichés.',
   },
   en: {
     current: 'Current box',
-    truncated: 'This family is very large. Only the first 250 items are displayed.',
+    truncated:
+      'This family is very large. Only the first 250 items are displayed.',
   },
   ja: {
     current: '現在の容器',
@@ -60,7 +66,9 @@ export default function InteractiveLineageGraph({
 
   return (
     <section className="interactive-lineage">
-      {graph.truncated ? <p className="lineage-warning">{text.truncated}</p> : null}
+      {graph.truncated ? (
+        <p className="lineage-warning">{text.truncated}</p>
+      ) : null}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -120,7 +128,9 @@ function createFlowElements(
             </div>
             <strong>{graphNode.global_code}</strong>
             <small>{graphNode.species_name}</small>
-            {graphNode.thermal_zone_name ? <small>{graphNode.thermal_zone_name}</small> : null}
+            {graphNode.thermal_zone_name ? (
+              <small>{graphNode.thermal_zone_name}</small>
+            ) : null}
           </div>
         ),
       },
@@ -163,8 +173,14 @@ function createFocusedFamilyLayout(graph: LineageGraph): FamilyLayout {
   const parentIdsByChild = new Map<number, number[]>();
 
   for (const edge of graph.edges) {
-    childIdsByParent.set(edge.source, [...(childIdsByParent.get(edge.source) ?? []), edge.target]);
-    parentIdsByChild.set(edge.target, [...(parentIdsByChild.get(edge.target) ?? []), edge.source]);
+    childIdsByParent.set(edge.source, [
+      ...(childIdsByParent.get(edge.source) ?? []),
+      edge.target,
+    ]);
+    parentIdsByChild.set(edge.target, [
+      ...(parentIdsByChild.get(edge.target) ?? []),
+      edge.source,
+    ]);
   }
 
   const descendantIds = collectRelatedIds(graph.root_box_id, childIdsByParent);
@@ -172,7 +188,11 @@ function createFocusedFamilyLayout(graph: LineageGraph): FamilyLayout {
   descendantIds.delete(graph.root_box_id);
   ancestorIds.delete(graph.root_box_id);
 
-  const visibleIds = new Set([graph.root_box_id, ...ancestorIds, ...descendantIds]);
+  const visibleIds = new Set([
+    graph.root_box_id,
+    ...ancestorIds,
+    ...descendantIds,
+  ]);
   const visibleNodes = graph.nodes.filter((node) => visibleIds.has(node.id));
   const visibleEdges = graph.edges.filter(
     (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
@@ -180,10 +200,16 @@ function createFocusedFamilyLayout(graph: LineageGraph): FamilyLayout {
   const positions = new Map<number, { x: number; y: number }>();
   let nextLeafIndex = 0;
 
-  function layoutDescendants(nodeId: number, depth: number, branch: Set<number>): number {
+  function layoutDescendants(
+    nodeId: number,
+    depth: number,
+    branch: Set<number>,
+  ): number {
     const children = (childIdsByParent.get(nodeId) ?? [])
       .filter((id) => descendantIds.has(id) && !branch.has(id))
-      .sort((left, right) => compareNodeCodes(nodesById.get(left), nodesById.get(right)));
+      .sort((left, right) =>
+        compareNodeCodes(nodesById.get(left), nodesById.get(right)),
+      );
 
     if (!children.length) {
       const leafY = nextLeafIndex * ROW_GAP;
@@ -197,16 +223,23 @@ function createFocusedFamilyLayout(graph: LineageGraph): FamilyLayout {
       nextBranch.add(nodeId);
       return layoutDescendants(childId, depth + 1, nextBranch);
     });
-    const nodeY = childYs.reduce((sum, value) => sum + value, 0) / childYs.length;
+    const nodeY =
+      childYs.reduce((sum, value) => sum + value, 0) / childYs.length;
     positions.set(nodeId, { x: depth * COLUMN_GAP, y: nodeY });
     return nodeY;
   }
 
   const rootY = layoutDescendants(graph.root_box_id, 0, new Set());
-  const ancestorLevels = getAncestorLevels(graph.root_box_id, parentIdsByChild, ancestorIds);
+  const ancestorLevels = getAncestorLevels(
+    graph.root_box_id,
+    parentIdsByChild,
+    ancestorIds,
+  );
 
   for (const [level, ids] of ancestorLevels.entries()) {
-    const sortedIds = [...ids].sort((left, right) => compareNodeCodes(nodesById.get(left), nodesById.get(right)));
+    const sortedIds = [...ids].sort((left, right) =>
+      compareNodeCodes(nodesById.get(left), nodesById.get(right)),
+    );
     const offset = ((sortedIds.length - 1) * ROW_GAP) / 2;
 
     sortedIds.forEach((nodeId, index) => {
@@ -220,7 +253,10 @@ function createFocusedFamilyLayout(graph: LineageGraph): FamilyLayout {
   return { ancestorIds, descendantIds, positions, visibleEdges, visibleNodes };
 }
 
-function collectRelatedIds(startId: number, adjacentIds: Map<number, number[]>) {
+function collectRelatedIds(
+  startId: number,
+  adjacentIds: Map<number, number[]>,
+) {
   const relatedIds = new Set<number>([startId]);
   const queue = [startId];
 
@@ -245,7 +281,9 @@ function getAncestorLevels(
 ) {
   const levels = new Map<number, number[]>();
   const visited = new Set<number>([rootId]);
-  const queue: Array<{ id: number; level: number }> = [{ id: rootId, level: 0 }];
+  const queue: Array<{ id: number; level: number }> = [
+    { id: rootId, level: 0 },
+  ];
 
   while (queue.length) {
     const current = queue.shift();

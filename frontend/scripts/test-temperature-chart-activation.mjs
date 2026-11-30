@@ -4,12 +4,22 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/hooks/useTemperatureChartActivation.ts', import.meta.url), 'utf8');
+const source = readFileSync(
+  new URL('../src/hooks/useTemperatureChartActivation.ts', import.meta.url),
+  'utf8',
+);
 const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
 });
 
-function harness({ intersectionObserver = true, aborted = false, mountRef = true } = {}) {
+function harness({
+  intersectionObserver = true,
+  aborted = false,
+  mountRef = true,
+} = {}) {
   const slots = [];
   const observers = [];
   const element = { synthetic: 'chart-root' };
@@ -22,11 +32,16 @@ function harness({ intersectionObserver = true, aborted = false, mountRef = true
   let mounted = true;
   let result;
   const publications = [];
-  const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+  const same = (a, b) =>
+    a &&
+    b &&
+    a.length === b.length &&
+    a.every((value, index) => Object.is(value, b[index]));
   const react = {
     useMemo(factory, deps) {
       const index = cursor++;
-      if (!same(slots[index]?.deps, deps)) slots[index] = { deps, value: factory() };
+      if (!same(slots[index]?.deps, deps))
+        slots[index] = { deps, value: factory() };
       return slots[index].value;
     },
     useRef(initial) {
@@ -37,14 +52,21 @@ function harness({ intersectionObserver = true, aborted = false, mountRef = true
     useState(initial) {
       const index = cursor++;
       slots[index] ??= { value: initial };
-      return [slots[index].value, next => {
-        publications.push(next);
-        if (!Object.is(slots[index].value, next)) { slots[index].value = next; dirty = true; }
-      }];
+      return [
+        slots[index].value,
+        (next) => {
+          publications.push(next);
+          if (!Object.is(slots[index].value, next)) {
+            slots[index].value = next;
+            dirty = true;
+          }
+        },
+      ];
     },
     useEffect(effect, deps) {
       const index = cursor++;
-      if (!same(slots[index]?.deps, deps)) pending.push({ index, effect, deps });
+      if (!same(slots[index]?.deps, deps))
+        pending.push({ index, effect, deps });
     },
   };
   class FakeIntersectionObserver {
@@ -55,18 +77,27 @@ function harness({ intersectionObserver = true, aborted = false, mountRef = true
       this.disconnected = false;
       observers.push(this);
     }
-    observe(target) { this.targets.push(target); }
-    disconnect() { this.disconnected = true; }
+    observe(target) {
+      this.targets.push(target);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
     // Deliberately deliver even after disconnect to exercise queued callback guards.
-    emit(isIntersecting) { this.callback([{ target: element, isIntersecting }]); }
+    emit(isIntersecting) {
+      this.callback([{ target: element, isIntersecting }]);
+    }
   }
   const exports = {};
   vm.runInNewContext(outputText, {
     exports,
-    IntersectionObserver: intersectionObserver ? FakeIntersectionObserver : undefined,
+    IntersectionObserver: intersectionObserver
+      ? FakeIntersectionObserver
+      : undefined,
     require(name) {
       if (name === 'react') return react;
-      if (name === '../api/client') return { getOrganizationResourceSignal: () => organization.signal };
+      if (name === '../api/client')
+        return { getOrganizationResourceSignal: () => organization.signal };
       assert.fail(`Unexpected activation dependency: ${name}`);
     },
   });
@@ -75,7 +106,9 @@ function harness({ intersectionObserver = true, aborted = false, mountRef = true
     let iterations = 0;
     do {
       assert.ok(++iterations < 20, 'Activation effects must settle');
-      cursor = 0; pending = []; dirty = false;
+      cursor = 0;
+      pending = [];
+      dirty = false;
       result = exports.useTemperatureChartActivation(boxId);
       if (mountRef) result.ref.current = element;
       for (const { index, effect, deps } of pending) {
@@ -86,17 +119,37 @@ function harness({ intersectionObserver = true, aborted = false, mountRef = true
   }
   render();
   return {
-    observers, element, publications, render,
-    get active() { return result.active; },
-    get ref() { return result.ref; },
-    intersect(value = true, observer = observers.at(-1)) { observer.emit(value); render(); },
-    changeBox(id) { boxId = id; render(); },
-    changeOrganization() { organization.abort(); organization = new AbortController(); render(); },
-    abort() { organization.abort(); render(); },
+    observers,
+    element,
+    publications,
+    render,
+    get active() {
+      return result.active;
+    },
+    get ref() {
+      return result.ref;
+    },
+    intersect(value = true, observer = observers.at(-1)) {
+      observer.emit(value);
+      render();
+    },
+    changeBox(id) {
+      boxId = id;
+      render();
+    },
+    changeOrganization() {
+      organization.abort();
+      organization = new AbortController();
+      render();
+    },
+    abort() {
+      organization.abort();
+      render();
+    },
     unmount() {
       if (!mounted) return;
       mounted = false;
-      slots.forEach(slot => slot?.cleanup?.());
+      slots.forEach((slot) => slot?.cleanup?.());
       result.ref.current = null;
     },
   };
@@ -109,7 +162,11 @@ test('activation waits for actual viewport intersection and stays active after e
     assert.equal(view.observers.length, 1);
     const observer = view.observers[0];
     assert.deepEqual(observer.targets, [view.element]);
-    assert.equal(observer.options.root ?? null, null, 'Use the actual viewport, not a scroll ancestor');
+    assert.equal(
+      observer.options.root ?? null,
+      null,
+      'Use the actual viewport, not a scroll ancestor',
+    );
     assert.equal(observer.options.rootMargin, '0px');
     assert.equal(observer.options.threshold, 0);
     view.intersect(false);
@@ -122,9 +179,19 @@ test('activation waits for actual viewport intersection and stays active after e
     view.intersect(true, observer);
     view.render();
     assert.equal(view.active, true);
-    assert.equal(view.publications.length, count, 'Disconnected queued callbacks cannot activate again');
-    assert.equal(view.observers.length, 1, 'No observer is recreated after activation');
-  } finally { view.unmount(); }
+    assert.equal(
+      view.publications.length,
+      count,
+      'Disconnected queued callbacks cannot activate again',
+    );
+    assert.equal(
+      view.observers.length,
+      1,
+      'No observer is recreated after activation',
+    );
+  } finally {
+    view.unmount();
+  }
 });
 
 test('Box and organization replacements reset activation and reject old callbacks', () => {
@@ -149,8 +216,14 @@ test('Box and organization replacements reset activation and reject old callback
     view.intersect();
     assert.equal(view.active, true);
     view.changeBox(101);
-    assert.equal(view.active, false, 'Returning to a previous Box still requires a fresh intersection');
-  } finally { view.unmount(); }
+    assert.equal(
+      view.active,
+      false,
+      'Returning to a previous Box still requires a fresh intersection',
+    );
+  } finally {
+    view.unmount();
+  }
 });
 
 test('organization abort and unmount disconnect observers and guard queued callbacks', () => {
@@ -167,7 +240,11 @@ test('organization abort and unmount disconnect observers and guard queued callb
   const active = harness();
   active.intersect();
   active.abort();
-  assert.equal(active.active, false, 'Aborted organization hides even a previously active chart');
+  assert.equal(
+    active.active,
+    false,
+    'Aborted organization hides even a previously active chart',
+  );
   active.unmount();
 });
 
@@ -180,8 +257,14 @@ test('missing IntersectionObserver activates mounted charts but never an aborted
     assert.equal(view.active, true);
     view.changeOrganization();
     assert.equal(view.active, true);
-  } finally { view.unmount(); }
-  for (const options of [{ aborted: true }, { intersectionObserver: false, aborted: true }, { mountRef: false }]) {
+  } finally {
+    view.unmount();
+  }
+  for (const options of [
+    { aborted: true },
+    { intersectionObserver: false, aborted: true },
+    { mountRef: false },
+  ]) {
     const inactive = harness(options);
     assert.equal(inactive.active, false);
     assert.equal(inactive.observers.length, 0);

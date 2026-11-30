@@ -7,27 +7,43 @@ import ts from 'typescript';
 function load(path, modules = {}, globals = {}) {
   const source = readFileSync(new URL(path, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
   });
   const exports = {};
-  vm.runInNewContext(outputText, { exports, ...globals, require(id) {
-    assert.ok(Object.hasOwn(modules, id), `Unexpected dependency: ${id}`);
-    return modules[id];
-  } });
+  vm.runInNewContext(outputText, {
+    exports,
+    ...globals,
+    require(id) {
+      assert.ok(Object.hasOwn(modules, id), `Unexpected dependency: ${id}`);
+      return modules[id];
+    },
+  });
   return exports;
 }
 const placementModule = load('../src/utils/anchoredPopoverPlacement.ts');
 const place = placementModule.getAnchoredPopoverPlacement;
 const viewport = { width: 1280, height: 800 };
-const anchorAt = (top, left = 200, height = 24) => ({ top, bottom: top + height, left, right: left + 100 });
+const anchorAt = (top, left = 200, height = 24) => ({
+  top,
+  bottom: top + height,
+  left,
+  right: left + 100,
+});
 
 function assertSeparate(anchor, panel, position, viewport) {
   const bounds = {
-    left: position.left, right: position.left + panel.width,
-    top: position.top, bottom: position.top + Math.min(panel.height, position.maxHeight),
+    left: position.left,
+    right: position.left + panel.width,
+    top: position.top,
+    bottom: position.top + Math.min(panel.height, position.maxHeight),
   };
-  assert.ok(bounds.bottom <= anchor.top - 6 || bounds.top >= anchor.bottom + 6,
-    `Panel ${JSON.stringify(bounds)} overlaps anchor ${JSON.stringify(anchor)}`);
+  assert.ok(
+    bounds.bottom <= anchor.top - 6 || bounds.top >= anchor.bottom + 6,
+    `Panel ${JSON.stringify(bounds)} overlaps anchor ${JSON.stringify(anchor)}`,
+  );
   assert.ok(position.maxHeight >= 0);
   assert.ok(bounds.top >= 12);
   assert.ok(bounds.bottom <= viewport.height - 12);
@@ -69,14 +85,29 @@ test('horizontal start/end menu alignment and viewport edge clamping are preserv
 });
 
 test('bounding rectangles never overlap across viewport sizes, edges and chart growth', () => {
-  for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 1000 },
-    { width: 960, height: 600 }, { width: 320, height: 200 }]) {
-    for (const top of [0, 12, viewport.height / 3, viewport.height / 2, viewport.height - 24]) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1440, height: 1000 },
+    { width: 960, height: 600 },
+    { width: 320, height: 200 },
+  ]) {
+    for (const top of [
+      0,
+      12,
+      viewport.height / 3,
+      viewport.height / 2,
+      viewport.height - 24,
+    ]) {
       for (const height of [40, 220, 600, 1600]) {
         for (const align of ['start', 'end']) {
           const anchor = anchorAt(top, viewport.width - 100);
           const panel = { width: Math.min(720, viewport.width - 24), height };
-          assertSeparate(anchor, panel, place(anchor, panel, viewport, align), viewport);
+          assertSeparate(
+            anchor,
+            panel,
+            place(anchor, panel, viewport, align),
+            viewport,
+          );
         }
       }
     }
@@ -88,72 +119,137 @@ function hookHarness({ top = 500, height = 220, align = 'start' } = {}) {
   // Node's EventTarget needs object options to remove captured listeners reliably.
   class BrowserEvents extends EventTarget {
     addEventListener(type, listener, options) {
-      super.addEventListener(type, listener, typeof options === 'boolean' ? { capture: options } : options);
+      super.addEventListener(
+        type,
+        listener,
+        typeof options === 'boolean' ? { capture: options } : options,
+      );
     }
     removeEventListener(type, listener, options) {
-      super.removeEventListener(type, listener, typeof options === 'boolean' ? { capture: options } : options);
+      super.removeEventListener(
+        type,
+        listener,
+        typeof options === 'boolean' ? { capture: options } : options,
+      );
     }
   }
   const document = new BrowserEvents();
-  const window = Object.assign(new BrowserEvents(), { innerWidth: 1280, innerHeight: 800 });
+  const window = Object.assign(new BrowserEvents(), {
+    innerWidth: 1280,
+    innerHeight: 800,
+  });
   class Node {}
   class CustomEvent extends Event {
-    constructor(type, { detail }) { super(type); this.detail = detail; }
+    constructor(type, { detail }) {
+      super(type);
+      this.detail = detail;
+    }
   }
   let anchorRect = anchorAt(top);
   let contentHeight = height;
   let position = { visibility: 'hidden' };
-  let setup, cleanup, observer, updates = 0;
+  let setup,
+    cleanup,
+    observer,
+    updates = 0;
   const closed = [];
-  const insideAnchor = new Node(), insidePanel = new Node();
+  const insideAnchor = new Node(),
+    insidePanel = new Node();
   const anchor = {
     getBoundingClientRect: () => anchorRect,
-    contains: target => target === insideAnchor,
+    contains: (target) => target === insideAnchor,
   };
-  const renderedHeight = () => Math.min(contentHeight, position.maxHeight ?? 776);
+  const renderedHeight = () =>
+    Math.min(contentHeight, position.maxHeight ?? 776);
   const panel = {
     getBoundingClientRect: () => ({ width: 720, height: renderedHeight() }),
-    get scrollHeight() { return contentHeight - 2; },
-    get offsetHeight() { return renderedHeight(); },
-    get clientHeight() { return renderedHeight() - 2; },
-    contains: target => target === insidePanel,
+    get scrollHeight() {
+      return contentHeight - 2;
+    },
+    get offsetHeight() {
+      return renderedHeight();
+    },
+    get clientHeight() {
+      return renderedHeight() - 2;
+    },
+    contains: (target) => target === insidePanel,
   };
   const refs = [{ current: anchor }, { current: panel }];
   let refIndex = 0;
   const hooks = {
     useId: () => 'test-popover',
     useRef: () => refs[refIndex++],
-    useState: () => [position, next => {
-      const value = typeof next === 'function' ? next(position) : next;
-      if (value !== position) updates++;
-      position = value;
-    }],
-    useLayoutEffect: effect => { setup = effect; },
+    useState: () => [
+      position,
+      (next) => {
+        const value = typeof next === 'function' ? next(position) : next;
+        if (value !== position) updates++;
+        position = value;
+      },
+    ],
+    useLayoutEffect: (effect) => {
+      setup = effect;
+    },
   };
   class ResizeObserver {
-    constructor(callback) { this.callback = callback; observer = this; }
-    observe(node) { assert.equal(node, panel); }
-    disconnect() { this.disconnected = true; }
+    constructor(callback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(node) {
+      assert.equal(node, panel);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
   }
-  const { useAnchoredPopover } = load('../src/hooks/useAnchoredPopover.ts', {
-    react: hooks, '../utils/anchoredPopoverPlacement': placementModule,
-  }, { document, window, Node, CustomEvent, ResizeObserver });
-  useAnchoredPopover(true, restoreFocus => closed.push(restoreFocus), align);
+  const { useAnchoredPopover } = load(
+    '../src/hooks/useAnchoredPopover.ts',
+    {
+      react: hooks,
+      '../utils/anchoredPopoverPlacement': placementModule,
+    },
+    { document, window, Node, CustomEvent, ResizeObserver },
+  );
+  useAnchoredPopover(true, (restoreFocus) => closed.push(restoreFocus), align);
   cleanup = setup();
   return {
-    document, window, closed, insideAnchor, insidePanel, observer,
-    get position() { return position; },
-    get updates() { return updates; },
-    resizePanel(height) { contentHeight = height; observer.callback(); },
-    moveAnchor(top) { anchorRect = anchorAt(top); window.dispatchEvent(new Event('scroll')); },
-    resizeViewport(height) { window.innerHeight = height; window.dispatchEvent(new Event('resize')); },
+    document,
+    window,
+    closed,
+    insideAnchor,
+    insidePanel,
+    observer,
+    get position() {
+      return position;
+    },
+    get updates() {
+      return updates;
+    },
+    resizePanel(height) {
+      contentHeight = height;
+      observer.callback();
+    },
+    moveAnchor(top) {
+      anchorRect = anchorAt(top);
+      window.dispatchEvent(new Event('scroll'));
+    },
+    resizeViewport(height) {
+      window.innerHeight = height;
+      window.dispatchEvent(new Event('resize'));
+    },
     assertSeparate() {
-      return assertSeparate(anchorRect, { width: 720, height: contentHeight }, position,
-        { width: window.innerWidth, height: window.innerHeight });
+      return assertSeparate(
+        anchorRect,
+        { width: 720, height: contentHeight },
+        position,
+        { width: window.innerWidth, height: window.innerHeight },
+      );
     },
     dispatch(type, properties) {
       const event = new Event(type, { cancelable: true });
-      for (const [key, value] of Object.entries(properties)) Object.defineProperty(event, key, { value });
+      for (const [key, value] of Object.entries(properties))
+        Object.defineProperty(event, key, { value });
       document.dispatchEvent(event);
       return event;
     },
@@ -169,10 +265,19 @@ test('loading preview grows above without covering its link or oscillating after
   assert.equal(h.position.top, 12);
   assert.equal(h.position.maxHeight, 482);
   h.assertSeparate();
-  const settled = h.position, updates = h.updates;
+  const settled = h.position,
+    updates = h.updates;
   for (let i = 0; i < 10; i++) h.observer.callback();
-  assert.equal(h.position, settled, 'observer measurements retain the same placement object');
-  assert.equal(h.updates, updates, 'no redundant state updates or size feedback loop');
+  assert.equal(
+    h.position,
+    settled,
+    'observer measurements retain the same placement object',
+  );
+  assert.equal(
+    h.updates,
+    updates,
+    'no redundant state updates or size feedback loop',
+  );
   h.resizePanel(180);
   assert.equal(h.position.top, 530, 'shrinking content may fit below again');
   h.assertSeparate();
@@ -219,7 +324,9 @@ test('outside click, Escape focus request, other-popover dismissal and cleanup a
   assert.deepEqual(h.closed, []);
   h.dispatch('pointerdown', { target: new (class {})() });
   assert.deepEqual(h.closed, [], 'non-Node targets are ignored');
-  h.dispatch('pointerdown', { target: Object.create(Object.getPrototypeOf(h.insideAnchor)) });
+  h.dispatch('pointerdown', {
+    target: Object.create(Object.getPrototypeOf(h.insideAnchor)),
+  });
   assert.deepEqual(h.closed, [undefined]);
   assert.equal(h.dispatch('keydown', { key: 'Escape' }).defaultPrevented, true);
   h.dispatch('polypbase:popover-open', { detail: 'another-popover' });

@@ -15,7 +15,11 @@ test('same-zone reverse temperature responses cannot replace newer zero with sta
   await second;
   older.resolve(zone(1, 12));
   await tick();
-  assert.equal(h.state.data.zones[0].latest_temperature, 0, 'a delayed mutation snapshot must not overwrite zero');
+  assert.equal(
+    h.state.data.zones[0].latest_temperature,
+    0,
+    'a delayed mutation snapshot must not overwrite zero',
+  );
   const read = h.requests.at(-1);
   assert.equal(read.method, 'apiGet');
   assert.equal(read.url, '/api/thermal-zones/?limit=80');
@@ -27,7 +31,12 @@ test('same-zone reverse temperature responses cannot replace newer zero with sta
 const path = '/api/thermal-zones/?limit=80';
 const next = '/api/thermal-zones/?limit=80&offset=80';
 const page = (results, next = null) => ({ results, next });
-const zone = (id, value) => ({ id, name: `Zone ${id}`, latest_temperature: value, latest_salinity: null });
+const zone = (id, value) => ({
+  id,
+  name: `Zone ${id}`,
+  latest_temperature: value,
+  latest_salinity: null,
+});
 
 async function startRefresh(h) {
   const pending = h.context.createThermalZone({ name: 'New zone' });
@@ -48,8 +57,15 @@ test('delayed old page 2 cannot overwrite a newer authoritative zero', async () 
   await mutation;
   second.resolve(page([zone(2, 15)]));
   await old.pending;
-  assert.equal(h.state.data.zones.find(item => item.id === 1).latest_temperature, 0);
-  assert.equal(h.state.recovery, null, 'obsolete completion is not a refresh failure');
+  assert.equal(
+    h.state.data.zones.find((item) => item.id === 1).latest_temperature,
+    0,
+  );
+  assert.equal(
+    h.state.recovery,
+    null,
+    'obsolete completion is not a refresh failure',
+  );
 });
 
 for (const outcome of ['success', 'failure']) {
@@ -69,7 +85,16 @@ for (const outcome of ['success', 'failure']) {
     else laterPage.reject(new Error('Obsolete page failed'));
     await older.pending;
     assert.equal(h.state.data, authoritative);
-    assert.deepEqual(Array.from(h.state.data.zones, item => [item.id, item.latest_temperature]), [[1, 0], [2, null]]);
+    assert.deepEqual(
+      Array.from(h.state.data.zones, (item) => [
+        item.id,
+        item.latest_temperature,
+      ]),
+      [
+        [1, 0],
+        [2, null],
+      ],
+    );
     assert.equal(h.state.recovery, null);
   });
 }
@@ -131,7 +156,10 @@ test('targeted updates to independent zones survive a later collection start and
   collection.resolve(page([zone(1, 12), zone(2, 12)]));
   await refresh;
   for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
-  assert.deepEqual(Array.from(h.state.data.zones, item => item.latest_temperature), [0, 0]);
+  assert.deepEqual(
+    Array.from(h.state.data.zones, (item) => item.latest_temperature),
+    [0, 0],
+  );
 });
 
 for (const deferredPublication of [false, true]) {
@@ -146,11 +174,21 @@ for (const deferredPublication of [false, true]) {
       await pending;
     }
     const mutation = h.context.updateManualSalinity(1, 4, { salinity_psu: 0 });
-    h.requests.at(-1).resolve({ ...zone(1, null), latest_salinity: { id: 4, salinity_psu: '0' } });
+    h.requests.at(-1).resolve({
+      ...zone(1, null),
+      latest_salinity: { id: 4, salinity_psu: '0' },
+    });
     await mutation;
-    if (!deferredPublication) { history.resolve([]); await pending; }
+    if (!deferredPublication) {
+      history.resolve([]);
+      await pending;
+    }
     for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
-    assert.equal(h.state.data.zones.find(item => item.id === 1).latest_salinity.salinity_psu, '0');
+    assert.equal(
+      h.state.data.zones.find((item) => item.id === 1).latest_salinity
+        .salinity_psu,
+      '0',
+    );
     assert.equal(h.state.data.zones.length, 2);
   });
 }
@@ -166,7 +204,7 @@ test('partial capability publication does not cancel a queued temperature payloa
   h.requests.at(-1).resolve([{ id: 4, salinity_psu: '0' }]);
   await capability;
   for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
-  const updated = h.state.data.zones.find(item => item.id === 1);
+  const updated = h.state.data.zones.find((item) => item.id === 1);
   assert.equal(updated.latest_temperature, 0);
   assert.equal(updated.latest_salinity.salinity_psu, '0');
   assert.equal(h.state.data.zones.length, 2);
@@ -186,7 +224,10 @@ for (const order of ['reverse responses', 'deferred publication']) {
     const second = h.context.refreshZoneSalinityCapability(1);
     h.requests.at(-1).resolve([{ salinity_psu: '0' }]);
     await second;
-    if (order === 'reverse responses') { request.resolve([]); await first; }
+    if (order === 'reverse responses') {
+      request.resolve([]);
+      await first;
+    }
     for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
     assert.equal(h.state.data.zones[0].latest_salinity.salinity_psu, '0');
   });
@@ -194,7 +235,9 @@ for (const order of ['reverse responses', 'deferred publication']) {
 
 test('empty capability history remains null rather than a scientific zero', async () => {
   const h = appHarness();
-  h.state.data.zones = [{ ...zone(1, 0), latest_salinity: { salinity_psu: '0' } }];
+  h.state.data.zones = [
+    { ...zone(1, 0), latest_salinity: { salinity_psu: '0' } },
+  ];
   const pending = h.context.refreshZoneSalinityCapability(1);
   h.requests.at(-1).resolve([]);
   await pending;
@@ -205,24 +248,34 @@ test('empty capability history remains null rather than a scientific zero', asyn
 test('unrelated Box detail boundaries do not cancel movement zone pagination', async () => {
   const h = appHarness();
   const pending = h.context.refreshMovementState(7);
-  const detail = h.requests.find(item => item.url === '/api/boxes/7/');
-  const zones = h.requests.find(item => item.url === '/api/thermal-zones/');
+  const detail = h.requests.find((item) => item.url === '/api/boxes/7/');
+  const zones = h.requests.find((item) => item.url === '/api/thermal-zones/');
   zones.resolve(page([zone(1, 0)], next));
   await tick();
   h.context.invalidateBoxDetail(7);
   h.requests.at(-1).resolve(page([zone(2, null)]));
   await tick();
-  assert.equal(h.state.data.zones.length, 2, 'zone publication is independent of the Box detail result');
-  const rejected = assert.rejects(pending, error => error.constructor.name === 'BoxDetailSupersededError');
+  assert.equal(
+    h.state.data.zones.length,
+    2,
+    'zone publication is independent of the Box detail result',
+  );
+  const rejected = assert.rejects(
+    pending,
+    (error) => error.constructor.name === 'BoxDetailSupersededError',
+  );
   detail.resolve({ id: 7 });
   await rejected;
 });
 
 for (const operation of [
-  { name: 'zone creation', run: h => h.context.createThermalZone({}) },
-  { name: 'zone update', run: h => h.context.updateThermalZone(1, {}) },
-  { name: 'movement', run: h => h.context.moveBox(7, {}) },
-  { name: 'initial location', run: h => h.context.assignBoxInitialLocation(7, {}) },
+  { name: 'zone creation', run: (h) => h.context.createThermalZone({}) },
+  { name: 'zone update', run: (h) => h.context.updateThermalZone(1, {}) },
+  { name: 'movement', run: (h) => h.context.moveBox(7, {}) },
+  {
+    name: 'initial location',
+    run: (h) => h.context.assignBoxInitialLocation(7, {}),
+  },
 ]) {
   test(`${operation.name} invalidates an old queued collection before its own refresh finishes`, async () => {
     const h = appHarness();
@@ -254,17 +307,30 @@ for (const deferredPublication of [false, true]) {
       await pending;
     }
     const refresh = h.context.refreshZones();
-    h.requests.at(-1).resolve(page([{ ...zone(1, 0), latest_salinity: { salinity_psu: '0' } }]));
+    h.requests
+      .at(-1)
+      .resolve(
+        page([{ ...zone(1, 0), latest_salinity: { salinity_psu: '0' } }]),
+      );
     await refresh;
-    if (!deferredPublication) { history.resolve([]); await pending; }
+    if (!deferredPublication) {
+      history.resolve([]);
+      await pending;
+    }
     for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
     assert.equal(h.state.data.zones[0].latest_salinity.salinity_psu, '0');
   });
 }
 
 for (const operation of [
-  { name: 'salinity creation', run: h => h.context.recordManualSalinity(1, {}) },
-  { name: 'salinity correction', run: h => h.context.updateManualSalinity(1, 4, {}) },
+  {
+    name: 'salinity creation',
+    run: (h) => h.context.recordManualSalinity(1, {}),
+  },
+  {
+    name: 'salinity correction',
+    run: (h) => h.context.updateManualSalinity(1, 4, {}),
+  },
 ]) {
   test(`same-zone reverse ${operation.name} responses reconcile rather than replace zero`, async () => {
     const h = appHarness();
@@ -272,7 +338,10 @@ for (const operation of [
     const first = operation.run(h);
     const older = h.requests.at(-1);
     const second = operation.run(h);
-    const zero = { ...zone(1, null), latest_salinity: { id: 4, salinity_psu: '0' } };
+    const zero = {
+      ...zone(1, null),
+      latest_salinity: { id: 4, salinity_psu: '0' },
+    };
     h.requests.at(-1).resolve(zero);
     await second;
     older.resolve({ ...zero, latest_salinity: { id: 4, salinity_psu: '32' } });
@@ -311,7 +380,9 @@ test('a thermal-zone update boundary also supersedes an older temperature snapsh
   const temperature = h.context.recordManualTemperature(1, {});
   const delayed = h.requests.at(-1);
   const update = h.context.updateThermalZone(1, {});
-  h.requests.at(-1).resolve({ id: 1, name: 'Renamed', target_temperature_c: '0' });
+  h.requests
+    .at(-1)
+    .resolve({ id: 1, name: 'Renamed', target_temperature_c: '0' });
   await tick();
   const summary = { ...zone(1, 0), name: 'Renamed', target_temperature_c: '0' };
   h.requests.at(-1).resolve(page([summary]));
@@ -332,7 +403,9 @@ test('concurrent mutations on different zones both publish without reconciliatio
   const first = h.context.recordManualTemperature(1, {});
   const older = h.requests.at(-1);
   const second = h.context.recordManualSalinity(2, {});
-  h.requests.at(-1).resolve({ ...zone(2, null), latest_salinity: { salinity_psu: '0' } });
+  h.requests
+    .at(-1)
+    .resolve({ ...zone(2, null), latest_salinity: { salinity_psu: '0' } });
   await second;
   older.resolve(zone(1, 0));
   await first;
@@ -352,18 +425,37 @@ for (const order of ['temperature first', 'salinity first']) {
     const first = order === 'temperature first' ? temperature : salinity;
     const last = order === 'temperature first' ? salinity : temperature;
     if (order === 'temperature first') temperatureRequest.resolve(zone(1, 0));
-    else salinityRequest.resolve({ ...zone(1, null), latest_salinity: { salinity_psu: '0' } });
+    else
+      salinityRequest.resolve({
+        ...zone(1, null),
+        latest_salinity: { salinity_psu: '0' },
+      });
     await first;
-    if (order === 'temperature first') salinityRequest.resolve({ ...zone(1, null), latest_salinity: { salinity_psu: '0' } });
+    if (order === 'temperature first')
+      salinityRequest.resolve({
+        ...zone(1, null),
+        latest_salinity: { salinity_psu: '0' },
+      });
     else temperatureRequest.resolve(zone(1, 0));
     await tick();
     assert.equal(h.requests.at(-1).method, 'apiGet');
-    assert.equal(h.state.data.overview, null, 'successful temperature writes still invalidate their derived cache');
+    assert.equal(
+      h.state.data.overview,
+      null,
+      'successful temperature writes still invalidate their derived cache',
+    );
     assert.equal(h.state.data.exportOptions, null);
-    const authoritative = { ...zone(1, 0), latest_salinity: { salinity_psu: '0' } };
+    const authoritative = {
+      ...zone(1, 0),
+      latest_salinity: { salinity_psu: '0' },
+    };
     h.requests.at(-1).resolve(page([zone(2, 99)], next));
     await tick();
-    assert.equal(h.state.data.zones[1].latest_temperature, 8, 'lookup does not publish unrelated summaries');
+    assert.equal(
+      h.state.data.zones[1].latest_temperature,
+      8,
+      'lookup does not publish unrelated summaries',
+    );
     h.requests.at(-1).resolve(page([authoritative]));
     await last;
     assert.equal(h.state.data.zones[0].latest_temperature, 0);
@@ -372,7 +464,10 @@ for (const order of ['temperature first', 'salinity first']) {
   });
 }
 
-for (const failureOrder of ['before earlier success', 'after earlier success']) {
+for (const failureOrder of [
+  'before earlier success',
+  'after earlier success',
+]) {
   test(`a later failed mutation does not suppress earlier success (${failureOrder})`, async () => {
     const h = appHarness();
     h.state.data.zones = [zone(1, null)];
@@ -381,13 +476,23 @@ for (const failureOrder of ['before earlier success', 'after earlier success']) 
     const second = h.context.recordManualTemperature(1, {});
     const failed = h.requests.at(-1);
     const failure = new Error('Write rejected');
-    const rejected = assert.rejects(second, error => error === failure);
-    if (failureOrder === 'before earlier success') { failed.reject(failure); await rejected; }
+    const rejected = assert.rejects(second, (error) => error === failure);
+    if (failureOrder === 'before earlier success') {
+      failed.reject(failure);
+      await rejected;
+    }
     older.resolve(zone(1, 0));
     await first;
-    if (failureOrder === 'after earlier success') { failed.reject(failure); await rejected; }
+    if (failureOrder === 'after earlier success') {
+      failed.reject(failure);
+      await rejected;
+    }
     assert.equal(h.state.data.zones[0].latest_temperature, 0);
-    assert.equal(h.requests.length, 2, 'failed dispatch does not allocate a successful mutation boundary');
+    assert.equal(
+      h.requests.length,
+      2,
+      'failed dispatch does not allocate a successful mutation boundary',
+    );
     assert.equal(h.state.recovery, null);
   });
 }
@@ -419,7 +524,11 @@ test('deferred mutation and reconciliation updaters cannot cross a newer success
   const fifth = h.context.recordManualTemperature(1, {});
   h.requests.at(-1).resolve(zone(1, 0));
   await fifth;
-  assert.equal(reconciled(current), current, 'queued GET summary also rechecks the same-zone boundary');
+  assert.equal(
+    reconciled(current),
+    current,
+    'queued GET summary also rechecks the same-zone boundary',
+  );
 });
 
 test('a fresh server summary, not dispatch or response order, decides ambiguous committed state', async () => {
@@ -432,10 +541,18 @@ test('a fresh server summary, not dispatch or response order, decides ambiguous 
   await second;
   older.resolve(zone(1, 12));
   await tick();
-  assert.equal(h.state.data.zones[0].latest_temperature, 0, 'old mutation response is not authoritative');
+  assert.equal(
+    h.state.data.zones[0].latest_temperature,
+    0,
+    'old mutation response is not authoritative',
+  );
   h.requests.at(-1).resolve(page([zone(1, 7)]));
   await first;
-  assert.equal(h.state.data.zones[0].latest_temperature, 7, 'fresh GET can disagree with both mutation snapshots');
+  assert.equal(
+    h.state.data.zones[0].latest_temperature,
+    7,
+    'fresh GET can disagree with both mutation snapshots',
+  );
 });
 
 test('ambiguous snapshot read failure offers GET-only recovery and preserves zero, null and missing', async () => {
@@ -453,16 +570,22 @@ test('ambiguous snapshot read failure offers GET-only recovery and preserves zer
   assert.equal(h.state.data.zones[0].latest_temperature, 0);
   assert.equal(h.state.data.zones[0].latest_salinity, null);
   assert.ok(h.state.recovery);
-  const writes = h.requests.filter(item => item.method !== 'apiGet').length;
+  const writes = h.requests.filter((item) => item.method !== 'apiGet').length;
   const recovery = h.state.recovery();
   const summary = { id: 1, name: 'Zone 1', latest_salinity: null, capacity: 0 };
   h.requests.at(-1).resolve(page([summary]));
   await recovery;
   assert.equal(h.state.data.zones[0].capacity, 0);
   assert.equal(h.state.data.zones[0].latest_salinity, null);
-  assert.equal(Object.hasOwn(h.state.data.zones[0], 'latest_temperature'), false);
+  assert.equal(
+    Object.hasOwn(h.state.data.zones[0], 'latest_temperature'),
+    false,
+  );
   assert.equal(h.state.data.zones.length, 2);
-  assert.equal(h.requests.filter(item => item.method !== 'apiGet').length, writes);
+  assert.equal(
+    h.requests.filter((item) => item.method !== 'apiGet').length,
+    writes,
+  );
   assert.equal(h.state.recovery, null);
 });
 
@@ -478,7 +601,9 @@ test('a capability update completed during a temperature mutation requires a fre
   delayed.resolve(zone(1, 0));
   await tick();
   assert.equal(h.state.data.zones[0].latest_salinity, reading);
-  h.requests.at(-1).resolve(page([{ ...zone(1, 0), latest_salinity: reading }]));
+  h.requests
+    .at(-1)
+    .resolve(page([{ ...zone(1, 0), latest_salinity: reading }]));
   await temperature;
   assert.equal(h.state.data.zones[0].latest_temperature, 0);
   assert.equal(h.state.data.zones[0].latest_salinity, reading);
@@ -523,7 +648,10 @@ for (const deferredPublication of [false, true]) {
     const reading = { salinity_psu: '0', can_edit: false };
     h.requests.at(-1).resolve([reading]);
     await capability;
-    if (!deferredPublication) { old.read.resolve(page([zone(1, 12)])); await old.pending; }
+    if (!deferredPublication) {
+      old.read.resolve(page([zone(1, 12)]));
+      await old.pending;
+    }
     for (const update of h.queuedUpdates) h.state.data = update(h.state.data);
     assert.equal(h.state.data.zones[0].latest_temperature, 0);
     assert.equal(h.state.data.zones[0].latest_salinity, reading);
@@ -533,13 +661,20 @@ for (const deferredPublication of [false, true]) {
 test('organization replacement cancels pending same-zone reconciliation and cannot install recovery', async () => {
   const h = appHarness();
   const old = await ambiguousTemperature(h);
-  const cancelled = assert.rejects(old.pending, h.context.ApiResourceCancelledError);
+  const cancelled = assert.rejects(
+    old.pending,
+    h.context.ApiResourceCancelledError,
+  );
   h.switchOrganization();
   const replacement = { zones: [zone(201, 0)], boxes: [], boxDetails: {} };
   h.state.data = replacement;
   old.read.resolve(page([zone(1, 12)], next));
   await cancelled;
-  assert.equal(h.requests.length, 3, 'no next page can be requested in the replacement institution');
+  assert.equal(
+    h.requests.length,
+    3,
+    'no next page can be requested in the replacement institution',
+  );
   assert.equal(h.state.data, replacement);
   assert.equal(h.state.recovery, null);
 });
@@ -575,31 +710,55 @@ test('actual API client reconciles reverse mutation responses with an unshared s
   h.fetches.at(-1).respond(page([zone(1, 0)]));
   await first;
   assert.equal(h.state.data.zones[0].latest_temperature, 0);
-  assert.equal(h.fetches.filter(item => item.options.method === 'POST').length, 2);
+  assert.equal(
+    h.fetches.filter((item) => item.options.method === 'POST').length,
+    2,
+  );
 });
 
-const clientCode = ts.transpileModule(readFileSync(new URL('../src/api/client.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const clientCode = ts.transpileModule(
+  readFileSync(new URL('../src/api/client.ts', import.meta.url), 'utf8'),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  },
+).outputText;
 function transportHarness() {
   const h = appHarness();
   const fetches = [];
   const storage = new Map();
   Object.assign(h.context, {
-    Headers, AbortController, document: { cookie: '' },
+    Headers,
+    AbortController,
+    document: { cookie: '' },
     fetch(path, options) {
       const pending = deferred();
-      fetches.push({ path, options, ...pending,
-        respond(body) { pending.resolve({ ok: true, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body }); },
+      fetches.push({
+        path,
+        options,
+        ...pending,
+        respond(body) {
+          pending.resolve({
+            ok: true,
+            headers: new Headers({ 'content-type': 'application/json' }),
+            json: async () => body,
+          });
+        },
       });
       return pending.promise;
     },
   });
   h.context.window.localStorage = {
-    getItem: key => storage.get(key) ?? null,
-    setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
   };
-  const client = vm.runInContext(`(() => { const exports = {}; ${clientCode}\nreturn exports; })()`, h.context);
+  const client = vm.runInContext(
+    `(() => { const exports = {}; ${clientCode}\nreturn exports; })()`,
+    h.context,
+  );
   Object.assign(h.context, client);
   client.setActiveOrganizationContext(1);
   return { ...h, client, fetches };
@@ -609,17 +768,24 @@ test('actual API client does not share either page across overlapping zone refre
   const h = transportHarness();
   const old = h.context.refreshZones();
   const fresh = h.context.refreshZones();
-  assert.equal(h.fetches.length, 2, 'even identical first-page paths must not share a snapshot');
+  assert.equal(
+    h.fetches.length,
+    2,
+    'even identical first-page paths must not share a snapshot',
+  );
   h.fetches[0].respond(page([zone(1, 12)], next));
   h.fetches[1].respond(page([zone(1, 0)], next));
   await tick();
   assert.equal(h.fetches.length, 4, 'later pages must not share either');
-  assert.ok(h.fetches.every(item => item.options.cache === 'no-store'));
+  assert.ok(h.fetches.every((item) => item.options.cache === 'no-store'));
   h.fetches[3].respond(page([zone(2, null)]));
   await fresh;
   h.fetches[2].respond(page([zone(2, 12)]));
   await old;
-  assert.deepEqual(Array.from(h.state.data.zones, item => item.latest_temperature), [0, null]);
+  assert.deepEqual(
+    Array.from(h.state.data.zones, (item) => item.latest_temperature),
+    [0, null],
+  );
 });
 
 test('actual client keeps pending A pagination out of B, including a return to A', async () => {

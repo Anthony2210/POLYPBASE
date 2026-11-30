@@ -7,7 +7,9 @@ export function upsertBoxes(currentBoxes: BoxItem[], incomingBoxes: BoxItem[]) {
     boxesById.set(box.id, box);
   }
 
-  return [...boxesById.values()].sort((left, right) => left.global_code.localeCompare(right.global_code));
+  return [...boxesById.values()].sort((left, right) =>
+    left.global_code.localeCompare(right.global_code),
+  );
 }
 
 /**
@@ -21,16 +23,26 @@ export type BoxCollectionState = {
   loadedAt: number | null;
 };
 
-export const IDLE_BOX_COLLECTION: BoxCollectionState = { status: 'idle', loadedAt: null };
+export const IDLE_BOX_COLLECTION: BoxCollectionState = {
+  status: 'idle',
+  loadedAt: null,
+};
 
 // A loaded list is refreshed in the background when a route needs it again later.
 export const BOX_COLLECTION_MAX_AGE_MS = 5 * 60 * 1000;
 
 export function isBoxCollectionStale(state: BoxCollectionState, now: number) {
-  return state.status === 'ready' && (state.loadedAt === null || now - state.loadedAt > BOX_COLLECTION_MAX_AGE_MS);
+  return (
+    state.status === 'ready' &&
+    (state.loadedAt === null ||
+      now - state.loadedAt > BOX_COLLECTION_MAX_AGE_MS)
+  );
 }
 
-export function shouldLoadBoxCollection(state: BoxCollectionState, now: number) {
+export function shouldLoadBoxCollection(
+  state: BoxCollectionState,
+  now: number,
+) {
   return state.status === 'idle' || isBoxCollectionStale(state, now);
 }
 
@@ -44,7 +56,9 @@ export function mergeLoadedBoxes(
   baselineBoxes: BoxItem[],
 ) {
   const baselineById = new Map(baselineBoxes.map((box) => [box.id, box]));
-  const newerBoxes = currentBoxes.filter((box) => baselineById.get(box.id) !== box);
+  const newerBoxes = currentBoxes.filter(
+    (box) => baselineById.get(box.id) !== box,
+  );
   return upsertBoxes(loadedBoxes, newerBoxes);
 }
 
@@ -61,7 +75,8 @@ type BoxCollectionNeed = {
 /** Routes and interactions that genuinely need every box of the organization. */
 export function needsFullBoxCollection(need: BoxCollectionNeed) {
   if (need.activeTab === 'pilotage') return !need.isBoxRoute && need.hasSearch;
-  if (need.activeTab === 'zones') return !(need.zoneId != null && need.zoneHistory);
+  if (need.activeTab === 'zones')
+    return !(need.zoneId != null && need.zoneHistory);
   if (need.activeTab === 'labels') return true;
   // Species groups all institution Boxes; sharing keeps its bounded server lookup.
   if (need.activeTab === 'admin') {
@@ -75,7 +90,12 @@ export function getRecentBoxIds(dashboard: Dashboard, limit = 6) {
   const ids: number[] = [];
   for (const access of dashboard.recent_accesses) {
     const boxId = access.metadata?.box_id;
-    if (typeof boxId === 'number' && Number.isSafeInteger(boxId) && boxId > 0 && !ids.includes(boxId)) {
+    if (
+      typeof boxId === 'number' &&
+      Number.isSafeInteger(boxId) &&
+      boxId > 0 &&
+      !ids.includes(boxId)
+    ) {
       ids.push(boxId);
     }
   }

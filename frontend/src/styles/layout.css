@@ -18,9 +18,13 @@
   height: 100dvh;
   --sidebar-icon-axis: 34px;
   --sidebar-icon-slot: 38px;
-  --sidebar-axis-inset: calc(var(--sidebar-icon-axis) - (var(--sidebar-icon-slot) / 2));
+  --sidebar-axis-inset: calc(
+    var(--sidebar-icon-axis) -
+    (var(--sidebar-icon-slot) / 2)
+  );
   --sidebar-border-width: 1px;
-  padding: var(--space-6) var(--space-4) var(--space-6) var(--sidebar-axis-inset);
+  padding: var(--space-6) var(--space-4) var(--space-6)
+    var(--sidebar-axis-inset);
   flex-direction: column;
   gap: var(--space-6);
   overflow: visible;
@@ -149,7 +153,9 @@
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: color var(--transition-fast), background var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
 }
 
 .sidebar-toggle:hover {
@@ -262,7 +268,7 @@
 .organization-menu > button > span:last-child {
   flex: 0 0 auto;
   color: var(--color-primary-hover);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 800;
 }
 
@@ -334,7 +340,7 @@
 .eyebrow {
   margin: 0;
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
 }

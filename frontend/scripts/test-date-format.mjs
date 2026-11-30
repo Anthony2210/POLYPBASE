@@ -5,9 +5,15 @@ import vm from 'node:vm';
 
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/utils/dateFormat.ts', import.meta.url), 'utf8');
+const source = readFileSync(
+  new URL('../src/utils/dateFormat.ts', import.meta.url),
+  'utf8',
+);
 const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
 });
 const exports = {};
 vm.runInNewContext(outputText, { exports, Intl, Date });
@@ -45,21 +51,36 @@ test('formats recent days, weeks and months in French', () => {
   const now = new Date(2026, 8, 9, 12, 0);
 
   assert.equal(
-    normalizeSpaces(exports.formatRelativeDateTime(
-      localIso(2026, 9, 6, 12, 0), frLabels, now, 'fr-FR',
-    ).relative),
+    normalizeSpaces(
+      exports.formatRelativeDateTime(
+        localIso(2026, 9, 6, 12, 0),
+        frLabels,
+        now,
+        'fr-FR',
+      ).relative,
+    ),
     'Il y a 3 j',
   );
   assert.equal(
-    normalizeSpaces(exports.formatRelativeDateTime(
-      localIso(2026, 8, 26, 12, 0), frLabels, now, 'fr-FR',
-    ).relative),
+    normalizeSpaces(
+      exports.formatRelativeDateTime(
+        localIso(2026, 8, 26, 12, 0),
+        frLabels,
+        now,
+        'fr-FR',
+      ).relative,
+    ),
     'Il y a 2 sem.',
   );
   assert.equal(
-    normalizeSpaces(exports.formatRelativeDateTime(
-      localIso(2026, 6, 9, 12, 0), frLabels, now, 'fr-FR',
-    ).relative),
+    normalizeSpaces(
+      exports.formatRelativeDateTime(
+        localIso(2026, 6, 9, 12, 0),
+        frLabels,
+        now,
+        'fr-FR',
+      ).relative,
+    ),
     'Il y a 3 mois',
   );
 });
@@ -68,15 +89,30 @@ test('uses English labels and relative units for the English interface', () => {
   const now = new Date(2026, 8, 9, 18, 0);
 
   assert.equal(
-    exports.formatRelativeDateTime(localIso(2026, 9, 9, 9, 30), enLabels, now, 'en-GB').relative,
+    exports.formatRelativeDateTime(
+      localIso(2026, 9, 9, 9, 30),
+      enLabels,
+      now,
+      'en-GB',
+    ).relative,
     'Today at 09:30',
   );
   assert.equal(
-    exports.formatRelativeDateTime(localIso(2026, 9, 8, 17, 42), enLabels, now, 'en-GB').relative,
+    exports.formatRelativeDateTime(
+      localIso(2026, 9, 8, 17, 42),
+      enLabels,
+      now,
+      'en-GB',
+    ).relative,
     'Yesterday at 17:42',
   );
   assert.equal(
-    exports.formatRelativeDateTime(localIso(2026, 9, 6, 12, 0), enLabels, now, 'en-GB').relative,
+    exports.formatRelativeDateTime(
+      localIso(2026, 9, 6, 12, 0),
+      enLabels,
+      now,
+      'en-GB',
+    ).relative,
     '3 days ago',
   );
 });

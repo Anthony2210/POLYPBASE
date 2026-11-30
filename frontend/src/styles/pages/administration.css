@@ -40,7 +40,8 @@
   background: var(--color-primary-faint);
 }
 
-:where(.admin-flow-step, .environment-action-tabs) button:is(.is-active, .active) {
+:where(.admin-flow-step, .environment-action-tabs)
+  button:is(.is-active, .active) {
   color: #fff;
   background: var(--color-primary);
 }
@@ -72,12 +73,13 @@
 }
 
 :where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero,
-  .environment-settings-heading,
-  .transfer-work-card-head
-) :is(h2, h3, p) {
+    .admin-section-heading,
+    .admin-environment-topbar,
+    .transfer-admin-hero,
+    .environment-settings-heading,
+    .transfer-work-card-head
+  )
+  :is(h2, h3, p) {
   margin: 0;
 }
 
@@ -85,11 +87,7 @@
   color: var(--color-muted);
 }
 
-:where(
-  .account-overview,
-  .admin-environment-summary,
-  .transfer-admin-metrics
-) {
+:where(.account-overview, .admin-environment-summary, .transfer-admin-metrics) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -112,10 +110,11 @@
 }
 
 :where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-) strong {
+    .account-overview-card,
+    .admin-environment-summary span,
+    .transfer-admin-metrics span
+  )
+  strong {
   display: block;
   color: var(--color-ink);
   font-size: 1.15rem;
@@ -145,7 +144,9 @@ button.account-overview-card {
   min-height: 84px;
 }
 
-:where(.admin-transfer-form) button[type='submit'], .environment-zone-save, .admin-audit-load-more {
+:where(.admin-transfer-form) button[type="submit"],
+.environment-zone-save,
+.admin-audit-load-more {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
   color: #fff;
@@ -156,7 +157,9 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-:where(.admin-transfer-form) button[type='submit']:hover, .environment-zone-save:hover, .admin-audit-load-more:hover:not(:disabled) {
+:where(.admin-transfer-form) button[type="submit"]:hover,
+.environment-zone-save:hover,
+.admin-audit-load-more:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
 
@@ -206,7 +209,7 @@ button.account-overview-card {
 .member-password-flow span {
   margin-top: 2px;
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
 .member-add-grid {
@@ -239,7 +242,7 @@ button.account-overview-card {
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 750;
 }
 
@@ -294,7 +297,7 @@ button.account-overview-card {
 
 .member-card.is-inactive {
   --member-state-color: var(--color-muted);
-  opacity: .72;
+  opacity: 0.72;
 }
 
 .member-card-main,
@@ -339,7 +342,7 @@ button.account-overview-card {
   padding: 0 var(--space-2);
   align-items: center;
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-style: normal;
   font-weight: 800;
   background: var(--color-surface-subtle);
@@ -395,7 +398,7 @@ button.account-overview-card {
 
 :where(.transfer-selected-box-card, .transfer-import-preview) dt {
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 750;
 }
 
@@ -408,7 +411,7 @@ button.account-overview-card {
 .admin-environment-workspace,
 .transfer-admin-workspace {
   display: grid;
-  grid-template-columns: minmax(260px, .36fr) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, 0.36fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-4);
 }
@@ -487,7 +490,7 @@ button.account-overview-card {
 
 .environment-zone-metrics dt {
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
 }
 
 .environment-zone-metrics dd {
@@ -552,7 +555,7 @@ button.account-overview-card {
 .organization-country {
   padding: 3px var(--space-2);
   color: var(--color-primary-hover);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 800;
   background: var(--color-primary-soft);
   border-radius: var(--radius-pill);
@@ -579,7 +582,7 @@ button.account-overview-card {
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  content: '';
+  content: "";
   background: var(--color-primary);
   border-radius: var(--radius-pill);
 }
@@ -666,7 +669,7 @@ button.account-overview-card {
   align-self: center;
   padding: 3px var(--space-2);
   color: var(--color-primary-hover);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-style: normal;
   font-weight: 800;
   background: var(--color-primary-soft);
@@ -687,8 +690,12 @@ button.account-overview-card {
   gap: var(--space-2);
 }
 
-.transfer-selected-box-card > div > span { color: var(--color-muted); }
-.transfer-selected-box-card > div > em { color: var(--color-ink-soft); }
+.transfer-selected-box-card > div > span {
+  color: var(--color-muted);
+}
+.transfer-selected-box-card > div > em {
+  color: var(--color-ink-soft);
+}
 
 .transfer-package-actions {
   display: flex;
@@ -724,14 +731,16 @@ button.account-overview-card {
   width: 220px;
   padding: var(--space-3);
   color: var(--color-surface);
-  font-size: .75rem;
+  font-size: 0.75rem;
   background: var(--color-ink);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-float);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity var(--transition-fast), transform var(--transition-fast);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .transfer-csv-info-wrap:is(:hover, :focus-within) .transfer-csv-tooltip {
@@ -778,9 +787,8 @@ button.account-overview-card {
   min-width: 164px;
   min-height: 36px;
   padding: 0 var(--space-2);
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
-
 
 .admin-audit-family-filters button {
   display: inline-flex;
@@ -789,7 +797,7 @@ button.account-overview-card {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 650;
   line-height: 1.2;
   text-align: start;
@@ -799,7 +807,10 @@ button.account-overview-card {
   border-radius: var(--radius-pill);
   cursor: pointer;
   user-select: none;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .admin-audit-family-filters button:is(:hover, :focus-visible) {
@@ -812,7 +823,7 @@ button.account-overview-card {
   background: var(--color-surface-info);
 }
 
-.admin-audit-family-filters button[aria-pressed='true'] {
+.admin-audit-family-filters button[aria-pressed="true"] {
   color: var(--color-primary-hover);
   font-weight: 700;
   background: var(--color-primary-faint);
@@ -821,7 +832,8 @@ button.account-overview-card {
 
 /* The active pill keeps a distinct press feedback while remaining readable when
    another pill is hovered. */
-.admin-audit-family-filters button[aria-pressed='true']:is(:hover, :focus-visible) {
+.admin-audit-family-filters
+  button[aria-pressed="true"]:is(:hover, :focus-visible) {
   color: var(--color-primary-hover);
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
@@ -835,7 +847,7 @@ button.account-overview-card {
 
 .admin-audit-family-filters small {
   color: var(--color-muted);
-  font-size: .66rem;
+  font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   white-space: nowrap;
@@ -857,7 +869,9 @@ button.account-overview-card {
   gap: var(--space-5);
   font-family: var(--font-body);
 }
-.admin-audit-day-group { gap: var(--space-2); }
+.admin-audit-day-group {
+  gap: var(--space-2);
+}
 
 .admin-audit-list {
   display: grid;
@@ -870,7 +884,9 @@ button.account-overview-card {
   transition: background-color var(--transition-fast);
 }
 
-.admin-audit-entry:is(:hover, .is-expanded) { background: var(--color-surface-subtle); }
+.admin-audit-entry:is(:hover, .is-expanded) {
+  background: var(--color-surface-subtle);
+}
 
 .admin-audit-row {
   display: grid;
@@ -884,7 +900,7 @@ button.account-overview-card {
 .admin-audit-time {
   padding-top: 2px;
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
@@ -893,7 +909,7 @@ button.account-overview-card {
   min-width: 0;
   padding-top: 1px;
   color: var(--color-ink);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -909,7 +925,7 @@ button.account-overview-card {
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: .84rem;
+  font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -918,7 +934,7 @@ button.account-overview-card {
 .admin-audit-target {
   min-width: 0;
   color: var(--color-muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -933,7 +949,7 @@ button.account-overview-card {
 .admin-audit-provenance {
   margin: 0;
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   line-height: 1.45;
 }
 
@@ -947,10 +963,12 @@ button.account-overview-card {
 .admin-audit-pagination-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
-.admin-audit-load-more { justify-self: center; }
+.admin-audit-load-more {
+  justify-self: center;
+}
 
 @keyframes admin-panel-enter {
   from {
@@ -964,13 +982,27 @@ button.account-overview-card {
 }
 
 @media (max-width: 1180px) {
-  .admin-panel { --admin-panel-padding: var(--space-4); }
-  .admin-workspace { grid-template-columns: 180px minmax(0, 1fr); }
-  .member-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .account-list-toolbar { grid-template-columns: minmax(220px, 1fr) auto auto; }
-  .account-visible-count { display: none; }
-  .environment-zone-grid { grid-template-columns: 1fr; }
-  .admin-audit-row { grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto; }
+  .admin-panel {
+    --admin-panel-padding: var(--space-4);
+  }
+  .admin-workspace {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .member-add-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-list-toolbar {
+    grid-template-columns: minmax(220px, 1fr) auto auto;
+  }
+  .account-visible-count {
+    display: none;
+  }
+  .environment-zone-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-audit-row {
+    grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto;
+  }
 }
 
 /* Research workspace: keep directories visible and open occasional actions in a side panel. */
@@ -1074,11 +1106,8 @@ button.account-overview-card {
   border-bottom: 1px solid var(--color-line);
 }
 
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero
-) h2 {
+:where(.admin-section-heading, .admin-environment-topbar, .transfer-admin-hero)
+  h2 {
   font-size: 1.18rem;
 }
 
@@ -1113,7 +1142,9 @@ button.account-overview-card {
   border: 1px solid var(--color-primary);
 }
 
-.admin-primary-action:hover { background: var(--color-primary-hover); }
+.admin-primary-action:hover {
+  background: var(--color-primary-hover);
+}
 
 .admin-secondary-action {
   color: var(--color-primary-hover);
@@ -1136,9 +1167,13 @@ button.account-overview-card {
   border-radius: var(--radius-sm);
 }
 
-.account-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.account-overview {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .admin-environment-summary,
-.transfer-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.transfer-admin-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
 :where(
   .account-overview-card,
@@ -1159,13 +1194,16 @@ button.account-overview-card {
   .account-overview-card,
   .admin-environment-summary span,
   .transfer-admin-metrics span
-):last-child { border-right: 0; }
+):last-child {
+  border-right: 0;
+}
 
 :where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-) strong {
+    .account-overview-card,
+    .admin-environment-summary span,
+    .transfer-admin-metrics span
+  )
+  strong {
   display: inline;
   margin-right: var(--space-1);
   font-size: 1rem;
@@ -1210,8 +1248,12 @@ button.account-overview-card {
   opacity: 1;
 }
 
-.member-card-controls { gap: var(--space-3); }
-.member-last-login { min-width: 124px; }
+.member-card-controls {
+  gap: var(--space-3);
+}
+.member-last-login {
+  min-width: 124px;
+}
 
 .admin-environment-workspace,
 .transfer-admin-workspace {
@@ -1224,14 +1266,18 @@ button.account-overview-card {
   border: 0;
 }
 
-.environment-zone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.environment-zone-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
 .environment-zone-editor {
   padding: var(--space-3);
   border-radius: var(--radius-sm);
 }
 
-.environment-zone-metrics > div { background: var(--color-surface-subtle); }
+.environment-zone-metrics > div {
+  background: var(--color-surface-subtle);
+}
 
 .admin-mode-switch {
   padding: 3px;
@@ -1269,7 +1315,9 @@ button.account-overview-card {
   border-bottom: 1px solid var(--color-line);
 }
 
-.transfer-work-card-head::before { content: none; }
+.transfer-work-card-head::before {
+  content: none;
+}
 
 /* Shared side panel for occasional administration forms. */
 .admin-action-backdrop {
@@ -1291,7 +1339,9 @@ button.account-overview-card {
   border-left: 1px solid var(--color-line-strong);
 }
 
-.admin-action-panel.is-wide { width: min(820px, 100%); }
+.admin-action-panel.is-wide {
+  width: min(820px, 100%);
+}
 
 .admin-action-panel__header {
   display: flex;
@@ -1308,7 +1358,9 @@ button.account-overview-card {
   font-size: 1.05rem;
 }
 
-.admin-action-panel__header .icon-button { border-radius: var(--radius-sm); }
+.admin-action-panel__header .icon-button {
+  border-radius: var(--radius-sm);
+}
 
 .admin-action-panel__body {
   min-width: 0;
@@ -1321,9 +1373,11 @@ button.account-overview-card {
   background: transparent;
   border: 0;
 }
-.admin-action-panel .member-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-action-panel .member-add-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
-.admin-action-panel :where(.member-add-form) > button[type='submit'] {
+.admin-action-panel :where(.member-add-form) > button[type="submit"] {
   display: flex;
   width: 100%;
   min-height: 44px;
@@ -1367,7 +1421,7 @@ button.account-overview-card {
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 750;
 }
 
@@ -1400,10 +1454,18 @@ button.account-overview-card {
 }
 
 @media (max-width: 1180px) {
-  .admin-workspace { grid-template-columns: 200px minmax(0, 1fr); }
-  .admin-sidebar { padding-right: var(--space-3); }
-  .admin-flow-step { padding-inline: var(--space-2); }
-  .environment-zone-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-workspace {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .admin-sidebar {
+    padding-right: var(--space-3);
+  }
+  .admin-flow-step {
+    padding-inline: var(--space-2);
+  }
+  .environment-zone-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Administration shell and team directory */
@@ -1414,7 +1476,7 @@ button.account-overview-card {
 
 .admin-nav-group-label {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 750;
 }
 
@@ -1450,7 +1512,7 @@ button.account-overview-card {
 
 .admin-nav-group:first-child .admin-nav-group-label {
   color: var(--color-ink);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
 .admin-flow-step {
@@ -1458,7 +1520,7 @@ button.account-overview-card {
   min-height: 42px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: .86rem;
+  font-size: 0.86rem;
   font-weight: 720;
   line-height: 1.25;
   border-left-width: 2px;
@@ -1521,20 +1583,20 @@ button.account-overview-card {
   left: 0;
   width: 1px;
   background: var(--color-line);
-  content: '';
+  content: "";
 }
 
 .account-overview-card strong {
   display: inline;
   margin: 0;
-  font-size: .9rem;
+  font-size: 0.9rem;
   line-height: 1.1;
 }
 
 .account-overview-card span {
   display: inline;
   margin: 0;
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 700;
 }
 
@@ -1555,7 +1617,7 @@ button.account-overview-card.is-active::after {
   left: 0;
   height: 2px;
   background: var(--color-primary);
-  content: '';
+  content: "";
 }
 
 /* Inset focus ring: the container clips an outer shadow, so the outline is
@@ -1584,18 +1646,28 @@ button.account-overview-card:focus-visible {
   height: 38px;
   padding: 0 var(--space-3);
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 780;
   text-align: left;
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line);
 }
 
-.member-table th:first-child { width: 28%; }
-.member-table th:nth-child(2) { width: 24%; }
-.member-table th:nth-child(3) { width: 18%; }
-.member-table th:nth-child(4) { width: 12%; }
-.member-table th:last-child { width: 18%; }
+.member-table th:first-child {
+  width: 28%;
+}
+.member-table th:nth-child(2) {
+  width: 24%;
+}
+.member-table th:nth-child(3) {
+  width: 18%;
+}
+.member-table th:nth-child(4) {
+  width: 12%;
+}
+.member-table th:last-child {
+  width: 18%;
+}
 
 .member-table td {
   min-height: 56px;
@@ -1617,7 +1689,7 @@ button.account-overview-card:focus-visible {
 }
 
 .member-table tbody tr.is-inactive .member-identity {
-  opacity: .68;
+  opacity: 0.68;
 }
 
 /* Shared primary tint, so hover stays distinct from the inactive row background. */
@@ -1649,19 +1721,19 @@ button.account-overview-card:focus-visible {
 
 .member-identity strong {
   color: var(--color-ink);
-  font-size: .82rem;
+  font-size: 0.82rem;
 }
 
 .member-identity small {
   color: var(--color-muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
 }
 
 .member-role-value {
   display: block;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1669,14 +1741,14 @@ button.account-overview-card:focus-visible {
 
 .member-last-login {
   color: var(--color-ink-soft);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 680;
 }
 
 .member-state {
   min-height: 0;
   padding: 0;
-  font-size: .7rem;
+  font-size: 0.7rem;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -1703,12 +1775,24 @@ button.account-overview-card:focus-visible {
   gap: var(--space-5);
 }
 
-.lab-location-table th:first-child { width: 25%; }
-.lab-location-table th:nth-child(2) { width: 11%; }
-.lab-location-table th:nth-child(3) { width: 14%; }
-.lab-location-table th:nth-child(4) { width: 15%; }
-.lab-location-table th:nth-child(5) { width: 17%; }
-.lab-location-table th:last-child { width: 18%; }
+.lab-location-table th:first-child {
+  width: 25%;
+}
+.lab-location-table th:nth-child(2) {
+  width: 11%;
+}
+.lab-location-table th:nth-child(3) {
+  width: 14%;
+}
+.lab-location-table th:nth-child(4) {
+  width: 15%;
+}
+.lab-location-table th:nth-child(5) {
+  width: 17%;
+}
+.lab-location-table th:last-child {
+  width: 18%;
+}
 
 .lab-location-table .member-identity a {
   min-width: 0;
@@ -1723,7 +1807,7 @@ button.account-overview-card:focus-visible {
 
 .lab-location-number {
   color: var(--color-ink);
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -1763,7 +1847,7 @@ button.account-overview-card:focus-visible {
 .lab-location-edit-cell input {
   min-height: 34px;
   padding: 0 var(--space-2);
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -1783,7 +1867,7 @@ button.account-overview-card:focus-visible {
 .lab-location-row-actions button {
   min-height: 34px;
   padding-inline: var(--space-3);
-  font-size: .76rem;
+  font-size: 0.76rem;
 }
 
 .lab-location-edit-feedback td .inline-error {
@@ -1910,15 +1994,25 @@ button.account-overview-card:focus-visible {
   background: var(--color-success-soft);
 }
 
-.invitation-table th:first-child { width: 28%; }
-.invitation-table th:nth-child(2) { width: 20%; }
-.invitation-table th:nth-child(3) { width: 17%; }
-.invitation-table th:nth-child(4) { width: 20%; }
-.invitation-table th:last-child { width: 15%; }
+.invitation-table th:first-child {
+  width: 28%;
+}
+.invitation-table th:nth-child(2) {
+  width: 20%;
+}
+.invitation-table th:nth-child(3) {
+  width: 17%;
+}
+.invitation-table th:nth-child(4) {
+  width: 20%;
+}
+.invitation-table th:last-child {
+  width: 15%;
+}
 
 .invitation-validity {
   color: var(--color-ink-soft);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1927,7 +2021,7 @@ button.account-overview-card:focus-visible {
   min-height: 32px;
   padding: 0 var(--space-3);
   color: var(--color-primary-hover);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 750;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -1953,9 +2047,9 @@ button.account-overview-card:focus-visible {
 }
 
 /* Busy only: an expired row never makes its action look disabled. */
-.invitation-resend[aria-disabled='true'] {
+.invitation-resend[aria-disabled="true"] {
   cursor: progress;
-  opacity: .7;
+  opacity: 0.7;
 }
 
 .member-password-flow {
@@ -1985,17 +2079,17 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.member-info-button:is(:hover, [aria-expanded='true']) {
+.member-info-button:is(:hover, [aria-expanded="true"]) {
   color: var(--color-primary-hover);
   background: var(--color-primary-soft);
 }
 
 .member-password-flow strong {
-  font-size: .86rem;
+  font-size: 0.86rem;
 }
 
 .member-password-flow span {
-  font-size: .7rem;
+  font-size: 0.7rem;
 }
 
 .member-add-grid {
@@ -2008,7 +2102,7 @@ button.account-overview-card:focus-visible {
 
 .member-role-choice small {
   color: var(--color-muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -2022,35 +2116,37 @@ button.account-overview-card:focus-visible {
 }
 
 .admin-action-panel .member-add-grid label {
-  font-size: .72rem;
+  font-size: 0.72rem;
 }
 
 .admin-action-panel .member-add-grid :is(input, select) {
   min-height: 40px;
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
 .member-field-error {
   color: var(--color-danger);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 650;
 }
 
-.admin-action-panel .member-add-form > button[type='submit'] {
+.admin-action-panel .member-add-form > button[type="submit"] {
   color: #fff;
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 780;
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
   cursor: pointer;
 }
 
-.admin-action-panel .member-add-form > button[type='submit']:hover:not(:disabled) {
+.admin-action-panel
+  .member-add-form
+  > button[type="submit"]:hover:not(:disabled) {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
 }
 
-.admin-action-panel .member-add-form > button[type='submit']:disabled {
+.admin-action-panel .member-add-form > button[type="submit"]:disabled {
   color: var(--color-muted);
   background: var(--color-surface-subtle);
   border-color: var(--color-line);
@@ -2059,8 +2155,12 @@ button.account-overview-card:focus-visible {
 }
 
 @media (max-width: 1180px) {
-  .admin-workspace { grid-template-columns: 176px minmax(0, 1fr); }
-  .member-table { min-width: 820px; }
+  .admin-workspace {
+    grid-template-columns: 176px minmax(0, 1fr);
+  }
+  .member-table {
+    min-width: 820px;
+  }
 }
 
 /* Box inventory */
@@ -2087,7 +2187,7 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-heading > strong {
   color: var(--color-primary-hover);
-  font-size: .75rem;
+  font-size: 0.75rem;
 }
 
 .box-inventory-summary {
@@ -2114,11 +2214,21 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-summary button + button { border-right: 0; }
-.box-inventory-summary button.is-unlocated { border-left-color: var(--color-primary); }
-.box-inventory-summary button:hover:not(:disabled) { background: var(--color-surface-info); }
-.box-inventory-summary button.is-active { background: var(--color-warning-soft); }
-.box-inventory-summary button.is-unlocated.is-active { background: var(--color-primary-soft); }
+.box-inventory-summary button + button {
+  border-right: 0;
+}
+.box-inventory-summary button.is-unlocated {
+  border-left-color: var(--color-primary);
+}
+.box-inventory-summary button:hover:not(:disabled) {
+  background: var(--color-surface-info);
+}
+.box-inventory-summary button.is-active {
+  background: var(--color-warning-soft);
+}
+.box-inventory-summary button.is-unlocated.is-active {
+  background: var(--color-primary-soft);
+}
 
 .box-inventory-summary strong {
   color: var(--color-ink);
@@ -2134,7 +2244,7 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-summary span {
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.25;
 }
@@ -2149,26 +2259,31 @@ button.account-overview-card:focus-visible {
 .box-inventory-summary small {
   flex: 0 0 auto;
   color: var(--color-muted);
-  font-size: .62rem;
+  font-size: 0.62rem;
   font-weight: 650;
 }
 
 .box-inventory-filters {
   display: grid;
   padding: 0 0 var(--space-2);
-  grid-template-columns: minmax(180px, 1.4fr) minmax(110px, .65fr) minmax(150px, 1fr) minmax(132px, .72fr) 36px;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(110px, 0.65fr) minmax(
+      150px,
+      1fr
+    ) minmax(132px, 0.72fr) 36px;
   align-items: end;
   gap: var(--space-3);
   border-bottom: 1px solid var(--color-line);
 }
 
-.box-inventory-filters label { min-width: 0; }
+.box-inventory-filters label {
+  min-width: 0;
+}
 
 .box-inventory-filters label > span:first-child {
   display: block;
   margin-bottom: 3px;
   color: var(--color-muted);
-  font-size: .62rem;
+  font-size: 0.62rem;
   font-weight: 650;
   line-height: 1.2;
 }
@@ -2178,11 +2293,14 @@ button.account-overview-card:focus-visible {
   min-height: 36px;
   height: 36px;
   padding-block: 4px;
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 650;
 }
 
-.box-inventory-search-control { position: relative; display: block; }
+.box-inventory-search-control {
+  position: relative;
+  display: block;
+}
 
 .box-inventory-search-control svg {
   position: absolute;
@@ -2193,7 +2311,9 @@ button.account-overview-card:focus-visible {
   transform: translateY(-50%);
 }
 
-.box-inventory-search-control input { padding-left: 38px; }
+.box-inventory-search-control input {
+  padding-left: 38px;
+}
 
 .box-inventory-reset-slot button {
   display: grid;
@@ -2238,39 +2358,48 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-qualification-toggle strong {
-  font-size: .74rem;
+  font-size: 0.74rem;
 }
 
 .box-inventory-qualification-controls {
   display: grid;
   padding: 4px 0 var(--space-2);
-  grid-template-columns: minmax(230px, 1.3fr) minmax(116px, .55fr) minmax(152px, .7fr) auto;
+  grid-template-columns: minmax(230px, 1.3fr) minmax(116px, 0.55fr) minmax(
+      152px,
+      0.7fr
+    ) auto;
   align-items: end;
   gap: var(--space-2);
 }
 
-.box-inventory-qualification-controls > label { min-width: 0; }
+.box-inventory-qualification-controls > label {
+  min-width: 0;
+}
 
-.box-inventory-qualification-controls > label:not(.box-inventory-suggestion-switch) > span:first-child {
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > span:first-child {
   display: block;
   margin-bottom: 3px;
   color: var(--color-muted);
-  font-size: .62rem;
+  font-size: 0.62rem;
   font-weight: 700;
 }
 
-.box-inventory-qualification-controls > label:not(.box-inventory-suggestion-switch) > input,
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > input,
 .box-inventory-month-control input {
   width: 100%;
   height: 36px;
   min-height: 36px;
   padding-block: 4px;
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 650;
 }
 
 .box-inventory-qualification-controls label.is-disabled {
-  opacity: .46;
+  opacity: 0.46;
 }
 
 .box-inventory-suggestion-switch {
@@ -2280,7 +2409,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 720;
   cursor: pointer;
 }
@@ -2311,7 +2440,7 @@ button.account-overview-card:focus-visible {
   left: 2px;
   width: 14px;
   height: 14px;
-  content: '';
+  content: "";
   background: var(--color-surface);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgb(20 45 55 / 20%);
@@ -2321,11 +2450,15 @@ button.account-overview-card:focus-visible {
   background: var(--color-primary);
 }
 
-.box-inventory-suggestion-switch input:checked + .box-inventory-switch-track::after {
+.box-inventory-suggestion-switch
+  input:checked
+  + .box-inventory-switch-track::after {
   left: 16px;
 }
 
-.box-inventory-suggestion-switch input:focus-visible + .box-inventory-switch-track {
+.box-inventory-suggestion-switch
+  input:focus-visible
+  + .box-inventory-switch-track {
   outline: 3px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
@@ -2334,7 +2467,7 @@ button.account-overview-card:focus-visible {
   min-height: 36px;
   padding: 0 var(--space-3);
   color: var(--color-ink-soft);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 720;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -2343,7 +2476,7 @@ button.account-overview-card:focus-visible {
   white-space: nowrap;
 }
 
-.box-inventory-aid-mode:is(:hover, [aria-pressed='true']) {
+.box-inventory-aid-mode:is(:hover, [aria-pressed="true"]) {
   color: var(--color-primary-hover);
   background: var(--color-primary-faint);
   border-color: var(--color-primary);
@@ -2358,11 +2491,13 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-month-control small {
   color: var(--color-muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 700;
 }
 
-.box-inventory-feedback { margin: 0; }
+.box-inventory-feedback {
+  margin: 0;
+}
 
 .box-inventory-selection-controls {
   display: flex;
@@ -2381,7 +2516,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 760;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -2393,7 +2528,7 @@ button.account-overview-card:focus-visible {
   border: 1px solid var(--color-line-strong);
 }
 
-.box-inventory-selection-mode[aria-pressed='true'] {
+.box-inventory-selection-mode[aria-pressed="true"] {
   color: var(--color-primary-hover);
   background: var(--color-primary-faint);
   border-color: var(--color-primary);
@@ -2404,14 +2539,14 @@ button.account-overview-card:focus-visible {
   align-items: baseline;
   gap: 5px;
   color: var(--color-ink-soft);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .box-inventory-selection-count strong {
   color: var(--color-primary-hover);
-  font-size: .88rem;
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2462,20 +2597,20 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-last-location small {
   color: var(--color-muted);
-  font-size: .6rem;
+  font-size: 0.6rem;
 }
 
 .box-inventory-last-location strong {
   overflow: hidden;
   color: var(--color-ink-soft);
-  font-size: .7rem;
+  font-size: 0.7rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-
 .box-inventory-list {
-  --inventory-columns: minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, .85fr) 36px;
+  --inventory-columns: minmax(164px, 1.35fr) minmax(140px, 1fr)
+    minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px;
   --inventory-min-width: 660px;
   min-width: 0;
   overflow-x: auto;
@@ -2485,7 +2620,8 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-list.has-selection-column {
-  --inventory-columns: 32px minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, .85fr) 36px;
+  --inventory-columns: 32px minmax(164px, 1.35fr) minmax(140px, 1fr)
+    minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px;
   --inventory-min-width: 692px;
 }
 
@@ -2501,7 +2637,7 @@ button.account-overview-card:focus-visible {
 .box-inventory-table-head {
   min-height: 32px;
   color: var(--color-muted);
-  font-size: .66rem;
+  font-size: 0.66rem;
   font-weight: 750;
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line);
@@ -2521,13 +2657,25 @@ button.account-overview-card:focus-visible {
   box-shadow: inset 2px 0 0 var(--inventory-state-color);
 }
 
-.box-inventory-row.is-alive { --inventory-state-color: var(--color-success); }
-.box-inventory-row.is-warning { --inventory-state-color: var(--color-warning); }
-.box-inventory-row.is-dead { background: var(--color-surface-subtle); }
-.box-inventory-row:last-child { border-bottom: 0; }
+.box-inventory-row.is-alive {
+  --inventory-state-color: var(--color-success);
+}
+.box-inventory-row.is-warning {
+  --inventory-state-color: var(--color-warning);
+}
+.box-inventory-row.is-dead {
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row:last-child {
+  border-bottom: 0;
+}
 .box-inventory-row:hover,
-.species-list-row:hover { background: var(--color-surface-subtle); }
-.box-inventory-row.is-selected { background: var(--color-primary-faint); }
+.species-list-row:hover {
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row.is-selected {
+  background: var(--color-primary-faint);
+}
 
 .box-inventory-suggestion {
   display: flex;
@@ -2538,7 +2686,11 @@ button.account-overview-card:focus-visible {
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-primary-hover);
-  background: color-mix(in srgb, var(--color-primary-faint) 55%, var(--color-surface));
+  background: color-mix(
+    in srgb,
+    var(--color-primary-faint) 55%,
+    var(--color-surface)
+  );
   border-top: 1px solid var(--color-line-soft);
 }
 
@@ -2547,7 +2699,7 @@ button.account-overview-card:focus-visible {
   min-width: 0;
   align-items: center;
   gap: 4px;
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 750;
 }
 
@@ -2565,7 +2717,7 @@ button.account-overview-card:focus-visible {
   cursor: help;
 }
 
-.box-inventory-suggestion-label button:is(:hover, [aria-expanded='true']) {
+.box-inventory-suggestion-label button:is(:hover, [aria-expanded="true"]) {
   background: var(--color-primary-soft);
 }
 
@@ -2576,7 +2728,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   gap: 6px;
   color: var(--color-primary-hover);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 750;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -2594,7 +2746,7 @@ button.account-overview-card:focus-visible {
   top: 50%;
   left: 4px;
   color: var(--color-ink-soft);
-  font-size: .56rem;
+  font-size: 0.56rem;
   font-weight: 800;
   line-height: 1;
   text-transform: uppercase;
@@ -2604,8 +2756,12 @@ button.account-overview-card:focus-visible {
   pointer-events: none;
 }
 
-.box-inventory-row.is-warning .box-inventory-row-status { color: var(--color-warning); }
-.box-inventory-row.is-dead .box-inventory-row-status { color: var(--color-muted); }
+.box-inventory-row.is-warning .box-inventory-row-status {
+  color: var(--color-warning);
+}
+.box-inventory-row.is-dead .box-inventory-row-status {
+  color: var(--color-muted);
+}
 
 .box-inventory-cell {
   display: flex;
@@ -2614,7 +2770,10 @@ button.account-overview-card:focus-visible {
   align-items: center;
 }
 
-.box-inventory-selection-cell { justify-content: center; padding-inline: 0; }
+.box-inventory-selection-cell {
+  justify-content: center;
+  padding-inline: 0;
+}
 
 .box-inventory-row-selection {
   display: grid;
@@ -2633,7 +2792,7 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-identity a {
   color: var(--color-primary-hover);
-  font-size: .86rem;
+  font-size: 0.86rem;
   font-weight: 800;
   font-style: italic;
   line-height: 1.3;
@@ -2648,7 +2807,9 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.box-inventory-cell a:hover { text-decoration: underline; }
+.box-inventory-cell a:hover {
+  text-decoration: underline;
+}
 
 .box-inventory-section :is(a, button, input, select):focus-visible {
   outline: 2px solid var(--color-primary);
@@ -2657,23 +2818,25 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-species {
   color: var(--color-ink-soft);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-style: italic;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
-.box-inventory-row.is-dead .box-inventory-identity a { color: var(--color-muted); }
+.box-inventory-row.is-dead .box-inventory-identity a {
+  color: var(--color-muted);
+}
 
 .box-inventory-location a {
   color: var(--color-primary-hover);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 700;
 }
 
 .box-inventory-location .is-muted {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   line-height: 1.3;
 }
 
@@ -2682,7 +2845,7 @@ button.account-overview-card:focus-visible {
   max-width: 100%;
   padding: 4px var(--space-2);
   color: var(--color-primary-hover);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.25;
   background: var(--color-surface);
@@ -2691,7 +2854,9 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-assign:hover { border-color: var(--color-primary); }
+.box-inventory-assign:hover {
+  border-color: var(--color-primary);
+}
 
 .box-inventory-dates {
   display: grid;
@@ -2709,13 +2874,13 @@ button.account-overview-card:focus-visible {
 .box-inventory-dates small,
 .box-inventory-counts small {
   color: var(--color-muted);
-  font-size: .66rem;
+  font-size: 0.66rem;
   line-height: 1.25;
 }
 
 .box-inventory-dates strong {
   color: var(--color-ink-soft);
-  font-size: .72rem;
+  font-size: 0.72rem;
   text-align: right;
   line-height: 1.25;
 }
@@ -2727,29 +2892,33 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
 }
 
-.box-inventory-counts > span:not(.box-inventory-no-measurement) { display: grid; gap: 0; }
+.box-inventory-counts > span:not(.box-inventory-no-measurement) {
+  display: grid;
+  gap: 0;
+}
 
 .box-inventory-counts strong {
   color: var(--color-primary);
-  font-size: .96rem;
+  font-size: 0.96rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
 
-.box-inventory-counts > span:nth-child(2) strong { color: var(--color-ephyrae); }
+.box-inventory-counts > span:nth-child(2) strong {
+  color: var(--color-ephyrae);
+}
 
 .box-inventory-no-measurement {
   grid-column: 1 / -1;
   color: var(--color-muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-style: italic;
 }
 
-.box-inventory-actions { justify-content: center; padding: 0; }
-
-
-
-
+.box-inventory-actions {
+  justify-content: center;
+  padding: 0;
+}
 
 .box-inventory-loading {
   padding: var(--space-4);
@@ -2766,7 +2935,7 @@ button.account-overview-card:focus-visible {
 .box-inventory-empty p {
   margin: 4px 0 0;
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
 .box-inventory-pagination {
@@ -2776,7 +2945,7 @@ button.account-overview-card:focus-visible {
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
 }
 
 .box-inventory-pagination div {
@@ -2803,9 +2972,10 @@ button.account-overview-card:focus-visible {
   cursor: not-allowed;
 }
 
-
 /* Donation lists reuse Inventory rows, Team headings and Laboratory dialogs. */
-.exchange-section + .exchange-section { margin-top: var(--space-8); }
+.exchange-section + .exchange-section {
+  margin-top: var(--space-8);
+}
 .exchange-heading {
   display: flex;
   align-items: center;
@@ -2814,35 +2984,102 @@ button.account-overview-card:focus-visible {
 }
 
 .exchange-filters {
-  grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1fr) minmax(140px, .9fr) 36px;
+  grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1fr) minmax(
+      140px,
+      0.9fr
+    ) 36px;
 }
 
 .exchange-list {
-  --inventory-columns: minmax(140px, 1fr) minmax(190px, 1.45fr) minmax(80px, .6fr) minmax(96px, .7fr) minmax(96px, .7fr) 36px;
+  --inventory-columns: minmax(140px, 1fr) minmax(190px, 1.45fr)
+    minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px;
   --inventory-min-width: 710px;
 }
 
-.exchange-row { box-shadow: none; }
-.exchange-box-code { color: var(--color-ink); font-size: .86rem; font-weight: 800; font-style: italic; line-height: 1.3; overflow-wrap: anywhere; }
-.exchange-institution, .exchange-type, .exchange-date { color: var(--color-ink-soft); font-size: .78rem; font-weight: 650; line-height: 1.3; }
-.exchange-institution { color: var(--color-ink); }
-.exchange-status { font-size: .76rem; font-weight: 750; line-height: 1.3; }
-.exchange-facts { display: grid; margin: 0 0 var(--space-4); grid-template-columns: minmax(150px, auto) minmax(0, 1fr); border-top: 1px solid var(--color-line-soft); }
-.exchange-facts > div { display: contents; }
-.exchange-facts :is(dt, dd) { margin: 0; padding: var(--space-2) 0; font-size: .82rem; line-height: 1.4; border-bottom: 1px solid var(--color-line-soft); }
-.exchange-facts dt { padding-right: var(--space-3); color: var(--color-muted); font-weight: 650; }
-.exchange-facts dd { color: var(--color-ink); font-weight: 650; overflow-wrap: anywhere; }
-.exchange-facts em { color: var(--color-ink-soft); font-weight: 500; }
+.exchange-row {
+  box-shadow: none;
+}
+.exchange-box-code {
+  color: var(--color-ink);
+  font-size: 0.86rem;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.exchange-institution,
+.exchange-type,
+.exchange-date {
+  color: var(--color-ink-soft);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.exchange-institution {
+  color: var(--color-ink);
+}
+.exchange-status {
+  font-size: 0.76rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.exchange-facts {
+  display: grid;
+  margin: 0 0 var(--space-4);
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+  border-top: 1px solid var(--color-line-soft);
+}
+.exchange-facts > div {
+  display: contents;
+}
+.exchange-facts :is(dt, dd) {
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.exchange-facts dt {
+  padding-right: var(--space-3);
+  color: var(--color-muted);
+  font-weight: 650;
+}
+.exchange-facts dd {
+  color: var(--color-ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.exchange-facts em {
+  color: var(--color-ink-soft);
+  font-weight: 500;
+}
 
 @container box-inventory (max-width: 650px) {
-  .box-inventory-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
-  .box-inventory-search { grid-column: 1 / 3; }
-  .box-inventory-reset-slot { grid-column: 3; grid-row: 1; }
-  .box-inventory-status-filter { grid-column: 1; }
-  .box-inventory-location-filter { grid-column: 2 / 4; }
-  .box-inventory-year-filter { grid-column: 1 / 4; }
-  .box-inventory-qualification-controls { grid-template-columns: minmax(0, 1fr) minmax(116px, .55fr); }
-  .box-inventory-suggestion-switch { grid-column: 1 / -1; }
+  .box-inventory-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  }
+  .box-inventory-search {
+    grid-column: 1 / 3;
+  }
+  .box-inventory-reset-slot {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .box-inventory-status-filter {
+    grid-column: 1;
+  }
+  .box-inventory-location-filter {
+    grid-column: 2 / 4;
+  }
+  .box-inventory-year-filter {
+    grid-column: 1 / 4;
+  }
+  .box-inventory-qualification-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(116px, 0.55fr);
+  }
+  .box-inventory-suggestion-switch {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Species: institutional catalog and dedicated Species page. */
@@ -2854,8 +3091,13 @@ button.account-overview-card:focus-visible {
   gap: var(--space-3);
 }
 
-.species-admin-heading { align-items: center; }
-.species-admin-actions { display: flex; gap: var(--space-2); }
+.species-admin-heading {
+  align-items: center;
+}
+.species-admin-actions {
+  display: flex;
+  gap: var(--space-2);
+}
 
 .species-admin-heading :is(.primary-button, .secondary-button) {
   display: inline-flex;
@@ -2864,7 +3106,9 @@ button.account-overview-card:focus-visible {
   white-space: nowrap;
 }
 
-.species-admin-filters { grid-template-columns: minmax(220px, 420px); }
+.species-admin-filters {
+  grid-template-columns: minmax(220px, 420px);
+}
 
 .species-admin-notice {
   display: flex;
@@ -2874,22 +3118,30 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: .82rem;
+  font-size: 0.82rem;
   background: var(--color-surface-info);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
 }
 
-.species-admin-notice p { margin: 0; }
-.species-admin-notice.is-error { color: var(--color-danger); background: var(--color-danger-soft); border-left-color: var(--color-danger); }
-.species-admin-notice .secondary-button { min-height: 36px; }
+.species-admin-notice p {
+  margin: 0;
+}
+.species-admin-notice.is-error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-left-color: var(--color-danger);
+}
+.species-admin-notice .secondary-button {
+  min-height: 36px;
+}
 
 .species-admin-link {
   min-height: 32px;
   padding: 0 var(--space-2);
   flex: 0 0 auto;
   color: var(--color-primary-hover);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 700;
   background: transparent;
   border: 0;
@@ -2897,8 +3149,13 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-admin-link:hover:not(:disabled) { background: var(--color-primary-soft); }
-.species-admin-link:disabled { opacity: .55; cursor: not-allowed; }
+.species-admin-link:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+.species-admin-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 /* Species identity, operational counts and the shared contextual menu. */
 .species-list {
@@ -2919,13 +3176,17 @@ button.account-overview-card:focus-visible {
 
 .species-list-header {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 500;
   border-bottom: 1px solid var(--color-line);
 }
 
-.species-list-header > span { padding: 6px var(--space-2); }
-.species-list-header .is-numeric { text-align: right; }
+.species-list-header > span {
+  padding: 6px var(--space-2);
+}
+.species-list-header .is-numeric {
+  text-align: right;
+}
 
 .species-list-row {
   min-height: 64px;
@@ -2934,36 +3195,46 @@ button.account-overview-card:focus-visible {
   border-bottom: 1px solid var(--color-line-soft);
 }
 
-.species-list-row:last-child { border-bottom: 0; }
-.species-list-name { min-width: 0; }
-.species-list-name:focus-visible { outline-offset: 2px; }
+.species-list-row:last-child {
+  border-bottom: 0;
+}
+.species-list-name {
+  min-width: 0;
+}
+.species-list-name:focus-visible {
+  outline-offset: 2px;
+}
 
 .species-list-code {
   color: var(--color-ink-soft);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 650;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
 }
 
 .species-list-count {
   padding-inline: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 :where(.species-list-worms, .species-list-kind) {
   color: var(--color-muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.species-list-kind { text-align: right; }
+.species-list-kind {
+  text-align: right;
+}
 
 /* A Species page is a full entity page: the section list is not kept beside it. */
-.admin-workspace.is-entity-page { grid-template-columns: minmax(0, 1fr); }
+.admin-workspace.is-entity-page {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 /* Species page header: the shared entity-header family, identity and actions. */
 .species-sheet-hero {
@@ -2977,15 +3248,17 @@ button.account-overview-card:focus-visible {
   align-content: center;
 }
 
-.species-sheet-hero h2 { line-height: 1.1; }
+.species-sheet-hero h2 {
+  line-height: 1.1;
+}
 
 .species-sheet-code {
-  margin-left: .35em;
+  margin-left: 0.35em;
   color: var(--color-ink-soft);
-  font-size: .62em;
+  font-size: 0.62em;
   font-style: normal;
   font-weight: 750;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
@@ -2996,12 +3269,15 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-ink-soft);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 650;
   list-style: none;
 }
 
-.species-sheet-context .is-muted { color: var(--color-muted); font-weight: 500; }
+.species-sheet-context .is-muted {
+  color: var(--color-muted);
+  font-weight: 500;
+}
 
 .species-sheet-context a {
   display: inline-flex;
@@ -3011,9 +3287,13 @@ button.account-overview-card:focus-visible {
   text-decoration: none;
 }
 
-.species-sheet-context a:hover { text-decoration: underline; }
+.species-sheet-context a:hover {
+  text-decoration: underline;
+}
 
-.species-action-stack { min-width: 230px; }
+.species-action-stack {
+  min-width: 230px;
+}
 
 .species-action-stack > button {
   display: inline-flex;
@@ -3029,19 +3309,31 @@ button.account-overview-card:focus-visible {
   margin: var(--space-2) 0 0;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
-.species-detail-facts > div { display: flex; align-items: baseline; gap: var(--space-2); }
-.species-detail-facts dt { color: var(--color-muted); font-size: .74rem; font-weight: 500; }
-.species-detail-facts dd { margin: 0; }
-.species-detail-facts .is-muted { color: var(--color-muted); }
+.species-detail-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.species-detail-facts dt {
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.species-detail-facts dd {
+  margin: 0;
+}
+.species-detail-facts .is-muted {
+  color: var(--color-muted);
+}
 
 .species-detail-code {
   color: var(--color-ink-soft);
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 650;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
 }
 
 .species-detail-facts a {
@@ -3053,25 +3345,32 @@ button.account-overview-card:focus-visible {
   text-decoration: none;
 }
 
-.species-detail-facts a:hover { text-decoration: underline; }
+.species-detail-facts a:hover {
+  text-decoration: underline;
+}
 
 :where(.species-detail-message, .species-detail-note) {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: .8rem;
+  font-size: 0.8rem;
   background: var(--color-surface-subtle);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
 }
 
-.species-detail-message strong { color: var(--color-primary-hover); letter-spacing: .04em; }
-.species-detail-note { border-left-color: var(--color-line-strong); }
+.species-detail-message strong {
+  color: var(--color-primary-hover);
+  letter-spacing: 0.04em;
+}
+.species-detail-note {
+  border-left-color: var(--color-line-strong);
+}
 
 .species-detail-empty {
   margin: 0;
   color: var(--color-muted);
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
 /* Always-visible strain tables with plain subtitles, without card framing. */
@@ -3095,7 +3394,11 @@ button.account-overview-card:focus-visible {
   list-style: none;
 }
 
-.species-strain { display: grid; min-width: 0; gap: var(--space-2); }
+.species-strain {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
 
 .species-strain-heading {
   display: flex;
@@ -3111,7 +3414,7 @@ button.account-overview-card:focus-visible {
   flex: 0 0 auto;
   min-height: 36px;
   padding: var(--space-2) var(--space-3);
-  font-size: .8rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
@@ -3122,13 +3425,14 @@ button.account-overview-card:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.species-strain-name { font-size: .88rem; }
+.species-strain-name {
+  font-size: 0.88rem;
+}
 
 .species-strain-provenance {
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
 }
-
 
 .species-strain-body {
   display: grid;
@@ -3143,10 +3447,24 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2) var(--space-6);
 }
 
-.species-strain-facts > div { display: grid; gap: 2px; }
-.species-strain-facts dt { color: var(--color-muted); font-size: .74rem; font-weight: 500; }
-.species-strain-facts dd { margin: 0; font-size: .92rem; font-weight: 700; }
-.species-strain-facts dd.is-muted { color: var(--color-muted); font-weight: 500; }
+.species-strain-facts > div {
+  display: grid;
+  gap: 2px;
+}
+.species-strain-facts dt {
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.species-strain-facts dd {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.species-strain-facts dd.is-muted {
+  color: var(--color-muted);
+  font-weight: 500;
+}
 
 .species-strain-notes {
   display: flex;
@@ -3154,7 +3472,7 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
 }
 
 /* Compact list of Species whose code needs review; each stays openable. */
@@ -3166,12 +3484,15 @@ button.account-overview-card:focus-visible {
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   color: var(--color-danger-hover);
-  font-size: .78rem;
+  font-size: 0.78rem;
   background: var(--color-danger-soft);
   border-radius: var(--radius-sm);
 }
 
-.species-code-issues p { margin: 0; font-weight: 700; }
+.species-code-issues p {
+  margin: 0;
+  font-weight: 700;
+}
 
 .species-code-issues ul {
   display: flex;
@@ -3188,7 +3509,9 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.species-code-issues a:hover { text-decoration: underline; }
+.species-code-issues a:hover {
+  text-decoration: underline;
+}
 
 .species-admin-section :is(a, button, input):focus-visible,
 .species-detail-page :is(a, button, input):focus-visible,
@@ -3198,13 +3521,28 @@ button.account-overview-card:focus-visible {
 }
 
 /* Search first; selection or manual entry reveals the final name and reference. */
-.species-form-dialog { --box-dialog-width: 620px; }
-.species-form-body { gap: var(--space-4); }
+.species-form-dialog {
+  --box-dialog-width: 620px;
+}
+.species-form-body {
+  gap: var(--space-4);
+}
 
-.species-form-actions > .species-manual-action { margin-inline-end: auto; }
+.species-form-actions > .species-manual-action {
+  margin-inline-end: auto;
+}
 
-.species-search-results { display: grid; min-width: 0; gap: var(--space-2); }
-.species-search-results > h3 { margin: 0; color: var(--color-ink-soft); font-size: .82rem; font-weight: 650; }
+.species-search-results {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+.species-search-results > h3 {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
 
 .species-search-field,
 .species-name-field {
@@ -3215,7 +3553,7 @@ button.account-overview-card:focus-visible {
 .species-search-field > label,
 .species-name-field > label {
   color: var(--color-muted);
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 650;
 }
 
@@ -3233,11 +3571,10 @@ button.account-overview-card:focus-visible {
   font-size: 1rem;
 }
 
-
 .species-search-hint {
   margin: 0;
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
   line-height: 1.4;
 }
 
@@ -3247,7 +3584,7 @@ button.account-overview-card:focus-visible {
   min-height: 32px;
   padding: var(--space-1) 0;
   color: var(--color-primary-hover);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 600;
   text-align: left;
   background: transparent;
@@ -3257,9 +3594,14 @@ button.account-overview-card:focus-visible {
 }
 
 .species-manual-action:hover:not(:disabled),
-.species-change-search:hover:not(:disabled) { text-decoration: underline; }
+.species-change-search:hover:not(:disabled) {
+  text-decoration: underline;
+}
 .species-manual-action:disabled,
-.species-change-search:disabled { opacity: .55; cursor: not-allowed; }
+.species-change-search:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 .species-final-heading {
   display: flex;
@@ -3270,7 +3612,10 @@ button.account-overview-card:focus-visible {
   gap: var(--space-1) var(--space-3);
 }
 
-.species-final-heading h3 { margin: 0; font-size: .88rem; }
+.species-final-heading h3 {
+  margin: 0;
+  font-size: 0.88rem;
+}
 
 .species-name-row {
   display: grid;
@@ -3278,7 +3623,9 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
 }
 
-.species-name-row.is-edit { grid-template-columns: minmax(0, 1fr) auto; }
+.species-name-row.is-edit {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 
 .species-form-dialog .species-name-input {
   min-height: 44px;
@@ -3308,7 +3655,7 @@ button.account-overview-card:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  font-size: .76rem;
+  font-size: 0.76rem;
   background: var(--color-surface-subtle);
   border-radius: var(--radius-sm);
 }
@@ -3330,7 +3677,9 @@ button.account-overview-card:focus-visible {
   text-decoration: none;
 }
 
-.species-worms-reference a:hover { text-decoration: underline; }
+.species-worms-reference a:hover {
+  text-decoration: underline;
+}
 
 .species-worms-accepted {
   display: flex;
@@ -3343,21 +3692,28 @@ button.account-overview-card:focus-visible {
 
 .species-worms-status {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.4;
 }
 
-.species-worms-status.is-accepted { color: var(--color-ink-soft); }
+.species-worms-status.is-accepted {
+  color: var(--color-ink-soft);
+}
 
-.species-worms-authority { color: var(--color-muted); font-size: .74rem; }
+.species-worms-authority {
+  color: var(--color-muted);
+  font-size: 0.74rem;
+}
 
-.species-worms-feedback:empty { display: none; }
+.species-worms-feedback:empty {
+  display: none;
+}
 
 .species-worms-note {
   margin: 0;
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
 .species-worms-results {
@@ -3371,7 +3727,9 @@ button.account-overview-card:focus-visible {
   border-radius: var(--radius-sm);
 }
 
-.species-worms-results li + li { border-top: 1px solid var(--color-line-soft); }
+.species-worms-results li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
 
 .species-worms-result {
   display: grid;
@@ -3389,15 +3747,22 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-worms-result:hover:not(:disabled) { background: var(--color-primary-faint); }
-.species-worms-result:disabled { opacity: .55; cursor: not-allowed; }
+.species-worms-result:hover:not(:disabled) {
+  background: var(--color-primary-faint);
+}
+.species-worms-result:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 .species-worms-result.is-selected {
   background: var(--color-primary-soft);
   border-left-color: var(--color-primary);
 }
 
-.species-worms-result:focus-visible { outline-offset: -2px; }
+.species-worms-result:focus-visible {
+  outline-offset: -2px;
+}
 
 .species-worms-result-name {
   display: flex;
@@ -3405,7 +3770,7 @@ button.account-overview-card:focus-visible {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  font-size: .86rem;
+  font-size: 0.86rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -3419,29 +3784,39 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
 }
 
-.species-worms-result-accepted { color: var(--color-ink-soft); font-size: .74rem; }
+.species-worms-result-accepted {
+  color: var(--color-ink-soft);
+  font-size: 0.74rem;
+}
 
 .species-worms-recorded,
 .species-selection-label {
   grid-column: 2;
   color: var(--color-muted);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 600;
   text-align: right;
 }
 
-.species-worms-recorded { grid-row: 1 / span 2; }
-.species-selection-label { color: var(--color-muted); font-size: .78rem; text-align: start; }
+.species-worms-recorded {
+  grid-row: 1 / span 2;
+}
+.species-selection-label {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  text-align: start;
+}
 
-.species-worms-result.is-recorded .species-worms-result-name { color: var(--color-ink-soft); }
+.species-worms-result.is-recorded .species-worms-result-name {
+  color: var(--color-ink-soft);
+}
 
 .species-worms-rank {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.4;
 }
-
 
 /* An adjusted name no longer matches the selected WoRMS record. */
 .species-worms-reference.is-mismatch {
@@ -3453,22 +3828,41 @@ button.account-overview-card:focus-visible {
   width: 100%;
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 650;
 }
 
 /* Strain creation from a Species detail */
-.strain-create-dialog { --box-dialog-width: 520px; }
-.strain-create-species { margin: 2px 0 0; color: var(--color-muted); font-size: .8rem; }
-.strain-location-fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
-.strain-location-fieldset legend { padding: 0; font-weight: 650; }
-.strain-location-modes { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.strain-create-dialog {
+  --box-dialog-width: 520px;
+}
+.strain-create-species {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.strain-location-fieldset {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.strain-location-fieldset legend {
+  padding: 0;
+  font-weight: 650;
+}
+.strain-location-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
 .strain-location-mode {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   gap: var(--space-2);
-  font-size: .86rem;
+  font-size: 0.86rem;
   overflow-wrap: normal;
 }
 .strain-location-mode input[type="radio"] {
@@ -3479,13 +3873,38 @@ button.account-overview-card:focus-visible {
   padding: 0;
   flex: 0 0 auto;
 }
-.strain-location-new { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: var(--space-2); }
-.strain-gps-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.strain-country-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.strain-location-field { display: grid; gap: 4px; min-width: 0; font-size: .82rem; }
-.strain-location-code-field input { text-transform: uppercase; letter-spacing: .08em; }
-.strain-field-error { color: var(--color-danger); font-size: .68rem; font-weight: 650; }
-.strain-code-preview { margin: var(--space-2) 0 0; }
+.strain-location-new {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  gap: var(--space-2);
+}
+.strain-gps-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.strain-country-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.strain-location-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.strain-location-code-field input {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.strain-field-error {
+  color: var(--color-danger);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+.strain-code-preview {
+  margin: var(--space-2) 0 0;
+}
 /* Buttons and inputs use the species dialog focus rule; add the location select. */
 .strain-create-dialog select:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -3494,7 +3913,9 @@ button.account-overview-card:focus-visible {
 
 /* Species code-change preview: a read-only simulation opened from the Species
    detail. One bounded panel, dense before/after rows, no decorative metrics. */
-.species-code-change-trigger[aria-expanded="true"] { background: var(--color-primary-soft); }
+.species-code-change-trigger[aria-expanded="true"] {
+  background: var(--color-primary-soft);
+}
 
 .code-change-panel {
   display: grid;
@@ -3513,7 +3934,10 @@ button.account-overview-card:focus-visible {
   gap: var(--space-3);
 }
 
-.code-change-heading h3 { margin: 0; font-size: .96rem; }
+.code-change-heading h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
 
 .code-change-context {
   display: flex;
@@ -3521,17 +3945,20 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: 0 var(--space-3);
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
-.code-change-context em { color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.code-change-context em {
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
 
 /* Always visible: a preview must never read as an applied change. */
 .code-change-simulation {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 650;
   background: var(--color-surface-info);
   border-left: 3px solid var(--color-primary);
@@ -3545,19 +3972,29 @@ button.account-overview-card:focus-visible {
   gap: var(--space-1) var(--space-3);
 }
 
-.code-change-field { display: grid; min-width: 0; gap: 4px; }
-.code-change-field-label { color: var(--color-muted); font-size: .74rem; font-weight: 500; }
+.code-change-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.code-change-field-label {
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
 
 :where(.code-change-current, .code-change-form input) {
   display: flex;
   min-height: 40px;
   align-items: center;
-  font-size: .95rem;
+  font-size: 0.95rem;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
 }
 
-.code-change-current { color: var(--color-ink-soft); }
+.code-change-current {
+  color: var(--color-ink-soft);
+}
 
 .code-change-form input {
   width: 100%;
@@ -3569,17 +4006,42 @@ button.account-overview-card:focus-visible {
   border-radius: var(--radius-sm);
 }
 
-.code-change-form input[aria-invalid="true"] { border-color: var(--color-danger); }
-.code-change-arrow { min-height: 40px; align-content: center; color: var(--color-muted); }
-.code-change-submit { min-height: 40px; white-space: nowrap; }
-.code-change-form > p { grid-column: 1 / -1; }
+.code-change-form input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+.code-change-arrow {
+  min-height: 40px;
+  align-content: center;
+  color: var(--color-muted);
+}
+.code-change-submit {
+  min-height: 40px;
+  white-space: nowrap;
+}
+.code-change-form > p {
+  grid-column: 1 / -1;
+}
 
-:where(.code-change-hint, .code-change-problem) { margin: 0; font-size: .74rem; }
-.code-change-hint { color: var(--color-muted); }
-.code-change-problem { color: var(--color-danger); font-weight: 650; }
-.code-change-live:empty { display: none; }
+:where(.code-change-hint, .code-change-problem) {
+  margin: 0;
+  font-size: 0.74rem;
+}
+.code-change-hint {
+  color: var(--color-muted);
+}
+.code-change-problem {
+  color: var(--color-danger);
+  font-weight: 650;
+}
+.code-change-live:empty {
+  display: none;
+}
 
-.code-change-impact { display: grid; min-width: 0; gap: var(--space-4); }
+.code-change-impact {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
 
 .code-change-verdict {
   display: grid;
@@ -3590,12 +4052,27 @@ button.account-overview-card:focus-visible {
   border-radius: var(--radius-sm);
 }
 
-.code-change-verdict.is-blocked { background: var(--color-danger-soft); border-left-color: var(--color-danger); }
-.code-change-verdict :is(h4, p) { margin: 0; }
-.code-change-verdict h4 { font-size: .95rem; }
-.code-change-verdict.is-blocked h4 { color: var(--color-danger-hover); }
-.code-change-verdict-note { color: var(--color-ink-soft); font-size: .8rem; }
-.code-change-invariant { color: var(--color-muted); font-size: .76rem; }
+.code-change-verdict.is-blocked {
+  background: var(--color-danger-soft);
+  border-left-color: var(--color-danger);
+}
+.code-change-verdict :is(h4, p) {
+  margin: 0;
+}
+.code-change-verdict h4 {
+  font-size: 0.95rem;
+}
+.code-change-verdict.is-blocked h4 {
+  color: var(--color-danger-hover);
+}
+.code-change-verdict-note {
+  color: var(--color-ink-soft);
+  font-size: 0.8rem;
+}
+.code-change-invariant {
+  color: var(--color-muted);
+  font-size: 0.76rem;
+}
 
 .code-change-codes {
   display: flex;
@@ -3603,45 +4080,75 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2);
   font-size: 1.15rem;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
 }
 
 .code-change-codes-label {
   margin-right: var(--space-1);
   color: var(--color-muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 500;
   letter-spacing: 0;
 }
 
-.code-change-old { color: var(--color-ink-soft); font-weight: 600; }
-.code-change-new { color: var(--color-primary-hover); }
+.code-change-old {
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+.code-change-new {
+  color: var(--color-primary-hover);
+}
 
 .code-change-facts {
   display: flex;
   margin: 0;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
-.code-change-facts > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
-.code-change-facts dt { color: var(--color-ink-soft); }
-.code-change-facts dd { display: flex; margin: 0; align-items: baseline; gap: var(--space-2); }
-.code-change-facts strong { font-variant-numeric: tabular-nums; }
-.code-change-facts small { color: var(--color-muted); font-size: .72rem; }
+.code-change-facts > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.code-change-facts dt {
+  color: var(--color-ink-soft);
+}
+.code-change-facts dd {
+  display: flex;
+  margin: 0;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.code-change-facts strong {
+  font-variant-numeric: tabular-nums;
+}
+.code-change-facts small {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
 
-:where(.code-change-issues, .code-change-records) { display: grid; min-width: 0; gap: var(--space-2); }
+:where(.code-change-issues, .code-change-records) {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
 
 :where(.code-change-issues, .code-change-records) h4 {
   display: flex;
   margin: 0;
   align-items: baseline;
   gap: var(--space-2);
-  font-size: .88rem;
+  font-size: 0.88rem;
 }
 
-.code-change-issues h4 span { color: var(--color-muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.code-change-issues h4 span {
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .code-change-issues ul {
   display: grid;
@@ -3655,15 +4162,28 @@ button.account-overview-card:focus-visible {
   display: grid;
   padding: var(--space-2) var(--space-3);
   gap: 2px;
-  font-size: .82rem;
+  font-size: 0.82rem;
   border-bottom: 1px solid var(--color-line-soft);
   border-left: 3px solid var(--color-warning);
 }
 
-.code-change-issues.is-blocker li { border-left-color: var(--color-danger); }
-.code-change-issues li p { margin: 0; overflow-wrap: anywhere; }
-.code-change-issues li small { color: var(--color-muted); font-size: .74rem; }
-.code-change-issue-records { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--space-2); }
+.code-change-issues.is-blocker li {
+  border-left-color: var(--color-danger);
+}
+.code-change-issues li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.code-change-issues li small {
+  color: var(--color-muted);
+  font-size: 0.74rem;
+}
+.code-change-issue-records {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
 
 .code-change-issue-records code {
   color: var(--color-ink-soft);
@@ -3681,7 +4201,11 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2) var(--space-3);
 }
 
-.code-change-filters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.code-change-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 
 .code-change-filters button {
   display: inline-flex;
@@ -3690,7 +4214,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 650;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -3698,7 +4222,9 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.code-change-filters button:hover { background: var(--color-primary-faint); }
+.code-change-filters button:hover {
+  background: var(--color-primary-faint);
+}
 
 .code-change-filters button.is-active {
   color: var(--color-primary-hover);
@@ -3706,11 +4232,14 @@ button.account-overview-card:focus-visible {
   border-color: var(--color-primary);
 }
 
-.code-change-filters button span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.code-change-filters button span {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
 
 .code-change-table {
   width: 100%;
-  font-size: .82rem;
+  font-size: 0.82rem;
   border-collapse: collapse;
   border-top: 1px solid var(--color-line);
 }
@@ -3724,39 +4253,83 @@ button.account-overview-card:focus-visible {
 
 .code-change-table thead th {
   color: var(--color-muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 500;
   white-space: nowrap;
 }
 
-.code-change-table tbody th { font-weight: 600; }
-.code-change-table .is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.code-change-table tbody th {
+  font-weight: 600;
+}
+.code-change-table .is-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 .code-change-table :is(.code-change-old, .code-change-proposed) {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-.code-change-proposed { color: var(--color-ink); font-weight: 600; }
+.code-change-proposed {
+  color: var(--color-ink);
+  font-weight: 600;
+}
 /* Only the Species code segment differs from the current identifier. */
-.code-change-proposed strong { color: var(--color-primary-hover); font-weight: 800; }
+.code-change-proposed strong {
+  color: var(--color-primary-hover);
+  font-weight: 800;
+}
 .code-change-proposed.is-blocked,
-.code-change-proposed.is-blocked strong { color: var(--color-muted); }
-.code-change-kept { color: var(--color-muted); }
+.code-change-proposed.is-blocked strong {
+  color: var(--color-muted);
+}
+.code-change-kept {
+  color: var(--color-muted);
+}
 
-.code-change-strain small { display: block; color: var(--color-muted); font-size: .72rem; font-weight: 400; }
+.code-change-strain small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 400;
+}
 
-.code-change-consequence { border-left: 3px solid transparent; }
-.code-change-consequence strong { display: block; font-size: .78rem; }
-.code-change-consequence small { display: block; margin-top: 2px; color: var(--color-muted); font-size: .74rem; line-height: 1.3; }
-.code-change-consequence.is-rename strong { color: var(--color-primary-hover); }
-.code-change-consequence.is-blocked { border-left-color: var(--color-danger); }
-.code-change-consequence.is-blocked strong { color: var(--color-danger-hover); }
-.code-change-consequence.is-unchanged strong { color: var(--color-ink-soft); }
+.code-change-consequence {
+  border-left: 3px solid transparent;
+}
+.code-change-consequence strong {
+  display: block;
+  font-size: 0.78rem;
+}
+.code-change-consequence small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+.code-change-consequence.is-rename strong {
+  color: var(--color-primary-hover);
+}
+.code-change-consequence.is-blocked {
+  border-left-color: var(--color-danger);
+}
+.code-change-consequence.is-blocked strong {
+  color: var(--color-danger-hover);
+}
+.code-change-consequence.is-unchanged strong {
+  color: var(--color-ink-soft);
+}
 
-.code-change-more { justify-self: start; min-height: 36px; }
+.code-change-more {
+  justify-self: start;
+  min-height: 36px;
+}
 
-.code-change-history { font-size: .8rem; }
+.code-change-history {
+  font-size: 0.8rem;
+}
 
 .code-change-history > summary {
   width: fit-content;
@@ -3765,7 +4338,10 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.code-change-history p { margin: var(--space-2) 0 0; color: var(--color-ink-soft); }
+.code-change-history p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-ink-soft);
+}
 
 .code-change-dependencies {
   display: grid;
@@ -3782,8 +4358,14 @@ button.account-overview-card:focus-visible {
   border-bottom: 1px solid var(--color-line-soft);
 }
 
-.code-change-dependencies dt { color: var(--color-ink-soft); }
-.code-change-dependencies dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.code-change-dependencies dt {
+  color: var(--color-ink-soft);
+}
+.code-change-dependencies dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
 
 .code-change-panel :is(a, button, input, summary):focus-visible {
   outline: 2px solid var(--color-primary);

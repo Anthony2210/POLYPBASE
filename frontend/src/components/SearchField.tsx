@@ -34,14 +34,20 @@ export default function SearchField({
 
   return (
     <form
-      className={variant === 'control-deck' ? 'search-field is-control-deck' : 'search-field'}
+      className={
+        variant === 'control-deck'
+          ? 'search-field is-control-deck'
+          : 'search-field'
+      }
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit?.();
       }}
     >
       <label>
-        <span className={variant === 'control-deck' ? 'sr-only' : undefined}>{labels.label}</span>
+        <span className={variant === 'control-deck' ? 'sr-only' : undefined}>
+          {labels.label}
+        </span>
         <input
           ref={inputRef}
           aria-activedescendant={activeDescendant}

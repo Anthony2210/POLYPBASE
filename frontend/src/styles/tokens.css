@@ -2,7 +2,8 @@
   color-scheme: light;
 
   --font-body: "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  --font-display: "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-display:
+    "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
 
   --color-ink: #101923;
   --color-ink-soft: #344451;

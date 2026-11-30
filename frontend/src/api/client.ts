@@ -8,9 +8,13 @@ const inFlightGetRequests = new Map<string, Promise<unknown>>();
 let organizationResourceController: AbortController | null = null;
 const temperatureHistoryListeners = new Set<() => void>();
 
-export function subscribeTemperatureHistoryChanges(listener: () => void): () => void {
+export function subscribeTemperatureHistoryChanges(
+  listener: () => void,
+): () => void {
   temperatureHistoryListeners.add(listener);
-  return () => { temperatureHistoryListeners.delete(listener); };
+  return () => {
+    temperatureHistoryListeners.delete(listener);
+  };
 }
 
 export class ApiResourceCancelledError extends Error {
@@ -30,14 +34,19 @@ export async function apiGetResource(
   path: string,
   options: { signal?: AbortSignal; contextSignal?: AbortSignal } = {},
 ): Promise<string> {
-  const contextSignal = options.contextSignal ?? getOrganizationResourceSignal();
+  const contextSignal =
+    options.contextSignal ?? getOrganizationResourceSignal();
   const controller = new AbortController();
-  const signals = [contextSignal, options.signal].filter((signal): signal is AbortSignal => Boolean(signal));
+  const signals = [contextSignal, options.signal].filter(
+    (signal): signal is AbortSignal => Boolean(signal),
+  );
   const abort = () => {
     const source = signals.find((signal) => signal.aborted);
     if (source) controller.abort(source.reason);
   };
-  signals.forEach((signal) => signal.addEventListener('abort', abort, { once: true }));
+  signals.forEach((signal) =>
+    signal.addEventListener('abort', abort, { once: true }),
+  );
   abort();
   const { signal } = controller;
   let onAbort: () => void = () => {};
@@ -54,13 +63,22 @@ export async function apiGetResource(
     }
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin) {
-      throw new ApiError(400, 'Organization resources must use the app origin.');
+      throw new ApiError(
+        400,
+        'Organization resources must use the app origin.',
+      );
     }
-    const response = await fetch(path, { credentials: 'include', cache: 'no-store', headers, signal });
+    const response = await fetch(path, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers,
+      signal,
+    });
     signal.throwIfAborted();
     const text = await response.text();
     signal.throwIfAborted();
-    if (!response.ok) throw new ApiError(response.status, 'Resource retrieval failed.', text);
+    if (!response.ok)
+      throw new ApiError(response.status, 'Resource retrieval failed.', text);
     return text;
   }
 
@@ -87,7 +105,9 @@ export function getStoredActiveOrganizationId(): number | null {
   const value = window.localStorage.getItem(ACTIVE_ORGANIZATION_STORAGE_KEY);
   if (!value) return null;
   const organizationId = Number(value);
-  return Number.isInteger(organizationId) && organizationId > 0 ? organizationId : null;
+  return Number.isInteger(organizationId) && organizationId > 0
+    ? organizationId
+    : null;
 }
 
 export function setActiveOrganizationContext(organizationId: number | null) {
@@ -95,25 +115,37 @@ export function setActiveOrganizationContext(organizationId: number | null) {
   if (organizationId == null) {
     window.localStorage.removeItem(ACTIVE_ORGANIZATION_STORAGE_KEY);
   } else {
-    window.localStorage.setItem(ACTIVE_ORGANIZATION_STORAGE_KEY, String(organizationId));
+    window.localStorage.setItem(
+      ACTIVE_ORGANIZATION_STORAGE_KEY,
+      String(organizationId),
+    );
   }
   if (previousOrganizationId !== organizationId) {
     // A return to this organization must not join a detail read from its old lifetime.
     const prefix = `${previousOrganizationId ?? 'none'}:`;
     for (const key of inFlightGetRequests.keys()) {
-      if (key.startsWith(prefix) && /^\/api\/boxes\/\d+\/$/.test(key.slice(prefix.length))) {
+      if (
+        key.startsWith(prefix) &&
+        /^\/api\/boxes\/\d+\/$/.test(key.slice(prefix.length))
+      ) {
         inFlightGetRequests.delete(key);
       }
     }
   }
-  if (previousOrganizationId !== organizationId && organizationResourceController) {
+  if (
+    previousOrganizationId !== organizationId &&
+    organizationResourceController
+  ) {
     const previousController = organizationResourceController;
     organizationResourceController = new AbortController();
     previousController.abort(new ApiResourceCancelledError());
   }
 }
 
-export async function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
   if (!canShareGetRequest(options)) {
     return apiRequest<T>(path, options);
   }
@@ -130,7 +162,8 @@ export async function apiGet<T>(path: string, options: RequestOptions = {}): Pro
 
   // Only remove our own entry: it may have been invalidated and replaced.
   const forget = () => {
-    if (inFlightGetRequests.get(requestKey) === request) inFlightGetRequests.delete(requestKey);
+    if (inFlightGetRequests.get(requestKey) === request)
+      inFlightGetRequests.delete(requestKey);
   };
   const request: Promise<T> = apiRequest<T>(path, options).then(
     (data) => {
@@ -153,13 +186,17 @@ export async function apiGet<T>(path: string, options: RequestOptions = {}): Pro
  * captured the state before the mutation. Callers already awaiting the old
  * request keep their promise.
  */
-export function invalidateInFlightGet(path: string, organizationId?: number | null) {
+export function invalidateInFlightGet(
+  path: string,
+  organizationId?: number | null,
+) {
   if (organizationId !== undefined) {
     inFlightGetRequests.delete(`${organizationId ?? 'none'}:${path}`);
     return;
   }
   for (const key of [...inFlightGetRequests.keys()]) {
-    if (key.slice(key.indexOf(':') + 1) === path) inFlightGetRequests.delete(key);
+    if (key.slice(key.indexOf(':') + 1) === path)
+      inFlightGetRequests.delete(key);
   }
 }
 
@@ -167,9 +204,16 @@ export async function apiEnsureCsrfCookie(options: RequestOptions = {}) {
   return apiGet<{ detail: string }>('/api/auth/session/', options);
 }
 
-export async function apiPost<T>(path: string, payload: unknown, options: RequestOptions = {}): Promise<T> {
-  const temperatureContext = /^\/api\/thermal-zones\/\d+\/temperature\/$/.test(path)
-    ? getOrganizationResourceSignal() : null;
+export async function apiPost<T>(
+  path: string,
+  payload: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
+  const temperatureContext = /^\/api\/thermal-zones\/\d+\/temperature\/$/.test(
+    path,
+  )
+    ? getOrganizationResourceSignal()
+    : null;
   const result = await apiRequest<T>(path, {
     ...options,
     method: 'POST',
@@ -187,7 +231,11 @@ export async function apiPost<T>(path: string, payload: unknown, options: Reques
   return result;
 }
 
-export async function apiPatch<T>(path: string, payload: unknown, options: RequestOptions = {}): Promise<T> {
+export async function apiPatch<T>(
+  path: string,
+  payload: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
   return apiRequest<T>(path, {
     ...options,
     method: 'PATCH',
@@ -208,7 +256,14 @@ export async function apiDelete<T>(path: string): Promise<T> {
   });
 }
 
-export async function apiDownload(path: string, options: { signal?: AbortSignal; fileName?: string; isCurrent?: () => boolean } = {}): Promise<string> {
+export async function apiDownload(
+  path: string,
+  options: {
+    signal?: AbortSignal;
+    fileName?: string;
+    isCurrent?: () => boolean;
+  } = {},
+): Promise<string> {
   const context = getOrganizationResourceSignal();
   context.throwIfAborted();
   options.signal?.throwIfAborted();
@@ -233,9 +288,12 @@ export async function apiDownload(path: string, options: { signal?: AbortSignal;
   const blob = await response.blob();
   context.throwIfAborted();
   options.signal?.throwIfAborted();
-  if (options.isCurrent && !options.isCurrent()) throw new ApiResourceCancelledError();
+  if (options.isCurrent && !options.isCurrent())
+    throw new ApiResourceCancelledError();
   const disposition = response.headers.get('content-disposition');
-  const fileName = disposition ? getDownloadFileName(disposition) : options.fileName ?? getDownloadFileName(null);
+  const fileName = disposition
+    ? getDownloadFileName(disposition)
+    : (options.fileName ?? getDownloadFileName(null));
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
 
@@ -248,15 +306,23 @@ export async function apiDownload(path: string, options: { signal?: AbortSignal;
   return fileName;
 }
 
-async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
     ...options,
-    headers: buildRequestHeaders(options.headers, options.skipOrganizationContext),
+    headers: buildRequestHeaders(
+      options.headers,
+      options.skipOrganizationContext,
+    ),
   });
 
   const contentType = response.headers.get('content-type') ?? '';
-  const data = contentType.includes('application/json') ? await response.json() : null;
+  const data = contentType.includes('application/json')
+    ? await response.json()
+    : null;
 
   if (!response.ok) {
     const detail = getErrorDetail(data) ?? 'La requete a echoue.';
@@ -266,7 +332,10 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
   return data as T;
 }
 
-function buildRequestHeaders(input?: HeadersInit, skipOrganizationContext = false) {
+function buildRequestHeaders(
+  input?: HeadersInit,
+  skipOrganizationContext = false,
+) {
   const headers = new Headers(input);
   const organizationId = getStoredActiveOrganizationId();
 

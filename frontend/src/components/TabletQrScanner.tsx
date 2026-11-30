@@ -29,14 +29,7 @@ export default function TabletQrScanner({
   onResolveBoxCode?: (code: string) => Promise<number | null>;
   onSelectBox: (id: number) => void;
 }) {
-  const {
-    found,
-    permission,
-    secureContext,
-    start,
-    stop,
-    unsupported,
-  } = labels;
+  const { found, permission, secureContext, start, stop, unsupported } = labels;
   const boxesRef = useRef(boxes);
   const onSelectBoxRef = useRef(onSelectBox);
   const onResolveBoxCodeRef = useRef(onResolveBoxCode);
@@ -97,10 +90,14 @@ export default function TabletQrScanner({
           },
           video,
           (result) => {
-            if (!result || isCancelled || hasDetectedBox || isResolvingCode) return;
+            if (!result || isCancelled || hasDetectedBox || isResolvingCode)
+              return;
 
             const scannedValue = result.getText();
-            const scannedBoxId = getBoxIdFromQrValue(scannedValue, boxesRef.current);
+            const scannedBoxId = getBoxIdFromQrValue(
+              scannedValue,
+              boxesRef.current,
+            );
             if (scannedBoxId != null) {
               selectScannedBox(scannedBoxId);
               return;
@@ -109,7 +106,12 @@ export default function TabletQrScanner({
             // Not among the loaded boxes: look the code up once per distinct value.
             const resolveBoxCode = onResolveBoxCodeRef.current;
             const scannedCode = getBoxCodeFromQrValue(scannedValue);
-            if (!resolveBoxCode || !scannedCode || unknownCodes.has(scannedCode)) return;
+            if (
+              !resolveBoxCode ||
+              !scannedCode ||
+              unknownCodes.has(scannedCode)
+            )
+              return;
 
             isResolvingCode = true;
             void resolveBoxCode(scannedCode)
@@ -118,7 +120,8 @@ export default function TabletQrScanner({
                   unknownCodes.add(scannedCode);
                   return;
                 }
-                if (!isCancelled && !hasDetectedBox) selectScannedBox(resolvedBoxId);
+                if (!isCancelled && !hasDetectedBox)
+                  selectScannedBox(resolvedBoxId);
               })
               .catch(() => {
                 unknownCodes.add(scannedCode);
@@ -151,7 +154,11 @@ export default function TabletQrScanner({
   }, [isScanning, found, permission, secureContext, unsupported]);
 
   return (
-    <section className={isScanning ? 'tablet-scanner-panel is-scanning' : 'tablet-scanner-panel'}>
+    <section
+      className={
+        isScanning ? 'tablet-scanner-panel is-scanning' : 'tablet-scanner-panel'
+      }
+    >
       <button
         className="scanner-preview"
         type="button"
@@ -168,7 +175,9 @@ export default function TabletQrScanner({
         {isScanning ? (
           <>
             <video ref={videoRef} muted playsInline />
-            <span className="scanner-live-label" aria-live="polite">{isStarting ? labels.loading : stop}</span>
+            <span className="scanner-live-label" aria-live="polite">
+              {isStarting ? labels.loading : stop}
+            </span>
           </>
         ) : (
           <span className="scanner-placeholder">
@@ -184,12 +193,18 @@ export default function TabletQrScanner({
         )}
       </button>
 
-      {message ? <p className="scanner-status" aria-live="polite">{message}</p> : null}
+      {message ? (
+        <p className="scanner-status" aria-live="polite">
+          {message}
+        </p>
+      ) : null}
     </section>
   );
 }
 
-function stopQrScanner(scannerControlsRef: { current: IScannerControls | null }) {
+function stopQrScanner(scannerControlsRef: {
+  current: IScannerControls | null;
+}) {
   scannerControlsRef.current?.stop();
   scannerControlsRef.current = null;
 }

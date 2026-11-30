@@ -14,11 +14,14 @@ export default function QuickCountButtons({
   const [lastPressed, setLastPressed] = useState<number | null>(null);
   const resetTimerRef = useRef<number | null>(null);
 
-  useEffect(() => () => {
-    if (resetTimerRef.current != null) {
-      window.clearTimeout(resetTimerRef.current);
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (resetTimerRef.current != null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    },
+    [],
+  );
 
   function handleAdd(value: number) {
     triggerHaptic(8);

@@ -6,7 +6,8 @@ import ts from 'typescript';
 import { appHarness, boxAst as ast } from './app-operation-test-harness.mjs';
 import { stepperHarness } from './ui-primitives-test-harness.mjs';
 
-const read = path => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+const read = (path) =>
+  readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const app = read('components/BoxPage.tsx');
 const boxCss = read('styles/pages/box-detail.css');
 const phoneCss = read('styles/responsive/phone.css');
@@ -20,21 +21,51 @@ function nodes(root, predicate) {
   return found;
 }
 function attribute(element, name) {
-  return element.attributes.properties.find(attr => ts.isJsxAttribute(attr) && attr.name.text === name)?.initializer;
+  return element.attributes.properties.find(
+    (attr) => ts.isJsxAttribute(attr) && attr.name.text === name,
+  )?.initializer;
 }
 
-for (const [field, id] of [['polyp', 'polyps'], ['ephyrae', 'ephyrae']]) {
+for (const [field, id] of [
+  ['polyp', 'polyps'],
+  ['ephyrae', 'ephyrae'],
+]) {
   test(`${field} controls are outside labels explicitly associated with the number input`, () => {
-    const wrapper = nodes(ast, node => ts.isJsxElement(node)
-      && attribute(node.openingElement, 'className')?.text === `measurement-count-field measurement-${field}-field`)[0];
+    const wrapper = nodes(
+      ast,
+      (node) =>
+        ts.isJsxElement(node) &&
+        attribute(node.openingElement, 'className')?.text ===
+          `measurement-count-field measurement-${field}-field`,
+    )[0];
     assert.ok(wrapper);
     assert.equal(wrapper.openingElement.tagName.getText(ast), 'div');
-    const labels = nodes(wrapper, ts.isJsxElement).filter(node => node.openingElement.tagName.getText(ast) === 'label');
+    const labels = nodes(wrapper, ts.isJsxElement).filter(
+      (node) => node.openingElement.tagName.getText(ast) === 'label',
+    );
     assert.equal(labels.length, 1);
-    assert.equal(attribute(labels[0].openingElement, 'htmlFor').text, `measurement-${id}`);
-    assert.equal(nodes(labels[0], node => (ts.isJsxElement(node) && ['button', 'StepperButton', 'QuickCountButtons'].includes(node.openingElement.tagName.getText(ast)))
-      || (ts.isJsxSelfClosingElement(node) && ['button', 'StepperButton', 'QuickCountButtons'].includes(node.tagName.getText(ast)))).length, 0);
-    const input = nodes(wrapper, ts.isJsxSelfClosingElement).find(node => node.tagName.getText(ast) === 'input');
+    assert.equal(
+      attribute(labels[0].openingElement, 'htmlFor').text,
+      `measurement-${id}`,
+    );
+    assert.equal(
+      nodes(
+        labels[0],
+        (node) =>
+          (ts.isJsxElement(node) &&
+            ['button', 'StepperButton', 'QuickCountButtons'].includes(
+              node.openingElement.tagName.getText(ast),
+            )) ||
+          (ts.isJsxSelfClosingElement(node) &&
+            ['button', 'StepperButton', 'QuickCountButtons'].includes(
+              node.tagName.getText(ast),
+            )),
+      ).length,
+      0,
+    );
+    const input = nodes(wrapper, ts.isJsxSelfClosingElement).find(
+      (node) => node.tagName.getText(ast) === 'input',
+    );
     assert.equal(attribute(input, 'id').text, `measurement-${id}`);
   });
 }
@@ -44,60 +75,101 @@ for (const field of ['polyps', 'ephyrae']) {
     const h = stepperHarness();
     let value = '0';
     const counts = appHarness().context;
-    const down = () => { value = counts.decrementCountValue(value); };
-    const up = () => { value = counts.incrementCountValue(value, 1); };
+    const down = () => {
+      value = counts.decrementCountValue(value);
+    };
+    const up = () => {
+      value = counts.incrementCountValue(value, 1);
+    };
     h.pointer(`${field}-minus`, down);
     assert.match(h.render(`${field}-minus`, down).className, /is-pressed/);
     const plus = h.pointer(`${field}-plus`, up);
     assert.equal(h.getFocused(), `${field}-plus`);
     assert.match(plus.className, /is-pressed/);
-    assert.doesNotMatch(h.render(`${field}-minus`, down).className, /is-pressed/);
+    assert.doesNotMatch(
+      h.render(`${field}-minus`, down).className,
+      /is-pressed/,
+    );
     assert.equal(value, '1');
     plus.onPointerUp();
     assert.doesNotMatch(h.render(`${field}-plus`, up).className, /is-pressed/);
     let prevented = false;
-    h.render(`${field}-plus`, up).onKeyDown({ key: 'Enter', repeat: false, preventDefault() { prevented = true; } });
+    h.render(`${field}-plus`, up).onKeyDown({
+      key: 'Enter',
+      repeat: false,
+      preventDefault() {
+        prevented = true;
+      },
+    });
     assert.ok(prevented);
     assert.equal(value, '2');
-    h.render(`${field}-minus`, down).onKeyDown({ key: ' ', repeat: false, preventDefault() {} });
+    h.render(`${field}-minus`, down).onKeyDown({
+      key: ' ',
+      repeat: false,
+      preventDefault() {},
+    });
     assert.equal(value, '1');
   });
 }
 for (const increment of [1, 10, 25, 50, 100]) {
   test(`count positive increment ${increment} remains exact and zero decrements stay zero`, () => {
     const { context } = appHarness();
-    assert.equal(context.incrementCountValue('0', increment), String(increment));
+    assert.equal(
+      context.incrementCountValue('0', increment),
+      String(increment),
+    );
     assert.equal(context.decrementCountValue('0'), '0');
   });
 }
 test('stepper keyboard focus styling is retained rather than globally removed', () => {
-  assert.match(read('styles/base.css'), /button:focus-visible,[\s\S]*?box-shadow: var\(--shadow-focus\)/);
+  assert.match(
+    read('styles/base.css'),
+    /button:focus-visible,[\s\S]*?box-shadow: var\(--shadow-focus\)/,
+  );
   assert.match(boxCss, /\.count-stepper button\.is-pressed\s*\{/);
-  assert.doesNotMatch(boxCss, /(?:count-stepper|quick-counts)[^{}]*:focus-visible[^{}]*\{[^}]*box-shadow:\s*none/);
+  assert.doesNotMatch(
+    boxCss,
+    /(?:count-stepper|quick-counts)[^{}]*:focus-visible[^{}]*\{[^}]*box-shadow:\s*none/,
+  );
 });
 
 function salinityUtility() {
   const exports = {};
-  const { outputText } = ts.transpileModule(read('utils/biologicalSalinity.ts'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
+  const { outputText } = ts.transpileModule(
+    read('utils/biologicalSalinity.ts'),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  );
   vm.runInNewContext(outputText, { exports });
   return exports;
 }
 for (const [value, step, expected] of [
-  ['32.15', 0.1, '32.25'], ['32.15', -0.1, '32.05'], ['0', 0.1, '0.1'],
-  ['0.00', -0.1, '0'], ['', 0.1, '0.1'], ['', -0.1, '0'],
+  ['32.15', 0.1, '32.25'],
+  ['32.15', -0.1, '32.05'],
+  ['0', 0.1, '0.1'],
+  ['0.00', -0.1, '0'],
+  ['', 0.1, '0.1'],
+  ['', -0.1, '0'],
 ]) {
   test(`biological salinity ${JSON.stringify(value)} ${step > 0 ? '+' : ''}${step} = ${expected}`, () => {
-    assert.equal(salinityUtility().stepBiologicalSalinity(value, step), expected);
+    assert.equal(
+      salinityUtility().stepBiologicalSalinity(value, step),
+      expected,
+    );
   });
 }
 test('salinity utility repeated fractional steps never display binary drift or mutate absence passively', () => {
   const utility = salinityUtility();
   let value = '32.15';
-  for (let index = 0; index < 100; index++) value = utility.stepBiologicalSalinity(value, 0.1);
+  for (let index = 0; index < 100; index++)
+    value = utility.stepBiologicalSalinity(value, 0.1);
   assert.equal(value, '42.15');
-  for (let index = 0; index < 100; index++) value = utility.stepBiologicalSalinity(value, -0.1);
+  for (let index = 0; index < 100; index++)
+    value = utility.stepBiologicalSalinity(value, -0.1);
   assert.equal(value, '32.15');
   assert.equal(utility.formatBiologicalSalinity(''), '');
   assert.match(app, /const SALINITY_STEP = 1;/);
@@ -107,14 +179,29 @@ test('metadata shares a responsive grid while desktop keeps the original date lo
   assert.match(app, /\{isDesktopApp \? \(\s*<div className="box-small-facts"/);
   assert.match(app, /box-summary-metadata is-compact/);
   assert.match(boxCss, /\.box-summary-metadata \{ display: contents; \}/);
-  assert.match(boxCss, /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/);
-  assert.match(boxCss, /\.box-zone-summary \.box-summary-metadata\.is-compact \.info-pill\s*\{[^}]*overflow-wrap: anywhere;[^}]*white-space: normal;/);
+  assert.match(
+    boxCss,
+    /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/,
+  );
+  assert.match(
+    boxCss,
+    /\.box-zone-summary \.box-summary-metadata\.is-compact \.info-pill\s*\{[^}]*overflow-wrap: anywhere;[^}]*white-space: normal;/,
+  );
 });
 test('phone scan uses a reserved larger button track and shared navigation clearance', () => {
   assert.match(phoneCss, /--phone-qr-size: 76px;/);
-  assert.match(phoneCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) var\(--phone-qr-size\) repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(phoneCss, /\.phone-nav-qr\s*\{[^}]*width: var\(--phone-qr-size\);[^}]*height: var\(--phone-qr-size\)/);
-  assert.match(phoneCss, /padding: var\(--space-4\) 10px var\(--phone-nav-clearance\)/);
+  assert.match(
+    phoneCss,
+    /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) var\(--phone-qr-size\) repeat\(2, minmax\(0, 1fr\)\)/,
+  );
+  assert.match(
+    phoneCss,
+    /\.phone-nav-qr\s*\{[^}]*width: var\(--phone-qr-size\);[^}]*height: var\(--phone-qr-size\)/,
+  );
+  assert.match(
+    phoneCss,
+    /padding: var\(--space-4\) 10px var\(--phone-nav-clearance\)/,
+  );
   const navCap = Number(phoneCss.match(/width: min\(100%, (\d+)px\)/)[1]);
   const scan = Number(phoneCss.match(/--phone-qr-size: (\d+)px/)[1]);
   const gap = Number(phoneCss.match(/gap: 0 (\d+)px/)[1]);
@@ -123,6 +210,9 @@ test('phone scan uses a reserved larger button track and shared navigation clear
     const slot = (nav - scan - gap * 4) / 4;
     assert.ok(slot >= 48);
     const centers = (slot + scan) / 2 + gap;
-    assert.ok(centers > (48 + scan) / 2, 'neighboring touch targets must not overlap');
+    assert.ok(
+      centers > (48 + scan) / 2,
+      'neighboring touch targets must not overlap',
+    );
   }
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-const DESKTOP_APP_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
+const DESKTOP_APP_QUERY =
+  '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
 
 function getIsDesktopApp() {
   return window.matchMedia(DESKTOP_APP_QUERY).matches;

@@ -5,7 +5,11 @@
 const IDLE_WINDOW = Object.freeze({ start: 0, end: 0 });
 
 export function zoneChartReadings({
-  data = null, isLoading = false, error = null, window = IDLE_WINDOW, settled = !isLoading,
+  data = null,
+  isLoading = false,
+  error = null,
+  window = IDLE_WINDOW,
+  settled = !isLoading,
 } = {}) {
   return {
     period: { kind: 'relative', hours: 2 },

@@ -43,17 +43,25 @@
   --life-color: var(--color-muted);
   padding: 2px var(--space-2);
   color: var(--life-color);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 800;
   background: color-mix(in srgb, var(--life-color) 12%, white);
   border: 1px solid color-mix(in srgb, var(--life-color) 28%, white);
   border-radius: var(--radius-pill);
 }
 
-.box-life-status.is-alive { --life-color: var(--color-success); }
-.box-life-status.is-dead { --life-color: var(--color-danger); }
-.box-life-status.is-warning { --life-color: var(--color-warning); }
-.box-life-status.is-neutral { --life-color: var(--color-muted); }
+.box-life-status.is-alive {
+  --life-color: var(--color-success);
+}
+.box-life-status.is-dead {
+  --life-color: var(--color-danger);
+}
+.box-life-status.is-warning {
+  --life-color: var(--color-warning);
+}
+.box-life-status.is-neutral {
+  --life-color: var(--color-muted);
+}
 
 :where(.single-panel, .login-notice, .empty-box-state) {
   min-width: 0;
@@ -145,7 +153,7 @@
 
 .section-title > span {
   color: var(--color-muted);
-  font-size: .78rem;
+  font-size: 0.78rem;
 }
 
 .box-row {
@@ -270,7 +278,7 @@
 }
 
 .compact-text {
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
 .empty-state {

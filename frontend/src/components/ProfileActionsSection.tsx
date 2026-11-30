@@ -41,7 +41,9 @@ export default function ProfileActionsSection({
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
-  const [state, setState] = useState<PersonalActionsState>(EMPTY_PERSONAL_ACTIONS_STATE);
+  const [state, setState] = useState<PersonalActionsState>(
+    EMPTY_PERSONAL_ACTIONS_STATE,
+  );
   const [isLoading, setIsLoading] = useState(activeOrganizationId != null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
@@ -63,7 +65,9 @@ export default function ProfileActionsSection({
           `/api/profile/actions/?limit=${PROFILE_ACTIONS_PAGE_SIZE}&offset=0`,
         );
         if (!isActive) return;
-        setState((current) => applyPersonalActionsOutcome(current, { kind: 'initial-page', page }));
+        setState((current) =>
+          applyPersonalActionsOutcome(current, { kind: 'initial-page', page }),
+        );
       } catch (requestError) {
         if (!isActive) return;
         setState((current) =>
@@ -91,7 +95,9 @@ export default function ProfileActionsSection({
       const page = await apiGet<PersonalActionsResponse>(
         `/api/profile/actions/?limit=${PROFILE_ACTIONS_PAGE_SIZE}&offset=${state.nextOffset}`,
       );
-      setState((current) => applyPersonalActionsOutcome(current, { kind: 'load-more-page', page }));
+      setState((current) =>
+        applyPersonalActionsOutcome(current, { kind: 'load-more-page', page }),
+      );
     } catch (requestError) {
       setState((current) =>
         applyPersonalActionsOutcome(current, {
@@ -180,11 +186,23 @@ function ProfileActionRow({
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
-  const hasInlineBoxSummary = Boolean(entry.box_reference && getAuditBoxSummaryParts(entry, t));
-  const hasSubcultureSummary = hasAuditSubcultureSummary(entry.business_details);
-  const targetLabel = entry.resource.type === 'account'
-    ? getAuditTargetLabel({ ...entry, object_type: 'account', account_identity: entry.resource.account_identity }, t)
-    : getPersonalResourceLabel(entry.resource);
+  const hasInlineBoxSummary = Boolean(
+    entry.box_reference && getAuditBoxSummaryParts(entry, t),
+  );
+  const hasSubcultureSummary = hasAuditSubcultureSummary(
+    entry.business_details,
+  );
+  const targetLabel =
+    entry.resource.type === 'account'
+      ? getAuditTargetLabel(
+          {
+            ...entry,
+            object_type: 'account',
+            account_identity: entry.resource.account_identity,
+          },
+          t,
+        )
+      : getPersonalResourceLabel(entry.resource);
 
   return (
     <article className="profile-action-entry" data-family={entry.family}>
@@ -201,7 +219,8 @@ function ProfileActionRow({
             onOpenBox={onOpenBox}
             t={t}
           />
-          {hasInlineBoxSummary || hasSubcultureSummary ? null : entry.box_reference ? (
+          {hasInlineBoxSummary ||
+          hasSubcultureSummary ? null : entry.box_reference ? (
             <div className="profile-action-target">
               <BoxTrackingPreview
                 boxId={entry.box_reference.id}
@@ -213,9 +232,16 @@ function ProfileActionRow({
               />
             </div>
           ) : targetLabel && !hasAuditManualEnvironmentTarget(entry) ? (
-            <div className="profile-action-target"><span>{targetLabel}</span></div>
+            <div className="profile-action-target">
+              <span>{targetLabel}</span>
+            </div>
           ) : null}
-          <AuditInlineBusinessSummary entry={entry} description={entry.description} details={entry.business_details} t={t} />
+          <AuditInlineBusinessSummary
+            entry={entry}
+            description={entry.description}
+            details={entry.business_details}
+            t={t}
+          />
           <AuditContextSummary
             context={entry.context}
             hidePrimaryResource={hasInlineBoxSummary || hasSubcultureSummary}

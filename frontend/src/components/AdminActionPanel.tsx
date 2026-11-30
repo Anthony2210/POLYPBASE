@@ -29,7 +29,8 @@ export default function AdminActionPanel({
     returnFocusRef.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel) {
-      const firstFocusable = panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      const firstFocusable =
+        panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
       (firstFocusable ?? panel).focus();
     }
   }, []);
@@ -44,7 +45,9 @@ export default function AdminActionPanel({
 
       const panel = panelRef.current;
       if (!panel) return;
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
       if (!focusable.length) return;
 
       const first = focusable[0];
@@ -74,7 +77,11 @@ export default function AdminActionPanel({
 
   return (
     <ModalPortal>
-      <div className="admin-action-backdrop" role="presentation" onMouseDown={onClose}>
+      <div
+        className="admin-action-backdrop"
+        role="presentation"
+        onMouseDown={onClose}
+      >
         <aside
           ref={panelRef}
           tabIndex={-1}
@@ -86,7 +93,13 @@ export default function AdminActionPanel({
         >
           <header className="admin-action-panel__header">
             <h2>{title}</h2>
-            <button className="icon-button" type="button" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+            <button
+              className="icon-button"
+              type="button"
+              aria-label={closeLabel}
+              title={closeLabel}
+              onClick={onClose}
+            >
               <PolypbaseIcon name="close" size={19} />
             </button>
           </header>

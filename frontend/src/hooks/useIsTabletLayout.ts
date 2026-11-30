@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 
-export const TABLET_LAYOUT_QUERY = '(min-width: 760px) and (max-width: 1023px), (min-width: 760px) and (max-width: 1180px) and (pointer: coarse)';
-const PHONE_LAYOUT_QUERY = '(max-width: 759px), (max-width: 900px) and (orientation: portrait)';
+export const TABLET_LAYOUT_QUERY =
+  '(min-width: 760px) and (max-width: 1023px), (min-width: 760px) and (max-width: 1180px) and (pointer: coarse)';
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 759px), (max-width: 900px) and (orientation: portrait)';
 
 function getIsTabletLayout() {
-  return window.matchMedia(TABLET_LAYOUT_QUERY).matches
-    && !window.matchMedia(PHONE_LAYOUT_QUERY).matches;
+  return (
+    window.matchMedia(TABLET_LAYOUT_QUERY).matches &&
+    !window.matchMedia(PHONE_LAYOUT_QUERY).matches
+  );
 }
 
 export function useIsTabletLayout() {
