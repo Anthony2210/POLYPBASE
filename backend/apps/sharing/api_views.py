@@ -13,6 +13,8 @@ Every response is `no-store`: it may carry another institution's data.
 
 from django.db.models import Prefetch
 from django.utils.cache import patch_vary_headers
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -344,6 +346,8 @@ class SharedBoxListAPIView(SharingAPIView):
         )
 
 
+@method_decorator(sensitive_post_parameters("token"), name="dispatch")
+@method_decorator(sensitive_variables("token"), name="dispatch")
 class SharedBoxInvitationInspectAPIView(SharingAPIView):
     """Describe an invitation. POST keeps the secret out of URLs; nothing is consumed."""
 
@@ -358,6 +362,8 @@ class SharedBoxInvitationInspectAPIView(SharingAPIView):
         )
 
 
+@method_decorator(sensitive_post_parameters("token"), name="dispatch")
+@method_decorator(sensitive_variables("token"), name="dispatch")
 class SharedBoxInvitationAcceptAPIView(SharingAPIView):
     def post(self, request):
         data = _validated(_TokenSerializer, request.data)
