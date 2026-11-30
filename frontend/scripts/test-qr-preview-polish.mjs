@@ -128,24 +128,19 @@ test('real modal accepts callers that no longer supply the retired help prop', (
   assert.doesNotMatch(html, /aria-describedby=|undefined/);
 });
 
-test('real modal shows one identity, a metadata-free scan QR and an on-screen physical label', () => {
+test('real modal shows one identity and only the rotated on-screen physical label', () => {
   const html = renderModal();
-  const stage = html.match(
-    /<div class="utility-qr-stage">([\s\S]*?)<\/div><div class="utility-qr-physical"/,
-  )?.[1];
-  assert.ok(stage, 'the scan QR and the physical label share one stage');
-  const scan = stage.match(
-    /<div class="utility-qr-scan">([\s\S]*?)<\/div>/,
-  )?.[1];
-  assert.ok(scan);
-  assert.match(scan, /class="qr-label qr-label--preview qr-label--image-only"/);
-  assert.doesNotMatch(scan, /qr-label__metadata|<strong>|<small>|print-sheet/);
-  assert.match(
-    scan,
-    /<img class="qr-label__image" alt="QR code ATL-AAU-1\.001" decoding="async" loading="lazy"\/>/,
+  assert.doesNotMatch(
+    html,
+    /utility-qr-scan|utility-qr-stage|qr-label--preview|qr-label--image-only/,
+    'the standalone scan QR is gone',
   );
-  const frame = stage.match(
-    /<div class="qr-label-print-frame utility-qr-frame"([^>]*)>([\s\S]*?)<\/div>/,
+  const preview = html.match(
+    /<div class="qr-label-modal-preview">([\s\S]*?)<\/div><div class="utility-qr-physical"/,
+  )?.[1];
+  assert.ok(preview, 'the preview wrapper holds the only on-screen label');
+  const frame = preview.match(
+    /<div class="qr-label-print-frame"([^>]*)>([\s\S]*?)<\/div>/,
   )?.[0];
   assert.ok(frame, 'the physical label preview uses the print frame');
   assert.match(frame, /role="img"/);
@@ -247,29 +242,37 @@ function rule(source, selector) {
 const localCss = read('components/box-utility-dialogs.css');
 const screen = mediaBlock(localCss, '@media screen');
 
-test('local scan presentation is screen-only, square, unrotated and does not alter physical output', () => {
+test('rotated screen preview is screen-only and does not alter physical output', () => {
   assert.match(
     read('components/QrLabelModal.tsx'),
     /import '\.\/box-utility-dialogs\.css'/,
   );
+  const labelsCss = read('styles/pages/exports-labels.css');
+  const previewScreen = mediaBlock(labelsCss, '@media screen');
   assert.match(
-    rule(screen.content, '.utility-qr-scan'),
-    /width: min\(100%, 224px\)/,
+    rule(previewScreen.content, '.qr-label-modal-preview'),
+    /justify-self: center;[\s\S]*aspect-ratio: 28 \/ 41/,
   );
+  const previewFrame = rule(
+    previewScreen.content,
+    '.qr-label-modal-preview > .qr-label-print-frame',
+  );
+  assert.match(previewFrame, /width: calc\(100% \* 41 \/ 28\)/);
   assert.match(
-    rule(screen.content, '.utility-qr-scan .qr-label'),
-    /--qr-label-image-size: 100%/,
+    previewFrame,
+    /transform: translate\(-50%, -50%\) rotate\(90deg\)/,
   );
-  assert.match(rule(screen.content, '.utility-qr-scan .qr-label'), /border: 0/);
+  const short = mediaBlock(previewScreen.content, '@media (max-height: 600px)');
   assert.match(
-    rule(screen.content, '.utility-qr-scan .qr-label__image'),
-    /image-rendering: auto/,
+    rule(short.content, '.qr-label-modal-preview'),
+    /width: min\(100%, 160px\)/,
   );
+  assert.doesNotMatch(previewScreen.outside, /rotate\(|aspect-ratio: 28 \/ 41/);
   assert.match(rule(screen.content, '.utility-qr-physical'), /display: none/);
   assert.doesNotMatch(screen.outside, /utility-qr-/);
   assert.doesNotMatch(
     localCss,
-    /rotate\(|label-preview-|qr-label-print-sheet|!important/,
+    /utility-qr-scan|utility-qr-stage|rotate\(|label-preview-|qr-label-print-sheet|!important/,
   );
   assert.match(
     rule(read('styles/components/qr-label.css'), '.qr-label__image'),
@@ -277,20 +280,7 @@ test('local scan presentation is screen-only, square, unrotated and does not alt
   );
 });
 
-test('scan size adapts to short landscape screens while actions stay standard and secondary', () => {
-  const tablet = mediaBlock(
-    screen.content,
-    '@media (max-width: 1023px), (pointer: coarse), (max-height: 600px)',
-  );
-  assert.match(
-    rule(tablet.content, '.utility-qr-scan'),
-    /width: min\(100%, 176px\)/,
-  );
-  const short = mediaBlock(screen.content, '@media (max-height: 600px)');
-  assert.match(
-    rule(short.content, '.utility-qr-scan'),
-    /width: min\(100%, 144px\)/,
-  );
+test('modal actions stay standard and secondary across layouts', () => {
   const html = renderModal();
   const footer = html.match(/<footer[^>]*>([\s\S]*?)<\/footer>/)[1];
   assert.equal(

@@ -30,6 +30,7 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   qrLabelExpandAll: string;
   qrLabelNoEligibleBoxes: string;
   qrLabelNoMatches: string;
+  qrLabelNoResultsToAdd: string;
 
   qrLabelPrintCount: (count: number) => string;
 
@@ -146,6 +147,11 @@ export default function LabelsView({
     () => labelBoxes.filter((box) => !selectedLabelIds.has(box.id)),
     [labelBoxes, selectedLabelIds],
   );
+  // With nothing left to add, the button explains itself instead of offering
+  // a zero-count action.
+  const addResultsLabel = labelBoxesToAdd.length
+    ? labels.qrLabelAddResults(labelBoxesToAdd.length)
+    : labels.qrLabelNoResultsToAdd;
 
   if (isLoading)
     return <PageLoader variant="labels" label={labels.pageTitle} />;
@@ -176,47 +182,73 @@ export default function LabelsView({
       <section className="profile-block profile-label-section">
         <section className="label-step-card label-selection-card">
           <div className="profile-label-toolbar">
-            <label className="admin-label-search profile-label-search">
-              <span>{labels.qrLabelSearchTitle}</span>
-              <input
-                type="search"
-                value={labelSearch}
-                placeholder={labels.qrLabelSearchPlaceholder}
-                onChange={(event) => setLabelSearch(event.target.value)}
-              />
-            </label>
-            <label className="label-filter-panel">
-              <span>{labels.zoneLabel}</span>
-              <select
-                value={zoneFilter}
-                onChange={(event) => setZoneFilter(event.target.value)}
-              >
-                <option value="all">{labels.allZones}</option>
-                {zoneOptions.map((zone) => (
-                  <option value={zone.key} key={zone.key}>
-                    {zone.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="label-toolbar-filters">
+              <label className="admin-label-search profile-label-search">
+                <span>{labels.qrLabelSearchTitle}</span>
+                <input
+                  type="search"
+                  value={labelSearch}
+                  placeholder={labels.qrLabelSearchPlaceholder}
+                  onChange={(event) => setLabelSearch(event.target.value)}
+                />
+              </label>
+              <label className="label-filter-panel">
+                <span>{labels.zoneLabel}</span>
+                <select
+                  value={zoneFilter}
+                  onChange={(event) => setZoneFilter(event.target.value)}
+                >
+                  <option value="all">{labels.allZones}</option>
+                  {zoneOptions.map((zone) => (
+                    <option value={zone.key} key={zone.key}>
+                      {zone.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
-            <button
-              className="secondary-button label-add-results"
-              type="button"
-              aria-label={labels.qrLabelAddResults(labelBoxesToAdd.length)}
-              disabled={!labelBoxesToAdd.length}
-              onClick={() => {
-                for (const box of labelBoxesToAdd)
-                  onAddQrLabel(buildQrLabelItem(box));
-              }}
-            >
-              <span className="label-add-results-full">
-                {labels.qrLabelAddResults(labelBoxesToAdd.length)}
-              </span>
-              <span className="label-add-results-compact" aria-hidden="true">
-                {labels.qrLabelAddResultsCompact(labelBoxesToAdd.length)}
-              </span>
-            </button>
+            <div className="label-toolbar-actions">
+              <button
+                className="secondary-button label-add-results"
+                type="button"
+                aria-label={addResultsLabel}
+                disabled={!labelBoxesToAdd.length}
+                onClick={() => {
+                  for (const box of labelBoxesToAdd)
+                    onAddQrLabel(buildQrLabelItem(box));
+                }}
+              >
+                <span className="label-add-results-full">
+                  {addResultsLabel}
+                </span>
+                <span className="label-add-results-compact" aria-hidden="true">
+                  {labelBoxesToAdd.length
+                    ? labels.qrLabelAddResultsCompact(labelBoxesToAdd.length)
+                    : labels.qrLabelNoResultsToAdd}
+                </span>
+              </button>
+              {labelGroups.length ? (
+                <ExpandCollapseAll
+                  label={labels.qrLabelSpeciesGroups}
+                  expandLabel={labels.qrLabelExpandAll}
+                  collapseLabel={labels.qrLabelCollapseAll}
+                  disabled={Boolean(normalizedLabelSearch)}
+                  allExpanded={labelGroups.every((group) =>
+                    expandedSpecies.has(group.key),
+                  )}
+                  anyExpanded={labelGroups.some((group) =>
+                    expandedSpecies.has(group.key),
+                  )}
+                  onExpandAll={() =>
+                    setExpandedSpecies(
+                      new Set(labelGroups.map((group) => group.key)),
+                    )
+                  }
+                  onCollapseAll={() => setExpandedSpecies(new Set())}
+                />
+              ) : null}
+            </div>
           </div>
 
           <div className="label-selection-dock">
@@ -280,29 +312,6 @@ export default function LabelsView({
                   {labels.qrLabelRetry}
                 </button>
               ) : null}
-            </div>
-          ) : null}
-
-          {labelGroups.length ? (
-            <div className="label-species-bulk">
-              <ExpandCollapseAll
-                label={labels.qrLabelSpeciesGroups}
-                expandLabel={labels.qrLabelExpandAll}
-                collapseLabel={labels.qrLabelCollapseAll}
-                disabled={Boolean(normalizedLabelSearch)}
-                allExpanded={labelGroups.every((group) =>
-                  expandedSpecies.has(group.key),
-                )}
-                anyExpanded={labelGroups.some((group) =>
-                  expandedSpecies.has(group.key),
-                )}
-                onExpandAll={() =>
-                  setExpandedSpecies(
-                    new Set(labelGroups.map((group) => group.key)),
-                  )
-                }
-                onCollapseAll={() => setExpandedSpecies(new Set())}
-              />
             </div>
           ) : null}
 

@@ -362,35 +362,35 @@ for (const kind of Object.keys(components)) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`qr ${language}: image-only screen preview stays separate from the physical print label`, () => {
+  test(`qr ${language}: rotated screen preview stays separate from the physical print label`, () => {
     const tree = render('qr', language);
     const body = one(tree, 'box-dialog-body');
-    const scan = one(tree, 'utility-qr-scan');
+    const preview = one(tree, 'qr-label-modal-preview');
     const physical = one(tree, 'utility-qr-physical');
-    const stage = one(tree, 'utility-qr-stage');
-    const frame = one(tree, 'utility-qr-frame');
-    assert.ok(nodes(stage).includes(scan), 'scan QR and label share the stage');
-    assert.ok(nodes(stage).includes(frame));
+    const frame = children(preview)[0];
+    assert.equal(frame.props.className, 'qr-label-print-frame');
     assert.equal(frame.props.role, 'img');
     assert.equal(
       frame.props['aria-label'],
       catalogues[language].qrLabelPhysicalPreview,
     );
     assert.equal(frame.props.style['--label-preview-ratio'], '41 / 28');
-    assert.ok(nodes(body).includes(scan));
+    assert.ok(nodes(body).includes(preview));
     assert.ok(nodes(body).includes(physical));
-    assert.equal(nodes(scan).includes(physical), false);
+    assert.equal(nodes(preview).includes(physical), false);
     assert.equal(physical.props['aria-hidden'], 'true');
-    const preview = children(scan)[0];
-    const label = children(physical)[0];
-    assert.equal(preview.type, QrLabel);
-    assert.equal(preview.props.variant, 'preview');
-    assert.equal(preview.props.showMetadata, false);
+    assert.equal(
+      nodes(tree).some((node) => node.props?.variant === 'preview'),
+      false,
+      'the standalone scan QR is gone; only the label variants remain',
+    );
+    const label = children(frame)[0];
+    const sheet = children(physical)[0];
     assert.equal(label.type, QrLabel);
     assert.equal(label.props.variant, 'label');
-    assert.equal(label.props.className, 'qr-label-print-sheet');
-    assert.deepEqual(preview.props.item, label.props.item);
-    assert.equal(preview.props.altLabel, catalogues[language].qrCode);
+    assert.equal(sheet.props.className, 'qr-label-print-sheet');
+    assert.deepEqual(label.props.item, sheet.props.item);
+    assert.equal(label.props.altLabel, catalogues[language].qrCode);
     assert.equal(
       nodes(one(tree, 'box-dialog-actions'))
         .filter((node) => node.type === 'button')
@@ -534,7 +534,7 @@ for (const [component, digest] of [
 for (const [path, digest] of [
   [
     'components/box-utility-dialogs.css',
-    '5882c47e62c5c7cb06cbef8d638e94df4b17bf5accfa528c545445a043b5563c',
+    '0c44ef52e7dd5ce6f89f913c8cd383bf423934fe31d477b4a61ef9f525533833',
   ],
   [
     'styles/responsive/tablet.css',
@@ -947,18 +947,6 @@ for (const viewport of [
         ],
         'wrap',
       );
-    assert.equal(
-      rule('.utility-qr-scan', viewport, utilityRules).width,
-      viewport.height <= 600
-        ? viewport.width <= 479
-          ? 'min(100%, 160px)'
-          : 'min(100%, 144px)'
-        : viewport.width <= 639
-          ? 'min(100%, 192px)'
-          : compact
-            ? 'min(100%, 176px)'
-            : 'min(100%, 224px)',
-    );
     assert.equal(
       rule('.utility-qr-physical', viewport, utilityRules).display,
       'none',

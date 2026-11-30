@@ -197,19 +197,13 @@ export default function QrLabelModal({
                 ) : null}
               </small>
             </p>
-            <div className="utility-qr-stage">
-              <div className="utility-qr-scan">
-                <QrLabel
-                  altLabel={labels.qrCode}
-                  item={label}
-                  showMetadata={false}
-                  variant="preview"
-                />
-              </div>
-              {/* The screen preview shares the print frame: the CSS variables
-                  keep the on-screen label at the physical 41 x 28 mm geometry. */}
+            {/* The screen preview shares the print frame: the CSS variables
+                keep the on-screen label at the physical 41 x 28 mm geometry.
+                The wrapper rotates it for reading (text horizontal, QR upright)
+                on screen only; printing keeps the unrotated stock layout. */}
+            <div className="qr-label-modal-preview">
               <div
-                className="qr-label-print-frame utility-qr-frame"
+                className="qr-label-print-frame"
                 style={previewStyle}
                 role="img"
                 aria-label={labels.physicalPreview}
