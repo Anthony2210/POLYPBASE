@@ -12,15 +12,18 @@ SITE_CONFIG = Path(__file__).resolve().parents[1] / "nginx" / "polypbase.conf"
 
 CERTBOT_CERT = "/etc/letsencrypt/live/polypbase.org/fullchain.pem"
 CERTBOT_KEY = "/etc/letsencrypt/live/polypbase.org/privkey.pem"
+LETSENCRYPT_INCLUDE = "/etc/letsencrypt/options-ssl-nginx.conf"
+LETSENCRYPT_DHPARAM = "/etc/letsencrypt/ssl-dhparams.pem"
 
-SECURITY_HEADERS = (
+HOST_GUARD = r"if ($host !~* ^(polypbase\.org|www\.polypbase\.org)$) {"
+
+# The headers production actually sends from nginx (checked on the VM).
+ACTIVE_HEADERS = (
     "X-Content-Type-Options",
     "X-Frame-Options",
     "Referrer-Policy",
     "X-Robots-Tag",
     "Strict-Transport-Security",
-    "Content-Security-Policy",
-    "Permissions-Policy",
 )
 
 
@@ -50,28 +53,32 @@ class NginxConfigTests(unittest.TestCase):
             self.skipTest("openssl is not installed on PATH")
 
         site = SITE_CONFIG.read_text(encoding="utf-8")
-        # Some nginx builds bind listeners during -t. Keep them on loopback.
-        listeners = {}
+        # Some nginx builds bind listeners during -t. Keep them on loopback,
+        # preserving the ssl/default_server/ipv6only flags of each listener.
+        addresses = {}
 
         def rewrite_listen(match):
-            args = match.group(2)
-            if args not in listeners:
-                port = 18080 + len(listeners)
+            args = match.group(2).split()
+            address = args[0]
+            if address not in addresses:
+                port = 18080 + len(addresses)
                 target = (
-                    f"[::1]:{port}" if args.startswith("[") else f"127.0.0.1:{port}"
+                    f"[::1]:{port}" if address.startswith("[") else f"127.0.0.1:{port}"
                 )
-                listeners[args] = target
-            return match.group(1) + listeners[args] + ";"
+                addresses[address] = target
+            return match.group(1) + " ".join([addresses[address], *args[1:]]) + ";"
 
         site, count = re.subn(
             r"(?m)^([ \t]*listen[ \t]+)([^;\n]+);", rewrite_listen, site
         )
-        self.assertGreaterEqual(count, 8)
+        self.assertEqual(count, 8)
+        self.assertRegex(site, r"(?m)^\s*listen 127\.0\.0\.1:\d+ ssl default_server;$")
+        self.assertRegex(site, r"(?m)^\s*listen \[::1\]:\d+ ssl default_server;$")
 
         with tempfile.TemporaryDirectory(prefix="polypbase-nginx-") as directory:
             prefix = Path(directory)
-            # nginx -t loads the TLS certificates, so point them at a
-            # throwaway self-signed pair instead of the Certbot paths.
+            # nginx -t loads the TLS material, so point the Let's Encrypt
+            # paths at throwaway stubs instead of the real files.
             subprocess.run(
                 [
                     openssl,
@@ -94,8 +101,34 @@ class NginxConfigTests(unittest.TestCase):
                 timeout=30,
                 check=True,
             )
-            site = site.replace(CERTBOT_CERT, (prefix / "fullchain.pem").as_posix())
-            site = site.replace(CERTBOT_KEY, (prefix / "privkey.pem").as_posix())
+            # -dsaparam is fast and the result loads in nginx >= 1.19.4.
+            subprocess.run(
+                [
+                    openssl,
+                    "dhparam",
+                    "-dsaparam",
+                    "-out",
+                    (prefix / "ssl-dhparams.pem").as_posix(),
+                    "2048",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            )
+            (prefix / "options-ssl-nginx.conf").write_text(
+                "ssl_protocols TLSv1.2 TLSv1.3;\nssl_session_cache shared:SSL:10m;\n",
+                encoding="utf-8",
+            )
+            replacements = {
+                CERTBOT_CERT: (prefix / "fullchain.pem").as_posix(),
+                CERTBOT_KEY: (prefix / "privkey.pem").as_posix(),
+                LETSENCRYPT_INCLUDE: (prefix / "options-ssl-nginx.conf").as_posix(),
+                LETSENCRYPT_DHPARAM: (prefix / "ssl-dhparams.pem").as_posix(),
+            }
+            for original, stub in replacements.items():
+                self.assertIn(original, site)
+                site = site.replace(original, stub)
             self.assertNotIn("/etc/letsencrypt/", site)
 
             (prefix / "polypbase.conf").write_text(site, encoding="utf-8")
@@ -128,20 +161,34 @@ class NginxConfigTests(unittest.TestCase):
     def test_host_guard_and_default_servers(self):
         site = SITE_CONFIG.read_text(encoding="utf-8")
         blocks = server_blocks(site)
+        self.assertEqual(len(blocks), 4)
+        # Every server listens on both IPv4 and IPv6.
+        for block in blocks:
+            self.assertRegex(block, r"(?m)^\s*listen (80|443)\b")
+            self.assertRegex(block, r"(?m)^\s*listen \[::\]")
 
         https_blocks = [
             block for block in blocks if re.search(r"(?m)^\s*listen 443 ssl;", block)
         ]
         self.assertEqual(len(https_blocks), 1)
         https = https_blocks[0]
+        self.assertIn("listen 443 ssl;", https)
+        self.assertIn("listen [::]:443 ssl ipv6only=on;", https)
         self.assertIn("server_name polypbase.org www.polypbase.org;", https)
         self.assertIn(f"ssl_certificate {CERTBOT_CERT};", https)
         self.assertIn(f"ssl_certificate_key {CERTBOT_KEY};", https)
+        self.assertIn(f"include {LETSENCRYPT_INCLUDE};", https)
+        self.assertIn(f"ssl_dhparam {LETSENCRYPT_DHPARAM};", https)
         # SECURITY: any other Host header is closed without a response.
+        self.assertIn(HOST_GUARD, https)
         self.assertIn("return 444;", https)
-        for header in SECURITY_HEADERS:
-            self.assertIn(header, https)
+        # Exactly the headers production sends; CSP and Permissions-Policy
+        # stay disabled (commented out) until their delivery is confirmed.
+        active = re.findall(r"(?m)^\s*add_header\s+(\S+)", https)
+        self.assertEqual(sorted(active), sorted(ACTIVE_HEADERS))
+        self.assertIn("location ~ ^/(api|admin|accounts|boites|bac)/ {", https)
         self.assertIn("proxy_pass http://polypbase_backend;", https)
+        self.assertIn("location = /admin {\n        return 301 /admin/;\n    }", https)
 
         default_443 = [
             block
@@ -149,6 +196,7 @@ class NginxConfigTests(unittest.TestCase):
             if re.search(r"(?m)^\s*listen 443 ssl default_server;", block)
         ]
         self.assertEqual(len(default_443), 1)
+        self.assertIn("listen [::]:443 ssl default_server;", default_443[0])
         self.assertIn("ssl_reject_handshake on;", default_443[0])
 
         default_80 = [
@@ -157,6 +205,8 @@ class NginxConfigTests(unittest.TestCase):
             if re.search(r"(?m)^\s*listen 80 default_server;", block)
         ]
         self.assertEqual(len(default_80), 1)
+        self.assertIn("listen [::]:80 default_server;", default_80[0])
+        self.assertIn("server_tokens off;", default_80[0])
         self.assertIn("return 444;", default_80[0])
 
         redirect_blocks = [
@@ -164,8 +214,15 @@ class NginxConfigTests(unittest.TestCase):
         ]
         self.assertEqual(len(redirect_blocks), 1)
         redirect = redirect_blocks[0]
+        self.assertIn("listen [::]:80;", redirect)
         self.assertIn("server_name polypbase.org www.polypbase.org;", redirect)
+        self.assertIn("server_tokens off;", redirect)
         self.assertIn("return 301 https://$host$request_uri;", redirect)
+
+        # ipv6only may be set only once per address:port (nginx -t rejects
+        # duplicates), so only the named 443 server carries it, like production.
+        self.assertEqual(site.count("ipv6only=on"), 1)
+        self.assertIn("listen [::]:443 ssl ipv6only=on;", https)
 
 
 if __name__ == "__main__":
