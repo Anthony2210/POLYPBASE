@@ -73,6 +73,36 @@
       "source_sha256": "1031a127ca9ebfb53494030f1bfbf56b9287de4197e5b32f6f503c3da93f9e50"
     }
   },
+  "probeElapsedDays": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "e929249fbdf7206c6bbfaca9fe3209a381aae68452073286019487cd0f5dd087"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d7066a9380ea87cf3cc43bb821864872f856320ec7751e885c89caa0b9c748f4"
+    }
+  },
+  "probeElapsedHours": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585"
+    }
+  },
+  "probeElapsedMinutes": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8"
+    }
+  },
   "probeInactive": {
     "en": {
       "status": "ai",
@@ -87,6 +117,16 @@
     "en": {
       "status": "ai",
       "source_sha256": "39024cbce806f435f4137ad766ba9398f7f6b27fa25a1a4a150ea866374d6547"
+    }
+  },
+  "probeLastReading": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "fcb5676871313cb3df46a8366057e0898da18c4c2aa0a5f54265dcda3ddd1b72"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b37ab84d4e56402e849c3f0e494865b3bf00632f6126b46c45b3ff60f7331b20"
     }
   },
   "probeLatestInWindow": {
@@ -109,16 +149,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1"
-    }
-  },
-  "probeManualFallbackAction": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "5ad42d5d8556e670c5c4e682fdd73d21a6efc6e1a7cb7c0b6bf054d5a3be7ca6"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "e510b6628db7046e66b7d585fb98b00b231cef0796a25e1a8921c62ddf63f5a5"
     }
   },
   "probeMeasurementCount": {
@@ -165,6 +195,16 @@
     "ja": {
       "status": "ai",
       "source_sha256": "5b423ab7ed67d9ba7923f1b58aaf79b66031a6754f86dca8bed5497112f506f3"
+    }
+  },
+  "probeNoRecentReadings": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "8e7873b23cf74a54a457110d62fda6f04ca4657dc2e33f65e82f5af7e01d13af"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9c365a4a2fa047a082e11602bbb8ba39f7857040ade9df99ecfd5924b7abde4e"
     }
   },
   "probePartialCoverage": {
@@ -289,6 +329,16 @@
     "ja": {
       "status": "ai",
       "source_sha256": "6151f9fa165a117d2eeeaf53f7a9921981b71630f59ca7d6f56782be82df4fe2"
+    }
+  },
+  "probeReadingAgo": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "908c98c01dda1ec37ab572986f52bef905668c11649a83f1a8c0e9682d2c1b5d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "215e92dfd42a5a07d2aa493ef6f8eb2df6de6a5ae3e6599cb9cd9dbb407bb6d8"
     }
   },
   "probeReadingsAction": {

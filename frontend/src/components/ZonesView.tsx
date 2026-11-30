@@ -16,7 +16,11 @@ import type {
   ManualSalinityUpdatePayload,
   ManualTemperaturePayload,
 } from '../types/admin';
-import { formatDisplayDate } from '../utils/dateFormat';
+import {
+  formatDisplayDate,
+  formatDisplayDateTime,
+  getDocumentLocale,
+} from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
@@ -884,6 +888,53 @@ function formatZoneOccupancy(
   return capacity == null ? String(boxCount) : `${boxCount} / ${capacity}`;
 }
 
+function getProbeElapsedTime(value: string, now = Date.now()) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return null;
+  const minutes = Math.floor(Math.max(0, now - timestamp) / 60_000);
+  if (minutes < 60) return { count: minutes, unit: 'minute' as const };
+  if (minutes < 1440)
+    return { count: Math.floor(minutes / 60), unit: 'hour' as const };
+  return { count: Math.floor(minutes / 1440), unit: 'day' as const };
+}
+
+function formatProbeReadingTime(value: string, locale: string) {
+  const formatted = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+  return locale.startsWith('fr') ? formatted.replace(' à ', ', à ') : formatted;
+}
+
+function renderLastProbeReading(timestamp: string, t: Translator) {
+  const elapsed = getProbeElapsedTime(timestamp);
+  if (!elapsed) return null;
+  const duration = t(
+    elapsed.unit === 'minute'
+      ? 'probeElapsedMinutes'
+      : elapsed.unit === 'hour'
+        ? 'probeElapsedHours'
+        : 'probeElapsedDays',
+  ).replace('{count}', String(elapsed.count));
+  // The template owns its punctuation (French spacing, Japanese full-width marks).
+  const [before, after = ''] = t('probeLastReading').split('{time}');
+  return (
+    <p className="zone-probe-last-reading">
+      {before}
+      <time dateTime={timestamp} title={formatDisplayDateTime(timestamp)}>
+        {formatProbeReadingTime(timestamp, getDocumentLocale())}
+      </time>
+      {after.replace(
+        '{ago}',
+        t('probeReadingAgo').replace('{duration}', duration),
+      )}
+    </p>
+  );
+}
+
 function TemperatureControlPanel({
   zone,
   canRecordManualTemperature,
@@ -971,23 +1022,20 @@ function TemperatureControlPanel({
   const manualAction =
     canEnterManually && !isEditingTemperature ? (
       <button
-        className="icon-button zone-temperature-action"
+        className="text-button zone-temperature-action"
         ref={temperatureActionRef}
         type="button"
-        aria-label={t('manualTemperatureAction')}
-        title={
-          hasConnectedProbe
-            ? t('probeManualFallbackAction')
-            : t('manualTemperatureAction')
-        }
         onClick={() => {
           restoreTemperatureFocus.current = true;
           setIsEditingTemperature(true);
         }}
       >
-        <PolypbaseIcon name="plus" size={18} />
+        {t('manualTemperatureAction')}
       </button>
     ) : null;
+  const lastReadingAt = probeMonitoring?.has_collected_probes
+    ? probeMonitoring.last_reading_at
+    : null;
   const monitoringStatus = monitoringError ? (
     <div className="probe-series-status" role="status">
       <p>{t('probeMonitoringError')}</p>
@@ -1005,9 +1053,19 @@ function TemperatureControlPanel({
     <>
       {hasConnectedProbe ? (
         <ZoneProbeChart
-          action={manualAction}
           chart={chart}
           headingRef={probeHeadingRef}
+          lastReading={
+            lastReadingAt ? renderLastProbeReading(lastReadingAt, t) : null
+          }
+          manualFallback={
+            canEnterManually ? (
+              <div className="zone-probe-manual-fallback">
+                <p className="zone-probe-empty">{t('probeNoRecentReadings')}</p>
+                {manualAction}
+              </div>
+            ) : null
+          }
           monitoringStatus={monitoringStatus}
           zone={zone}
           t={t}
@@ -1015,14 +1073,12 @@ function TemperatureControlPanel({
       ) : (
         <section className="zone-page-section zone-functional-section zone-probe-chart-section">
           <div className="zone-probe-chart-heading">
-            <div className="zone-probe-chart-title">
-              <h2 ref={probeHeadingRef} tabIndex={-1}>
-                {t('probeReadingsTitle')}
-              </h2>
-              {manualAction}
-            </div>
+            <h2 ref={probeHeadingRef} tabIndex={-1}>
+              {t('probeReadingsTitle')}
+            </h2>
           </div>
           <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
+          {manualAction}
         </section>
       )}
       {isEditingTemperature ? (

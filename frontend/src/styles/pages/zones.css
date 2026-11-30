@@ -612,10 +612,8 @@
 }
 
 .zone-temperature-action {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  color: var(--color-primary-hover);
+  min-height: var(--touch-target);
+  justify-self: start;
 }
 
 .zone-row-action {
@@ -1676,10 +1674,22 @@
 }
 
 .zone-probe-chart-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: grid;
   min-width: 0;
+  gap: var(--space-1);
+}
+
+.zone-probe-last-reading {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: smaller;
+}
+
+.zone-probe-manual-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
 }
 
 .zone-probe-chart-range {

@@ -492,7 +492,9 @@ async function fail(view, request, message = 'Offline') {
 const DEFAULT_MINUTES = 24 * 60;
 const manualAction = (view) =>
   view.find(
-    (node) => node.props['aria-label'] === 'manualTemperatureAction',
+    (node) =>
+      node.type === 'button' &&
+      node.props.children === 'manualTemperatureAction',
   )[0];
 
 for (const probes of [
@@ -523,6 +525,11 @@ for (const probes of [
         view.find((node) => node.props['aria-label'] === 'probePeriod').length,
         0,
       );
+      assert.equal(
+        view.find((node) => node.type.name === 'chartView').length,
+        0,
+      );
+      assert.equal(view.find((node) => node.type === 'time').length, 0);
       assert.equal(Boolean(manualAction(view)), canRecord);
       await view.advance(10 * MINUTE);
       await view.visible('visible');
@@ -617,6 +624,7 @@ test('a successful opening starts one 24-hour series request and reuses it for m
   );
   assert.equal(view.busy(), true, 'Pending is loading, not empty');
   assert.equal(view.empty(), '');
+  assert.equal(view.find((node) => node.type === 'time').length, 0);
   await answer(view, view.series()[0], { values: [0, 22.5] });
   assert.deepEqual(
     view.requests.map((request) => request.minutes),
@@ -634,6 +642,17 @@ test('a successful opening starts one 24-hour series request and reuses it for m
     new Date(view.series()[0].end).toISOString(),
   );
   assert.equal(view.tree.chart.initial.data.zone_id, 7);
+  const [title] = view.find(
+    (node) => node.props.className === 'zone-probe-chart-title',
+  );
+  const [heading, latest] = title.props.children;
+  const [timestamp] = view.find((node) => node.type === 'time');
+  assert.equal(heading.props.children, 'probeReadingsTitle');
+  assert.ok(latest.props.children.includes(timestamp));
+  assert.equal(
+    timestamp.props.dateTime,
+    view.tree.monitoring.monitoring.last_reading_at,
+  );
   view.unmount();
 });
 

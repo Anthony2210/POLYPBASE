@@ -210,16 +210,18 @@ export type ZoneChartReadings = ReturnType<typeof useZoneChartReadings>;
  * location supplies the manual entry action and capability retry.
  */
 export function ZoneProbeChart({
-  action,
   chart,
   headingRef,
+  lastReading,
+  manualFallback,
   monitoringStatus,
   zone,
   t,
 }: {
-  action?: ReactNode;
   chart: ZoneChartReadings;
   headingRef?: Ref<HTMLHeadingElement>;
+  lastReading?: ReactNode;
+  manualFallback?: ReactNode;
   monitoringStatus?: ReactNode;
   zone: ThermalZone;
   t: Translator;
@@ -355,7 +357,7 @@ export function ZoneProbeChart({
           <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {heading}
           </h2>
-          {action}
+          {lastReading}
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: These buttons select the chart period, not form values. */}
         <div
@@ -414,6 +416,7 @@ export function ZoneProbeChart({
         </div>
       </div>
       {monitoringStatus}
+      {manualFallback}
       {isEditing
         ? createPortal(
             <div

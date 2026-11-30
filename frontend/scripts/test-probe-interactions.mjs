@@ -125,11 +125,12 @@ function harness(
       function visit(node) {
         if (Array.isArray(node)) return node.flatMap(visit);
         if (!React.isValidElement(node)) return [];
-        // The probe chart receives the action and capability error as slots.
+        // Include the slots passed from the panel to the probe chart.
         return [
           ...(predicate(node) ? [node] : []),
           ...visit(node.props.children),
-          ...visit(node.props.action),
+          ...visit(node.props.lastReading),
+          ...visit(node.props.manualFallback),
           ...visit(node.props.monitoringStatus),
         ];
       }
@@ -250,11 +251,18 @@ test('monitoring revalidates at the boundary, retains server decisions on failur
   assert.equal(view.tree.monitoring.manual_entry_available, true);
 });
 
-function manualEntry({ connected = true, onRecordManualTemperature } = {}) {
+function manualEntry({
+  connected = true,
+  writable = true,
+  granted = true,
+  lastReading = null,
+  onRecordManualTemperature,
+} = {}) {
   const capability = {
     monitoring: {
       has_collected_probes: connected,
-      manual_entry_available: true,
+      manual_entry_available: granted,
+      last_reading_at: lastReading,
     },
     error: null,
     isLoading: false,
@@ -263,13 +271,30 @@ function manualEntry({ connected = true, onRecordManualTemperature } = {}) {
     },
   };
   const chart = zoneChartReadings({});
+  const chartEnabled = [];
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  class TestDate extends Date {
+    static now() {
+      return now;
+    }
+  }
+  const globals = { Date: TestDate };
 
   const imports = {
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../hooks/useProbeMonitoring': { default: () => capability },
-    '../utils/dateFormat': {},
+    '../utils/dateFormat': {
+      getDocumentLocale: () => 'fr-FR',
+      formatDisplayDateTime: (value) => value,
+    },
     '../utils/errors': errors,
-    './ZoneProbeCharts': { ZoneProbeChart, useZoneChartReadings: () => chart },
+    './ZoneProbeCharts': {
+      ZoneProbeChart,
+      useZoneChartReadings: (_zone, enabled) => {
+        chartEnabled.push(enabled);
+        return chart;
+      },
+    },
     './ZoneMovementHistory': { ZoneRecentMovements: noop },
     './BoxTrackingPreview': { default: noop },
     './DetailBackButton': { default: noop },
@@ -281,7 +306,7 @@ function manualEntry({ connected = true, onRecordManualTemperature } = {}) {
   const panel = harness(
     path,
     imports,
-    {},
+    globals,
     '\nexport { TemperatureControlPanel };',
     'TemperatureControlPanel',
   );
@@ -298,17 +323,24 @@ function manualEntry({ connected = true, onRecordManualTemperature } = {}) {
     '\nexport { TemperatureEntryModal };',
     'TemperatureEntryModal',
   );
-  const t = (key) => key;
+  const { translations } = loadI18n();
+  const copy = translations.fr;
   panel.render({
-    zone: { id: 7, probe_monitoring: capability.monitoring },
-    canRecordManualTemperature: true,
+    zone: {
+      id: 7,
+      probe_monitoring: { ...capability.monitoring },
+      target_temperature_c: '22.50',
+    },
+    canRecordManualTemperature: writable,
     onRecordManualTemperature,
-    t,
+    t: (key) => copy[key],
   });
   panel.commit();
   const action = () =>
     panel.find(
-      (node) => node.props['aria-label'] === 'manualTemperatureAction',
+      (node) =>
+        node.type === 'button' &&
+        node.props.children === 'Saisir une température',
     )[0];
   const editor = () =>
     panel.find((node) => node.type.name === 'TemperatureEntryModal')[0];
@@ -319,9 +351,93 @@ function manualEntry({ connected = true, onRecordManualTemperature } = {}) {
     action,
     editor,
     capability,
+    chartEnabled,
     ZoneProbeChart,
   };
 }
+
+test('only scoped monitoring supplies the latest reading and its elapsed age', () => {
+  const timestamp = '2026-11-30T11:41:00Z';
+  const { panel, capability } = manualEntry({ granted: false });
+  const times = () => panel.find((node) => node.type === 'time');
+  assert.equal(times().length, 0);
+  for (const last_reading_at of ['invalid', timestamp]) {
+    capability.monitoring = { ...capability.monitoring, last_reading_at };
+    panel.render();
+    assert.equal(times().length, last_reading_at === timestamp ? 1 : 0);
+  }
+  assert.equal(times()[0].props.dateTime, timestamp);
+  assert.match(times()[0].props.children, /lundi 30 novembre/);
+  const lastReading = panel.find(
+    (node) => node.props.className === 'zone-probe-last-reading',
+  )[0].props.children;
+  assert.equal(lastReading[0], 'Dernière mesure reçue : ');
+  assert.equal(lastReading.at(-1), ' (il y a 19 min)');
+  capability.error = 'Offline';
+  panel.render();
+  assert.equal(times()[0].props.dateTime, timestamp);
+  capability.monitoring = { ...capability.monitoring, last_reading_at: null };
+  panel.render();
+  assert.equal(times().length, 0);
+});
+
+test('disconnected zones show the empty state without a chart or setpoint', () => {
+  for (const [writable, granted] of [
+    [true, true],
+    [false, true],
+    [true, false],
+  ]) {
+    const { panel, action, chartEnabled } = manualEntry({
+      connected: false,
+      writable,
+      granted,
+      lastReading: '2026-11-30T11:41:00Z',
+    });
+    const [section] = panel.find((node) => node.type === 'section');
+    const sectionChildren = section.props.children;
+    assert.equal(sectionChildren[0].props.children.type, 'h2');
+    assert.equal(sectionChildren[1].props.children, 'Aucune sonde connectée.');
+    assert.equal(Boolean(action()), writable && granted);
+    assert.deepEqual(chartEnabled, [false]);
+    assert.equal(
+      panel.find(
+        (node) =>
+          node.type === ZoneProbeChart ||
+          node.type === 'time' ||
+          (typeof node.props.children === 'string' &&
+            /22[.,]50|Consigne/.test(node.props.children)),
+      ).length,
+      0,
+    );
+  }
+});
+
+test('connected fallback requires write permission and a current server grant', () => {
+  const staleReading = '2026-11-29T12:00:00Z';
+  for (const [writable, granted] of [
+    [true, true],
+    [false, true],
+    [true, false],
+  ]) {
+    const { panel, action, capability } = manualEntry({
+      writable,
+      granted,
+      lastReading: staleReading,
+    });
+    const fallback = () =>
+      panel.find(
+        (node) =>
+          node.props.children === 'Les sondes ne transmettent plus de données.',
+      );
+    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(fallback().length, Number(writable && granted));
+    capability.error = 'Offline';
+    panel.render();
+    assert.equal(action(), undefined);
+    assert.equal(fallback().length, 0);
+    assert.equal(panel.find((node) => node.props.role === 'status').length, 1);
+  }
+});
 
 test('manual entry opens a focused dialog and Escape returns focus to its action', () => {
   const { panel, modal, action, editor, listeners } = manualEntry({

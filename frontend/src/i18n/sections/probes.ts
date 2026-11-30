@@ -37,19 +37,26 @@ export const probes = {
     en: 'Partial preview: statistics do not cover the entire selection.',
     ja: '部分的なプレビューです。統計は選択範囲全体を網羅していません。',
   },
+  probeElapsedDays: { fr: '{count} j', en: '{count} d', ja: '{count}日' },
+  probeElapsedHours: { fr: '{count} h', en: '{count} h', ja: '{count}時間' },
+  probeElapsedMinutes: {
+    fr: '{count} min',
+    en: '{count} min',
+    ja: '{count}分',
+  },
   probeInactive: { fr: 'inactive', en: 'inactive', ja: '無効' },
   probeIntervalMean: { fr: 'Moy.', en: 'Mean' },
+  probeLastReading: {
+    fr: 'Dernière mesure reçue : {time} ({ago})',
+    en: 'Last reading received: {time} ({ago})',
+    ja: '最後に受信した測定値：{time}（{ago}）',
+  },
   probeLatestInWindow: { fr: 'Dernière', en: 'Latest', ja: '最新' },
   probeLatestInterval: {
     fr: 'Dernière moyenne sur {minutes} min',
     en: 'Latest {minutes}-min mean',
   },
   probeLegendProbe: { fr: 'Sonde', en: 'Probe' },
-  probeManualFallbackAction: {
-    fr: 'Saisir une température à la main',
-    en: 'Enter a temperature manually',
-    ja: '水温を手入力',
-  },
   probeMeasurementCount: {
     fr: 'Nombre de mesures',
     en: 'Measurement count',
@@ -73,6 +80,11 @@ export const probes = {
     fr: 'Aucune mesure sur cette période',
     en: 'No readings in this period',
     ja: 'この期間の水温データはありません。',
+  },
+  probeNoRecentReadings: {
+    fr: 'Les sondes ne transmettent plus de données.',
+    en: 'The probes are no longer sending data.',
+    ja: 'センサーからのデータ送信が止まっています。',
   },
   probePartialCoverage: {
     fr: 'Tranches partiellement affichées : les statistiques complètes peuvent inclure des mesures hors de la sélection.',
@@ -107,6 +119,11 @@ export const probes = {
     fr: 'Mesure instantanée',
     en: 'Instantaneous measurement',
     ja: '瞬時測定値',
+  },
+  probeReadingAgo: {
+    fr: 'il y a {duration}',
+    en: '{duration} ago',
+    ja: '{duration}前',
   },
   probeReadingsAction: {
     fr: 'Voir les mesures des sondes',
