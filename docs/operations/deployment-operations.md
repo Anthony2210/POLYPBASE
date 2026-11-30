@@ -199,23 +199,22 @@ value disables error emails entirely, with no error at startup. Optionally set
 sudo systemctl restart polypbase
 ```
 
-Test on the VM with the staff-only endpoint `/api/admin/error-email-test/`:
-sign in with a staff account (for example `admin`), take its `sessionid`
-cookie, and from the VM:
+Test on the VM with the `send_test_error_email` management command, run as the
+`polypbase` service user (the app's `backend/.env` is loaded automatically):
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' \
-  -b "sessionid=<staff-session-cookie>" \
-  https://polypbase.org/api/admin/error-email-test/
+sudo -u polypbase /srv/polypbase/app/.venv/bin/python /srv/polypbase/app/backend/manage.py send_test_error_email --force
 ```
 
-Expect `500`, one email per distinct error per period to each `DJANGO_ADMINS`
-address, and the `Internal Server Error: /api/admin/error-email-test/` line in
-`journalctl -u polypbase -n 50 --no-pager`. Repeating the call within the
-period sends nothing more; non-staff accounts get `403` and send nothing.
-Errors from the automatic jobs (iMinilide collection, backups) run as
-management commands and never reach this path; they are covered by systemd
-alerting instead.
+The command logs one ERROR on the `django.request` logger with a synthetic
+request, so the test goes through the same throttled `mail_admins` handler and
+the same sensitive-data filtering as a real 500. It prints whether `ADMINS` is
+empty; with `ADMINS` set and SMTP working, one email per distinct error per
+period arrives at each `DJANGO_ADMINS` address. `--force` bypasses the
+throttle for this test only. Without `--force`, repeating the command within
+the period sends nothing more. Errors from the automatic jobs (iMinilide
+collection, backups) run as management commands and never reach this path;
+they are covered by systemd alerting instead.
 
 ## Automated deployment
 
