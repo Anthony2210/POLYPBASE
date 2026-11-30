@@ -15,6 +15,7 @@ import { line } from 'd3-shape';
 import { createTranslator, resolveLanguage } from '../i18n';
 import { watchChartTooltip } from '../utils/chartBiology';
 import {
+  createOneDecimalFormatter,
   formatSignedTemperature,
   formatTemperature,
 } from '../utils/environmentFormat';
@@ -229,6 +230,11 @@ export default function ProbeSeriesChart({
         hour: '2-digit',
         minute: '2-digit',
       }),
+    [locale],
+  );
+  // Same one-decimal locale formatter as the box chart tooltips.
+  const temperatureFormat = useMemo(
+    () => createOneDecimalFormatter(locale),
     [locale],
   );
 
@@ -558,7 +564,7 @@ export default function ProbeSeriesChart({
             dominantBaseline="central"
             textAnchor="end"
           >
-            {labels.target} {formatTemperature(target)}
+            {labels.target} {temperatureFormat.format(target)} {labels.unit}
           </text>
         ) : null}
         <g clipPath={`url(#${clipId})`}>

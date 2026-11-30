@@ -690,7 +690,17 @@ test('the target line uses the provided value and disappears without a target', 
   const key = view.find(
     (node) => node.props.className === 'probe-series-target-key',
   )[0];
-  assert.match(view.text(key), /Target 22\.0°C/);
+  assert.match(view.text(key), /Target 22\.0 °C/);
+  // The setpoint value uses the shared locale one-decimal formatter, like the tooltips.
+  const french = renderChart(readings([steady(1)]), {
+    locale: 'fr-FR',
+    target: 15,
+    domain: [10, 30],
+  });
+  const frenchKey = french.find(
+    (node) => node.props.className === 'probe-series-target-key',
+  )[0];
+  assert.match(french.text(frenchKey), /Target 15,0 °C/);
   const unit = view.find(
     (node) => node.props.className === 'probe-series-unit',
   )[0];
@@ -761,7 +771,7 @@ test('tooltip shows the actual timestamp and value; the target stays named above
         (node) => node.props.className === 'probe-series-target-key',
       )[0],
     ),
-    /Target 22\.0°C/,
+    /Target 22\.0 °C/,
   );
 });
 
