@@ -507,6 +507,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(ruff_format[1:5], ["-m", "ruff", "format", "--check"])
         self.assertEqual(ruff_format[-2:], ruff_check[-2:])
         self.assertIn("--reporter=json", biome_check)
+        self.assertIn("--max-diagnostics=none", biome_check)
         self.assertIn("--line-ending=lf", biome_check)
         self.assertEqual(biome_check[-2:], ["--", "./-sample.ts"])
         self.assertFalse(

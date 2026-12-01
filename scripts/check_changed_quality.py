@@ -392,7 +392,13 @@ def biome_checks(root, frontend, changed):
     """Return (new problems, existing counts, whole-file failures) from Biome."""
     new_problems, whole_file, existing = [], [], Counter()
     biome = ["node", "node_modules/@biomejs/biome/bin/biome", "check"]
-    biome += ["--config-path=biome.json", "--reporter=json"]
+    # The JSON report must carry every diagnostic: the default cap would
+    # truncate large batches and diagnosticsNotPrinted would fail the gate.
+    biome += [
+        "--config-path=biome.json",
+        "--reporter=json",
+        "--max-diagnostics=none",
+    ]
     by_ending = {}
     for path in frontend:
         ending = detect_line_ending(root, path)
