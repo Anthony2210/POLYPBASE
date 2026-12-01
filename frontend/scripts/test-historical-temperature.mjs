@@ -424,6 +424,11 @@ function TrendChart() {}
 test('Box tracking forwards daily and weekly readings independently of biology and source failures', () => {
   const jsx = (type, props) => ({ type, props });
   const historical = utilities(async () => response([]));
+  const setpoints = compile(read('../src/utils/setpointTemperature.ts'), {
+    '../api/client': resourceClient({
+      fetch: async () => response([]),
+    }),
+  });
   const daily = { date: '2026-01-08', average_temperature_c: 0, zone_id: 7 };
   const weekly = point(1, 2, '15.250');
   for (const compact of [false, true]) {
@@ -466,6 +471,15 @@ test('Box tracking forwards daily and weekly readings independently of biology a
             }),
           },
           '../utils/historicalTemperature': historical,
+          '../hooks/useTemperatureSetpoints': {
+            useTemperatureSetpoints: () => ({
+              points: [],
+              loading: false,
+              failed: false,
+              retry() {},
+            }),
+          },
+          '../utils/setpointTemperature': setpoints,
           '../hooks/useBoxHistory': {
             useBoxHistory: () => ({
               events: [],

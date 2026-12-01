@@ -47,6 +47,17 @@ const historyDependencies = {
   },
   '../utils/boxHistory': utility('boxHistory'),
   './BoxHistoryStatus': { default: () => null },
+  '../hooks/useTemperatureSetpoints': {
+    useTemperatureSetpoints: () => ({
+      points: [],
+      loading: false,
+      failed: false,
+      retry() {},
+    }),
+  },
+  '../utils/setpointTemperature': {
+    setpointTrendTemperatures: () => [],
+  },
 };
 const { fr, en } = loadI18n().translations;
 const TrackingChart = () => null;

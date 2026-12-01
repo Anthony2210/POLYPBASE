@@ -382,9 +382,8 @@ test('one temperature toggle hides daily and weekly evidence without changing ma
     'the week span is gone with the probe-style line',
   );
   assert.equal(
-    nodes.filter(
-      (node) => node.type === 'rect' && hasClass(node, 'is-weekly'),
-    ).length,
+    nodes.filter((node) => node.type === 'rect' && hasClass(node, 'is-weekly'))
+      .length,
     0,
     'the weekly square marker is gone',
   );
@@ -940,9 +939,7 @@ test('shared temperature filter restores every composite connection in full and 
     assert.equal(temperatureControls(nodes).length, 4);
     assert.equal(temperaturePaths(nodes).length, 3);
     assert.deepEqual(
-      temperaturePaths(nodes).map((node) =>
-        hasClass(node, 'is-uncertain'),
-      ),
+      temperaturePaths(nodes).map((node) => hasClass(node, 'is-uncertain')),
       [true, false, true],
       'only the week-only pair draws the continuous probe-style line',
     );
@@ -3574,6 +3571,8 @@ const tracking = compile(
     '../hooks/useHistoricalTemperatures': {},
     './HistoricalTemperatureStatus': {},
     '../utils/historicalTemperature': {},
+    '../hooks/useTemperatureSetpoints': {},
+    '../utils/setpointTemperature': {},
     '../hooks/useBoxHistory': {},
     '../utils/boxHistory': utility('boxHistory'),
     './BoxHistoryStatus': {},
