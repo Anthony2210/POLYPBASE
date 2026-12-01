@@ -274,7 +274,10 @@ class IntermediateMigrationCompatibilityTests(TransactionTestCase):
         zero_eight = [("accounts", "0008_interface_language_japanese")]
 
         def migrate(target):
-            MigrationExecutor(connection).migrate(target)
+            executor = MigrationExecutor(connection)
+            if target is None:
+                target = executor.loader.graph.leaf_nodes()
+            executor.migrate(target)
 
         self.addCleanup(migrate, None)  # always restore the head schema
         migrate(zero_eight)
