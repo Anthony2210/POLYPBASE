@@ -180,9 +180,13 @@ class SessionLoginApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(
-            AuthenticationThrottle.objects.filter(scope="login_client_account").exists()
-        )
+        # The client row is reset in place (never deleted) so concurrent
+        # get_or_create calls on the same key cannot race with its removal.
+        client_row = AuthenticationThrottle.objects.get(scope="login_client_account")
+        self.assertEqual(client_row.event_count, 0)
+        self.assertEqual(client_row.reserved_count, 0)
+        self.assertEqual(client_row.block_count, 0)
+        self.assertIsNone(client_row.blocked_until)
         self.assertTrue(
             AuthenticationThrottle.objects.filter(scope="login_ip").exists()
         )

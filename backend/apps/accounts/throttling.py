@@ -248,11 +248,26 @@ def _block_duration(block_count, policy):
     return timedelta(seconds=backoff_seconds)
 
 
+@transaction.atomic
 def clear_events(scope, identifier):
+    """Reset a key to a fresh row in place.
+
+    An UPDATE, never a DELETE: deleting the row here races with concurrent
+    get_or_create calls on the same key, whose post-IntegrityError re-get can
+    then find nothing and re-raise. Resetting in place keeps the row visible.
+    """
+
+    now = timezone.now()
     AuthenticationThrottle.objects.filter(
         scope=scope,
         key_hash=_hash_identifier(scope, identifier),
-    ).delete()
+    ).update(
+        event_count=0,
+        reserved_count=0,
+        block_count=0,
+        blocked_until=None,
+        window_started_at=now,
+    )
 
 
 def _hash_identifier(scope, identifier):
