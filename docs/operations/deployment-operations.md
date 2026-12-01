@@ -727,7 +727,9 @@ code as root. In one invocation it:
    truncating or following it, and keeps it until it exits, so a deploy and a
    migration never overlap;
 3. fetches `main` from the configured GitHub URL into its root-owned mirror and
-   requires the commit to be reachable from `origin/main`;
+   requires the commit to be exactly `origin/main`, the same rule as the deploy
+   (an older commit, even on `main`, is refused: migrate and deploy the current
+   `origin/main`);
 4. requires the same GitHub CI evidence as `-UseVerifiedGitHubCi` (exactly one
    successful `push` run of `ci.yml` on `main` for that SHA, with successful
    `Frontend checks` and `Backend checks`), through the public GitHub API;

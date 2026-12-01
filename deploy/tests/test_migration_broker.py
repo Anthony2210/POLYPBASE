@@ -252,19 +252,34 @@ class OriginMainTests(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
-    def test_head_and_ancestor_of_origin_main_accepted(self):
+    def test_origin_main_head_accepted(self):
         broker.require_on_origin_main(self.mirror, self.main)
-        broker.require_on_origin_main(self.mirror, self.first)
+
+    def test_ancestor_of_origin_main_refused(self):
+        with self.assertRaisesRegex(broker.BrokerError, "does not match"):
+            broker.require_on_origin_main(self.mirror, self.first)
 
     def test_commit_not_on_origin_main_refused(self):
-        with self.assertRaisesRegex(
-            broker.BrokerError, "not reachable from origin/main"
-        ):
+        with self.assertRaisesRegex(broker.BrokerError, "does not match"):
             broker.require_on_origin_main(self.mirror, self.side)
 
     def test_unknown_commit_refused(self):
-        with self.assertRaisesRegex(broker.BrokerError, "not in origin/main"):
+        with self.assertRaisesRegex(broker.BrokerError, "does not match"):
             broker.require_on_origin_main(self.mirror, "e" * 40)
+
+    def test_missing_origin_main_refused(self):
+        subprocess.run(
+            [
+                self.git,
+                f"--git-dir={self.mirror}",
+                "update-ref",
+                "-d",
+                "refs/remotes/origin/main",
+            ],
+            check=True,
+        )
+        with self.assertRaisesRegex(broker.BrokerError, "does not match"):
+            broker.require_on_origin_main(self.mirror, self.main)
 
 
 class CiTests(unittest.TestCase):

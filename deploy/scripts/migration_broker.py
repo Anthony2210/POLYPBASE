@@ -8,7 +8,7 @@ Usage, only through the sudoers rule in deploy/migration-broker/sudoers:
 
 One invocation holds the deployment lock from start to finish and:
 
-1. checks that the commit is reachable from origin/main in a root-owned mirror
+1. checks that the commit is exactly origin/main in a root-owned mirror
    and that its official GitHub CI push run on main is green;
 2. stages the commit with git archive into a root-owned release directory and
    installs its locked dependencies with a root-owned uv, wheels only;
@@ -285,14 +285,18 @@ def update_mirror(mirror, repository_url):
 
 
 def require_on_origin_main(mirror, target):
-    exists = trusted_git(mirror, "cat-file", "-e", f"{target}^{{commit}}")
-    if exists.returncode != 0:
-        raise BrokerError("target commit is not in origin/main")
-    reachable = trusted_git(
-        mirror, "merge-base", "--is-ancestor", target, "refs/remotes/origin/main"
+    """Same rule as the deploy: the target must be exactly origin/main."""
+    head = trusted_git(
+        mirror,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "refs/remotes/origin/main^{commit}",
+        capture_output=True,
+        text=True,
     )
-    if reachable.returncode != 0:
-        raise BrokerError("target commit is not reachable from origin/main")
+    if head.returncode != 0 or head.stdout.strip() != target:
+        raise BrokerError("origin/main does not match the requested commit")
 
 
 def fetch_json(url):
