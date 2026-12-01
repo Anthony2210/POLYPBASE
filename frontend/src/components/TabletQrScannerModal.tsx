@@ -45,7 +45,9 @@ export default function TabletQrScannerModal({
 
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
       if (!focusable.length) return;
 
       const first = focusable[0];
@@ -66,13 +68,20 @@ export default function TabletQrScannerModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  useEffect(() => () => {
-    returnFocusRef.current?.focus();
-  }, []);
+  useEffect(
+    () => () => {
+      returnFocusRef.current?.focus();
+    },
+    [],
+  );
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop tablet-scanner-backdrop" role="presentation" onMouseDown={onClose}>
+      <div
+        className="modal-backdrop tablet-scanner-backdrop"
+        role="presentation"
+        onMouseDown={onClose}
+      >
         <section
           ref={dialogRef}
           className="tablet-scanner-modal"

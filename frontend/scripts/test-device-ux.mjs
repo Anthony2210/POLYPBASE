@@ -115,7 +115,7 @@ test('tablet recent limit includes portrait and updates on media changes', () =>
     .replace(/^import .*;\r?\n/gm, '')
     .replace('export function', 'function');
   const query = read('../src/hooks/useIsTabletLayout.ts').match(
-    /TABLET_LAYOUT_QUERY = '([^']+)'/,
+    /TABLET_LAYOUT_QUERY =\s*'([^']+)'/,
   )[1];
   for (const tablet of [true, false]) {
     let listener;
@@ -153,7 +153,7 @@ test('tablet recent limit includes portrait and updates on media changes', () =>
   assert.doesNotMatch(hook, /PHONE_LAYOUT_QUERY|orientation/);
   assert.match(
     css,
-    /@media \(min-width: 760px\) and \(max-width: 1023px\), \(min-width: 760px\) and \(max-width: 1180px\) and \(pointer: coarse\) \{\s*\.recent-strip \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/,
+    /@media \(min-width: 760px\) and \(max-width: 1023px\),\s*\(min-width: 760px\) and \(max-width: 1180px\) and \(pointer: coarse\) \{\s*\.recent-strip \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/,
   );
 });
 

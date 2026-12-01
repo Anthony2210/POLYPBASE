@@ -1,6 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { getStoredInterfaceLanguage, resolveLanguage, selectLocalCopy, type Language } from '../i18n';
+import {
+  getStoredInterfaceLanguage,
+  resolveLanguage,
+  selectLocalCopy,
+  type Language,
+} from '../i18n';
 
 /**
  * Catches render errors so a single broken component never leaves the user in

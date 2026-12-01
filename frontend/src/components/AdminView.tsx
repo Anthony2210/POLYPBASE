@@ -1,6 +1,12 @@
 ﻿import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { ApiError, apiGet, apiPatch, apiPost, invalidateInFlightGet } from '../api/client';
+import {
+  ApiError,
+  apiGet,
+  apiPatch,
+  apiPost,
+  invalidateInFlightGet,
+} from '../api/client';
 import type {
   AccountInvitation,
   AccountInvitationResendResponse,
@@ -38,11 +44,18 @@ import {
 } from '../utils/accountMembers';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { formatRelativeDateTime } from '../utils/dateFormat';
-import { formatFirstName, formatLastName, formatReadableUserIdentity } from '../utils/userIdentity';
+import {
+  formatFirstName,
+  formatLastName,
+  formatReadableUserIdentity,
+} from '../utils/userIdentity';
 
 import { getAccountErrorMessage } from '../utils/errors';
 import { createInvitationsStore } from '../utils/accountInvitations';
-import { beginMemberMutation, endMemberMutation } from '../utils/memberMutationLock';
+import {
+  beginMemberMutation,
+  endMemberMutation,
+} from '../utils/memberMutationLock';
 import {
   getMemberRowClassName,
   MEMBER_FEEDBACK_MS,
@@ -50,7 +63,9 @@ import {
   type MemberFeedbackTone,
   type MemberMutationKind,
 } from '../utils/memberFeedback';
-import AccountInvitationsPanel, { type InvitationsSnapshot } from './AccountInvitationsPanel';
+import AccountInvitationsPanel, {
+  type InvitationsSnapshot,
+} from './AccountInvitationsPanel';
 import AdminActionPanel from './AdminActionPanel';
 import AdminAuditSection from './AdminAuditSection';
 import BoxInventoryAdminSection from './BoxInventoryAdminSection';
@@ -70,7 +85,11 @@ const ADMIN_FLOW_ITEMS = [
   { key: 'accounts', panelId: 'admin-accounts', label: 'adminTabUsers' },
   { key: 'inventory', panelId: 'admin-inventory', label: 'adminTabInventory' },
   { key: 'species', panelId: 'admin-species', label: 'adminTabSpecies' },
-  { key: 'environment', panelId: 'admin-environment', label: 'adminTabLocations' },
+  {
+    key: 'environment',
+    panelId: 'admin-environment',
+    label: 'adminTabLocations',
+  },
   { key: 'transfers', panelId: 'admin-transfers', label: 'adminTabTransfers' },
   { key: 'history', panelId: 'admin-history', label: 'adminTabHistory' },
 ] as const;
@@ -82,11 +101,11 @@ function userHasAdminRole(profile: UserProfile | null) {
   if (profile.is_superuser) return true;
   if (!profile.active_organization) return false;
   return profile.memberships.some(
-    (membership) => membership.role === 'admin'
-      && membership.organization.id === profile.active_organization?.id,
+    (membership) =>
+      membership.role === 'admin' &&
+      membership.organization.id === profile.active_organization?.id,
   );
 }
-
 
 const INVITATIONS_PATH = '/api/accounts/invitations/';
 
@@ -105,11 +124,18 @@ function getMemberDisplayName(
 type MemberFieldErrors = Partial<Record<'email', string>>;
 
 function getMemberFieldError(error: unknown, field: keyof MemberFieldErrors) {
-  if (!(error instanceof ApiError) || !error.data || typeof error.data !== 'object') return null;
+  if (
+    !(error instanceof ApiError) ||
+    !error.data ||
+    typeof error.data !== 'object'
+  )
+    return null;
   const value = (error.data as Record<string, unknown>)[field];
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) {
-    const message = value.find((item): item is string => typeof item === 'string');
+    const message = value.find(
+      (item): item is string => typeof item === 'string',
+    );
     return message ?? null;
   }
   return null;
@@ -140,17 +166,22 @@ function AccountManagementSection({
   } | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const busyMemberIdsRef = useRef<Set<number>>(new Set());
-  const [busyMemberIds, setBusyMemberIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [busyMemberIds, setBusyMemberIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   const [roleFilter, setRoleFilter] = useState<MemberRoleFilter>('all');
   const [isMemberFormOpen, setIsMemberFormOpen] = useState(false);
   const [isInvitationInfoOpen, setIsInvitationInfoOpen] = useState(false);
-  const [invitationSnapshot, setInvitationSnapshot] = useState<InvitationsSnapshot | null>(null);
+  const [invitationSnapshot, setInvitationSnapshot] =
+    useState<InvitationsSnapshot | null>(null);
   const [invitationsError, setInvitationsError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
   const tRef = useRef(t);
   tRef.current = t;
   // One store per mounted section; the section is keyed by organization.
-  const invitationsStoreRef = useRef<ReturnType<typeof createInvitationsStore> | null>(null);
+  const invitationsStoreRef = useRef<ReturnType<
+    typeof createInvitationsStore
+  > | null>(null);
   if (invitationsStoreRef.current == null) {
     invitationsStoreRef.current = createInvitationsStore({
       request: () => apiGet<AccountInvitations>(INVITATIONS_PATH),
@@ -160,7 +191,8 @@ function AccountManagementSection({
         setInvitationSnapshot(snapshot);
         if (!keepError) setInvitationsError(null);
       },
-      onError: (requestError) => setInvitationsError(getAccountErrorMessage(requestError, tRef.current)),
+      onError: (requestError) =>
+        setInvitationsError(getAccountErrorMessage(requestError, tRef.current)),
     });
   }
   const { confirmAction, confirmActionModal } = useConfirmAction();
@@ -173,7 +205,9 @@ function AccountManagementSection({
   }, []);
 
   // Resolves true only when this response became the displayed state.
-  function loadInvitations(options?: { keepError?: boolean }): Promise<boolean> {
+  function loadInvitations(options?: {
+    keepError?: boolean;
+  }): Promise<boolean> {
     return invitationsStoreRef.current!.load(options);
   }
 
@@ -189,9 +223,12 @@ function AccountManagementSection({
         if (!isActive) return;
         setData(response);
         setOrganizationId(response.manageable_organizations[0]?.id ?? null);
-        setRole(response.roles.find((roleOption) => roleOption.value === 'viewer')?.value
-          ?? response.roles[0]?.value
-          ?? 'viewer');
+        setRole(
+          response.roles.find((roleOption) => roleOption.value === 'viewer')
+            ?.value ??
+            response.roles[0]?.value ??
+            'viewer',
+        );
       } catch (requestError) {
         if (!isActive) return;
         setLoadError(getAccountErrorMessage(requestError, t));
@@ -209,7 +246,9 @@ function AccountManagementSection({
   function upsertMember(updated: AccountMember) {
     setData((current) => {
       if (!current) return current;
-      const exists = current.members.some((member) => member.membership_id === updated.membership_id);
+      const exists = current.members.some(
+        (member) => member.membership_id === updated.membership_id,
+      );
       const members = exists
         ? current.members.map((member) =>
             member.membership_id === updated.membership_id ? updated : member,
@@ -245,7 +284,10 @@ function AccountManagementSection({
     try {
       // A new access is an invitation until the person chooses a password, so it
       // belongs to the Invitations subsection and not to the members list.
-      const member = await apiPost<AccountMemberCreated>('/api/accounts/members/', payload);
+      const member = await apiPost<AccountMemberCreated>(
+        '/api/accounts/members/',
+        payload,
+      );
       if (!isMountedRef.current) return;
       // Show the server's own row for the new invitation right away, so an
       // overlapping resend that discards the refresh below cannot hide it.
@@ -256,9 +298,11 @@ function AccountManagementSection({
       await loadInvitations();
       if (!isMountedRef.current) return;
       setForm(emptyMemberForm);
-      setRole(data.roles.find((roleOption) => roleOption.value === 'viewer')?.value
-        ?? data.roles[0]?.value
-        ?? 'viewer');
+      setRole(
+        data.roles.find((roleOption) => roleOption.value === 'viewer')?.value ??
+          data.roles[0]?.value ??
+          'viewer',
+      );
       setFormFieldErrors({});
       setIsMemberFormOpen(false);
       showMemberFeedback(member.membership_id, 'created');
@@ -267,19 +311,26 @@ function AccountManagementSection({
         email: getMemberFieldError(requestError, 'email') ?? undefined,
       };
       setFormFieldErrors(fieldErrors);
-      setFormError(fieldErrors.email ? null : getAccountErrorMessage(requestError, t));
+      setFormError(
+        fieldErrors.email ? null : getAccountErrorMessage(requestError, t),
+      );
     } finally {
       setIsAdding(false);
     }
   }
 
   // Clears any pending row feedback when the section unmounts.
-  useEffect(() => () => {
-    if (feedbackTimerRef.current != null) window.clearTimeout(feedbackTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (feedbackTimerRef.current != null)
+        window.clearTimeout(feedbackTimerRef.current);
+    },
+    [],
+  );
 
   function showMemberFeedback(membershipId: number, kind: MemberMutationKind) {
-    if (feedbackTimerRef.current != null) window.clearTimeout(feedbackTimerRef.current);
+    if (feedbackTimerRef.current != null)
+      window.clearTimeout(feedbackTimerRef.current);
     const { key, tone } = MEMBER_MUTATION_FEEDBACK[kind];
     setFeedback({ membershipId, message: t(key), tone });
     feedbackTimerRef.current = window.setTimeout(() => {
@@ -289,7 +340,8 @@ function AccountManagementSection({
   }
 
   function beginBusyMember(membershipId: number): boolean {
-    if (!beginMemberMutation(busyMemberIdsRef.current, membershipId)) return false;
+    if (!beginMemberMutation(busyMemberIdsRef.current, membershipId))
+      return false;
     setBusyMemberIds(new Set(busyMemberIdsRef.current));
     return true;
   }
@@ -311,7 +363,10 @@ function AccountManagementSection({
       );
       if (!isMountedRef.current) return;
       // Discards every list request started before this success.
-      invitationsStoreRef.current!.applyMutation(response.invitation, response.server_time);
+      invitationsStoreRef.current!.applyMutation(
+        response.invitation,
+        response.server_time,
+      );
       setInvitationsError(null);
       showMemberFeedback(invitation.id, 'resend_invitation');
     } catch (requestError) {
@@ -346,23 +401,35 @@ function AccountManagementSection({
     }
   }
 
-  async function handleMemberAction(member: AccountMember, action: MemberRowAction) {
+  async function handleMemberAction(
+    member: AccountMember,
+    action: MemberRowAction,
+  ) {
     setLoadError(null);
 
     if (action === 'deactivate' || action === 'relinquish_responsable') {
       const isRelinquishing = action === 'relinquish_responsable';
       const confirmed = await confirmAction({
-        title: t(isRelinquishing
-          ? 'manageRelinquishResponsableConfirmTitle'
-          : 'manageDeactivateConfirmTitle'),
-        message: t(isRelinquishing
-          ? 'manageRelinquishResponsableConfirmMessage'
-          : 'manageDeactivateConfirmMessage'),
+        title: t(
+          isRelinquishing
+            ? 'manageRelinquishResponsableConfirmTitle'
+            : 'manageDeactivateConfirmTitle',
+        ),
+        message: t(
+          isRelinquishing
+            ? 'manageRelinquishResponsableConfirmMessage'
+            : 'manageDeactivateConfirmMessage',
+        ),
         details: [
-          { label: t('manageConfirmMember'), value: getMemberDisplayName(member) },
+          {
+            label: t('manageConfirmMember'),
+            value: getMemberDisplayName(member),
+          },
           { label: t('manageConfirmOrganization'), value: organizationName },
         ],
-        confirmLabel: t(isRelinquishing ? 'manageRelinquishResponsable' : 'manageDeactivate'),
+        confirmLabel: t(
+          isRelinquishing ? 'manageRelinquishResponsable' : 'manageDeactivate',
+        ),
         cancelLabel: t('confirmCancel'),
         variant: 'danger',
       });
@@ -380,34 +447,47 @@ function AccountManagementSection({
           '/api/accounts/responsable/relinquish/',
           {},
         );
-        setData((current) => current
-          ? {
-              ...current,
-              members: current.members.map((item) =>
-                item.membership_id === response.member.membership_id ? response.member : item,
-              ),
-              roles: response.roles,
-              can_manage_admin_memberships: response.can_manage_admin_memberships,
-              can_relinquish_responsable: response.can_relinquish_responsable,
-            }
-          : current);
-        setRole((currentRole) => response.roles.some((roleOption) => roleOption.value === currentRole)
-          ? currentRole
-          : response.roles.find((roleOption) => roleOption.value === 'viewer')?.value
-            ?? response.roles[0]?.value
-            ?? 'viewer');
-        onResponsableChange(response.member.organization.id, response.member.is_responsable);
+        setData((current) =>
+          current
+            ? {
+                ...current,
+                members: current.members.map((item) =>
+                  item.membership_id === response.member.membership_id
+                    ? response.member
+                    : item,
+                ),
+                roles: response.roles,
+                can_manage_admin_memberships:
+                  response.can_manage_admin_memberships,
+                can_relinquish_responsable: response.can_relinquish_responsable,
+              }
+            : current,
+        );
+        setRole((currentRole) =>
+          response.roles.some((roleOption) => roleOption.value === currentRole)
+            ? currentRole
+            : (response.roles.find(
+                (roleOption) => roleOption.value === 'viewer',
+              )?.value ??
+              response.roles[0]?.value ??
+              'viewer'),
+        );
+        onResponsableChange(
+          response.member.organization.id,
+          response.member.is_responsable,
+        );
         showMemberFeedback(member.membership_id, action);
       } else {
-        const payload = action === 'promote'
-          ? { role: 'lab_technician' as MembershipRole }
-          : action === 'demote'
-            ? { role: 'viewer' as MembershipRole }
-            : action === 'promote_to_admin'
-              ? { role: 'admin' as MembershipRole }
-              : action === 'demote_to_technician'
-                ? { role: 'lab_technician' as MembershipRole }
-                : { is_active: action === 'reactivate' };
+        const payload =
+          action === 'promote'
+            ? { role: 'lab_technician' as MembershipRole }
+            : action === 'demote'
+              ? { role: 'viewer' as MembershipRole }
+              : action === 'promote_to_admin'
+                ? { role: 'admin' as MembershipRole }
+                : action === 'demote_to_technician'
+                  ? { role: 'lab_technician' as MembershipRole }
+                  : { is_active: action === 'reactivate' };
         const updated = await apiPatch<AccountMember>(
           `/api/accounts/members/${member.membership_id}/`,
           payload,
@@ -451,14 +531,17 @@ function AccountManagementSection({
   const filteredMembers = filterMembersByRole(data.members, roleFilter);
 
   function toggleRoleFilter(nextRole: MembershipRole) {
-    setRoleFilter((currentRole) => (currentRole === nextRole ? 'all' : nextRole));
+    setRoleFilter((currentRole) =>
+      currentRole === nextRole ? 'all' : nextRole,
+    );
   }
 
-  const selectedRoleDescription = role === 'admin'
-    ? t('roleDescAdmin')
-    : role === 'lab_technician'
-      ? t('roleDescTechnician')
-      : t('roleDescViewer');
+  const selectedRoleDescription =
+    role === 'admin'
+      ? t('roleDescAdmin')
+      : role === 'lab_technician'
+        ? t('roleDescTechnician')
+        : t('roleDescViewer');
 
   return (
     <section className="admin-section account-management" id="admin-accounts">
@@ -482,7 +565,11 @@ function AccountManagementSection({
       </div>
 
       {isMemberFormOpen ? (
-        <AdminActionPanel title={t('manageAddTitle')} closeLabel={t('close')} onClose={() => setIsMemberFormOpen(false)}>
+        <AdminActionPanel
+          title={t('manageAddTitle')}
+          closeLabel={t('close')}
+          onClose={() => setIsMemberFormOpen(false)}
+        >
           <form className="member-add-form" onSubmit={handleAddMember}>
             <div className="member-password-flow">
               <div className="member-password-flow-heading">
@@ -498,7 +585,9 @@ function AccountManagementSection({
                 </button>
               </div>
               {isInvitationInfoOpen ? (
-                <span className="member-password-flow-help">{t('manageTemporaryPasswordText')}</span>
+                <span className="member-password-flow-help">
+                  {t('manageTemporaryPasswordText')}
+                </span>
               ) : null}
             </div>
             <div className="member-add-grid">
@@ -506,8 +595,18 @@ function AccountManagementSection({
                 {t('manageFieldFirstName')}
                 <input
                   value={form.first_name}
-                  onChange={(event) => setForm((current) => ({ ...current, first_name: event.target.value }))}
-                  onBlur={() => setForm((current) => ({ ...current, first_name: formatFirstName(current.first_name) }))}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      first_name: event.target.value,
+                    }))
+                  }
+                  onBlur={() =>
+                    setForm((current) => ({
+                      ...current,
+                      first_name: formatFirstName(current.first_name),
+                    }))
+                  }
                 />
               </label>
               <label>
@@ -515,9 +614,17 @@ function AccountManagementSection({
                 <input
                   value={form.last_name}
                   onChange={(event) =>
-                    setForm((current) => ({ ...current, last_name: event.target.value.toLocaleUpperCase('fr-FR') }))
+                    setForm((current) => ({
+                      ...current,
+                      last_name: event.target.value.toLocaleUpperCase('fr-FR'),
+                    }))
                   }
-                  onBlur={() => setForm((current) => ({ ...current, last_name: formatLastName(current.last_name) }))}
+                  onBlur={() =>
+                    setForm((current) => ({
+                      ...current,
+                      last_name: formatLastName(current.last_name),
+                    }))
+                  }
                 />
               </label>
               <label>
@@ -529,15 +636,30 @@ function AccountManagementSection({
                   aria-invalid={Boolean(formFieldErrors.email)}
                   value={form.email}
                   onChange={(event) => {
-                    setForm((current) => ({ ...current, email: event.target.value }));
-                    setFormFieldErrors((current) => ({ ...current, email: undefined }));
+                    setForm((current) => ({
+                      ...current,
+                      email: event.target.value,
+                    }));
+                    setFormFieldErrors((current) => ({
+                      ...current,
+                      email: undefined,
+                    }));
                   }}
                 />
-                {formFieldErrors.email ? <small className="member-field-error">{formFieldErrors.email}</small> : null}
+                {formFieldErrors.email ? (
+                  <small className="member-field-error">
+                    {formFieldErrors.email}
+                  </small>
+                ) : null}
               </label>
               <label className="member-role-choice">
                 {t('manageFieldRole')}
-                <select value={role} onChange={(event) => setRole(event.target.value as MembershipRole)}>
+                <select
+                  value={role}
+                  onChange={(event) =>
+                    setRole(event.target.value as MembershipRole)
+                  }
+                >
                   {roles.map((roleOption) => (
                     <option key={roleOption.value} value={roleOption.value}>
                       {roleOption.label}
@@ -557,13 +679,18 @@ function AccountManagementSection({
         </AdminActionPanel>
       ) : null}
 
-
-      <p className="sr-only" role="status">{feedback?.message ?? ''}</p>
+      <p className="sr-only" role="status">
+        {feedback?.message ?? ''}
+      </p>
       {loadError && data ? <p className="inline-error">{loadError}</p> : null}
       <div className="account-overview">
         <button
           type="button"
-          className={roleFilter === 'all' ? 'account-overview-card is-active' : 'account-overview-card'}
+          className={
+            roleFilter === 'all'
+              ? 'account-overview-card is-active'
+              : 'account-overview-card'
+          }
           onClick={() => setRoleFilter('all')}
         >
           <strong>{memberCounts.all}</strong>
@@ -571,7 +698,11 @@ function AccountManagementSection({
         </button>
         <button
           type="button"
-          className={roleFilter === 'admin' ? 'account-overview-card is-active' : 'account-overview-card'}
+          className={
+            roleFilter === 'admin'
+              ? 'account-overview-card is-active'
+              : 'account-overview-card'
+          }
           onClick={() => toggleRoleFilter('admin')}
         >
           <strong>{memberCounts.admin}</strong>
@@ -580,7 +711,9 @@ function AccountManagementSection({
         <button
           type="button"
           className={
-            roleFilter === 'lab_technician' ? 'account-overview-card is-active' : 'account-overview-card'
+            roleFilter === 'lab_technician'
+              ? 'account-overview-card is-active'
+              : 'account-overview-card'
           }
           onClick={() => toggleRoleFilter('lab_technician')}
         >
@@ -589,7 +722,11 @@ function AccountManagementSection({
         </button>
         <button
           type="button"
-          className={roleFilter === 'viewer' ? 'account-overview-card is-active' : 'account-overview-card'}
+          className={
+            roleFilter === 'viewer'
+              ? 'account-overview-card is-active'
+              : 'account-overview-card'
+          }
           onClick={() => toggleRoleFilter('viewer')}
         >
           <strong>{memberCounts.viewer}</strong>
@@ -630,18 +767,25 @@ function AccountManagementSection({
                     key={member.membership_id}
                     className={getMemberRowClassName(
                       member.is_active,
-                      feedback?.membershipId === member.membership_id ? feedback.tone : null,
+                      feedback?.membershipId === member.membership_id
+                        ? feedback.tone
+                        : null,
                     )}
                   >
                     <td>
                       <span className="member-identity">
                         <strong>{memberName}</strong>
-                        {memberName !== member.email && member.email ? <small>{member.email}</small> : null}
+                        {memberName !== member.email && member.email ? (
+                          <small>{member.email}</small>
+                        ) : null}
                       </span>
                     </td>
                     <td>
                       <span className="member-role-value">
-                        {getAccountMemberRoleLabel(member, t('roleResponsable'))}
+                        {getAccountMemberRoleLabel(
+                          member,
+                          t('roleResponsable'),
+                        )}
                       </span>
                     </td>
                     <td className="member-last-login">
@@ -653,19 +797,34 @@ function AccountManagementSection({
                         >
                           {lastLogin.relative}
                         </time>
-                      ) : t('manageNeverConnected')}
+                      ) : (
+                        t('manageNeverConnected')
+                      )}
                     </td>
                     <td>
-                      <span className={member.is_active ? 'member-state is-on' : 'member-state is-off'}>
-                        {member.is_active ? t('manageStatusActive') : t('manageStatusInactive')}
+                      <span
+                        className={
+                          member.is_active
+                            ? 'member-state is-on'
+                            : 'member-state is-off'
+                        }
+                      >
+                        {member.is_active
+                          ? t('manageStatusActive')
+                          : t('manageStatusInactive')}
                       </span>
                     </td>
                     <td className="member-action-cell">
                       <RowActionMenu<MemberRowAction>
-                        disabled={busyMemberIds.has(member.membership_id) || memberActions.length === 0}
+                        disabled={
+                          busyMemberIds.has(member.membership_id) ||
+                          memberActions.length === 0
+                        }
                         actions={memberActions}
                         ariaLabel={`${t('manageMemberActions')} ${memberName}`}
-                        onAction={(action) => handleMemberAction(member, action)}
+                        onAction={(action) =>
+                          handleMemberAction(member, action)
+                        }
                       />
                     </td>
                   </tr>
@@ -676,26 +835,41 @@ function AccountManagementSection({
         </div>
       ) : (
         <p className="muted compact-text">
-          {data.members.length ? t('manageNoFilteredMembers') : t('manageNoMembers')}
+          {data.members.length
+            ? t('manageNoFilteredMembers')
+            : t('manageNoMembers')}
         </p>
       )}
-      <section className="account-invitations" aria-labelledby="account-invitations-title">
+      <section
+        className="account-invitations"
+        aria-labelledby="account-invitations-title"
+      >
         <h3 id="account-invitations-title">{t('manageInvitationsTitle')}</h3>
         {invitationsError ? (
           <div className="inline-error invitation-error" role="alert">
             <span>{invitationsError}</span>
-            <button className="secondary-button" type="button" onClick={() => loadInvitations()}>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => loadInvitations()}
+            >
               {t('manageInvitationsRetry')}
             </button>
           </div>
         ) : null}
         {!invitationSnapshot ? (
-          invitationsError ? null : <SkeletonRows count={3} />
+          invitationsError ? null : (
+            <SkeletonRows count={3} />
+          )
         ) : invitationSnapshot.invitations.length ? (
           <AccountInvitationsPanel
             snapshot={invitationSnapshot}
             busyIds={busyMemberIds}
-            feedback={feedback ? { id: feedback.membershipId, tone: feedback.tone } : null}
+            feedback={
+              feedback
+                ? { id: feedback.membershipId, tone: feedback.tone }
+                : null
+            }
             getDisplayName={getMemberDisplayName}
             onResend={handleInvitationResend}
             onRevalidate={loadInvitations}
@@ -730,7 +904,11 @@ function AdminFlowNav({
             <button
               key={item.key}
               type="button"
-              className={activeSection === item.key ? 'admin-flow-step is-active' : 'admin-flow-step'}
+              className={
+                activeSection === item.key
+                  ? 'admin-flow-step is-active'
+                  : 'admin-flow-step'
+              }
               aria-controls={item.panelId}
               aria-current={activeSection === item.key ? 'page' : undefined}
               onClick={() => onSelect(item.key)}
@@ -793,16 +971,32 @@ export default function AdminView({
   onResponsableChange: (organizationId: number, isResponsable: boolean) => void;
   onSelectSection: (section: AdminSectionKey) => void;
   onCreateZone: (payload: ThermalZonePayload) => Promise<{ id: number }>;
-  onUpdateZone: (zoneId: number, payload: ThermalZoneUpdatePayload) => Promise<void>;
-  onLoadZoneDeletion: (zoneId: number) => Promise<ThermalZoneDeletionEligibility>;
+  onUpdateZone: (
+    zoneId: number,
+    payload: ThermalZoneUpdatePayload,
+  ) => Promise<void>;
+  onLoadZoneDeletion: (
+    zoneId: number,
+  ) => Promise<ThermalZoneDeletionEligibility>;
   onDeleteZone: (zoneId: number) => Promise<void>;
-  onAssignBoxLocation: (boxId: number, payload: BoxInitialLocationPayload) => Promise<void>;
+  onAssignBoxLocation: (
+    boxId: number,
+    payload: BoxInitialLocationPayload,
+  ) => Promise<void>;
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
-  onBatchQualifyBoxes: (payload: BoxInventoryBatchQualifyPayload) => Promise<BoxInventoryBatchResult>;
-  onDeactivateBox: (boxId: number, payload: BoxDeactivatePayload) => Promise<void>;
+  onBatchQualifyBoxes: (
+    payload: BoxInventoryBatchQualifyPayload,
+  ) => Promise<BoxInventoryBatchResult>;
+  onDeactivateBox: (
+    boxId: number,
+    payload: BoxDeactivatePayload,
+  ) => Promise<void>;
   onQualifyBox: (boxId: number, payload: BoxQualifyPayload) => Promise<void>;
-  onReactivateBox: (boxId: number, payload: BoxActivatePayload) => Promise<void>;
+  onReactivateBox: (
+    boxId: number,
+    payload: BoxActivatePayload,
+  ) => Promise<void>;
   t: Translator;
   zones: ThermalZone[];
 }) {
@@ -820,7 +1014,11 @@ export default function AdminView({
 
   return (
     <section className="admin-panel">
-      <div className={isSpeciesPage ? 'admin-workspace is-entity-page' : 'admin-workspace'}>
+      <div
+        className={
+          isSpeciesPage ? 'admin-workspace is-entity-page' : 'admin-workspace'
+        }
+      >
         {isSpeciesPage ? null : (
           <AdminFlowNav
             activeSection={activeSection}

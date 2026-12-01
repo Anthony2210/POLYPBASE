@@ -9,7 +9,9 @@ export type ThermalZonePayload = {
 };
 
 /** Partial update: only the fields sent are changed; the institution never is. */
-export type ThermalZoneUpdatePayload = Partial<Omit<ThermalZonePayload, 'organization'>>;
+export type ThermalZoneUpdatePayload = Partial<
+  Omit<ThermalZonePayload, 'organization'>
+>;
 
 /** Why a location cannot be deleted: it holds boxes, or it was used or is referenced. */
 export type ThermalZoneDeletionReason = 'occupied' | 'history';

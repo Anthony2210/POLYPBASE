@@ -73,7 +73,7 @@
 .sharing-row small,
 .sharing-selected-box small {
   color: var(--color-ink-soft);
-  font-size: .875rem;
+  font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -231,7 +231,7 @@
 
 .sharing-facts dt {
   color: var(--color-ink-soft);
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 .sharing-facts dd {
@@ -242,7 +242,7 @@
 .sharing-hash {
   overflow-wrap: anywhere;
   font-family: monospace;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 .sharing-access {
@@ -273,7 +273,7 @@
 
 .sharing-account {
   overflow-wrap: anywhere;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 .sharing-access-main {
@@ -326,7 +326,7 @@
 
 .sharing-readonly-banner small {
   color: var(--sharing-context-ink);
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 .sharing-science > section {
@@ -352,7 +352,7 @@
   border-collapse: collapse;
   background: var(--color-surface);
   font-variant-numeric: tabular-nums;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 .sharing-table th,

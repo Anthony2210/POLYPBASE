@@ -44,7 +44,11 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
 
     try {
       await apiEnsureCsrfCookie();
-      await apiPost<void>('/api/auth/password-reset/confirm/', { uid, token, password });
+      await apiPost<void>('/api/auth/password-reset/confirm/', {
+        uid,
+        token,
+        password,
+      });
       setIsDone(true);
     } catch (requestError) {
       setError(getResetError(requestError, t));
@@ -108,10 +112,20 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
                 />
               </label>
 
-              {error ? <p className="login-error" role="alert">{error}</p> : null}
+              {error ? (
+                <p className="login-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
 
-              <button className="login-submit" type="submit" disabled={isSubmitting}>
-                {isSubmitting ? t('passwordResetSaving') : t('passwordResetSave')}
+              <button
+                className="login-submit"
+                type="submit"
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? t('passwordResetSaving')
+                  : t('passwordResetSave')}
               </button>
               <button className="login-link" type="button" onClick={onDone}>
                 {t('backToLogin')}

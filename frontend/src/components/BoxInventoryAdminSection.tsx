@@ -41,7 +41,9 @@ import BoxLifecycleModal, {
   type BoxLifecycleAction,
   type BoxLifecycleSubmission,
 } from './BoxLifecycleModal';
-import BoxInventoryBatchModal, { type BoxInventoryBatchAction } from './BoxInventoryBatchModal';
+import BoxInventoryBatchModal, {
+  type BoxInventoryBatchAction,
+} from './BoxInventoryBatchModal';
 import BoxInventoryRowMenu from './BoxInventoryRowMenu';
 import BoxInventorySuggestion from './BoxInventorySuggestion';
 import BoxTrackingPreview from './BoxTrackingPreview';
@@ -84,8 +86,13 @@ export default function BoxInventoryAdminSection({
   zones,
 }: {
   language: Language;
-  onAssignLocation: (boxId: number, payload: BoxInitialLocationPayload) => Promise<void>;
-  onBatchQualify: (payload: BoxInventoryBatchQualifyPayload) => Promise<BoxInventoryBatchResult>;
+  onAssignLocation: (
+    boxId: number,
+    payload: BoxInitialLocationPayload,
+  ) => Promise<void>;
+  onBatchQualify: (
+    payload: BoxInventoryBatchQualifyPayload,
+  ) => Promise<BoxInventoryBatchResult>;
   onDeactivate: (boxId: number, payload: BoxDeactivatePayload) => Promise<void>;
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
@@ -94,12 +101,14 @@ export default function BoxInventoryAdminSection({
   t: Translator;
   zones: ThermalZone[];
 }) {
-  const [requestState, setRequestState] = useState<InventoryRequestState | null>(null);
+  const [requestState, setRequestState] =
+    useState<InventoryRequestState | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [creationYearFilter, setCreationYearFilter] = useState('');
   const [creationYears, setCreationYears] = useState<number[]>([]);
-  const [measurementFilter, setMeasurementFilter] = useState<InventoryMeasurementFilter>('');
+  const [measurementFilter, setMeasurementFilter] =
+    useState<InventoryMeasurementFilter>('');
   const [ageMonths, setAgeMonths] = useState('6');
   const [initialReferenceDate] = useState(getLocalDateInputValue);
   const [referenceDate, setReferenceDate] = useState(initialReferenceDate);
@@ -109,42 +118,62 @@ export default function BoxInventoryAdminSection({
   const [offset, setOffset] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
-  const [lifecycleState, setLifecycleState] = useState<InventoryLifecycleState | null>(null);
+  const [lifecycleState, setLifecycleState] =
+    useState<InventoryLifecycleState | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectedBoxes, setSelectedBoxes] = useState<Map<number, BoxInventorySelectionItem>>(() => new Map());
-  const [batchState, setBatchState] = useState<InventoryBatchState | null>(null);
-  const [batchResult, setBatchResult] = useState<BoxInventoryBatchResult | null>(null);
+  const [selectedBoxes, setSelectedBoxes] = useState<
+    Map<number, BoxInventorySelectionItem>
+  >(() => new Map());
+  const [batchState, setBatchState] = useState<InventoryBatchState | null>(
+    null,
+  );
+  const [batchResult, setBatchResult] =
+    useState<BoxInventoryBatchResult | null>(null);
   const [batchError, setBatchError] = useState<string | null>(null);
   const [isBatchSaving, setIsBatchSaving] = useState(false);
   const isQualificationWorkflow = statusFilter === 'pending_review';
-  const activeMeasurementFilter = getActiveInventoryMeasurementFilter(statusFilter, measurementFilter);
+  const activeMeasurementFilter = getActiveInventoryMeasurementFilter(
+    statusFilter,
+    measurementFilter,
+  );
   const isCandidateView = activeMeasurementFilter === 'older_than';
   const activeZones = useMemo(
-    () => zones.filter((zone) => zone.is_active).sort((first, second) => (
-      first.name.localeCompare(second.name, 'fr', { numeric: true, sensitivity: 'base' })
-    )),
+    () =>
+      zones
+        .filter((zone) => zone.is_active)
+        .sort((first, second) =>
+          first.name.localeCompare(second.name, 'fr', {
+            numeric: true,
+            sensitivity: 'base',
+          }),
+        ),
     [zones],
   );
-  const query = buildBoxInventoryQuery({
-    ageMonths,
-    creationYear: creationYearFilter,
-    location: locationFilter,
-    measurementFilter: activeMeasurementFilter,
-    referenceDate,
-    search: deferredSearch,
-    status: statusFilter,
-  }, { limit: INVENTORY_PAGE_SIZE, offset });
+  const query = buildBoxInventoryQuery(
+    {
+      ageMonths,
+      creationYear: creationYearFilter,
+      location: locationFilter,
+      measurementFilter: activeMeasurementFilter,
+      referenceDate,
+      search: deferredSearch,
+      status: statusFilter,
+    },
+    { limit: INVENTORY_PAGE_SIZE, offset },
+  );
   const requestKey = JSON.stringify([query, refreshVersion]);
   // Deferred search must not make the previous scope actionable in the urgent render.
-  const isCurrentRequest = requestState?.key === requestKey && search.trim() === deferredSearch;
+  const isCurrentRequest =
+    requestState?.key === requestKey && search.trim() === deferredSearch;
   const response = isCurrentRequest ? requestState.response : null;
   const loadError = isCurrentRequest ? requestState.error : null;
   const isLoading = !response && !loadError;
   const canActOnInventory = response !== null;
   const pendingBoxesOnPage = useMemo(
-    () => response?.results.filter((box) => box.status === 'pending_review') ?? [],
+    () =>
+      response?.results.filter((box) => box.status === 'pending_review') ?? [],
     [response],
   );
   useEffect(() => {
@@ -153,8 +182,14 @@ export default function BoxInventoryAdminSection({
     void apiGet<BoxInventoryResponse>(`/api/admin/box-inventory/?${query}`)
       .then(async (nextResponse) => {
         if (!isCurrent) return;
-        if (offset > 0 && nextResponse.results.length === 0 && nextResponse.count > 0) {
-          const lastOffset = Math.floor((nextResponse.count - 1) / INVENTORY_PAGE_SIZE) * INVENTORY_PAGE_SIZE;
+        if (
+          offset > 0 &&
+          nextResponse.results.length === 0 &&
+          nextResponse.count > 0
+        ) {
+          const lastOffset =
+            Math.floor((nextResponse.count - 1) / INVENTORY_PAGE_SIZE) *
+            INVENTORY_PAGE_SIZE;
           setOffset(lastOffset);
           return;
         }
@@ -163,13 +198,20 @@ export default function BoxInventoryAdminSection({
         setCreationYears(nextResponse.filter_options.creation_years);
         setRequestState({
           key: requestKey,
-          response: { ...nextResponse, summary: { ...nextResponse.summary, ...counters } },
+          response: {
+            ...nextResponse,
+            summary: { ...nextResponse.summary, ...counters },
+          },
           error: null,
         });
       })
       .catch((requestError) => {
         if (isCurrent) {
-          setRequestState({ key: requestKey, response: null, error: getErrorMessage(requestError) });
+          setRequestState({
+            key: requestKey,
+            response: null,
+            error: getErrorMessage(requestError),
+          });
         }
       });
 
@@ -258,7 +300,14 @@ export default function BoxInventoryAdminSection({
   }
 
   async function handleBatchConfirm() {
-    if (!canActOnInventory || !batchState || batchState.requestKey !== requestKey || isBatchSaving || batchResult) return;
+    if (
+      !canActOnInventory ||
+      !batchState ||
+      batchState.requestKey !== requestKey ||
+      isBatchSaving ||
+      batchResult
+    )
+      return;
     setIsBatchSaving(true);
     setBatchError(null);
 
@@ -282,7 +331,13 @@ export default function BoxInventoryAdminSection({
   }
 
   async function handleLifecycleSubmit(submission: BoxLifecycleSubmission) {
-    if (!canActOnInventory || !lifecycleState || lifecycleState.requestKey !== requestKey || isSaving) return;
+    if (
+      !canActOnInventory ||
+      !lifecycleState ||
+      lifecycleState.requestKey !== requestKey ||
+      isSaving
+    )
+      return;
     setIsSaving(true);
     setLifecycleError(null);
 
@@ -313,30 +368,64 @@ export default function BoxInventoryAdminSection({
 
   const totalCount = response?.count ?? 0;
   const startResult = totalCount ? offset + 1 : 0;
-  const endResult = Math.min(offset + (response?.results.length ?? 0), totalCount);
+  const endResult = Math.min(
+    offset + (response?.results.length ?? 0),
+    totalCount,
+  );
   const currentPage = Math.floor(offset / INVENTORY_PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(totalCount / INVENTORY_PAGE_SIZE));
   const hasFilters = Boolean(
-    statusFilter || locationFilter || search || creationYearFilter || activeMeasurementFilter,
+    statusFilter ||
+      locationFilter ||
+      search ||
+      creationYearFilter ||
+      activeMeasurementFilter,
   );
   const summaryCards = [
-    { key: 'pending_review_count', label: 'boxInventoryStatusPending', status: 'pending_review', location: '', tone: 'is-soon' },
-    { key: 'active_without_location_count', label: 'boxInventoryActiveWithoutLocation', status: 'active', location: 'none', tone: 'is-unlocated' },
+    {
+      key: 'pending_review_count',
+      label: 'boxInventoryStatusPending',
+      status: 'pending_review',
+      location: '',
+      tone: 'is-soon',
+    },
+    {
+      key: 'active_without_location_count',
+      label: 'boxInventoryActiveWithoutLocation',
+      status: 'active',
+      location: 'none',
+      tone: 'is-unlocated',
+    },
   ] as const;
 
   return (
-    <section className="admin-section box-inventory-section" id="admin-inventory">
+    <section
+      className="admin-section box-inventory-section"
+      id="admin-inventory"
+    >
       <header className="box-inventory-heading">
         <div>
           <h2>{t('boxInventoryTitle')}</h2>
         </div>
-        {response ? <strong>{totalCount} {t('boxInventoryBoxes')}</strong> : null}
+        {response ? (
+          <strong>
+            {totalCount} {t('boxInventoryBoxes')}
+          </strong>
+        ) : null}
       </header>
 
       {SHOW_INVENTORY_SUMMARY ? (
-        <div className="box-inventory-summary" role="group" aria-label={t('boxInventorySummary')} aria-busy={isLoading}>
+        <div
+          className="box-inventory-summary"
+          role="group"
+          aria-label={t('boxInventorySummary')}
+          aria-busy={isLoading}
+        >
           {summaryCards.map((card) => {
-            const isActive = statusFilter === card.status && locationFilter === card.location && !search.trim();
+            const isActive =
+              statusFilter === card.status &&
+              locationFilter === card.location &&
+              !search.trim();
             return (
               <button
                 key={card.key}
@@ -346,9 +435,15 @@ export default function BoxInventoryAdminSection({
                 onClick={() => applySummaryFilter(card.status, card.location)}
               >
                 <span>{t(card.label)}</span>
-                <strong>{response?.summary?.[card.key] ?? (isLoading ? (
-                  <span className="loader-block box-inventory-count-loading" aria-label={t('loading')} />
-                ) : null)}</strong>
+                <strong>
+                  {response?.summary?.[card.key] ??
+                    (isLoading ? (
+                      <span
+                        className="loader-block box-inventory-count-loading"
+                        aria-label={t('loading')}
+                      />
+                    ) : null)}
+                </strong>
               </button>
             );
           })}
@@ -379,9 +474,14 @@ export default function BoxInventoryAdminSection({
 
         <label className="box-inventory-status-filter">
           <span>{t('boxInventoryStatus')}</span>
-          <select value={statusFilter} onChange={(event) => updateStatusFilter(event.target.value)}>
+          <select
+            value={statusFilter}
+            onChange={(event) => updateStatusFilter(event.target.value)}
+          >
             <option value="">{t('boxInventoryStatusAll')}</option>
-            <option value="pending_review">{t('boxInventoryStatusPending')}</option>
+            <option value="pending_review">
+              {t('boxInventoryStatusPending')}
+            </option>
             <option value="active">{t('boxInventoryStatusActive')}</option>
             <option value="inactive">{t('boxInventoryStatusInactive')}</option>
           </select>
@@ -389,20 +489,30 @@ export default function BoxInventoryAdminSection({
 
         <label className="box-inventory-location-filter">
           <span>{t('boxInventoryLocation')}</span>
-          <select value={locationFilter} onChange={(event) => updateLocationFilter(event.target.value)}>
+          <select
+            value={locationFilter}
+            onChange={(event) => updateLocationFilter(event.target.value)}
+          >
             <option value="">{t('boxInventoryLocationAll')}</option>
             <option value="none">{t('boxInventoryWithoutLocation')}</option>
             {activeZones.map((zone) => (
-              <option key={zone.id} value={zone.id}>{zone.name}</option>
+              <option key={zone.id} value={zone.id}>
+                {zone.name}
+              </option>
             ))}
           </select>
         </label>
         <label className="box-inventory-year-filter">
           <span>{t('boxInventoryCreationYear')}</span>
-          <select value={creationYearFilter} onChange={(event) => updateCreationYearFilter(event.target.value)}>
+          <select
+            value={creationYearFilter}
+            onChange={(event) => updateCreationYearFilter(event.target.value)}
+          >
             <option value="">{t('boxInventoryAllYears')}</option>
             {creationYears.map((year) => (
-              <option key={year} value={year}>{year}</option>
+              <option key={year} value={year}>
+                {year}
+              </option>
             ))}
           </select>
         </label>
@@ -421,7 +531,10 @@ export default function BoxInventoryAdminSection({
       </div>
 
       {isQualificationWorkflow ? (
-        <section className="box-inventory-qualification-aid" aria-label={t('boxInventoryQualificationAid')}>
+        <section
+          className="box-inventory-qualification-aid"
+          aria-label={t('boxInventoryQualificationAid')}
+        >
           <button
             type="button"
             className="box-inventory-qualification-toggle"
@@ -437,15 +550,25 @@ export default function BoxInventoryAdminSection({
             />
           </button>
           {isQualificationAidOpen ? (
-            <div className="box-inventory-qualification-controls" id="box-inventory-qualification-controls">
+            <div
+              className="box-inventory-qualification-controls"
+              id="box-inventory-qualification-controls"
+            >
               <label className="box-inventory-suggestion-switch">
                 <input
                   type="checkbox"
                   role="switch"
                   checked={isCandidateView}
-                  onChange={(event) => updateMeasurementFilter(event.target.checked ? 'older_than' : '')}
+                  onChange={(event) =>
+                    updateMeasurementFilter(
+                      event.target.checked ? 'older_than' : '',
+                    )
+                  }
                 />
-                <span className="box-inventory-switch-track" aria-hidden="true" />
+                <span
+                  className="box-inventory-switch-track"
+                  aria-hidden="true"
+                />
                 <span>{t('boxInventoryAgeSuggestions')}</span>
               </label>
               <label className={!isCandidateView ? 'is-disabled' : undefined}>
@@ -460,7 +583,14 @@ export default function BoxInventoryAdminSection({
                     onChange={(event) => {
                       if (!event.target.value) return;
                       clearSelectionAfterFilterChange();
-                      setAgeMonths(String(Math.min(1200, Math.max(1, Number(event.target.value)))));
+                      setAgeMonths(
+                        String(
+                          Math.min(
+                            1200,
+                            Math.max(1, Number(event.target.value)),
+                          ),
+                        ),
+                      );
                       setOffset(0);
                     }}
                   />
@@ -485,7 +615,11 @@ export default function BoxInventoryAdminSection({
                 type="button"
                 className="box-inventory-aid-mode is-no-measurement"
                 aria-pressed={measurementFilter === 'none'}
-                onClick={() => updateMeasurementFilter(measurementFilter === 'none' ? '' : 'none')}
+                onClick={() =>
+                  updateMeasurementFilter(
+                    measurementFilter === 'none' ? '' : 'none',
+                  )
+                }
               >
                 {t('boxInventoryNoMeasurementFilter')}
               </button>
@@ -494,17 +628,28 @@ export default function BoxInventoryAdminSection({
         </section>
       ) : null}
 
-      {message ? <p className="inline-success box-inventory-feedback">{message}</p> : null}
+      {message ? (
+        <p className="inline-success box-inventory-feedback">{message}</p>
+      ) : null}
       {loadError ? (
         <div className="box-inventory-feedback" role="alert">
           <p className="inline-error">{loadError}</p>
-          <button type="button" onClick={() => setRefreshVersion((current) => current + 1)}>
+          <button
+            type="button"
+            onClick={() => setRefreshVersion((current) => current + 1)}
+          >
             {t('reloadAction')}
           </button>
         </div>
       ) : null}
-      {pendingBoxesOnPage.length > 0 || selectedBoxes.size > 0 || isSelectionMode ? (
-        <div className="box-inventory-selection-controls" role="group" aria-label={t('boxInventoryBatchSelectionTitle')}>
+      {pendingBoxesOnPage.length > 0 ||
+      selectedBoxes.size > 0 ||
+      isSelectionMode ? (
+        <div
+          className="box-inventory-selection-controls"
+          role="group"
+          aria-label={t('boxInventoryBatchSelectionTitle')}
+        >
           <button
             type="button"
             className="box-inventory-selection-mode"
@@ -518,22 +663,40 @@ export default function BoxInventoryAdminSection({
             }}
           >
             <ListChecks size={17} aria-hidden="true" />
-            {t(isSelectionMode ? 'boxInventoryExitSelectionMode' : 'boxInventoryEnterSelectionMode')}
+            {t(
+              isSelectionMode
+                ? 'boxInventoryExitSelectionMode'
+                : 'boxInventoryEnterSelectionMode',
+            )}
           </button>
           {isSelectionMode ? (
             <>
               <span className="box-inventory-selection-count" role="status">
                 <strong>{selectedBoxes.size}</strong>
-                {t(selectedBoxes.size === 1 ? 'boxInventoryBatchSelectedOne' : 'boxInventoryBatchSelected')}
+                {t(
+                  selectedBoxes.size === 1
+                    ? 'boxInventoryBatchSelectedOne'
+                    : 'boxInventoryBatchSelected',
+                )}
               </span>
               {selectedBoxes.size > 0 ? (
                 <>
                   <div className="box-inventory-batch-actions">
-                    <button type="button" className="is-active-action" disabled={!canActOnInventory} onClick={() => openBatchAction('active')}>
+                    <button
+                      type="button"
+                      className="is-active-action"
+                      disabled={!canActOnInventory}
+                      onClick={() => openBatchAction('active')}
+                    >
                       <CheckCircle2 aria-hidden="true" size={17} />
                       {t('boxInventoryBatchMakeActive')}
                     </button>
-                    <button type="button" className="is-inactive-action" disabled={!canActOnInventory} onClick={() => openBatchAction('inactive')}>
+                    <button
+                      type="button"
+                      className="is-inactive-action"
+                      disabled={!canActOnInventory}
+                      onClick={() => openBatchAction('inactive')}
+                    >
                       <CircleOff aria-hidden="true" size={17} />
                       {t('boxInventoryBatchMakeInactive')}
                     </button>
@@ -554,7 +717,10 @@ export default function BoxInventoryAdminSection({
         </div>
       ) : null}
 
-      <div className={`box-inventory-list${isSelectionMode ? ' has-selection-column' : ''}`} aria-busy={isLoading}>
+      <div
+        className={`box-inventory-list${isSelectionMode ? ' has-selection-column' : ''}`}
+        aria-busy={isLoading}
+      >
         <div className="box-inventory-table-head" aria-hidden="true">
           {isSelectionMode ? <span /> : null}
           <span>{t('boxInventoryBox')}</span>
@@ -565,12 +731,16 @@ export default function BoxInventoryAdminSection({
         </div>
 
         {isLoading ? (
-          <div className="box-inventory-loading"><SkeletonRows count={8} /></div>
+          <div className="box-inventory-loading">
+            <SkeletonRows count={8} />
+          </div>
         ) : response?.results.length ? (
           response.results.map((box) => {
             const status = getBoxStatusPresentation(box.status, language);
-            const isActiveWithoutLocation = box.status === 'active' && box.thermal_zone == null;
-            const currentZone = box.status === 'inactive' ? null : box.thermal_zone;
+            const isActiveWithoutLocation =
+              box.status === 'active' && box.thermal_zone == null;
+            const currentZone =
+              box.status === 'inactive' ? null : box.thermal_zone;
             const measurement = box.latest_measurement;
             const isSelected = selectedBoxes.has(box.id);
             const measurementAge = getDeactivationSuggestionAge(
@@ -580,52 +750,97 @@ export default function BoxInventoryAdminSection({
               referenceDate,
               Number(ageMonths),
             );
-            const reviewSignal = measurementAge == null ? null : {
-              ageMonths: measurementAge,
-              zeroZero: isZeroZeroMeasurement(measurement),
-            };
+            const reviewSignal =
+              measurementAge == null
+                ? null
+                : {
+                    ageMonths: measurementAge,
+                    zeroZero: isZeroZeroMeasurement(measurement),
+                  };
             return (
               <article
                 className={[
                   'box-inventory-row',
                   `is-${status.tone}`,
                   isSelected ? 'is-selected' : '',
-                ].filter(Boolean).join(' ')}
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 key={box.id}
                 aria-label={`${box.global_code}, ${status.label}`}
               >
-                {box.status !== 'active' ? <span className="box-inventory-row-status">{box.status === 'pending_review' ? t('boxInventoryReviewMarker') : status.label}</span> : null}
-                {isSelectionMode ? (
-                <div className="box-inventory-cell box-inventory-selection-cell" data-label={t('boxInventoryBatchSelectionColumn')}>
-                  {box.status === 'pending_review' ? (
-                    <label className="box-inventory-row-selection">
-                      <input
-                        type="checkbox"
-                        disabled={isLoading}
-                        checked={isSelected}
-                        aria-label={`${t('boxInventoryBatchSelectBox')} ${box.global_code}`}
-                        onChange={(event) => toggleBoxSelection(box, event.target.checked)}
-                      />
-                    </label>
-                  ) : null}
-                </div>
+                {box.status !== 'active' ? (
+                  <span className="box-inventory-row-status">
+                    {box.status === 'pending_review'
+                      ? t('boxInventoryReviewMarker')
+                      : status.label}
+                  </span>
                 ) : null}
-                <div className="box-inventory-cell box-inventory-identity" data-label={t('boxInventoryBox')}>
-                  <BoxTrackingPreview boxId={box.id} code={box.global_code} speciesName={box.species.scientific_name} language={language} onOpenBox={onOpenBox} t={t} />
-                  <span className="box-inventory-species">{box.species.scientific_name}</span>
+                {isSelectionMode ? (
+                  <div
+                    className="box-inventory-cell box-inventory-selection-cell"
+                    data-label={t('boxInventoryBatchSelectionColumn')}
+                  >
+                    {box.status === 'pending_review' ? (
+                      <label className="box-inventory-row-selection">
+                        <input
+                          type="checkbox"
+                          disabled={isLoading}
+                          checked={isSelected}
+                          aria-label={`${t('boxInventoryBatchSelectBox')} ${box.global_code}`}
+                          onChange={(event) =>
+                            toggleBoxSelection(box, event.target.checked)
+                          }
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div
+                  className="box-inventory-cell box-inventory-identity"
+                  data-label={t('boxInventoryBox')}
+                >
+                  <BoxTrackingPreview
+                    boxId={box.id}
+                    code={box.global_code}
+                    speciesName={box.species.scientific_name}
+                    language={language}
+                    onOpenBox={onOpenBox}
+                    t={t}
+                  />
+                  <span className="box-inventory-species">
+                    {box.species.scientific_name}
+                  </span>
                 </div>
-                <div className="box-inventory-cell box-inventory-location" data-label={t('boxInventoryLocation')}>
+                <div
+                  className="box-inventory-cell box-inventory-location"
+                  data-label={t('boxInventoryLocation')}
+                >
                   {currentZone ? (
                     <a
                       href={`/zones/${currentZone.id}`}
                       onClick={(event) => {
-                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                        if (
+                          event.button !== 0 ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
                         event.preventDefault();
                         onOpenZone(currentZone.id);
                       }}
-                    >{currentZone.name}</a>
+                    >
+                      {currentZone.name}
+                    </a>
                   ) : isActiveWithoutLocation ? (
-                    <button className="box-inventory-assign" type="button" disabled={isLoading} onClick={() => openLifecycleAction('assign', box)}>
+                    <button
+                      className="box-inventory-assign"
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => openLifecycleAction('assign', box)}
+                    >
                       {t('boxInventoryAssignLocation')}
                     </button>
                   ) : box.status === 'inactive' ? (
@@ -634,36 +849,74 @@ export default function BoxInventoryAdminSection({
                         <small>{t('boxInventoryLastKnownLocation')}</small>
                         <strong>{box.last_location.thermal_zone.name}</strong>
                       </span>
-                    ) : <span className="is-muted">{t('boxInventoryNoHistoricalLocation')}</span>
-                  ) : <span className="is-muted">{t('boxInventoryWithoutLocation')}</span>}
+                    ) : (
+                      <span className="is-muted">
+                        {t('boxInventoryNoHistoricalLocation')}
+                      </span>
+                    )
+                  ) : (
+                    <span className="is-muted">
+                      {t('boxInventoryWithoutLocation')}
+                    </span>
+                  )}
                 </div>
-                <div className="box-inventory-cell box-inventory-dates" data-label={t('boxInventoryDates')}>
+                <div
+                  className="box-inventory-cell box-inventory-dates"
+                  data-label={t('boxInventoryDates')}
+                >
                   <span>
                     <small>{t('boxInventoryCreatedOn')}</small>
-                    <strong>{formatDisplayDate(box.inventory_created_on)}</strong>
+                    <strong>
+                      {formatDisplayDate(box.inventory_created_on)}
+                    </strong>
                   </span>
                   <span>
                     <small>{t('boxInventoryLastMeasurement')}</small>
-                    <strong>{measurement ? formatDisplayDate(measurement.measured_on) : t('boxInventoryNoData')}</strong>
+                    <strong>
+                      {measurement
+                        ? formatDisplayDate(measurement.measured_on)
+                        : t('boxInventoryNoData')}
+                    </strong>
                   </span>
                 </div>
-                <div className="box-inventory-cell box-inventory-counts" data-label={t('boxInventoryLatestCounts')}>
+                <div
+                  className="box-inventory-cell box-inventory-counts"
+                  data-label={t('boxInventoryLatestCounts')}
+                >
                   {measurement ? (
                     <>
-                      <span><strong>{measurement.polyp_count}</strong><small>{t('polyps')}</small></span>
-                      <span><strong>{measurement.ephyrae_count}</strong><small>{t('ephyraeFull')}</small></span>
+                      <span>
+                        <strong>{measurement.polyp_count}</strong>
+                        <small>{t('polyps')}</small>
+                      </span>
+                      <span>
+                        <strong>{measurement.ephyrae_count}</strong>
+                        <small>{t('ephyraeFull')}</small>
+                      </span>
                     </>
                   ) : (
-                    <span className="box-inventory-no-measurement">{t('boxInventoryNoMeasurement')}</span>
+                    <span className="box-inventory-no-measurement">
+                      {t('boxInventoryNoMeasurement')}
+                    </span>
                   )}
                 </div>
-                <div className="box-inventory-cell box-inventory-actions" data-label={t('boxInventoryActions')}>
-                  <BoxInventoryRowMenu box={box} disabled={isLoading} onAction={(action) => openLifecycleAction(action, box)} t={t} />
+                <div
+                  className="box-inventory-cell box-inventory-actions"
+                  data-label={t('boxInventoryActions')}
+                >
+                  <BoxInventoryRowMenu
+                    box={box}
+                    disabled={isLoading}
+                    onAction={(action) => openLifecycleAction(action, box)}
+                    t={t}
+                  />
                 </div>
                 {reviewSignal ? (
                   <BoxInventorySuggestion
                     ageMonths={reviewSignal.ageMonths}
-                    onSetInactive={() => openLifecycleAction('qualify', box, 'inactive')}
+                    onSetInactive={() =>
+                      openLifecycleAction('qualify', box, 'inactive')
+                    }
                     thresholdMonths={Number(ageMonths)}
                     t={t}
                     zeroZero={reviewSignal.zeroZero}
@@ -681,19 +934,28 @@ export default function BoxInventoryAdminSection({
       </div>
 
       {response && totalCount > 0 ? (
-        <nav className="box-inventory-pagination" aria-label={t('adminPaginationLabel')}>
-          <span>{startResult}-{endResult} {t('boxInventoryOf')} {totalCount}</span>
+        <nav
+          className="box-inventory-pagination"
+          aria-label={t('adminPaginationLabel')}
+        >
+          <span>
+            {startResult}-{endResult} {t('boxInventoryOf')} {totalCount}
+          </span>
           <div>
             <button
               type="button"
               aria-label={t('adminPreviousPage')}
               title={t('adminPreviousPage')}
               disabled={!response.previous || isLoading}
-              onClick={() => setOffset(Math.max(0, offset - INVENTORY_PAGE_SIZE))}
+              onClick={() =>
+                setOffset(Math.max(0, offset - INVENTORY_PAGE_SIZE))
+              }
             >
               <ChevronLeft aria-hidden="true" size={18} />
             </button>
-            <strong>{t('adminPage')} {currentPage} / {totalPages}</strong>
+            <strong>
+              {t('adminPage')} {currentPage} / {totalPages}
+            </strong>
             <button
               type="button"
               aria-label={t('adminNextPage')}
@@ -707,7 +969,9 @@ export default function BoxInventoryAdminSection({
         </nav>
       ) : null}
 
-      {lifecycleState && lifecycleState.requestKey === requestKey && canActOnInventory ? (
+      {lifecycleState &&
+      lifecycleState.requestKey === requestKey &&
+      canActOnInventory ? (
         <BoxLifecycleModal
           action={lifecycleState.action}
           box={lifecycleState.box}
@@ -723,7 +987,9 @@ export default function BoxInventoryAdminSection({
         />
       ) : null}
 
-      {batchState && (batchResult || (batchState.requestKey === requestKey && canActOnInventory)) ? (
+      {batchState &&
+      (batchResult ||
+        (batchState.requestKey === requestKey && canActOnInventory)) ? (
         <BoxInventoryBatchModal
           action={batchState.action}
           error={batchError}

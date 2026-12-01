@@ -7,14 +7,22 @@ type DetailBackButtonProps = {
   desktopClassName?: string;
 };
 
-export default function DetailBackButton({ label, onBack, desktopClassName }: DetailBackButtonProps) {
+export default function DetailBackButton({
+  label,
+  onBack,
+  desktopClassName,
+}: DetailBackButtonProps) {
   const isDesktopApp = useIsDesktopApp();
 
   return (
     <button
-      className={isDesktopApp
-        ? ['text-button', 'detail-back-button', desktopClassName].filter(Boolean).join(' ')
-        : 'icon-button detail-back-button detail-back-button--icon'}
+      className={
+        isDesktopApp
+          ? ['text-button', 'detail-back-button', desktopClassName]
+              .filter(Boolean)
+              .join(' ')
+          : 'icon-button detail-back-button detail-back-button--icon'
+      }
       type="button"
       aria-label={label}
       title={label}

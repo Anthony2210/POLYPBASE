@@ -5,12 +5,19 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { resourceClient } from './resource-test-harness.mjs';
 
-const tick = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+const tick = async () => {
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+};
 const svgResponse = { ok: true, text: async () => '<svg/>' };
 
 test('resource requests capture organization headers and same-context selection preserves lifetime', async () => {
   const requests = [];
-  const client = resourceClient({ fetch: async (url, options) => { requests.push({ url, options }); return svgResponse; } });
+  const client = resourceClient({
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return svgResponse;
+    },
+  });
   const signal = client.getOrganizationResourceSignal();
   client.setActiveOrganizationContext(1);
   assert.equal(client.getOrganizationResourceSignal(), signal);
@@ -26,61 +33,149 @@ test('resource requests capture organization headers and same-context selection 
 
 test('missing organization and foreign origins fail without fetching or fallback', async () => {
   let calls = 0;
-  const client = resourceClient({ fetch: async () => { calls++; return svgResponse; } });
-  await assert.rejects(client.apiGetResource('https://other.test/boites/17/qr.svg'), (error) => error instanceof client.ApiError);
+  const client = resourceClient({
+    fetch: async () => {
+      calls++;
+      return svgResponse;
+    },
+  });
+  await assert.rejects(
+    client.apiGetResource('https://other.test/boites/17/qr.svg'),
+    (error) => error instanceof client.ApiError,
+  );
   client.setActiveOrganizationContext(null);
-  await assert.rejects(client.apiGetResource('/boites/17/qr.svg'), (error) => error instanceof client.ApiError);
+  await assert.rejects(
+    client.apiGetResource('/boites/17/qr.svg'),
+    (error) => error instanceof client.ApiError,
+  );
   assert.equal(calls, 0);
 });
 
 test('A-B-A invalidates resource body reads even when body ignores abort', async () => {
   let resolveBody;
-  const client = resourceClient({ fetch: async () => ({ ok: true, text: () => new Promise((resolve) => { resolveBody = resolve; }) }) });
+  const client = resourceClient({
+    fetch: async () => ({
+      ok: true,
+      text: () =>
+        new Promise((resolve) => {
+          resolveBody = resolve;
+        }),
+    }),
+  });
   const oldSignal = client.getOrganizationResourceSignal();
   const pending = client.apiGetResource('/boites/17/qr.svg');
   await tick();
   client.setActiveOrganizationContext(2);
   client.setActiveOrganizationContext(1);
-  await assert.rejects(pending, (error) => error instanceof client.ApiResourceCancelledError);
+  await assert.rejects(
+    pending,
+    (error) => error instanceof client.ApiResourceCancelledError,
+  );
   assert.notEqual(client.getOrganizationResourceSignal(), oldSignal);
-  await assert.rejects(client.apiGetResource('/boites/17/qr.svg', { contextSignal: oldSignal }), (error) => error instanceof client.ApiResourceCancelledError);
+  await assert.rejects(
+    client.apiGetResource('/boites/17/qr.svg', { contextSignal: oldSignal }),
+    (error) => error instanceof client.ApiResourceCancelledError,
+  );
   resolveBody('<svg/>');
   await tick();
 });
 
-const previewCode = ts.transpileModule(readFileSync(new URL('../src/components/QrLabel.tsx', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-}).outputText;
+const previewCode = ts.transpileModule(
+  readFileSync(
+    new URL('../src/components/QrLabel.tsx', import.meta.url),
+    'utf8',
+  ),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  },
+).outputText;
 
 function previewHarness() {
-  const requests = [], created = [], revoked = [], slots = [], effects = [], cleanups = [];
+  const requests = [],
+    created = [],
+    revoked = [],
+    slots = [],
+    effects = [],
+    cleanups = [];
   let index = 0;
-  const client = resourceClient({ fetch: (url, options) => new Promise((resolve) => requests.push({ url, options, resolve })) });
+  const client = resourceClient({
+    fetch: (url, options) =>
+      new Promise((resolve) => requests.push({ url, options, resolve })),
+  });
   const hooks = {
-    useState(initial) { const i = index++; if (!(i in slots)) slots[i] = initial; return [slots[i], (value) => { slots[i] = value; }]; },
+    useState(initial) {
+      const i = index++;
+      if (!(i in slots)) slots[i] = initial;
+      return [
+        slots[i],
+        (value) => {
+          slots[i] = value;
+        },
+      ];
+    },
     useEffect(fn, deps) {
       const i = index++;
       if (!slots[i] || deps.some((dep, j) => dep !== slots[i][j])) {
         slots[i] = deps;
-        effects.push(() => { cleanups[i]?.(); cleanups[i] = fn(); });
+        effects.push(() => {
+          cleanups[i]?.();
+          cleanups[i] = fn();
+        });
       }
     },
   };
   const jsx = (type, props) => ({ type, props });
   const exports = {};
   vm.runInNewContext(previewCode, {
-    exports, AbortController, Blob,
-    URL: { createObjectURL(blob) { const url = `blob:qr-${created.length}`; created.push({ url, blob }); return url; }, revokeObjectURL(url) { revoked.push(url); } },
-    require(name) { if (name === 'react') return hooks; if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx }; return client; },
+    exports,
+    AbortController,
+    Blob,
+    URL: {
+      createObjectURL(blob) {
+        const url = `blob:qr-${created.length}`;
+        created.push({ url, blob });
+        return url;
+      },
+      revokeObjectURL(url) {
+        revoked.push(url);
+      },
+    },
+    require(name) {
+      if (name === 'react') return hooks;
+      if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      return client;
+    },
   });
   let source = '/boites/17/qr.svg';
   function render() {
     index = 0;
-    const tree = exports.default({ item: { globalCode: 'BOX-17', speciesName: 'Aurelia', qrImageUrl: source } });
+    const tree = exports.default({
+      item: {
+        globalCode: 'BOX-17',
+        speciesName: 'Aurelia',
+        qrImageUrl: source,
+      },
+    });
     while (effects.length) effects.shift()();
     return tree.props.children[0].props;
   }
-  return { client, requests, created, revoked, render, changeSource(value) { source = value; }, unmount() { cleanups.forEach((cleanup) => cleanup?.()); } };
+  return {
+    client,
+    requests,
+    created,
+    revoked,
+    render,
+    changeSource(value) {
+      source = value;
+    },
+    unmount() {
+      cleanups.forEach((cleanup) => cleanup?.());
+    },
+  };
 }
 
 test('preview renders only fetched SVG and clears/revokes it on context invalidation', async () => {

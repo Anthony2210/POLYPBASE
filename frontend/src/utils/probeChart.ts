@@ -5,13 +5,23 @@ export const MIN_PROBE_WINDOW_MS = 30 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 /** Keep a zoom selection ordered, inside [extentStart, now] and at least the minimum width. */
-export function clampProbeWindow(start: number, end: number, now: number): ProbeWindow {
+export function clampProbeWindow(
+  start: number,
+  end: number,
+  now: number,
+): ProbeWindow {
   const first = Math.min(start, end);
   const last = Math.max(start, end);
-  const duration = Math.max(MIN_PROBE_WINDOW_MS, Math.min(366 * 24 * HOUR_MS, last - first));
+  const duration = Math.max(
+    MIN_PROBE_WINDOW_MS,
+    Math.min(366 * 24 * HOUR_MS, last - first),
+  );
   const center = (first + last) / 2;
   const boundedEnd = Math.min(now, center + duration / 2);
-  return { start: Math.round(boundedEnd - duration), end: Math.round(boundedEnd) };
+  return {
+    start: Math.round(boundedEnd - duration),
+    end: Math.round(boundedEnd),
+  };
 }
 
 /**
@@ -38,7 +48,10 @@ export function splitProbeSegments<T extends readonly [number, ...unknown[]]>(
 }
 
 /** Index of the point closest in time, or -1 for an empty series. */
-export function nearestProbePointIndex(points: ReadonlyArray<readonly [number, ...unknown[]]>, time: number) {
+export function nearestProbePointIndex(
+  points: ReadonlyArray<readonly [number, ...unknown[]]>,
+  time: number,
+) {
   if (!points.length) return -1;
   let low = 0;
   let high = points.length - 1;
@@ -47,7 +60,11 @@ export function nearestProbePointIndex(points: ReadonlyArray<readonly [number, .
     if (points[middle][0] < time) low = middle + 1;
     else high = middle;
   }
-  if (low > 0 && Math.abs(points[low - 1][0] - time) <= Math.abs(points[low][0] - time)) return low - 1;
+  if (
+    low > 0 &&
+    Math.abs(points[low - 1][0] - time) <= Math.abs(points[low][0] - time)
+  )
+    return low - 1;
   return low;
 }
 
@@ -72,11 +89,20 @@ export function probeTemperatureDomain(
 
 /** Revalidate just after the server's freshness boundary, without granting access locally. */
 export function probeMonitoringDelay(
-  monitoring: { last_reading_at: string | null; fallback_after_hours: number; manual_entry_available: boolean },
+  monitoring: {
+    last_reading_at: string | null;
+    fallback_after_hours: number;
+    manual_entry_available: boolean;
+  },
   now: number,
 ) {
   const pollingDelay = 60 * 1000;
-  if (!monitoring.last_reading_at || monitoring.manual_entry_available) return pollingDelay;
-  const boundary = Date.parse(monitoring.last_reading_at) + monitoring.fallback_after_hours * HOUR_MS;
-  return Number.isFinite(boundary) ? Math.min(pollingDelay, Math.max(1000, boundary - now + 1000)) : pollingDelay;
+  if (!monitoring.last_reading_at || monitoring.manual_entry_available)
+    return pollingDelay;
+  const boundary =
+    Date.parse(monitoring.last_reading_at) +
+    monitoring.fallback_after_hours * HOUR_MS;
+  return Number.isFinite(boundary)
+    ? Math.min(pollingDelay, Math.max(1000, boundary - now + 1000))
+    : pollingDelay;
 }

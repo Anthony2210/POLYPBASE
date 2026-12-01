@@ -18,13 +18,25 @@ function Block({ className = '' }: { className?: string }) {
   return <span className={`loader-block ${className}`.trim()} />;
 }
 
-function Blocks({ count, className = '' }: { count: number; className?: string }) {
+function Blocks({
+  count,
+  className = '',
+}: {
+  count: number;
+  className?: string;
+}) {
   return Array.from({ length: count }, (_, index) => (
     <span className={`loader-block ${className}`.trim()} key={index} />
   ));
 }
 
-function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+function Panel({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return <div className={`loader-panel ${className}`.trim()}>{children}</div>;
 }
 
@@ -67,7 +79,9 @@ function renderLoaderContent(variant: PageLoaderVariant) {
           </div>
           <div className="loader-recent">
             <Block className="is-heading" />
-            <div className="loader-strip"><Blocks count={5} /></div>
+            <div className="loader-strip">
+              <Blocks count={5} />
+            </div>
           </div>
           <Block className="loader-scanner" />
         </>
@@ -76,12 +90,18 @@ function renderLoaderContent(variant: PageLoaderVariant) {
     case 'overview':
       return (
         <>
-          <div className="loader-summary"><Blocks count={3} /></div>
+          <div className="loader-summary">
+            <Blocks count={3} />
+          </div>
           <Panel className="loader-zone-filters">
             <Block className="is-heading" />
-            <div className="loader-strip"><Blocks count={4} /></div>
+            <div className="loader-strip">
+              <Blocks count={4} />
+            </div>
           </Panel>
-          <Panel className="loader-filter-bar"><Blocks count={4} /></Panel>
+          <Panel className="loader-filter-bar">
+            <Blocks count={4} />
+          </Panel>
           <div className="loader-overview-grid">
             {Array.from({ length: 4 }, (_, index) => (
               <div className="loader-panel loader-overview-card" key={index}>
@@ -116,15 +136,21 @@ function renderLoaderContent(variant: PageLoaderVariant) {
             <div className="loader-location">
               <Block className="is-label" />
               <Block className="is-heading" />
-              <div className="loader-metrics"><Blocks count={3} /></div>
+              <div className="loader-metrics">
+                <Blocks count={3} />
+              </div>
             </div>
-            <div className="loader-actions"><Blocks count={3} /></div>
+            <div className="loader-actions">
+              <Blocks count={3} />
+            </div>
           </Panel>
           <div className="loader-box-body">
             <Panel className="loader-measurement-form">
               <Block className="is-heading" />
               <Block className="is-input-wide" />
-              <div className="loader-form-grid"><Blocks count={3} /></div>
+              <div className="loader-form-grid">
+                <Blocks count={3} />
+              </div>
               <Block className="is-textarea" />
               <Block className="is-button" />
             </Panel>
@@ -147,9 +173,13 @@ function renderLoaderContent(variant: PageLoaderVariant) {
             <div className="loader-panel loader-zone-card" key={index}>
               <Block className="is-heading" />
               <Block className="is-text" />
-              <div className="loader-form-grid"><Blocks count={2} /></div>
+              <div className="loader-form-grid">
+                <Blocks count={2} />
+              </div>
               <Block className="is-progress" />
-              <div className="loader-form-grid"><Blocks count={2} /></div>
+              <div className="loader-form-grid">
+                <Blocks count={2} />
+              </div>
             </div>
           ))}
         </div>
@@ -164,15 +194,21 @@ function renderLoaderContent(variant: PageLoaderVariant) {
               <Block className="is-title" />
               <Block className="is-text" />
             </div>
-            <div className="loader-summary"><Blocks count={5} /></div>
+            <div className="loader-summary">
+              <Blocks count={5} />
+            </div>
           </Panel>
           <Panel className="loader-thermal-chart">
             <Block className="is-heading" />
             <Block className="is-chart" />
-            <div className="loader-summary"><Blocks count={4} /></div>
+            <div className="loader-summary">
+              <Blocks count={4} />
+            </div>
           </Panel>
           <div className="loader-zone-body">
-            <Panel className="loader-list"><Blocks count={7} /></Panel>
+            <Panel className="loader-list">
+              <Blocks count={7} />
+            </Panel>
             <Panel className="loader-side-chart">
               <Block className="is-heading" />
               <Blocks count={5} className="is-bar" />
@@ -186,9 +222,13 @@ function renderLoaderContent(variant: PageLoaderVariant) {
         <>
           <Panel className="loader-period">
             <Block className="is-heading" />
-            <div className="loader-form-grid"><Blocks count={2} /></div>
+            <div className="loader-form-grid">
+              <Blocks count={2} />
+            </div>
           </Panel>
-          <Panel className="loader-filter-list"><Blocks count={5} /></Panel>
+          <Panel className="loader-filter-list">
+            <Blocks count={5} />
+          </Panel>
           <Panel className="loader-export-chart">
             <Block className="is-heading" />
             <Block className="is-chart" />
@@ -207,13 +247,21 @@ function renderLoaderContent(variant: PageLoaderVariant) {
                   <Block className="is-heading" />
                   <Block className="is-text" />
                 </div>
-                <div className="loader-label-actions"><Blocks count={2} /></div>
+                <div className="loader-label-actions">
+                  <Blocks count={2} />
+                </div>
               </div>
-              <div className="loader-label-controls"><Blocks count={2} className="is-input-wide" /></div>
+              <div className="loader-label-controls">
+                <Blocks count={2} className="is-input-wide" />
+              </div>
               <Block className="loader-label-group-heading" />
-              <div className="loader-label-grid"><Blocks count={8} /></div>
+              <div className="loader-label-grid">
+                <Blocks count={8} />
+              </div>
               <Block className="loader-label-group-heading" />
-              <div className="loader-label-grid"><Blocks count={4} /></div>
+              <div className="loader-label-grid">
+                <Blocks count={4} />
+              </div>
             </Panel>
           </div>
         </>
@@ -223,13 +271,19 @@ function renderLoaderContent(variant: PageLoaderVariant) {
       return (
         <>
           <Block className="loader-admin-tabs" />
-          <div className="loader-summary"><Blocks count={4} /></div>
+          <div className="loader-summary">
+            <Blocks count={4} />
+          </div>
           <Panel className="loader-admin-form">
             <Block className="is-heading" />
-            <div className="loader-form-grid"><Blocks count={4} /></div>
+            <div className="loader-form-grid">
+              <Blocks count={4} />
+            </div>
             <Block className="is-button" />
           </Panel>
-          <Panel className="loader-table"><Blocks count={5} /></Panel>
+          <Panel className="loader-table">
+            <Blocks count={5} />
+          </Panel>
         </>
       );
 
@@ -246,7 +300,9 @@ function renderLoaderContent(variant: PageLoaderVariant) {
           </Panel>
           <Panel className="loader-organizations">
             <Block className="is-heading" />
-            <div className="loader-strip"><Blocks count={3} /></div>
+            <div className="loader-strip">
+              <Blocks count={3} />
+            </div>
           </Panel>
           <Panel className="loader-preferences">
             <Block className="is-heading" />

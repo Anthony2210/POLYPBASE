@@ -7,7 +7,12 @@ const readSource = (relativePath) =>
 const tokensCss = readSource('../src/styles/tokens.css');
 const overviewCss = readSource('../src/styles/pages/overview.css');
 const overviewSource = readSource('../src/components/OverviewView.tsx');
-const normalize = (value) => value.trim().replace(/\s+/g, ' ');
+const normalize = (value) =>
+  value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')');
 
 // Source-contract checks, not a browser CSS engine. Keep selectors exact so a
 // specificity change requires reviewing the selected/focused cascade again.

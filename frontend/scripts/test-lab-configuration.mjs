@@ -64,7 +64,7 @@ function plain(value) {
 test('Laboratory configuration is an enabled Administration section on its existing route', () => {
   assert.match(
     adminView,
-    /\{ key: 'environment', panelId: 'admin-environment', label: 'adminTabLocations' \}/,
+    /\{\s*key: 'environment',\s*panelId: 'admin-environment',\s*label: 'adminTabLocations',?\s*\}/,
   );
   assert.match(
     adminView,
@@ -295,7 +295,7 @@ test('the editor has explicit cancel, guarded close while saving and no-change s
   assert.match(section, /disabled=\{isSaving \|\| !draft\.name\.trim\(\)\}/);
   assert.match(
     section,
-    /className="secondary-button" type="button" disabled=\{isSaving\} onClick=\{onCancel\}/,
+    /className="secondary-button"\s+type="button"\s+disabled=\{isSaving\}\s+onClick=\{onCancel\}/,
   );
   assert.match(section, /requestError instanceof ApiResourceCancelledError/);
 });
