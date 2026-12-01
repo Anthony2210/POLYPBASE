@@ -90,9 +90,7 @@ export default function ProfileView({
   }
 
   if (isLoading) {
-    return (
-      <PageLoader variant="profile" label={labels.account} />
-    );
+    return <PageLoader variant="profile" label={labels.account} />;
   }
 
   if (!profile) return null;
@@ -114,7 +112,6 @@ export default function ProfileView({
           </div>
         </div>
         <div className="profile-identity-actions">
-
           {canOpenAdmin ? (
             <button
               className="secondary-button button-icon-label profile-admin-action"
@@ -128,7 +125,6 @@ export default function ProfileView({
         </div>
       </header>
 
-
       {organizations.length > 1 ? (
         <section className="profile-block profile-organization-context">
           <div className="section-title">
@@ -138,7 +134,9 @@ export default function ProfileView({
           </div>
           <div className="profile-organization-options">
             {organizations.map((organization) => {
-              const membership = profile.memberships.find((item) => item.organization.id === organization.id);
+              const membership = profile.memberships.find(
+                (item) => item.organization.id === organization.id,
+              );
               const isActive = organization.id === activeOrganizationId;
               return (
                 <button
@@ -152,12 +150,17 @@ export default function ProfileView({
                     <strong>{organization.name}</strong>
                     <small>
                       {membership
-                        ? getAccountMemberRoleLabel(membership, labels.roleResponsable)
+                        ? getAccountMemberRoleLabel(
+                            membership,
+                            labels.roleResponsable,
+                          )
                         : labels.profileFullAccess}
                     </small>
                   </span>
                   {isActive ? (
-                    <span className="profile-organization-state">{labels.profileDefaultOrganization}</span>
+                    <span className="profile-organization-state">
+                      {labels.profileDefaultOrganization}
+                    </span>
                   ) : null}
                 </button>
               );
@@ -178,7 +181,9 @@ export default function ProfileView({
             onChange={(event) => void handleLanguage(event.target.value)}
           >
             {profile.available_languages.map((language) => (
-              <option key={language.code} value={language.code}>{language.label}</option>
+              <option key={language.code} value={language.code}>
+                {language.label}
+              </option>
             ))}
           </select>
         </label>

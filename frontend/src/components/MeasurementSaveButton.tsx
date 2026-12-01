@@ -34,11 +34,14 @@ export default function MeasurementSaveButton({
   const [isHolding, setIsHolding] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
 
-  useEffect(() => () => {
-    if (frameRef.current != null) {
-      window.cancelAnimationFrame(frameRef.current);
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (frameRef.current != null) {
+        window.cancelAnimationFrame(frameRef.current);
+      }
+    },
+    [],
+  );
 
   function cancelHold() {
     if (frameRef.current != null) {
@@ -66,7 +69,10 @@ export default function MeasurementSaveButton({
   function updateHoldProgress(timestamp: number) {
     if (holdStartRef.current == null) return;
 
-    const progress = Math.min((timestamp - holdStartRef.current) / holdDuration, 1);
+    const progress = Math.min(
+      (timestamp - holdStartRef.current) / holdDuration,
+      1,
+    );
     setHoldProgress(progress);
 
     if (progress >= 1) {
@@ -89,7 +95,11 @@ export default function MeasurementSaveButton({
 
   if (isDesktop) {
     return (
-      <button className="measurement-save-button" type="submit" disabled={isDisabled || isSaving}>
+      <button
+        className="measurement-save-button"
+        type="submit"
+        disabled={isDisabled || isSaving}
+      >
         <span>{isSaving ? labels.saving : labels.save}</span>
       </button>
     );
@@ -99,7 +109,9 @@ export default function MeasurementSaveButton({
     'measurement-save-button',
     'is-hold-action',
     isHolding ? 'is-holding' : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <button
@@ -109,11 +121,13 @@ export default function MeasurementSaveButton({
       disabled={isDisabled || isSaving}
       title={labels.hold}
       aria-label={labels.hold}
-      style={{
-        '--hold-progress': `${holdProgress * 360}deg`,
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
-      } as CSSProperties}
+      style={
+        {
+          '--hold-progress': `${holdProgress * 360}deg`,
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+        } as CSSProperties
+      }
       onPointerDown={startHold}
       onPointerUp={cancelHold}
       onPointerCancel={cancelHold}
@@ -123,7 +137,10 @@ export default function MeasurementSaveButton({
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           if (isDisabled || isSaving) return;
-          if (event.currentTarget.form && !event.currentTarget.form.reportValidity()) {
+          if (
+            event.currentTarget.form &&
+            !event.currentTarget.form.reportValidity()
+          ) {
             return;
           }
           void onSave();

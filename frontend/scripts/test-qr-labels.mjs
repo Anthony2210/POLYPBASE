@@ -1212,10 +1212,10 @@ test('Labels reuses Inventory box identity and keeps navigation distinct from se
   );
   assert.match(preview, /href=\{`\/boxes\/\$\{encodeURIComponent\(code\)\}`\}/);
   assert.match(preview, /onOpenBox\(boxId, code\)/);
-  assert.match(preview, /import\('\.\/BoxTrackingChart'\)/);
+  assert.match(preview, /import\(\s*'\.\/BoxTrackingChart',?\s*\)/);
   assert.match(
     inventory,
-    /<BoxTrackingPreview boxId=\{box\.id\} code=\{box\.global_code\}/,
+    /<BoxTrackingPreview\s+boxId=\{box\.id\}\s+code=\{box\.global_code\}/,
   );
   assert.match(
     labelsViewSource,

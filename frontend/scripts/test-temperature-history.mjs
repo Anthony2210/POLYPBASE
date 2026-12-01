@@ -1471,7 +1471,7 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/BoxTrackingPreview.tsx'),
-    /<BoxTrackingChart compact boxId=\{detail.id\}/,
+    /<BoxTrackingChart\s+compact\s+boxId=\{detail.id\}/,
   );
   for (const language of ['fr', 'en']) {
     const catalog = loadI18n().translations[language];

@@ -209,7 +209,10 @@ test('box preview is the unchanged inventory component and menu offers only open
     'utf8',
   );
   assert.match(previewSource, /className="box-tracking-preview-link"/);
-  assert.match(previewSource, /if \(event.button !== 0 \|\| event.ctrlKey/);
+  assert.match(
+    previewSource,
+    /if \(\s*event.button !== 0 \|\|\s*event.ctrlKey/,
+  );
 });
 
 test('header shows code and country; expanded facts keep recorded origin, including zero GPS', () => {

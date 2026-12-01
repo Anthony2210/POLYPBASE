@@ -314,7 +314,7 @@ test('recovery envelope restores evidence and keeps digests of envelopes without
 
 test('layout: DNA evidence sits right of the initial count and stacks in the single-column layout', () => {
   const css = read('../src/styles/pages/pilotage.css');
-  assert.match(css, /\.create-box-dna-field \{ grid-area: dna; \}/);
+  assert.match(css, /\.create-box-dna-field \{\s*grid-area: dna;\s*\}/);
   assert.equal((css.match(/"initial dna"/g) ?? []).length, 3);
   assert.doesNotMatch(css, /"initial \."/);
   assert.match(css, /"initial"\s+"dna"\s+"notes"/);

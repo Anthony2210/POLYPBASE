@@ -564,7 +564,7 @@ test('the expired row reuses the inventory inactive treatment and keeps the acti
   const css = read('styles/pages/administration.css');
   assert.match(
     css,
-    /\.box-inventory-row\.is-dead \{ background: var\(--color-surface-subtle\); \}/,
+    /\.box-inventory-row\.is-dead \{\s*background: var\(--color-surface-subtle\);\s*\}/,
   );
   const expired = css.match(
     /\.invitation-table tbody tr\.invitation-row\.is-expired,[^{]*\{[^}]*\}/,
@@ -901,7 +901,7 @@ test('create and resend handlers apply the server row through the store', () => 
   );
   assert.match(
     resend,
-    /applyMutation\(response\.invitation, response\.server_time\)/,
+    /applyMutation\(\s*response\.invitation,\s*response\.server_time,?\s*\)/,
   );
   assert.doesNotMatch(source, /setInvitationSnapshot\(\(current\)/);
   assert.match(
@@ -1031,7 +1031,7 @@ test('invitation errors are announced as alerts, separate from success status', 
   );
   assert.match(
     source,
-    /<p className="sr-only" role="status">\{feedback\?\.message \?\? ''\}<\/p>/,
+    /<p className="sr-only" role="status">\s*\{feedback\?\.message \?\? ''\}\s*<\/p>/,
   );
   assert.equal(source.match(/invitation-error" role="alert"/g).length, 1);
   for (const language of ['fr', 'en']) {

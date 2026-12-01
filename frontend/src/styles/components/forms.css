@@ -4,16 +4,17 @@ label {
 }
 
 :where(
-  .subculture-form,
-  .move-form,
-  .admin-transfer-form,
-  .member-add-grid,
-  .probe-create-form
-) label {
+    .subculture-form,
+    .move-form,
+    .admin-transfer-form,
+    .member-add-grid,
+    .probe-create-form
+  )
+  label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
   font-weight: 750;
 }
 

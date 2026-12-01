@@ -34,11 +34,17 @@ import {
   type LabLocationValidationError,
   type LabLocationValues,
 } from '../utils/labLocations';
-import { getMemberRowClassName, MEMBER_FEEDBACK_MS } from '../utils/memberFeedback';
+import {
+  getMemberRowClassName,
+  MEMBER_FEEDBACK_MS,
+} from '../utils/memberFeedback';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 
-const VALIDATION_MESSAGES: Record<Exclude<LabLocationValidationError, 'required'>, TranslationKey> = {
+const VALIDATION_MESSAGES: Record<
+  Exclude<LabLocationValidationError, 'required'>,
+  TranslationKey
+> = {
   capacity: 'adminLabCapacityInvalid',
   temperature: 'adminLabTemperatureInvalid',
   salinity: 'adminLabSalinityInvalid',
@@ -57,8 +63,13 @@ export default function LabConfigurationAdminSection({
   organizationId: number;
   zones: ThermalZone[];
   onCreateZone: (payload: ThermalZonePayload) => Promise<{ id: number }>;
-  onUpdateZone: (zoneId: number, payload: ThermalZoneUpdatePayload) => Promise<void>;
-  onLoadZoneDeletion: (zoneId: number) => Promise<ThermalZoneDeletionEligibility>;
+  onUpdateZone: (
+    zoneId: number,
+    payload: ThermalZoneUpdatePayload,
+  ) => Promise<void>;
+  onLoadZoneDeletion: (
+    zoneId: number,
+  ) => Promise<ThermalZoneDeletionEligibility>;
   onDeleteZone: (zoneId: number) => Promise<void>;
   onOpenZone: (zoneId: number) => void;
   t: Translator;
@@ -77,16 +88,25 @@ export default function LabConfigurationAdminSection({
   // The list is already scoped to the active institution by the API; the
   // filter only guards against a stale collection during a switch.
   const locations = useMemo(
-    () => zones.filter((zone) => zone.organization.id === organizationId).sort(compareLabLocations),
+    () =>
+      zones
+        .filter((zone) => zone.organization.id === organizationId)
+        .sort(compareLabLocations),
     [organizationId, zones],
   );
   // A row that left the collection no longer holds the single edit slot.
-  const editingZone = locations.find((zone) => zone.id === editingZoneId) ?? null;
-  const deletingZone = locations.find((zone) => zone.id === deletingZoneId) ?? null;
+  const editingZone =
+    locations.find((zone) => zone.id === editingZoneId) ?? null;
+  const deletingZone =
+    locations.find((zone) => zone.id === deletingZoneId) ?? null;
 
-  useEffect(() => () => {
-    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (feedbackTimerRef.current !== null)
+        window.clearTimeout(feedbackTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (editingZoneId !== null || returnFocusZoneIdRef.current === null) return;
@@ -96,10 +116,14 @@ export default function LabConfigurationAdminSection({
   }, [editingZoneId]);
 
   function showSaved(zoneId: number) {
-    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+    if (feedbackTimerRef.current !== null)
+      window.clearTimeout(feedbackTimerRef.current);
     setSavedZoneId(zoneId);
     setAnnouncement(t('adminLabSaved'));
-    feedbackTimerRef.current = window.setTimeout(() => setSavedZoneId(null), MEMBER_FEEDBACK_MS);
+    feedbackTimerRef.current = window.setTimeout(
+      () => setSavedZoneId(null),
+      MEMBER_FEEDBACK_MS,
+    );
   }
 
   async function deleteZone(zoneId: number) {
@@ -122,7 +146,12 @@ export default function LabConfigurationAdminSection({
         <div>
           <h2>{t('adminLabLocationsTitle')}</h2>
         </div>
-        <button ref={addButtonRef} className="admin-primary-action" type="button" onClick={() => setIsCreating(true)}>
+        <button
+          ref={addButtonRef}
+          className="admin-primary-action"
+          type="button"
+          onClick={() => setIsCreating(true)}
+        >
           <PolypbaseIcon name="plus" size={18} />
           {t('adminLabAddLocation')}
         </button>
@@ -151,7 +180,9 @@ export default function LabConfigurationAdminSection({
         />
       ) : null}
 
-      <p className="sr-only" role="status">{announcement}</p>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
 
       {locations.length ? (
         <div className="member-table-shell">
@@ -167,73 +198,99 @@ export default function LabConfigurationAdminSection({
               </tr>
             </thead>
             <tbody>
-              {locations.map((zone) => (zone.id === editingZone?.id ? (
-                <LabLocationEditRow
-                  key={zone.id}
-                  zone={zone}
-                  onCancel={() => stopEditing(zone.id)}
-                  onUpdate={onUpdateZone}
-                  onSaved={(zoneId) => {
-                    stopEditing(zoneId);
-                    showSaved(zoneId);
-                  }}
-                  t={t}
-                />
-              ) : (
-                <tr
-                  key={zone.id}
-                  className={getMemberRowClassName(zone.is_active, savedZoneId === zone.id ? 'positive' : null)}
-                >
-                  <td>
-                    <span className="member-identity">
-                      <a
-                        href={`/zones/${zone.id}`}
-                        onClick={(event) => {
-                          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                          event.preventDefault();
-                          onOpenZone(zone.id);
-                        }}
-                      >
-                        <strong>{zone.name}</strong>
-                      </a>
-                      {zone.is_active ? null : <small>{t('adminLabInactive')}</small>}
-                    </span>
-                  </td>
-                  <td className="lab-location-number">{zone.box_count}</td>
-                  <td className="lab-location-number">{zone.capacity ?? '-'}</td>
-                  <td className="lab-location-number">{formatTemperature(zone.target_temperature_c)}</td>
-                  <td className="lab-location-number">{formatLabSalinity(zone.salinity_psu)}</td>
-                  <td className="member-action-cell">
-                    <span className="lab-location-actions">
-                      {/* One row is edited at a time: other pencils wait for it to close. */}
-                      <button
-                        ref={(node) => {
-                          if (node) editButtonsRef.current.set(zone.id, node);
-                          else editButtonsRef.current.delete(zone.id);
-                        }}
-                        className="icon-button lab-location-action"
-                        type="button"
-                        aria-label={t('adminLabEditTitle').replace('{zone}', zone.name)}
-                        title={t('adminLabEditLocation')}
-                        disabled={editingZone !== null}
-                        onClick={() => setEditingZoneId(zone.id)}
-                      >
-                        <PolypbaseIcon name="edit" size={16} />
-                      </button>
-                      <button
-                        className="icon-button lab-location-action is-danger"
-                        type="button"
-                        aria-label={t('adminLabDeleteTitle').replace('{zone}', zone.name)}
-                        title={t('adminLabDeleteLocation')}
-                        aria-haspopup="dialog"
-                        onClick={() => setDeletingZoneId(zone.id)}
-                      >
-                        <PolypbaseIcon name="delete" size={16} />
-                      </button>
-                    </span>
-                  </td>
-                </tr>
-              )))}
+              {locations.map((zone) =>
+                zone.id === editingZone?.id ? (
+                  <LabLocationEditRow
+                    key={zone.id}
+                    zone={zone}
+                    onCancel={() => stopEditing(zone.id)}
+                    onUpdate={onUpdateZone}
+                    onSaved={(zoneId) => {
+                      stopEditing(zoneId);
+                      showSaved(zoneId);
+                    }}
+                    t={t}
+                  />
+                ) : (
+                  <tr
+                    key={zone.id}
+                    className={getMemberRowClassName(
+                      zone.is_active,
+                      savedZoneId === zone.id ? 'positive' : null,
+                    )}
+                  >
+                    <td>
+                      <span className="member-identity">
+                        <a
+                          href={`/zones/${zone.id}`}
+                          onClick={(event) => {
+                            if (
+                              event.button !== 0 ||
+                              event.ctrlKey ||
+                              event.metaKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            onOpenZone(zone.id);
+                          }}
+                        >
+                          <strong>{zone.name}</strong>
+                        </a>
+                        {zone.is_active ? null : (
+                          <small>{t('adminLabInactive')}</small>
+                        )}
+                      </span>
+                    </td>
+                    <td className="lab-location-number">{zone.box_count}</td>
+                    <td className="lab-location-number">
+                      {zone.capacity ?? '-'}
+                    </td>
+                    <td className="lab-location-number">
+                      {formatTemperature(zone.target_temperature_c)}
+                    </td>
+                    <td className="lab-location-number">
+                      {formatLabSalinity(zone.salinity_psu)}
+                    </td>
+                    <td className="member-action-cell">
+                      <span className="lab-location-actions">
+                        {/* One row is edited at a time: other pencils wait for it to close. */}
+                        <button
+                          ref={(node) => {
+                            if (node) editButtonsRef.current.set(zone.id, node);
+                            else editButtonsRef.current.delete(zone.id);
+                          }}
+                          className="icon-button lab-location-action"
+                          type="button"
+                          aria-label={t('adminLabEditTitle').replace(
+                            '{zone}',
+                            zone.name,
+                          )}
+                          title={t('adminLabEditLocation')}
+                          disabled={editingZone !== null}
+                          onClick={() => setEditingZoneId(zone.id)}
+                        >
+                          <PolypbaseIcon name="edit" size={16} />
+                        </button>
+                        <button
+                          className="icon-button lab-location-action is-danger"
+                          type="button"
+                          aria-label={t('adminLabDeleteTitle').replace(
+                            '{zone}',
+                            zone.name,
+                          )}
+                          title={t('adminLabDeleteLocation')}
+                          aria-haspopup="dialog"
+                          onClick={() => setDeletingZoneId(zone.id)}
+                        >
+                          <PolypbaseIcon name="delete" size={16} />
+                        </button>
+                      </span>
+                    </td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -262,8 +319,12 @@ function useLabLocationForm({
   onSaved: (zoneId: number) => void;
   t: Translator;
 }) {
-  const [draft, setDraft] = useState<LabLocationDraft>(() => buildLabLocationDraft(zone));
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<LabLocationField, string>>>({});
+  const [draft, setDraft] = useState<LabLocationDraft>(() =>
+    buildLabLocationDraft(zone),
+  );
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<LabLocationField, string>>
+  >({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const isMountedRef = useRef(true);
@@ -288,8 +349,10 @@ function useLabLocationForm({
   }, [isSaving]);
 
   const parsed = parseLabLocationDraft(draft);
-  const changes = zone && parsed.ok ? getChangedLabLocationValues(zone, parsed.values) : null;
-  const hasChanges = zone === null || changes === null || Object.keys(changes).length > 0;
+  const changes =
+    zone && parsed.ok ? getChangedLabLocationValues(zone, parsed.values) : null;
+  const hasChanges =
+    zone === null || changes === null || Object.keys(changes).length > 0;
 
   function updateField(field: LabLocationField, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -307,15 +370,27 @@ function useLabLocationForm({
 
     const result = parseLabLocationDraft(draft);
     if (!result.ok) {
-      setFieldErrors(Object.fromEntries(
-        Object.entries(result.errors)
-          .filter(([, code]) => code !== 'required')
-          .map(([field, code]) => [field, t(VALIDATION_MESSAGES[code as Exclude<LabLocationValidationError, 'required'>])]),
-      ));
+      setFieldErrors(
+        Object.fromEntries(
+          Object.entries(result.errors)
+            .filter(([, code]) => code !== 'required')
+            .map(([field, code]) => [
+              field,
+              t(
+                VALIDATION_MESSAGES[
+                  code as Exclude<LabLocationValidationError, 'required'>
+                ],
+              ),
+            ]),
+        ),
+      );
       return;
     }
 
-    focusAfterSaveRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    focusAfterSaveRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     setIsSaving(true);
     setFieldErrors({});
     setFormError(null);
@@ -329,9 +404,16 @@ function useLabLocationForm({
       if (isMountedRef.current) onSaved(savedId);
     } catch (requestError) {
       // An institution switch discards the pending form: nothing to report.
-      if (requestError instanceof ApiResourceCancelledError || !isMountedRef.current) return;
+      if (
+        requestError instanceof ApiResourceCancelledError ||
+        !isMountedRef.current
+      )
+        return;
       // The draft is kept as submitted so the value can be corrected.
-      const apiFieldErrors = requestError instanceof ApiError ? getLabLocationApiFieldErrors(requestError.data) : {};
+      const apiFieldErrors =
+        requestError instanceof ApiError
+          ? getLabLocationApiFieldErrors(requestError.data)
+          : {};
       if (Object.keys(apiFieldErrors).length) {
         setFieldErrors(apiFieldErrors);
       } else {
@@ -344,13 +426,22 @@ function useLabLocationForm({
 
   function fieldError(field: LabLocationField) {
     const message = fieldErrors[field];
-    return message ? <small className="member-field-error" id={`${fieldId(field)}-error`}>{message}</small> : null;
+    return message ? (
+      <small className="member-field-error" id={`${fieldId(field)}-error`}>
+        {message}
+      </small>
+    ) : null;
   }
 
   function inputProps(field: LabLocationField) {
     return {
       id: fieldId(field),
-      ...(fieldErrors[field] ? { 'aria-invalid': true, 'aria-describedby': `${fieldId(field)}-error` } : {}),
+      ...(fieldErrors[field]
+        ? {
+            'aria-invalid': true,
+            'aria-describedby': `${fieldId(field)}-error`,
+          }
+        : {}),
     };
   }
 
@@ -384,13 +475,15 @@ export function LabLocationCreateDialog({
 }) {
   const form = useLabLocationForm({
     zone: null,
-    save: async (values) => (await onCreate({ organization: organizationId, ...values })).id,
+    save: async (values) =>
+      (await onCreate({ organization: organizationId, ...values })).id,
     onCancel,
     onSaved,
     t,
   });
   const { draft, isSaving, updateField, fieldError, inputProps } = form;
-  const { dialogRef, initialFocusRef, close } = useMutationDialog<HTMLInputElement>(isSaving, onCancel);
+  const { dialogRef, initialFocusRef, close } =
+    useMutationDialog<HTMLInputElement>(isSaving, onCancel);
   const titleId = `${form.idPrefix}-title`;
   const labelFor = (field: LabLocationField) => inputProps(field).id;
 
@@ -420,7 +513,11 @@ export function LabLocationCreateDialog({
               <PolypbaseIcon name="close" size={18} />
             </button>
           </header>
-          <form className="lab-location-form" onSubmit={form.handleSubmit} noValidate>
+          <form
+            className="lab-location-form"
+            onSubmit={form.handleSubmit}
+            noValidate
+          >
             {/* A disabled fieldset freezes every field while the request runs,
                 so the submitted draft is exactly what the server receives. */}
             <fieldset className="lab-location-fields" disabled={isSaving}>
@@ -439,50 +536,75 @@ export function LabLocationCreateDialog({
                 {fieldError('name')}
               </div>
               <div className="lab-location-field">
-                <label htmlFor={labelFor('capacity')}>{t('adminLabMaxCapacity')}</label>
+                <label htmlFor={labelFor('capacity')}>
+                  {t('adminLabMaxCapacity')}
+                </label>
                 <input
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
                   value={draft.capacity}
-                  onChange={(event) => updateField('capacity', event.target.value)}
+                  onChange={(event) =>
+                    updateField('capacity', event.target.value)
+                  }
                   {...inputProps('capacity')}
                 />
                 {fieldError('capacity')}
               </div>
               <div className="lab-location-field">
-                <label htmlFor={labelFor('targetTemperature')}>{t('adminLabTargetTemperatureField')}</label>
+                <label htmlFor={labelFor('targetTemperature')}>
+                  {t('adminLabTargetTemperatureField')}
+                </label>
                 <input
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={draft.targetTemperature}
-                  onChange={(event) => updateField('targetTemperature', event.target.value)}
+                  onChange={(event) =>
+                    updateField('targetTemperature', event.target.value)
+                  }
                   {...inputProps('targetTemperature')}
                 />
                 {fieldError('targetTemperature')}
               </div>
               <div className="lab-location-field">
-                <label htmlFor={labelFor('salinity')}>{t('adminLabReferenceSalinity')}</label>
+                <label htmlFor={labelFor('salinity')}>
+                  {t('adminLabReferenceSalinity')}
+                </label>
                 <input
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={draft.salinity}
-                  onChange={(event) => updateField('salinity', event.target.value)}
+                  onChange={(event) =>
+                    updateField('salinity', event.target.value)
+                  }
                   {...inputProps('salinity')}
                 />
                 {fieldError('salinity')}
               </div>
             </fieldset>
 
-            {form.formError ? <p className="inline-error" role="alert">{form.formError}</p> : null}
+            {form.formError ? (
+              <p className="inline-error" role="alert">
+                {form.formError}
+              </p>
+            ) : null}
 
             <footer className="lab-location-form-actions">
-              <button className="secondary-button" type="button" disabled={isSaving} onClick={onCancel}>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={isSaving}
+                onClick={onCancel}
+              >
                 {t('cancel')}
               </button>
-              <button className="primary-button" type="submit" disabled={isSaving || !draft.name.trim()}>
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={isSaving || !draft.name.trim()}
+              >
                 {isSaving ? t('saving') : t('adminSaveZone')}
               </button>
             </footer>
@@ -507,7 +629,10 @@ export function LabLocationEditRow({
   key?: string | number;
   zone: ThermalZone;
   onCancel: () => void;
-  onUpdate: (zoneId: number, payload: ThermalZoneUpdatePayload) => Promise<void>;
+  onUpdate: (
+    zoneId: number,
+    payload: ThermalZoneUpdatePayload,
+  ) => Promise<void>;
   onSaved: (zoneId: number) => void;
   t: Translator;
 }) {
@@ -563,7 +688,11 @@ export function LabLocationEditRow({
 
   return (
     <>
-      <tr className="lab-location-edit-row" aria-busy={isSaving || undefined} onKeyDown={handleKeyDown}>
+      <tr
+        className="lab-location-edit-row"
+        aria-busy={isSaving || undefined}
+        onKeyDown={handleKeyDown}
+      >
         <td className="lab-location-edit-cell">
           <input
             ref={nameInputRef}
@@ -582,11 +711,25 @@ export function LabLocationEditRow({
         </td>
         <td className="lab-location-number">{zone.box_count}</td>
         {cellInput('capacity', 'adminLabMaxCapacity', 'numeric')}
-        {cellInput('targetTemperature', 'adminLabTargetTemperatureField', 'decimal')}
+        {cellInput(
+          'targetTemperature',
+          'adminLabTargetTemperatureField',
+          'decimal',
+        )}
         {cellInput('salinity', 'adminLabReferenceSalinity', 'decimal')}
         <td className="member-action-cell">
-          <form id={formId} className="lab-location-row-actions" onSubmit={form.handleSubmit} noValidate>
-            <button className="secondary-button" type="button" disabled={isSaving} onClick={onCancel}>
+          <form
+            id={formId}
+            className="lab-location-row-actions"
+            onSubmit={form.handleSubmit}
+            noValidate
+          >
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={isSaving}
+              onClick={onCancel}
+            >
               {t('cancel')}
             </button>
             <button
@@ -602,7 +745,9 @@ export function LabLocationEditRow({
       {form.formError ? (
         <tr className="lab-location-edit-feedback">
           <td colSpan={6}>
-            <p className="inline-error" role="alert">{form.formError}</p>
+            <p className="inline-error" role="alert">
+              {form.formError}
+            </p>
           </td>
         </tr>
       ) : null}
@@ -613,9 +758,17 @@ export function LabLocationEditRow({
 type DeletionCheck =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; deletable: boolean; reasons: LabLocationDeletionReason[]; boxCount: number };
+  | {
+      status: 'ready';
+      deletable: boolean;
+      reasons: LabLocationDeletionReason[];
+      boxCount: number;
+    };
 
-const DELETION_REASON_MESSAGES: Record<LabLocationDeletionReason, TranslationKey> = {
+const DELETION_REASON_MESSAGES: Record<
+  LabLocationDeletionReason,
+  TranslationKey
+> = {
   occupied: 'adminLabDeleteOccupied',
   history: 'adminLabDeleteHistory',
 };
@@ -642,7 +795,8 @@ export function LabLocationDeleteDialog({
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [checkRequest, setCheckRequest] = useState(0);
-  const { dialogRef, initialFocusRef, close } = useMutationDialog<HTMLButtonElement>(isDeleting, onClose);
+  const { dialogRef, initialFocusRef, close } =
+    useMutationDialog<HTMLButtonElement>(isDeleting, onClose);
   const loadRef = useRef(onLoadDeletion);
   loadRef.current = onLoadDeletion;
   const isMountedRef = useRef(true);
@@ -690,11 +844,20 @@ export function LabLocationDeleteDialog({
     try {
       await onDelete(zone.id);
     } catch (error) {
-      if (error instanceof ApiResourceCancelledError || !isMountedRef.current) return;
-      const refusal = error instanceof ApiError ? getLabLocationDeletionRefusal(error.data) : null;
+      if (error instanceof ApiResourceCancelledError || !isMountedRef.current)
+        return;
+      const refusal =
+        error instanceof ApiError
+          ? getLabLocationDeletionRefusal(error.data)
+          : null;
       if (refusal?.code === 'in_use') {
         // The location was used in the meantime: it is kept, say why.
-        setCheck({ status: 'ready', deletable: false, reasons: refusal.reasons, boxCount: boxCountAtConfirmation });
+        setCheck({
+          status: 'ready',
+          deletable: false,
+          reasons: refusal.reasons,
+          boxCount: boxCountAtConfirmation,
+        });
       } else if (refusal?.code === 'changed') {
         setDeleteError(t('adminLabDeleteChanged'));
         setCheckRequest((current) => current + 1);
@@ -708,16 +871,21 @@ export function LabLocationDeleteDialog({
 
   // The count read with the eligibility is fresher than the table row.
   const boxCount = check.status === 'ready' ? check.boxCount : zone.box_count;
-  const countMessage = boxCount === 0
-    ? t('adminLabDeleteNoBoxes')
-    : boxCount === 1
-      ? t('adminLabDeleteOneBox')
-      : t('adminLabDeleteBoxCount').replace('{count}', String(boxCount));
+  const countMessage =
+    boxCount === 0
+      ? t('adminLabDeleteNoBoxes')
+      : boxCount === 1
+        ? t('adminLabDeleteOneBox')
+        : t('adminLabDeleteBoxCount').replace('{count}', String(boxCount));
   const canDelete = check.status === 'ready' && check.deletable;
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop confirm-action-backdrop" role="presentation" onMouseDown={close}>
+      <div
+        className="modal-backdrop confirm-action-backdrop"
+        role="presentation"
+        onMouseDown={close}
+      >
         <section
           ref={dialogRef}
           tabIndex={-1}
@@ -730,8 +898,12 @@ export function LabLocationDeleteDialog({
           onMouseDown={(event) => event.stopPropagation()}
         >
           <header className="confirm-action-heading">
-            <span className="confirm-action-mark" aria-hidden="true">!</span>
-            <h2 id={titleId}>{t('adminLabDeleteTitle').replace('{zone}', zone.name)}</h2>
+            <span className="confirm-action-mark" aria-hidden="true">
+              !
+            </span>
+            <h2 id={titleId}>
+              {t('adminLabDeleteTitle').replace('{zone}', zone.name)}
+            </h2>
             <button
               className="modal-close-button"
               type="button"
@@ -744,38 +916,66 @@ export function LabLocationDeleteDialog({
             </button>
           </header>
           <p
-            className={boxCount > 0 ? 'confirm-action-message lab-location-delete-count is-occupied' : 'confirm-action-message lab-location-delete-count'}
+            className={
+              boxCount > 0
+                ? 'confirm-action-message lab-location-delete-count is-occupied'
+                : 'confirm-action-message lab-location-delete-count'
+            }
             id={countId}
           >
             {countMessage}
           </p>
           <div className="lab-location-delete-status" id={messageId}>
             {check.status === 'loading' ? (
-              <p className="confirm-action-message" role="status">{t('adminLabDeleteChecking')}</p>
+              <p className="confirm-action-message" role="status">
+                {t('adminLabDeleteChecking')}
+              </p>
             ) : null}
             {check.status === 'error' ? (
-              <p className="confirm-action-message lab-location-delete-error" role="alert">
+              <p
+                className="confirm-action-message lab-location-delete-error"
+                role="alert"
+              >
                 {t('adminLabDeleteCheckError')} {check.message}
               </p>
             ) : null}
             {check.status === 'ready' && check.deletable ? (
-              <p className="confirm-action-message">{t('adminLabDeleteNeverUsed')}</p>
+              <p className="confirm-action-message">
+                {t('adminLabDeleteNeverUsed')}
+              </p>
             ) : null}
             {check.status === 'ready' && !check.deletable
               ? check.reasons.map((reason) => (
-                <p key={reason} className="confirm-action-message">{t(DELETION_REASON_MESSAGES[reason])}</p>
-              ))
+                  <p key={reason} className="confirm-action-message">
+                    {t(DELETION_REASON_MESSAGES[reason])}
+                  </p>
+                ))
               : null}
           </div>
           {deleteError ? (
-            <p className="confirm-action-message lab-location-delete-error" role="alert">{deleteError}</p>
+            <p
+              className="confirm-action-message lab-location-delete-error"
+              role="alert"
+            >
+              {deleteError}
+            </p>
           ) : null}
           <footer className="confirm-action-footer">
-            <button ref={initialFocusRef} className="confirm-action-cancel" type="button" disabled={isDeleting} onClick={close}>
+            <button
+              ref={initialFocusRef}
+              className="confirm-action-cancel"
+              type="button"
+              disabled={isDeleting}
+              onClick={close}
+            >
               {canDelete ? t('cancel') : t('close')}
             </button>
             {check.status === 'error' ? (
-              <button className="secondary-button" type="button" onClick={() => setCheckRequest((current) => current + 1)}>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setCheckRequest((current) => current + 1)}
+              >
                 {t('taxonomyRetry')}
               </button>
             ) : null}
@@ -787,7 +987,9 @@ export function LabLocationDeleteDialog({
                 disabled={isDeleting}
                 onClick={() => void confirmDeletion()}
               >
-                {isDeleting ? t('adminLabDeleting') : t('adminLabDeleteLocation')}
+                {isDeleting
+                  ? t('adminLabDeleting')
+                  : t('adminLabDeleteLocation')}
               </button>
             ) : null}
           </footer>

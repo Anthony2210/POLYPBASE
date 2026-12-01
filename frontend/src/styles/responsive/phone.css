@@ -35,7 +35,7 @@
     position: absolute;
     z-index: 0;
     inset: 25px 0 0;
-    content: '';
+    content: "";
     background: rgb(255 255 255 / 96%);
   }
 
@@ -53,7 +53,10 @@
     display: grid;
     width: min(100%, 420px);
     margin-inline: auto;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--phone-qr-size) repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--phone-qr-size) repeat(
+        2,
+        minmax(0, 1fr)
+      );
     align-items: end;
     justify-items: center;
     gap: 0 4px;
@@ -104,7 +107,7 @@
     bottom: 4px;
     width: 16px;
     height: 2px;
-    content: '';
+    content: "";
     background: currentColor;
     border-radius: var(--radius-pill);
   }
@@ -164,11 +167,17 @@
   }
 
   .qr-search-backdrop {
-    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+    padding: calc(10px + env(safe-area-inset-top)) 10px
+      calc(10px + env(safe-area-inset-bottom));
   }
 
   .qr-search-modal {
-    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(
+      100dvh -
+      20px -
+      env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+    );
   }
 
   .qr-search-modal .tablet-scanner-panel {
@@ -268,15 +277,24 @@
     --entity-areas: "identity tools" "summary summary";
   }
 
-  .is-phone .box-header-tools { align-self: start; justify-self: end; }
+  .is-phone .box-header-tools {
+    align-self: start;
+    justify-self: end;
+  }
   .is-phone .box-header-tools .row-action-menu-trigger {
     width: 48px;
     min-width: 48px;
     height: 48px;
     min-height: 48px;
   }
-  .is-phone .box-code-line h2 { overflow-wrap: anywhere; white-space: normal; font-size: 1.5rem; }
-  .is-phone .box-species-name { overflow-wrap: anywhere; }
+  .is-phone .box-code-line h2 {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 1.5rem;
+  }
+  .is-phone .box-species-name {
+    overflow-wrap: anywhere;
+  }
 
   .box-page.is-read-only .last-reading-card {
     grid-template-columns: repeat(2, minmax(0, 1fr));

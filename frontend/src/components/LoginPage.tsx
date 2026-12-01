@@ -13,8 +13,14 @@ type Props = {
   skipOrganizationContext?: boolean;
 };
 
-export default function LoginPage({ onAuthenticated, t, skipOrganizationContext = false }: Props) {
-  const requestOptions = skipOrganizationContext ? { skipOrganizationContext: true, cache: 'no-store' as const } : undefined;
+export default function LoginPage({
+  onAuthenticated,
+  t,
+  skipOrganizationContext = false,
+}: Props) {
+  const requestOptions = skipOrganizationContext
+    ? { skipOrganizationContext: true, cache: 'no-store' as const }
+    : undefined;
   const emailRef = useRef<HTMLInputElement | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,7 +46,11 @@ export default function LoginPage({ onAuthenticated, t, skipOrganizationContext 
 
     try {
       await apiEnsureCsrfCookie(requestOptions);
-      await apiPost<void>('/api/auth/password-reset/', { email: resetEmail }, requestOptions);
+      await apiPost<void>(
+        '/api/auth/password-reset/',
+        { email: resetEmail },
+        requestOptions,
+      );
       // The API answers the same way whether or not the address is known, so the
       // confirmation must stay just as neutral here.
       setResetSent(true);
@@ -67,7 +77,11 @@ export default function LoginPage({ onAuthenticated, t, skipOrganizationContext 
 
     try {
       await apiEnsureCsrfCookie(requestOptions);
-      const session = await apiPost<SessionLoginResponse>('/api/auth/session/', { email, password }, requestOptions);
+      const session = await apiPost<SessionLoginResponse>(
+        '/api/auth/session/',
+        { email, password },
+        requestOptions,
+      );
       setStoredInterfaceLanguage(session.interface_language);
       onAuthenticated();
     } catch (requestError) {
@@ -106,7 +120,11 @@ export default function LoginPage({ onAuthenticated, t, skipOrganizationContext 
                 <p className="login-success" role="status">
                   {t('forgotPasswordSent')}
                 </p>
-                <button className="login-submit" type="button" onClick={backToLogin}>
+                <button
+                  className="login-submit"
+                  type="button"
+                  onClick={backToLogin}
+                >
                   {t('backToLogin')}
                 </button>
               </>
@@ -124,66 +142,88 @@ export default function LoginPage({ onAuthenticated, t, skipOrganizationContext 
                   />
                 </label>
 
-                {error ? <p className="login-error" role="alert">{error}</p> : null}
+                {error ? (
+                  <p className="login-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
 
-                <button className="login-submit" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? t('forgotPasswordSending') : t('forgotPasswordSend')}
+                <button
+                  className="login-submit"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? t('forgotPasswordSending')
+                    : t('forgotPasswordSend')}
                 </button>
-                <button className="login-link" type="button" onClick={backToLogin}>
+                <button
+                  className="login-link"
+                  type="button"
+                  onClick={backToLogin}
+                >
                   {t('backToLogin')}
                 </button>
               </>
             )}
           </form>
         ) : (
-        <form className="login-form" onSubmit={handleSubmit}>
-          <header>
-            <h1 id="login-title">{t('loginTitle')}</h1>
-            <p>{t('loginIntro')}</p>
-          </header>
+          <form className="login-form" onSubmit={handleSubmit}>
+            <header>
+              <h1 id="login-title">{t('loginTitle')}</h1>
+              <p>{t('loginIntro')}</p>
+            </header>
 
-          <label>
-            {t('emailAddress')}
-            <input
-              ref={emailRef}
-              autoComplete="email"
+            <label>
+              {t('emailAddress')}
+              <input
+                ref={emailRef}
+                autoComplete="email"
+                disabled={isSubmitting}
+                required
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+
+            <label>
+              {t('password')}
+              <input
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                required
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+
+            {error ? (
+              <p className="login-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <button
+              className="login-submit"
+              type="submit"
               disabled={isSubmitting}
-              required
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
+            >
+              {isSubmitting ? t('loginInProgress') : t('loginAction')}
+            </button>
 
-          <label>
-            {t('password')}
-            <input
-              autoComplete="current-password"
-              disabled={isSubmitting}
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-
-          {error ? <p className="login-error" role="alert">{error}</p> : null}
-
-          <button className="login-submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('loginInProgress') : t('loginAction')}
-          </button>
-
-          <button
-            className="login-link"
-            type="button"
-            onClick={() => {
-              setIsForgotMode(true);
-              setError(null);
-            }}
-          >
-            {t('forgotPasswordAction')}
-          </button>
-        </form>
+            <button
+              className="login-link"
+              type="button"
+              onClick={() => {
+                setIsForgotMode(true);
+                setError(null);
+              }}
+            >
+              {t('forgotPasswordAction')}
+            </button>
+          </form>
         )}
       </section>
     </main>

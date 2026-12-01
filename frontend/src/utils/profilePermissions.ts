@@ -4,12 +4,22 @@ export function getActiveOrganizationId(profile: UserProfile | null) {
   return profile?.active_organization?.id ?? null;
 }
 
-export function getMembershipRole(profile: UserProfile | null, organizationId: number | null) {
+export function getMembershipRole(
+  profile: UserProfile | null,
+  organizationId: number | null,
+) {
   if (!profile || organizationId == null) return null;
-  return profile.memberships.find((membership) => membership.organization.id === organizationId)?.role ?? null;
+  return (
+    profile.memberships.find(
+      (membership) => membership.organization.id === organizationId,
+    )?.role ?? null
+  );
 }
 
-export function userHasAdminRole(profile: UserProfile | null, activeOrganizationId: number | null = getActiveOrganizationId(profile)) {
+export function userHasAdminRole(
+  profile: UserProfile | null,
+  activeOrganizationId: number | null = getActiveOrganizationId(profile),
+) {
   if (!profile) return false;
   if (profile.is_superuser) return true;
   return getMembershipRole(profile, activeOrganizationId) === 'admin';
@@ -18,15 +28,21 @@ export function userHasAdminRole(profile: UserProfile | null, activeOrganization
 export function userCanCreateBoxes(profile: UserProfile | null) {
   if (!profile) return false;
   if (profile.is_superuser) return true;
-  return ['admin', 'lab_technician'].includes(getMembershipRole(profile, getActiveOrganizationId(profile)) ?? '');
+  return ['admin', 'lab_technician'].includes(
+    getMembershipRole(profile, getActiveOrganizationId(profile)) ?? '',
+  );
 }
 
-export function userCanWriteLabData(profile: UserProfile | null, organizationId: number) {
+export function userCanWriteLabData(
+  profile: UserProfile | null,
+  organizationId: number,
+) {
   if (!profile) return false;
   if (profile.is_superuser) return true;
 
   return profile.memberships.some(
-    (membership) => membership.organization.id === organizationId
-      && ['admin', 'lab_technician'].includes(membership.role),
+    (membership) =>
+      membership.organization.id === organizationId &&
+      ['admin', 'lab_technician'].includes(membership.role),
   );
 }

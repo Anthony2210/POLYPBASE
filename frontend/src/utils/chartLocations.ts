@@ -16,14 +16,17 @@ export function resolveChartLocationPeriods(
   openEndDate: string,
   unknownEndFallback: string,
 ): ChartLocationPeriod[] {
-  const ordered = [...locations].sort((left, right) => left.startsAt.localeCompare(right.startsAt));
+  const ordered = [...locations].sort((left, right) =>
+    left.startsAt.localeCompare(right.startsAt),
+  );
 
   return ordered.map((location, index) => {
     const startDate = location.startsAt.slice(0, 10);
     const nextStartDate = ordered[index + 1]?.startsAt.slice(0, 10);
-    const endDate = location.endsAt?.slice(0, 10)
-      ?? (location.endDateUnknown
-        ? nextStartDate ?? laterDate(startDate, unknownEndFallback)
+    const endDate =
+      location.endsAt?.slice(0, 10) ??
+      (location.endDateUnknown
+        ? (nextStartDate ?? laterDate(startDate, unknownEndFallback))
         : openEndDate);
 
     return {
@@ -34,19 +37,28 @@ export function resolveChartLocationPeriods(
   });
 }
 
-export function findChartLocationAtDate(locations: ChartLocation[], date: string) {
+export function findChartLocationAtDate(
+  locations: ChartLocation[],
+  date: string,
+) {
   return resolveChartLocationPeriods(locations, date, date)
     .reverse()
     .find((location) => location.startDate <= date && location.endDate >= date)
     ?.name;
 }
 
-export function findSourceChartLocationAtDate(locations: readonly ChartLocation[], date: string) {
+export function findSourceChartLocationAtDate(
+  locations: readonly ChartLocation[],
+  date: string,
+) {
   // A source period with an unknown end proves only its recorded start day.
-  return [...locations].sort((left, right) => right.startsAt.localeCompare(left.startsAt))
+  return [...locations]
+    .sort((left, right) => right.startsAt.localeCompare(left.startsAt))
     .find((location) => {
       const startDate = location.startsAt.slice(0, 10);
-      const endDate = location.endDateUnknown ? startDate : location.endsAt?.slice(0, 10) ?? date;
+      const endDate = location.endDateUnknown
+        ? startDate
+        : (location.endsAt?.slice(0, 10) ?? date);
       return startDate <= date && date <= endDate;
     })?.name;
 }

@@ -436,8 +436,11 @@ test('scanner camera engine and QR id parser are unchanged; code lookup is addit
     "facingMode: { ideal: 'environment' }",
     'triggerHaptic([10, 34, 12])',
     'stopQrScanner(scannerControlsRef)',
-    'getBoxIdFromQrValue(scannedValue, boxesRef.current)',
   ]) {
     assert.ok(scanner.includes(fragment), fragment);
   }
+  assert.match(
+    scanner,
+    /getBoxIdFromQrValue\(\s*scannedValue,\s*boxesRef\.current,?\s*\)/,
+  );
 });

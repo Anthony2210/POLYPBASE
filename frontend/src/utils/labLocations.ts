@@ -30,11 +30,18 @@ export type LabLocationValues = {
   salinity_psu: string | null;
 };
 
-export type LabLocationValidationError = 'required' | 'capacity' | 'temperature' | 'salinity';
+export type LabLocationValidationError =
+  | 'required'
+  | 'capacity'
+  | 'temperature'
+  | 'salinity';
 
 export type LabLocationParseResult =
   | { ok: true; values: LabLocationValues }
-  | { ok: false; errors: Partial<Record<LabLocationField, LabLocationValidationError>> };
+  | {
+      ok: false;
+      errors: Partial<Record<LabLocationField, LabLocationValidationError>>;
+    };
 
 // Bounds of the model columns: capacity is a positive integer, the target
 // temperature has 4 digits with 1 decimal, the salinity 5 digits with 2.
@@ -50,7 +57,9 @@ export const EMPTY_LAB_LOCATION_DRAFT: LabLocationDraft = {
   salinity: '',
 };
 
-export function buildLabLocationDraft(zone: LabLocationSource | null): LabLocationDraft {
+export function buildLabLocationDraft(
+  zone: LabLocationSource | null,
+): LabLocationDraft {
   if (!zone) return { ...EMPTY_LAB_LOCATION_DRAFT };
   return {
     name: zone.name,
@@ -71,15 +80,21 @@ function normalizeDecimalInput(value: string) {
   return value.trim().replace(',', '.');
 }
 
-export function parseLabLocationDraft(draft: LabLocationDraft): LabLocationParseResult {
-  const errors: Partial<Record<LabLocationField, LabLocationValidationError>> = {};
+export function parseLabLocationDraft(
+  draft: LabLocationDraft,
+): LabLocationParseResult {
+  const errors: Partial<Record<LabLocationField, LabLocationValidationError>> =
+    {};
   const name = draft.name.trim();
   if (!name) errors.name = 'required';
 
   const capacityText = draft.capacity.trim();
   let capacity: number | null = null;
   if (capacityText) {
-    if (CAPACITY_PATTERN.test(capacityText) && Number(capacityText) <= MAX_CAPACITY) {
+    if (
+      CAPACITY_PATTERN.test(capacityText) &&
+      Number(capacityText) <= MAX_CAPACITY
+    ) {
       capacity = Number(capacityText);
     } else {
       errors.capacity = 'capacity';
@@ -87,10 +102,12 @@ export function parseLabLocationDraft(draft: LabLocationDraft): LabLocationParse
   }
 
   const temperatureText = normalizeDecimalInput(draft.targetTemperature);
-  if (temperatureText && !TEMPERATURE_PATTERN.test(temperatureText)) errors.targetTemperature = 'temperature';
+  if (temperatureText && !TEMPERATURE_PATTERN.test(temperatureText))
+    errors.targetTemperature = 'temperature';
 
   const salinityText = normalizeDecimalInput(draft.salinity);
-  if (salinityText && !SALINITY_PATTERN.test(salinityText)) errors.salinity = 'salinity';
+  if (salinityText && !SALINITY_PATTERN.test(salinityText))
+    errors.salinity = 'salinity';
 
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -105,7 +122,8 @@ export function parseLabLocationDraft(draft: LabLocationDraft): LabLocationParse
 }
 
 function sameDecimal(current: string | null, next: string | null) {
-  if (current == null || current === '' || next == null) return (current == null || current === '') && next == null;
+  if (current == null || current === '' || next == null)
+    return (current == null || current === '') && next == null;
   return Number(current) === Number(next);
 }
 
@@ -120,7 +138,8 @@ export function getChangedLabLocationValues(
   if (!sameDecimal(zone.target_temperature_c, values.target_temperature_c)) {
     changes.target_temperature_c = values.target_temperature_c;
   }
-  if (!sameDecimal(zone.salinity_psu, values.salinity_psu)) changes.salinity_psu = values.salinity_psu;
+  if (!sameDecimal(zone.salinity_psu, values.salinity_psu))
+    changes.salinity_psu = values.salinity_psu;
   return changes;
 }
 
@@ -132,25 +151,39 @@ export const LAB_LOCATION_API_FIELDS: Record<string, LabLocationField> = {
   salinity_psu: 'salinity',
 };
 
-export function getLabLocationApiFieldErrors(data: unknown): Partial<Record<LabLocationField, string>> {
+export function getLabLocationApiFieldErrors(
+  data: unknown,
+): Partial<Record<LabLocationField, string>> {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
   const errors: Partial<Record<LabLocationField, string>> = {};
   for (const [apiField, field] of Object.entries(LAB_LOCATION_API_FIELDS)) {
     const value = (data as Record<string, unknown>)[apiField];
-    const message = typeof value === 'string'
-      ? value
-      : Array.isArray(value) ? value.find((item): item is string => typeof item === 'string') : undefined;
+    const message =
+      typeof value === 'string'
+        ? value
+        : Array.isArray(value)
+          ? value.find((item): item is string => typeof item === 'string')
+          : undefined;
     if (message) errors[field] = message;
   }
   return errors;
 }
 
 /** Same order as the Emplacements overview: by target temperature, then name. */
-export function compareLabLocations(first: LabLocationSource, second: LabLocationSource) {
+export function compareLabLocations(
+  first: LabLocationSource,
+  second: LabLocationSource,
+) {
   const firstTemperature = Number.parseFloat(first.target_temperature_c ?? '');
-  const secondTemperature = Number.parseFloat(second.target_temperature_c ?? '');
-  const firstRank = Number.isFinite(firstTemperature) ? firstTemperature : Number.POSITIVE_INFINITY;
-  const secondRank = Number.isFinite(secondTemperature) ? secondTemperature : Number.POSITIVE_INFINITY;
+  const secondTemperature = Number.parseFloat(
+    second.target_temperature_c ?? '',
+  );
+  const firstRank = Number.isFinite(firstTemperature)
+    ? firstTemperature
+    : Number.POSITIVE_INFINITY;
+  const secondRank = Number.isFinite(secondTemperature)
+    ? secondTemperature
+    : Number.POSITIVE_INFINITY;
   if (firstRank !== secondRank) return firstRank - secondRank;
   return first.name.localeCompare(second.name, 'fr-FR', { numeric: true });
 }
@@ -171,7 +204,9 @@ export type LabLocationDeletionRefusal =
  * Reads the server refusal of a location deletion. Unknown reasons are kept
  * as "history" so a refusal is never shown as an available deletion.
  */
-export function getLabLocationDeletionRefusal(data: unknown): LabLocationDeletionRefusal | null {
+export function getLabLocationDeletionRefusal(
+  data: unknown,
+): LabLocationDeletionRefusal | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const { code, reasons } = data as { code?: unknown; reasons?: unknown };
   if (code === 'thermal_zone_changed') return { code: 'changed' };
@@ -179,7 +214,11 @@ export function getLabLocationDeletionRefusal(data: unknown): LabLocationDeletio
   const listed = Array.isArray(reasons) ? reasons : [];
   const known: LabLocationDeletionReason[] = [];
   if (listed.includes('occupied')) known.push('occupied');
-  if (listed.includes('history') || !known.length || listed.some((reason) => reason !== 'occupied')) {
+  if (
+    listed.includes('history') ||
+    !known.length ||
+    listed.some((reason) => reason !== 'occupied')
+  ) {
     known.push('history');
   }
   return { code: 'in_use', reasons: known };

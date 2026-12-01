@@ -4,6 +4,8 @@ export function isRouteRequestCurrent(
   navigationGeneration: number,
   currentNavigationGeneration: number,
 ): boolean {
-  return requestGeneration === currentRequestGeneration
-    && navigationGeneration === currentNavigationGeneration;
+  return (
+    requestGeneration === currentRequestGeneration &&
+    navigationGeneration === currentNavigationGeneration
+  );
 }

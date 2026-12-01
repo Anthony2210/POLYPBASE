@@ -10,12 +10,16 @@ export type ScrubberRange = {
 // UTC day numbers are derived from local calendar fields, not elapsed milliseconds.
 export function chartDay(value: string): number {
   const date = parseChartDate(value);
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return (
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+  );
 }
 
 export function chartDayString(day: number): string {
   const date = new Date(day * 86400000);
-  return toChartDateString(new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  return toChartDateString(
+    new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -39,14 +43,31 @@ export function isFullChartHistory(range: ScrubberRange): boolean {
   return range.start === range.extentStart && range.end === range.extentEnd;
 }
 
-export function moveScrubberRange(range: ScrubberRange, days: number): ScrubberRange {
+export function moveScrubberRange(
+  range: ScrubberRange,
+  days: number,
+): ScrubberRange {
   const duration = range.end - range.start;
-  const start = clamp(range.start + Math.round(days), range.extentStart, range.extentEnd - duration);
+  const start = clamp(
+    range.start + Math.round(days),
+    range.extentStart,
+    range.extentEnd - duration,
+  );
   return { ...range, start, end: start + duration };
 }
 
-export function resizeScrubberRange(range: ScrubberRange, edge: 'start' | 'end', day: number): ScrubberRange {
+export function resizeScrubberRange(
+  range: ScrubberRange,
+  edge: 'start' | 'end',
+  day: number,
+): ScrubberRange {
   return edge === 'start'
-    ? { ...range, start: clamp(Math.round(day), range.extentStart, range.end - 1) }
-    : { ...range, end: clamp(Math.round(day), range.start + 1, range.extentEnd) };
+    ? {
+        ...range,
+        start: clamp(Math.round(day), range.extentStart, range.end - 1),
+      }
+    : {
+        ...range,
+        end: clamp(Math.round(day), range.start + 1, range.extentEnd),
+      };
 }

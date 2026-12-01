@@ -14,7 +14,11 @@ import {
 import { getErrorMessage } from '../utils/errors';
 import { formatReadableUserIdentity } from '../utils/userIdentity';
 import type { AdminAuditLogEntry } from './AdminAuditSection';
-import { AuditBusinessNote, AuditInlineBusinessSummary, AuditPrimarySummary } from './AuditTimeline';
+import {
+  AuditBusinessNote,
+  AuditInlineBusinessSummary,
+  AuditPrimarySummary,
+} from './AuditTimeline';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 
@@ -52,29 +56,40 @@ export default function AuditLinkedActionsPopover({
 
   const actions: RowActionMenuItem<AuditRowAction>[] = [];
   if (entry.editable_measurement) {
-    actions.push({ action: 'correct-measurement', label: t('auditCorrectMeasurement') });
+    actions.push({
+      action: 'correct-measurement',
+      label: t('auditCorrectMeasurement'),
+    });
   }
   if (entry.related_action_count > 0) {
-    actions.push({ action: 'view-linked-actions', label: t('auditViewLinkedActions') });
+    actions.push({
+      action: 'view-linked-actions',
+      label: t('auditViewLinkedActions'),
+    });
   }
 
   useLayoutEffect(() => {
     if (isLinkedOpen && position.visibility === 'visible') {
-      panelRef.current?.querySelector<HTMLElement>('[data-linked-heading]')?.focus();
+      panelRef.current
+        ?.querySelector<HTMLElement>('[data-linked-heading]')
+        ?.focus();
     }
   }, [isLinkedOpen, panelRef, position.visibility]);
 
   if (!actions.length) return null;
 
-  const boxCode = entry.box_reference?.global_code
-    ?? entry.editable_measurement?.box_code
-    ?? getAuditTargetLabel(entry);
+  const boxCode =
+    entry.box_reference?.global_code ??
+    entry.editable_measurement?.box_code ??
+    getAuditTargetLabel(entry);
 
   return (
     <>
       <RowActionMenu
         actions={actions}
-        ariaLabel={fillTemplate(t('auditRowActions'), { target: boxCode || t('auditObjectMeasurement') })}
+        ariaLabel={fillTemplate(t('auditRowActions'), {
+          target: boxCode || t('auditObjectMeasurement'),
+        })}
         onAction={(action) => {
           if (action === 'correct-measurement' && entry.editable_measurement) {
             onEditMeasurement(entry.editable_measurement);
@@ -87,33 +102,41 @@ export default function AuditLinkedActionsPopover({
         }}
         triggerRef={linkedAnchorRef}
       />
-      {isLinkedOpen ? createPortal(
-        <div
-          className="anchored-popover audit-linked-actions-popover"
-          id={id}
-          ref={panelRef}
-          role="dialog"
-          aria-labelledby={`${id}-title`}
-          style={position}
-        >
-          <header className="audit-linked-actions-heading">
-            <h3 id={`${id}-title`} data-linked-heading tabIndex={-1}>
-              {fillTemplate(t('auditLinkedActionsTitle'), { box: boxCode || '-' })}
-            </h3>
-            <button type="button" aria-label={t('close')} onClick={() => closeLinked(true)}>
-              <X aria-hidden="true" size={17} />
-            </button>
-          </header>
-          <LinkedAuditContent
-            entryId={entry.id}
-            attempt={attempt}
-            language={language}
-            onOpenBox={onOpenBox}
-            t={t}
-          />
-        </div>,
-        document.body,
-      ) : null}
+      {isLinkedOpen
+        ? createPortal(
+            <div
+              className="anchored-popover audit-linked-actions-popover"
+              id={id}
+              ref={panelRef}
+              role="dialog"
+              aria-labelledby={`${id}-title`}
+              style={position}
+            >
+              <header className="audit-linked-actions-heading">
+                <h3 id={`${id}-title`} data-linked-heading tabIndex={-1}>
+                  {fillTemplate(t('auditLinkedActionsTitle'), {
+                    box: boxCode || '-',
+                  })}
+                </h3>
+                <button
+                  type="button"
+                  aria-label={t('close')}
+                  onClick={() => closeLinked(true)}
+                >
+                  <X aria-hidden="true" size={17} />
+                </button>
+              </header>
+              <LinkedAuditContent
+                entryId={entry.id}
+                attempt={attempt}
+                language={language}
+                onOpenBox={onOpenBox}
+                t={t}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -139,7 +162,10 @@ function LinkedAuditContent({
     const controller = new AbortController();
     setEntries(null);
     setError(null);
-    void apiGet<LinkedAuditResponse>(`/api/accounts/audit-log/${entryId}/linked/`, { signal: controller.signal })
+    void apiGet<LinkedAuditResponse>(
+      `/api/accounts/audit-log/${entryId}/linked/`,
+      { signal: controller.signal },
+    )
       .then((response) => {
         if (!controller.signal.aborted) setEntries(response.results);
       })
@@ -153,24 +179,41 @@ function LinkedAuditContent({
     return (
       <div className="audit-linked-actions-state" role="alert">
         <p>{error}</p>
-        <button type="button" onClick={() => setRetry((current) => current + 1)}>{t('profileActionsRetry')}</button>
+        <button
+          type="button"
+          onClick={() => setRetry((current) => current + 1)}
+        >
+          {t('profileActionsRetry')}
+        </button>
       </div>
     );
   }
   if (!entries) {
-    return <div className="audit-linked-actions-state" aria-live="polite"><SkeletonRows count={3} /></div>;
+    return (
+      <div className="audit-linked-actions-state" aria-live="polite">
+        <SkeletonRows count={3} />
+      </div>
+    );
   }
   if (!entries.length) {
-    return <p className="audit-linked-actions-state">{t('auditLinkedActionsEmpty')}</p>;
+    return (
+      <p className="audit-linked-actions-state">
+        {t('auditLinkedActionsEmpty')}
+      </p>
+    );
   }
 
   return (
     <ol className="audit-linked-actions-list">
       {entries.map((linkedEntry) => {
-        const author = formatReadableUserIdentity(linkedEntry.user_identity) || t('historicalUser');
+        const author =
+          formatReadableUserIdentity(linkedEntry.user_identity) ||
+          t('historicalUser');
         return (
           <li key={linkedEntry.id}>
-            <time dateTime={linkedEntry.effective_at}>{formatAuditDateTime(linkedEntry.effective_at)}</time>
+            <time dateTime={linkedEntry.effective_at}>
+              {formatAuditDateTime(linkedEntry.effective_at)}
+            </time>
             {author ? (
               <span className="audit-linked-action-author">
                 {fillTemplate(t('auditLinkedActionAuthor'), { name: author })}
@@ -184,7 +227,12 @@ function LinkedAuditContent({
               onOpenBox={onOpenBox}
               t={t}
             />
-            <AuditInlineBusinessSummary entry={linkedEntry} description={linkedEntry.description} details={linkedEntry.business_details} t={t} />
+            <AuditInlineBusinessSummary
+              entry={linkedEntry}
+              description={linkedEntry.description}
+              details={linkedEntry.business_details}
+              t={t}
+            />
             <AuditBusinessNote details={linkedEntry.business_details} t={t} />
           </li>
         );
