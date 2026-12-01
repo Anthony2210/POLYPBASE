@@ -196,6 +196,7 @@ function toTrendMeasurement(
     user_identity: measurement.user_identity,
     note: measurement.notes,
     isInitial: measurement.origin === 'box_creation',
+    periodTemperature: measurement.period_temperature,
     environmentLocations:
       measurement.environment_locations === undefined &&
       measurement.environment_source_box != null

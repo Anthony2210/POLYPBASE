@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: The shared screen-reader utility must override any component style on the same element. */
 /* Shared surfaces. Page modules only define layout and meaningful variants. */
 :where(
   .measurement-form-section,
@@ -202,10 +203,12 @@
   display: block;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: The small rule refines the shared small/strong block above it. */
 :where(.info-pill, .metric) small {
   color: var(--color-muted);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: The strong rule refines the shared small/strong block above it. */
 :where(.info-pill, .metric) strong {
   margin-top: 2px;
   color: var(--color-ink);
@@ -279,6 +282,12 @@
 
 .compact-text {
   font-size: 0.8rem;
+}
+
+/* Secondary detail inside a chart tooltip value, such as a min–max temperature range. */
+.chart-temperature-range {
+  font-size: var(--chart-tooltip-detail-size);
+  font-weight: 650;
 }
 
 .empty-state {

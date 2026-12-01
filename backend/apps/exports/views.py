@@ -15,6 +15,10 @@ from apps.accounts.permissions import (
 )
 from apps.audit.models import AuditLog
 from apps.cultures.models import Box, ThermalZone
+from apps.cultures.record_period_temperature import (
+    annotate_record_period_temperatures,
+    canonical_record_days,
+)
 from apps.cultures.serializers import (
     BiologicalMeasurementSerializer,
     BoxLocationSerializer,
@@ -23,7 +27,10 @@ from apps.cultures.serializers import (
 from apps.taxonomy.models import Species, Strain
 
 from .models import DataExport
-from .serializers import MeasurementExportFilterSerializer, MeasurementTrendFilterSerializer
+from .serializers import (
+    MeasurementExportFilterSerializer,
+    MeasurementTrendFilterSerializer,
+)
 from .services import (
     build_weekly_measurement_csv,
     build_weekly_measurement_preview,
@@ -37,15 +44,20 @@ class MeasurementExportOptionsAPIView(APIView):
 
     def get(self, request):
         organization_ids = get_active_organization_ids(request)
-        boxes = Box.objects.filter(
-            organization_id__in=organization_ids, merged_into__isnull=True,
-        ).select_related(
-            "organization",
-            "strain",
-            "strain__species",
-            "thermal_zone",
-        ).order_by(
-            "global_code",
+        boxes = (
+            Box.objects.filter(
+                organization_id__in=organization_ids,
+                merged_into__isnull=True,
+            )
+            .select_related(
+                "organization",
+                "strain",
+                "strain__species",
+                "thermal_zone",
+            )
+            .order_by(
+                "global_code",
+            )
         )
         species_ids = boxes.values_list("strain__species_id", flat=True).distinct()
         strain_ids = boxes.values_list("strain_id", flat=True).distinct()
@@ -68,7 +80,9 @@ class MeasurementExportOptionsAPIView(APIView):
                 ],
                 "species": [
                     {"id": species.id, "name": species.scientific_name}
-                    for species in Species.objects.filter(id__in=species_ids).order_by("scientific_name")
+                    for species in Species.objects.filter(id__in=species_ids).order_by(
+                        "scientific_name"
+                    )
                 ],
                 "strains": [
                     {
@@ -117,8 +131,9 @@ class BoxMeasurementTrendAPIView(APIView):
         date_to = serializer.validated_data["date_to"]
         box = get_object_or_404(
             Box.objects.filter(
-                organization_id__in=get_active_organization_ids(request), merged_into__isnull=True,
-            ).only("id"),
+                organization_id__in=get_active_organization_ids(request),
+                merged_into__isnull=True,
+            ).only("id", "created_on"),
             id=box_id,
         )
 
@@ -129,21 +144,37 @@ class BoxMeasurementTrendAPIView(APIView):
             zone_ids=serializer.validated_data["zones"],
             include_other_zones=serializer.validated_data["include_other_zones"],
         )
-        locations = box.locations.filter(
-            starts_at__date__lte=date_to,
-        ).filter(
-            Q(ends_at__isnull=True, end_date_unknown=False)
-            | Q(ends_at__date__gte=date_from)
-            | Q(end_date_unknown=True),
-        ).select_related("thermal_zone").order_by("starts_at")
-        movements = box.movements.filter(
-            moved_at__date__gte=date_from,
-            moved_at__date__lte=date_to,
-        ).select_related(
-            "from_thermal_zone",
-            "to_thermal_zone",
-            "user",
-        ).order_by("moved_at")
+        # The trend window is narrower than the box's history: the chain of
+        # every canonical record keeps the first loaded record's period
+        # anchored to its real previous record.
+        measurements = list(measurements)
+        annotate_record_period_temperatures(
+            box, measurements, chain_days=canonical_record_days(box.id)
+        )
+        locations = (
+            box.locations.filter(
+                starts_at__date__lte=date_to,
+            )
+            .filter(
+                Q(ends_at__isnull=True, end_date_unknown=False)
+                | Q(ends_at__date__gte=date_from)
+                | Q(end_date_unknown=True),
+            )
+            .select_related("thermal_zone")
+            .order_by("starts_at")
+        )
+        movements = (
+            box.movements.filter(
+                moved_at__date__gte=date_from,
+                moved_at__date__lte=date_to,
+            )
+            .select_related(
+                "from_thermal_zone",
+                "to_thermal_zone",
+                "user",
+            )
+            .order_by("moved_at")
+        )
 
         return Response(
             {
@@ -181,7 +212,9 @@ class WeeklyMeasurementCSVExportAPIView(APIView):
         )
         if metadata["box_count"] == 0:
             return Response(
-                {"detail": "Aucun relevé ne correspond aux filtres et à la période sélectionnés."},
+                {
+                    "detail": "Aucun relevé ne correspond aux filtres et à la période sélectionnés."
+                },
                 status=400,
             )
         filename = f"polypbase_suivi_{date.today():%Y%m%d}.csv"
@@ -199,11 +232,15 @@ class WeeklyMeasurementCSVExportAPIView(APIView):
         # The export record and its audit entry commit together, and only while
         # the locations they name are locked (see _lock_recorded_export_zones).
         with transaction.atomic():
-            recorded_zone_ids = _lock_recorded_export_zones(filters["zones"], exported_organization_ids)
+            recorded_zone_ids = _lock_recorded_export_zones(
+                filters["zones"], exported_organization_ids
+            )
             for organization_id in exported_organization_ids:
                 organization_filters = dict(recorded_filters)
                 if filters["zones"]:
-                    organization_filters["zones"] = recorded_zone_ids.get(organization_id, [])
+                    organization_filters["zones"] = recorded_zone_ids.get(
+                        organization_id, []
+                    )
                 DataExport.objects.create(
                     organization_id=organization_id,
                     export_type=DataExport.ExportType.MEASUREMENTS,
@@ -331,12 +368,18 @@ def _get_filtered_export_boxes(request, filters):
     active_organization_ids = set(get_active_organization_ids(request))
     requested_organization_ids = set(filters["organizations"])
     if requested_organization_ids - authorized_organization_ids:
-        raise PermissionDenied("This user cannot export data from the requested organization.")
+        raise PermissionDenied(
+            "This user cannot export data from the requested organization."
+        )
 
     organization_ids = requested_organization_ids or active_organization_ids
     if organization_ids - active_organization_ids:
-        raise PermissionDenied("This export must stay inside the selected organization.")
-    boxes = Box.objects.filter(organization_id__in=organization_ids, merged_into__isnull=True)
+        raise PermissionDenied(
+            "This export must stay inside the selected organization."
+        )
+    boxes = Box.objects.filter(
+        organization_id__in=organization_ids, merged_into__isnull=True
+    )
     return _apply_measurement_export_filters(boxes, filters)
 
 

@@ -351,8 +351,6 @@ export default function BoxTrackingChart({
             selectionScope={timelineKey}
             labels={{
               chartTitle: labels.chartTitle,
-              closeDetail:
-                language === 'fr' ? 'Fermer le détail' : 'Close details',
               empty: labels.chartEmpty,
               enteredBy: labels.historyEnteredBy,
               initialObservedBy: createTranslator(language)(
@@ -383,6 +381,9 @@ export default function BoxTrackingChart({
                 'dailyTemperatureAggregate',
               ),
               temperatureLocale: language,
+              temperatureSincePreviousRecord: createTranslator(language)(
+                'temperatureSincePreviousRecord',
+              ),
               temperatureMultipleSources: createTranslator(language)(
                 'temperatureMultipleSources',
               ),
@@ -402,12 +403,6 @@ export default function BoxTrackingChart({
               temperatureOutsideScale: createTranslator(language)(
                 'temperatureOutsideScale',
               ),
-              selectReading:
-                language === 'fr'
-                  ? 'Sélectionnez un point du graphique pour afficher le relevé.'
-                  : 'Select a chart point to display the reading.',
-              selectedReading:
-                language === 'fr' ? 'Relevé sélectionné' : 'Selected reading',
               subculture:
                 labels.subcultureEvent ?? timelineLabels.subcultureEvent,
             }}

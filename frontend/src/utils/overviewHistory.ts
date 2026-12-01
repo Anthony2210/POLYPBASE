@@ -39,6 +39,7 @@ export function normalizeOverviewMeasurements(
       salinity_psu: point.salinity_psu,
       environment_source_box: point.environment_source_box,
       environment_locations: point.environment_locations,
+      period_temperature: point.period_temperature,
     }))
     .sort((left, right) => left.date.localeCompare(right.date));
 }
@@ -92,7 +93,8 @@ export function createOverviewHistory(
         return;
       }
       update({ ...state, loading: true, failedRange: null });
-      const request = (pending ??= load());
+      if (pending === null) pending = load();
+      const request = pending;
       try {
         const detail = await request;
         if (!active || requestGeneration !== generation) return;
