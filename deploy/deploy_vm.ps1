@@ -6,7 +6,11 @@ param(
     [string]$SshKeyPath,
     [string]$HostKeyFingerprint = 'ssh-ed25519 255 SHA256:qLQPuLRIqeGa/b5fKNsCOcpF2TJZCmbMB0ZRJ90Ifwk',
     [switch]$PreflightOnly,
-    [switch]$UseVerifiedGitHubCi
+    [switch]$UseVerifiedGitHubCi,
+    # Ordinary migrations only: run the root-installed migration broker, then stop.
+    # Deploy afterwards with a separate normal run. Never part of a deploy.
+    [ValidateSet('Plan', 'Apply')]
+    [string]$Migration
 )
 
 $ErrorActionPreference = 'Stop'
@@ -178,6 +182,14 @@ function Show-RemoteDiagnostics {
     }
 }
 
+# The broker checks CI itself; checking it here too fails before any SSH.
+if ($Migration -and -not $UseVerifiedGitHubCi) {
+    throw '-Migration requires -UseVerifiedGitHubCi.'
+}
+if ($Migration -and $PreflightOnly) {
+    throw '-Migration cannot be combined with -PreflightOnly; use -Migration Plan for a read-only plan.'
+}
+
 if ([string]::IsNullOrWhiteSpace($Repository)) {
     $Repository = Split-Path -Parent $PSScriptRoot
 }
@@ -291,6 +303,19 @@ try {
         return
     }
 
+    if ($Migration) {
+        # The broker holds the deploy lock, verifies the commit and CI again, shows
+        # the plan, and in Apply mode reads the typed confirmation from this console.
+        $brokerMode = $Migration.ToLowerInvariant()
+        $migrationCommand = "sudo -n /usr/local/libexec/polypbase-migration-broker $brokerMode $targetCommit"
+        Invoke-RemoteCommand -Label "Migration broker ($brokerMode)" -Command $migrationCommand | Out-Null
+        if ($brokerMode -eq 'apply') {
+            Write-Host "`nBroker finished (MIGRATION_OK or MIGRATION_NOTHING_PENDING above). Now run the normal deploy for the same commit:" -ForegroundColor Green
+            Write-Host '.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi'
+        }
+        return
+    }
+
     Write-Step 'Upload verified deployment executor'
     $shortCommit = $targetCommit.Substring(0, 8)
     $remoteScript = "/tmp/polypbase-deploy-$shortCommit.sh"
@@ -355,6 +380,9 @@ try {
 }
 catch {
     Write-Host "`nDEPLOYMENT STOPPED: $($_.Exception.Message)" -ForegroundColor Red
+    if ($Migration) {
+        Write-Host 'No restore was attempted. Read the MIGRATION_ERROR and MIGRATION_BACKUP lines above.' -ForegroundColor Yellow
+    }
     if ($productionChanged) {
         Show-RemoteDiagnostics
         Write-Host 'No database restore or migration rollback was attempted.' -ForegroundColor Yellow
