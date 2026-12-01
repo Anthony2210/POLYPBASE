@@ -6,18 +6,20 @@ throttle the attacking client instead of locking the account remotely.
 """
 
 from datetime import datetime, timedelta, timezone
+import os
 import threading
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
 
+from .checks import check_legacy_login_account_variables
 from .models import AuthenticationThrottle
 from .password_emails import deliver_password_reset_email, queue_password_reset_email
 
@@ -309,3 +311,22 @@ class ThrottleMigrationTests(TestCase):
                 ["login_ip", "raw-insert"],
             )
             self.assertEqual(cursor.fetchone()[0], 0)
+
+
+class LegacyLoginVariableCheckTests(SimpleTestCase):
+    def test_legacy_login_account_variable_warns(self):
+        with patch.dict(os.environ, {"AUTH_LOGIN_ACCOUNT_MAX_FAILURES": "20"}):
+            warnings = check_legacy_login_account_variables(None)
+
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0].id, "accounts.W001")
+        self.assertIn("AUTH_LOGIN_ACCOUNT_MAX_FAILURES", str(warnings[0].msg))
+
+    def test_no_legacy_variable_no_warning(self):
+        cleaned = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("AUTH_LOGIN_ACCOUNT_")
+        }
+        with patch.dict(os.environ, cleaned, clear=True):
+            self.assertEqual(check_legacy_login_account_variables(None), [])
