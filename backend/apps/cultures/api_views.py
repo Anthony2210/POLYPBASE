@@ -145,6 +145,7 @@ from .record_period_temperature import (
     canonical_record_days,
     page_record_period_payloads,
 )
+from .temperature_setpoints import box_setpoint_weeks
 from .box_codes import lock_local_id_registry, preview_box_codes
 from .box_identity import box_strain_display_names
 from .automatic_box_creation import (
@@ -1599,6 +1600,24 @@ class BoxHistoricalTemperatureAPIView(generics.GenericAPIView):
         return self.get_paginated_response(
             [historical_temperature_history_point(reading) for reading in page]
         )
+
+
+class BoxTemperatureSetpointAPIView(APIView):
+    """Read the zone setpoints displayed between a Box's real temperatures.
+
+    Display-only chart data: every point is marked ``zone_setpoint`` and no
+    evidence row or stored series changes. Real readings always win over the
+    fill, which never covers a probe outage after probe data has started.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, box_id):
+        organization = get_required_active_organization_from_request(request)
+        box = resolve_box_identity(
+            Box.objects.filter(organization=organization), box_id
+        )
+        return Response({"results": box_setpoint_weeks(box)})
 
 
 class BoxScanAPIView(APIView):
