@@ -288,6 +288,18 @@ class CheckProbeFreshnessCommandTests(TestCase):
         self.assertIn("120 min since last reading", mail.outbox[0].body)
         self.assertNotIn("DEMO PROBE BUCKET FRESH", mail.outbox[0].body)
 
+    def test_a_fresh_raw_reading_wins_over_a_stale_condensed_bucket(self):
+        # Steady state after condensation: old buckets plus recent raw rows.
+        probe = self.make_probe("DEMO PROBE MIXED TIERS", channel=1)
+        self.add_bucket(probe, minutes_ago(120))
+        self.add_reading(probe, minutes_ago(10))
+
+        output, errors, raised = self.run_command()
+
+        self.assertIsNone(raised)
+        self.assertIn("less than 60 minutes old", output)
+        self.assertEqual(mail.outbox, [])
+
     def test_probe_without_any_reading_is_stale(self):
         self.make_probe("DEMO PROBE NEVER READ", channel=1)
 
@@ -321,4 +333,21 @@ class CheckProbeFreshnessCommandTests(TestCase):
         self.assertIn("could not be sent", errors)
         self.assertEqual(mail.outbox, [])
         # No marker was recorded, so the next run retries the alert.
+        self.assertEqual(self.marker_files(), [])
+
+    def test_an_unwritable_throttle_marker_still_sends_and_exits_one(self):
+        # An unwritable state directory makes _record_send fail with OSError.
+        probe = self.make_probe("DEMO PROBE STALE", channel=1)
+        self.add_reading(probe, minutes_ago(90))
+
+        with patch.object(
+            send_ops_alert, "_record_send", side_effect=OSError("read-only")
+        ):
+            output, errors, raised = self.run_command()
+
+        # The email was sent and the error reported; the exit code still
+        # reports the stale probes (1), and no marker was recorded.
+        self.assertIsNotNone(raised)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("throttle marker could not be written", errors)
         self.assertEqual(self.marker_files(), [])
