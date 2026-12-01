@@ -368,6 +368,7 @@ class LockGuardTests(unittest.TestCase):
     )
     FAKE_FLOCK = (
         "#!/usr/bin/env bash\n"
+        ': "${LOCK_FILE:?fake flock needs the exported lock path}"\n'
         'if [[ -n "${FAKE_SWAP:-}" ]]; then : > "$LOCK_FILE.new"; mv -f "$LOCK_FILE.new" "$LOCK_FILE"; fi\n'
         "exit 0\n"
     )
@@ -415,7 +416,8 @@ class LockGuardTests(unittest.TestCase):
             code = (
                 'fail() { printf "MIGRATION_ERROR message=%s\\n" "$*" >&2; exit 1; }\n'
                 f'PATH="{to_bash}/bin:$PATH"\n'
-                f'LOCK_FILE="{to_bash}/deploy.lock"\n'
+                # Exported so the fake flock replaces this exact file.
+                f'export LOCK_FILE="{to_bash}/deploy.lock"\n'
                 "acquire_deploy_lock() {" + self.function + "\n}\n"
                 "acquire_deploy_lock\necho LOCKED\n"
             )
