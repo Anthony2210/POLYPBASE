@@ -186,6 +186,19 @@ def _too_many_attempts(retry_seconds):
     return response
 
 
+def _service_unavailable():
+    """Uniform temporary-unavailability answer (reset queue saturated or
+    submission failed). Reuses the localized retry-later message and carries
+    no account information, so it cannot distinguish known from unknown
+    addresses."""
+    response = Response(
+        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+    response["Retry-After"] = "60"
+    return response
+
+
 def _client_account_identifier(client_ip, email):
     """Throttle key of one (client, submitted address) pair.
 
@@ -325,7 +338,10 @@ class PasswordResetRequestAPIView(APIView):
 
     The answer is deliberately identical whether or not an account exists: a
     different response, or a response that waits for the email send, would let
-    anyone probe which addresses are registered.
+    anyone probe which addresses are registered. The reset email is queued on a
+    bounded worker pool and the worker resolves the account, so the request
+    path does no account-dependent work. A saturated queue answers 503
+    uniformly for known and unknown addresses.
     """
 
     permission_classes = [AllowAny]
@@ -359,19 +375,14 @@ class PasswordResetRequestAPIView(APIView):
             if retry_seconds:
                 return _too_many_attempts(retry_seconds)
 
-        if email:
-            matching_users = list(
-                get_user_model().objects.filter(email=email, is_active=True)[:2]
-            )
-            if len(matching_users) > 1:
-                logger.error(
-                    "Ambiguous email identity encountered during password reset."
-                )
-            user = matching_users[0] if len(matching_users) == 1 else None
-            if user is not None and settings.EMAIL_DELIVERY_ENABLED:
-                # Off the request thread: waiting for SMTP here would make
-                # the response time reveal that the address has an account.
-                queue_password_reset_email(user.pk)
+        if email and settings.EMAIL_DELIVERY_ENABLED:
+            # Queue admission happens before any account-dependent work and the
+            # worker resolves the account, so the request path — queries,
+            # status, headers, timing — is identical for known and unknown
+            # addresses. A saturated queue or a failed submission answers 503
+            # uniformly; it never silently drops a request behind a normal 204.
+            if not queue_password_reset_email(email):
+                return _service_unavailable()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

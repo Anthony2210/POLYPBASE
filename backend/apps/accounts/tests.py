@@ -1352,11 +1352,16 @@ class PasswordResetTests(TestCase):
             email="bio@example.org",
             password="ancien-mot-de-passe",
         )
+
         # Deliver the queued reset emails inline so the locmem outbox is
         # deterministic; the threaded default is covered in test_auth_hardening.
+        def deliver_inline(email):
+            deliver_password_reset_email(email)
+            return True
+
         queue_patcher = patch(
             "apps.accounts.api_views.queue_password_reset_email",
-            side_effect=lambda user_id: deliver_password_reset_email(user_id),
+            side_effect=deliver_inline,
         )
         self.addCleanup(queue_patcher.stop)
         queue_patcher.start()

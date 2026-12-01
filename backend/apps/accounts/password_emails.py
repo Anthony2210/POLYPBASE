@@ -5,8 +5,10 @@ address has an account, so it must not wait for SMTP either: a synchronous
 send would let the response time reveal account existence. This deployment
 has no task queue, and adding one (Celery and friends) for a single email
 type is out of proportion, so reset emails are delivered on a small stdlib
-worker pool. Invitation emails stay synchronous on purpose: an admin sends
-them inside a transaction whose rollback depends on the send result.
+worker pool. The worker resolves the submitted address to an account, which
+keeps the request path free of account-dependent work. Invitation emails
+stay synchronous on purpose: an admin sends them inside a transaction whose
+rollback depends on the send result.
 
 Tests patch ``queue_password_reset_email`` or ``_executor`` to run inline.
 """
@@ -32,7 +34,8 @@ logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="password-email")
 
 # Explicit bound on pending (queued or running) reset emails. When the bound is
-# reached the email is dropped with a warning; the HTTP answer is unchanged.
+# reached the caller answers 503 uniformly instead of silently dropping the
+# email behind a normal 204.
 PENDING_EMAIL_LIMIT = 100
 _pending_slots = threading.BoundedSemaphore(PENDING_EMAIL_LIMIT)
 
@@ -79,11 +82,21 @@ def send_password_email(user, *, invitation=None):
     )
 
 
-def deliver_password_reset_email(user_id):
-    """Send the reset email of one account; meant to run on a worker thread."""
+def deliver_password_reset_email(email):
+    """Send the reset email of the account owning this address, if any.
+
+    Meant to run on a worker thread: the account lookup happens here, off the
+    request path, so the reset answer and its timing cannot depend on whether
+    the address has an account. Log lines never carry the address.
+    """
     close_old_connections()
     try:
-        user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        matching_users = list(
+            get_user_model().objects.filter(email=email, is_active=True)[:2]
+        )
+        if len(matching_users) > 1:
+            logger.error("Ambiguous email identity encountered during password reset.")
+        user = matching_users[0] if len(matching_users) == 1 else None
         if user is not None:
             send_password_email(user)
     except Exception:
@@ -94,24 +107,32 @@ def deliver_password_reset_email(user_id):
         close_old_connections()
 
 
-def queue_password_reset_email(user_id):
-    """Deliver a reset email off the request thread.
+def queue_password_reset_email(email):
+    """Queue the reset email of one submitted address off the request thread.
 
     SECURITY: the reset endpoint returns without waiting for SMTP, so the
     response time cannot distinguish an existing account from an unknown
-    address. Only the account identifier crosses the thread boundary; the
-    request object never does.
+    address. Only the submitted address crosses the thread boundary; the
+    request object never does, and no log line carries the address.
+
+    Returns False when the bounded queue is full or the submission fails — the
+    pending slot is released in both cases and the caller answers 503
+    uniformly, so saturation never masquerades as a normal acceptance.
     """
     if not _pending_slots.acquire(blocking=False):
-        # Queue full: drop the email instead of growing without bound. The
-        # warning carries no address, and the public response is unchanged.
-        logger.warning("Password-reset email queue full; dropping one reset email")
-        return
-    _executor.submit(_deliver_and_release_slot, user_id)
-
-
-def _deliver_and_release_slot(user_id):
+        logger.warning("Password-reset email queue full")
+        return False
     try:
-        deliver_password_reset_email(user_id)
+        _executor.submit(_deliver_and_release_slot, email)
+    except Exception:
+        _pending_slots.release()
+        logger.exception("Password-reset email could not be queued")
+        return False
+    return True
+
+
+def _deliver_and_release_slot(email):
+    try:
+        deliver_password_reset_email(email)
     finally:
         _pending_slots.release()

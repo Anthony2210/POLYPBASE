@@ -254,7 +254,7 @@ class ThrottleAdmissionConcurrencyTests(TransactionTestCase):
         self.assertEqual(statuses.count(204), 2)
         self.assertEqual(statuses.count(429), 8)
         self.assertEqual(len(submitted), 2)
-        self.assertEqual([args for args in submitted], [(self.reset_user.pk,)] * 2)
+        self.assertEqual([args for args in submitted], [(self.reset_user.email,)] * 2)
         throttle = AuthenticationThrottle.objects.get(scope="password_reset_account")
         self.assertEqual(throttle.event_count, 3)
         self.assertIsNotNone(throttle.blocked_until)

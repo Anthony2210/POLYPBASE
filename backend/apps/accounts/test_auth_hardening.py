@@ -8,7 +8,7 @@ throttle the attacking client instead of locking the account remotely.
 from datetime import datetime, timedelta, timezone
 import os
 import threading
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 import uuid
 
 from django.contrib.auth import get_user_model
@@ -65,14 +65,18 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertEqual(known.status_code, 204)
         self.assertEqual(unknown.status_code, 204)
         self.assertEqual(known.content, unknown.content)
-        # ...and no email was sent while answering: exactly one queued
-        # delivery, for the existing account only.
+        # ...and no email was sent while answering: both addresses did the same
+        # queue work (one queued delivery each), and the worker resolves the
+        # account, so only the existing account receives an email.
         self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(len(submitted), 1)
-        function, args = submitted[0]
-        self.assertEqual(args, (self.user.pk,))
+        self.assertEqual(len(submitted), 2)
+        self.assertCountEqual(
+            [args for _function, args in submitted],
+            [("bio@example.org",), ("personne@example.org",)],
+        )
 
-        function(*args)
+        for function, args in submitted:
+            function(*args)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["bio@example.org"])
         self.assertIn("/reset-password/", mail.outbox[0].body)
@@ -89,7 +93,7 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_queued_delivery_sends_the_reset_link(self):
-        deliver_password_reset_email(self.user.pk)
+        deliver_password_reset_email(self.user.email)
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["bio@example.org"])
@@ -109,12 +113,19 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertEqual(known_response.status_code, 204)
         self.assertEqual(unknown_response.status_code, 204)
         # Known and unknown addresses do the same throttle work and the same
-        # number of queries; only the email queueing differs.
+        # number of queries; the account lookup happens on the worker, so no
+        # request-path query even touches the user table.
         self.assertEqual(len(known.captured_queries), len(unknown.captured_queries))
-        self.assertEqual(queue.call_count, 1)
-        queue.assert_called_once_with(self.user.pk)
+        user_table = get_user_model()._meta.db_table
+        for captured in (known.captured_queries, unknown.captured_queries):
+            self.assertFalse(any(user_table in query["sql"] for query in captured))
+        self.assertEqual(queue.call_count, 2)
+        self.assertCountEqual(
+            [call.args[0] for call in queue.call_args_list],
+            ["bio@example.org", "personne@example.org"],
+        )
 
-    def test_full_queue_drops_the_email_and_keeps_the_answer(self):
+    def test_saturated_queue_answers_503_for_known_and_unknown_alike(self):
         slots = threading.BoundedSemaphore(1)
         slots.acquire()  # the single pending slot is taken
         with (
@@ -122,14 +133,65 @@ class PasswordResetDeliveryTests(TestCase):
             patch("apps.accounts.password_emails._executor") as executor,
             self.assertLogs("apps.accounts.password_emails", level="WARNING") as logs,
         ):
-            response = self.post_reset("bio@example.org")
+            known = self.post_reset("bio@example.org")
+            unknown = self.post_reset("personne@example.org")
 
-        # The HTTP answer is unchanged; the email is dropped and the warning
-        # carries no address.
-        self.assertEqual(response.status_code, 204)
+        # Saturation is a uniform temporary unavailability, never a silent drop
+        # behind a normal 204, and identical for both addresses.
+        self.assertEqual(known.status_code, 503)
+        self.assertEqual(unknown.status_code, 503)
+        self.assertEqual(known.content, unknown.content)
+        self.assertEqual(known["Retry-After"], unknown["Retry-After"])
         executor.submit.assert_not_called()
         self.assertTrue(any("queue full" in line for line in logs.output))
-        self.assertFalse(any("bio@example.org" in line for line in logs.output))
+        self.assertFalse(
+            any(
+                "bio@example.org" in line or "personne@example.org" in line
+                for line in logs.output
+            )
+        )
+
+    def test_queue_recovers_after_saturation(self):
+        slots = threading.BoundedSemaphore(1)
+        slots.acquire()
+        with (
+            patch("apps.accounts.password_emails._pending_slots", slots),
+            patch("apps.accounts.password_emails._executor") as executor,
+        ):
+            saturated = self.post_reset("bio@example.org")
+            self.assertEqual(saturated.status_code, 503)
+            executor.submit.assert_not_called()
+
+            slots.release()  # the worker finished; a pending slot is free again
+            recovered = self.post_reset("bio@example.org")
+
+        self.assertEqual(recovered.status_code, 204)
+        executor.submit.assert_called_once_with(ANY, "bio@example.org")
+
+    def test_executor_submission_failure_releases_the_slot_and_answers_503(self):
+        slots = threading.BoundedSemaphore(1)
+        with (
+            patch("apps.accounts.password_emails._pending_slots", slots),
+            patch("apps.accounts.password_emails._executor") as executor,
+            self.assertLogs("apps.accounts.password_emails", level="ERROR") as logs,
+        ):
+            executor.submit.side_effect = RuntimeError("executor shut down")
+            known = self.post_reset("bio@example.org")
+            unknown = self.post_reset("personne@example.org")
+
+        self.assertEqual(known.status_code, 503)
+        self.assertEqual(unknown.status_code, 503)
+        self.assertEqual(known.content, unknown.content)
+        # The failed submissions released their slots: the bound is full again.
+        self.assertTrue(slots.acquire(blocking=False))
+        slots.release()
+        # No address leaks into the logs.
+        self.assertFalse(
+            any(
+                "bio@example.org" in line or "personne@example.org" in line
+                for line in logs.output
+            )
+        )
 
     def test_delivery_releases_the_pending_slot(self):
         submitted = []
@@ -143,13 +205,13 @@ class PasswordResetDeliveryTests(TestCase):
             patch("apps.accounts.password_emails._pending_slots", slots),
             patch("apps.accounts.password_emails._executor", RecordingExecutor()),
         ):
-            queue_password_reset_email(self.user.pk)
+            queue_password_reset_email(self.user.email)
             self.assertEqual(len(submitted), 1)
             # The worker delivers the email and releases its slot...
             submitted[0][0](*submitted[0][1])
             self.assertEqual(len(mail.outbox), 1)
             # ...so the next reset email can be queued again.
-            queue_password_reset_email(self.user.pk)
+            queue_password_reset_email(self.user.email)
             self.assertEqual(len(submitted), 2)
 
     @override_settings(
