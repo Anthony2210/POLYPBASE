@@ -1,4 +1,12 @@
-import { type CSSProperties, type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Language, Translator } from '../i18n';
 import type { BoxItem, ThermalZone } from '../types';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
@@ -8,18 +16,21 @@ import type {
   ManualSalinityUpdatePayload,
   ManualTemperaturePayload,
 } from '../types/admin';
-import { formatDisplayDate, formatDisplayDateTime, getDocumentLocale } from '../utils/dateFormat';
-import { formatProbeReadingTime, getProbeElapsedTime } from '../utils/probeStatus';
+import {
+  formatDisplayDate,
+  formatDisplayDateTime,
+  formatProbeReadingTime,
+  getDocumentLocale,
+  getProbeElapsedTime,
+} from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import ModalPortal from './ModalPortal';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
-import ThermalMonitoringChart from './ThermalMonitoringChart';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
-
 
 type ZoneOverviewEntry = {
   zone: ThermalZone;
@@ -44,8 +55,10 @@ export function ZonesView({
 }) {
   const zoneEntries = zones.map((zone) => buildZoneOverviewEntry(zone, boxes));
   const sortedEntries = [...zoneEntries].sort((first, second) => {
-    const firstTemperature = first.referenceTemperature ?? Number.POSITIVE_INFINITY;
-    const secondTemperature = second.referenceTemperature ?? Number.POSITIVE_INFINITY;
+    const firstTemperature =
+      first.referenceTemperature ?? Number.POSITIVE_INFINITY;
+    const secondTemperature =
+      second.referenceTemperature ?? Number.POSITIVE_INFINITY;
     return firstTemperature - secondTemperature;
   });
 
@@ -84,25 +97,38 @@ export function ZonesView({
                     <span className="zone-card-readings">
                       <span className="zone-card-reading is-primary">
                         <small>{t('temperatureShort')}</small>
-                        <strong>{formatTemperature(entry.measuredTemperature ?? undefined)}</strong>
+                        <strong>
+                          {formatTemperature(
+                            entry.measuredTemperature ?? undefined,
+                          )}
+                        </strong>
                       </span>
                       <span className="zone-card-reading">
                         <small>{t('zoneTarget')}</small>
-                        <strong>{formatTemperature(entry.targetTemperature ?? undefined)}</strong>
+                        <strong>
+                          {formatTemperature(
+                            entry.targetTemperature ?? undefined,
+                          )}
+                        </strong>
                       </span>
                     </span>
 
                     <span className="zone-card-thermal-line" aria-hidden="true">
-                      {entry.targetTemperature !== null ? <span className="zone-card-target" /> : null}
-                      {entry.measuredTemperature !== null && entry.targetTemperature !== null ? (
+                      {entry.targetTemperature !== null ? (
+                        <span className="zone-card-target" />
+                      ) : null}
+                      {entry.measuredTemperature !== null &&
+                      entry.targetTemperature !== null ? (
                         <span
                           className="zone-card-current"
-                          style={{
-                            '--zone-temperature-position': `${getTemperatureMarkerPosition(
-                              entry.measuredTemperature,
-                              entry.targetTemperature,
-                            )}%`,
-                          } as CSSProperties}
+                          style={
+                            {
+                              '--zone-temperature-position': `${getTemperatureMarkerPosition(
+                                entry.measuredTemperature,
+                                entry.targetTemperature,
+                              )}%`,
+                            } as CSSProperties
+                          }
                         />
                       ) : null}
                     </span>
@@ -111,19 +137,28 @@ export function ZonesView({
                       <span className="zone-card-fact">
                         <small>{t('zoneSalinity')}</small>
                         <strong>
-                          {formatSalinity(entry.zone.latest_salinity?.salinity_psu)}
+                          {formatSalinity(
+                            entry.zone.latest_salinity?.salinity_psu,
+                          )}
                         </strong>
                       </span>
                       <span className="zone-card-fact is-capacity">
                         <span className="zone-card-fact-heading">
                           <small>{t('zoneOccupancy')}</small>
                           <strong className="zone-occupancy">
-                            {formatZoneOccupancy(entry.livingBoxes, entry.zone.capacity)}
+                            {formatZoneOccupancy(
+                              entry.livingBoxes,
+                              entry.zone.capacity,
+                            )}
                           </strong>
                         </span>
                         <span
                           className="zone-card-capacity-track"
-                          style={{ '--zone-occupancy': `${occupancyPercentage}%` } as CSSProperties}
+                          style={
+                            {
+                              '--zone-occupancy': `${occupancyPercentage}%`,
+                            } as CSSProperties
+                          }
                           aria-hidden="true"
                         >
                           <span />
@@ -166,9 +201,15 @@ export function ZoneDetailPage({
   onOpenBox: (boxId: number) => void;
   onOpenBoxes: (zoneId: number) => void;
   onOpenHistory: (zoneId: number, direction: 'arrival' | 'departure') => void;
-  onRecordManualSalinity: (zoneId: number, payload: ManualSalinityPayload) => Promise<ThermalZone>;
+  onRecordManualSalinity: (
+    zoneId: number,
+    payload: ManualSalinityPayload,
+  ) => Promise<ThermalZone>;
   onRefreshZoneSalinityCapability: (zoneId: number) => Promise<void>;
-  onRecordManualTemperature: (zoneId: number, payload: ManualTemperaturePayload) => Promise<ThermalZone>;
+  onRecordManualTemperature: (
+    zoneId: number,
+    payload: ManualTemperaturePayload,
+  ) => Promise<ThermalZone>;
   onUpdateManualSalinity: (
     zoneId: number,
     measurementId: number,
@@ -177,7 +218,11 @@ export function ZoneDetailPage({
   t: Translator;
 }) {
   const backAction = (
-    <DetailBackButton label={t('back')} onBack={onBack} desktopClassName="zone-back-button" />
+    <DetailBackButton
+      label={t('back')}
+      onBack={onBack}
+      desktopClassName="zone-back-button"
+    />
   );
 
   if (isLoading) {
@@ -206,7 +251,6 @@ export function ZoneDetailPage({
           <h2>{zone.name}</h2>
           <span>{zone.organization.name}</span>
         </div>
-
       </header>
 
       <TemperatureControlPanel
@@ -232,7 +276,6 @@ export function ZoneDetailPage({
         zone={zone}
         t={t}
       />
-
     </section>
   );
 }
@@ -258,7 +301,10 @@ function ZoneFunctionalSections({
   boxDirectoryLabel: string;
   canRecordManualSalinity: boolean;
   onOpenBoxes: (zoneId: number) => void;
-  onRecordManualSalinity: (zoneId: number, payload: ManualSalinityPayload) => Promise<ThermalZone>;
+  onRecordManualSalinity: (
+    zoneId: number,
+    payload: ManualSalinityPayload,
+  ) => Promise<ThermalZone>;
   onRefreshZoneSalinityCapability: (zoneId: number) => Promise<void>;
   onUpdateManualSalinity: (
     zoneId: number,
@@ -268,7 +314,9 @@ function ZoneFunctionalSections({
   zone: ThermalZone;
   t: Translator;
 }) {
-  const [editingSalinityId, setEditingSalinityId] = useState<number | null>(null);
+  const [editingSalinityId, setEditingSalinityId] = useState<number | null>(
+    null,
+  );
   const [isEditingSalinity, setIsEditingSalinity] = useState(false);
   const [salinityDate, setSalinityDate] = useState(getTodayInputValue);
   const [salinityValue, setSalinityValue] = useState('');
@@ -277,20 +325,26 @@ function ZoneFunctionalSections({
   const [salinityError, setSalinityError] = useState<string | null>(null);
 
   const capacity = zone.capacity;
-  const occupancyPercentage = capacity === null
-    ? 0
-    : capacity > 0
-      ? Math.min(100, Math.max(0, (boxCount / capacity) * 100))
-      : boxCount > 0
-        ? 100
-        : 0;
+  const occupancyPercentage =
+    capacity === null
+      ? 0
+      : capacity > 0
+        ? Math.min(100, Math.max(0, (boxCount / capacity) * 100))
+        : boxCount > 0
+          ? 100
+          : 0;
 
   function openSalinityEditor(mode: 'create' | 'correct') {
-    const latestSalinity = mode === 'correct' && zone.latest_salinity?.can_edit ? zone.latest_salinity : null;
+    const latestSalinity =
+      mode === 'correct' && zone.latest_salinity?.can_edit
+        ? zone.latest_salinity
+        : null;
     if (mode === 'correct' && !latestSalinity) return;
     setEditingSalinityId(latestSalinity?.id ?? null);
     setSalinityDate(latestSalinity?.measured_on ?? getTodayInputValue());
-    setSalinityValue(latestSalinity == null ? '' : String(latestSalinity.salinity_psu));
+    setSalinityValue(
+      latestSalinity == null ? '' : String(latestSalinity.salinity_psu),
+    );
     setSalinityNotes(latestSalinity?.notes ?? '');
     setSalinityError(null);
     setIsEditingSalinity(true);
@@ -323,8 +377,13 @@ function ZoneFunctionalSections({
       setIsEditingSalinity(false);
     } catch (requestError) {
       if (requestError instanceof ApiResourceCancelledError) return;
-      if (requestError instanceof ApiError && requestError.data && typeof requestError.data === 'object'
-        && 'code' in requestError.data && requestError.data.code === 'salinity_edit_window_expired') {
+      if (
+        requestError instanceof ApiError &&
+        requestError.data &&
+        typeof requestError.data === 'object' &&
+        'code' in requestError.data &&
+        requestError.data.code === 'salinity_edit_window_expired'
+      ) {
         try {
           await onRefreshZoneSalinityCapability(zone.id);
           setIsEditingSalinity(false);
@@ -346,26 +405,41 @@ function ZoneFunctionalSections({
       {isEditingSalinity ? (
         <section className="box-section measurement-form-section measurement-module is-expanded zone-salinity-section zone-salinity-editor-section">
           <form className="fake-form" onSubmit={handleSalinitySubmit}>
-            <fieldset className="measurement-editor-fields" disabled={isSavingSalinity}>
+            <fieldset
+              className="measurement-editor-fields"
+              disabled={isSavingSalinity}
+            >
               <div className="section-title">
-                <h2>{t(editingSalinityId === null ? 'zoneSalinityCreateTitle' : 'zoneSalinityEditTitle')}</h2>
+                <h2>
+                  {t(
+                    editingSalinityId === null
+                      ? 'zoneSalinityCreateTitle'
+                      : 'zoneSalinityEditTitle',
+                  )}
+                </h2>
                 <span>{formatDisplayDate(salinityDate)}</span>
               </div>
               <div className="measurement-entry-grid zone-salinity-entry-grid">
                 <label className="measurement-date-field">
-                  <span className="measurement-field-label">{t('manualSalinityDate')}</span>
+                  <span className="measurement-field-label">
+                    {t('manualSalinityDate')}
+                  </span>
                   <input
                     type="date"
                     value={salinityDate}
                     onChange={(event) => setSalinityDate(event.target.value)}
                     disabled={editingSalinityId !== null}
                     aria-invalid={salinityError ? 'true' : undefined}
-                    aria-describedby={salinityError ? 'zone-salinity-error' : undefined}
+                    aria-describedby={
+                      salinityError ? 'zone-salinity-error' : undefined
+                    }
                     required
                   />
                 </label>
                 <label>
-                  <span className="measurement-field-label">{t('manualSalinityValue')}</span>
+                  <span className="measurement-field-label">
+                    {t('manualSalinityValue')}
+                  </span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -373,12 +447,16 @@ function ZoneFunctionalSections({
                     value={salinityValue}
                     onChange={(event) => setSalinityValue(event.target.value)}
                     aria-invalid={salinityError ? 'true' : undefined}
-                    aria-describedby={salinityError ? 'zone-salinity-error' : undefined}
+                    aria-describedby={
+                      salinityError ? 'zone-salinity-error' : undefined
+                    }
                     required
                   />
                 </label>
                 <label className="notes-field">
-                  <span className="measurement-field-label">{t('zoneSalinityNotes')}</span>
+                  <span className="measurement-field-label">
+                    {t('zoneSalinityNotes')}
+                  </span>
                   <textarea
                     rows={3}
                     value={salinityNotes}
@@ -386,12 +464,25 @@ function ZoneFunctionalSections({
                   />
                 </label>
               </div>
-              {salinityError ? <p className="inline-error" id="zone-salinity-error">{salinityError}</p> : null}
+              {salinityError ? (
+                <p className="inline-error" id="zone-salinity-error">
+                  {salinityError}
+                </p>
+              ) : null}
               <div className="measurement-actions-row zone-salinity-actions">
-                <button className="primary-button" type="submit" disabled={isSavingSalinity}>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={isSavingSalinity}
+                >
                   {isSavingSalinity ? t('saving') : t('manualSalinitySave')}
                 </button>
-                <button className="secondary-button measurement-cancel-button" type="button" onClick={closeSalinityEditor} disabled={isSavingSalinity}>
+                <button
+                  className="secondary-button measurement-cancel-button"
+                  type="button"
+                  onClick={closeSalinityEditor}
+                  disabled={isSavingSalinity}
+                >
                   {t('cancel')}
                 </button>
               </div>
@@ -399,7 +490,9 @@ function ZoneFunctionalSections({
           </form>
         </section>
       ) : (
-        <section className={`last-reading-card measurement-summary zone-functional-section zone-salinity-section${zone.latest_salinity?.notes ? ' has-comment' : ''}${canRecordManualSalinity ? ' has-edit-capability' : ''}`}>
+        <section
+          className={`last-reading-card measurement-summary zone-functional-section zone-salinity-section${zone.latest_salinity?.notes ? ' has-comment' : ''}${canRecordManualSalinity ? ' has-edit-capability' : ''}`}
+        >
           <div>
             <h2>{t('zoneSalinityLatestTitle')}</h2>
             <span>
@@ -408,7 +501,10 @@ function ZoneFunctionalSections({
                 : t('zoneSalinityNoReading')}
             </span>
           </div>
-          <Metric label={t('zoneSalinity')} value={formatZoneSalinity(zone.latest_salinity?.salinity_psu)} />
+          <Metric
+            label={t('zoneSalinity')}
+            value={formatZoneSalinity(zone.latest_salinity?.salinity_psu)}
+          />
           <div className="last-reading-comment">
             <small>{t('lastComment')}</small>
             <p>{zone.latest_salinity?.notes || t('noComment')}</p>
@@ -439,7 +535,11 @@ function ZoneFunctionalSections({
           ) : null}
         </section>
       )}
-      {!isEditingSalinity && salinityError ? <p className="inline-error" role="alert">{salinityError}</p> : null}
+      {!isEditingSalinity && salinityError ? (
+        <p className="inline-error" role="alert">
+          {salinityError}
+        </p>
+      ) : null}
 
       <div className="zone-operational-layout">
         <ZoneRecentMovements
@@ -453,8 +553,13 @@ function ZoneFunctionalSections({
           <section className="zone-page-section zone-functional-section zone-occupancy-section">
             <h2>{t('zoneOccupancy')}</h2>
             <div className="zone-section-reading">
-              <strong>{formatZoneOccupancy(boxCount, capacity)} {t('boxes').toLowerCase()}</strong>
-              {capacity === null ? <span>{t('zoneCapacityMissing')}</span> : null}
+              <strong>
+                {formatZoneOccupancy(boxCount, capacity)}{' '}
+                {t('boxes').toLowerCase()}
+              </strong>
+              {capacity === null ? (
+                <span>{t('zoneCapacityMissing')}</span>
+              ) : null}
             </div>
             {capacity !== null ? (
               <span className="zone-occupancy-track" aria-hidden="true">
@@ -473,12 +578,16 @@ function ZoneFunctionalSections({
           <section className="zone-page-section zone-functional-section zone-probes-section">
             <h2>{t('zoneProbesTitle')}</h2>
             <div className="zone-probe-list">
-              {zone.probes.length ? zone.probes.map((probe) => (
-                <p key={probe.id}>
-                  <strong>{probe.code}</strong>
-                  {probe.location ? <span>{probe.location}</span> : null}
-                </p>
-              )) : <p className="muted compact-text">{t('zoneNoProbe')}</p>}
+              {zone.probes.length ? (
+                zone.probes.map((probe) => (
+                  <p key={probe.id}>
+                    <strong>{probe.code}</strong>
+                    {probe.location ? <span>{probe.location}</span> : null}
+                  </p>
+                ))
+              ) : (
+                <p className="muted compact-text">{t('zoneNoProbe')}</p>
+              )}
             </div>
           </section>
         </div>
@@ -486,7 +595,6 @@ function ZoneFunctionalSections({
     </>
   );
 }
-
 
 type ZoneBoxSpeciesGroup = {
   species: BoxItem['species'];
@@ -535,7 +643,11 @@ export function ZoneBoxesPage({
   if (!zone) {
     return (
       <section className="zone-page">
-        <DetailBackButton label={t('back')} onBack={onBack} desktopClassName="zone-back-button" />
+        <DetailBackButton
+          label={t('back')}
+          onBack={onBack}
+          desktopClassName="zone-back-button"
+        />
         <p className="muted compact-text">{t('noZone')}</p>
       </section>
     );
@@ -543,7 +655,11 @@ export function ZoneBoxesPage({
 
   return (
     <section className="zone-page zone-box-directory-page">
-      <DetailBackButton label={t('back')} onBack={onBack} desktopClassName="zone-back-button" />
+      <DetailBackButton
+        label={t('back')}
+        onBack={onBack}
+        desktopClassName="zone-back-button"
+      />
 
       <header className="entity-header entity-header--zone zone-sheet-hero zone-directory-hero">
         <div className="entity-header__identity zone-sheet-title">
@@ -556,12 +672,17 @@ export function ZoneBoxesPage({
       {groupedBoxes.length ? (
         <div className="zone-species-directory">
           {groupedBoxes.map((speciesGroup) => (
-            <section className="zone-species-section" key={speciesGroup.species.id}>
+            <section
+              className="zone-species-section"
+              key={speciesGroup.species.id}
+            >
               <header className="zone-species-heading">
                 <div>
                   <small>{speciesGroup.species.genus_species_code}</small>
                   <h2>{speciesGroup.species.scientific_name}</h2>
-                  {speciesGroup.species.common_name ? <span>{speciesGroup.species.common_name}</span> : null}
+                  {speciesGroup.species.common_name ? (
+                    <span>{speciesGroup.species.common_name}</span>
+                  ) : null}
                 </div>
                 <p>
                   <strong>{speciesGroup.boxCount}</strong>
@@ -571,13 +692,18 @@ export function ZoneBoxesPage({
 
               <div className="zone-strain-list">
                 {speciesGroup.strains.map((strainGroup) => (
-                  <section className="zone-strain-section" key={strainGroup.strain.id}>
+                  <section
+                    className="zone-strain-section"
+                    key={strainGroup.strain.id}
+                  >
                     <header className="zone-strain-heading">
                       <div>
                         <small>{t('taxonomyStrains')}</small>
                         <strong>{strainGroup.strain.code}</strong>
                       </div>
-                      <span>{strainGroup.boxes.length} {t('boxes')}</span>
+                      <span>
+                        {strainGroup.boxes.length} {t('boxes')}
+                      </span>
                     </header>
                     <div className="zone-directory-box-list">
                       {strainGroup.boxes.map((box) => {
@@ -602,24 +728,47 @@ export function ZoneBoxesPage({
                               onClick={() => onOpenBox(box.id)}
                             >
                               <span className="zone-directory-counts">
-                                <span className="is-polyps"><strong>{box.current_polyp_state.polyp_count ?? '-'}</strong> {t('polyps')}</span>
-                                <span className="is-ephyrae"><strong>{measurement?.ephyrae_count ?? '-'}</strong> {t('ephyrae')}</span>
+                                <span className="is-polyps">
+                                  <strong>
+                                    {box.current_polyp_state.polyp_count ?? '-'}
+                                  </strong>{' '}
+                                  {t('polyps')}
+                                </span>
+                                <span className="is-ephyrae">
+                                  <strong>
+                                    {measurement?.ephyrae_count ?? '-'}
+                                  </strong>{' '}
+                                  {t('ephyrae')}
+                                </span>
                               </span>
                               <span className="zone-directory-dates">
                                 <span>
                                   <small>{t('zoneCurrentStaySince')}</small>
                                   {box.current_location_started_at ? (
-                                    <time dateTime={box.current_location_started_at}>{formatDisplayDate(box.current_location_started_at)}</time>
-                                  ) : <strong>-</strong>}
+                                    <time
+                                      dateTime={box.current_location_started_at}
+                                    >
+                                      {formatDisplayDate(
+                                        box.current_location_started_at,
+                                      )}
+                                    </time>
+                                  ) : (
+                                    <strong>-</strong>
+                                  )}
                                 </span>
                                 <span>
                                   <small>{t('latestReadingDate')}</small>
                                   {measurement ? (
-                                    <time dateTime={measurement.measured_on}>{formatDisplayDate(measurement.measured_on)}</time>
-                                  ) : <strong>-</strong>}
+                                    <time dateTime={measurement.measured_on}>
+                                      {formatDisplayDate(
+                                        measurement.measured_on,
+                                      )}
+                                    </time>
+                                  ) : (
+                                    <strong>-</strong>
+                                  )}
                                 </span>
                               </span>
-
                             </button>
                           </div>
                         );
@@ -640,11 +789,17 @@ export function ZoneBoxesPage({
   );
 }
 
-function buildZoneBoxSpeciesGroups(boxes: BoxItem[], collator: Intl.Collator): ZoneBoxSpeciesGroup[] {
-  const speciesGroups = new Map<number, {
-    species: BoxItem['species'];
-    strains: Map<number, { strain: BoxItem['strain']; boxes: BoxItem[] }>;
-  }>();
+function buildZoneBoxSpeciesGroups(
+  boxes: BoxItem[],
+  collator: Intl.Collator,
+): ZoneBoxSpeciesGroup[] {
+  const speciesGroups = new Map<
+    number,
+    {
+      species: BoxItem['species'];
+      strains: Map<number, { strain: BoxItem['strain']; boxes: BoxItem[] }>;
+    }
+  >();
 
   for (const box of boxes) {
     const speciesGroup = speciesGroups.get(box.species.id) ?? {
@@ -661,10 +816,12 @@ function buildZoneBoxSpeciesGroups(boxes: BoxItem[], collator: Intl.Collator): Z
   }
 
   return Array.from(speciesGroups.values())
-    .sort((first, second) => collator.compare(
-      first.species.scientific_name,
-      second.species.scientific_name,
-    ))
+    .sort((first, second) =>
+      collator.compare(
+        first.species.scientific_name,
+        second.species.scientific_name,
+      ),
+    )
     .map((group) => ({
       species: group.species,
       boxCount: Array.from(group.strains.values()).reduce(
@@ -672,22 +829,28 @@ function buildZoneBoxSpeciesGroups(boxes: BoxItem[], collator: Intl.Collator): Z
         0,
       ),
       strains: Array.from(group.strains.values())
-        .sort((first, second) => collator.compare(first.strain.code, second.strain.code))
+        .sort((first, second) =>
+          collator.compare(first.strain.code, second.strain.code),
+        )
         .map((strainGroup) => ({
           ...strainGroup,
-          boxes: [...strainGroup.boxes].sort((first, second) => (
-            collator.compare(first.global_code, second.global_code)
-          )),
+          boxes: [...strainGroup.boxes].sort((first, second) =>
+            collator.compare(first.global_code, second.global_code),
+          ),
         })),
     }));
 }
 
-
-function buildZoneOverviewEntry(zone: ThermalZone, boxes: BoxItem[]): ZoneOverviewEntry {
+function buildZoneOverviewEntry(
+  zone: ThermalZone,
+  boxes: BoxItem[],
+): ZoneOverviewEntry {
   const zoneBoxes = boxes.filter((box) => box.thermal_zone?.id === zone.id);
   const activeBoxes = zoneBoxes.filter((box) => box.status === 'active');
   const targetTemperature = parseTemperatureNumber(zone.target_temperature_c);
-  const measuredTemperature = parseTemperatureNumber(zone.latest_temperature?.average_temperature_c);
+  const measuredTemperature = parseTemperatureNumber(
+    zone.latest_temperature?.average_temperature_c,
+  );
 
   return {
     zone,
@@ -702,7 +865,10 @@ function getZoneThermalStatus(entry: ZoneOverviewEntry) {
   return entry.measuredTemperature === null ? 'missing' : 'recorded';
 }
 
-function getZoneOccupancyPercentage(boxCount: number, capacity: number | null | undefined) {
+function getZoneOccupancyPercentage(
+  boxCount: number,
+  capacity: number | null | undefined,
+) {
   if (!capacity || capacity <= 0) return 0;
   return Math.min(100, Math.max(0, (boxCount / capacity) * 100));
 }
@@ -710,13 +876,44 @@ function getZoneOccupancyPercentage(boxCount: number, capacity: number | null | 
 // The API serialises the zone salinity as a string ("35.00"); show it with the
 // same single decimal as everywhere else rather than the raw stored scale.
 function formatZoneSalinity(salinity: string | number | null | undefined) {
-  if (salinity === null || salinity === undefined || salinity === '') return '-';
-  const numeric = typeof salinity === 'number' ? salinity : Number.parseFloat(salinity);
+  if (salinity === null || salinity === undefined || salinity === '')
+    return '-';
+  const numeric =
+    typeof salinity === 'number' ? salinity : Number.parseFloat(salinity);
   return Number.isFinite(numeric) ? `${numeric.toFixed(1)} PSU` : '-';
 }
 
-function formatZoneOccupancy(boxCount: number, capacity: number | null | undefined) {
+function formatZoneOccupancy(
+  boxCount: number,
+  capacity: number | null | undefined,
+) {
   return capacity == null ? String(boxCount) : `${boxCount} / ${capacity}`;
+}
+
+function renderLastProbeReading(timestamp: string, t: Translator) {
+  const elapsed = getProbeElapsedTime(timestamp);
+  if (!elapsed) return null;
+  const duration = t(
+    elapsed.unit === 'minute'
+      ? 'probeElapsedMinutes'
+      : elapsed.unit === 'hour'
+        ? 'probeElapsedHours'
+        : 'probeElapsedDays',
+  ).replace('{count}', String(elapsed.count));
+  // The template owns its punctuation (French spacing, Japanese full-width marks).
+  const [before, after = ''] = t('probeLastReading').split('{time}');
+  return (
+    <p className="zone-probe-last-reading">
+      {before}
+      <time dateTime={timestamp} title={formatDisplayDateTime(timestamp)}>
+        {formatProbeReadingTime(timestamp, getDocumentLocale())}
+      </time>
+      {after.replace(
+        '{ago}',
+        t('probeReadingAgo').replace('{duration}', duration),
+      )}
+    </p>
+  );
 }
 
 function TemperatureControlPanel({
@@ -727,54 +924,54 @@ function TemperatureControlPanel({
 }: {
   zone: ThermalZone;
   canRecordManualTemperature: boolean;
-  onRecordManualTemperature: (zoneId: number, payload: ManualTemperaturePayload) => Promise<ThermalZone>;
+  onRecordManualTemperature: (
+    zoneId: number,
+    payload: ManualTemperaturePayload,
+  ) => Promise<ThermalZone>;
   t: Translator;
 }) {
-  const hasCollectedProbe = zone.probes.some((probe) => probe.is_collected);
-  const chart = useZoneChartReadings(zone, hasCollectedProbe);
+  const probeMonitoring = zone.probe_monitoring;
+  const hasConnectedProbe = probeMonitoring?.has_collected_probes === true;
+  const noConnectedProbe = probeMonitoring?.has_collected_probes === false;
+  const chart = useZoneChartReadings(zone, hasConnectedProbe);
   const [isEditingTemperature, setIsEditingTemperature] = useState(false);
-  const { monitoring: probeMonitoring, error: monitoringError, revalidate: revalidateMonitoring } = useProbeMonitoring(zone, chart.initial);
-  const usesProbes = probeMonitoring?.has_collected_probes ?? false;
-  const [statusNow, setStatusNow] = useState(Date.now);
-  const lastProbeReading = probeMonitoring?.last_reading_at;
-  useEffect(() => {
-    if (!usesProbes || !lastProbeReading) return;
-    const updateNow = () => setStatusNow(Date.now());
-    updateNow();
-    const timer = globalThis.setInterval(updateNow, 60_000);
-    globalThis.addEventListener('focus', updateNow);
-    document.addEventListener('visibilitychange', updateNow);
-    return () => {
-      globalThis.clearInterval(timer);
-      globalThis.removeEventListener('focus', updateNow);
-      document.removeEventListener('visibilitychange', updateNow);
-    };
-  }, [usesProbes, lastProbeReading]);
-  const elapsed = getProbeElapsedTime(lastProbeReading, statusNow);
-  const elapsedDuration = elapsed
-    ? t(elapsed.unit === 'minute' ? 'probeElapsedMinutes' : elapsed.unit === 'hour' ? 'probeElapsedHours' : 'probeElapsedDays')
-      .replace('{count}', String(elapsed.count))
-    : null;
-  // The server decides when probes are silent long enough to allow manual entry.
-  const canEnterManually = canRecordManualTemperature
-    && (!usesProbes || (probeMonitoring?.manual_entry_available ?? false));
+  const {
+    monitoring: probeStatus,
+    error: monitoringError,
+    isLoading: isMonitoringLoading,
+    revalidate: revalidateMonitoring,
+  } = useProbeMonitoring(zone, chart.initial);
+  // The server grant keeps the fallback mounted while the status is revalidated;
+  // only a write is blocked during the round trip or after a failed refresh.
+  const manualEntryGranted =
+    canRecordManualTemperature &&
+    (hasConnectedProbe
+      ? probeStatus?.manual_entry_available === true
+      : noConnectedProbe && probeMonitoring.manual_entry_available === true);
+  const canEnterManually =
+    manualEntryGranted && !isMonitoringLoading && monitoringError === null;
   const [temperatureDate, setTemperatureDate] = useState(getTodayInputValue);
   const [manualTemperature, setManualTemperature] = useState('');
   const [isSavingTemperature, setIsSavingTemperature] = useState(false);
   const [temperatureError, setTemperatureError] = useState<string | null>(null);
   const temperatureActionRef = useRef<HTMLButtonElement>(null);
+  const probeHeadingRef = useRef<HTMLHeadingElement>(null);
   const restoreTemperatureFocus = useRef(false);
   useLayoutEffect(() => {
     if (!isEditingTemperature && restoreTemperatureFocus.current) {
-      temperatureActionRef.current?.focus();
+      (temperatureActionRef.current ?? probeHeadingRef.current)?.focus({
+        preventScroll: true,
+      });
       restoreTemperatureFocus.current = false;
     }
   }, [isEditingTemperature]);
 
-
-  async function handleManualTemperatureSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleManualTemperatureSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
-    if (isSavingTemperature || !manualTemperature.trim()) return;
+    if (!canEnterManually || isSavingTemperature || !manualTemperature.trim())
+      return;
 
     setIsSavingTemperature(true);
     setTemperatureError(null);
@@ -788,6 +985,12 @@ function TemperatureControlPanel({
     } catch (requestError) {
       if (requestError instanceof ApiResourceCancelledError) return;
       setTemperatureError(getErrorMessage(requestError));
+      if (
+        hasConnectedProbe &&
+        requestError instanceof ApiError &&
+        requestError.status === 409
+      )
+        revalidateMonitoring();
     } finally {
       setIsSavingTemperature(false);
     }
@@ -799,67 +1002,83 @@ function TemperatureControlPanel({
     setIsEditingTemperature(false);
   }
 
+  const manualAction =
+    manualEntryGranted && !isEditingTemperature ? (
+      <button
+        className="text-button zone-temperature-action"
+        ref={temperatureActionRef}
+        type="button"
+        disabled={!canEnterManually}
+        onClick={() => {
+          restoreTemperatureFocus.current = true;
+          setIsEditingTemperature(true);
+        }}
+      >
+        {t('manualTemperatureAction')}
+      </button>
+    ) : null;
+  const lastReadingAt = probeStatus?.has_collected_probes
+    ? probeStatus.last_reading_at
+    : null;
+  // Connected probes with no reading at all get their own sentence; only a
+  // lapsed last reading means the probes no longer send data.
+  const probesNeverSentReading =
+    probeStatus?.has_collected_probes === true && lastReadingAt === null;
+  const monitoringStatus = monitoringError ? (
+    <div className="probe-series-status" role="status">
+      <p>{t('probeMonitoringError')}</p>
+      <button
+        className="secondary-button"
+        type="button"
+        onClick={revalidateMonitoring}
+      >
+        {t('probeRetry')}
+      </button>
+    </div>
+  ) : null;
+
   return (
     <>
-    <section className="zone-temperature-panel">
-      <div className="zone-temperature-heading">
-        <div>
-          <h2>{t('temperatureControl')}</h2>
-          <p>{t('thermalMonitoringPeriod')}</p>
-        </div>
-        {canEnterManually && !isEditingTemperature ? (
-          <button
-            className="icon-button zone-temperature-action"
-            ref={temperatureActionRef}
-            type="button"
-            aria-label={t('manualTemperatureAction')}
-            title={usesProbes ? t('probeManualFallbackAction') : t('manualTemperatureAction')}
-            onClick={() => {
-              restoreTemperatureFocus.current = true;
-              setIsEditingTemperature(true);
-            }}
-          >
-            <PolypbaseIcon name="plus" size={18} />
-          </button>
-        ) : null}
-      </div>
-
-      <ThermalMonitoringChart zone={zone} t={t} />
-
-      {usesProbes && probeMonitoring || monitoringError ? (
-        <div className="zone-probe-status">
-          {usesProbes && probeMonitoring ? (
-            <div className="zone-probe-reading">
-              <div className="zone-probe-reading-heading">
-                <p>
-                  <small>{t('probeLastReading')}</small>
-                  <strong>
-                    {lastProbeReading && elapsedDuration ? (
-                      <>
-                        <time dateTime={lastProbeReading} title={formatDisplayDateTime(lastProbeReading)}>
-                          {formatProbeReadingTime(lastProbeReading, getDocumentLocale())}
-                        </time>
-                        {` (${t('probeReadingAgo').replace('{duration}', elapsedDuration)})`}
-                      </>
-                    ) : t('probeNoReadingYet')}
-                  </strong>
+      {hasConnectedProbe ? (
+        <ZoneProbeChart
+          chart={chart}
+          headingRef={probeHeadingRef}
+          lastReading={
+            lastReadingAt ? renderLastProbeReading(lastReadingAt, t) : null
+          }
+          manualFallback={
+            manualEntryGranted ? (
+              <div className="zone-probe-manual-fallback">
+                <p className="zone-probe-empty">
+                  {probesNeverSentReading
+                    ? t('probeNeverSentReading')
+                    : t('probeNoRecentReadings')}
                 </p>
+                {manualAction}
               </div>
-            </div>
+            ) : null
+          }
+          monitoringStatus={monitoringStatus}
+          zone={zone}
+          t={t}
+        />
+      ) : (
+        <section className="zone-page-section zone-functional-section zone-probe-chart-section">
+          <div className="zone-probe-chart-heading">
+            <h2 ref={probeHeadingRef} tabIndex={-1}>
+              {t('probeReadingsTitle')}
+            </h2>
+          </div>
+          {noConnectedProbe ? (
+            <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
           ) : null}
-          {monitoringError ? (
-            <div role="status">
-              <p>{t('probeMonitoringError')}</p>
-              <button className="secondary-button" type="button" onClick={revalidateMonitoring}>{t('probeRetry')}</button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
+          {manualAction}
+        </section>
+      )}
       {isEditingTemperature ? (
         <TemperatureEntryModal
           onCancel={closeTemperatureEditor}
-
+          canSubmit={canEnterManually}
           isSaving={isSavingTemperature}
           onSubmit={handleManualTemperatureSubmit}
           date={temperatureDate}
@@ -870,17 +1089,24 @@ function TemperatureControlPanel({
           t={t}
         />
       ) : null}
-    </section>
-    {hasCollectedProbe ? <ZoneProbeChart chart={chart} zone={zone} t={t} /> : null}
     </>
   );
 }
 
 function TemperatureEntryModal({
-  onCancel, isSaving, onSubmit, date, onDateChange, value, onValueChange, error, t,
+  onCancel,
+  canSubmit,
+  isSaving,
+  onSubmit,
+  date,
+  onDateChange,
+  value,
+  onValueChange,
+  error,
+  t,
 }: {
   onCancel: () => void;
-
+  canSubmit: boolean;
   isSaving: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   date: string;
@@ -907,14 +1133,26 @@ function TemperatureEntryModal({
       if (event.key !== 'Tab') return;
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)'));
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'input:not(:disabled), button:not(:disabled)',
+        ),
+      );
       const first = controls[0];
       const last = controls[controls.length - 1];
       if (!first || !last) return;
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      if (
+        event.shiftKey &&
+        (document.activeElement === first ||
+          !dialog.contains(document.activeElement))
+      ) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last ||
+          !dialog.contains(document.activeElement))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -925,7 +1163,13 @@ function TemperatureEntryModal({
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop" onMouseDown={() => { if (!isSaving) onCancel(); }}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is pointer-only; the dialog provides Cancel and Escape. */}
+      <div
+        className="modal-backdrop"
+        onMouseDown={() => {
+          if (!isSaving) onCancel();
+        }}
+      >
         <section
           ref={dialogRef}
           className="zone-temperature-modal"
@@ -936,45 +1180,74 @@ function TemperatureEntryModal({
           onMouseDown={(event) => event.stopPropagation()}
         >
           <div className="zone-temperature-modal-heading">
-            <h2 id="zone-temperature-modal-title">{t('manualTemperatureTitle')}</h2>
-            <button className="modal-close-button" type="button" aria-label={t('cancel')} onClick={onCancel} disabled={isSaving}>
+            <h2 id="zone-temperature-modal-title">
+              {t('manualTemperatureTitle')}
+            </h2>
+            <button
+              className="modal-close-button"
+              type="button"
+              aria-label={t('cancel')}
+              onClick={onCancel}
+              disabled={isSaving}
+            >
               <PolypbaseIcon name="close" size={18} />
             </button>
           </div>
           <form className="zone-inline-editor" onSubmit={onSubmit}>
-          <label>
-            <span className="measurement-field-label">{t('manualTemperatureDate')}</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => onDateChange(event.target.value)}
-              aria-invalid={error ? 'true' : undefined}
-              aria-describedby={error ? 'zone-temperature-error' : undefined}
-              required
-            />
-          </label>
-          <label>
-            <span className="measurement-field-label">{t('manualTemperatureValue')}</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={value}
-              onChange={(event) => onValueChange(event.target.value)}
-              aria-invalid={error ? 'true' : undefined}
-              aria-describedby={error ? 'zone-temperature-error' : undefined}
-              required
-            />
-          </label>
-          {error ? <p className="inline-error" id="zone-temperature-error" role="alert">{error}</p> : null}
-          <div className="zone-inline-editor-actions">
-            <button className="primary-button" type="submit" disabled={isSaving}>
-              {isSaving ? t('saving') : t('manualTemperatureSave')}
-            </button>
-            <button className="secondary-button" type="button" onClick={onCancel} disabled={isSaving}>
-              {t('cancel')}
-            </button>
-          </div>
+            <label>
+              <span className="measurement-field-label">
+                {t('manualTemperatureDate')}
+              </span>
+              <input
+                type="date"
+                value={date}
+                onChange={(event) => onDateChange(event.target.value)}
+                aria-invalid={error ? 'true' : undefined}
+                aria-describedby={error ? 'zone-temperature-error' : undefined}
+                required
+              />
+            </label>
+            <label>
+              <span className="measurement-field-label">
+                {t('manualTemperatureValue')}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={value}
+                onChange={(event) => onValueChange(event.target.value)}
+                aria-invalid={error ? 'true' : undefined}
+                aria-describedby={error ? 'zone-temperature-error' : undefined}
+                required
+              />
+            </label>
+            {error ? (
+              <p
+                className="inline-error"
+                id="zone-temperature-error"
+                role="alert"
+              >
+                {error}
+              </p>
+            ) : null}
+            <div className="zone-inline-editor-actions">
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={isSaving || !canSubmit}
+              >
+                {isSaving ? t('saving') : t('manualTemperatureSave')}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={onCancel}
+                disabled={isSaving}
+              >
+                {t('cancel')}
+              </button>
+            </div>
           </form>
         </section>
       </div>
@@ -997,7 +1270,8 @@ function formatTemperature(value: number | undefined) {
 
 function parseTemperatureNumber(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === '') return null;
-  const numericValue = typeof value === 'number' ? value : Number.parseFloat(value);
+  const numericValue =
+    typeof value === 'number' ? value : Number.parseFloat(value);
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 

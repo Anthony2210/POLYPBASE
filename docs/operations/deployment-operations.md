@@ -13,13 +13,13 @@ report. Never add secrets or private credentials to the repository.
 | Service account | `polypbase` |
 | Backend | Django served by Gunicorn on `127.0.0.1:8000` |
 | Frontend | Vite build served by Nginx |
-| Nginx | Active; public ports 80 and 443 allowed by UFW |
+| Nginx | Active (version 1.26.3); full configuration (HTTPS included) version-controlled in `deploy/nginx/polypbase.conf` and installed at `/etc/nginx/sites-available/polypbase`; public ports 80 and 443 allowed by UFW |
 | Production PostgreSQL | Version 18, cluster `18/main`, local port 5433 |
 | Active database | `polypbase`, local role `polypbase`, `peer` authentication |
 | Old local cluster | PostgreSQL 17, empty, still present on port 5432 |
 | PostgreSQL clients | `/usr/bin/pg_dump`/`pg_restore` = Debian `pg_wrapper`; without `--cluster`, `/usr/bin/pg_restore --version` selects 17.10. Version 18 clients: `/usr/lib/postgresql/18/bin/` (required by the version-controlled backup procedure) |
 | Domain | `polypbase.org` and `www.polypbase.org` point to the VM |
-| HTTPS | Active on both names, with HTTP redirected to HTTPS |
+| HTTPS | Let's Encrypt via Certbot (nginx authenticator and installer) on both names, with HTTP redirected to HTTPS |
 | Deployment | Automated and controlled by `deploy/deploy_vm.ps1` |
 | iMinilide collection | Version-controlled `polypbase-iminilide.timer` and `.service`: cloud collection every 10 minutes. Installation and active status have not been verified here; see [iMinilide collection](#exploitation-des-sondes-iminilide). |
 
@@ -164,6 +164,80 @@ template does not prove their current state. The cause and decision are still
 undetermined: no configuration change is decided here. `check --deploy`
 reports it as a warning without stopping the release.
 
+### Error emails on unhandled 500 errors and security events
+
+With `DJANGO_DEBUG=0`, an unhandled error in a request (HTTP 500) and a security
+event on the `django.security` logger (DisallowedHost, other
+SuspiciousOperation, CSRF failures) are emailed to the addresses configured in
+`DJANGO_ADMINS`, through Django's `mail_admins` path and the existing `EMAIL_*`
+SMTP settings: no third-party service. The email carries the traceback and
+request details with sensitive data filtered by Django's exception reporter:
+passwords and tokens (`sensitive_post_parameters` and `sensitive_variables` on
+the login, password-reset, and sharing-invitation views), cookies including
+the session cookie, the `Authorization` header, and secret settings such as
+`SECRET_KEY`.
+
+To avoid email floods, the logging handler throttles to at most one email per
+distinct error per `ERROR_EMAIL_THROTTLE_SECONDS` (default 3600), with a cap of
+`ERROR_EMAIL_MAX_PER_PERIOD` (default 10) emails per period. The cap applies
+per stream: unhandled errors and security events each get their own budget of
+`ERROR_EMAIL_MAX_PER_PERIOD` emails, so security noise (DisallowedHost, CSRF
+failures, ...) can never use up the budget for real 500s. A distinct error is
+identified by its exception type and raise location only, so messages carrying
+varying data (ids, submitted values) do not multiply emails. Send times are
+recorded in marker files named `<stream>-<fingerprint>.sent` (`error-...` or
+`security-...`) under the service's private `/tmp` (`polypbase-error-emails`),
+which systemd shares between the three Gunicorn workers, so the limits hold
+across workers; the markers disappear when the service stops, so the throttle
+resets on restart. The email is sent first and the marker written only after a
+successful send: a failed send logs one WARNING with the reason in the service
+journal and does not consume the window, and an email suppressed by the cap
+also logs one WARNING (visible with `journalctl -u polypbase`), so a dropped
+alert is never silent. If a marker cannot be written, the email has still been
+sent.
+
+Enable it on the VM by adding to `/srv/polypbase/app/backend/.env` (owned by
+`polypbase`, mode `600`; real addresses only there, never in the repository):
+
+```dotenv
+DJANGO_ADMINS="Ops <ops-admin@example.invalid>, on-call@example.invalid"
+```
+
+The format is a comma-separated list of `Name <address>` or bare `address`
+entries; quoted names may contain commas and dotless domains (for example
+`ops@localhost`) are accepted. Invalid entries are ignored with one startup
+warning and never stop the service; an empty or absent value disables error
+emails entirely, with no error at startup. Optionally set
+`ERROR_EMAIL_THROTTLE_SECONDS` (positive seconds) and
+`ERROR_EMAIL_MAX_PER_PERIOD` (positive integer, applied per stream: errors and
+security events separately) to tune the limits, and `SERVER_EMAIL` if the
+error emails need an envelope sender different from `DEFAULT_FROM_EMAIL`.
+Then restart the service:
+
+```bash
+sudo systemctl restart polypbase
+```
+
+Test on the VM with the `send_test_error_email` management command, run as the
+`polypbase` service user (the app's `backend/.env` is loaded automatically):
+
+```bash
+sudo -u polypbase /srv/polypbase/app/.venv/bin/python /srv/polypbase/app/backend/manage.py send_test_error_email --force
+```
+
+The command logs one ERROR on the `django.request` logger with a synthetic
+request, so the test goes through the same throttled `mail_admins` handler and
+the same sensitive-data filtering as a real 500. It reports the actual SMTP
+outcome and exits non-zero with a clear message when `ADMINS` is empty or the
+send fails; otherwise it prints `Error email sent to ...` (or `Throttled: ...`
+within the period, or `Capped: ...` when the stream's per-period budget is
+exhausted). With `ADMINS` set and SMTP working, one email per distinct
+error per period arrives at each `DJANGO_ADMINS` address. `--force` bypasses
+the throttle for this test only. Without `--force`, repeating the command
+within the period sends nothing more. Errors from the automatic jobs (iMinilide
+collection, backups) run as management commands and never reach this path;
+they are covered by systemd alerting instead.
+
 ## Automated deployment
 
 Run the normal deployment from PowerShell at the root of a local repository
@@ -287,7 +361,8 @@ Broker exit codes:
 
 A pre-deploy retention failure never fails the backup or the deployment. A
 nightly one fails `polypbase-backup.service` with status 3, so `OnFailure=`
-alerting can report it; check the `RETENTION` lines in the journal.
+alerting can report it (see [Ops alerts](ops-alerts.md)); check the `RETENTION`
+lines in the journal.
 
 Preview the plan without deleting anything. Root runs it as the backup account;
 the broker refuses root itself. It needs no database access and writes no backup.
@@ -664,9 +739,10 @@ emergency procedure. A restore, rollback, or intervention outside deployment
 requires its own reviewed procedure and explicit approval. Never edit code
 directly in the production checkout.
 
-After Certbot is enabled, do not directly overwrite the active Nginx
-configuration with the repository's HTTP template. Carry the new directives
-into the generated HTTPS block, then validate with `nginx -t` before reloading.
+The repository template `deploy/nginx/polypbase.conf` is the source of truth
+for the full Nginx configuration, HTTPS included. Apply it on the VM with the
+procedure in [HTTPS](#https); never edit the live files directly from the
+checkout, and validate with `nginx -t` before every reload.
 
 ## DNS status
 
@@ -693,8 +769,103 @@ Both names must continue to resolve to the VM's IPv4 address.
 
 ## HTTPS
 
-The certificate is active and HTTP redirects to HTTPS. The remaining
-operational checks are:
+The certificate is a Let's Encrypt certificate for `polypbase.org` and
+`www.polypbase.org`, managed by Certbot, and HTTP redirects to HTTPS. On the VM
+(checked read-only on November 30, 2026), the only active site file is
+`/etc/nginx/sites-available/polypbase`, symlinked from
+`/etc/nginx/sites-enabled/polypbase`; nginx is version 1.26.3; the 443 block
+includes `/etc/letsencrypt/options-ssl-nginx.conf` and sets
+`ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem`.
+
+The repository template `deploy/nginx/polypbase.conf` is the source of truth
+for that file: its 443 block matches the live one directive for directive,
+plus the Host guard (`return 444` for any other host), and the template adds a
+`default_server` on 443 that rejects unknown names at the TLS handshake
+(`ssl_reject_handshake on;`, nginx >= 1.19.4) and a `default_server` on 80 that
+returns 444. Applying the template therefore changes nothing on the site
+except those guards.
+
+### Applying the template on the VM
+
+Run these steps on the VM, from the production checkout
+(`/srv/polypbase/app`, branch `main`):
+
+1. Back up the active site file (the `sites-enabled` symlink stays in place):
+
+   ```bash
+   sudo cp -a /etc/nginx/sites-available/polypbase "/etc/nginx/sites-available/polypbase.backup-$(date +%Y%m%d-%H%M%S)"
+   ```
+
+2. Compare the backup with the template before overwriting anything:
+
+   ```bash
+   sudo diff /etc/nginx/sites-available/polypbase.backup-<timestamp> /srv/polypbase/app/deploy/nginx/polypbase.conf
+   ```
+
+   Review every difference by hand. The expected differences are exactly the
+   Host guard and the two default servers; anything else must be understood
+   before proceeding.
+
+3. Overwrite that same file with the template:
+
+   ```bash
+   sudo install -m 0644 /srv/polypbase/app/deploy/nginx/polypbase.conf /etc/nginx/sites-available/polypbase
+   ```
+
+4. Validate, then reload:
+
+   ```bash
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+5. Verify:
+
+   ```bash
+   # The real site answers on both names.
+   curl -sk -o /dev/null -w '%{http_code}\n' https://polypbase.org/
+   curl -sk -o /dev/null -w '%{http_code}\n' https://www.polypbase.org/
+   # Expected: 200 and 200
+
+   # HTTP still redirects to HTTPS.
+   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
+   # Expected: 301 https://polypbase.org/
+
+   # Unknown Host with valid SNI: the connection is closed, curl reports 000.
+   curl -sk --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
+   # Expected: 000
+
+   # No SNI (bare IP): the handshake itself is rejected, curl reports 000.
+   curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/
+   # Expected: 000
+
+   # Certbot renewal still works with the nginx authenticator.
+   sudo certbot renew --dry-run
+   # Expected: success
+   ```
+
+6. Rollback: copy the backup back over that one file, validate, reload:
+
+   ```bash
+   sudo cp -a /etc/nginx/sites-available/polypbase.backup-<timestamp> /etc/nginx/sites-available/polypbase
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+### Certbot renewals
+
+Renewal relies on the Certbot nginx authenticator with the nginx installer
+(`authenticator = nginx`, `installer = nginx`, checked on the VM on November
+30, 2026): no webroot location is needed or present in the template. `certbot
+renew` replaces the certificate files under
+`/etc/letsencrypt/live/polypbase.org/` and reloads nginx through the installer;
+it does not replace the server block. The template points `ssl_certificate`
+and `ssl_certificate_key` at the `live/` paths and includes
+`/etc/letsencrypt/options-ssl-nginx.conf`, so renewals keep working without
+configuration changes. Run `sudo certbot renew --dry-run` as part of the
+verification above.
+
+The remaining operational checks are:
 
 ```bash
 systemctl status certbot.timer --no-pager

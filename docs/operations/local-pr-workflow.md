@@ -29,13 +29,19 @@ your profile, put the line after them or replace those copies yourself.
 - Use `Wait-PrChecks 123` to check the current PR head without changing the PR.
   It waits up to 30 minutes by default (`-TimeoutSeconds` and `-PollSeconds`
   override the defaults). It refuses if the head changes; rerun for the new head.
+  For each required check it considers only the most recent run on that exact
+  head: an older green run does not count while a newer run (for example one
+  started by a PR description edit) is still queued or in progress, and a newer
+  failure fails the wait.
 
 ## Merge and clean up
 
 Only the product owner merges. From the main checkout, run `Complete-Pr 123`
 when the PR is approved. It waits for the required checks, including `ci-ok`, on
 that exact head, marks a draft ready, and requests a merge commit with a head
-SHA match. It does not bypass branch protection. After GitHub confirms the merge,
+SHA match. It does not bypass branch protection. When a `gh` command fails, its
+own error text is printed with the exit code, so a refused merge shows GitHub's
+reason. After GitHub confirms the merge,
 it switches the main checkout to `main`, pulls with `--ff-only`, and runs cleanup.
 If the error comes after the merge, check the PR state before retrying locally.
 

@@ -68,18 +68,24 @@ function text(tree) {
   return tree == null || typeof tree === 'boolean' ? '' : String(tree);
 }
 
-const catalogs = loadI18n().translations;
+const i18nModule = loadI18n();
+const catalogs = i18nModule.translations;
 function translator(language) {
-  return (key) => {
-    assert.equal(
-      typeof catalogs[language][key],
-      'string',
-      `Missing ${language} translation: ${key}`,
-    );
-    return catalogs[language][key];
-  };
+  return Object.assign(
+    (key) => {
+      assert.equal(
+        typeof catalogs[language][key],
+        'string',
+        `Missing ${language} translation: ${key}`,
+      );
+      return catalogs[language][key];
+    },
+    { language },
+  );
 }
-const { getLabelsViewLabels } = evaluate(read('utils/presentationLabels.ts'));
+const { getLabelsViewLabels } = evaluate(read('utils/presentationLabels.ts'), {
+  '../i18n': i18nModule,
+});
 const origin = 'https://polypbase.test';
 const contextSignal = new AbortController().signal;
 const client = {
@@ -138,6 +144,15 @@ const labelsImports = (hooks, api) => ({
     default: ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
   },
+  './ExpandCollapseAll': {
+    default: ({ label, expandLabel, collapseLabel }) =>
+      React.createElement(
+        'fieldset',
+        { 'aria-label': label },
+        React.createElement('button', { type: 'button' }, expandLabel),
+        React.createElement('button', { type: 'button' }, collapseLabel),
+      ),
+  },
   './PageLoader': { default: () => null },
 });
 const LabelsView = evaluate(
@@ -150,7 +165,7 @@ const boxes = Array.from({ length: 5 }, (_, index) => ({
   local_code: `AAU-1.00${index + 1}`,
   status: 'active',
   organization: { id: 1 },
-  strain: { code: 'AAU-1' },
+  strain: { code: 'AAU-1', name: `Demo strain ${index + 1}` },
   species:
     index < 3
       ? { id: 1, scientific_name: 'Aurelia aurita' }
@@ -286,9 +301,17 @@ for (const language of ['fr', 'en']) {
             : state.allSelected,
         );
       }
-      assert.equal(
+      assert.ok(
         nodes(tree).some((node) => hasClass(node, 'label-selection-bar')),
-        count > 0,
+        'the dock stays visible even at zero',
+      );
+      assert.ok(
+        nodes(tree).some((node) => hasClass(node, 'label-toolbar-actions')),
+        'the expand/collapse control travels with the toolbar actions',
+      );
+      assert.ok(
+        nodes(tree).some((node) => hasClass(node, 'label-box-strain')),
+        'each box row shows its strain name',
       );
     });
   }
@@ -381,13 +404,14 @@ for (const language of ['fr', 'en']) {
     speciesToggle.props.onChange();
     assert.deepEqual(removed, [1, 1, 2, 3]);
     tree = harness.render({ ...props, qrLabelSelection: [] });
+    const emptyDockPrint = byClass(tree, 'label-selection-print');
     assert.equal(
-      nodes(tree).some((node) => hasClass(node, 'label-selection-print')),
-      false,
+      emptyDockPrint.props.disabled,
+      true,
+      'Print is disabled at zero while the dock stays visible',
     );
-    assert.equal(
+    assert.ok(
       nodes(tree).some((node) => hasClass(node, 'label-selection-clear')),
-      false,
     );
   });
 }

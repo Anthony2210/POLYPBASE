@@ -58,6 +58,8 @@ function render({
     isTabletLayout: !desktop && !phone,
     canWriteLabData: write,
     canShowStatusButton: status,
+    canEditPlannedWeekday: false,
+    plannedWeekdayValue: 'noPlannedWeekday',
     isBoxActive: active,
     isChangingBoxStatus: busy,
     qr: qr ? { imageUrl: '/same-qr.svg', scanUrl: '/bac/7' } : null,

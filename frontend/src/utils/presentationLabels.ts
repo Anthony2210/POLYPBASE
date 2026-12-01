@@ -1,4 +1,8 @@
-import type { Translator } from '../i18n';
+import { selectPluralForm, type Translator } from '../i18n';
+
+function fillCount(template: string, count: number) {
+  return template.replace('{count}', String(count));
+}
 
 export function getBoxInsightsLabels(t: Translator) {
   return {
@@ -20,7 +24,7 @@ export function getBoxInsightsLabels(t: Translator) {
     historyObservation: t('historyObservation'),
     historyReadComment: t('historyReadComment'),
     historyShowMore: t('historyShowMore'),
-    historyYear: t('historyYear'),
+    historyDate: t('historyDate'),
     lineageEmptyGraph: t('lineageEmptyGraph'),
     lineageLoading: t('lineageLoading'),
     lineageRetry: t('lineageRetry'),
@@ -74,14 +78,20 @@ export function getProfileLabels(t: Translator) {
 }
 
 export function getLabelsViewLabels(t: Translator) {
+  const { language } = t;
   return {
     allZones: t('zoneFilterAll'),
     noZone: t('noZone'),
     qrLabelAddResults: (count: number) =>
-      t('qrLabelAddResults').replace('{count}', String(count)),
+      selectPluralForm(language, count, {
+        one: fillCount(t('qrLabelAddResultsSingular'), count),
+        other: fillCount(t('qrLabelAddResults'), count),
+      }),
     qrLabelAddResultsCompact: (count: number) =>
       t('qrLabelAddResultsCompact').replace('{count}', String(count)),
     qrLabelClearSelection: t('qrLabelClearSelection'),
+    qrLabelCollapseAll: t('qrLabelCollapseAll'),
+    qrLabelExpandAll: t('qrLabelExpandAll'),
     qrLabelPreparing: t('qrLabelPreparing'),
     qrLabelPopupBlocked: t('qrLabelPopupBlocked'),
     qrLabelQrUnavailable: t('qrLabelQrUnavailable'),
@@ -93,17 +103,28 @@ export function getLabelsViewLabels(t: Translator) {
     qrLabelRetry: t('qrLabelRetry'),
     qrLabelNoEligibleBoxes: t('qrLabelNoEligibleBoxes'),
     qrLabelNoMatches: t('qrLabelNoMatches'),
+    qrLabelNoResultsToAdd: t('qrLabelNoResultsToAdd'),
     qrLabelPrintCount: (count: number) =>
       t('qrLabelPrintCount').replace('{count}', String(count)),
     qrLabelSearchTitle: t('qrLabelSearchTitle'),
-    qrLabelSelectedSingular: t('qrLabelSelectedSingular'),
-    qrLabelSelectedPlural: t('qrLabelSelectedPlural'),
+    qrLabelSelected: (count: number) =>
+      selectPluralForm(language, count, {
+        one: t('qrLabelSelectedSingular'),
+        other: t('qrLabelSelectedPlural'),
+      }),
     pageTitle: t('labelsTitle'),
     qrLabelSearchPlaceholder: t('adminPrintLabelsSearchPlaceholder'),
     qrLabelSpeciesCount: (count: number) =>
-      t('qrLabelSpeciesCount').replace('{count}', String(count)),
+      selectPluralForm(language, count, {
+        one: fillCount(t('qrLabelSpeciesCountSingular'), count),
+        other: fillCount(t('qrLabelSpeciesCount'), count),
+      }),
+    qrLabelSpeciesGroups: t('qrLabelSpeciesGroups'),
     qrLabelSpeciesSelected: (count: number) =>
-      t('qrLabelSpeciesSelected').replace('{count}', String(count)),
+      selectPluralForm(language, count, {
+        one: fillCount(t('qrLabelSpeciesSelectedSingular'), count),
+        other: fillCount(t('qrLabelSpeciesSelected'), count),
+      }),
     qrLabelSpeciesSelectedCompact: (count: number) =>
       t('qrLabelSpeciesSelectedCompact').replace('{count}', String(count)),
     qrLabelSelectSpecies: (count: number, species: string) =>

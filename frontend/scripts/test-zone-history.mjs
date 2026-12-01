@@ -66,11 +66,11 @@ test('zone movement history route carries an explicit direction filter', () => {
   );
   assert.match(
     appSource,
-    /new URLSearchParams\(window\.location\.search\)\.get\('direction'\)/,
+    /new URLSearchParams\(\s*window\.location\.search\s*\)\.get\(\s*'direction',?\s*\)/,
   );
   assert.match(
     appSource,
-    /onChangeDirection=\{\(direction\) => openZoneHistory/,
+    /onChangeDirection=\{\(direction\) =>\s*openZoneHistory/,
   );
 });
 
@@ -137,7 +137,7 @@ test('weekly movement chart is factual, discrete, distinctly styled, and accessi
   );
   assert.match(
     stylesSource,
-    /\.zone-movement-flow-legend \{[^}]*font-size: \.78rem;[^}]*font-weight: 700/s,
+    /\.zone-movement-flow-legend\s*\{[^}]*font-size\s*:\s*0?\.78rem\s*;[^}]*font-weight\s*:\s*700\s*[;}]/,
   );
   assert.match(
     stylesSource,
@@ -248,11 +248,11 @@ test('movement columns remain neutral with directional icons while the chart use
   );
   assert.match(
     stylesSource,
-    /\.zone-movement-row\.is-arrival > \.zone-movement-direction-icon \{ color: var\(--color-success\); \}/,
+    /\.zone-movement-row\.is-arrival\s*>\s*\.zone-movement-direction-icon\s*\{\s*color\s*:\s*var\(\s*--color-success\s*\)\s*;\s*\}/,
   );
   assert.match(
     stylesSource,
-    /\.zone-movement-row\.is-departure > \.zone-movement-direction-icon \{ color: var\(--color-danger\); \}/,
+    /\.zone-movement-row\.is-departure\s*>\s*\.zone-movement-direction-icon\s*\{\s*color\s*:\s*var\(\s*--color-danger\s*\)\s*;\s*\}/,
   );
   assert.doesNotMatch(
     stylesSource,

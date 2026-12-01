@@ -102,7 +102,9 @@ test('the average hue is the perceptual mix of the probe hues, legible and in sy
   series.SERIES_COLORS.forEach((color, slot) => {
     assert.match(
       css,
-      new RegExp(`\\.probe-series-${slot + 1} \\{ --series-color: ${color};`),
+      new RegExp(
+        `\\.probe-series-${slot + 1}\\s*\\{\\s*--series-color:\\s*${color};`,
+      ),
       `slot ${slot + 1}`,
     );
   });
@@ -215,7 +217,7 @@ function render(path, props, imports, globals = {}, prepare = null) {
     component,
     find(predicate, node = view.tree) {
       if (Array.isArray(node))
-        return node.flatMap((child) => view.find(predicate, child));
+        return node.flatMap((child) => view.find(predicate, child ?? null));
       if (!React.isValidElement(node)) return [];
       return [
         ...(predicate(node) ? [node] : []),
@@ -224,7 +226,7 @@ function render(path, props, imports, globals = {}, prepare = null) {
     },
     text(node = view.tree) {
       if (Array.isArray(node))
-        return node.map((child) => view.text(child)).join('');
+        return node.map((child) => view.text(child ?? null)).join('');
       if (React.isValidElement(node))
         return view.text(node.props.children ?? null);
       return node == null || typeof node === 'boolean' ? '' : String(node);
@@ -265,6 +267,14 @@ function renderChart(data, overrides = {}) {
     {
       'd3-scale': d3Scale,
       'd3-shape': d3Shape,
+      '../i18n': {
+        resolveLanguage: (locale) => locale.split('-')[0],
+        createTranslator: (language) => (key) => {
+          assert.equal(key, 'close');
+          return language === 'ja' ? '閉じる' : 'Close';
+        },
+      },
+      '../utils/chartBiology': load('../src/utils/chartBiology.ts'),
       '../utils/environmentFormat': environment,
       '../utils/probeChart': chart,
       '../utils/probeSeries': series,
@@ -680,8 +690,29 @@ test('the target line uses the provided value and disappears without a target', 
   const key = view.find(
     (node) => node.props.className === 'probe-series-target-key',
   )[0];
-  assert.match(view.text(key), /Target 22\.0°C/);
-  assert.equal(key.props.y, 8, 'The target is named above the plot area');
+  assert.match(view.text(key), /Target 22\.0 °C/);
+  // The setpoint value uses the shared locale one-decimal formatter, like the tooltips.
+  const french = renderChart(readings([steady(1)]), {
+    locale: 'fr-FR',
+    target: 15,
+    domain: [10, 30],
+  });
+  const frenchKey = french.find(
+    (node) => node.props.className === 'probe-series-target-key',
+  )[0];
+  assert.match(french.text(frenchKey), /Target 15,0 °C/);
+  const unit = view.find(
+    (node) => node.props.className === 'probe-series-unit',
+  )[0];
+  const plot = view.find((node) => node.type === 'rect')[0];
+  for (const label of [unit, key]) {
+    assert.equal(label.props.y, plot.props.y / 2);
+    assert.equal(label.props.dominantBaseline, 'central');
+  }
+  // Above the plot's first column, clear of the right-aligned tick labels.
+  assert.equal(unit.props.x, plot.props.x);
+  assert.equal(unit.props.textAnchor, 'start');
+  assert.equal(key.props.x, plot.props.x + plot.props.width);
   assert.equal(key.props.textAnchor, 'end');
   const none = renderChart(readings([steady(1)]), { target: null });
   assert.equal(
@@ -740,7 +771,128 @@ test('tooltip shows the actual timestamp and value; the target stays named above
         (node) => node.props.className === 'probe-series-target-key',
       )[0],
     ),
-    /Target 22\.0°C/,
+    /Target 22\.0 °C/,
+  );
+});
+
+test('touch taps pin a dismissible detail without changing mouse hover or drag zoom', () => {
+  const zooms = [];
+  const data = readings([probe(1, [raw(0, 0), raw(3 * MINUTE, 22)])]);
+  for (const onZoom of [undefined, (...args) => zooms.push(args)]) {
+    const view = renderChart(data, { onZoom });
+    const closeButton = () => view.find((node) => node.type === 'button')[0];
+    const currentTarget = { getBoundingClientRect: () => ({ left: 0 }) };
+    const touch = { pointerType: 'touch', clientX: 44, currentTarget };
+    assert.ok(view.hover(0));
+    assert.equal(closeButton(), undefined);
+
+    view.svg().props.onPointerDown(touch);
+    view.render();
+    view.svg().props.onPointerUp(touch);
+    view.render();
+    const close = closeButton();
+    assert.equal(close?.props['aria-label'], 'Close');
+    assert.match(view.text(), /0\.0°C/);
+    assert.equal(
+      view.find((node) => node.props.role === 'group')[0].props['aria-hidden'],
+      undefined,
+    );
+    close.props.onClick();
+    view.render();
+    assert.equal(closeButton(), undefined);
+
+    view.svg().props.onPointerDown(touch);
+    view.render();
+    view.svg().props.onPointerCancel(touch);
+    view.render();
+    assert.equal(closeButton(), undefined);
+    assert.equal(
+      view.find((node) => node.props.className === 'probe-series-tooltip')
+        .length,
+      0,
+    );
+
+    if (onZoom) {
+      view.svg().props.onPointerDown(touch);
+      view.render();
+      view.svg().props.onPointerUp({ ...touch, clientX: 144 });
+      view.render();
+      assert.equal(closeButton(), undefined);
+    }
+  }
+  assert.equal(zooms.length, 1);
+});
+
+test('probe Close accepts a completed touch tap without a click, but not a swipe', () => {
+  const view = renderChart(readings([probe(1, [raw(0, 0)])]));
+  const closeButton = () => view.find((node) => node.type === 'button')[0];
+  const openDetail = () => {
+    view.svg().props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+    view.render();
+    return closeButton().props;
+  };
+  const touch = {
+    pointerType: 'touch',
+    isPrimary: true,
+    pointerId: 1,
+    clientX: 20,
+    clientY: 22,
+    currentTarget: {
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 44, bottom: 44 }),
+    },
+  };
+  const close = openDetail();
+  close.onPointerDown(touch);
+  close.onPointerMove({ ...touch, clientY: 40 });
+  close.onPointerUp(touch);
+  close.onPointerDown(touch);
+  close.onPointerCancel(touch);
+  close.onPointerUp(touch);
+  close.onPointerDown({ ...touch, clientX: 3 });
+  close.onPointerUp({ ...touch, clientX: -1 });
+  view.render();
+  assert.ok(closeButton());
+
+  close.onPointerDown(touch);
+  close.onPointerUp({ ...touch, pointerId: 2 });
+  view.render();
+  assert.ok(closeButton());
+  close.onPointerUp(touch); // Chromium may omit click when the tap follows a fling.
+  view.render();
+  assert.equal(closeButton(), undefined);
+
+  const keyboard = openDetail();
+  keyboard.onClick(); // Native button activation does not send pointer events.
+  view.render();
+  assert.equal(closeButton(), undefined);
+});
+
+test('the tooltip keeps full continuous and Japanese probe labels at both chart edges', () => {
+  const codes = [
+    'ProbeCode0123456789'.repeat(6),
+    '温度測定用の予備プローブ'.repeat(10),
+  ];
+  const last = window.end - MINUTE;
+  const data = readings(
+    codes.map((code, index) =>
+      probe(index + 1, [raw(0, 0), raw(last, 22)], { code }),
+    ),
+  );
+  const view = renderChart(data, { locale: 'ja' });
+  for (const [time, expectedValue] of [
+    [window.start, '0.0°C'],
+    [last, '22.0°C'],
+  ]) {
+    const tooltip = view.hover(time);
+    const names = view.find((node) => node.type === 'b', tooltip);
+    assert.deepEqual(names.map(view.text), codes);
+    assert.ok(view.text(tooltip).includes(expectedValue));
+  }
+  view.svg().props.onPointerLeave({ pointerType: 'mouse' });
+  view.render();
+  assert.equal(
+    view.find((node) => node.props.className === 'probe-series-tooltip').length,
+    0,
   );
 });
 
@@ -965,12 +1117,8 @@ test('average does not appear from individual readings or across an absent minut
   );
 });
 
-// Actual section components, with the data hook controlled.
-function zoneCharts({
-  state = {},
-  language = 'fr',
-  initial = { settled: true, data: null },
-} = {}) {
+// Actual combined chart, with the data hook controlled.
+function zoneCharts({ state = {}, language = 'fr' } = {}) {
   const copy = language === 'fr' ? fr : en;
   const calls = [];
   const current = {
@@ -985,7 +1133,6 @@ function zoneCharts({
     ...state,
   };
   const context = { signal: new AbortController().signal };
-  const clock = { end: 24 * HOUR };
   const dates = load(
     '../src/utils/dateFormat.ts',
     {},
@@ -993,7 +1140,6 @@ function zoneCharts({
   );
   const stub = () => null;
   const icon = () => null;
-  const view_initial = { value: initial };
   // The shared popover hook owns placement, outside click and Escape; here it only records its close callback.
   const popover = {
     anchorRef: { current: null },
@@ -1044,10 +1190,7 @@ function zoneCharts({
           };
         },
       },
-      '../hooks/useLiveWindowEnd': {
-        default: () => clock.end,
-        useDocumentVisible: () => true,
-      },
+      '../hooks/useLiveWindowEnd': { default: () => 24 * HOUR },
       '../hooks/useProbeReadings': {
         default: (zoneId, requested) => {
           calls.push({ zoneId, window: requested });
@@ -1062,7 +1205,6 @@ function zoneCharts({
             : current;
         },
       },
-      '../utils/probeReadings': load('../src/utils/probeReadings.ts'),
       '../utils/probePeriod': load('../src/utils/probePeriod.ts'),
       '../utils/dateFormat': dates,
       '../utils/environmentFormat': environment,
@@ -1084,24 +1226,9 @@ function zoneCharts({
           // biome-ignore lint/correctness/useHookAtTopLevel: The VM harness drives this hook with mocked React state.
           chart: component.useZoneChartReadings(next.zone, true),
         };
-      if (name === 'ZoneThermalTrend')
-        return { ...next, initial: view_initial.value };
       return next;
     },
   );
-  // The trend starts its fallback from an effect: commit it like React would.
-  const renderOnce = view.render;
-  view.render = (name, ...rest) => {
-    renderOnce(name, ...rest);
-    if (name === 'ZoneThermalTrend') {
-      view.flush();
-      renderOnce(name, ...rest);
-    }
-    return view;
-  };
-  view_initial.value = initial;
-  view.initial = view_initial;
-  view.clock = clock;
   view.context = context;
   view.zone = zone;
   view.chart = stub;
@@ -1141,7 +1268,7 @@ const choose = (view, value) => {
   view.render('ZoneProbeChart');
 };
 
-test('the combined chart is on the page by default for the last 2 hours, with no trigger or modal', () => {
+test('the combined chart opens in place for the last 24 hours', () => {
   const view = zoneCharts({
     state: { data: payload, isLoading: false },
   }).render('ZoneProbeChart');
@@ -1150,15 +1277,10 @@ test('the combined chart is on the page by default for the last 2 hours, with no
   assert.equal(view.find((node) => node.props.role === 'dialog').length, 0);
   assert.deepEqual(
     { ...view.calls.at(-1).window },
-    { start: 22 * HOUR, end: 24 * HOUR },
+    { start: 0, end: 24 * HOUR },
   );
   assert.equal(view.calls.at(-1).zoneId, 7);
-  assert.equal(
-    periodButtons(view).filter((node) => node.props['aria-pressed'] === true)
-      .length,
-    0,
-    'The initial two-hour window is distinct from the period presets',
-  );
+  assert.equal(selectedPeriod(view), '24');
   assert.equal(
     view.text(rangeButton(view)),
     view.copy.probePeriodCustom,
@@ -1167,6 +1289,20 @@ test('the combined chart is on the page by default for the last 2 hours, with no
   const visible = periodButtons(view).find((node) => node.key === '24');
   assert.equal(view.text(visible), view.copy.probePeriod_24h);
   assert.equal(visible.props['aria-label'], view.copy.probeRangeReset);
+});
+
+test('the combined chart uses the probe response setpoint, not the zone list', () => {
+  const view = zoneCharts({ state: { data: payload, isLoading: false } });
+  for (const [target_temperature_c, expected] of [
+    ['18.50', 18.5],
+    ['0.00', 0],
+    [null, null],
+  ]) {
+    view.current.data = { ...payload, target_temperature_c };
+    view.render('ZoneProbeChart');
+    const plot = view.find((node) => node.type === view.chart)[0];
+    assert.equal(plot.props.target, expected);
+  }
 });
 
 for (const [language, prefix, options, names] of [
@@ -1574,7 +1710,6 @@ test('range parsing keeps the bounds the server accepts', () => {
     '../hooks/useAnchoredPopover': {},
     '../hooks/useLiveWindowEnd': {},
     '../hooks/useProbeReadings': {},
-    '../utils/probeReadings': {},
     '../utils/probePeriod': {},
     '../utils/dateFormat': {},
     '../utils/environmentFormat': {},
@@ -1613,55 +1748,12 @@ test('range parsing keeps the bounds the server accepts', () => {
   );
 });
 
-test('the trend renders a compact chart without the removed per-probe changes', () => {
-  const view = zoneCharts({
-    state: {
-      data: readings([probe(1, [raw(0, 22), raw(MINUTE, 22.6)])]),
-      isLoading: false,
-      window: { start: 0, end: 6 * HOUR },
-    },
-  }).render('ZoneThermalTrend');
-  const props = view.find((node) => node.type === view.chart)[0].props;
-  assert.equal(props.onZoom, undefined);
-  assert.ok(props.height < 200);
-  assert.equal(props.target, 22);
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-changes').length,
-    0,
-  );
-  assert.equal(
-    view.find((node) => /danger|alert/.test(node.props.className ?? '')).length,
-    0,
-  );
-  assert.equal(
-    view.calls.at(-1).window.end - view.calls.at(-1).window.start,
-    6 * HOUR,
-  );
-});
-
-test('the trend reports errors and an empty window', () => {
-  const failed = zoneCharts({
-    state: { data: null, isLoading: false, error: new Error('Offline') },
-  }).render('ZoneThermalTrend');
-  assert.match(failed.text(), /Offline/);
-  const empty = zoneCharts({
-    state: { data: readings([probe(1, [])]), isLoading: false },
-  }).render('ZoneThermalTrend');
-  assert.ok(empty.text().includes(empty.copy.probeNoReadings));
-  assert.equal(
-    empty.find((node) => node.props.className === 'zone-thermal-changes')
-      .length,
-    0,
-  );
-});
-
 for (const [name, catalog] of [
   ['fr', fr],
   ['en', en],
 ]) {
   test(`${name}: new chart copy exists, keeps placeholders and avoids the middle dot`, () => {
     for (const [key, placeholder] of [
-      ['temperatureTrendTitle', '{hours}'],
       ['probeRangeEdit', '{range}'],
       ['probeCondensedNotice', '{minutes}'],
       ['probeSeriesToggle', '{probe}'],
@@ -1759,120 +1851,11 @@ const liveDay = (overrides = {}) => ({
   ...overrides,
 });
 
-test('the trend reuses the first chart response instead of requesting six hours', () => {
-  const recent = probe(1, [raw(18 * HOUR, 22), raw(23 * HOUR, 22.6)]);
-  const view = zoneCharts({
-    initial: { settled: true, data: liveDay({ probes: [recent] }) },
-  }).render('ZoneThermalTrend');
-  assert.ok(
-    view.calls.every((call) => call.window === null),
-    'No own request at opening',
-  );
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-changes').length,
-    0,
-  );
-  const chart = view.find((node) => node.type === view.chart)[0].props;
-  assert.deepEqual({ ...chart.window }, { start: 18 * HOUR, end: 24 * HOUR });
-});
-
-test('the reused six-hour window excludes older readings and keeps zero', () => {
-  const data = liveDay({
-    probes: [probe(1, [raw(HOUR, 99), raw(19 * HOUR, 0), raw(20 * HOUR, 0)])],
-  });
-  const view = zoneCharts({ initial: { settled: true, data } }).render(
-    'ZoneThermalTrend',
-  );
-  const chart = view.find((node) => node.type === view.chart)[0].props;
-  assert.deepEqual(
-    [...chart.series[0].readings.map((reading) => reading[1])],
-    [0, 0],
-  );
-  assert.equal(chart.series[0].minimum, 0);
-});
-
-test('the trend waits for the first chart response without claiming there is no data', () => {
-  const view = zoneCharts({ initial: { settled: false, data: null } }).render(
-    'ZoneThermalTrend',
-  );
-  assert.ok(view.calls.every((call) => call.window === null));
-  assert.ok(!view.text().includes(view.copy.probeNoReadings));
-  assert.equal(
-    view.find((node) => node.props.className === 'zone-thermal-trend')[0].props[
-      'aria-busy'
-    ],
-    true,
-  );
-});
-
-test('the trend refreshes alone after its first interval, keeping the reused data meanwhile', () => {
-  const recent = probe(1, [raw(18 * HOUR, 22), raw(23 * HOUR, 22.6)]);
-  const view = zoneCharts({
-    state: { data: null, isLoading: true },
-    initial: { settled: true, data: liveDay({ probes: [recent] }) },
-  }).render('ZoneThermalTrend');
-  view.clock.end += 60_000;
-  view.render('ZoneThermalTrend');
-  assert.deepEqual(
-    { ...view.calls.at(-1).window },
-    { start: view.clock.end - 6 * HOUR, end: view.clock.end },
-  );
-  assert.equal(
-    view.find((node) => node.type === view.chart)[0].props.series[0].readings
-      .length,
-    2,
-  );
-});
-
-for (const [name, initial] of [
-  [
-    'condensed',
-    {
-      settled: true,
-      data: liveDay({
-        resolution_minutes: 15,
-        probes: [probe(1, [interval(0, 15 * MINUTE, 22, 21, 24)])],
-      }),
-    },
-  ],
-  [
-    'shorter than six hours',
-    {
-      settled: true,
-      data: liveDay({ start: new Date(22 * HOUR).toISOString() }),
-    },
-  ],
-  ['failed', { settled: true, data: null }],
-]) {
-  test(`a ${name} first response makes the trend read for itself immediately`, () => {
-    const view = zoneCharts({
-      state: { data: null, isLoading: true },
-      initial,
-    }).render('ZoneThermalTrend');
-    assert.equal(
-      view.calls.at(-1).window.end - view.calls.at(-1).window.start,
-      6 * HOUR,
-    );
-  });
-}
-
-test('trend errors stay independent from the chart and offer their own retry', () => {
-  const view = zoneCharts({
-    state: { data: null, isLoading: false, error: new Error('Trend offline') },
-  }).render('ZoneThermalTrend');
-  assert.match(
-    view.text(
-      view.find((node) => node.props.className === 'probe-series-status')[0],
-    ),
-    /Trend offline/,
-  );
-});
-
 test('opening a location starts exactly one series read, for the chart window', () => {
   const view = zoneCharts().render('ZoneProbeChart');
   assert.deepEqual(
     view.calls.map((call) => ({ ...call.window })),
-    [{ start: 22 * HOUR, end: 24 * HOUR }],
+    [{ start: 0, end: 24 * HOUR }],
   );
 });
 

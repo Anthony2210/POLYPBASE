@@ -3051,7 +3051,7 @@ test('species creation asks once "add a strain?": yes opens the form with the sp
 test('the Box continuation reuses the New Box form, desktop Administration only, reset on institution change', () => {
   assert.match(
     app,
-    /\{activeTab === 'admin' && canCreateBox && isDesktopApp && adminBoxStrainId != null \? \(\s*<CreateBoxPanel/,
+    /\{activeTab === 'admin'\s*&&\s*canCreateBox\s*&&\s*isDesktopApp\s*&&\s*adminBoxStrainId != null\s*\?\s*\(\s*<CreateBoxPanel/,
   );
   assert.match(app, /initialStrainId=\{adminBoxStrainId\}\s+lockStrain/);
   assert.match(
@@ -3060,11 +3060,11 @@ test('the Box continuation reuses the New Box form, desktop Administration only,
   );
   assert.match(
     app,
-    /isOperationCurrent=\{\(\) => operationGeneration === organizationRequestGenerationRef\.current\}/,
+    /isOperationCurrent=\{\(\) =>\s*operationGeneration\s*===\s*organizationRequestGenerationRef\.current\s*\}/,
   );
   assert.match(
     app,
-    /if \(activeTab !== 'admin' \|\| isBoxRoute \|\| !isDesktopApp\) setAdminBoxStrainId\(null\);/,
+    /if \(activeTab !== 'admin'\s*\|\|\s*isBoxRoute\s*\|\|\s*!isDesktopApp\)\s*setAdminBoxStrainId\(null\);/,
   );
   assert.match(
     app,
@@ -3072,7 +3072,7 @@ test('the Box continuation reuses the New Box form, desktop Administration only,
   );
   assert.match(
     app,
-    /onCreateBoxForStrain=\{canCreateBox \? setAdminBoxStrainId : undefined\}/,
+    /onCreateBoxForStrain=\{\s*canCreateBox\s*\?\s*setAdminBoxStrainId\s*:\s*undefined\s*\}/,
   );
   assert.match(adminView, /onCreateBox=\{onCreateBoxForStrain\}/);
 });
@@ -3080,7 +3080,7 @@ test('the Box continuation reuses the New Box form, desktop Administration only,
 test('Administration title stays on the Species catalog and is hidden only on a Species entity page', () => {
   assert.match(
     app,
-    /\{!isBoxRoute && !isZoneRoute && !\(activeTab === 'admin' && route\.adminSection === 'species' && route\.adminSpecies\) \? \(/,
+    /\{\s*!isBoxRoute\s*&&\s*!isZoneRoute\s*&&\s*!\(\s*activeTab === 'admin'\s*&&\s*route\.adminSection === 'species'\s*&&\s*route\.adminSpecies\s*\)\s*\?\s*\(/,
   );
   assert.doesNotMatch(app, /route\.adminSection === 'species'\) \? \(/);
 });
@@ -3101,7 +3101,6 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
       'strainGps',
       'strainName',
       'strainCountryCodeLabel',
-      'historyInitialMeasurement',
       'historyInitialObservedBy',
       'createBoxInitialPolyps',
     ]) {
@@ -3127,7 +3126,6 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
     fr.strainAcquisitionFertilizationCaptive,
     'Fécondation artificielle depuis des individus captifs',
   );
-  assert.equal(fr.historyInitialMeasurement, 'Départ');
   assert.equal(
     fr.historyInitialObservedBy,
     'Nombre initial de polypes observé par',
@@ -3591,25 +3589,25 @@ test('late errors from an old organization or an unmounted catalog cannot publis
 test('App refresh forces the complete Box collection for Species even when already ready', () => {
   assert.match(
     app,
-    /onRetryBoxCollection=\{\(\) => void requestBoxCollection\(\{ retry: true, force: route\.adminSection === 'species' \}\)\}/,
+    /onRetryBoxCollection=\{\(\) =>\s*void requestBoxCollection\(\{\s*retry: true,\s*force: route\.adminSection === 'species',?\s*\}\s*\)\s*\}/,
   );
   const start = app.indexOf('  function requestBoxCollection(');
   const collection = app.slice(start, app.indexOf('\n  }', start) + 4);
   assert.match(
     collection,
-    /if \(!options\.force && pending && pending\.generation === generation\) return pending\.promise;/,
+    /if \(!options\.force && pending && pending\.generation === generation\)\s*return pending\.promise;/,
   );
   assert.match(
     collection,
-    /if \(!options\.force && !isRetry && !shouldLoadBoxCollection\(current, Date\.now\(\)\)\) return Promise\.resolve\(\);/,
+    /if \(\s*!options\.force\s*&&\s*!isRetry\s*&&\s*!shouldLoadBoxCollection\(current,\s*Date\.now\(\)\)\s*\)\s*return Promise\.resolve\(\);/,
   );
   assert.match(
     collection,
-    /if \(options\.force \|\| current\.status !== 'ready'\) writeBoxCollection\(\{ status: 'loading', loadedAt: null \}\);/,
+    /if \(options\.force \|\| current\.status !== 'ready'\)\s*writeBoxCollection\(\{\s*status: 'loading',\s*loadedAt: null,?\s*\}\);/,
   );
   assert.match(
     collection,
-    /fetchAllPages<BoxItem>\(`\/api\/boxes\/\?limit=\$\{BOX_LIST_LIMIT\}`, undefined, options\.force\)/,
+    /fetchAllPages<BoxItem>\(\s*`\/api\/boxes\/\?limit=\$\{BOX_LIST_LIMIT\}`,\s*undefined,\s*options\.force,?\s*\)/,
   );
 });
 

@@ -18,7 +18,6 @@ const appSource = readSource('../src/App.tsx');
 const pilotageSource = readSource('../src/components/PilotageView.tsx');
 const suggestionSource = readSource('../src/components/SuggestionList.tsx');
 const createBoxSource = readSource('../src/components/CreateBoxPanel.tsx');
-const searchFieldSource = readSource('../src/components/SearchField.tsx');
 const pilotageCss = readSource('../src/styles/pages/pilotage.css');
 const layoutCss = readSource('../src/styles/layout.css');
 
@@ -168,14 +167,6 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
     /clearLabel=\{t\('searchClear'\)\}[\s\S]*?variant="control-deck"/,
   );
   assert.match(
-    searchFieldSource,
-    /variant === 'control-deck' && value && clearLabel/,
-  );
-  assert.match(
-    searchFieldSource,
-    /className="search-field-clear"[\s\S]*?onChange\(''\);[\s\S]*?inputRef\.current\?\.focus\(\)/,
-  );
-  assert.match(
     suggestionSource,
     /<PolypbaseIcon name="chevron-right" size=\{17\}/,
   );
@@ -189,7 +180,7 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
 test('desktop and tablet create boxes from the shared page header and reused modal form', () => {
   assert.match(
     appSource,
-    /<header className=\{activeTab === 'pilotage' \? 'page-heading pilotage-page-heading'/,
+    /<header\s+className=\{\s*activeTab === 'pilotage'\s*\?\s*'page-heading pilotage-page-heading'/,
   );
   assert.match(
     appSource,

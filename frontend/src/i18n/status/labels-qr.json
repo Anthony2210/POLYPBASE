@@ -61,14 +61,12 @@
   },
   "qrLabelAddResults": {
     "en": {
-      "status": "validated",
-      "source_sha256": "34994c477a2cbfdcbd72b1b71dd10c5268f59e915ddd4246733301b603fb7133",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "2c58911e6e10a1d292fbcecd1dd70a19504f89b7b0f6adf8c0215d3e7428ad68"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "b9c2453c14152ef11efe629fedbaa773ea6536f70ee1654aff6df7d7516a22a8",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "b9c2453c14152ef11efe629fedbaa773ea6536f70ee1654aff6df7d7516a22a8"
     }
   },
   "qrLabelAddResultsCompact": {
@@ -81,6 +79,16 @@
       "status": "validated",
       "source_sha256": "f48cff87899b8877934f89884c44d621a6462edb02b108a825f13e1cc9ee67e4",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "qrLabelAddResultsSingular": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "0306d13e9b7bd94be0d5497d6922ed41a299c3c0503e37d4c96473e59c02cafc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b45a6f974f7519b68ca32f6f5df8e30dfb7f64a0e72eb85fbf1692a44c12f76a"
     }
   },
   "qrLabelAddToSelection": {
@@ -119,6 +127,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "qrLabelCollapseAll": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "423b2a20c712daf7d1396799ea87858dfa6b188327a320e8b41003b43c680863"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "25f7b3721119f1ec7fdf7c8c66e779ee9999e2049e569afc3b00a9fbdeece7db"
+    }
+  },
   "qrLabelDeselectSpecies": {
     "en": {
       "status": "validated",
@@ -141,6 +159,16 @@
       "status": "validated",
       "source_sha256": "d6eafe82359100423c93c5ce53c352c1b51ca1e699215fcec3f5c5dd9bf12d24",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "qrLabelExpandAll": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "17f6e09dbc9399c7b19a150d01c9b7d534642db6b7ad0eff412aca5c34079cb6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a3e586be3eff5fb9f768c0846035db47ccf0f0e10727b0f14d829ff3a5913324"
     }
   },
   "qrLabelImagePreparationFailed": {
@@ -175,6 +203,26 @@
       "status": "validated",
       "source_sha256": "656026c01685f48f23024a90ebec070b7c280ef50b93c4e25dbf039197e790e4",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "qrLabelNoResultsToAdd": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "a669358ed40033930ddfa595fc31c60573867c0ab4d5598d3e3a15a362bbcccd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9b0af8c8bc837c80a515855d7b0e019a666abf0c0bae753206a984740cf0c3d6"
+    }
+  },
+  "qrLabelPhysicalPreview": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "8c9e5e11a489ea4945d486a47708eeb0323c479db62a37fa94df3421005e5452"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a42f8bbd33511332797a9a97d621645b315372658ecdc5ddd64044c7b800d853"
     }
   },
   "qrLabelPopupBlocked": {
@@ -333,6 +381,26 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "qrLabelSpeciesCountSingular": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "64939eeffc4a439f903fed3c1f9bf7be8cf69fb3f95148f74cb8f57715ddd8bc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "37b6e898dfb85c24a939fe57056eefae8ad920f1dd06345f17773c90d7589c17"
+    }
+  },
+  "qrLabelSpeciesGroups": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "25309588e5aa71112c7b69268549d1dd52c8d45aac81d92ba997380ca33ab067"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "25c1be19924b99d2dfcef51835f749fdd0024d2b0c14e88321ed6165a8984397"
+    }
+  },
   "qrLabelSpeciesSelected": {
     "en": {
       "status": "validated",
@@ -356,6 +424,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "qrLabelSpeciesSelectedSingular": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "c5d3fde6b715b64cc2749fd2e4fe5bab6bb62143aa2c800b4a66064dde2ab464"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "529aacfdfd2b17bf9fe56ebad9a24339a2d1151327dd420c52c5f163aeb9acc6"
+    }
+  },
   "qrLabelStrainNameTooLong": {
     "en": {
       "status": "ai",
@@ -369,11 +447,11 @@
   "qrLabelStrainNameTooLongBatch": {
     "en": {
       "status": "ai",
-      "source_sha256": "415f9a3e6bfffa0cd3bf95563d56e1e383ca3091b9743864903614d9809d2966"
+      "source_sha256": "b1e32e0ef19d70d6331d065e9127058c7ae5d273d59dd5ab71ca04d3a4b86b0d"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "6b6c64d7313dfcba69c73014f9bfc5bd9a5da05b190a7bcd9c902262bcea868b"
+      "source_sha256": "c410c32c8625d8b6cb074720c2d15412c2f63ac92269b4629dbdfa238daa9ce6"
     }
   },
   "qrLabelTitle": {

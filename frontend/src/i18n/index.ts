@@ -29,7 +29,10 @@ export const translations = buildCatalogs();
 
 export type Language = keyof typeof translations;
 export type { TranslationKey };
-export type Translator = (key: TranslationKey) => string;
+/** Translates a key in its language; `language` lets label builders pick plural forms. */
+export type Translator = ((key: TranslationKey) => string) & {
+  language: Language;
+};
 
 export const DEFAULT_LANGUAGE: Language = 'fr';
 const INTERFACE_LANGUAGE_STORAGE_KEY = 'polypbase.interfaceLanguage';
@@ -42,6 +45,24 @@ const LANGUAGE_LOCALES: Record<Language, string> = {
 
 export function getLanguageLocale(language: Language): string {
   return LANGUAGE_LOCALES[language];
+}
+
+export type PluralForms = { one: string; other: string };
+
+const PLURAL_RULES: Record<Language, Intl.PluralRules> = {
+  fr: new Intl.PluralRules(LANGUAGE_LOCALES.fr),
+  en: new Intl.PluralRules(LANGUAGE_LOCALES.en),
+  ja: new Intl.PluralRules(LANGUAGE_LOCALES.ja),
+};
+
+/** CLDR plural category for a count. JA has no plural, so it always picks "other". */
+export function selectPluralForm(
+  language: Language,
+  count: number,
+  forms: PluralForms,
+): string {
+  const category = PLURAL_RULES[language].select(count);
+  return (category === 'one' ? forms.one : forms.other) ?? forms.other;
 }
 
 /** Picks a local FR/EN presentation table; partial Japanese entries fall back to English. */
@@ -86,6 +107,7 @@ export function setStoredInterfaceLanguage(language: string): Language {
 }
 
 export function createTranslator(language: Language): Translator {
-  return (key) =>
+  const translator = (key: TranslationKey) =>
     translations[language][key] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
+  return Object.assign(translator, { language });
 }

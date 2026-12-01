@@ -112,7 +112,24 @@ def batches(paths):
         yield batch
 
 
+def detect_line_ending(root, path):
+    """Return Biome's --line-ending value for a working-tree file.
+
+    A checkout with core.autocrlf=true (Windows) stores text files with CRLF
+    while the committed blobs and CI are LF. Biome defaults to LF, which would
+    report every CRLF file as misformatted; matching the file's actual ending
+    keeps local runs and CI in agreement.
+    """
+    try:
+        data = (root / path).read_bytes()
+    except OSError:
+        return "lf"
+    return "crlf" if b"\r\n" in data else "lf"
+
+
 def run_checks(root, python, frontend):
+    # ruff needs no line-ending option: ruff format preserves each file's own
+    # ending, so a CRLF file is checked exactly like CI's LF checkout.
     ruff = [sys.executable, "-m", "ruff"]
     commands = [
         ([*ruff, "check", "--config", "pyproject.toml", "--no-cache"], root, python),
@@ -121,18 +138,26 @@ def run_checks(root, python, frontend):
             root,
             python,
         ),
-        (
-            [
-                "node",
-                "node_modules/@biomejs/biome/bin/biome",
-                "check",
-                "--config-path=biome.json",
-                "--error-on-warnings",
-            ],
-            root / "frontend",
-            [path.relative_to("frontend") for path in frontend],
-        ),
     ]
+    by_ending = {}
+    for path in frontend:
+        ending = detect_line_ending(root, path)
+        by_ending.setdefault(ending, []).append(path.relative_to("frontend"))
+    for ending in sorted(by_ending):
+        commands.append(
+            (
+                [
+                    "node",
+                    "node_modules/@biomejs/biome/bin/biome",
+                    "check",
+                    "--config-path=biome.json",
+                    "--error-on-warnings",
+                    f"--line-ending={ending}",
+                ],
+                root / "frontend",
+                by_ending[ending],
+            )
+        )
     failed = False
     for command, cwd, paths in commands:
         for batch in batches(paths):
@@ -157,6 +182,15 @@ def main(argv=None):
             file = ROOT / path
             if not file.is_file() or file.resolve() != file:
                 raise ValueError(f"Expected a regular checkout file: {str(path)!r}")
+        biome = (
+            ROOT / "frontend" / "node_modules" / "@biomejs" / "biome" / "bin" / "biome"
+        )
+        if frontend and not biome.is_file():
+            print(
+                "Note: frontend/node_modules is missing; skipping Biome "
+                '(run "npm ci --prefix frontend" to enable it).'
+            )
+            frontend = []
         print(
             f"Checking {len(python)} Python and {len(frontend)} frontend files.",
             flush=True,

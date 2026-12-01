@@ -33,6 +33,11 @@ class PathTests(unittest.TestCase):
             b"scripts/run_backend_postgres_ci.py": {"backend", "backend_postgres"},
             b"deploy/deploy_vm.ps1": {"deploy_scripts"},
             b"scripts/pr_tools.ps1": {"deploy_scripts"},
+            b"scripts/dev.ps1": {"deploy_scripts"},
+            b"scripts/install-hooks.ps1": {"deploy_scripts"},
+            b"scripts/test_pr_tools.ps1": {"deploy_scripts"},
+            b"scripts/test_dev_ps1.py": {"deploy_scripts"},
+            b".githooks/pre-push": {"deploy_scripts"},
             b".github/workflows/ci.yml": set(ci_changes.CHECKS),
         }
         for path, expected in cases.items():

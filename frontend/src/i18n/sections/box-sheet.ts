@@ -109,6 +109,7 @@ export const boxSheet = {
   historicalTemperatureWeek: { fr: 'Semaine', en: 'Week', ja: '週' },
   historyAllYears: { fr: 'Toutes les années', en: 'All years', ja: '全期間' },
   historyButton: { fr: 'Voir détails', en: 'View details', ja: '詳細を見る' },
+  historyDate: { fr: 'Date', en: 'Date', ja: '日付' },
   historyEnteredBy: { fr: 'Saisi par', en: 'Entered by', ja: '入力者' },
   historyHideComment: { fr: 'Réduire', en: 'Show less', ja: '折りたたむ' },
   historyObservation: { fr: 'Observation', en: 'Observation', ja: '観察記録' },
@@ -196,12 +197,34 @@ export const boxSheet = {
     en: 'No record for this box.',
     ja: 'この容器の測定記録はありません。',
   },
+  noPlannedWeekday: {
+    fr: 'Aucun jour de relevé',
+    en: 'No record day',
+    ja: '記録日なし',
+  },
   observation: { fr: 'Observation', en: 'Observation', ja: '観察記録' },
   observationPlaceholder: {
     fr: 'Note rapide pour le laboratoire',
     en: 'Quick lab note',
     ja: '飼育メモ',
   },
+  plannedWeekdayDialogHelp: {
+    fr: 'Jour prévu pour le relevé hebdomadaire de cette boîte.',
+    en: 'Day planned for this box’s weekly record.',
+    ja: 'この容器で週次記録を行う予定の曜日です。',
+  },
+  plannedWeekdayDialogTitle: {
+    fr: 'Modifier le jour de relevé',
+    en: 'Edit the record day',
+    ja: '記録日を編集',
+  },
+  plannedWeekdayForbidden: {
+    fr: 'Ce compte ne peut pas modifier le jour de relevé. Merci de contacter un administrateur.',
+    en: 'This account cannot change the record day. Please contact your administrator.',
+    ja: 'このアカウントでは記録日を変更できません。管理者に連絡してください。',
+  },
+  plannedWeekdayLabel: { fr: 'Jour de relevé', en: 'Record day', ja: '記録日' },
+  plannedWeekdayNone: { fr: 'Aucun jour', en: 'No day', ja: '曜日なし' },
   saveMeasurement: {
     fr: 'Enregistrer le relevé',
     en: 'Save this record',

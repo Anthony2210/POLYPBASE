@@ -16,6 +16,7 @@ from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
@@ -215,6 +216,8 @@ def _record_failed_login(*, account, email, client_ip):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password"), name="dispatch")
+@method_decorator(sensitive_variables("password"), name="dispatch")
 class SessionLoginAPIView(APIView):
     """Create a Django session for the React login form."""
 
@@ -351,6 +354,8 @@ class PasswordResetRequestAPIView(APIView):
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password", "token"), name="dispatch")
+@method_decorator(sensitive_variables("password", "token"), name="dispatch")
 class PasswordResetConfirmAPIView(APIView):
     """Set a new password from a link produced by the request endpoint."""
 

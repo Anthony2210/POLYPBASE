@@ -108,12 +108,11 @@ const components = {
 const labelKeys = {
   title: 'qrLabelTitle',
   close: 'close',
-  download: 'qrLabelDownload',
+  physicalPreview: 'qrLabelPhysicalPreview',
   print: 'print',
   qrCode: 'qrCode',
   addToSelection: 'qrLabelAddToSelection',
   alreadySelected: 'qrLabelAlreadySelected',
-  selectionCount: 'qrLabelSelectionCount',
   viewSelection: 'qrLabelViewSelection',
   ...Object.fromEntries(
     [
@@ -123,6 +122,8 @@ const labelKeys = {
       'qrLabelResourceUnavailable',
       'qrLabelImagePreparationFailed',
       'qrLabelPreparationFailed',
+      'qrLabelStrainNameTooLong',
+      'qrLabelStrainNameTooLongBatch',
       'qrLabelRetry',
     ].map((key) => [key, key]),
   ),
@@ -180,6 +181,10 @@ function render(kind, language, sourceBox = box, overrides = {}) {
       return [prop, catalogues[language][key]];
     }),
   );
+  labels.selectionCount = (count) =>
+    count === 1
+      ? catalogues[language].qrLabelSelectedSingular
+      : catalogues[language].qrLabelSelectedPlural;
   return components[kind]({
     box: sourceBox,
     language,
@@ -280,7 +285,7 @@ for (const kind of Object.keys(components)) {
       }
       assert.equal(
         nodes(footer).filter((node) => node.type === 'button').length,
-        2,
+        kind === 'qr' ? 1 : 2,
       );
       const html = renderToStaticMarkup(tree);
       assert.match(html, /class="icon-button box-dialog-close"/);
@@ -357,31 +362,42 @@ for (const kind of Object.keys(components)) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`qr ${language}: image-only screen preview stays separate from the physical print label`, () => {
+  test(`qr ${language}: rotated screen preview stays separate from the physical print label`, () => {
     const tree = render('qr', language);
     const body = one(tree, 'box-dialog-body');
-    const scan = one(tree, 'utility-qr-scan');
+    const preview = one(tree, 'qr-label-modal-preview');
     const physical = one(tree, 'utility-qr-physical');
-    assert.ok(nodes(body).includes(scan));
+    const frame = children(preview)[0];
+    assert.equal(frame.props.className, 'qr-label-print-frame');
+    assert.equal(frame.props.role, 'img');
+    assert.equal(
+      frame.props['aria-label'],
+      catalogues[language].qrLabelPhysicalPreview,
+    );
+    assert.equal(frame.props.style['--label-preview-ratio'], '41 / 28');
+    assert.ok(nodes(body).includes(preview));
     assert.ok(nodes(body).includes(physical));
-    assert.equal(nodes(scan).includes(physical), false);
+    assert.equal(nodes(preview).includes(physical), false);
     assert.equal(physical.props['aria-hidden'], 'true');
-    const preview = children(scan)[0];
-    const label = children(physical)[0];
-    assert.equal(preview.type, QrLabel);
-    assert.equal(preview.props.variant, 'preview');
-    assert.equal(preview.props.showMetadata, false);
+    assert.equal(
+      nodes(tree).some((node) => node.props?.variant === 'preview'),
+      false,
+      'the standalone scan QR is gone; only the label variants remain',
+    );
+    const label = children(frame)[0];
+    const sheet = children(physical)[0];
     assert.equal(label.type, QrLabel);
     assert.equal(label.props.variant, 'label');
-    assert.equal(label.props.className, 'qr-label-print-sheet');
-    assert.deepEqual(preview.props.item, label.props.item);
-    assert.equal(preview.props.altLabel, catalogues[language].qrCode);
+    assert.equal(sheet.props.className, 'qr-label-print-sheet');
+    assert.deepEqual(label.props.item, sheet.props.item);
+    assert.equal(label.props.altLabel, catalogues[language].qrCode);
     assert.equal(
       nodes(one(tree, 'box-dialog-actions'))
         .filter((node) => node.type === 'button')
         .map(text)
         .join('|'),
-      `${catalogues[language].qrLabelDownload}|${catalogues[language].print}`,
+      catalogues[language].print,
+      'the dialog footer offers Print only',
     );
   });
 
@@ -393,7 +409,12 @@ for (const language of ['fr', 'en']) {
     );
     assert.deepEqual(
       fields.map((field) => field.props.name),
-      ['children.0.thermal_zone_id', 'children.0.allocated_polyps', 'notes'],
+      [
+        'children.0.thermal_zone_id',
+        'children.0.allocated_polyps',
+        'copy_planned_weekday',
+        'notes',
+      ],
     );
     const allocationField = fields.find(
       (field) => field.props.name === 'children.0.allocated_polyps',
@@ -518,7 +539,7 @@ for (const [component, digest] of [
 for (const [path, digest] of [
   [
     'components/box-utility-dialogs.css',
-    'b885eb6ab879543d710d2912847d6330152f4b8595d2fe5d74a1a6f40ddf83ae',
+    '0c44ef52e7dd5ce6f89f913c8cd383bf423934fe31d477b4a61ef9f525533833',
   ],
   [
     'styles/responsive/tablet.css',
@@ -931,18 +952,6 @@ for (const viewport of [
         ],
         'wrap',
       );
-    assert.equal(
-      rule('.utility-qr-scan', viewport, utilityRules).width,
-      viewport.height <= 600
-        ? viewport.width <= 479
-          ? 'min(100%, 160px)'
-          : 'min(100%, 144px)'
-        : viewport.width <= 639
-          ? 'min(100%, 192px)'
-          : compact
-            ? 'min(100%, 176px)'
-            : 'min(100%, 224px)',
-    );
     assert.equal(
       rule('.utility-qr-physical', viewport, utilityRules).display,
       'none',
