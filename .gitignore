@@ -5,6 +5,8 @@ __pycache__/
 # Local databases are development artifacts.
 db.sqlite3
 backend/db.sqlite3
+# Parallel test runs generate backend/default_<n>.sqlite3 files.
+backend/*.sqlite3
 
 # Local environment files must not be committed.
 .env
