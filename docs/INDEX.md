@@ -35,7 +35,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Tests, browser QA, and migrations in an isolated environment | [Development and QA](operations/development-qa.md) |
 | Release, backups, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
-| Alert emails for failed VM services, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
+| Alert emails for failed VM services, stale probes, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
 | Sync the FR/EN/JA review queue to the Google Sheet | [i18n sheet sync](operations/i18n-sheet-sync.md) |
 | Use Polypbase in the laboratory or Administration | [User guide](user/guide.md) |
