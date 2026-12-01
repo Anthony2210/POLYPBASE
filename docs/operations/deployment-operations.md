@@ -253,7 +253,8 @@ The command performs the following steps itself:
 2. runs Django checks, checks for missing migrations, runs backend tests, and builds the frontend;
 3. verifies the VM's public SSH fingerprint;
 4. transfers the version-controlled Linux runner and verifies its SHA-256 digest;
-5. acquires a lock to prevent simultaneous deployments;
+5. takes the [shared deploy lock](#shared-deploy-lock) to prevent simultaneous
+   deployments and migrations;
 6. fetches `origin/main` and checks that it is the requested commit and a fast-forward
    from production, then refuses unsupported build inputs (see below);
 7. stages the requested commit with `git archive` in the release directory
@@ -299,6 +300,52 @@ migration, management command, or test imports it, so the staged
 `check`, `check --deploy`, `migrate --plan`, and `migrate --check` do not see it,
 and the runner does not link or copy it. Never commit it, copy it into a release
 directory, or quote its contents in logs, issues, or pull requests.
+
+### Shared deploy lock
+
+The deploy runner (`deploy_release.sh`), the migration broker and the dedicated
+migrator (`run_dedicated_migrations.sh`) take one lock, so no two of them ever
+overlap: `/var/lib/polypbase/deploy.lock`.
+
+- Its directory, `/var/lib/polypbase`, is `root:root 0755`: the web account
+  cannot create, replace or delete anything in it.
+- Root creates the file once, `root:polypbase 0660`. No script ever creates or
+  truncates it: each opens it read-only, and a missing file stops the run with a
+  clear error.
+- After taking the lock, each consumer checks that the path still names the
+  locked inode (`st_dev`, `st_ino`) and refuses otherwise. Before opening it, the
+  deploy refuses a directory writable by its own (web) account, the broker one
+  that is not root-owned or that the web account can write (asked as that
+  account, so ACLs count), and the dedicated migrator one that is not root-owned
+  or is group/other writable.
+
+It is a persistent file rather than a `tmpfiles.d` entry under `/run`: it is
+created once at install like the other root-owned paths, does not depend on
+boot-time ordering, and a missing file then always means an installation error,
+never a race after a reboot. Its content is never used.
+
+The previous lock, `/srv/polypbase/deploy.lock`, sat in a directory the web
+account can write, so it could be swapped under a running migration. It is no
+longer used; it may stay or be removed by root.
+
+**Install it before the first deploy of a commit that contains this change.**
+The deploy uploads the runner from the target commit, so that deploy already
+uses the new path and stops with `deploy lock ... is missing; root must create
+it` if the file is absent (nothing live changes). As root, when no deploy or
+migration is running:
+
+```bash
+stat -c '%U:%G %a %n' /var/lib/polypbase      # expect root:root 755
+test ! -e /var/lib/polypbase/deploy.lock && \
+    install -o root -g polypbase -m 0660 /dev/null /var/lib/polypbase/deploy.lock
+# Only where the dedicated migrator is used: it opens the lock read-only.
+setfacl -m u:polypbase_migrator:r /var/lib/polypbase/deploy.lock
+stat -c '%U:%G %a %n' /var/lib/polypbase/deploy.lock   # expect root:polypbase 660
+sudo -u polypbase test -w /var/lib/polypbase && echo WRONG || echo ok
+```
+
+To roll back to code from before this change, nothing is needed: that code uses
+the old path, and the new file is harmless.
 
 ### Deployment backup broker
 
@@ -737,8 +784,10 @@ code as root. In one invocation it:
 1. checks its own installation, `/etc/polypbase/migration-broker.json`, its state
    directory, and that `polypbase_migrator` shares no UID or group with root or
    `polypbase`;
-2. takes `/srv/polypbase/deploy.lock` (the deploy's lock) without creating,
-   truncating or following it, and keeps it until it exits, so a deploy and a
+2. takes the [shared deploy lock](#shared-deploy-lock) without creating,
+   truncating or following it, after checking that its directory is root-owned
+   and not writable by the web account, then checks that the path still names
+   the locked inode. It keeps the lock until it exits, so a deploy and a
    migration never overlap;
 3. fetches `main` from the configured GitHub URL into its root-owned mirror and
    requires the commit to be exactly `origin/main`, the same rule as the deploy
@@ -753,7 +802,8 @@ code as root. In one invocation it:
    (`uv sync --frozen --no-build --no-editable`: hash-locked wheels only, no build
    code runs as root, no Python download);
 6. as `polypbase_migrator`, checks with `psql -w` that peer authentication gives
-   `session_user=box1902_migrator`, `current_user=box1902_owner`, not superuser;
+   `session_user=box1902_migrator` and `current_user=box1902_owner`, and that
+   neither role is a superuser;
 7. as `polypbase_migrator`, prints `migrate --plan` and saves it as
    `migrate-plan.txt`, then requires `migrate --check` to agree with it. Nothing
    pending ends with `MIGRATION_NOTHING_PENDING`; `plan` mode ends with
@@ -775,8 +825,15 @@ and is not the web key). The staged tree has no `.env`; the broker refuses one.
 No password exists anywhere: the connection is peer authentication on the local
 socket.
 
+Every child run as `polypbase_migrator` has a time limit: 60 seconds for the
+`psql` identity check, 10 minutes for `migrate --plan` and `migrate --check`,
+60 minutes for `migrate`. On expiry the broker kills the child's whole process
+group and stops with `MIGRATION_ERROR`; `schema=unchanged` if `migrate` had not
+started, `schema=unknown` if it had (PostgreSQL rolls back the interrupted
+migration's transaction; earlier ones in the run stay applied).
+
 The web checkout `/srv/polypbase/app`, its venv and its `.env` are never read or
-executed. The only path under `/srv/polypbase` the broker opens is the lock file.
+executed, and the broker opens nothing under `/srv/polypbase`.
 
 #### Output lines
 
@@ -851,24 +908,47 @@ runs a migration. Stop at the first unexpected result.
 sudo -V | head -n 1                       # 1.9.10 or later (sudoers regex arguments)
 /usr/bin/python3 --version                 # must satisfy .python-version (3.13)
 id polypbase_migrator; id polypbase; id polypbase_backup
-ls -l /usr/local/libexec/polypbase-deployment-backup /srv/polypbase/deploy.lock
-ls -ld /var/lib/polypbase /etc/polypbase
-test -x /usr/lib/postgresql/18/bin/psql && echo psql-ok
-ls -l /usr/local/bin/uv                    # must be root:root and not group/other writable
+getent passwd polypbase_migrator | cut -d: -f7   # expect /usr/sbin/nologin
+passwd -S polypbase_migrator | cut -d' ' -f2      # expect L (locked)
+grep -rn 'polypbase_migrator' /etc/sudoers /etc/sudoers.d/   # expect nothing
+sudo -l -U polypbase | grep -E '\((ALL|root|polypbase_migrator)'   # expect nothing
+stat -L -c '%U:%G %a %n' /usr/bin/git /usr/bin/tar /usr/bin/python3 /usr/bin/test \
+    /usr/lib/postgresql/18/bin/psql /usr/local/bin/uv \
+    /usr/local/libexec/polypbase-deployment-backup   # all root:root, no group/other write
+stat -c '%U:%G %a %n' /var/lib/polypbase /etc/polypbase /var/lib/polypbase/deploy.lock
+                                           # root:root 755, root:root 755, root:polypbase 660
 grep -n 'box1902_migrator\|polypbase_migration' \
     /etc/postgresql/18/main/pg_hba.conf /etc/postgresql/18/main/pg_ident.conf
 ls -l /etc/sudoers.d/
 sudo -u postgres psql -p 5433 -XAtc "SELECT m.rolname, r.rolname, a.set_option, a.inherit_option, a.admin_option
   FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
   WHERE m.rolname = 'box1902_migrator'"     # expect box1902_migrator|box1902_owner|t|f|f
+sudo -u postgres psql -p 5433 -XAtc "SELECT rolname, rolsuper FROM pg_roles
+  WHERE rolname IN ('box1902_migrator', 'box1902_owner') ORDER BY rolname"
+                                           # expect box1902_migrator|f and box1902_owner|f
+sudo -u postgres psql -p 5433 -XAtc "SELECT line_number, database, user_name, auth_method, options
+  FROM pg_hba_file_rules WHERE type = 'local'
+  AND database && ARRAY['all', 'polypbase', 'sameuser', 'samerole']
+  AND (user_name && ARRAY['all', 'box1902_migrator']
+       OR EXISTS (SELECT 1 FROM unnest(user_name) u WHERE u LIKE '+%'))
+  ORDER BY line_number"                    # every local rule that could match the migrator
 curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com/   # expect 200
 ```
 
-`polypbase_migrator` must have its own primary group and no group shared with
-`polypbase` or root. `box1902_migrator` must be a non-superuser login whose only
-membership is the SET-only membership in `box1902_owner` from the Box 1902
-provisioning. The current `pg_hba.conf` must not already route
-`box1902_migrator` through a broader `local` rule.
+`polypbase_migrator` must be a locked system account with a `nologin` shell,
+its own primary group and no group shared with `polypbase` or root, and no sudo
+rule may let `polypbase` act as it (or as `ALL` or root). `box1902_migrator`
+must be a non-superuser login whose only membership is the SET-only membership in
+`box1902_owner` from the Box 1902 provisioning, and `box1902_owner` must not be a
+superuser either. The shared deploy lock must already exist
+([Shared deploy lock](#shared-deploy-lock)).
+
+The `pg_hba_file_rules` query lists every `local` rule that could match
+`box1902_migrator` on this database. The new peer line must be inserted **above
+the first of them**: PostgreSQL uses the first matching line, so an earlier rule
+with another method (`scram-sha-256`, `md5`, `password`, `trust`, `reject`) or a
+`peer` rule without the map would take precedence. For a `+group` rule, check
+whether `box1902_migrator` is a member; if unsure, insert above it.
 
 **Installation.**
 
@@ -914,7 +994,7 @@ provisioning. The current `pg_hba.conf` must not already route
 
 5. With the cluster administrator's approval, add the line from
    `deploy/migration-broker/pg_hba.conf` to `/etc/postgresql/18/main/pg_hba.conf`
-   **before** any broader `local` rule, and the line from
+   **above every rule the pre-check listed**, and the line from
    `deploy/migration-broker/pg_ident.conf` to
    `/etc/postgresql/18/main/pg_ident.conf`. Keep a copy of both files first,
    then reload (no restart):
@@ -926,8 +1006,10 @@ provisioning. The current `pg_hba.conf` must not already route
    pg_ctlcluster 18 main reload
    ```
 
-   No grant or role change is needed: the broker uses the privileges
-   `box1902_migrator` already has. Never map `polypbase` or root to it.
+   The `pg_hba.conf` database field (`polypbase` in the shipped line) must equal
+   `NAME` in `/etc/polypbase/migration-broker.json`; change both together if the
+   database is renamed. No grant or role change is needed: the broker uses the
+   privileges `box1902_migrator` already has. Never map `polypbase` or root to it.
 
 **Verification.**
 
@@ -939,8 +1021,18 @@ cd / && sudo -u polypbase_migrator env -i PGOPTIONS='-c role=box1902_owner' \
                                    # expect box1902_migrator|box1902_owner, no prompt
 cd / && sudo -u polypbase /usr/lib/postgresql/18/bin/psql -X -w -h /var/run/postgresql \
     -p 5433 -U box1902_migrator -d polypbase -c 'SELECT 1'
-                                   # must fail: the web account is not mapped
+                                   # MANDATORY: must fail, the web account is not mapped
+sudo -u postgres psql -p 5433 -XAtc "SELECT line_number, database, user_name, auth_method, options
+  FROM pg_hba_file_rules WHERE type = 'local'
+  AND database && ARRAY['all', 'polypbase', 'sameuser', 'samerole']
+  AND (user_name && ARRAY['all', 'box1902_migrator']
+       OR EXISTS (SELECT 1 FROM unnest(user_name) u WHERE u LIKE '+%'))
+  ORDER BY line_number" | head -n 1
+                # expect the new line: {polypbase}|{box1902_migrator}|peer|{map=polypbase_migration}
 ```
+
+Do not continue if the `polypbase` connection succeeds or if the first matching
+rule is not the new peer line: undo with the rollback below.
 
 Then, from the owner's PC, `.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi -Migration Plan`
 must end with `MIGRATION_NOTHING_PENDING` or `MIGRATION_PLAN_OK`. Keep the
@@ -962,7 +1054,7 @@ rm -rf /var/cache/polypbase-migration-broker
 
 If the copies are gone, delete only the two added lines instead. Keep
 `/var/lib/polypbase/migration-broker/releases` if a run happened: it is the audit
-trail.
+trail. Keep `/var/lib/polypbase/deploy.lock`: the deploy uses it.
 
 #### Security impact
 
@@ -1241,7 +1333,10 @@ A restore is a separate operation, using an authorized identity distinct from th
 ### Recovery with the dedicated migrator
 
 For exceptional migrations only; ordinary ones use the
-[migration broker](#ordinary-migrations-with-the-migration-broker).
+[migration broker](#ordinary-migrations-with-the-migration-broker). Export the
+controls from a commit that uses the [shared deploy lock](#shared-deploy-lock),
+and give `polypbase_migrator` read access to it (ACL above); an older runner
+would lock the former path and could overlap a deploy.
 
 1. Identify the full target commit and the commit containing the reviewed controls; verify their fingerprints. Prepare a control bundle and target snapshot installed by root outside the web checkout. The broker's identity remains separate from the migrator's.
 2. Capture the dedicated JSON plan and establish it for the exact identity, database, and snapshot. Have the plan and `COMMIT:SHA256` approval reviewed before any execution; an approximate plan or a text release plan is not equivalent.
