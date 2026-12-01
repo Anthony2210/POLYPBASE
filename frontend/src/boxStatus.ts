@@ -7,7 +7,10 @@ type BoxStatusPresentation = {
   tone: BoxStatusTone;
 };
 
-const statusLabels: Record<'fr' | 'en', Record<string, BoxStatusPresentation>> = {
+const statusLabels: Record<
+  'fr' | 'en',
+  Record<string, BoxStatusPresentation>
+> = {
   fr: {
     pending_review: { label: 'À vérifier', tone: 'warning' },
     active: { label: 'Active', tone: 'alive' },
@@ -31,11 +34,17 @@ export function getBoxStatusPresentation(
   status: string,
   language: Language,
 ): BoxStatusPresentation {
-  const presentation = statusLabels[language === 'ja' ? 'en' : language][status];
-  const japaneseLabel = language === 'ja' && presentation ? japaneseStatusLabels[status] : undefined;
+  const presentation =
+    statusLabels[language === 'ja' ? 'en' : language][status];
+  const japaneseLabel =
+    language === 'ja' && presentation
+      ? japaneseStatusLabels[status]
+      : undefined;
   if (japaneseLabel) return { ...presentation, label: japaneseLabel };
-  return presentation ?? {
-    label: status.replaceAll('_', ' '),
-    tone: 'neutral',
-  };
+  return (
+    presentation ?? {
+      label: status.replaceAll('_', ' '),
+      tone: 'neutral',
+    }
+  );
 }

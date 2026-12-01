@@ -932,7 +932,7 @@ test('administration account targets use normalized business details, never the 
   const adminSource = readSource('../src/components/AdminAuditSection.tsx');
   assert.match(
     adminSource,
-    /formatReadableUserIdentity\(entry\.user_identity\) \|\| t\('historicalUser'\)/,
+    /formatReadableUserIdentity\(entry\.user_identity\) \|\|\s*t\('historicalUser'\)/,
   );
   assert.doesNotMatch(adminSource, /\{entry\.user\}/);
 });
@@ -1683,7 +1683,7 @@ test('complete deltas retain zero and use shared accessible old/new markup', () 
   const css = readSource('../src/styles/components/audit-timeline.css');
   assert.match(source, /audit-inline-value-old/);
   assert.match(source, /audit-inline-value-new/);
-  assert.match(source, /audit-change-arrow" aria-hidden="true">→/);
+  assert.match(source, /audit-change-arrow" aria-hidden="true">\s*→/);
   assert.match(source, /t\('auditPrevious'\)/);
   assert.match(source, /t\('auditNew'\)/);
   assert.match(source, /!item.isDelta/);
@@ -1699,11 +1699,11 @@ test('complete deltas retain zero and use shared accessible old/new markup', () 
   assert.match(source, /\{label\} \{note\}/);
   assert.match(
     css,
-    /\.audit-inline-value-old \{ color: var\(--color-danger-hover\)/,
+    /\.audit-inline-value-old \{\s*color: var\(--color-danger-hover\)/,
   );
   assert.match(
     css,
-    /\.audit-inline-value-new \{ color: var\(--color-success\)/,
+    /\.audit-inline-value-new \{\s*color: var\(--color-success\)/,
   );
   assert.equal(tFr('auditBusinessNoteLabel'), 'Note :');
   assert.equal(tEn('auditBusinessNoteLabel'), 'Note:');
@@ -2490,7 +2490,7 @@ test('linked action popover displays the authorized actor supplied by the payloa
   const popoverCss = readSource('../src/styles/components/popovers.css');
   assert.match(
     source,
-    /formatReadableUserIdentity\(linkedEntry\.user_identity\) \|\| t\('historicalUser'\)/,
+    /formatReadableUserIdentity\(linkedEntry\.user_identity\) \|\|\s*t\('historicalUser'\)/,
   );
   assert.match(source, /auditLinkedActionAuthor/);
   assert.equal(tFr('auditLinkedActionAuthor'), 'par {name}');
@@ -2502,7 +2502,7 @@ test('linked action popover displays the authorized actor supplied by the payloa
   );
   assert.match(
     popoverCss,
-    /\.audit-linked-action-author \{[^}]*font-size: \.7rem;[^}]*\}/s,
+    /\.audit-linked-action-author \{[^}]*font-size: 0?\.7rem;[^}]*\}/s,
   );
 });
 
@@ -2910,7 +2910,10 @@ test('family options render eight choices in laboratory-first presentation order
     sectionSource,
     /setFamilyOptions\(response\.family_options \?\? \[\]\)/,
   );
-  assert.match(sectionSource, /const counts = new Map\(familyOptions\?\.map/);
+  assert.match(
+    sectionSource,
+    /const counts = new Map\(\s*familyOptions\?\.map/,
+  );
   assert.match(sectionSource, /const allCount = familyOptions\?\.reduce/);
   assert.equal(
     JSON.stringify(
@@ -2949,8 +2952,8 @@ test('administration header stacks the date filter below the family filters', ()
     filterBarStart,
   );
   const filterBarSource = sectionSource.slice(filterBarStart, filterBarEnd);
-  const familyFiltersStart = sectionSource.indexOf(
-    '<div className="admin-audit-family-filters"',
+  const familyFiltersStart = sectionSource.search(
+    /<div\s+className="admin-audit-family-filters"/,
   );
   const dateFilterStart = sectionSource.indexOf(
     '<label className="admin-audit-date-filter">',
@@ -3003,11 +3006,11 @@ test('administration header stacks the date filter below the family filters', ()
   assert.doesNotMatch(administrationCss, /\.admin-audit-result-count/);
   assert.match(
     administrationCss,
-    /\.admin-audit-family-filters button \{[^}]*min-height: 36px;[^}]*padding: 0 var\(--space-3\);[^}]*font-size: .76rem;/s,
+    /\.admin-audit-family-filters button \{[^}]*min-height: 36px;[^}]*padding: 0 var\(--space-3\);[^}]*font-size: 0?\.76rem;/s,
   );
   assert.match(
     administrationCss,
-    /\.admin-audit-family-filters small \{[^}]*font-size: .66rem;/s,
+    /\.admin-audit-family-filters small \{[^}]*font-size: 0?\.66rem;/s,
   );
   assert.match(sectionSource, /onSelect=\{\(\) => selectFamily\(''\)\}/);
   assert.match(sectionSource, /setDateFilter\(event\.target\.value\)/);
@@ -3060,11 +3063,11 @@ test('family filter pills are ergonomic controls with uniform hit areas', () => 
   );
   assert.match(
     filtersCss,
-    /\.admin-audit-family-filters button\[aria-pressed='true'\] \{[^}]*background: var\(--color-primary-faint\);/s,
+    /\.admin-audit-family-filters button\[aria-pressed=["']true["']\] \{[^}]*background: var\(--color-primary-faint\);/s,
   );
   assert.match(
     filtersCss,
-    /\.admin-audit-family-filters button\[aria-pressed='true'\]:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-primary-soft\);/s,
+    /\.admin-audit-family-filters\s+button\[aria-pressed=["']true["']\]:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-primary-soft\);/s,
   );
 
   // Keyboard and screen-reader affordances stay intact.
@@ -3074,7 +3077,7 @@ test('family filter pills are ergonomic controls with uniform hit areas', () => 
   );
   assert.match(
     sectionSource,
-    /role="group" aria-label=\{t\('adminAuditFilterFamily'\)\}/,
+    /role="group"\s+aria-label=\{t\('adminAuditFilterFamily'\)\}/,
   );
   assert.match(sectionSource, /aria-pressed=\{isSelected\}/);
 });
@@ -3130,18 +3133,17 @@ test('journal identities reuse the Team and Inventory name and box-code treatmen
     adminCss.indexOf('.box-inventory-identity a {'),
     adminCss.indexOf('.box-inventory-cell a {'),
   );
-  const auditBoxLinkStart = timelineCss.indexOf(':is(.profile-action-summary');
-  const auditBoxLinkCss = timelineCss.slice(
-    auditBoxLinkStart,
-    timelineCss.indexOf(':is(.profile-action-summary', auditBoxLinkStart + 1),
-  );
+  const [auditBoxLinkStart, auditBoxLinkEnd] = [
+    ...timelineCss.matchAll(/:is\(\s*\.profile-action-summary/g),
+  ].map((match) => match.index);
+  const auditBoxLinkCss = timelineCss.slice(auditBoxLinkStart, auditBoxLinkEnd);
 
   // The author is a real emphasis element, like the member name column.
   assert.match(sectionSource, /<strong className="admin-audit-author">/);
   assert.match(authorCss, /color: var\(--color-ink\);/);
-  assert.match(authorCss, /font-size: .82rem;/);
+  assert.match(authorCss, /font-size: 0?\.82rem;/);
   assert.match(memberNameCss, /color: var\(--color-ink\);/);
-  assert.match(memberNameCss, /font-size: .82rem;/);
+  assert.match(memberNameCss, /font-size: 0?\.82rem;/);
 
   // The box code keeps the Inventory identity link signature.
   assert.match(boxCodeCss, /color: var\(--color-primary-hover\);/);
@@ -3175,11 +3177,11 @@ test('action titles and inline values reuse the Polypbase display typography', (
   // Quiet labels, readable values: the Inventory count pattern.
   assert.match(
     timelineCss,
-    /\.audit-inline-label \{ color: var\(--color-muted\); \}/,
+    /\.audit-inline-label \{\s*color: var\(--color-muted\);\s*\}/,
   );
   assert.match(
     timelineCss,
-    /\.audit-inline-value \{ color: var\(--color-ink\); font-weight: 600; \}/,
+    /\.audit-inline-value \{\s*color: var\(--color-ink\);\s*font-weight: 600;\s*\}/,
   );
   assert.match(timelineSource, /className="audit-inline-label"/);
   assert.match(timelineSource, /className="audit-inline-value"/);
@@ -3310,11 +3312,11 @@ test('Profile and Admin share inline summaries without duplicating resolved box 
     assert.match(source, /<AuditPrimarySummary/);
     assert.match(
       source,
-      /<AuditInlineBusinessSummary entry=\{entry\} description=\{entry\.description\} details=\{entry\.business_details\}/,
+      /<AuditInlineBusinessSummary\s+entry=\{entry\}\s+description=\{entry\.description\}\s+details=\{entry\.business_details\}/,
     );
     assert.match(
       source,
-      /hasInlineBoxSummary \|\| hasSubcultureSummary \? null/,
+      /hasInlineBoxSummary \|\|\s*hasSubcultureSummary \? null/,
     );
     assert.match(
       source,
@@ -3323,7 +3325,7 @@ test('Profile and Admin share inline summaries without duplicating resolved box 
     // Masking the parent is conditional on the rich child+parent summary.
     assert.match(
       source,
-      /const hasSubcultureSummary = hasAuditSubcultureSummary\(entry\.business_details\);/,
+      /const hasSubcultureSummary = hasAuditSubcultureSummary\(\s*entry\.business_details,?\s*\);/,
     );
   }
 });
@@ -3584,7 +3586,7 @@ test('inline facts use normalized business data and never expose raw metadata', 
   for (const source of sources.slice(0, 2)) {
     assert.match(
       source,
-      /<AuditInlineBusinessSummary entry=\{entry\} description=\{entry\.description\} details=\{entry\.business_details\}/,
+      /<AuditInlineBusinessSummary\s+entry=\{entry\}\s+description=\{entry\.description\}\s+details=\{entry\.business_details\}/,
     );
     assert.doesNotMatch(
       source,
@@ -3635,7 +3637,7 @@ test('linked measurement popup is lazy, anchored, retryable, and chronological',
   assert.match(source, /role="dialog"/);
   assert.match(
     source,
-    /apiGet<LinkedAuditResponse>\(`\/api\/accounts\/audit-log\/\$\{entryId\}\/linked\/`/,
+    /apiGet<LinkedAuditResponse>\(\s*`\/api\/accounts\/audit-log\/\$\{entryId\}\/linked\/`/,
   );
   assert.match(
     source,
@@ -3645,7 +3647,7 @@ test('linked measurement popup is lazy, anchored, retryable, and chronological',
   assert.match(source, /<time dateTime=\{linkedEntry\.effective_at\}>/);
   assert.match(
     source,
-    /<AuditInlineBusinessSummary entry=\{linkedEntry\} description=\{linkedEntry\.description\} details=\{linkedEntry\.business_details\}/,
+    /<AuditInlineBusinessSummary\s+entry=\{linkedEntry\}\s+description=\{linkedEntry\.description\}\s+details=\{linkedEntry\.business_details\}/,
   );
   assert.match(
     source,

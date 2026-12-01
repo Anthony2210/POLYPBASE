@@ -13,11 +13,15 @@ export function buildChartWindow(
   windowMonths: number,
 ): ChartWindow {
   const dates = sourceDates
-    .filter((value): value is string => Boolean(value && isValidChartDate(value)))
+    .filter((value): value is string =>
+      Boolean(value && isValidChartDate(value)),
+    )
     .map((value) => value.slice(0, 10))
     .sort();
   const today = startOfLocalDay(new Date());
-  const latestDataDate = dates.length ? parseChartDate(dates[dates.length - 1]) : today;
+  const latestDataDate = dates.length
+    ? parseChartDate(dates[dates.length - 1])
+    : today;
   const anchorDate = latestDataDate > today ? latestDataDate : today;
   const firstDate = dates.length
     ? parseChartDate(dates[0])
@@ -48,13 +52,14 @@ export function getLatestChartWindowOffset(
   if (!latest) return 0;
   const date = parseChartDate(latest);
   const today = startOfLocalDay(new Date());
-  const latestSourceDate = dates.length ? parseChartDate(dates[dates.length - 1]) : date;
+  const latestSourceDate = dates.length
+    ? parseChartDate(dates[dates.length - 1])
+    : date;
   const anchorDate = latestSourceDate > today ? latestSourceDate : today;
-  const months = (
-    (anchorDate.getFullYear() - date.getFullYear()) * 12
-    + anchorDate.getMonth()
-    - date.getMonth()
-  );
+  const months =
+    (anchorDate.getFullYear() - date.getFullYear()) * 12 +
+    anchorDate.getMonth() -
+    date.getMonth();
   const requestedOffset = Math.max(
     0,
     months - (addChartMonths(anchorDate, -months) < date ? 1 : 0),
@@ -71,7 +76,11 @@ export function addChartMonths(date: Date, months: number) {
   const day = result.getDate();
   result.setDate(1);
   result.setMonth(result.getMonth() + months);
-  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  const lastDay = new Date(
+    result.getFullYear(),
+    result.getMonth() + 1,
+    0,
+  ).getDate();
   result.setDate(Math.min(day, lastDay));
   return result;
 }
@@ -86,9 +95,16 @@ export function toChartDateString(date: Date) {
   return localDate.toISOString().slice(0, 10);
 }
 
-function getMaximumOffset(firstDate: Date, anchorDate: Date, windowMonths: number) {
+function getMaximumOffset(
+  firstDate: Date,
+  anchorDate: Date,
+  windowMonths: number,
+) {
   let offset = 0;
-  while (addChartMonths(addChartMonths(anchorDate, -offset), -windowMonths) > firstDate) {
+  while (
+    addChartMonths(addChartMonths(anchorDate, -offset), -windowMonths) >
+    firstDate
+  ) {
     offset += 1;
   }
   return offset;

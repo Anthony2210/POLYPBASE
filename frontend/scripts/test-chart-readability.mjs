@@ -37,9 +37,10 @@ function compile(source, dependencies = {}) {
   });
   return exports;
 }
-const utility = (name) =>
+const utility = (name, dependencies = {}) =>
   compile(
     readFileSync(new URL(`../src/utils/${name}.ts`, import.meta.url), 'utf8'),
+    dependencies,
   );
 const environmentFormat = utility('environmentFormat');
 const chart = compile(chartSource, {
@@ -49,7 +50,9 @@ const chart = compile(chartSource, {
   'd3-shape': shapes,
   '../utils/userIdentity': utility('userIdentity'),
   '../utils/dateFormat': utility('dateFormat'),
-  '../utils/chartBiology': utility('chartBiology'),
+  '../utils/chartBiology': utility('chartBiology', {
+    './environmentFormat': environmentFormat,
+  }),
   '../utils/chartLocations': utility('chartLocations'),
   '../utils/environmentFormat': environmentFormat,
 });
@@ -184,7 +187,9 @@ function mountTrendChart(overrides = {}) {
     'd3-shape': shapes,
     '../utils/userIdentity': utility('userIdentity'),
     '../utils/dateFormat': utility('dateFormat'),
-    '../utils/chartBiology': utility('chartBiology'),
+    '../utils/chartBiology': utility('chartBiology', {
+      './environmentFormat': environmentFormat,
+    }),
     '../utils/chartLocations': utility('chartLocations'),
     '../utils/environmentFormat': environmentFormat,
   }).default;
@@ -385,7 +390,7 @@ test('one temperature toggle hides daily and weekly evidence without changing ma
   );
   assert.ok(control.props['aria-label'].includes('Temperature: 0.000'));
   assert.doesNotMatch(control.props['aria-label'], /08\/01\/2026/);
-  control.props.onClick(clickEvent());
+  control.props.onMouseEnter();
   nodes = view.render();
   const tooltipText = nodeText(chartTooltip(nodes));
   assert.ok(
@@ -481,7 +486,7 @@ test('French and English rendered legends and tooltips omit the removed temperat
           ? 'Mesuré pour la période :'
           : 'Measured for the period:',
       );
-      temperatureControls(nodes)[0].props.onClick(clickEvent());
+      temperatureControls(nodes)[0].props.onMouseEnter();
       nodes = view.render();
       assert.doesNotMatch(nodeText(nodes), removed);
       const popup = nodeText(chartTooltip(nodes));
@@ -578,7 +583,7 @@ test('French and English use the temperature label and retain expanded-axis deta
       0,
     );
     assert.ok(nodeText(nodes).includes(catalog.temperatureOutsideScale));
-    temperatureControls(nodes)[0].props.onClick(clickEvent());
+    temperatureControls(nodes)[0].props.onMouseEnter();
     nodes = view.render();
     assert.ok(
       nodeText(chartTooltip(nodes)).includes(catalog.dailyTemperatureAggregate),
@@ -586,7 +591,7 @@ test('French and English use the temperature label and retain expanded-axis deta
     assert.ok(
       nodeText(chartTooltip(nodes)).includes(catalog.temperatureOutsideScale),
     );
-    temperatureControls(nodes)[2].props.onClick(clickEvent());
+    temperatureControls(nodes)[2].props.onMouseEnter();
     nodes = view.render();
     assert.ok(
       nodeText(chartTooltip(nodes)).includes(`${catalog.temperature} (°C)`),
@@ -1271,62 +1276,64 @@ test('rendered temperature axis and legend survive empty/loading/failed props, w
   }
 });
 
-test('temperature hover/focus are transient; click, Enter and Space pin exact details and selection guides', () => {
+test('temperature hover/focus are transient; click, Enter and Space never pin details', () => {
   const harness = mountTrendChart();
   let nodes = harness.render();
   let point = temperatureControls(nodes)[1];
   const frame = axisFrame(nodes);
   assert.equal(point.props.role, 'button');
   assert.equal(point.props.tabIndex, 0);
-  assert.equal(point.props['aria-pressed'], false);
+  assert.equal('aria-pressed' in point.props, false);
   assert.equal(selectionGuide(nodes), undefined);
   point.props.onMouseEnter();
   nodes = harness.render();
-  assert.equal(nodeText(chartTooltip(nodes)).includes('22'), true);
+  assert.equal(nodeText(chartTooltip(nodes)).includes('22.0 °C'), true);
   assert.equal(
     temperatureControls(nodes)[1].props['aria-describedby'],
     chartTooltip(nodes).props.id,
   );
-  assert.equal(temperatureControls(nodes)[1].props['aria-pressed'], false);
   assert.equal(selectionGuide(nodes), undefined, 'Hover is not selection');
   point.props.onMouseLeave();
   assert.equal(chartTooltip(harness.render()), undefined);
   point.props.onFocus();
   nodes = harness.render();
-  assert.ok(nodeText(chartTooltip(nodes)).includes('Cold room'));
-  assert.equal(temperatureControls(nodes)[1].props['aria-pressed'], false);
+  assert.ok(nodeText(chartTooltip(nodes)).includes('22.0 °C'));
+  assert.ok(
+    !nodeText(chartTooltip(nodes)).includes('Cold room'),
+    'the temperature tooltip shows no location line',
+  );
   point.props.onBlur();
   assert.equal(chartTooltip(harness.render()), undefined);
 
   for (const activation of ['click', 'Enter', ' ']) {
     nodes = harness.render();
     point = temperatureControls(nodes)[1];
+    point.props.onMouseEnter();
+    nodes = harness.render();
     const event = activation === 'click' ? clickEvent() : keyEvent(activation);
     point.props[activation === 'click' ? 'onClick' : 'onKeyDown'](event);
-    assert.equal(
-      activation === 'click' ? event.stopped : event.prevented,
-      true,
-    );
+    if (activation === 'click') {
+      assert.equal(event.stopped, true);
+    } else {
+      assert.equal(event.prevented ?? false, false);
+    }
     nodes = harness.render();
     point = temperatureControls(nodes)[1];
-    assert.equal(point.props['aria-pressed'], true, activation);
+    assert.equal('aria-pressed' in point.props, false, activation);
     assert.equal(
-      temperatureControls(nodes).filter((node) => node.props['aria-pressed'])
+      temperatureControls(nodes).filter((node) => 'aria-pressed' in node.props)
         .length,
-      1,
+      0,
     );
-    assert.ok(hasClass(point, 'is-selected'));
-    assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
-    assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature22.0 °C'));
-    const dot = temperatureMarker(point);
-    assert.equal(selectionGuide(nodes).props.x1, markerX(dot));
-    assert.equal(selectionGuide(nodes).props.x2, markerX(dot));
+    assert.ok(!hasClass(point, 'is-selected'));
+    assert.equal(hasClass(chartTooltip(nodes), 'is-pinned'), false);
+    assert.ok(nodeText(chartTooltip(nodes)).includes('22.0 °C'));
+    assert.equal(selectionGuide(nodes), undefined);
     assert.equal(axisFrame(nodes), frame);
     const escapeEvent = keyEvent('Escape');
     point.props.onKeyDown(escapeEvent);
     assert.equal(escapeEvent.prevented, true);
     nodes = harness.render();
-    assert.equal(temperatureControls(nodes)[1].props['aria-pressed'], false);
     assert.equal(selectionGuide(nodes), undefined);
     assert.equal(chartTooltip(nodes), undefined);
   }
@@ -1347,7 +1354,12 @@ test('box tooltips keep full continuous and Japanese source names at both chart 
   });
   for (const [index, name] of names.entries()) {
     temperatureControls(view.render())[index].props.onFocus();
-    assert.ok(nodeText(chartTooltip(view.render())).includes(name));
+    const tooltip = nodeText(chartTooltip(view.render()));
+    assert.ok(tooltip.includes(index === 0 ? '0.0 °C' : '39.0 °C'));
+    assert.ok(
+      !tooltip.includes(name),
+      'the temperature tooltip shows no location line',
+    );
     temperatureControls(view.render())[index].props.onBlur();
     assert.equal(chartTooltip(view.render()), undefined);
   }
@@ -1399,7 +1411,7 @@ test('temperature arrow/Home/End navigation focuses temperature queries, includi
     );
     assert.equal(
       nodeText(chartTooltip(nodes)).includes(
-        to === 2 ? 'Warm room' : 'Cold room',
+        to === 2 ? '24.0 °C' : to === 1 ? '22.0 °C' : '0.0 °C',
       ),
       true,
     );
@@ -1409,7 +1421,9 @@ test('temperature arrow/Home/End navigation focuses temperature queries, includi
       'Focus navigation does not silently pin',
     );
     assert.ok(
-      temperatureControls(nodes).every((node) => !node.props['aria-pressed']),
+      temperatureControls(nodes).every(
+        (node) => !('aria-pressed' in node.props),
+      ),
     );
   }
   const ignored = keyEvent('Tab', { currentTarget: { ownerSVGElement: svg } });
@@ -1418,7 +1432,7 @@ test('temperature arrow/Home/End navigation focuses temperature queries, includi
   assert.equal(queries.length, 7);
 });
 
-test('temperature toggle preserves biological selection and axes while clearing hidden temperature details', () => {
+test('temperature toggle preserves focused biological details and axes while clearing hidden temperature details', () => {
   const harness = mountTrendChart();
   let nodes = harness.render();
   const frame = axisFrame(nodes);
@@ -1426,12 +1440,10 @@ test('temperature toggle preserves biological selection and axes while clearing 
   const measurement = nodes.find(
     (node) => node.props?.['data-measurement-index'] === 1,
   );
-  measurement.props.onClick(clickEvent());
+  measurement.props.onFocus();
   nodes = harness.render();
-  const biologicalGuide = JSON.stringify(selectionGuide(nodes).props);
   const biologicalDetail = nodeText(chartTooltip(nodes));
   temperatureControls(nodes)[0].props.onMouseEnter();
-  temperatureControls(nodes)[0].props.onFocus();
   temperatureLegend(nodes).props.onClick();
   nodes = harness.render();
   assert.equal(temperatureLegend(nodes).props['aria-pressed'], false);
@@ -1444,13 +1456,11 @@ test('temperature toggle preserves biological selection and axes while clearing 
     0,
   );
   assert.equal(
-    nodes.find((node) => node.props?.['data-measurement-index'] === 1).props[
-      'aria-pressed'
-    ],
-    true,
+    'aria-pressed' in
+      nodes.find((node) => node.props?.['data-measurement-index'] === 1).props,
+    false,
   );
   assert.equal(nodeText(chartTooltip(nodes)), biologicalDetail);
-  assert.equal(JSON.stringify(selectionGuide(nodes).props), biologicalGuide);
   assert.equal(axisFrame(nodes), frame);
   assert.equal(biologyGeometry(nodes), biology);
 
@@ -1459,40 +1469,38 @@ test('temperature toggle preserves biological selection and axes while clearing 
   const point = temperatureControls(nodes)[2];
   point.props.onFocus();
   point.props.onMouseEnter();
-  point.props.onClick(clickEvent());
   nodes = harness.render();
-  assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
+  assert.ok(nodeText(chartTooltip(nodes)).includes('24.0 °C'));
   temperatureLegend(nodes).props.onClick();
   nodes = harness.render();
   assert.equal(chartTooltip(nodes), undefined);
-  assert.equal(selectionGuide(nodes), undefined);
   assert.equal(axisFrame(nodes), frame);
   assert.equal(biologyGeometry(nodes), biology);
   temperatureLegend(nodes).props.onClick();
   nodes = harness.render();
   assert.equal(temperatureControls(nodes).length, 3);
   assert.ok(
-    temperatureControls(nodes).every((node) => !node.props['aria-pressed']),
+    temperatureControls(nodes).every((node) => !('aria-pressed' in node.props)),
   );
   assert.equal(
     chartTooltip(nodes),
     undefined,
-    'Re-enabling must not resurrect hidden focus/hover/pin',
+    'Re-enabling must not resurrect hidden focus/hover details',
   );
 });
 
-test('Box selectionScope resets temperature pins and legend visibility but not chart geometry', () => {
+test('Box selectionScope resets temperature details and legend visibility but not chart geometry', () => {
   const harness = mountTrendChart();
   let nodes = harness.render();
   const frame = axisFrame(nodes);
-  temperatureControls(nodes)[1].props.onClick(clickEvent());
+  temperatureControls(nodes)[1].props.onMouseEnter();
   nodes = harness.render();
-  assert.ok(selectionGuide(nodes));
+  assert.ok(nodeText(chartTooltip(nodes)).includes('22.0 °C'));
   nodes = harness.render({ selectionScope: 'box-2' });
   assert.equal(selectionGuide(nodes), undefined);
   assert.equal(chartTooltip(nodes), undefined);
   assert.ok(
-    temperatureControls(nodes).every((node) => !node.props['aria-pressed']),
+    temperatureControls(nodes).every((node) => !('aria-pressed' in node.props)),
   );
   temperatureLegend(nodes).props.onClick();
   nodes
@@ -1510,12 +1518,12 @@ test('Box selectionScope resets temperature pins and legend visibility but not c
   assert.equal(axisFrame(nodes), frame);
 });
 
-test('temperature zone/date identity retains a pin across overlapping windows and refreshed sources', () => {
+test('temperature zone/date identity retains a hover across overlapping windows and refreshed sources', () => {
   const harness = mountTrendChart();
   let nodes = harness.render();
   const selected = temperatureControls(nodes)[1];
   assert.equal(selected.key, 'temperature-7-2026-01-08');
-  selected.props.onClick(clickEvent());
+  selected.props.onMouseEnter();
   nodes = harness.render({ startDate: '2026-01-05', endDate: '2026-01-25' });
   const retained = temperatureControls(nodes)[0];
   assert.equal(
@@ -1525,13 +1533,11 @@ test('temperature zone/date identity retains a pin across overlapping windows an
   );
   assert.equal(retained.props['data-temperature-index'], 0);
   assert.equal(
-    retained.props['aria-pressed'],
-    true,
-    'Window effects preserve a still-visible pin',
+    chartTooltip(nodes),
+    undefined,
+    'Window changes clear the transient hover',
   );
-  assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
-  const retainedDot = temperatureMarker(retained);
-  assert.equal(selectionGuide(nodes).props.x1, markerX(retainedDot));
+  retained.props.onMouseEnter();
   nodes = harness.render({
     temperatures: [
       {
@@ -1549,23 +1555,25 @@ test('temperature zone/date identity retains a pin across overlapping windows an
     ],
   });
   assert.equal(temperatureControls(nodes)[0].key, selected.key);
-  assert.equal(temperatureControls(nodes)[0].props['aria-pressed'], true);
-  assert.ok(nodeText(chartTooltip(nodes)).includes('21.8 °C'));
   assert.ok(
-    nodeText(chartTooltip(nodes)).includes('Renamed room'),
-    'Details resolve from current data, not stale pin objects',
+    nodeText(chartTooltip(nodes)).includes('21.8 °C'),
+    'Details resolve from current data, not stale hover objects',
+  );
+  assert.ok(
+    !nodeText(chartTooltip(nodes)).includes('Renamed room'),
+    'The temperature tooltip shows no location line',
   );
   nodes = harness.render({ startDate: '2026-01-15' });
   assert.equal(chartTooltip(nodes), undefined);
   assert.equal(selectionGuide(nodes), undefined);
   assert.ok(
-    temperatureControls(nodes).every((node) => !node.props['aria-pressed']),
+    temperatureControls(nodes).every((node) => !('aria-pressed' in node.props)),
   );
 });
 
-test('removed or null temperature sources cannot display stale hovered, focused or pinned details', () => {
+test('removed or null temperature sources cannot display stale hovered or focused details', () => {
   const harness = mountTrendChart();
-  for (const handler of ['onMouseEnter', 'onFocus', 'onClick']) {
+  for (const handler of ['onMouseEnter', 'onFocus']) {
     for (const replacement of [
       [],
       [{ date: '2026-01-08', average_temperature_c: null, zone_id: 7 }],
@@ -1649,7 +1657,7 @@ test('rendered sparse daily observations retain zero and round only the displaye
     nodes.some((node) => hasClass(node, 'bio-trend-empty')),
     false,
   );
-  points[0].props.onClick(clickEvent());
+  points[0].props.onMouseEnter();
   nodes = harness.render();
   assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature0.0 °C'));
   assert.equal(JSON.stringify(temperatures), original);
@@ -1709,13 +1717,16 @@ test('outlier -2/43 temperatures use one continuous line and exact details on th
     const displayedValue = `${value.toFixed(1)} °C`;
     assert.ok(point.props['aria-label'].includes(displayedValue));
     assert.ok(point.props['aria-label'].includes(note));
-    point.props.onClick(clickEvent());
+    point.props.onMouseEnter();
     nodes = harness.render();
     assert.ok(
       nodeText(chartTooltip(nodes)).includes(`Temperature${displayedValue}`),
     );
     assert.ok(nodeText(chartTooltip(nodes)).includes(note));
-    assert.equal(temperatureControls(nodes)[index].props['aria-pressed'], true);
+    assert.equal(
+      'aria-pressed' in temperatureControls(nodes)[index].props,
+      false,
+    );
   }
 });
 
@@ -1855,7 +1866,7 @@ test('capture coincidence shares one tooltip value and real sources without any 
         }
         temperatureControls(nodes)[0].props.onClick(clickEvent());
         nodes = harness.render();
-        assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
+        assert.equal(hasClass(chartTooltip(nodes), 'is-pinned'), false);
         assert.equal(
           temperatureMarker(temperatureControls(nodes)[0]).type,
           'rect',
@@ -1863,28 +1874,35 @@ test('capture coincidence shares one tooltip value and real sources without any 
         assert.equal(
           temperatureChoices(nodes).length,
           0,
-          'No replacement card when pinned',
+          'No replacement card while the detail is shown',
         );
-        assert.equal(temperatureControls(nodes)[0].props['aria-pressed'], true);
-        assert.ok(selectionGuide(nodes));
+        assert.equal(
+          'aria-pressed' in temperatureControls(nodes)[0].props,
+          false,
+        );
+        assert.equal(selectionGuide(nodes), undefined);
         temperatureControls(nodes)[0].props.onBlur();
-        assert.ok(
-          hasClass(chartTooltip(harness.render()), 'is-pinned'),
-          'Blur retains the pinned combined detail',
+        assert.equal(
+          chartTooltip(harness.render()),
+          undefined,
+          'Blur hides the combined detail',
         );
         temperatureControls(nodes)[0].props.onKeyDown(keyEvent('Escape'));
         nodes = harness.render();
         assert.equal(chartTooltip(nodes), undefined);
         assert.equal(selectionGuide(nodes), undefined);
         for (const key of ['Enter', ' ']) {
+          temperatureControls(nodes)[0].props.onFocus();
+          nodes = harness.render();
           temperatureControls(nodes)[0].props.onKeyDown(keyEvent(key));
           nodes = harness.render();
-          assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
           assert.ok(
             nodeText(chartTooltip(nodes)).includes(
               catalog.temperatureCombinedSources,
             ),
+            'Enter and Space keep the focus detail without pinning',
           );
+          assert.equal(hasClass(chartTooltip(nodes), 'is-pinned'), false);
           temperatureControls(nodes)[0].props.onKeyDown(keyEvent('Escape'));
           nodes = harness.render();
         }
@@ -2065,7 +2083,7 @@ test('different values, distinct days, unknown sources, nulls and single sources
     );
     const displayedValues = [];
     for (let index = 0; index < count; index++) {
-      temperatureControls(nodes)[index].props.onClick(clickEvent());
+      temperatureControls(nodes)[index].props.onMouseEnter();
       nodes = harness.render();
       const text = nodeText(chartTooltip(nodes));
       const valueNode = chartNodes(chartTooltip(nodes)).find(
@@ -2246,25 +2264,31 @@ test('coincident same-day same-value zones retain separate native temperature bu
     );
     assert.ok(nodeText(button).includes(room));
     button.props.onMouseEnter();
-    assert.ok(nodeText(chartTooltip(harness.render())).includes(room));
+    assert.ok(
+      nodeText(chartTooltip(harness.render())).includes(visibleValue),
+      'Hover shows the value without a location line',
+    );
     button.props.onMouseLeave();
     assert.equal(chartTooltip(harness.render()), undefined);
     button.props.onFocus();
-    assert.ok(nodeText(chartTooltip(harness.render())).includes(room));
+    assert.ok(nodeText(chartTooltip(harness.render())).includes(visibleValue));
     button.props.onBlur();
     assert.equal(chartTooltip(harness.render()), undefined);
     button.props.onClick();
     nodes = harness.render();
-    assert.equal(choices(nodes)[index].props['aria-pressed'], true);
-    assert.equal(choices(nodes)[1 - index].props['aria-pressed'], false);
-    assert.ok(nodeText(chartTooltip(nodes)).includes(room));
-    assert.equal(selectionGuide(nodes).props.x1, markerX(dots[index]));
+    assert.ok(nodeText(chartTooltip(nodes)).includes(visibleValue));
+    assert.ok(
+      choices(nodes).every(
+        (node) => !('aria-pressed' in node.props),
+        'Choosing an overlapping reading never pins it',
+      ),
+    );
+    assert.equal(selectionGuide(nodes), undefined);
     button = choices(nodes)[index];
     button.props.onKeyDown(keyEvent('Escape'));
     nodes = harness.render();
     assert.equal(chartTooltip(nodes), undefined);
     assert.equal(selectionGuide(nodes), undefined);
-    assert.ok(choices(nodes).every((node) => !node.props['aria-pressed']));
   }
   temperatureLegend(nodes).props.onClick();
   assert.equal(choices(harness.render()).length, 0);
@@ -2324,7 +2348,9 @@ test('location changes use the shared movement translation in every chart entry 
       'd3-shape': shapes,
       '../utils/userIdentity': utility('userIdentity'),
       '../utils/dateFormat': utility('dateFormat'),
-      '../utils/chartBiology': utility('chartBiology'),
+      '../utils/chartBiology': utility('chartBiology', {
+        './environmentFormat': environmentFormat,
+      }),
       '../utils/chartLocations': utility('chartLocations'),
       '../utils/environmentFormat': environmentFormat,
     }).default({
@@ -2573,7 +2599,7 @@ test('dense series keep every reading and partition hit areas instead of coverin
   assert.match(chartSource, /data-measurement-index=\{measurementIndex\}/);
   assert.match(
     chartSource,
-    /handleMeasurementKey\(keyEvent, detail, measurementIndex\)/,
+    /handleMeasurementKey\(keyEvent, measurementIndex\)/,
   );
   assert.deepEqual(
     JSON.parse(
@@ -2824,7 +2850,9 @@ test('same-day events stay separate chart controls with exact details and no bad
       'd3-shape': shapes,
       '../utils/userIdentity': utility('userIdentity'),
       '../utils/dateFormat': utility('dateFormat'),
-      '../utils/chartBiology': utility('chartBiology'),
+      '../utils/chartBiology': utility('chartBiology', {
+        './environmentFormat': environmentFormat,
+      }),
       '../utils/chartLocations': utility('chartLocations'),
       '../utils/environmentFormat': environmentFormat,
     }).default;
@@ -2963,7 +2991,7 @@ test('same-day events stay separate chart controls with exact details and no bad
   assert.match(css, /min-height: 44px/);
 });
 
-test('successive clicks on the shared SVG target cycle every exact event and Escape retains focus', () => {
+test('coincident events keep independent controls; hover and focus reveal each without click cycling', () => {
   for (const language of ['fr', 'en']) {
     const locale = loadI18n().translations[language];
     const events = [
@@ -3004,7 +3032,6 @@ test('successive clicks on the shared SVG target cycle every exact event and Esc
     let nodes,
       markers,
       activeId = null;
-    const focusCalls = [];
     function render() {
       nodes = view.render();
       markers = nodes.filter((node) => hasClass(node, 'bio-trend-event'));
@@ -3014,7 +3041,6 @@ test('successive clicks on the shared SVG target cycle every exact event and Esc
             if (activeId === marker.key) return;
             markers.find((item) => item.key === activeId)?.props.onBlur();
             activeId = marker.key;
-            focusCalls.push(activeId);
             marker.props.onFocus();
           },
         });
@@ -3029,72 +3055,53 @@ test('successive clicks on the shared SVG target cycle every exact event and Esc
     );
     const axes = axisFrame(nodes),
       biology = biologyGeometry(nodes);
-    // The last-painted group receives every click at the shared line, not each hidden sibling.
-    for (let index = 0; index < events.length + 1; index++) {
-      const target = markers.at(-1);
-      assert.ok(
-        chartNodes(target).some((node) =>
-          hasClass(node, 'bio-trend-event-hit-area'),
-        ),
-      );
-      if (index === 0) {
-        target.props.onMouseEnter();
-        target.props.onFocus(); // Browsers may focus the pointer target before dispatching click.
-        activeId = target.key;
-        render();
-      }
-      const pointer = {
-        pointerType: index % 2 ? 'touch' : 'mouse',
-        prevented: false,
-        preventDefault() {
-          this.prevented = true;
-        },
-      };
-      markers.at(-1).props.onPointerDown(pointer);
-      assert.equal(
-        pointer.prevented,
-        true,
-        'pointer default focus cannot reset the selected sibling before click',
-      );
-      const click = clickEvent();
-      markers.at(-1).props.onClick(click);
-      render();
-      const expected = events[index % events.length];
-      assert.equal(click.stopped, true);
-      assert.equal(
-        activeId,
-        expected.id,
-        'actual focus follows the cycled event, not the topmost sibling',
-      );
-      const selected = markers.find((marker) => marker.key === activeId);
-      assert.equal(
-        chartTooltip(nodes).props['aria-label'],
-        selected.props['aria-label'],
-      );
-      assert.ok(nodeText(chartTooltip(nodes)).includes(expected.detail));
-      // Re-entering the shared target must not restore its own, unrelated event detail.
-      markers.at(-1).props.onMouseLeave();
-      markers.at(-1).props.onMouseEnter();
+    // Every coincident event stays its own focusable control with its own detail.
+    for (const [index, event] of events.entries()) {
+      const marker = markers[index];
+      markers.find((item) => item.key === activeId)?.props.onBlur();
+      marker.props.onMouseEnter();
       render();
       assert.equal(
         chartTooltip(nodes).props['aria-label'],
-        selected.props['aria-label'],
+        marker.props['aria-label'],
+        'hover reveals this event, not the topmost sibling',
       );
-      assert.deepEqual(
-        markers.map((marker) => marker.props.transform),
-        coordinates,
-      );
-      assert.equal(axisFrame(nodes), axes);
-      assert.equal(biologyGeometry(nodes), biology);
+      assert.ok(nodeText(chartTooltip(nodes)).includes(event.detail));
+      marker.props.onMouseLeave();
+      assert.equal(chartTooltip(view.render()), undefined);
+      markers.find((item) => item.key === activeId)?.props.onBlur();
+      activeId = marker.key;
+      marker.props.onFocus();
+      render();
+      assert.equal(marker.props.tabIndex, 0);
       assert.equal(
-        nodes.filter((node) => hasClass(node, 'bio-trend-event-choice')).length,
-        0,
+        chartTooltip(nodes).props['aria-label'],
+        marker.props['aria-label'],
+        'keyboard focus reveals this event',
       );
     }
-    assert.deepEqual(focusCalls, [
-      ...events.map((event) => event.id),
-      events[0].id,
-    ]);
+    // A click on the shared target never cycles to another event's detail.
+    const focused = markers.find((marker) => marker.key === activeId);
+    const click = clickEvent();
+    markers.at(-1).props.onClick(click);
+    render();
+    assert.equal(click.stopped, true);
+    assert.equal(
+      chartTooltip(nodes).props['aria-label'],
+      focused.props['aria-label'],
+      'click does not steal the focused event detail',
+    );
+    assert.ok(nodeText(chartTooltip(nodes)).includes(events[4].detail));
+    assert.deepEqual(
+      markers.map((marker) => marker.props.transform),
+      coordinates,
+    );
+    assert.equal(axisFrame(nodes), axes);
+    assert.equal(biologyGeometry(nodes), biology);
+    assert.equal(
+      nodes.filter((node) => hasClass(node, 'bio-trend-event-choice')).length,
+      0,
+    );
     const focusedBeforeEscape = activeId;
     const escapeEvent = keyEvent('Escape');
     markers
@@ -3105,37 +3112,23 @@ test('successive clicks on the shared SVG target cycle every exact event and Esc
     assert.equal(
       chartTooltip(nodes),
       undefined,
-      'Escape clears pinned, hover and focus detail',
+      'Escape clears hover and focus detail',
     );
     assert.equal(
       activeId,
       focusedBeforeEscape,
       'Escape never blurs the focused SVG control',
     );
-    // Each sibling is still independently reachable and activatable with the keyboard.
-    for (let index = 0; index < events.length; index++) {
-      markers.find((marker) => marker.key === activeId)?.props.onBlur();
-      activeId = events[index].id;
-      markers[index].props.onFocus();
+    // Enter and Space stay inert: they never pin a detail.
+    for (const key of ['Enter', ' ']) {
+      const activate = keyEvent(key);
+      markers.at(-1).props.onKeyDown(activate);
       render();
-      assert.equal(markers[index].props.tabIndex, 0);
-      assert.equal(
-        chartTooltip(nodes).props['aria-label'],
-        markers[index].props['aria-label'],
-      );
-      const activate = keyEvent(index % 2 ? ' ' : 'Enter');
-      markers[index].props.onKeyDown(activate);
-      render();
-      assert.equal(activate.prevented, true);
-      assert.equal(
-        chartTooltip(nodes).props['aria-label'],
-        markers[index].props['aria-label'],
-      );
-      assert.ok(nodeText(chartTooltip(nodes)).includes(events[index].detail));
+      assert.equal(activate.prevented ?? false, false);
+      assert.equal(chartTooltip(nodes), undefined);
     }
   }
 });
-
 test('event hit targets paint above same-day record rectangles without taking over the whole record area', () => {
   for (const kind of [
     'movement',
@@ -3208,11 +3201,15 @@ test('event hit targets paint above same-day record rectangles without taking ov
       control.props.onFocus();
       nodes = view.render();
       assert.ok(chartTooltip(nodes));
+      // Enter and Space never pin anything: focus alone keeps the detail open.
       control.props.onKeyDown(keyEvent('Enter'));
       nodes = view.render();
-      assert.ok(hasClass(chartTooltip(nodes), 'is-pinned'));
+      assert.ok(chartTooltip(nodes));
+      assert.ok(!hasClass(chartTooltip(nodes), 'is-pinned'));
       control.props.onKeyDown(keyEvent('Escape'));
+      assert.equal(chartTooltip(view.render()), undefined);
       control.props.onBlur();
+      assert.equal(chartTooltip(view.render()), undefined);
     }
     assert.equal(
       view.render().filter((node) => hasClass(node, 'bio-trend-event-choice'))
@@ -3545,6 +3542,9 @@ const tracking = compile(
     '../i18n': {},
     '../utils/chartWindow': utility('chartWindow'),
     '../utils/biologicalTimeline': utility('biologicalTimeline'),
+    '../utils/chartBiology': utility('chartBiology', {
+      './environmentFormat': environmentFormat,
+    }),
     './BiologicalTrendChart': chart,
     './ChartWindowControls': {},
     '../hooks/useTemperatureHistory': {},
@@ -3637,7 +3637,7 @@ test('tracking zoom retains offscreen step owners and clips each edge without an
     const fullNodes = view.render();
     const marker = fullNodes.find((node) => hasClass(node, 'bio-trend-event'));
     assert.ok(marker);
-    marker.props.onClick(clickEvent());
+    marker.props.onMouseEnter();
     assert.ok(chartTooltip(view.render()));
     const narrowed = tracking.prepareSharedChartData(
       { measurements: [], polypStates: [] },
@@ -3672,7 +3672,7 @@ test('tracking zoom retains offscreen step owners and clips each edge without an
     assert.equal(
       chartTooltip(nodes),
       undefined,
-      'hidden owner cannot retain a pinned detail',
+      'hidden owner cannot retain a hovered detail',
     );
     assert.equal(
       nodes.filter((node) => hasClass(node, 'bio-trend-event')).length,

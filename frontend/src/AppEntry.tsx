@@ -9,7 +9,8 @@ const App = lazy(() => import('./App'));
 export default function AppEntry() {
   const [path, setPath] = useState(window.location.pathname);
   const isDesktopApp = useIsDesktopApp();
-  const blockedAdministration = path.startsWith('/administration') && !isDesktopApp;
+  const blockedAdministration =
+    path.startsWith('/administration') && !isDesktopApp;
   const retiredSharing = isSharedPath(path);
   useLayoutEffect(() => {
     if (!blockedAdministration && !retiredSharing) return;
@@ -23,7 +24,11 @@ export default function AppEntry() {
   }, []);
   if (blockedAdministration || retiredSharing) return null;
   const t = createTranslator(getStoredInterfaceLanguage() ?? 'fr');
-  return <Suspense fallback={<PageLoader variant="profile" label={t('pageLoading')} />}>
-    <App />
-  </Suspense>;
+  return (
+    <Suspense
+      fallback={<PageLoader variant="profile" label={t('pageLoading')} />}
+    >
+      <App />
+    </Suspense>
+  );
 }

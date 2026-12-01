@@ -11,7 +11,7 @@ LIVE_APP_DIR="${POLYPBASE_APP_DIR:-/srv/polypbase/app}"
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 BACKUP_DIR="${POLYPBASE_BACKUP_DIR:-/var/lib/polypbase/migration-backups}"
-LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/srv/polypbase/deploy.lock}"
+LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/var/lib/polypbase/deploy.lock}"
 # The operator authenticates this control bundle separately from the app commit.
 CONTROL_DIR="${POLYPBASE_MIGRATION_CONTROL_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
 MODE="${1:-}"
@@ -24,6 +24,25 @@ EXPECTED_OWNER="box1902_owner"
 fail() {
     printf 'MIGRATION_ERROR step=%s message=%s\n' "${CURRENT_STEP:-initialization}" "$*" >&2
     exit 1
+}
+
+acquire_deploy_lock() {
+    # Same root-created lock as the deploy and the migration broker, opened
+    # read-only (root grants this account read access by ACL). Its directory must
+    # be root-owned and not group/other writable, so the web account cannot
+    # replace it, and after locking the path must still name the locked inode.
+    local parent="${LOCK_FILE%/*}" owner mode
+    [[ -f "$LOCK_FILE" && ! -L "$LOCK_FILE" ]] || \
+        fail "deploy lock $LOCK_FILE is missing; root must create it at install"
+    # An unreadable directory leaves both empty, which is refused below.
+    read -r owner mode < <(stat -c '%u %a' -- "$parent" 2>/dev/null || true) || true
+    if [[ "$owner" != 0 || ! "$mode" =~ ^[0-7]+$ ]] || (( (8#$mode & 8#022) != 0 )); then
+        fail "deploy lock directory $parent must be root-owned and not group/other writable"
+    fi
+    exec 9<"$LOCK_FILE" || fail "could not open the deploy lock $LOCK_FILE"
+    flock -n 9 || fail "another deployment is already running"
+    [[ "$(stat -L -c '%d:%i' /dev/fd/9)" == "$(stat -c '%d:%i' -- "$LOCK_FILE" 2>/dev/null || true)" ]] || \
+        fail "deploy lock $LOCK_FILE was replaced while locking"
 }
 
 trusted_git() {
@@ -179,13 +198,12 @@ if __name__ == "__main__":
         sys.exit(1)
 PREFLIGHT
 CURRENT_STEP="release identity"
-for command in git flock cmp sha256sum; do
+for command in git flock stat cmp sha256sum; do
     command -v "$command" >/dev/null 2>&1 || fail "required command is unavailable: $command"
 done
 [[ -d "$APP_DIR/.git" ]] || fail "application repository not found at $APP_DIR"
 [[ -x "$APP_DIR/.venv/bin/python" ]] || fail "Python virtual environment is missing"
-exec 9>"$LOCK_FILE"
-flock -n 9 || fail "another deployment is already running"
+acquire_deploy_lock
 assert_checkout
 
 CURRENT_STEP="dedicated connection"

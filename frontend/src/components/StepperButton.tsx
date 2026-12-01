@@ -1,4 +1,11 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 export default function StepperButton({
   'aria-label': ariaLabel,
@@ -55,7 +62,9 @@ export default function StepperButton({
   return (
     <button
       type="button"
-      className={isPressed ? 'count-stepper-button is-pressed' : 'count-stepper-button'}
+      className={
+        isPressed ? 'count-stepper-button is-pressed' : 'count-stepper-button'
+      }
       aria-label={ariaLabel}
       onPointerDown={startRepeat}
       onPointerUp={clearRepeat}

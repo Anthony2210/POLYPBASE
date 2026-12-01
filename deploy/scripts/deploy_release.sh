@@ -6,7 +6,7 @@ umask 027
 
 APP_DIR="${POLYPBASE_APP_DIR:-/srv/polypbase/app}"
 DEPLOY_DIR="${POLYPBASE_DEPLOY_DIR:-/srv/polypbase/deployments}"
-LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/srv/polypbase/deploy.lock}"
+LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/var/lib/polypbase/deploy.lock}"
 TARGET_COMMIT="${1:-}"
 EXPECTED_USER="${POLYPBASE_SERVICE_USER:-polypbase}"
 CURRENT_STEP="initialization"
@@ -36,6 +36,22 @@ remove_staged_source() {
     fi
 }
 
+acquire_deploy_lock() {
+    # Root creates the lock once (root:polypbase 0660) in a root-owned directory;
+    # this script never creates or truncates it. This account (the web account)
+    # must not be able to replace it, and after locking the path must still name
+    # the locked inode.
+    local parent="${LOCK_FILE%/*}"
+    [[ -f "$LOCK_FILE" && ! -L "$LOCK_FILE" ]] || \
+        fail "deploy lock $LOCK_FILE is missing; root must create it before this deploy (see Deployment and operations, migration broker installation)"
+    [[ ! -w "$parent" ]] || \
+        fail "deploy lock directory $parent is writable by $(id -un); it must be root-owned"
+    exec 9<"$LOCK_FILE" || fail "could not open the deploy lock $LOCK_FILE"
+    flock -n 9 || fail "another deployment or migration is already running"
+    [[ "$(stat -L -c '%d:%i' /dev/fd/9)" == "$(stat -c '%d:%i' -- "$LOCK_FILE" 2>/dev/null || true)" ]] || \
+        fail "deploy lock $LOCK_FILE was replaced while locking"
+}
+
 trap 'on_error "$LINENO" "$?"' ERR
 
 (( $# == 1 )) || fail "expected exactly one target commit; migrations require the dedicated runner"
@@ -47,14 +63,13 @@ trap 'on_error "$LINENO" "$?"' ERR
 [[ -x "$APP_DIR/.venv/bin/python" ]] || fail "Python virtual environment is missing"
 [[ -f "$APP_DIR/frontend/package-lock.json" ]] || fail "frontend lock file is missing"
 
-for command in git uv npm flock tee awk tail grep mv mkdir date df sha256sum tar ln rm; do
+for command in git uv npm flock stat tee awk tail grep mv mkdir date df sha256sum tar ln rm; do
     command -v "$command" >/dev/null 2>&1 || fail "required command is unavailable: $command"
 done
 
 cd /
 mkdir -p "$DEPLOY_DIR/releases"
-exec 9>"$LOCK_FILE"
-flock -n 9 || fail "another deployment is already running"
+acquire_deploy_lock
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SHORT_COMMIT="${TARGET_COMMIT:0:8}"

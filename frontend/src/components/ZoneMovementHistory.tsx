@@ -69,11 +69,17 @@ function useZoneMovementHistory(
       `/api/thermal-zones/${zoneId}/history/?direction=${direction}&limit=${limit}&offset=${offset}`,
     )
       .then((response) => {
-        if (isCurrent) setState({ requestKey, response, error: null, isLoading: false });
+        if (isCurrent)
+          setState({ requestKey, response, error: null, isLoading: false });
       })
       .catch((requestError) => {
         if (isCurrent) {
-          setState({ requestKey, response: null, error: requestError, isLoading: false });
+          setState({
+            requestKey,
+            response: null,
+            error: requestError,
+            isLoading: false,
+          });
         }
       });
 
@@ -83,9 +89,10 @@ function useZoneMovementHistory(
   }, [direction, limit, offset, requestKey, zoneId]);
 
   // Hide the previous context before effects run, not just after the next request starts.
-  const currentState = state.requestKey === requestKey
-    ? state
-    : { response: null, error: null, isLoading: zoneId !== null };
+  const currentState =
+    state.requestKey === requestKey
+      ? state
+      : { response: null, error: null, isLoading: zoneId !== null };
   return {
     ...currentState,
     retry: () => setAttempt((current) => current + 1),
@@ -105,13 +112,21 @@ function useZoneMovementSummary(zoneId: number) {
   useEffect(() => {
     let isCurrent = true;
     setState({ requestKey, summary: null, error: null, isLoading: true });
-    void apiGet<ThermalZoneMovementSummary>(`/api/thermal-zones/${zoneId}/history/summary/`)
+    void apiGet<ThermalZoneMovementSummary>(
+      `/api/thermal-zones/${zoneId}/history/summary/`,
+    )
       .then((summary) => {
-        if (isCurrent) setState({ requestKey, summary, error: null, isLoading: false });
+        if (isCurrent)
+          setState({ requestKey, summary, error: null, isLoading: false });
       })
       .catch((requestError) => {
         if (isCurrent) {
-          setState({ requestKey, summary: null, error: requestError, isLoading: false });
+          setState({
+            requestKey,
+            summary: null,
+            error: requestError,
+            isLoading: false,
+          });
         }
       });
 
@@ -120,9 +135,10 @@ function useZoneMovementSummary(zoneId: number) {
     };
   }, [requestKey, zoneId]);
 
-  const currentState = state.requestKey === requestKey
-    ? state
-    : { summary: null, error: null, isLoading: true };
+  const currentState =
+    state.requestKey === requestKey
+      ? state
+      : { summary: null, error: null, isLoading: true };
   return {
     ...currentState,
     retry: () => setAttempt((current) => current + 1),
@@ -144,22 +160,38 @@ function MovementRows({
   showRelatedZone: boolean;
   t: Translator;
 }) {
-  const DirectionIcon = direction === 'arrival' ? ArrowDownToLine : ArrowUpFromLine;
-  const directionLabel = t(direction === 'arrival' ? 'zoneMovementEntries' : 'zoneMovementExits');
+  const DirectionIcon =
+    direction === 'arrival' ? ArrowDownToLine : ArrowUpFromLine;
+  const directionLabel = t(
+    direction === 'arrival' ? 'zoneMovementEntries' : 'zoneMovementExits',
+  );
 
   return (
     <div className="zone-movement-list">
       {movements.map((movement) => {
         const relatedZone = movement.related_zone_name
-          ? (direction === 'arrival'
-              ? t('zoneMovementFrom').replace('{zone}', movement.related_zone_name)
-              : t('zoneMovementTo').replace('{zone}', movement.related_zone_name))
+          ? direction === 'arrival'
+            ? t('zoneMovementFrom').replace(
+                '{zone}',
+                movement.related_zone_name,
+              )
+            : t('zoneMovementTo').replace('{zone}', movement.related_zone_name)
           : null;
-        const interval = movement.historical_interval ? zoneHistoricalIntervalLabel(movement.historical_interval, t) : null;
+        const interval = movement.historical_interval
+          ? zoneHistoricalIntervalLabel(movement.historical_interval, t)
+          : null;
 
         return (
-          <div className={`zone-movement-row is-${direction}`} key={`${movement.event_type}-${movement.transition_id ?? movement.location_id}`}>
-            <DirectionIcon className="zone-movement-direction-icon" size={17} strokeWidth={1.8} aria-hidden="true" />
+          <div
+            className={`zone-movement-row is-${direction}`}
+            key={`${movement.event_type}-${movement.transition_id ?? movement.location_id}`}
+          >
+            <DirectionIcon
+              className="zone-movement-direction-icon"
+              size={17}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
             <div className="box-inventory-identity zone-movement-identity">
               <BoxTrackingPreview
                 boxId={movement.box_id}
@@ -168,8 +200,18 @@ function MovementRows({
                 onOpenBox={(boxId) => onOpenBox(boxId)}
                 t={t}
               />
-              {interval ? <span className="zone-movement-related">{t(direction === 'arrival' ? 'zoneMovementHistoricalEntry' : 'zoneMovementHistoricalExit')}</span> : null}
-              {showRelatedZone && relatedZone ? <span className="zone-movement-related">{relatedZone}</span> : null}
+              {interval ? (
+                <span className="zone-movement-related">
+                  {t(
+                    direction === 'arrival'
+                      ? 'zoneMovementHistoricalEntry'
+                      : 'zoneMovementHistoricalExit',
+                  )}
+                </span>
+              ) : null}
+              {showRelatedZone && relatedZone ? (
+                <span className="zone-movement-related">{relatedZone}</span>
+              ) : null}
             </div>
             <button
               className="zone-movement-open"
@@ -177,8 +219,13 @@ function MovementRows({
               aria-label={`${directionLabel}, ${movement.box_code}, ${interval ?? formatDisplayDateTime(movement.occurred_at!)}`}
               onClick={() => onOpenBox(movement.box_id)}
             >
-              {interval ? <span className="zone-movement-interval">{interval}</span>
-                : <time dateTime={movement.occurred_at!}>{formatDisplayDateTime(movement.occurred_at!)}</time>}
+              {interval ? (
+                <span className="zone-movement-interval">{interval}</span>
+              ) : (
+                <time dateTime={movement.occurred_at!}>
+                  {formatDisplayDateTime(movement.occurred_at!)}
+                </time>
+              )}
             </button>
           </div>
         );
@@ -196,15 +243,25 @@ function getCountTicks(maximum: number) {
   return ticks;
 }
 
-function WeeklyMovementChart({ summary, t }: { summary: ThermalZoneMovementSummary; t: Translator }) {
-  const maximum = Math.max(0, ...summary.weeks.flatMap((week) => [week.entry_count, week.exit_count]));
+function WeeklyMovementChart({
+  summary,
+  t,
+}: {
+  summary: ThermalZoneMovementSummary;
+  t: Translator;
+}) {
+  const maximum = Math.max(
+    0,
+    ...summary.weeks.flatMap((week) => [week.entry_count, week.exit_count]),
+  );
   const ticks = useMemo(() => getCountTicks(maximum), [maximum]);
   const axisMaximum = Math.max(1, ticks[ticks.length - 1] ?? 1);
   const plotWidth = FLOW_CHART_WIDTH - FLOW_CHART_LEFT - FLOW_CHART_RIGHT;
   const plotHeight = FLOW_CHART_BASELINE - FLOW_CHART_TOP;
   const groupWidth = plotWidth / Math.max(1, summary.weeks.length);
   const barWidth = Math.min(16, groupWidth * 0.24);
-  const yForValue = (value: number) => FLOW_CHART_BASELINE - (value / axisMaximum) * plotHeight;
+  const yForValue = (value: number) =>
+    FLOW_CHART_BASELINE - (value / axisMaximum) * plotHeight;
 
   return (
     <div className="zone-movement-flow-chart">
@@ -221,8 +278,15 @@ function WeeklyMovementChart({ summary, t }: { summary: ThermalZoneMovementSumma
           const y = yForValue(tick);
           return (
             <g className="zone-movement-flow-grid" key={tick}>
-              <line x1={FLOW_CHART_LEFT} x2={FLOW_CHART_WIDTH - FLOW_CHART_RIGHT} y1={y} y2={y} />
-              <text x={FLOW_CHART_LEFT - 8} y={y + 4}>{tick}</text>
+              <line
+                x1={FLOW_CHART_LEFT}
+                x2={FLOW_CHART_WIDTH - FLOW_CHART_RIGHT}
+                y1={y}
+                y2={y}
+              />
+              <text x={FLOW_CHART_LEFT - 8} y={y + 4}>
+                {tick}
+              </text>
             </g>
           );
         })}
@@ -249,8 +313,15 @@ function WeeklyMovementChart({ summary, t }: { summary: ThermalZoneMovementSumma
                   height={FLOW_CHART_BASELINE - exitY}
                 />
               ) : null}
-              <text className="zone-movement-flow-week" x={center} y={FLOW_CHART_BASELINE + 19}>
-                {t('zoneMovementWeekShort').replace('{week}', String(week.iso_week))}
+              <text
+                className="zone-movement-flow-week"
+                x={center}
+                y={FLOW_CHART_BASELINE + 19}
+              >
+                {t('zoneMovementWeekShort').replace(
+                  '{week}',
+                  String(week.iso_week),
+                )}
               </text>
             </g>
           );
@@ -300,9 +371,15 @@ function RecentMovementColumn({
           t={t}
         />
       ) : (
-        <p className="muted compact-text">{t(isArrival ? 'zoneMovementEntriesEmpty' : 'zoneMovementExitsEmpty')}</p>
+        <p className="muted compact-text">
+          {t(isArrival ? 'zoneMovementEntriesEmpty' : 'zoneMovementExitsEmpty')}
+        </p>
       )}
-      <button className="secondary-button zone-movement-history-action" type="button" onClick={() => onOpenHistory(direction)}>
+      <button
+        className="secondary-button zone-movement-history-action"
+        type="button"
+        onClick={() => onOpenHistory(direction)}
+      >
         {t(isArrival ? 'zoneMovementAllEntries' : 'zoneMovementAllExits')}
       </button>
     </section>
@@ -325,15 +402,22 @@ export function ZoneRecentMovements({
   const { summary, error, isLoading, retry } = useZoneMovementSummary(zoneId);
 
   return (
-    <section className="zone-page-section zone-recent-movements" aria-busy={isLoading}>
+    <section
+      className="zone-page-section zone-recent-movements"
+      aria-busy={isLoading}
+    >
       <h2>{t('zoneRecentMovementsTitle')}</h2>
-      <p className="sr-only" role="status">{isLoading ? t('loading') : ''}</p>
+      <p className="sr-only" role="status">
+        {isLoading ? t('loading') : ''}
+      </p>
       {isLoading ? (
         <SkeletonRows count={3} />
       ) : error ? (
         <div className="zone-movement-state" role="status">
           <p>{getErrorMessage(error, t('auditValueUnavailable'))}</p>
-          <button className="secondary-button" type="button" onClick={retry}>{t('zoneMovementRetry')}</button>
+          <button className="secondary-button" type="button" onClick={retry}>
+            {t('zoneMovementRetry')}
+          </button>
         </div>
       ) : summary ? (
         <>
@@ -389,30 +473,51 @@ export default function ZoneMovementHistoryPage({
   const contextKey = `${getStoredActiveOrganizationId()}:${zone?.id ?? null}:${direction}`;
   const [pagination, setPagination] = useState({ contextKey, offset: 0 });
   const offset = pagination.contextKey === contextKey ? pagination.offset : 0;
-  if (pagination.contextKey !== contextKey) setPagination({ contextKey, offset: 0 });
-  const setOffset = (nextOffset: number) => setPagination({ contextKey, offset: nextOffset });
-  const history = useZoneMovementHistory(zone?.id ?? null, direction, HISTORY_PAGE_SIZE, offset);
+  if (pagination.contextKey !== contextKey)
+    setPagination({ contextKey, offset: 0 });
+  const setOffset = (nextOffset: number) =>
+    setPagination({ contextKey, offset: nextOffset });
+  const history = useZoneMovementHistory(
+    zone?.id ?? null,
+    direction,
+    HISTORY_PAGE_SIZE,
+    offset,
+  );
 
-  if (isLoading) return <PageLoader variant="zone" label={t('zoneMovementHistoryTitle')} />;
+  if (isLoading)
+    return <PageLoader variant="zone" label={t('zoneMovementHistoryTitle')} />;
 
   if (!zone) {
     return (
       <section className="zone-page">
-        <DetailBackButton label={t('back')} onBack={onBack} desktopClassName="zone-back-button" />
+        <DetailBackButton
+          label={t('back')}
+          onBack={onBack}
+          desktopClassName="zone-back-button"
+        />
         <p className="muted compact-text">{t('noZone')}</p>
       </section>
     );
   }
 
   const response = history.response;
-  const totalPages = Math.max(1, Math.ceil((response?.count ?? 0) / HISTORY_PAGE_SIZE));
+  const totalPages = Math.max(
+    1,
+    Math.ceil((response?.count ?? 0) / HISTORY_PAGE_SIZE),
+  );
   const currentPage = Math.floor(offset / HISTORY_PAGE_SIZE) + 1;
   const startResult = response?.count ? offset + 1 : 0;
-  const endResult = response ? Math.min(offset + response.results.length, response.count) : 0;
+  const endResult = response
+    ? Math.min(offset + response.results.length, response.count)
+    : 0;
 
   return (
     <section className="zone-page zone-movement-history-page">
-      <DetailBackButton label={t('back')} onBack={onBack} desktopClassName="zone-back-button" />
+      <DetailBackButton
+        label={t('back')}
+        onBack={onBack}
+        desktopClassName="zone-back-button"
+      />
 
       <header className="entity-header entity-header--zone zone-sheet-hero zone-history-hero">
         <div className="entity-header__identity zone-sheet-title">
@@ -422,8 +527,15 @@ export default function ZoneMovementHistoryPage({
         </div>
       </header>
 
-      <section className="zone-page-section zone-movement-history-section" aria-busy={history.isLoading}>
-        <div className="zone-movement-direction-switch" role="group" aria-label={t('zoneMovementDirectionFilter')}>
+      <section
+        className="zone-page-section zone-movement-history-section"
+        aria-busy={history.isLoading}
+      >
+        <div
+          className="zone-movement-direction-switch"
+          role="group"
+          aria-label={t('zoneMovementDirectionFilter')}
+        >
           {(['arrival', 'departure'] as const).map((option) => (
             <button
               className={`secondary-button is-${option}`}
@@ -432,18 +544,30 @@ export default function ZoneMovementHistoryPage({
               aria-pressed={direction === option}
               onClick={() => onChangeDirection(option)}
             >
-              {t(option === 'arrival' ? 'zoneMovementEntries' : 'zoneMovementExits')}
+              {t(
+                option === 'arrival'
+                  ? 'zoneMovementEntries'
+                  : 'zoneMovementExits',
+              )}
             </button>
           ))}
         </div>
 
-        <p className="sr-only" role="status">{history.isLoading ? t('loading') : ''}</p>
+        <p className="sr-only" role="status">
+          {history.isLoading ? t('loading') : ''}
+        </p>
         {history.isLoading ? (
           <SkeletonRows count={8} />
         ) : history.error ? (
           <div className="zone-movement-state" role="status">
             <p>{getErrorMessage(history.error, t('auditValueUnavailable'))}</p>
-            <button className="secondary-button" type="button" onClick={history.retry}>{t('zoneMovementRetry')}</button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={history.retry}
+            >
+              {t('zoneMovementRetry')}
+            </button>
           </div>
         ) : response?.results.length ? (
           <MovementRows
@@ -455,11 +579,20 @@ export default function ZoneMovementHistoryPage({
             t={t}
           />
         ) : (
-          <p className="muted compact-text">{t(direction === 'arrival' ? 'zoneMovementEntriesEmpty' : 'zoneMovementExitsEmpty')}</p>
+          <p className="muted compact-text">
+            {t(
+              direction === 'arrival'
+                ? 'zoneMovementEntriesEmpty'
+                : 'zoneMovementExitsEmpty',
+            )}
+          </p>
         )}
 
         {response && response.count > 0 ? (
-          <nav className="zone-movement-pagination" aria-label={t('zoneMovementPagination')}>
+          <nav
+            className="zone-movement-pagination"
+            aria-label={t('zoneMovementPagination')}
+          >
             <span>
               {t('zoneMovementRange')
                 .replace('{start}', String(startResult))
@@ -471,11 +604,15 @@ export default function ZoneMovementHistoryPage({
                 className="secondary-button"
                 type="button"
                 disabled={!response.previous || history.isLoading}
-                onClick={() => setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))}
+                onClick={() =>
+                  setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))
+                }
               >
                 {t('zoneMovementPrevious')}
               </button>
-              <strong>{currentPage} / {totalPages}</strong>
+              <strong>
+                {currentPage} / {totalPages}
+              </strong>
               <button
                 className="secondary-button"
                 type="button"

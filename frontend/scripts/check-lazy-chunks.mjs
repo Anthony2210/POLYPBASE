@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const manifest = JSON.parse(readFileSync(new URL('../dist/.vite/manifest.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(
+  readFileSync(new URL('../dist/.vite/manifest.json', import.meta.url), 'utf8'),
+);
 
 function closure(roots, includeDynamic = false) {
   const visited = new Set();
@@ -21,11 +23,25 @@ function closure(roots, includeDynamic = false) {
 // App is imported on normal application entry even though it is async in Vite.
 const bootstrap = closure(['index.html', 'src/App.tsx']);
 const reachable = closure(['index.html'], true);
-const eagerFiles = new Set([...bootstrap].map(key => manifest[key].file));
-const decoder = Object.keys(manifest).filter(key => key.includes('node_modules/@zxing/browser/'));
+const eagerFiles = new Set([...bootstrap].map((key) => manifest[key].file));
+const decoder = Object.keys(manifest).filter((key) =>
+  key.includes('node_modules/@zxing/browser/'),
+);
 assert.ok(decoder.length > 0, 'Missing ZXing decoder in the manifest');
-for (const key of [...decoder, 'src/components/InteractiveLineageGraph.tsx', 'src/components/AdminView.tsx']) {
-  assert.ok(reachable.has(key), `${key} is no longer reachable from the application`);
-  assert.ok(!eagerFiles.has(manifest[key].file), `${key} moved into the startup dependency closure`);
+for (const key of [
+  ...decoder,
+  'src/components/InteractiveLineageGraph.tsx',
+  'src/components/AdminView.tsx',
+]) {
+  assert.ok(
+    reachable.has(key),
+    `${key} is no longer reachable from the application`,
+  );
+  assert.ok(
+    !eagerFiles.has(manifest[key].file),
+    `${key} moved into the startup dependency closure`,
+  );
 }
-console.log('ZXing, lineage graph and administration are outside the startup chunks.');
+console.log(
+  'ZXing, lineage graph and administration are outside the startup chunks.',
+);

@@ -87,7 +87,7 @@ test('icon sizing, custom strokes, class names and accessibility remain intact',
 
 test('shared lightening targets only UI icon roots in the inverse desktop media query', () => {
   const query = read('../src/hooks/useIsDesktopApp.ts').match(
-    /DESKTOP_APP_QUERY = '([^']+)'/,
+    /DESKTOP_APP_QUERY =\s*'([^']+)'/,
   )[1];
   assert.ok(buttonsCss.includes(`@media not all and ${query} {`));
   const rule = buttonsCss.match(
@@ -95,7 +95,7 @@ test('shared lightening targets only UI icon roots in the inverse desktop media 
   );
   assert.ok(rule);
   assert.equal(
-    rule[1],
+    rule[1].replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')'),
     ':is(.lucide, .polypbase-icon--ui, .phone-nav-icon > .polypbase-icon, .tab-icon-slot > .polypbase-icon, .tablet-qr-action > .polypbase-icon)',
   );
   assert.equal(rule[2].trim(), 'stroke-width: 1.25;');

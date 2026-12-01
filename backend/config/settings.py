@@ -566,3 +566,8 @@ PROBE_BUCKET_MINUTES = int(os.getenv("PROBE_BUCKET_MINUTES", "15"))
 # Without any probe reading for this long, manual temperature entry is offered
 # again on zones whose temperature normally comes from probes.
 PROBE_MANUAL_FALLBACK_HOURS = int(os.getenv("PROBE_MANUAL_FALLBACK_HOURS", "6"))
+# An active collected probe without any new reading for longer than this is
+# reported to the admins by manage.py check_probe_freshness (one email per hour).
+PROBE_FRESHNESS_THRESHOLD_MINUTES = int(
+    os.getenv("PROBE_FRESHNESS_THRESHOLD_MINUTES", "60")
+)

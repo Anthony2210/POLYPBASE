@@ -6,6 +6,8 @@ __pycache__/
 db.sqlite3
 backend/db.sqlite3
 # Parallel test runs generate backend/default_<n>.sqlite3 files.
+backend/default_*.sqlite3
+# Any other generated backend SQLite database stays untracked too.
 backend/*.sqlite3
 
 # Local environment files must not be committed.

@@ -21,7 +21,9 @@ export type AdminAuditOutcome<T> =
   | { kind: 'load-more-page'; organizationId: number; page: AdminAuditPage<T> }
   | { kind: 'load-more-error'; organizationId: number; message: string };
 
-export function createAdminAuditState<T>(organizationId: number): AdminAuditState<T> {
+export function createAdminAuditState<T>(
+  organizationId: number,
+): AdminAuditState<T> {
   return {
     organizationId,
     entries: [],
@@ -33,7 +35,10 @@ export function createAdminAuditState<T>(organizationId: number): AdminAuditStat
   };
 }
 
-export function mergeAdminAuditPage<T extends { id: number }>(current: readonly T[], incoming: readonly T[]): T[] {
+export function mergeAdminAuditPage<T extends { id: number }>(
+  current: readonly T[],
+  incoming: readonly T[],
+): T[] {
   const knownIds = new Set(current.map((entry) => entry.id));
   return [...current, ...incoming.filter((entry) => !knownIds.has(entry.id))];
 }

@@ -1,3 +1,24 @@
+# Store every text file with LF line endings, whatever the platform, so a
+# Windows checkout cannot commit CRLF blobs or show fake whole-file diffs.
+# Rules below override this one.
+* text=auto eol=lf
+
+# Binary files are never normalized or diffed as text.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.xlsx binary
+*.sqlite3 binary
+*.mo binary
+
 *.sh text eol=lf
 *.ps1 text eol=crlf
 .githooks/* text eol=lf

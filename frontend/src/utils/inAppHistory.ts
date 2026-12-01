@@ -50,7 +50,11 @@ export function createInAppHistory(
 
   function checkPath(path: string) {
     // URL's base is only a parser sentinel; no request or browser global is used.
-    if (!path.startsWith('/') || path.startsWith('//') || /[\\\s\u0000-\u001f\u007f]/.test(path)) {
+    if (
+      !path.startsWith('/') ||
+      path.startsWith('//') ||
+      /[\\\s\u0000-\u001f\u007f]/.test(path)
+    ) {
       throw new Error('Expected an absolute in-app path');
     }
     const parsed = new URL(path, 'https://in-app.invalid');
@@ -61,9 +65,11 @@ export function createInAppHistory(
       const decoded = decodeURIComponent(parsed.pathname);
       // Box codes are opaque encoded segments, so %2F is not a route separator.
       const isBoxPath = /^\/boxes\/[^/]+\/?$/.test(parsed.pathname);
-      if (/[\\\u0000-\u001f\u007f]/.test(decoded)
-        || /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded)
-        || (/%2f/i.test(parsed.pathname) && !isBoxPath)) {
+      if (
+        /[\\\u0000-\u001f\u007f]/.test(decoded) ||
+        /(?:^|\/)\.{1,2}(?:\/|$)/.test(decoded) ||
+        (/%2f/i.test(parsed.pathname) && !isBoxPath)
+      ) {
         throw new Error('Unsafe in-app path');
       }
     } catch {
@@ -78,20 +84,33 @@ export function createInAppHistory(
 
   function marker(): Marker | null {
     const state = history.state;
-    if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+    if (!state || typeof state !== 'object' || Array.isArray(state))
+      return null;
     const value = (state as Record<string, unknown>)[STATE_KEY];
     if (!value || typeof value !== 'object') return null;
     const candidate = value as Marker;
-    return candidate.session === session && Number.isSafeInteger(candidate.id) ? candidate : null;
+    return candidate.session === session && Number.isSafeInteger(candidate.id)
+      ? candidate
+      : null;
   }
 
   function stateFor(entry: Entry, preserve: boolean) {
     const owned: Marker = { session, id: entry.id };
     const state = preserve ? history.state : null;
-    if (state && typeof state === 'object' && !Array.isArray(state)
-      && Object.prototype.toString.call(state) === '[object Object]') {
-      const previous = (state as Record<string, unknown>)[STATE_KEY] as Marker | undefined;
-      if (previous && typeof previous === 'object' && 'originalState' in previous) {
+    if (
+      state &&
+      typeof state === 'object' &&
+      !Array.isArray(state) &&
+      Object.prototype.toString.call(state) === '[object Object]'
+    ) {
+      const previous = (state as Record<string, unknown>)[STATE_KEY] as
+        | Marker
+        | undefined;
+      if (
+        previous &&
+        typeof previous === 'object' &&
+        'originalState' in previous
+      ) {
         owned.originalState = previous.originalState;
       }
       return { ...state, [STATE_KEY]: owned };
@@ -103,12 +122,18 @@ export function createInAppHistory(
   }
 
   function sameContext(entry: Entry, context: InAppHistoryContext) {
-    return entry.path === context.path && entry.organization === context.organization;
+    return (
+      entry.path === context.path && entry.organization === context.organization
+    );
   }
 
   function verifiedIndex(context: InAppHistoryContext) {
     const owned = marker();
-    return owned ? entries.findIndex((entry) => entry.id === owned.id && sameContext(entry, context)) : -1;
+    return owned
+      ? entries.findIndex(
+          (entry) => entry.id === owned.id && sameContext(entry, context),
+        )
+      : -1;
   }
 
   function reset(context: InAppHistoryContext): void {
@@ -134,18 +159,28 @@ export function createInAppHistory(
   }
 
   function canGoBack(context: InAppHistoryContext): boolean {
-    if (pendingBack || verifiedIndex(context) !== cursor || cursor === 0) return false;
+    if (pendingBack || verifiedIndex(context) !== cursor || cursor === 0)
+      return false;
     const previous = entries[cursor - 1];
-    return previous.organization === context.organization && previous.path !== context.path
-      && recognized(context.path) && recognized(previous.path);
+    return (
+      previous.organization === context.organization &&
+      previous.path !== context.path &&
+      recognized(context.path) &&
+      recognized(previous.path)
+    );
   }
 
   function push(context: InAppHistoryContext): InAppNavigationResult {
-    if (!recognized(context.path)) throw new Error('Cannot push an unrecognized app route');
+    if (!recognized(context.path))
+      throw new Error('Cannot push an unrecognized app route');
     if (pendingBack) return 'pending';
     const current = entries[cursor];
     const owned = marker();
-    if (!owned || owned.id !== current.id || context.organization !== current.organization) {
+    if (
+      !owned ||
+      owned.id !== current.id ||
+      context.organization !== current.organization
+    ) {
       // Do not infer adjacency across a write outside this helper or an org switch.
       reset(context);
       return 'replace';
@@ -160,13 +195,22 @@ export function createInAppHistory(
   }
 
   /** Canonicalization preserves provenance; redirects should pass invalidate=true. */
-  function replace(context: InAppHistoryContext, invalidate = false): InAppNavigationResult {
+  function replace(
+    context: InAppHistoryContext,
+    invalidate = false,
+  ): InAppNavigationResult {
     checkPath(context.path);
     if (pendingBack) return 'pending';
     const current = entries[cursor];
     const owned = marker();
-    if (invalidate || !isAppPath(context.path) || !owned || owned.id !== current.id
-      || current.organization !== context.organization || !isAppPath(current.path)) {
+    if (
+      invalidate ||
+      !isAppPath(context.path) ||
+      !owned ||
+      owned.id !== current.id ||
+      current.organization !== context.organization ||
+      !isAppPath(current.path)
+    ) {
       reset(context);
       return 'replace';
     }
@@ -178,8 +222,12 @@ export function createInAppHistory(
   }
 
   /** Only a proven adjacent entry allows traversal. Otherwise replace, never push. */
-  function back(context: InAppHistoryContext, fallbackPath: string): InAppBackResult {
-    if (!recognized(fallbackPath)) throw new Error('Expected a recognized app fallback');
+  function back(
+    context: InAppHistoryContext,
+    fallbackPath: string,
+  ): InAppBackResult {
+    if (!recognized(fallbackPath))
+      throw new Error('Expected a recognized app fallback');
     if (pendingBack) return 'pending';
     if (canGoBack(context)) {
       pendingBack = true;

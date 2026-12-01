@@ -72,11 +72,19 @@ export function AccountInvitationsTable({
                   </span>
                 </td>
                 <td>
-                  <span className="member-role-value">{invitation.role_label}</span>
+                  <span className="member-role-value">
+                    {invitation.role_label}
+                  </span>
                 </td>
                 <td>
-                  <span className={isExpired ? 'member-state is-off' : 'member-state is-on'}>
-                    {isExpired ? t('manageInvitationExpired') : t('manageInvitationPending')}
+                  <span
+                    className={
+                      isExpired ? 'member-state is-off' : 'member-state is-on'
+                    }
+                  >
+                    {isExpired
+                      ? t('manageInvitationExpired')
+                      : t('manageInvitationPending')}
                   </span>
                 </td>
                 <td className="invitation-validity">
@@ -100,7 +108,9 @@ export function AccountInvitationsTable({
                         if (!isBusy) onResend(invitation);
                       }}
                     >
-                      {isBusy ? t('manageInvitationResending') : t('manageInvitationResend')}
+                      {isBusy
+                        ? t('manageInvitationResending')
+                        : t('manageInvitationResend')}
                     </button>
                   ) : null}
                 </td>
@@ -136,10 +146,12 @@ export default function AccountInvitationsPanel({
   const [localNowMs, setLocalNowMs] = useState(() => Date.now());
   const serverNowMs = localNowMs + offsetMs;
   const hasPending = invitations.some(
-    (invitation) => getInvitationView(invitation, serverNowMs).status === 'pending',
+    (invitation) =>
+      getInvitationView(invitation, serverNowMs).status === 'pending',
   );
   const needsRevalidation = invitations.some((invitation) =>
-    needsExpiryRevalidation(invitation, serverNowMs));
+    needsExpiryRevalidation(invitation, serverNowMs),
+  );
   const revalidationsRef = useRef(0);
 
   // The local clock only drives the display; it ticks while a countdown is visible.

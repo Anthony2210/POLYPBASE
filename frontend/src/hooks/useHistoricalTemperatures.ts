@@ -15,14 +15,25 @@ type Result = {
 // change historical evidence eligibility, so
 // points loaded for another key are discarded at once rather than shown stale.
 export function useHistoricalTemperatures(
-  boxId: number | undefined, startDate: string, endDate: string, refreshKey: unknown = '',
+  boxId: number | undefined,
+  startDate: string,
+  endDate: string,
+  refreshKey: unknown = '',
   load = loadHistoricalTemperatures,
 ) {
   const contextSignal = getOrganizationResourceSignal();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const scope = useMemo(
-    () => ({ boxId, startDate, endDate, refreshKey, contextSignal, attempt, load }),
+    () => ({
+      boxId,
+      startDate,
+      endDate,
+      refreshKey,
+      contextSignal,
+      attempt,
+      load,
+    }),
     [boxId, startDate, endDate, refreshKey, contextSignal, attempt, load],
   );
 
@@ -32,10 +43,19 @@ export function useHistoricalTemperatures(
     const stop = () => controller.abort();
     contextSignal.addEventListener('abort', stop, { once: true });
     load(boxId, { startDate, endDate }, controller.signal).then(
-      (points) => { if (!controller.signal.aborted) setResult({ scope, points, failed: false }); },
-      () => { if (!controller.signal.aborted) setResult({ scope, points: [], failed: true }); },
+      (points) => {
+        if (!controller.signal.aborted)
+          setResult({ scope, points, failed: false });
+      },
+      () => {
+        if (!controller.signal.aborted)
+          setResult({ scope, points: [], failed: true });
+      },
     );
-    return () => { stop(); contextSignal.removeEventListener('abort', stop); };
+    return () => {
+      stop();
+      contextSignal.removeEventListener('abort', stop);
+    };
   }, [scope]);
 
   // A result for another Box, extent, institution or attempt is never displayed.

@@ -9,7 +9,7 @@
 .login-content {
   display: grid;
   width: min(880px, 100%);
-  grid-template-columns: minmax(220px, .7fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(220px, 0.7fr) minmax(340px, 1fr);
   align-items: center;
   gap: clamp(32px, 7vw, 90px);
 }
@@ -104,9 +104,21 @@
 }
 
 @media (max-width: 759px) {
-  .login-screen { padding: var(--space-4); }
-  .login-content { grid-template-columns: 1fr; gap: var(--space-5); }
-  .login-brand { justify-items: center; text-align: center; }
-  .login-brand strong { font-size: 2rem; }
-  .login-form { padding: var(--space-5); }
+  .login-screen {
+    padding: var(--space-4);
+  }
+  .login-content {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+  }
+  .login-brand {
+    justify-items: center;
+    text-align: center;
+  }
+  .login-brand strong {
+    font-size: 2rem;
+  }
+  .login-form {
+    padding: var(--space-5);
+  }
 }

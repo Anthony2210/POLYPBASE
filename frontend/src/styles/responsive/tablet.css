@@ -8,7 +8,9 @@
     }
 
     .box-page-grid > .last-reading-card.measurement-summary > :first-child,
-    .box-page-grid > .last-reading-card.measurement-summary .last-reading-comment {
+    .box-page-grid
+      > .last-reading-card.measurement-summary
+      .last-reading-comment {
       grid-column: 1 / -1;
     }
 
@@ -17,21 +19,30 @@
       overflow-wrap: anywhere;
     }
 
-    .box-page-grid > .last-reading-card.measurement-summary .last-reading-comment {
+    .box-page-grid
+      > .last-reading-card.measurement-summary
+      .last-reading-comment {
       padding: var(--space-3) 0 0;
       border-top: 1px solid var(--color-line);
       border-inline: 0;
     }
 
-    .box-page-grid > .last-reading-card.measurement-summary.has-edit-capability > :first-child {
+    .box-page-grid
+      > .last-reading-card.measurement-summary.has-edit-capability
+      > :first-child {
       padding-inline-end: calc(44px + var(--space-2));
     }
 
-    .box-page-grid > .last-reading-card.measurement-summary .last-reading-comment-header {
+    .box-page-grid
+      > .last-reading-card.measurement-summary
+      .last-reading-comment-header {
       flex-wrap: wrap;
     }
 
-    .box-page-grid > .last-reading-card.measurement-summary .last-reading-comment p {
+    .box-page-grid
+      > .last-reading-card.measurement-summary
+      .last-reading-comment
+      p {
       display: block;
       overflow: visible;
       -webkit-line-clamp: unset;
@@ -144,7 +155,7 @@
     height: 22px;
     border-radius: var(--radius-pill);
     background: transparent;
-    content: '';
+    content: "";
     transform: translateY(-50%);
   }
 
@@ -260,7 +271,6 @@
   .labels-page .label-box-copy a {
     min-height: 22px;
   }
-
 }
 
 /* The desktop header needs 991px including tracks, gaps, padding and borders.
@@ -273,10 +283,19 @@
     gap: var(--space-3);
   }
 
-  .box-sheet-identity { min-height: 0; }
-  .box-code-line h2 { overflow: visible; white-space: normal; }
-  .box-species-name { overflow-wrap: anywhere; }
-  .box-header-tools { align-self: start; }
+  .box-sheet-identity {
+    min-height: 0;
+  }
+  .box-code-line h2 {
+    overflow: visible;
+    white-space: normal;
+  }
+  .box-species-name {
+    overflow-wrap: anywhere;
+  }
+  .box-header-tools {
+    align-self: start;
+  }
 
   .box-zone-summary {
     min-height: 0;
@@ -285,14 +304,18 @@
     border-top: 1px solid var(--color-line);
   }
 
-  .box-zone-summary .info-pill { overflow-wrap: anywhere; }
+  .box-zone-summary .info-pill {
+    overflow-wrap: anywhere;
+  }
 
   .box-action-stack {
     min-width: 0;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
   }
 
-  .box-action-stack > button { overflow-wrap: anywhere; }
+  .box-action-stack > button {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Keep the narrow-page fallback, but use the tablet's horizontal space for facts. */
@@ -302,8 +325,13 @@
     --entity-areas: "identity tools" "summary summary";
   }
 
-  .is-tablet .box-code-line h2 { overflow-wrap: anywhere; white-space: normal; }
-  .is-tablet .box-species-name { overflow-wrap: anywhere; }
+  .is-tablet .box-code-line h2 {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .is-tablet .box-species-name {
+    overflow-wrap: anywhere;
+  }
 
   .is-tablet .box-header-tools {
     display: flex;
@@ -312,7 +340,11 @@
     gap: var(--space-2);
   }
 
-  .is-tablet .box-hero-qr { width: 64px; min-width: 64px; flex: 0 0 auto; }
+  .is-tablet .box-hero-qr {
+    width: 64px;
+    min-width: 64px;
+    flex: 0 0 auto;
+  }
   .is-tablet .box-hero-qr .qr-label {
     --qr-label-image-size: 54px;
     --qr-label-padding: 4px;
@@ -320,10 +352,18 @@
     min-height: 64px;
     background: #fff;
   }
-  .is-tablet .box-hero-qr:hover .qr-label { background: #fff; }
-  .is-tablet .box-hero-qr .qr-label__image { width: 54px; height: 54px; }
+  .is-tablet .box-hero-qr:hover .qr-label {
+    background: #fff;
+  }
+  .is-tablet .box-hero-qr .qr-label__image {
+    width: 54px;
+    height: 54px;
+  }
 
-  .box-tablet-actions { display: flex; gap: var(--space-2); }
+  .box-tablet-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
   .is-tablet .box-compact-action {
     width: 64px;
     min-width: 64px;
@@ -341,19 +381,23 @@
     align-content: center;
     gap: var(--space-1);
     padding-inline: var(--space-3);
-    font-size: .82rem;
+    font-size: 0.82rem;
     font-weight: 700;
     white-space: nowrap;
   }
 
-  .is-tablet .box-subculture-glyph { transform: rotate(90deg); }
+  .is-tablet .box-subculture-glyph {
+    transform: rotate(90deg);
+  }
 
   @container box-detail (width < 680px) {
     .entity-header--box.is-tablet {
       --entity-columns: minmax(0, 1fr);
       --entity-areas: "identity" "tools" "summary";
     }
-    .is-tablet .box-header-tools { justify-self: end; }
+    .is-tablet .box-header-tools {
+      justify-self: end;
+    }
   }
 
   @media (min-width: 760px) and (orientation: landscape), (min-width: 901px) {
@@ -366,10 +410,19 @@
         gap: var(--space-4);
       }
 
-      .is-tablet .box-sheet-identity { min-height: 0; }
-      .is-tablet .box-code-line h2 { overflow: visible; white-space: normal; }
-      .is-tablet .box-species-name { overflow-wrap: anywhere; }
-      .is-tablet .box-header-tools { align-self: start; }
+      .is-tablet .box-sheet-identity {
+        min-height: 0;
+      }
+      .is-tablet .box-code-line h2 {
+        overflow: visible;
+        white-space: normal;
+      }
+      .is-tablet .box-species-name {
+        overflow-wrap: anywhere;
+      }
+      .is-tablet .box-header-tools {
+        align-self: start;
+      }
 
       .is-tablet .box-zone-summary {
         min-height: 0;
@@ -380,8 +433,12 @@
         border-top: 1px solid var(--color-line);
       }
 
-      .is-tablet .box-summary-metadata.is-compact { display: contents; }
-      .is-tablet .box-zone-summary .info-pill { overflow-wrap: anywhere; }
+      .is-tablet .box-summary-metadata.is-compact {
+        display: contents;
+      }
+      .is-tablet .box-zone-summary .info-pill {
+        overflow-wrap: anywhere;
+      }
     }
   }
 }
