@@ -9,7 +9,7 @@
 - Deploys still report non-blocking warnings: EBADENGINE, because the VM builds with Node 20 while CI uses Node 22; and Django `security.W004`, because HSTS is already sent by nginx.
 - Still pending on the VM: apply the nginx template from PR #87; enable error e-mails from PR #81 (`DJANGO_ADMINS`); install the ops alerts from PR #84; and Node 22.
 - Open PRs waiting for a migration session on the new migration broker (being written), not the old dedicated migrator: PR #79 (`measurements.0020`) and PR #80 (`accounts.0009`).
-- Backup broker: the code no longer requires a per-commit approval (PR #55), and the one-time root cutover on the VM was done on November 28, 2026: root-installed broker with retention, plus the versioned systemd unit. The old per-deploy approval step no longer applies.
+- Backup broker: the code no longer requires a per-commit approval (PR #55), and the one-time root cutover on the VM was done on November 28, 2026: root-installed broker with retention (PR #65), plus the versioned systemd unit. The old per-deploy approval step no longer applies.
 - CI and local Python follow production: 3.13. Node 22. TypeScript strict mode is on.
 - Local PR helpers: `scripts/pr_tools.ps1`, documented in the [local pull request workflow](operations/local-pr-workflow.md).
 - [Full prior status history](archive/etat-historique-2026-10-14_2026-11-16.md) and [deployment rules](operations/deployment-operations.md).
@@ -18,8 +18,7 @@
 
 - Weekly record tracking: the server-side weekly status and the bulk planned-weekday endpoint are deployed (PR #73); the planned weekday on the box page and the transplant checkbox are deployed (PR #88). The overview / planning screen is not built yet.
 - Translation follow-ups: AI-written EN and JA text is marked for review.
-- Backup retention: in progress.
-- Review-sheet sync: planned; not built yet.
+- Review-sheet sync: built and merged (PR #76); the Google setup is not done yet, so it only runs a dry-run.
 
 ## Code reviewed for PR4
 
