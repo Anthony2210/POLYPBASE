@@ -77,6 +77,16 @@ printf 'BACKUP_OK /var/lib/polypbase/deployment-backups/pre-%s-20261130T120000Z.
 """
 
 FAKE_FLOCK = "#!/usr/bin/env bash\nexit 0\n"
+# Simulates a replacement between open and lock: the owner briefly reopens the
+# (otherwise read-only) lock directory, which the web account could not do.
+FAKE_SWAPPING_FLOCK = r"""#!/usr/bin/env bash
+dir="${FAKE_LOCK%/*}"
+chmod u+w "$dir"
+: > "$FAKE_LOCK.new"
+mv -f "$FAKE_LOCK.new" "$FAKE_LOCK"
+chmod 555 "$dir"
+exit 0
+"""
 FAKE_DF = (
     "#!/usr/bin/env bash\n"
     'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\n"\n'
@@ -89,6 +99,9 @@ def write_executable(path, content):
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+# The lock directory must be non-writable for the deploy account; Git Bash on
+# Windows cannot model that, so this flow runs on POSIX (CI) only.
+@unittest.skipUnless(os.name == "posix", "a read-only lock directory needs POSIX")
 class DeployReleaseFlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -201,7 +214,12 @@ class DeployReleaseFlowTests(unittest.TestCase):
         return app, current, target
 
     def run_release(
-        self, next_files, fail_args="", current_files=None, ignored_live_files=None
+        self,
+        next_files,
+        fail_args="",
+        current_files=None,
+        ignored_live_files=None,
+        lock_case="ok",
     ):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -221,10 +239,19 @@ class DeployReleaseFlowTests(unittest.TestCase):
             ("uv", FAKE_UV),
             ("npm", FAKE_NPM),
             ("sudo", FAKE_SUDO),
-            ("flock", FAKE_FLOCK),
+            ("flock", FAKE_SWAPPING_FLOCK if lock_case == "swap" else FAKE_FLOCK),
             ("df", FAKE_DF),
         ):
             write_executable(bin_dir / name, content)
+        # Root creates the lock in a directory the deploy account cannot write.
+        lock_dir = root / "lock"
+        lock_dir.mkdir()
+        lock = lock_dir / "deploy.lock"
+        if lock_case != "missing":
+            lock.write_bytes(b"")
+        if lock_case != "writable":
+            lock_dir.chmod(0o555)
+            self.addCleanup(lock_dir.chmod, 0o755)
         write_executable(root / "fake-python", FAKE_PYTHON)
         write_executable(root / "fake-vite", FAKE_VITE)
         applied = root / "applied.txt"
@@ -243,7 +270,8 @@ class DeployReleaseFlowTests(unittest.TestCase):
                 "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
                 "POLYPBASE_APP_DIR": self.bash_path(app),
                 "POLYPBASE_DEPLOY_DIR": self.bash_path(deployments),
-                "POLYPBASE_DEPLOY_LOCK": self.bash_path(root / "deploy.lock"),
+                "POLYPBASE_DEPLOY_LOCK": self.bash_path(lock),
+                "FAKE_LOCK": self.bash_path(lock),
                 "POLYPBASE_SERVICE_USER": self.user,
                 "FAKE_CALLS": self.bash_path(calls),
                 "FAKE_APPLIED": self.bash_path(applied),
@@ -256,14 +284,14 @@ class DeployReleaseFlowTests(unittest.TestCase):
             timeout=120,
         )
         releases = list((deployments / "releases").iterdir())
-        self.assertEqual(len(releases), 1)
+        self.assertEqual(len(releases), 0 if lock_case != "ok" else 1)
         return {
             "result": result,
             "output": result.stdout + result.stderr,
             "app": app,
             "current": current,
             "target": target,
-            "release": releases[0],
+            "release": releases[0] if releases else None,
             "calls": calls.read_text(encoding="utf-8").splitlines(),
         }
 
@@ -375,6 +403,34 @@ class DeployReleaseFlowTests(unittest.TestCase):
                 if "migrate --noinput" in call and "--check" not in call
             ]
         )
+
+
+    def assert_refused_before_anything(self, run, message):
+        app = run["app"]
+        self.assertNotEqual(run["result"].returncode, 0, run["output"])
+        self.assertIn("DEPLOY_ERROR step=initialization live=unchanged", run["output"])
+        self.assertIn(message, run["output"])
+        self.assertEqual(self.git_in(app, "rev-parse", "HEAD"), run["current"])
+        self.assertEqual(run["calls"], [])
+        self.assertNotIn("DEPLOY_START", run["output"])
+
+    def test_missing_lock_refused_with_install_hint(self):
+        run = self.run_release(
+            {"backend/apps/demo/views.py": "# change\n"}, lock_case="missing"
+        )
+        self.assert_refused_before_anything(run, "is missing; root must create it")
+
+    def test_lock_directory_writable_by_the_deploy_account_refused(self):
+        run = self.run_release(
+            {"backend/apps/demo/views.py": "# change\n"}, lock_case="writable"
+        )
+        self.assert_refused_before_anything(run, f"is writable by {self.user}")
+
+    def test_lock_replaced_while_locking_refused(self):
+        run = self.run_release(
+            {"backend/apps/demo/views.py": "# change\n"}, lock_case="swap"
+        )
+        self.assert_refused_before_anything(run, "was replaced while locking")
 
 
 class ShellcheckTests(unittest.TestCase):

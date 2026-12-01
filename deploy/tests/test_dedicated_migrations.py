@@ -326,13 +326,16 @@ class BashGuardTests(unittest.TestCase):
 
     def test_lock_and_connection_gate_order(self):
         self.assertIn(
-            'LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/srv/polypbase/deploy.lock}"', SOURCE
+            'LOCK_FILE="${POLYPBASE_DEPLOY_LOCK:-/var/lib/polypbase/deploy.lock}"',
+            SOURCE,
         )
+        self.assertIn('exec 9<"$LOCK_FILE"', SOURCE)
+        self.assertNotIn('exec 9>"$LOCK_FILE"', SOURCE)
         self.assertIn(
             'BACKUP_DIR="${POLYPBASE_BACKUP_DIR:-/var/lib/polypbase/migration-backups}"',
             SOURCE,
         )
-        lock = SOURCE.index("flock -n 9 || fail")
+        lock = SOURCE.index("\nacquire_deploy_lock\n")
         self.assertLess(lock, SOURCE.index('CURRENT_STEP="dedicated connection"'))
         self.assertLess(lock, SOURCE.index("<<'PY'"))
         self.assertNotIn("backend/manage.py migrate --noinput", SOURCE)
@@ -352,6 +355,110 @@ class BashGuardTests(unittest.TestCase):
                 [self.bash, "-c", code], cwd=directory, capture_output=True, timeout=10
             )
             self.assertNotEqual(result.returncode, 0)
+
+
+class LockGuardTests(unittest.TestCase):
+    """acquire_deploy_lock with fake stat/flock: ownership is simulated, never real."""
+
+    FAKE_STAT = (
+        "#!/usr/bin/env bash\n"
+        'if [[ "$*" == *"%u %a"* && "$FAKE_PARENT_OWNER_MODE" == FAIL ]]; then exit 1; fi\n'
+        'if [[ "$*" == *"%u %a"* ]]; then echo "${FAKE_PARENT_OWNER_MODE}"; exit 0; fi\n'
+        'exec "$REAL_STAT" "$@"\n'
+    )
+    FAKE_FLOCK = (
+        "#!/usr/bin/env bash\n"
+        'if [[ -n "${FAKE_SWAP:-}" ]]; then : > "$LOCK_FILE.new"; mv -f "$LOCK_FILE.new" "$LOCK_FILE"; fi\n'
+        "exit 0\n"
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bash = shutil.which("bash")
+        if not cls.bash:
+            raise unittest.SkipTest("Bash unavailable")
+        cls.function = SOURCE.split("acquire_deploy_lock() {", 1)[1].split("\n}\n", 1)[
+            0
+        ]
+
+    def run_lock(self, *, owner_mode="0 755", create=True, swap=False):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fakes = root / "bin"
+            fakes.mkdir()
+            for name, content in (("stat", self.FAKE_STAT), ("flock", self.FAKE_FLOCK)):
+                (fakes / name).write_text(content, encoding="utf-8", newline="\n")
+                (fakes / name).chmod(0o755)
+            lock = root / "deploy.lock"
+            if create:
+                lock.write_bytes(b"")
+            real_stat = subprocess.run(
+                [self.bash, "--noprofile", "--norc", "-c", "command -v stat"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
+            to_bash = subprocess.run(
+                [
+                    self.bash,
+                    "--noprofile",
+                    "--norc",
+                    "-c",
+                    'cd "$1" && pwd',
+                    "-",
+                    str(root),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
+            code = (
+                'fail() { printf "MIGRATION_ERROR message=%s\\n" "$*" >&2; exit 1; }\n'
+                f'PATH="{to_bash}/bin:$PATH"\n'
+                f'LOCK_FILE="{to_bash}/deploy.lock"\n'
+                "acquire_deploy_lock() {" + self.function + "\n}\n"
+                "acquire_deploy_lock\necho LOCKED\n"
+            )
+            env = dict(
+                os.environ,
+                REAL_STAT=real_stat,
+                FAKE_PARENT_OWNER_MODE=owner_mode,
+                FAKE_SWAP="1" if swap else "",
+            )
+            return subprocess.run(
+                [self.bash, "--noprofile", "--norc"],
+                input=code.encode(),
+                env=env,
+                capture_output=True,
+                timeout=10,
+            )
+
+    def test_root_owned_lock_is_taken(self):
+        result = self.run_lock()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"LOCKED", result.stdout)
+
+    def test_missing_lock_refused(self):
+        result = self.run_lock(create=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"is missing; root must create it", result.stderr)
+
+    def test_parent_writable_by_web_refused(self):
+        for owner_mode in ("999 755", "0 775", "0 757", "0 1777", "", "FAIL"):
+            with self.subTest(owner_mode=owner_mode):
+                result = self.run_lock(owner_mode=owner_mode)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(
+                    b"must be root-owned and not group/other writable", result.stderr
+                )
+                self.assertNotIn(b"LOCKED", result.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "Windows cannot replace an open file")
+    def test_lock_replaced_while_locking_refused(self):
+        result = self.run_lock(swap=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"was replaced while locking", result.stderr)
+        self.assertNotIn(b"LOCKED", result.stdout)
 
 
 class TrustedPreflightTests(unittest.TestCase):
