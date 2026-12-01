@@ -3,7 +3,8 @@ Description=Check iMinilide probe freshness every 10 minutes
 
 [Timer]
 OnBootSec=2min
-OnCalendar=*:0/10
+# At :05 and :15, always after the collection run at :00 and :10.
+OnCalendar=*:5/10
 RandomizedDelaySec=60
 Persistent=true
 Unit=polypbase-probe-freshness.service
