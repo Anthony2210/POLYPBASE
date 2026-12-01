@@ -49,6 +49,7 @@ from .polyp_state import (
     current_polyp_total,
     resolve_current_polyp_state,
 )
+from .record_period_temperature import annotate_record_period_temperatures
 from .temperature_history import (
     MAX_TEMPERATURE_RANGE_DAYS,
     box_temperature_queryset,
@@ -179,6 +180,13 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     edit_deadline = serializers.SerializerMethodField()
     edit_restriction = serializers.SerializerMethodField()
     environment_locations = serializers.SerializerMethodField()
+    period_temperature = serializers.SerializerMethodField()
+
+    def get_period_temperature(self, obj):
+        # Serving views attach the computation to the records they serialize;
+        # a context without periods (the box list's latest reading) reports
+        # null rather than running a hidden per-record query.
+        return getattr(obj, "period_temperature", None)
 
     class Meta:
         model = BiologicalMeasurement
@@ -210,6 +218,7 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
             "can_edit",
             "edit_deadline",
             "edit_restriction",
+            "period_temperature",
         ]
         read_only_fields = [
             "id",
@@ -226,6 +235,7 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
             "can_edit",
             "edit_deadline",
             "edit_restriction",
+            "period_temperature",
         ]
 
     def get_user(self, obj):
@@ -627,12 +637,26 @@ class BoxDetailSerializer(BoxListSerializer):
     can_create_measurement = serializers.SerializerMethodField()
     biological_timeline = serializers.SerializerMethodField()
 
-    def get_biological_measurements(self, obj):
-        readings = _prefetched_list(obj, "biological_measurements")
+    def _measurements_with_period_temperatures(self, obj):
+        # Resolve the canonical records once per box: the measurements, the
+        # embedded timeline entries, and any other serializer field iterating
+        # the prefetched relation share the annotated objects, keeping the
+        # period computation and its two series queries fixed.
+        readings = getattr(obj, "_period_temperature_readings", None)
         if readings is None:
-            readings = obj.biological_measurements.canonical().select_related(
-                "user", "original_observer", "imported_by"
-            )
+            readings = _prefetched_list(obj, "biological_measurements")
+            if readings is None:
+                readings = list(
+                    obj.biological_measurements.canonical().select_related(
+                        "user", "original_observer", "imported_by"
+                    )
+                )
+            annotate_record_period_temperatures(obj, readings)
+            obj._period_temperature_readings = readings
+        return readings
+
+    def get_biological_measurements(self, obj):
+        readings = self._measurements_with_period_temperatures(obj)
         return BiologicalMeasurementSerializer(
             [m for m in readings if m.duplicate_of_id is None],
             many=True,
@@ -650,6 +674,9 @@ class BoxDetailSerializer(BoxListSerializer):
             .select_related("user", "original_observer", "imported_by")
             .order_by("week_start", "pk")
         )
+        # Duplicates are evidence, never chain records: no period to report.
+        for reading in readings:
+            reading.period_temperature = None
         return BiologicalMeasurementSerializer(
             readings, many=True, context=self.context
         ).data
@@ -673,7 +700,11 @@ class BoxDetailSerializer(BoxListSerializer):
     def get_biological_timeline(self, obj):
         from .biological_timeline import biological_timeline
 
-        return biological_timeline(obj, context=self.context)
+        return biological_timeline(
+            obj,
+            context=self.context,
+            measurements=self._measurements_with_period_temperatures(obj),
+        )
 
     class Meta(BoxListSerializer.Meta):
         fields = BoxListSerializer.Meta.fields + [

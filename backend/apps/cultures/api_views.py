@@ -140,6 +140,11 @@ from .temperature_history import (
     temperature_history_point,
     temperature_support_periods,
 )
+from .record_period_temperature import (
+    annotate_record_period_temperatures,
+    canonical_record_days,
+    page_record_period_payloads,
+)
 from .box_codes import lock_local_id_registry, preview_box_codes
 from .box_identity import box_strain_display_names
 from .automatic_box_creation import (
@@ -780,6 +785,36 @@ class OverviewActiveBoxesAPIView(APIView):
                     "average_temperature_c": float(average_temperature_c),
                 }
             )
+
+        # Period temperatures of the loaded records: one computation for the
+        # whole page, whatever the box and record counts. The chain needs every
+        # canonical record, not just the windowed page.
+        chain_days_by_box = defaultdict(list)
+        if complete_history:
+            for box_id, points in measurements_by_box.items():
+                chain_days_by_box[box_id] = [
+                    date.fromisoformat(point["date"]) for point in points
+                ]
+        else:
+            # The chain reaches before the window: one unwindowed query keeps
+            # the first loaded record's period anchored to its real previous
+            # record.
+            for box_id, measured_on in (
+                BiologicalMeasurement.objects.canonical()
+                .filter(box_id__in=box_ids)
+                .order_by()
+                .values_list("box_id", "measured_on")
+            ):
+                chain_days_by_box[box_id].append(measured_on)
+        period_payloads_by_box = page_record_period_payloads(
+            boxes, chain_days_by_box, organization_ids, today=reference_date
+        )
+        for box_id, points in measurements_by_box.items():
+            payload_by_day = period_payloads_by_box.get(box_id, {})
+            for point in points:
+                point["period_temperature"] = payload_by_day.get(
+                    date.fromisoformat(point["date"])
+                )
 
         per_box_status, planning = overview_weekly_status(
             boxes=boxes,
@@ -1859,11 +1894,20 @@ class BoxMeasurementListCreateAPIView(generics.GenericAPIView):
             .order_by("-week_start", "-created_at", "-pk")
         )
         page = self.paginate_queryset(queryset)
+        # A page is a window: the chain of every canonical record keeps the
+        # first record of the page anchored to its real previous record.
         if page is not None:
+            annotate_record_period_temperatures(
+                box, page, chain_days=canonical_record_days(box)
+            )
             serializer = self.get_serializer(page, many=True)
             return self.get_paginated_response(serializer.data)
 
-        serializer = self.get_serializer(queryset, many=True)
+        measurements = list(queryset)
+        annotate_record_period_temperatures(
+            box, measurements, chain_days=canonical_record_days(box)
+        )
+        serializer = self.get_serializer(measurements, many=True)
         return Response({"results": serializer.data})
 
     def post(self, request, box_id):
@@ -1885,6 +1929,11 @@ class BoxMeasurementListCreateAPIView(generics.GenericAPIView):
         except MeasurementWriteError as exc:
             return _measurement_write_error_response(exc)
 
+        annotate_record_period_temperatures(
+            measurement.box,
+            [measurement],
+            chain_days=canonical_record_days(box_id),
+        )
         return Response(
             BiologicalMeasurementSerializer(
                 measurement,
@@ -1919,6 +1968,11 @@ class BoxMeasurementDetailAPIView(generics.GenericAPIView):
             )
         except MeasurementWriteError as exc:
             return _measurement_write_error_response(exc)
+        annotate_record_period_temperatures(
+            measurement.box,
+            [measurement],
+            chain_days=canonical_record_days(box_id),
+        )
         return Response(
             BiologicalMeasurementSerializer(
                 measurement,

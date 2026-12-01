@@ -1016,12 +1016,7 @@ export default function BoxPage({
               />
             )}
           </div>
-          <InfoPill
-            label={t('zoneSalinityShort')}
-            value={formatSalinity(currentZone?.salinity_psu)}
-          />
-          {/* Salinity recorded for this box (the last measurement's PSU), shown
-              right after the zone reference so both are read side by side. */}
+          {/* Salinity recorded for this box (the last measurement's PSU). */}
           <InfoPill
             label={t('boxSalinityShort')}
             value={formatSalinity(box.latest_salinity_psu)}

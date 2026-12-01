@@ -2,7 +2,8 @@
   color-scheme: light;
 
   --font-body: "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  --font-display: "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-display:
+    "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
 
   --color-ink: #101923;
   --color-ink-soft: #344451;
@@ -55,4 +56,6 @@
   --touch-target: 48px;
   --transition-fast: 150ms ease;
   --transition-page: 220ms ease;
+  /* Secondary detail size inside chart tooltips, such as a min–max temperature range. */
+  --chart-tooltip-detail-size: 0.75rem;
 }

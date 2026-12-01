@@ -700,23 +700,6 @@
   color: var(--color-ink);
   font-size: inherit;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: The tooltip close button is outside the legend and cannot match its button selectors. */
-.bio-trend-tooltip-heading button {
-  min-width: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0;
-  flex: 0 0 auto;
-  color: var(--color-ink);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.bio-trend-tooltip-heading button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
 
 .bio-trend-tooltip-values {
   display: grid;

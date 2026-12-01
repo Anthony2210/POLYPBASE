@@ -214,7 +214,9 @@ const chart = compile(chartSource, {
   'd3-shape': shapes,
   '../utils/userIdentity': compile(read('../src/utils/userIdentity.ts')),
   '../utils/dateFormat': compile(read('../src/utils/dateFormat.ts')),
-  '../utils/chartBiology': compile(read('../src/utils/chartBiology.ts')),
+  '../utils/chartBiology': compile(read('../src/utils/chartBiology.ts'), {
+    './environmentFormat': compile(read('../src/utils/environmentFormat.ts')),
+  }),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
   '../utils/environmentFormat': compile(
     read('../src/utils/environmentFormat.ts'),
@@ -438,6 +440,14 @@ test('Box tracking forwards daily and weekly readings independently of biology a
           '../utils/chartWindow': compile(read('../src/utils/chartWindow.ts')),
           '../utils/biologicalTimeline': compile(
             read('../src/utils/biologicalTimeline.ts'),
+          ),
+          '../utils/chartBiology': compile(
+            read('../src/utils/chartBiology.ts'),
+            {
+              './environmentFormat': compile(
+                read('../src/utils/environmentFormat.ts'),
+              ),
+            },
           ),
           './BiologicalTrendChart': { ...chart, default: TrendChart },
           './ChartWindowControls': { default: () => null },

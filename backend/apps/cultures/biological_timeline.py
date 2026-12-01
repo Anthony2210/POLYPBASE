@@ -26,12 +26,17 @@ def _allocations(event, organization_id):
     ]
 
 
-def biological_timeline(box, *, context):
+def biological_timeline(box, *, context, measurements=None):
     from .serializers import BiologicalMeasurementSerializer
 
     entries = []
+    # Callers holding already annotated canonical records (the detail
+    # serializer's period computation) pass them; others read the relation.
+    timeline_measurements = (
+        measurements if measurements is not None else box.biological_measurements.all()
+    )
     has_bonus_record = False
-    for measurement in box.biological_measurements.all():
+    for measurement in timeline_measurements:
         if measurement.duplicate_of_id is not None:
             continue
         if measurement.origin == "box_creation":
