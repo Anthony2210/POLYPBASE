@@ -14,6 +14,15 @@ On the old PC, use the same line in Windows PowerShell 5.1. It uses the current
 Windows account automatically. If you have older copies of these functions in
 your profile, put the line after them or replace those copies yourself.
 
+## Line endings
+
+Every text file is stored with LF line endings on every platform
+(`.gitattributes` sets `* text=auto eol=lf`; `*.ps1` stays CRLF). Clones and
+worktrees created before this rule may still hold CRLF files: run
+`git add --renormalize .` once and commit only if it stages a change, or make
+a fresh checkout. Worktrees share the repository's `.gitattributes`, so the
+rule applies to all of them at once.
+
 ## Write and review
 
 - Use one of the linked worktrees per writer:
