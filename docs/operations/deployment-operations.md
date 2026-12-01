@@ -943,5 +943,6 @@ Collection uses the version-controlled units `deploy/systemd/polypbase-iminilide
 | `IMINILIDE_TIMEOUT_SECONDS`, `IMINILIDE_TIME_ZONE` | 20 s, `Europe/Paris` |
 | `IMINILIDE_MAX_LOOKBACK_DAYS` | 10 days |
 | `PROBE_READING_RETENTION_DAYS`, `PROBE_BUCKET_MINUTES`, `PROBE_MANUAL_FALLBACK_HOURS` | 14 days, 15 minutes, 6 hours |
+| `PROBE_FRESHNESS_THRESHOLD_MINUTES` | 60 minutes; `check_probe_freshness` then emails the admins about stale collected probes, see [ops alerts](ops-alerts.md#probe-freshness-alert) |
 
 See the [channel collection, assignment, and recovery contract](../reference/measurements-temperatures-probes.md#iminilide-probe-collection-october-29-2026-decision).

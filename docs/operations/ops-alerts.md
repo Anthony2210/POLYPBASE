@@ -16,6 +16,11 @@ recipients are the Django `ADMINS` configured through `DJANGO_ADMINS` in
 `backend/.env` (see [Django configuration](deployment-operations.md#django-configuration)).
 Nothing is sent while `ADMINS` is empty; the command prints that and succeeds.
 
+A third timer, `polypbase-probe-freshness.timer`, runs a read-only freshness
+check every 10 minutes and emails the admins when an active collected probe
+has had no new reading for too long; see
+[Probe freshness alert](#probe-freshness-alert).
+
 ## What the email contains
 
 - the failed unit name;
@@ -94,6 +99,84 @@ ls -la /var/lib/polypbase-ops-alerts
 Do not test the wiring by deliberately failing the backup or collection
 service: a real failure email will confirm the installation the first time a
 nightly run fails, and the journal of the failed unit remains the reference.
+
+## Probe freshness alert
+
+A failing collection run is alerted above, but a run that succeeds while the
+cloud answers with no new data is silent: every run exits 0 and nobody is
+warned. `polypbase-probe-freshness.timer` starts
+`polypbase-probe-freshness.service` every 10 minutes, which runs the read-only
+management command:
+
+```bash
+/srv/polypbase/app/.venv/bin/python manage.py check_probe_freshness
+```
+
+The command lists every active collected iMinilide probe whose latest reading
+is strictly older than `PROBE_FRESHNESS_THRESHOLD_MINUTES` (default 60
+minutes, configured in `backend/.env`; exactly at the threshold a probe is
+still fresh). The latest reading is read from both storage tiers in one SQL
+statement: the per-minute `TemperatureMeasurement` rows and the condensed
+`ProbeTemperatureBucket` rows. Inactive probes and probes that are not
+collected from iMinilide are never reported.
+
+Exit codes: `0` when every active collected probe is fresh, `1` when stale
+probes were found. While probes are stale the oneshot unit therefore shows as
+failed locally; no `OnFailure=` is attached to it, so that state never sends
+another email by itself.
+
+When stale probes are found, one email goes to the Django `ADMINS` through
+`mail_admins`, like the failure alerts above. It lists every stale probe with
+its code, institution, zone, location, last reading time and minutes since
+that reading, and never contains a temperature value. At most one email is
+sent per hour while the problem lasts: the command reuses the same throttle
+marker directory (`/var/lib/polypbase-ops-alerts`) and one-hour window as
+`send_ops_alert`, keyed by `polypbase-probe-freshness.service`. Nothing is
+sent while `ADMINS` is empty; the command prints that and still exits 1.
+
+### Installing on the VM
+
+The unit and timer are versioned in `deploy/systemd/`. After a release has
+deployed them to `/srv/polypbase/app`, copy them into `/etc/systemd/system`
+as root, from the repository root:
+
+```bash
+install -o root -g root -m 0644 deploy/systemd/polypbase-probe-freshness.service \
+    /etc/systemd/system/polypbase-probe-freshness.service
+install -o root -g root -m 0644 deploy/systemd/polypbase-probe-freshness.timer \
+    /etc/systemd/system/polypbase-probe-freshness.timer
+systemd-analyze verify /etc/systemd/system/polypbase-probe-freshness.service \
+    /etc/systemd/system/polypbase-probe-freshness.timer
+systemctl daemon-reload
+systemctl enable --now polypbase-probe-freshness.timer
+```
+
+To uninstall, disable the timer and remove the two installed files, then run
+`systemctl daemon-reload` again.
+
+### Testing the freshness alert
+
+Print the report without sending anything; the dry run still exits 1 when
+probes are stale and never writes a throttle marker:
+
+```bash
+/srv/polypbase/app/.venv/bin/python manage.py check_probe_freshness --dry-run
+```
+
+Send one real email to the admins without waiting for the timer (the throttle
+means at most one email per hour):
+
+```bash
+systemctl start polypbase-probe-freshness.service
+systemctl status polypbase-probe-freshness.service --no-pager
+journalctl -u polypbase-probe-freshness.service
+```
+
+Check the shared throttle marker directory afterwards:
+
+```bash
+ls -la /var/lib/polypbase-ops-alerts
+```
 
 ## External uptime check
 
