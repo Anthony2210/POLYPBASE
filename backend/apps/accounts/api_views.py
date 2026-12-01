@@ -76,11 +76,14 @@ from .serializers import (
 from .throttling import (
     admit_event,
     clear_events,
+    commit_event,
     get_client_ip,
     login_client_policy,
     login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
+    release_event,
+    reserve_event,
 )
 from .tokens import (
     INVITATION_TOKEN_PREFIX,
@@ -238,23 +241,26 @@ class SessionLoginAPIView(APIView):
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
 
-        # Atomic admission and counter update, before any password check: a
-        # blocked key answers 429 without running authenticate, and the
-        # per-client key uses the submitted address for known and unknown
-        # addresses alike so both sequences are identical.
-        retry_seconds = admit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-        client_account = _client_account_identifier(client_ip, email) if email else None
-        if client_account is not None:
-            retry_seconds = max(
-                retry_seconds,
-                admit_event(
-                    LOGIN_CLIENT_ACCOUNT_SCOPE,
-                    client_account,
-                    login_client_policy(),
-                ),
-            )
+        # Atomic admission with a temporary reservation: a blocked key is
+        # refused before any password work and never reaches the
+        # per-identifier scope, so a blocked IP cannot create identifier rows.
+        # An admitted request holds one in-flight reservation that only a
+        # failed password converts into a committed failure — a successful
+        # login releases it, so successes never consume the shared-IP budget
+        # and never reset other users' accumulated failures.
+        retry_seconds = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
         if retry_seconds:
             return _too_many_attempts(retry_seconds)
+        client_account = _client_account_identifier(client_ip, email) if email else None
+        if client_account is not None:
+            retry_seconds = reserve_event(
+                LOGIN_CLIENT_ACCOUNT_SCOPE,
+                client_account,
+                login_client_policy(),
+            )
+            if retry_seconds:
+                release_event(LOGIN_IP_SCOPE, client_ip)
+                return _too_many_attempts(retry_seconds)
 
         user_model = get_user_model()
         matching_accounts = (
@@ -274,11 +280,26 @@ class SessionLoginAPIView(APIView):
 
         if user is None or not user.is_active:
             _record_failed_login(account=account, email=email, client_ip=client_ip)
+            retry_seconds = commit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+            if client_account is not None:
+                retry_seconds = max(
+                    retry_seconds,
+                    commit_event(
+                        LOGIN_CLIENT_ACCOUNT_SCOPE,
+                        client_account,
+                        login_client_policy(),
+                    ),
+                )
+            if retry_seconds:
+                return _too_many_attempts(retry_seconds)
             return Response(
                 {"detail": "Invalid credentials."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Success: release the shared-IP reservation and clear this client's
+        # own (client, identifier) row; unrelated failures stay untouched.
+        release_event(LOGIN_IP_SCOPE, client_ip)
         if client_account is not None:
             clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
         login(request, user)
@@ -318,25 +339,25 @@ class PasswordResetRequestAPIView(APIView):
         client_ip = get_client_ip(request)
 
         # Atomic admission and counter update, honoured before the email
-        # submission: a blocked key answers 429 without queueing anything.
+        # submission. A blocked IP is refused before the per-address scope is
+        # touched, so hammering from a blocked IP cannot create rows.
         retry_seconds = admit_event(
             PASSWORD_RESET_IP_SCOPE,
             client_ip,
             password_reset_ip_policy(),
         )
+        if retry_seconds:
+            return _too_many_attempts(retry_seconds)
         if email:
             # Same throttle work for known and unknown addresses: the account
             # scope is keyed by the submitted address itself.
-            retry_seconds = max(
-                retry_seconds,
-                admit_event(
-                    PASSWORD_RESET_ACCOUNT_SCOPE,
-                    email,
-                    password_reset_account_policy(),
-                ),
+            retry_seconds = admit_event(
+                PASSWORD_RESET_ACCOUNT_SCOPE,
+                email,
+                password_reset_account_policy(),
             )
-        if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            if retry_seconds:
+                return _too_many_attempts(retry_seconds)
 
         if email:
             matching_users = list(

@@ -1,11 +1,13 @@
 import hashlib
 import hmac
+import itertools
 import math
 from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import AuthenticationThrottle
@@ -72,19 +74,13 @@ def get_client_ip(request):
     return remote_addr or "unknown"
 
 
-@transaction.atomic
-def admit_event(scope, identifier, policy):
-    """Atomically decide admission and record one event under the row lock.
+# Bounded retention: every _SWEEP_EVERY admissions, expired rows of that scope
+# are deleted, so throttle rows cannot accumulate without bound.
+_SWEEP_EVERY = 50
+_admission_counter = itertools.count()
 
-    Returns the retry seconds when the key is blocked — including a block
-    this very event just tripped — and records nothing in that case. The
-    caller must honour a non-zero result before doing any protected work
-    (password check, email submission), so a request can never proceed while
-    its key is blocked. Returns 0 when the event was recorded without a
-    block. One transaction with SELECT FOR UPDATE makes the check-then-act
-    pair race-free across workers.
-    """
-    now = timezone.now()
+
+def _locked_row(scope, identifier, now):
     key_hash = _hash_identifier(scope, identifier)
     throttle, _created = (
         AuthenticationThrottle.objects.select_for_update().get_or_create(
@@ -93,6 +89,11 @@ def admit_event(scope, identifier, policy):
             defaults={"window_started_at": now},
         )
     )
+    return throttle
+
+
+def _apply_expiry(throttle, policy, now):
+    """Reset window/block state in place; the caller saves the row."""
 
     block_has_expired = (
         throttle.blocked_until is not None and throttle.blocked_until <= now
@@ -106,15 +107,69 @@ def admit_event(scope, identifier, policy):
             and throttle.blocked_until + policy.window <= now
         )
         throttle.event_count = 0
+        # Reservations from the old window are stale once the window restarts.
+        throttle.reserved_count = 0
         throttle.window_started_at = now
         if block_has_expired:
             throttle.blocked_until = None
             if cooled_down:
                 throttle.block_count = 0
 
+
+def _remaining_block(throttle, now):
     if throttle.blocked_until and throttle.blocked_until > now:
         return math.ceil((throttle.blocked_until - now).total_seconds())
+    return 0
 
+
+def _maybe_sweep(scope, policy, now):
+    if next(_admission_counter) % _SWEEP_EVERY == 0:
+        sweep_expired_rows(scope, policy, now)
+
+
+def sweep_expired_rows(scope, policy, now=None):
+    """Delete rows of one scope that would fully reset on their next access.
+
+    Deletable: a cooled-down block (the block ended more than a window ago, so
+    the backoff would reset) and a never-blocked row whose window expired.
+    Preserved: active blocks, expired blocks that still carry escalation
+    memory, and rows inside a live window. Returns the delete() result.
+    """
+
+    now = now or timezone.now()
+    cooldown_before = now - policy.window
+    return (
+        AuthenticationThrottle.objects.filter(scope=scope)
+        .filter(
+            Q(
+                blocked_until__isnull=True,
+                block_count=0,
+                window_started_at__lte=cooldown_before,
+            )
+            | Q(blocked_until__lte=cooldown_before)
+        )
+        .delete()
+    )
+
+
+@transaction.atomic
+def admit_event(scope, identifier, policy):
+    """Single-phase admission for scopes where the request itself is the event.
+
+    Atomically decides admission and records one event under the row lock.
+    Returns the retry seconds when the key is blocked — including a block this
+    very event just tripped — and records nothing in that case. The caller must
+    honour a non-zero result before doing any protected work (email
+    submission). One transaction with SELECT FOR UPDATE makes the
+    check-then-act pair race-free across workers.
+    """
+    now = timezone.now()
+    throttle = _locked_row(scope, identifier, now)
+    _apply_expiry(throttle, policy, now)
+    _maybe_sweep(scope, policy, now)
+    retry = _remaining_block(throttle, now)
+    if retry:
+        return retry
     throttle.event_count += 1
     if throttle.event_count >= policy.max_events:
         throttle.block_count += 1
@@ -123,6 +178,63 @@ def admit_event(scope, identifier, policy):
         return math.ceil((throttle.blocked_until - now).total_seconds())
     throttle.save()
     return 0
+
+
+@transaction.atomic
+def reserve_event(scope, identifier, policy):
+    """Atomic admission reservation for login: blocked keys are refused before
+    any password work, and a refused request never reaches the per-identifier
+    scope, so a blocked IP cannot create identifier rows.
+
+    An admitted request takes one in-flight reservation (reserved_count), not
+    a committed event: commit_event() converts it when the password check
+    fails, release_event() drops it on success or rejection. Returns the retry
+    seconds when the key is already blocked (no reservation is taken then).
+    """
+    now = timezone.now()
+    throttle = _locked_row(scope, identifier, now)
+    _apply_expiry(throttle, policy, now)
+    _maybe_sweep(scope, policy, now)
+    retry = _remaining_block(throttle, now)
+    if retry:
+        return retry
+    throttle.reserved_count += 1
+    throttle.save()
+    return 0
+
+
+@transaction.atomic
+def commit_event(scope, identifier, policy):
+    """Convert one reservation into a committed failure; may trip the block.
+
+    Returns the retry seconds when the key is (now) blocked — including a
+    block this failure just tripped — so the caller can answer 429 instead of
+    the plain failure. When the key is already blocked the reservation is
+    only released and the failure is not counted again.
+    """
+    now = timezone.now()
+    throttle = _locked_row(scope, identifier, now)
+    _apply_expiry(throttle, policy, now)
+    throttle.reserved_count = max(0, throttle.reserved_count - 1)
+    retry = _remaining_block(throttle, now)
+    if not retry:
+        throttle.event_count += 1
+        if throttle.event_count >= policy.max_events:
+            throttle.block_count += 1
+            throttle.blocked_until = now + _block_duration(throttle.block_count, policy)
+            retry = math.ceil((throttle.blocked_until - now).total_seconds())
+    throttle.save()
+    return retry
+
+
+@transaction.atomic
+def release_event(scope, identifier):
+    """Drop one in-flight reservation without touching committed failures."""
+
+    now = timezone.now()
+    throttle = _locked_row(scope, identifier, now)
+    throttle.reserved_count = max(0, throttle.reserved_count - 1)
+    throttle.save()
 
 
 def _block_duration(block_count, policy):

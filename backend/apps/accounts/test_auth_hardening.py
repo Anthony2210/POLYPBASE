@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import os
 import threading
 from unittest.mock import patch
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -22,6 +23,7 @@ from apps.audit.models import AuditLog
 from .checks import check_legacy_login_account_variables
 from .models import AuthenticationThrottle
 from .password_emails import deliver_password_reset_email, queue_password_reset_email
+from .throttling import ThrottlePolicy, admit_event, sweep_expired_rows
 
 
 @override_settings(
@@ -150,6 +152,37 @@ class PasswordResetDeliveryTests(TestCase):
             queue_password_reset_email(self.user.pk)
             self.assertEqual(len(submitted), 2)
 
+    @override_settings(
+        AUTH_RESET_IP_MAX_REQUESTS=2,
+        AUTH_RESET_IP_WINDOW_SECONDS=900,
+        AUTH_RESET_IP_BLOCK_SECONDS=900,
+        AUTH_RESET_ACCOUNT_MAX_REQUESTS=100,
+        AUTH_RESET_ACCOUNT_WINDOW_SECONDS=3600,
+        AUTH_RESET_ACCOUNT_BLOCK_SECONDS=3600,
+    )
+    def test_blocked_ip_cannot_create_reset_address_rows(self):
+        self.assertEqual(self.post_reset("premiere@example.org").status_code, 204)
+        # The second request trips the IP block and is refused before the
+        # per-address scope is touched.
+        response = self.post_reset("seconde@example.org")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(
+            AuthenticationThrottle.objects.filter(
+                scope="password_reset_account"
+            ).count(),
+            1,
+        )
+
+        for index in range(20):
+            response = self.post_reset(f"sonde{index}@example.org")
+            self.assertEqual(response.status_code, 429)
+        self.assertEqual(
+            AuthenticationThrottle.objects.filter(
+                scope="password_reset_account"
+            ).count(),
+            1,
+        )
+
 
 class SessionLoginHardeningTests(TestCase):
     def setUp(self):
@@ -184,17 +217,117 @@ class SessionLoginHardeningTests(TestCase):
             self.post_login(self.user.email, "wrong-password", **attacker).status_code,
             400,
         )
-        # The attempt reaching the limit is itself refused with 429, even with
-        # the correct password...
-        response = self.post_login(self.user.email, "secret", **attacker)
+        # The failed attempt reaching the limit trips the block and is itself
+        # refused with 429...
+        response = self.post_login(self.user.email, "wrong-password", **attacker)
         self.assertEqual(response.status_code, 429)
         self.assertIn("Retry-After", response)
+
+        # ...so even the correct password is refused while the client key is
+        # blocked...
+        response = self.post_login(self.user.email, "secret", **attacker)
+        self.assertEqual(response.status_code, 429)
 
         # ...but the real user signs in from another client.
         response = self.post_login(
             self.user.email, "secret", REMOTE_ADDR="198.51.100.7"
         )
         self.assertEqual(response.status_code, 200)
+
+    @override_settings(
+        AUTH_LOGIN_IP_MAX_FAILURES=3,
+        AUTH_LOGIN_IP_WINDOW_SECONDS=900,
+        AUTH_LOGIN_IP_BLOCK_SECONDS=900,
+        AUTH_LOGIN_IP_MAX_BLOCK_SECONDS=3600,
+    )
+    def test_successful_logins_do_not_consume_the_shared_ip_budget(self):
+        # Five valid sign-ins from one shared IP stay admitted even though the
+        # IP limit is 3: successes only hold a temporary reservation.
+        for _attempt in range(5):
+            response = self.post_login(self.user.email, "secret")
+            self.assertEqual(response.status_code, 200)
+
+        # One real failure afterwards is a plain 400, not a block.
+        response = self.post_login(self.user.email, "wrong-password")
+        self.assertEqual(response.status_code, 400)
+        throttle = AuthenticationThrottle.objects.get(scope="login_ip")
+        self.assertEqual(throttle.event_count, 1)
+        self.assertEqual(throttle.reserved_count, 0)
+        self.assertIsNone(throttle.blocked_until)
+
+    @override_settings(
+        AUTH_LOGIN_IP_MAX_FAILURES=3,
+        AUTH_LOGIN_IP_WINDOW_SECONDS=900,
+        AUTH_LOGIN_IP_BLOCK_SECONDS=900,
+        AUTH_LOGIN_IP_MAX_BLOCK_SECONDS=3600,
+    )
+    def test_successful_login_keeps_other_users_failures_on_the_shared_ip(self):
+        user_model = get_user_model()
+        other = user_model.objects.create_user(
+            username="autre",
+            email="autre@example.org",
+            password="secret",
+        )
+        self.assertEqual(
+            self.post_login(self.user.email, "wrong-password").status_code, 400
+        )
+        self.assertEqual(
+            self.post_login(self.user.email, "wrong-password").status_code, 400
+        )
+        throttle = AuthenticationThrottle.objects.get(scope="login_ip")
+        self.assertEqual(throttle.event_count, 2)
+
+        # Another user's successful login neither consumes nor resets the
+        # shared-IP failure budget.
+        self.assertEqual(self.post_login(other.email, "secret").status_code, 200)
+        throttle.refresh_from_db()
+        self.assertEqual(throttle.event_count, 2)
+        self.assertEqual(throttle.reserved_count, 0)
+
+        # The next failure trips the shared-IP block.
+        response = self.post_login(self.user.email, "wrong-password")
+        self.assertEqual(response.status_code, 429)
+
+    @override_settings(
+        AUTH_LOGIN_IP_MAX_FAILURES=3,
+        AUTH_LOGIN_IP_WINDOW_SECONDS=900,
+        AUTH_LOGIN_IP_BLOCK_SECONDS=900,
+        AUTH_LOGIN_IP_MAX_BLOCK_SECONDS=3600,
+        AUTH_LOGIN_CLIENT_MAX_FAILURES=100,
+        AUTH_LOGIN_CLIENT_WINDOW_SECONDS=900,
+        AUTH_LOGIN_CLIENT_BLOCK_SECONDS=900,
+        AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS=86400,
+    )
+    def test_blocked_ip_cannot_create_login_identifier_rows(self):
+        attacker = {"REMOTE_ADDR": "203.0.113.9"}
+        for _attempt in range(2):
+            self.assertEqual(
+                self.post_login(
+                    self.user.email, "wrong-password", **attacker
+                ).status_code,
+                400,
+            )
+        response = self.post_login(self.user.email, "wrong-password", **attacker)
+        self.assertEqual(response.status_code, 429)
+
+        self.assertEqual(
+            AuthenticationThrottle.objects.filter(scope="login_ip").count(), 1
+        )
+        before = AuthenticationThrottle.objects.filter(
+            scope="login_client_account"
+        ).count()
+
+        # A blocked IP hammering many distinct identifiers gets 429 before the
+        # per-identifier scope is touched: no new rows are created.
+        for index in range(20):
+            response = self.post_login(
+                f"sonde{index}@example.org", "wrong-password", **attacker
+            )
+            self.assertEqual(response.status_code, 429)
+        self.assertEqual(
+            AuthenticationThrottle.objects.filter(scope="login_client_account").count(),
+            before,
+        )
 
     @override_settings(
         AUTH_LOGIN_IP_MAX_FAILURES=100,
@@ -292,12 +425,13 @@ class SessionLoginHardeningTests(TestCase):
 
 
 class ThrottleMigrationTests(TestCase):
-    def test_raw_insert_without_block_count_uses_the_database_default(self):
+    def test_raw_insert_without_the_new_columns_uses_the_database_defaults(self):
         # Old workers keep running between migrate and deploy: their INSERTs
-        # omit block_count, so the column must carry a database-level default.
+        # omit block_count and reserved_count, so both columns must carry a
+        # database-level default.
         with connection.cursor() as cursor:
-            # Old code knows every column except block_count: its INSERTs
-            # omit only the new column.
+            # Old code knows every column except the new ones: its INSERTs
+            # omit only those.
             now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
             cursor.execute(
                 "INSERT INTO accounts_authenticationthrottle "
@@ -306,11 +440,70 @@ class ThrottleMigrationTests(TestCase):
                 ["login_ip", "raw-insert", 1, now, now],
             )
             cursor.execute(
-                "SELECT block_count FROM accounts_authenticationthrottle "
+                "SELECT block_count, reserved_count FROM accounts_authenticationthrottle "
                 "WHERE scope = %s AND key_hash = %s",
                 ["login_ip", "raw-insert"],
             )
-            self.assertEqual(cursor.fetchone()[0], 0)
+            self.assertEqual(cursor.fetchone(), (0, 0))
+
+
+class ThrottleRetentionTests(TestCase):
+    """Expired throttle rows are swept; active blocks and backoff memory stay."""
+
+    POLICY = ThrottlePolicy(
+        max_events=5,
+        window=timedelta(minutes=15),
+        block_for=timedelta(minutes=15),
+    )
+
+    def _row(self, *, blocked_until, block_count=0, event_count=1, age_minutes=5):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        return AuthenticationThrottle.objects.create(
+            scope="login_ip",
+            key_hash=uuid.uuid4().hex,
+            event_count=event_count,
+            block_count=block_count,
+            blocked_until=blocked_until,
+            window_started_at=now - timedelta(minutes=age_minutes),
+        )
+
+    def test_sweep_deletes_only_fully_expired_rows(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        active_block = self._row(blocked_until=now + timedelta(minutes=5))
+        expired_block_with_backoff = self._row(
+            blocked_until=now - timedelta(minutes=5), block_count=1
+        )
+        cooled_down_block = self._row(
+            blocked_until=now - timedelta(minutes=20), block_count=2, age_minutes=30
+        )
+        live_window = self._row(blocked_until=None, event_count=3)
+        self._row(blocked_until=None, event_count=2, age_minutes=20)
+        backoff_memory = self._row(
+            blocked_until=None, block_count=1, event_count=0, age_minutes=20
+        )
+
+        deleted, _ = sweep_expired_rows("login_ip", self.POLICY, now)
+
+        self.assertEqual(deleted, 2)
+        remaining = set(AuthenticationThrottle.objects.values_list("pk", flat=True))
+        self.assertEqual(
+            remaining,
+            {
+                active_block.pk,
+                expired_block_with_backoff.pk,
+                live_window.pk,
+                backoff_memory.pk,
+            },
+        )
+        self.assertFalse(
+            AuthenticationThrottle.objects.filter(pk=cooled_down_block.pk).exists()
+        )
+
+    def test_admissions_sweep_periodically(self):
+        stale = self._row(blocked_until=None, event_count=2, age_minutes=20)
+        with patch("apps.accounts.throttling._SWEEP_EVERY", 1):
+            admit_event("login_ip", "fresh-key", self.POLICY)
+        self.assertFalse(AuthenticationThrottle.objects.filter(pk=stale.pk).exists())
 
 
 class LegacyLoginVariableCheckTests(SimpleTestCase):

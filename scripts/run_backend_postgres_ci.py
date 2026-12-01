@@ -33,6 +33,14 @@ ACCOUNTS_REQUIRED = {
     "test_concurrent_failed_logins_admit_only_up_to_the_limit",
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_concurrent_resets_queue_only_up_to_the_limit",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_successful_logins_do_not_consume_the_shared_ip_budget",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_mixed_logins_block_on_failures_only",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_blocked_ip_concurrent_distinct_identifiers_create_no_rows",
+    "apps.accounts.test_postgres_concurrency.IntermediateMigrationCompatibilityTests."
+    "test_old_code_inserts_succeed_after_0009_and_at_head",
 }
 SPECIES_REQUIRED = {
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",

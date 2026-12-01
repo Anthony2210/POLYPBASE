@@ -116,6 +116,9 @@ class AuthenticationThrottle(models.Model):
     # Consecutive blocks on this key; drives the escalating block duration.
     # db_default keeps old workers' INSERTs valid between migrate and deploy.
     block_count = models.PositiveIntegerField(default=0, db_default=0)
+    # In-flight admission reservations; only committed failures count as
+    # events. Same db_default rule: old workers' INSERTs omit this column.
+    reserved_count = models.PositiveIntegerField(default=0, db_default=0)
     window_started_at = models.DateTimeField()
     blocked_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
