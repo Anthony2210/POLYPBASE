@@ -141,7 +141,7 @@ class SessionLoginApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     @override_settings(
-        AUTH_LOGIN_IP_MAX_FAILURES=2,
+        AUTH_LOGIN_IP_MAX_FAILURES=3,
         AUTH_LOGIN_IP_WINDOW_SECONDS=900,
         AUTH_LOGIN_IP_BLOCK_SECONDS=900,
     )
@@ -153,6 +153,7 @@ class SessionLoginApiTests(TestCase):
             )
             self.assertEqual(response.status_code, 400)
 
+        # The attempt that reaches the limit is itself refused with 429.
         response = self.client.post(
             self.login_url,
             data={"email": self.user.email, "password": "invalid"},
@@ -1436,7 +1437,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(
-        AUTH_RESET_IP_MAX_REQUESTS=2,
+        AUTH_RESET_IP_MAX_REQUESTS=3,
         AUTH_RESET_IP_WINDOW_SECONDS=900,
         AUTH_RESET_IP_BLOCK_SECONDS=900,
     )
@@ -1444,17 +1445,23 @@ class PasswordResetTests(TestCase):
         self.assertEqual(self.request_reset("personne@example.org").status_code, 204)
         self.assertEqual(self.request_reset("personne@example.org").status_code, 204)
 
+        # The request that reaches the limit is itself refused with 429.
         response = self.request_reset("personne@example.org")
 
         self.assertEqual(response.status_code, 429)
         self.assertIn("Retry-After", response)
 
     @override_settings(AUTH_RESET_ACCOUNT_MAX_REQUESTS=3)
-    def test_password_reset_sends_at_most_three_links_per_account(self):
+    def test_password_reset_blocks_at_the_account_limit(self):
         responses = [self.request_reset("bio@example.org") for _attempt in range(4)]
 
-        self.assertTrue(all(response.status_code == 204 for response in responses))
-        self.assertEqual(len(mail.outbox), 3)
+        # Two requests are admitted and send a link; the one reaching the
+        # account limit is refused, and so is the next one.
+        self.assertEqual(
+            [response.status_code for response in responses],
+            [204, 204, 429, 429],
+        )
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_valid_link_sets_the_new_password(self):
         uid, token = self.make_link_parts()

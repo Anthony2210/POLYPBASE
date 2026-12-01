@@ -73,15 +73,13 @@ from .serializers import (
     available_interface_languages,
 )
 from .throttling import (
+    admit_event,
     clear_events,
-    consume_event,
     get_client_ip,
     login_client_policy,
     login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
-    record_event,
-    retry_after,
 )
 from .tokens import (
     INVITATION_TOKEN_PREFIX,
@@ -184,14 +182,16 @@ def _too_many_attempts(retry_seconds):
     return response
 
 
-def _client_account_identifier(client_ip, account_pk):
-    """Throttle key of one (client, account) pair.
+def _client_account_identifier(client_ip, email):
+    """Throttle key of one (client, submitted address) pair.
 
-    SECURITY: guessing is bounded per source, while the account alone is
-    never a throttle key, so failures from one client cannot lock the
-    account for the real user on another client.
+    SECURITY: the key uses the submitted identifier for known and unknown
+    addresses alike, so both get an identical response sequence, and guessing
+    is bounded per source. The account alone is never a throttle key, so
+    failures from one client cannot lock the account for the real user on
+    another client.
     """
-    return f"{client_ip}|{account_pk}"
+    return f"{client_ip}|{email}"
 
 
 def _record_failed_login(*, account, email, client_ip):
@@ -236,6 +236,25 @@ class SessionLoginAPIView(APIView):
         email = normalize_email(request.data.get("email"))
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
+
+        # Atomic admission and counter update, before any password check: a
+        # blocked key answers 429 without running authenticate, and the
+        # per-client key uses the submitted address for known and unknown
+        # addresses alike so both sequences are identical.
+        retry_seconds = admit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+        client_account = _client_account_identifier(client_ip, email) if email else None
+        if client_account is not None:
+            retry_seconds = max(
+                retry_seconds,
+                admit_event(
+                    LOGIN_CLIENT_ACCOUNT_SCOPE,
+                    client_account,
+                    login_client_policy(),
+                ),
+            )
+        if retry_seconds:
+            return _too_many_attempts(retry_seconds)
+
         user_model = get_user_model()
         matching_accounts = (
             list(user_model.objects.filter(email=email, is_active=True).only("pk")[:2])
@@ -246,24 +265,6 @@ class SessionLoginAPIView(APIView):
             logger.error("Ambiguous email identity encountered during login.")
         account = matching_accounts[0] if len(matching_accounts) == 1 else None
 
-        retry_seconds = retry_after(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-        client_account = (
-            _client_account_identifier(client_ip, account.pk)
-            if account is not None
-            else None
-        )
-        if client_account is not None:
-            retry_seconds = max(
-                retry_seconds,
-                retry_after(
-                    LOGIN_CLIENT_ACCOUNT_SCOPE,
-                    client_account,
-                    login_client_policy(),
-                ),
-            )
-        if retry_seconds:
-            return _too_many_attempts(retry_seconds)
-
         user = authenticate(
             request,
             username=account.get_username() if account is not None else "",
@@ -271,13 +272,6 @@ class SessionLoginAPIView(APIView):
         )
 
         if user is None or not user.is_active:
-            record_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-            if client_account is not None:
-                record_event(
-                    LOGIN_CLIENT_ACCOUNT_SCOPE,
-                    client_account,
-                    login_client_policy(),
-                )
             _record_failed_login(account=account, email=email, client_ip=client_ip)
             return Response(
                 {"detail": "Invalid credentials."},
@@ -321,11 +315,25 @@ class PasswordResetRequestAPIView(APIView):
     def post(self, request):
         email = normalize_email(request.data.get("email"))
         client_ip = get_client_ip(request)
-        retry_seconds = consume_event(
+
+        # Atomic admission and counter update, honoured before the email
+        # submission: a blocked key answers 429 without queueing anything.
+        retry_seconds = admit_event(
             PASSWORD_RESET_IP_SCOPE,
             client_ip,
             password_reset_ip_policy(),
         )
+        if email:
+            # Same throttle work for known and unknown addresses: the account
+            # scope is keyed by the submitted address itself.
+            retry_seconds = max(
+                retry_seconds,
+                admit_event(
+                    PASSWORD_RESET_ACCOUNT_SCOPE,
+                    email,
+                    password_reset_account_policy(),
+                ),
+            )
         if retry_seconds:
             return _too_many_attempts(retry_seconds)
 
@@ -338,16 +346,10 @@ class PasswordResetRequestAPIView(APIView):
                     "Ambiguous email identity encountered during password reset."
                 )
             user = matching_users[0] if len(matching_users) == 1 else None
-            if user is not None:
-                account_retry = consume_event(
-                    PASSWORD_RESET_ACCOUNT_SCOPE,
-                    user.pk,
-                    password_reset_account_policy(),
-                )
-                if not account_retry and settings.EMAIL_DELIVERY_ENABLED:
-                    # Off the request thread: waiting for SMTP here would make
-                    # the response time reveal that the address has an account.
-                    queue_password_reset_email(user.pk)
+            if user is not None and settings.EMAIL_DELIVERY_ENABLED:
+                # Off the request thread: waiting for SMTP here would make
+                # the response time reveal that the address has an account.
+                queue_password_reset_email(user.pk)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

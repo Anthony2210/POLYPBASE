@@ -30,10 +30,12 @@ def login_ip_policy():
 
 
 def login_client_policy():
-    """Per (client, account) pair: bounds password guessing per source.
+    """Per (client, submitted identifier) pair: bounds password guessing.
 
-    The account alone is deliberately never a throttle key, so failures from
-    one client cannot lock the account for everybody else.
+    The key uses the submitted address itself, for known and unknown
+    addresses alike, so both get an identical response sequence. The account
+    alone is deliberately never a throttle key, so failures from one client
+    cannot lock the account for everybody else.
     """
     return ThrottlePolicy(
         max_events=settings.AUTH_LOGIN_CLIENT_MAX_FAILURES,
@@ -70,21 +72,18 @@ def get_client_ip(request):
     return remote_addr or "unknown"
 
 
-def retry_after(scope, identifier, policy):
-    key_hash = _hash_identifier(scope, identifier)
-    throttle = AuthenticationThrottle.objects.filter(
-        scope=scope,
-        key_hash=key_hash,
-    ).first()
-    if throttle is None or throttle.blocked_until is None:
-        return 0
-
-    remaining = (throttle.blocked_until - timezone.now()).total_seconds()
-    return max(0, math.ceil(remaining))
-
-
 @transaction.atomic
-def record_event(scope, identifier, policy):
+def admit_event(scope, identifier, policy):
+    """Atomically decide admission and record one event under the row lock.
+
+    Returns the retry seconds when the key is blocked — including a block
+    this very event just tripped — and records nothing in that case. The
+    caller must honour a non-zero result before doing any protected work
+    (password check, email submission), so a request can never proceed while
+    its key is blocked. Returns 0 when the event was recorded without a
+    block. One transaction with SELECT FOR UPDATE makes the check-then-act
+    pair race-free across workers.
+    """
     now = timezone.now()
     key_hash = _hash_identifier(scope, identifier)
     throttle, _created = (
@@ -120,26 +119,21 @@ def record_event(scope, identifier, policy):
     if throttle.event_count >= policy.max_events:
         throttle.block_count += 1
         throttle.blocked_until = now + _block_duration(throttle.block_count, policy)
+        throttle.save()
+        return math.ceil((throttle.blocked_until - now).total_seconds())
     throttle.save()
     return 0
 
 
 def _block_duration(block_count, policy):
     """Escalating block: `block_for` doubled per consecutive block, capped."""
+
     if policy.max_block_for is None:
         return policy.block_for
     block_seconds = int(policy.block_for.total_seconds())
     max_seconds = int(policy.max_block_for.total_seconds())
     backoff_seconds = min(block_seconds * (1 << min(block_count - 1, 20)), max_seconds)
     return timedelta(seconds=backoff_seconds)
-
-
-def consume_event(scope, identifier, policy):
-    remaining = retry_after(scope, identifier, policy)
-    if remaining:
-        return remaining
-    record_event(scope, identifier, policy)
-    return 0
 
 
 def clear_events(scope, identifier):

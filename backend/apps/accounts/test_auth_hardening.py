@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -88,6 +90,25 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ["bio@example.org"])
         self.assertIn("/reset-password/", mail.outbox[0].body)
 
+    def test_reset_known_and_unknown_run_the_same_queries(self):
+        # Warm-up request so the per-IP throttle row already exists and both
+        # measured requests do the same INSERT-or-not work on it.
+        self.post_reset("warmup@example.org")
+
+        with patch("apps.accounts.api_views.queue_password_reset_email") as queue:
+            with CaptureQueriesContext(connection) as known:
+                known_response = self.post_reset("bio@example.org")
+            with CaptureQueriesContext(connection) as unknown:
+                unknown_response = self.post_reset("personne@example.org")
+
+        self.assertEqual(known_response.status_code, 204)
+        self.assertEqual(unknown_response.status_code, 204)
+        # Known and unknown addresses do the same throttle work and the same
+        # number of queries; only the email queueing differs.
+        self.assertEqual(len(known.captured_queries), len(unknown.captured_queries))
+        self.assertEqual(queue.call_count, 1)
+        queue.assert_called_once_with(self.user.pk)
+
 
 class SessionLoginHardeningTests(TestCase):
     def setUp(self):
@@ -114,11 +135,15 @@ class SessionLoginHardeningTests(TestCase):
     )
     def test_account_stays_reachable_when_another_client_hammers_it(self):
         attacker = {"REMOTE_ADDR": "203.0.113.9"}
-        for _attempt in range(3):
-            response = self.post_login(self.user.email, "wrong-password", **attacker)
-            self.assertEqual(response.status_code, 400)
-
-        # The attacker's (client, username) pair is now throttled, even with
+        self.assertEqual(
+            self.post_login(self.user.email, "wrong-password", **attacker).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.post_login(self.user.email, "wrong-password", **attacker).status_code,
+            400,
+        )
+        # The attempt reaching the limit is itself refused with 429, even with
         # the correct password...
         response = self.post_login(self.user.email, "secret", **attacker)
         self.assertEqual(response.status_code, 429)
@@ -131,6 +156,36 @@ class SessionLoginHardeningTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
     @override_settings(
+        AUTH_LOGIN_IP_MAX_FAILURES=100,
+        AUTH_LOGIN_CLIENT_MAX_FAILURES=5,
+        AUTH_LOGIN_CLIENT_WINDOW_SECONDS=900,
+        AUTH_LOGIN_CLIENT_BLOCK_SECONDS=900,
+        AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS=86400,
+    )
+    def test_known_and_unknown_addresses_get_identical_response_sequences(self):
+        start = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with patch("django.utils.timezone.now", return_value=start):
+            known = [
+                self.post_login(self.user.email, "wrong-password")
+                for _attempt in range(6)
+            ]
+            unknown = [
+                self.post_login("personne@example.org", "wrong-password")
+                for _attempt in range(6)
+            ]
+
+        def sequence(responses):
+            return [(r.status_code, r.content, dict(r.headers)) for r in responses]
+
+        # Six failures from the same IP on a known and on an unknown address
+        # produce the same statuses, bodies and headers (including Retry-After).
+        self.assertEqual(sequence(known), sequence(unknown))
+        self.assertEqual(
+            [r.status_code for r in known],
+            [400, 400, 400, 400, 429, 429],
+        )
+
+    @override_settings(
         AUTH_LOGIN_CLIENT_MAX_FAILURES=2,
         AUTH_LOGIN_CLIENT_WINDOW_SECONDS=900,
         AUTH_LOGIN_CLIENT_BLOCK_SECONDS=60,
@@ -139,11 +194,10 @@ class SessionLoginHardeningTests(TestCase):
     def test_repeated_blocks_back_off_exponentially(self):
         start = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
         with patch("django.utils.timezone.now", return_value=start):
-            for _attempt in range(2):
-                self.assertEqual(
-                    self.post_login(self.user.email, "wrong-password").status_code,
-                    400,
-                )
+            self.assertEqual(
+                self.post_login(self.user.email, "wrong-password").status_code,
+                400,
+            )
             response = self.post_login(self.user.email, "wrong-password")
 
         self.assertEqual(response.status_code, 429)
@@ -153,11 +207,10 @@ class SessionLoginHardeningTests(TestCase):
 
         later = start + timedelta(seconds=61)
         with patch("django.utils.timezone.now", return_value=later):
-            for _attempt in range(2):
-                self.assertEqual(
-                    self.post_login(self.user.email, "wrong-password").status_code,
-                    400,
-                )
+            self.assertEqual(
+                self.post_login(self.user.email, "wrong-password").status_code,
+                400,
+            )
             response = self.post_login(self.user.email, "wrong-password")
 
         # The block expired, so attempts are accepted again, but the second
@@ -190,7 +243,8 @@ class SessionLoginHardeningTests(TestCase):
         self.assertIsNone(entry.user)
         self.assertEqual(entry.object_type, "account")
         self.assertEqual(entry.metadata["client_ip"], "127.0.0.1")
-        # Probing an unknown address never creates an account-scoped row.
-        self.assertFalse(
+        # Probing an unknown address still does the per-client throttle work,
+        # keyed by the submitted address itself.
+        self.assertTrue(
             AuthenticationThrottle.objects.filter(scope="login_client_account").exists()
         )

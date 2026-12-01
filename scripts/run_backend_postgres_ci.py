@@ -27,6 +27,13 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health_command",
     "apps.cultures.test_data_health_history",
 )
+ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
+ACCOUNTS_REQUIRED = {
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_failed_logins_admit_only_up_to_the_limit",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_resets_queue_only_up_to_the_limit",
+}
 SPECIES_REQUIRED = {
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",
     *(
@@ -315,6 +322,13 @@ def run(service, evidence_dir):
                     DATA_HEALTH_LABELS,
                     template=template,
                     suffix="data_health",
+                )
+                test_suite(
+                    service,
+                    ACCOUNTS_LABELS,
+                    template=template,
+                    suffix="accounts",
+                    required=ACCOUNTS_REQUIRED,
                 )
             service.drop_roles()
             service.use_django_database(bootstrap)
