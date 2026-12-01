@@ -9,9 +9,15 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # The database-level default is part of the initial AddField on
+        # purpose: this migration is unpublished (absent from origin/main),
+        # and the ordinary migration broker applies it while the previously
+        # deployed code is still running. That old code's INSERTs omit
+        # block_count, so the column must carry db_default from the start —
+        # a later AlterField would leave an incompatible intermediate schema.
         migrations.AddField(
             model_name="authenticationthrottle",
             name="block_count",
-            field=models.PositiveIntegerField(default=0),
+            field=models.PositiveIntegerField(db_default=0, default=0),
         ),
     ]
