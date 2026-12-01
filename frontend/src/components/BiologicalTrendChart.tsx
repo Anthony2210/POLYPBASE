@@ -77,8 +77,10 @@ export type TrendTemperature = {
   // Omitted by the current daily payload. Unrecognized sources remain uncertain.
   source_kind?: string;
   // Week-only observation: `date` positions the marker and is never displayed as a day.
+  // `id` is a reading id or a server setpoint key; synthetic setpoint weeks never
+  // collide with reading ids.
   week?: {
-    id: number;
+    id: number | string;
     year: number;
     number: number;
     start: string;
@@ -326,16 +328,24 @@ export function buildTemperatureConnections(
       from.week && to.week
         ? steps.get(`${from.week.id}:${to.week.id}`)
         : undefined;
-    if (stepX != null) return [{ from, to, uncertain: true, stepX }];
+    if (stepX != null) return [{ from, to, uncertain: false, stepX }];
 
-    // Historical payloads establish neither zone nor probe equivalence. Their
-    // midpoint ordering is conventional, even across distinct ISO weeks.
+    // Historical and setpoint weeks follow the probe-curve style, so same-style
+    // pairs draw one continuous line: week-only samples carry no zone to compare,
+    // and setpoint weeks of different zones keep the dashed zone-change connector.
     const comparable =
-      isDailyTemperature(from) &&
-      isDailyTemperature(to) &&
-      from.date < to.date &&
-      from.zone_id != null &&
-      from.zone_id === to.zone_id;
+      (isDailyTemperature(from) &&
+        isDailyTemperature(to) &&
+        from.date < to.date &&
+        from.zone_id != null &&
+        from.zone_id === to.zone_id) ||
+      (from.week != null &&
+        to.week != null &&
+        !(
+          from.zone_id != null &&
+          to.zone_id != null &&
+          from.zone_id !== to.zone_id
+        ));
     return [
       {
         from,
@@ -745,7 +755,7 @@ export default function BiologicalTrendChart({
   // same original anchor and exact value. A weekly anchor is not an observed day.
   // Match before clipping so a narrowed window cannot manufacture a coincidence.
   type TemperatureDetail = (typeof rawTemperatureDetails)[number];
-  const originalWeekDates = new Map<number, string>();
+  const originalWeekDates = new Map<number | string, string>();
   for (const { week, date } of temperatures) {
     if (week) originalWeekDates.set(week.id, date);
   }
@@ -1266,51 +1276,10 @@ export default function BiologicalTrendChart({
                   {observations.map(
                     ({ point, detail: observationDetail, x, y }) => (
                       <g key={observationDetail.id}>
-                        {point.week ? (
-                          <line
-                            className="bio-trend-week-span"
-                            x1={Math.max(
-                              padding.left,
-                              xPosition(point.week.start),
-                            )}
-                            x2={Math.min(
-                              width - padding.right,
-                              xPosition(point.week.end),
-                            )}
-                            y1={y}
-                            y2={y}
-                          />
-                        ) : null}
-                        {point.week ? (
-                          // A week-only reading keeps its square: it is not an observed day.
-                          <rect
-                            className="bio-trend-dot is-temperature is-weekly"
-                            x={
-                              x -
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius)
-                            }
-                            y={
-                              y -
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius)
-                            }
-                            width={
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius) * 2
-                            }
-                            height={
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius) * 2
-                            }
-                          />
-                        ) : observations.length === 1 ? (
-                          // A shared anchor uses the weekly square; a daily circle would obscure it.
-                          // Otherwise show the dot for a lone day, real zero or active reading.
+                        {point.week || observations.length === 1 ? (
+                          // Week-only readings follow the probe-curve style: one
+                          // dot at a shared anchor, and a visible dot only when
+                          // isolated, a real zero, hovered, or focused.
                           <circle
                             className={`bio-trend-temperature-marker${connectedTemperatures.has(point) ? '' : ' is-isolated'}${point.average_temperature_c === 0 ? ' is-zero' : ''}`}
                             cx={x}

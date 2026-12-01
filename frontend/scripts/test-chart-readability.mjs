@@ -378,12 +378,24 @@ test('one temperature toggle hides daily and weekly evidence without changing ma
   assert.equal(temperatureControls(nodes).length, 2);
   assert.equal(
     nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
-    1,
+    0,
+    'the week span is gone with the probe-style line',
   );
   assert.equal(
-    nodes.filter((node) => node.type === 'rect' && hasClass(node, 'is-weekly'))
-      .length,
-    1,
+    nodes.filter(
+      (node) => node.type === 'rect' && hasClass(node, 'is-weekly'),
+    ).length,
+    0,
+    'the weekly square marker is gone',
+  );
+  assert.equal(
+    nodes.filter(
+      (node) =>
+        node.type === 'circle' &&
+        hasClass(node, 'bio-trend-temperature-marker'),
+    ).length,
+    2,
+    'daily and weekly readings keep the same probe-style dot',
   );
   const control = temperatureControls(nodes).find((node) =>
     node.props['aria-label'].startsWith('Week 2, 2026'),
@@ -426,8 +438,13 @@ test('one temperature toggle hides daily and weekly evidence without changing ma
   nodes = view.render();
   assert.equal(temperatureControls(nodes).length, 2);
   assert.equal(
-    nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
-    1,
+    nodes.filter(
+      (node) =>
+        node.type === 'circle' &&
+        hasClass(node, 'bio-trend-temperature-marker'),
+    ).length,
+    2,
+    'daily and weekly readings keep the same probe-style dot after the toggle',
   );
   assert.equal(temperatureLegend(nodes).props['aria-pressed'], true);
   assert.equal(axisFrame(nodes), axes);
@@ -694,7 +711,7 @@ test('a single daily or imported observation stays visible without a fabricated 
     },
   };
   for (const [point, type] of [
-    [weekly, 'rect'],
+    [weekly, 'circle'],
     [{ date: '2026-01-08', average_temperature_c: 12, zone_id: 7 }, 'circle'],
   ]) {
     const nodes = mountTrendChart({
@@ -767,7 +784,8 @@ test('composite temperature connections preserve every adjacent transition witho
   );
   assert.equal(
     nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
-    1,
+    0,
+    'the week span is gone with the probe-style line',
   );
 });
 
@@ -836,13 +854,13 @@ test('connection comparability requires daily evidence, matching known zones and
       'weekly to weekly',
       weekly(2, '2026-01-08'),
       weekly(3, '2026-01-15'),
-      true,
+      false,
     ],
     [
       'coincident weeks',
       weekly(2, '2026-01-08'),
       weekly(3, '2026-01-08'),
-      true,
+      false,
     ],
   ];
   assert.equal(chart.buildTemperatureConnections([]).length, 0);
@@ -921,8 +939,12 @@ test('shared temperature filter restores every composite connection in full and 
     );
     assert.equal(temperatureControls(nodes).length, 4);
     assert.equal(temperaturePaths(nodes).length, 3);
-    assert.ok(
-      temperaturePaths(nodes).every((path) => hasClass(path, 'is-uncertain')),
+    assert.deepEqual(
+      temperaturePaths(nodes).map((node) =>
+        hasClass(node, 'is-uncertain'),
+      ),
+      [true, false, true],
+      'only the week-only pair draws the continuous probe-style line',
     );
     const connections = temperaturePaths(nodes).map((node) => node.props.d);
     temperatureLegend(nodes).props.onClick();
@@ -1792,8 +1814,8 @@ test('capture coincidence shares one tooltip value and real sources without any 
         assert.equal(temperatureChoices(nodes).length, 0);
         assert.equal(
           nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
-          1,
-          'The shared interaction must still draw the historical week extent',
+          0,
+          'the week extent moved from the plot to the shared tooltip',
         );
         const markers = nodes.filter(
           (node) =>
@@ -1803,12 +1825,12 @@ test('capture coincidence shares one tooltip value and real sources without any 
         );
         assert.deepEqual(
           markers.map((marker) => marker.type),
-          ['rect'],
-          'The weekly square represents the shared anchor without a daily dot over it',
+          ['circle'],
+          'The shared anchor keeps one probe-style dot without a daily dot over it',
         );
         assert.equal(
           markers.filter((node) => hasClass(node, 'is-weekly')).length,
-          1,
+          0,
         );
         const geometry = chart.buildGeometry(
           [],
@@ -1821,12 +1843,8 @@ test('capture coincidence shares one tooltip value and real sources without any 
           [],
           temperatures,
         );
-        const span = nodes.find((node) =>
-          hasClass(node, 'bio-trend-week-span'),
-        );
-        assert.equal(span.props.x1, geometry.xPosition('2026-09-21'));
-        assert.equal(span.props.x2, geometry.xPosition('2026-09-27'));
-        assert.equal(span.props.y1, geometry.yTemperature(value));
+        assert.equal(markers[0].props.cx, geometry.xPosition('2026-09-24'));
+        assert.equal(markers[0].props.cy, geometry.yTemperature(value));
         temperatureControls(nodes)[0].props.onMouseEnter();
         assert.ok(chartTooltip(harness.render()));
         temperatureControls(nodes)[0].props.onMouseLeave();
@@ -1836,7 +1854,7 @@ test('capture coincidence shares one tooltip value and real sources without any 
         const tooltip = chartTooltip(nodes);
         assert.equal(
           temperatureMarker(temperatureControls(nodes)[0]).type,
-          'rect',
+          'circle',
         );
         const text = nodeText(tooltip);
         assert.equal(
@@ -1869,7 +1887,7 @@ test('capture coincidence shares one tooltip value and real sources without any 
         assert.equal(hasClass(chartTooltip(nodes), 'is-pinned'), false);
         assert.equal(
           temperatureMarker(temperatureControls(nodes)[0]).type,
-          'rect',
+          'circle',
         );
         assert.equal(
           temperatureChoices(nodes).length,
@@ -1917,8 +1935,13 @@ test('capture coincidence shares one tooltip value and real sources without any 
         temperatureLegend(nodes).props.onClick();
         nodes = harness.render();
         assert.equal(
-          nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
+          nodes.filter(
+            (node) =>
+              node.type === 'circle' &&
+              hasClass(node, 'bio-trend-temperature-marker'),
+          ).length,
           1,
+          'the shared anchor keeps its probe-style dot after the toggle',
         );
         assert.equal(temperatureChoices(nodes).length, 0);
         assert.equal(
@@ -3307,9 +3330,8 @@ test('recorded temperature steps stay at their owner before or after weekly anch
     );
     const sampleNodes = nodes.filter(
       (node) =>
-        node.type === 'rect' &&
-        hasClass(node, 'bio-trend-dot') &&
-        hasClass(node, 'is-temperature'),
+        node.type === 'circle' &&
+        hasClass(node, 'bio-trend-temperature-marker'),
     );
     assert.equal(sampleNodes.length, 2);
     assert.equal(geometry.plottedTemperatures[0].date, temperatures[0].date);
