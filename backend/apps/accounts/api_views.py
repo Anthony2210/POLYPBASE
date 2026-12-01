@@ -15,6 +15,7 @@ from django.utils import translation
 from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_decode
+from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
@@ -175,7 +176,7 @@ class InvitationConflict(APIException):
 
 def _too_many_attempts(retry_seconds):
     response = Response(
-        {"detail": "Trop de tentatives. Réessayez plus tard."},
+        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
         status=status.HTTP_429_TOO_MANY_REQUESTS,
     )
     response["Retry-After"] = str(max(1, retry_seconds))
