@@ -584,7 +584,7 @@ test('French and English use the temperature label and retain expanded-axis deta
     const paths = temperaturePaths(nodes);
     assert.equal(paths.length, 2);
     assert.equal(hasClass(paths[0], 'is-uncertain'), false);
-    assert.equal(hasClass(paths[1], 'is-uncertain'), true);
+    assert.equal(hasClass(paths[1], 'is-uncertain'), false);
     assert.doesNotMatch(
       nodeText(nodes),
       /Observations comparables|Comparable observations|Transition visuelle incertaine|Uncertain visual transition/i,
@@ -617,9 +617,10 @@ test('French and English use the temperature label and retain expanded-axis deta
       nodeText(chartTooltip(nodes)).includes(`${catalog.temperature} (°C)`),
     );
   }
-  assert.match(
+  assert.doesNotMatch(
     css,
-    /\.bio-trend-line\.is-temperature\.is-uncertain\s*\{[^}]*stroke-dasharray:/,
+    /\.bio-trend-line\.is-temperature\.is-uncertain/,
+    'the step-line decision removes the dashed zone-change style entirely',
   );
 });
 
@@ -664,8 +665,11 @@ test('daily aggregates draw one line through consecutive days, in chronological 
     assert.equal(paths.length, 2);
     for (const path of paths) {
       assert.equal(hasClass(path, 'is-uncertain'), false);
-      assert.equal((path.props.d.match(/M/g) ?? []).length, 1);
-      assert.equal((path.props.d.match(/L/g) ?? []).length, 1);
+      assert.match(
+        path.props.d,
+        /^M[0-9.]+,[0-9.]+H[0-9.]+V[0-9.]+$/,
+        'the step line holds each value horizontally, then rises at the next day',
+      );
     }
   }
 });
@@ -725,7 +729,7 @@ test('a single daily or imported observation stays visible without a fabricated 
   }
 });
 
-test('composite temperature connections preserve every adjacent transition without implying comparability', () => {
+test('composite temperature connections draw every adjacent transition as solid step segments', () => {
   const daily = (date, zone_id, value = 12) => ({
     date,
     zone_id,
@@ -743,7 +747,8 @@ test('composite temperature connections preserve every adjacent transition witho
       valueText: '14',
     },
   };
-  // Every reading touches the next day or week: only comparability varies.
+  // Every reading touches the next day or week: one location holds, a zone
+  // change steps at the next reading's position (no move dates are recorded).
   const temperatures = [
     daily('2026-01-04', 7, 0),
     weekly,
@@ -774,12 +779,24 @@ test('composite temperature connections preserve every adjacent transition witho
   for (const [index, connection] of connections.entries()) {
     assert.equal(connection.from, result.plottedTemperatures[index]);
     assert.equal(connection.to, result.plottedTemperatures[index + 1]);
-    assert.equal(connection.uncertain, true);
   }
+  assert.deepEqual(
+    connections.map((connection) => connection.stepDate ?? null),
+    [null, null, '2026-01-10', '2026-01-11', null, null, null],
+    'only the zone changes rise at the next reading; one location holds flat',
+  );
   const nodes = mountTrendChart({ temperatures, measurements: [] }).render();
   assert.equal(temperaturePaths(nodes).length, 7);
   assert.ok(
-    temperaturePaths(nodes).every((path) => hasClass(path, 'is-uncertain')),
+    temperaturePaths(nodes).every((path) => !hasClass(path, 'is-uncertain')),
+    'the dashed transition style is gone with the step-line decision',
+  );
+  assert.deepEqual(
+    temperaturePaths(nodes).map(
+      (path) => (path.props.d.match(/H/g) ?? []).length,
+    ),
+    [1, 1, 2, 2, 1, 1, 1],
+    'flat segments hold once, zone changes hold up to the move then past it',
   );
   assert.equal(
     nodes.filter((node) => hasClass(node, 'bio-trend-week-span')).length,
@@ -788,7 +805,7 @@ test('composite temperature connections preserve every adjacent transition witho
   );
 });
 
-test('connection comparability requires daily evidence, matching known zones and distinct dates', () => {
+test('zone changes draw a step and unknown zones never invent a movement', () => {
   const daily = (date, zone_id = 7, source_kind) => ({
     date,
     zone_id,
@@ -825,30 +842,30 @@ test('connection comparability requires daily evidence, matching known zones and
       'unknown zones',
       daily('2026-01-01', null),
       daily('2026-01-02', null),
-      true,
+      false,
     ],
-    ['one unknown zone', daily('2026-01-01'), daily('2026-01-02', null), true],
-    ['same day', daily('2026-01-01'), daily('2026-01-01'), true],
+    ['one unknown zone', daily('2026-01-01'), daily('2026-01-02', null), false],
+    ['same day', daily('2026-01-01'), daily('2026-01-01'), false],
     [
       'different sources',
       daily('2026-01-01'),
       daily('2026-01-02', 7, 'probe'),
-      true,
+      false,
     ],
     [
       'same unknown source',
       daily('2026-01-01', 7, 'probe'),
       daily('2026-01-02', 7, 'probe'),
-      true,
+      false,
     ],
     [
       'empty source',
       daily('2026-01-01', 7, ''),
       daily('2026-01-02', 7, ''),
-      true,
+      false,
     ],
-    ['weekly to daily', weekly(2, '2026-01-08'), daily('2026-01-09'), true],
-    ['daily to weekly', daily('2026-01-04'), weekly(2, '2026-01-08'), true],
+    ['weekly to daily', weekly(2, '2026-01-08'), daily('2026-01-09'), false],
+    ['daily to weekly', daily('2026-01-04'), weekly(2, '2026-01-08'), false],
     [
       'weekly to weekly',
       weekly(2, '2026-01-08'),
@@ -876,13 +893,13 @@ test('connection comparability requires daily evidence, matching known zones and
   ]) {
     assert.equal(chart.buildTemperatureConnections([from, to]).length, 0, name);
   }
-  for (const [name, from, to, uncertain] of cases) {
+  for (const [name, from, to, steps] of cases) {
     const points = Object.freeze([Object.freeze(from), Object.freeze(to)]);
     const connections = chart.buildTemperatureConnections(points);
     assert.equal(connections.length, 1, name);
     assert.equal(connections[0].from, from, name);
     assert.equal(connections[0].to, to, name);
-    assert.equal(connections[0].uncertain, uncertain, name);
+    assert.equal(connections[0].stepDate != null, steps, name);
     const nodes = mountTrendChart({
       temperatures: points,
       measurements: [],
@@ -890,7 +907,12 @@ test('connection comparability requires daily evidence, matching known zones and
     assert.equal(temperaturePaths(nodes).length, 1, name);
     assert.equal(
       hasClass(temperaturePaths(nodes)[0], 'is-uncertain'),
-      uncertain,
+      false,
+      name,
+    );
+    assert.equal(
+      (temperaturePaths(nodes)[0].props.d.match(/H/g) ?? []).length,
+      steps ? 2 : 1,
       name,
     );
   }
@@ -940,8 +962,8 @@ test('shared temperature filter restores every composite connection in full and 
     assert.equal(temperaturePaths(nodes).length, 3);
     assert.deepEqual(
       temperaturePaths(nodes).map((node) => hasClass(node, 'is-uncertain')),
-      [true, false, true],
-      'only the week-only pair draws the continuous probe-style line',
+      [false, false, false],
+      'the whole chain draws one solid step line, weekly points included',
     );
     const connections = temperaturePaths(nodes).map((node) => node.props.d);
     temperatureLegend(nodes).props.onClick();
@@ -1703,8 +1725,10 @@ test('outlier -2/43 temperatures use one continuous line and exact details on th
     paths.every(
       (path) =>
         !hasClass(path, 'is-uncertain') &&
-        (path.props.d.match(/L/g) ?? []).length === 1,
+        (path.props.d.match(/H/g) ?? []).length === 1 &&
+        (path.props.d.match(/V/g) ?? []).length === 1,
     ),
+    'each value holds horizontally then rises at the next day',
   );
   const squares = points.map(temperatureMarker);
   assert.equal(squares.length, 5);
@@ -1951,7 +1975,7 @@ test('capture coincidence shares one tooltip value and real sources without any 
   }
 });
 
-test('shared tooltip preserves every original temperature connection and its comparability', () => {
+test('shared tooltip preserves every original temperature connection and its step', () => {
   for (const compact of [false, true]) {
     const temperatures = [
       septemberDaily(16, '2026-09-26'),
@@ -1982,16 +2006,20 @@ test('shared tooltip preserves every original temperature connection and its com
     );
     const expected = chart
       .buildTemperatureConnections(geometry.plottedTemperatures)
-      .map(({ from, to, uncertain }) => ({
-        d: geometry.temperatureLine([from, to]),
-        uncertain,
-      }));
+      .map(({ from, to, stepDate }) => {
+        const fromX = geometry.xPosition(from.date);
+        const toX = geometry.xPosition(to.date);
+        const fromY = geometry.yTemperature(from.average_temperature_c);
+        const toY = geometry.yTemperature(to.average_temperature_c);
+        const stepX =
+          stepDate != null ? geometry.xPosition(stepDate) : undefined;
+        return stepX == null
+          ? `M${fromX},${fromY}H${toX}V${toY}`
+          : `M${Math.min(fromX, stepX)},${fromY}H${stepX}V${toY}H${Math.max(toX, stepX)}`;
+      });
     assert.equal(expected.length, 3);
     const paths = (nodes) =>
-      temperaturePaths(nodes).map((node) => ({
-        d: node.props.d,
-        uncertain: hasClass(node, 'is-uncertain'),
-      }));
+      temperaturePaths(nodes).map((node) => node.props.d);
     assert.deepEqual(
       paths(nodes),
       Array.from(expected),
@@ -2429,8 +2457,8 @@ test('location changes use the shared movement translation in every chart entry 
       assert.equal(typeof temperaturePoints[0].props[handler], 'function');
     assert.equal(temperaturePaths(nodes).length, 1);
     assert.ok(
-      hasClass(temperaturePaths(nodes)[0], 'is-uncertain'),
-      'Unknown zones do not imply comparable observations',
+      !hasClass(temperaturePaths(nodes)[0], 'is-uncertain'),
+      'Unknown zones have no recorded move to step at, so the line holds flat',
     );
     const temperatureLegend = nodes.find(
       (node) =>
@@ -3366,7 +3394,7 @@ test('recorded temperature steps stay at their owner before or after weekly anch
       view.render({ temperatures: extended }),
     );
     assert.equal(extendedPaths.length, 3);
-    const previousEnd = Number(extendedPaths[0].props.d.match(/L([^,]+),/)[1]);
+    const previousEnd = Number(extendedPaths[0].props.d.match(/H([0-9.]+)/)[1]);
     const followingStart = Number(
       extendedPaths[2].props.d.match(/^M([^,]+),/)[1],
     );

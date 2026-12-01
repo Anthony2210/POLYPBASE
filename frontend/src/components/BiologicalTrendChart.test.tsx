@@ -21,6 +21,8 @@ const labels = {
   dailyTemperature: t('dailyTemperatureAggregate'),
   temperatureLocale: 'fr',
   temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
+  historicalWeek: t('historicalTemperatureWeek'),
+  historicalPeriod: t('historicalTemperaturePeriod'),
 };
 
 const measurements: TrendMeasurement[] = [
@@ -272,5 +274,123 @@ describe('BiologicalTrendChart tooltips', () => {
     expect((tooltip() as HTMLElement).className).toContain('is-pinned');
     fireEvent.click(view.svg as Element);
     expect(tooltip()).toBeNull();
+  });
+});
+
+describe('BiologicalTrendChart temperature step line', () => {
+  it('keeps the setpoint fill tooltip identical to the historical weekly tooltip', () => {
+    const week = (
+      id: number | string,
+      number: number,
+      start: string,
+      end: string,
+      valueText: string,
+      zoneId?: number,
+    ) => ({
+      date: '2026-01-22',
+      average_temperature_c: Number(valueText),
+      zone_id: zoneId,
+      week: { id, year: 2026, number, start, end, valueText },
+    });
+    render(
+      <BiologicalTrendChart
+        endDate="2026-02-28"
+        labels={labels}
+        measurements={[]}
+        startDate="2026-01-01"
+        temperatures={[
+          week(11, 3, '2026-01-19', '2026-01-25', '15.2'),
+          week(
+            'zone_setpoint:8:2026-01-26',
+            4,
+            '2026-01-26',
+            '2026-02-01',
+            '15.0',
+            8,
+          ),
+        ]}
+      />,
+    );
+    const markers = screen.getAllByRole('button', { name: /Semaine/ });
+    expect(markers).toHaveLength(2);
+
+    fireEvent.mouseEnter(markers[1]);
+    let panel = tooltip() as HTMLElement;
+    expect(within(panel).getByText('Semaine 4, 2026'));
+    expect(within(panel).getByText('Température (°C)'));
+    expect(within(panel).getByText('15.0'));
+    expect(within(panel).getByText('Mesuré pour la période :'));
+    expect(within(panel).getByText('26 janv. 2026 - 1 févr. 2026'));
+
+    fireEvent.mouseLeave(markers[1]);
+    fireEvent.mouseEnter(markers[0]);
+    panel = tooltip() as HTMLElement;
+    expect(within(panel).getByText('Semaine 3, 2026'));
+    expect(within(panel).getByText('Température (°C)'));
+    expect(within(panel).getByText('15.2'));
+    expect(within(panel).getByText('Mesuré pour la période :'));
+    expect(within(panel).getByText('19 janv. 2026 - 25 janv. 2026'));
+  });
+
+  it('raises a solid vertical step exactly at the movement date between two zones', () => {
+    const move = '2026-01-10T15:00:00Z';
+    const daily = (date: string, zoneId: number, value: number) => ({
+      date,
+      average_temperature_c: value,
+      min_temperature_c: value - 0.5,
+      max_temperature_c: value + 0.5,
+      zone_id: zoneId,
+      zone_name: `Zone ${zoneId}`,
+    });
+    const view = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        events={[
+          {
+            id: 1,
+            kind: 'movement',
+            date: '2026-01-10',
+            instant: move,
+            title: 'Déplacement',
+          },
+        ]}
+        labels={labels}
+        locations={[
+          { id: 1, name: 'Zone 7', startsAt: '2026-01-01', endsAt: move },
+          { id: 2, name: 'Zone 8', startsAt: move, endsAt: null },
+        ]}
+        measurements={[]}
+        startDate="2026-01-01"
+        temperatures={[
+          daily('2026-01-09', 7, 15),
+          daily('2026-01-10', 7, 15.2),
+          daily('2026-01-11', 8, 16),
+          daily('2026-01-12', 8, 15.9),
+        ]}
+      />,
+    );
+    const paths = Array.from(
+      (view.container.querySelector('svg') as Element).querySelectorAll(
+        'path.bio-trend-line.is-temperature',
+      ),
+    );
+    expect(paths).toHaveLength(3);
+    expect(paths.map((path) => path.getAttribute('class') ?? '')).toEqual(
+      expect.arrayContaining(['bio-trend-line is-temperature']),
+    );
+    for (const path of paths) {
+      expect(path.getAttribute('class')).not.toContain('is-uncertain');
+    }
+    expect(
+      paths.map((path) => (path.getAttribute('d')?.match(/H/g) ?? []).length),
+    ).toEqual([1, 2, 1]);
+    const stepPath = paths[1].getAttribute('d') as string;
+    expect(stepPath).toMatch(/^M[0-9.]+,[0-9.]+H[0-9.]+V[0-9.]+H[0-9.]+$/);
+    const stepX = Number(stepPath.match(/H([0-9.]+)V/)?.[1]);
+    const marker = document.querySelector('g.bio-trend-event.is-movement');
+    const markerX = Number(
+      marker?.getAttribute('transform')?.match(/translate\(([0-9.-]+)/)?.[1],
+    );
+    expect(stepX).toBe(markerX);
   });
 });

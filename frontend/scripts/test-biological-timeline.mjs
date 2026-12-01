@@ -1515,13 +1515,13 @@ test('a reconstructed historical movement draws a red labelled line and the temp
   const yA = geometry.yTemperature(15),
     yB = geometry.yTemperature(10);
   assert.equal(path.props.d, `M${from},${yA}H${markerX}V${yB}H${to}`);
-  // Without a movement between them, the readings keep their direct connector.
+  // Without a movement between them, the readings hold flat until the next one.
   const plain = allNodes(render({ ...props, events: [] })).find(
     (node) =>
       node.type === 'path' &&
       node.props.className?.startsWith('bio-trend-line is-temperature'),
   );
-  assert.doesNotMatch(plain.props.d, /H/);
+  assert.equal(plain.props.d, `M${from},${yA}H${to}V${yB}`);
 });
 
 test('timeline points respect gaps and chart windows and stay on the count scale', () => {

@@ -295,8 +295,8 @@ test('chart renders week-only readings as a titled week with a measured period, 
         average_temperature_c: 12,
         week: { id: 2, start: '2026-01-12', end: '2026-01-18' },
       },
-    ])[0].uncertain,
-    false,
+    ])[0].stepDate ?? null,
+    null,
     'two week-only readings draw one continuous probe-style line',
   );
   assert.equal(
@@ -692,9 +692,11 @@ test('coincident weekly and daily anchors sort deterministically by display date
       geometry.plottedTemperatures,
     )) {
       assert.equal(
-        connection.uncertain,
-        !(connection.from.week && connection.to.week),
-        'only week-only pairs keep the continuous probe-style line',
+        connection.stepDate != null,
+        connection.from.zone_id != null &&
+          connection.to.zone_id != null &&
+          connection.from.zone_id !== connection.to.zone_id,
+        'only a recorded zone change steps; every coincident pair stays flat',
       );
     }
   }

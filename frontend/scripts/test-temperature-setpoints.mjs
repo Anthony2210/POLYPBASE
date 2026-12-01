@@ -202,9 +202,20 @@ test('the fill draws one continuous line from history to the first probe data', 
   const connections = chart.buildTemperatureConnections(temperatures);
   assert.equal(connections.length, 5);
   assert.deepEqual(
-    connections.map((connection) => connection.uncertain),
-    [false, false, false, true, false],
-    'week-only pairs are solid; the join to the first probe day stays the mixed connector',
+    connections.map(({ from, to }) => [from.date, to.date]),
+    [
+      ['2026-02-05', '2026-02-12'],
+      ['2026-02-12', '2026-02-19'],
+      ['2026-02-19', '2026-02-25'],
+      ['2026-02-25', '2026-03-01'],
+      ['2026-03-01', '2026-03-02'],
+    ],
+  );
+  assert.ok(
+    connections.every(
+      (connection) => connection.stepDate == null && connection.stepX == null,
+    ),
+    'one location keeps history, fill and the first probe days one solid step line',
   );
   const geometry = chart.buildGeometry(
     [],
@@ -236,9 +247,9 @@ test('a manual entry splits the fill on its own day', () => {
   assert.equal(connections.length, 2);
   assert.ok(
     connections.every(
-      (connection) => connection.uncertain,
-      'the manual day joins the fill like a daily reading, never as evidence',
+      (connection) => connection.stepDate == null && connection.stepX == null,
     ),
+    'the manual day joins the fill like a daily reading, never as evidence',
   );
   assert.deepEqual(
     connections.map(({ from, to }) => [from.date, to.date]),
@@ -249,15 +260,32 @@ test('a manual entry splits the fill on its own day', () => {
   );
 });
 
-test('setpoint weeks of different locations keep the dashed zone-change connector', () => {
+test('setpoint weeks of different locations step at the movement date', () => {
   const [w7s, w7e] = weekBounds(7);
   const [w8s, w8e] = weekBounds(8);
-  const connections = chart.buildTemperatureConnections([
+  const move = '2026-02-12T10:00:00Z';
+  const locations = [
+    { id: 1, name: 'Zone 3', startsAt: '2026-02-01', endsAt: move },
+    { id: 2, name: 'Zone 4', startsAt: move, endsAt: null },
+  ];
+  const points = [
     setpointPoint(setpoint(3, 7, w7s, w7e)),
     setpointPoint(setpoint(4, 8, w8s, w8e)),
-  ]);
+  ];
+  const connections = chart.buildTemperatureConnections(
+    points,
+    new Map(),
+    locations,
+  );
   assert.equal(connections.length, 1);
-  assert.equal(connections[0].uncertain, true);
+  assert.equal(
+    connections[0].stepDate,
+    move,
+    'the vertical rises exactly at the movement marker, never a diagonal',
+  );
+  // Without recorded move dates the step still never implies one location.
+  const bare = chart.buildTemperatureConnections(points);
+  assert.equal(bare[0].stepDate, points[1].date);
 });
 
 test('setpoint weeks never change the polyp and ephyra series', () => {
