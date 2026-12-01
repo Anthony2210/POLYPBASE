@@ -284,24 +284,26 @@ class IntermediateMigrationCompatibilityTests(TransactionTestCase):
         migrate(zero_nine)
         # Immediately after 0009, before 0010: block_count exists and the
         # old-code INSERT omitting it succeeds with the database default.
-        self._assert_old_code_insert("block_count", (0,))
+        self._assert_old_code_insert("block_count", (0,), key="old-code-after-0009")
         migrate(None)
         # At head (0010 added reserved_count): the same old-code INSERT omits
         # both new columns and both defaults apply.
-        self._assert_old_code_insert("block_count, reserved_count", (0, 0))
+        self._assert_old_code_insert(
+            "block_count, reserved_count", (0, 0), key="old-code-at-head"
+        )
 
-    def _assert_old_code_insert(self, columns, expected):
+    def _assert_old_code_insert(self, columns, expected, *, key):
         with connection.cursor() as cursor:
             now = timezone.now()
             cursor.execute(
                 "INSERT INTO accounts_authenticationthrottle "
                 "(scope, key_hash, event_count, window_started_at, updated_at) "
                 "VALUES (%s, %s, %s, %s, %s)",
-                ["login_ip", "old-code-insert", 1, now, now],
+                ["login_ip", key, 1, now, now],
             )
             cursor.execute(
                 f"SELECT {columns} FROM accounts_authenticationthrottle "
                 "WHERE scope = %s AND key_hash = %s",
-                ["login_ip", "old-code-insert"],
+                ["login_ip", key],
             )
             self.assertEqual(cursor.fetchone(), expected)
