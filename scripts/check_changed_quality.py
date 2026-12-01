@@ -1,10 +1,23 @@
-"""Read-only Ruff and Biome checks for source changes from a PR base to HEAD."""
+"""Read-only Ruff and Biome checks for source changes from a PR base to HEAD.
+
+Formatting stays a whole-file check: the tree is formatted, so requiring every
+changed file to stay formatted is cheap and keeps it that way. Lint failures
+count only on lines the PR itself added or modified; diagnostics on lines the
+PR left untouched are reported as warnings, so pre-existing lint debt in a
+touched file does not block unrelated changes. Lines changed only by commits
+listed in .git-blame-ignore-revs (mechanical formatting commits) do not count
+as changed lines.
+"""
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
+from collections import Counter
+from contextlib import suppress
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +35,24 @@ FRONTEND_EXTENSIONS = {
 }
 LINE_LIMIT = 500
 DUPLICATE_LINES = 12
+IGNORE_REVS_FILE = ".git-blame-ignore-revs"
+# Per-file git arguments must stay literal: checked paths can contain spaces,
+# a leading dash, or glob characters, and none of them is a pathspec pattern.
+GIT_ENV = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+HUNK_HEADER = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+BLAME_HEADER = re.compile(rb"^([0-9a-f]{40}) \d+ (\d+)(?: (\d+))?$")
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def git_output(root, command, env=None):
+    return subprocess.run(
+        command,
+        cwd=root,
+        check=True,
+        stdout=subprocess.PIPE,
+        timeout=60,
+        env=env,
+    ).stdout
 
 
 def git_changes(root, base):
@@ -65,6 +96,122 @@ def source_paths(raw_diff):
         ):
             frontend.append(path)
     return sorted(python), sorted(frontend)
+
+
+def ignore_revs(root):
+    """Full SHAs listed in .git-blame-ignore-revs; a missing file lists none.
+
+    Each entry is resolved so abbreviated hashes still match blame output.
+    Entries that do not resolve in this clone cannot be part of the PR
+    either, so they are skipped with a warning instead of failing the gate.
+    """
+    try:
+        text = (root / IGNORE_REVS_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    shas = set()
+    for line in text.splitlines():
+        token = line.split("#", 1)[0].split()
+        if not token:
+            continue
+        try:
+            output = git_output(
+                root, ["git", "rev-parse", "--verify", f"{token[0]}^{{commit}}"]
+            ).decode()
+        except subprocess.CalledProcessError:
+            print(
+                f"Warning: skipping unresolvable {IGNORE_REVS_FILE} entry: {token[0]}"
+            )
+            continue
+        match = COMMIT_SHA.search(output)
+        if match:
+            shas.add(match.group(0))
+    return shas
+
+
+def range_commits(root, base):
+    """Full SHAs of every commit between the PR base and HEAD."""
+    revisions = f"{base}^{{commit}}..HEAD"
+    return set(git_output(root, ["git", "rev-list", revisions]).decode().split())
+
+
+def diff_lines(root, base, path):
+    """Return (is_new_file, added line numbers) for one changed source file.
+
+    The added lines come from the PR's unified=0 diff in HEAD numbering, so
+    every line of a new file counts and pure deletions contribute nothing.
+    """
+    command = ["git", "--no-pager", "diff", "-U0", "--no-renames", "--no-ext-diff"]
+    command += ["--no-textconv", f"{base}^{{commit}}", "HEAD", "--", os.fspath(path)]
+    output = git_output(root, command, env=GIT_ENV)
+    if b"diff --git " not in output:
+        raise ValueError(f"git diff reported nothing for {str(path)!r}")
+    added = set()
+    for line in output.splitlines():
+        match = HUNK_HEADER.match(line)
+        if match:
+            start, count = int(match.group(1)), int(match.group(2) or 1)
+            added.update(range(start, start + count))
+    return b"\nnew file mode" in output, added
+
+
+def blame_lines(root, path, ignored):
+    """Map each HEAD line of one file to the commit that last changed it.
+
+    Commits in `ignored` are skipped exactly like git blame's
+    --ignore-revs-file, through a temporary file of resolved full SHAs so
+    entries that git itself could not parse never break the gate.
+    """
+    command = ["git", "--no-pager", "blame", "--porcelain"]
+    ignore_path = None
+    if ignored:
+        with tempfile.NamedTemporaryFile("w", encoding="ascii", delete=False) as handle:
+            handle.write("\n".join(sorted(ignored)) + "\n")
+            ignore_path = handle.name
+        command.append(f"--ignore-revs-file={ignore_path}")
+    try:
+        output = git_output(
+            root, [*command, "HEAD", "--", os.fspath(path)], env=GIT_ENV
+        )
+    finally:
+        if ignore_path:
+            with suppress(OSError):
+                os.unlink(ignore_path)
+    blamed = {}
+    for line in output.splitlines():
+        match = BLAME_HEADER.match(line)
+        if match:
+            sha = match.group(1).decode()
+            start, count = int(match.group(2)), int(match.group(3) or 1)
+            for number in range(start, start + count):
+                blamed[number] = sha
+    return blamed
+
+
+def changed_line_map(root, base, paths, ignored):
+    """Line numbers each path really changed, keyed by path.
+
+    Lines changed only by an ignored commit do not count: blame with the
+    ignore list attributes them to the last real commit, which is the base
+    side when the PR itself never touched them. New files are never filtered.
+    """
+    in_range = range_commits(root, base)
+    ignored_in_range = ignored & in_range
+    if ignored_in_range:
+        print(
+            f"Excluding changes by {len(ignored_in_range)} commit(s) listed in "
+            f"{IGNORE_REVS_FILE!r} from the changed lines."
+        )
+    real = in_range - ignored_in_range
+    changed = {}
+    for path in paths:
+        is_new, added = diff_lines(root, base, path)
+        if is_new or not ignored_in_range:
+            changed[path] = added
+        else:
+            blamed = blame_lines(root, path, ignored_in_range)
+            changed[path] = {line for line in added if blamed.get(line) in real}
+    return changed
 
 
 def warn(root, paths):
@@ -127,43 +274,174 @@ def detect_line_ending(root, path):
     return "crlf" if b"\r\n" in data else "lf"
 
 
-def run_checks(root, python, frontend):
-    # ruff needs no line-ending option: ruff format preserves each file's own
-    # ending, so a CRLF file is checked exactly like CI's LF checkout.
+def match_path(raw, cwd, candidates):
+    """Return the checked path a tool diagnostic refers to, or None.
+
+    Candidates are the batch arguments ("./x.ts"); the match is returned
+    normalized, relative to the tool's working directory. Ruff absolutizes
+    the paths it was given while Biome echoes them without the ./ prefix,
+    so both spellings are matched for each candidate.
+    """
+    if not raw:
+        return None
+    probe = Path(raw)
+    if not probe.is_absolute():
+        probe = cwd / raw
+    key = os.path.normcase(str(probe))
+    table = {}
+    for candidate in candidates:
+        checked = PurePosixPath(os.fspath(candidate))
+        table[os.path.normcase(str(cwd / checked))] = checked
+        table[os.path.normcase(checked.as_posix())] = checked
+    return table.get(key)
+
+
+def ruff_lint(root, python, changed):
+    """Return (new problems, existing counts, whole-file failures) from ruff."""
     ruff = [sys.executable, "-m", "ruff"]
-    commands = [
-        ([*ruff, "check", "--config", "pyproject.toml", "--no-cache"], root, python),
-        (
-            [*ruff, "format", "--check", "--config", "pyproject.toml", "--no-cache"],
-            root,
-            python,
-        ),
-    ]
+    new_problems, whole_file, existing = [], [], Counter()
+    for batch in batches(python):
+        command = [*ruff, "check", "--config", "pyproject.toml", "--no-cache"]
+        command += ["--output-format", "json"]
+        result = subprocess.run(
+            [*command, "--", *batch],
+            cwd=root,
+            timeout=120,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            diagnostics = json.loads(result.stdout)
+        except ValueError:
+            whole_file.append(
+                f"ruff check produced no valid JSON (exit {result.returncode}); "
+                f"stderr: {result.stderr.decode(errors='replace').strip()[:2000]}"
+            )
+            continue
+        for item in diagnostics:
+            path = match_path(item.get("filename"), root, batch)
+            line = (item.get("location") or {}).get("row")
+            if path is None or line is None or path not in changed:
+                whole_file.append(
+                    f"ruff: cannot locate diagnostic {item.get('code')}: "
+                    f"{item.get('message')} ({item.get('filename')})"
+                )
+                continue
+            problem = f"{path}:{line} {item.get('code')} {item.get('message')}"
+            if line in changed[path]:
+                new_problems.append(problem)
+            else:
+                existing["ruff"] += 1
+    return new_problems, existing, whole_file
+
+
+def biome_checks(root, frontend, changed):
+    """Return (new problems, existing counts, whole-file failures) from Biome."""
+    new_problems, whole_file, existing = [], [], Counter()
+    biome = ["node", "node_modules/@biomejs/biome/bin/biome", "check"]
+    biome += ["--config-path=biome.json", "--reporter=json"]
     by_ending = {}
     for path in frontend:
         ending = detect_line_ending(root, path)
         by_ending.setdefault(ending, []).append(path.relative_to("frontend"))
     for ending in sorted(by_ending):
-        commands.append(
-            (
-                [
-                    "node",
-                    "node_modules/@biomejs/biome/bin/biome",
-                    "check",
-                    "--config-path=biome.json",
-                    "--error-on-warnings",
-                    f"--line-ending={ending}",
-                ],
-                root / "frontend",
-                by_ending[ending],
+        for batch in batches(by_ending[ending]):
+            command = [*biome, f"--line-ending={ending}"]
+            result = subprocess.run(
+                [*command, "--", *batch],
+                cwd=root / "frontend",
+                timeout=120,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
             )
+            try:
+                payload = json.loads(result.stdout)
+                not_printed = (payload.get("summary") or {}).get(
+                    "diagnosticsNotPrinted", 0
+                )
+            except (AttributeError, ValueError):
+                whole_file.append(
+                    f"Biome did not return a usable JSON report (exit "
+                    f"{result.returncode}); stderr: "
+                    f"{result.stderr.decode(errors='replace').strip()[:2000]}"
+                )
+                continue
+            if not_printed:
+                whole_file.append(
+                    f"Biome did not print {not_printed} diagnostic(s); "
+                    "the changed-lines decision would be incomplete."
+                )
+                continue
+            for item in payload.get("diagnostics") or []:
+                category = item.get("category", "")
+                message = item.get("message", "")
+                location = item.get("location") or {}
+                relative = match_path(location.get("path"), root / "frontend", batch)
+                path = PurePosixPath("frontend") / relative if relative else None
+                line = (location.get("start") or {}).get("line")
+                if not category.startswith("lint/"):
+                    source = f"{path}: " if path else ""
+                    whole_file.append(
+                        f"{source}{category} {message} (whole-file check)"
+                    )
+                elif path is None or line is None or path not in changed:
+                    whole_file.append(
+                        f"Biome: cannot locate diagnostic {category}: {message}"
+                    )
+                elif line in changed[path]:
+                    rule = category.rsplit("/", 1)[-1]
+                    new_problems.append(f"{path}:{line} {rule} {message}")
+                else:
+                    existing["Biome"] += 1
+    return new_problems, existing, whole_file
+
+
+def run_checks(root, python, frontend, changed):
+    """Fail on new lint problems and whole-file problems; warn about the rest.
+
+    Formatting is whole-file (ruff format prints its own diff), so format
+    drift anywhere in a changed file fails even outside the changed lines.
+    """
+    new_problems, whole_file = [], []
+    existing = Counter()
+    for new, counts, files in (
+        ruff_lint(root, python, changed),
+        biome_checks(root, frontend, changed),
+    ):
+        new_problems.extend(new)
+        existing.update(counts)
+        whole_file.extend(files)
+    ruff = [sys.executable, "-m", "ruff"]
+    ruff_drift = False
+    for batch in batches(python):
+        command = [*ruff, "format", "--check", "--config", "pyproject.toml"]
+        command += ["--no-cache"]
+        result = subprocess.run([*command, "--", *batch], cwd=root, timeout=120)
+        ruff_drift |= result.returncode != 0
+    if ruff_drift:
+        whole_file.append(
+            "ruff format: changed files would be reformatted (see the diff above)."
         )
-    failed = False
-    for command, cwd, paths in commands:
-        for batch in batches(paths):
-            result = subprocess.run([*command, "--", *batch], cwd=cwd, timeout=120)
-            failed |= result.returncode != 0
-    return int(failed)
+    if new_problems:
+        print("New lint problems on lines changed by this PR (failing):")
+        for problem in sorted(new_problems):
+            print(f"  {problem}")
+    if whole_file:
+        print("Format and whole-file problems in changed files (failing):")
+        for problem in whole_file:
+            print(f"  {problem}")
+    if existing:
+        breakdown = ", ".join(
+            f"{tool}: {count}" for tool, count in sorted(existing.items())
+        )
+        print(
+            f"Warning: {sum(existing.values())} existing lint problem(s) in touched "
+            f"files are on lines this PR did not change ({breakdown}); "
+            "they do not fail the gate."
+        )
+    if not (new_problems or whole_file):
+        print("No new lint problems on changed lines; changed files are formatted.")
+    return int(bool(new_problems or whole_file))
 
 
 def main(argv=None):
@@ -196,8 +474,11 @@ def main(argv=None):
             flush=True,
         )
         warn(ROOT, [*python, *frontend])
+        changed = changed_line_map(
+            ROOT, args.base, [*python, *frontend], ignore_revs(ROOT)
+        )
         sys.stdout.flush()
-        return run_checks(ROOT, python, frontend)
+        return run_checks(ROOT, python, frontend, changed)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Changed-source quality check failed: {exc}", file=sys.stderr)
         return 1
