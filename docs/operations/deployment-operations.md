@@ -342,6 +342,12 @@ backup deletes nothing. Each run prunes only the category it just wrote:
   week (UTC) for the last 8 weeks, meaning the current week and the 7 before it;
 - pre-deploy: keep the 10 most recent.
 
+A release with a pending migration writes two `pre-<commit>` archives for the
+same commit: one from the [migration broker](#ordinary-migrations-with-the-migration-broker)
+before `migrate`, one from the deploy that follows. Both count toward the 10, so
+the pre-deploy category covers at least the last 5 releases. The product owner
+accepted this on December 1, 2026; the label and the count are unchanged.
+
 Everything else in that category is deleted. Times come from the UTC timestamp in
 the name, never from the modification time. The broker considers only regular
 files owned by `polypbase_backup` whose names exactly match
@@ -814,11 +820,25 @@ fix the cause and rerun. With `schema=unknown`:
 `/var/lib/polypbase/migration-broker/releases/<timestamp>-<commit>/` keeps
 `migration.log` (root, `0600`) and `migrate-plan.txt`. The staged `source`
 directory, with its venv, is removed when the broker exits, whatever the result;
-it can be rebuilt from the commit. Release directories are small and kept for
-the audit trail; root may delete old ones by hand. The pre-migration backup is a
-normal `pre-<commit>` archive in the backup broker's directory and follows its
-[retention](#deployment-backup-retention); the deploy that follows creates a
-second one for the same commit.
+it can be rebuilt from the commit. The pre-migration backup is a normal
+`pre-<commit>` archive in the backup broker's directory and follows its
+[retention](#deployment-backup-retention), next to the one from the deploy that
+follows.
+
+Release directories are small and kept for the audit trail. Nothing prunes them
+automatically; root prunes them by hand, when no broker run is active. List the
+directories older than the chosen age (here 180 days), check the list, then
+delete exactly those:
+
+```bash
+find /var/lib/polypbase/migration-broker/releases -mindepth 1 -maxdepth 1 \
+    -type d -name '[0-9]*T[0-9]*Z-[0-9a-f]*' -mtime +180 -print
+find /var/lib/polypbase/migration-broker/releases -mindepth 1 -maxdepth 1 \
+    -type d -name '[0-9]*T[0-9]*Z-[0-9a-f]*' -mtime +180 -exec rm -rf -- {} +
+```
+
+Keep the directory of any run that ended with `MIGRATION_ERROR` until its
+diagnosis is closed.
 
 #### One-time root installation
 
