@@ -633,24 +633,32 @@ A pending migration goes through one of two paths, both under the
 `polypbase_migrator` OS account and the `box1902_migrator` PostgreSQL role,
 never the web account:
 
-- **Ordinary migrations** (for example a new nullable column or a new table)
-  that the running code tolerates until the following deploy: the
-  [migration broker](#ordinary-migrations-with-the-migration-broker), two
-  operator commands from the owner's PC.
-- **Exceptional migrations** (0018-style: protected roles or functions,
-  provisioning, data corrections, or anything the running code cannot tolerate):
-  `deploy/scripts/run_dedicated_migrations.sh` with an authenticated control
+- **Exceptional migrations**: a migration is exceptional only if it
+  - deletes or rewrites existing rows;
+  - drops a column or table;
+  - changes PostgreSQL roles, grants or ownership;
+  - is not compatible with the code running between migrate and deploy;
+  - or holds long locks on large tables.
+
+  These use `deploy/scripts/run_dedicated_migrations.sh` with an authenticated control
   bundle and a target snapshot installed by root outside the web checkout. It
   verifies the exact JSON plan, `COMMIT:SHA256` approval, and a new verified
   backup before applying migrations. Follow the
   [authenticated verification and recovery procedure](#reprise-par-migrateur-dédié).
   The dedicated approval plan is a deterministic JSON file; the text-based
   deployment `migrate-plan.txt` is not interchangeable with it.
+- **Ordinary migrations**: everything else, for example a new nullable column, a
+  new table. They use the
+  [migration broker](#ordinary-migrations-with-the-migration-broker), two
+  operator commands from the owner's PC.
 
-No operation, even a custom or apparently additive one, receives implicit
-approval: the broker shows the plan and requires a typed confirmation, and the
-dedicated migrator requires its hash approval. When in doubt, use the
-exceptional path.
+A plan is exceptional as soon as one of its migrations meets one criterion. A
+pull request that adds a migration states `Migration path: ordinary` or
+`Migration path: exceptional` (see the
+[PR template](../../.github/pull_request_template.md)). No operation, even a
+custom or apparently additive one, receives implicit approval: the broker shows
+the plan and the criteria and requires a typed confirmation, and the dedicated
+migrator requires its hash approval.
 A deployment with no pending migrations continues normally. A pending migration
 stops the deployment with a non-zero exit code and
 `pending migrations require the separately authorized dedicated migrator; nothing live was changed`.
@@ -696,7 +704,7 @@ confirmation, no backup, no schema change. `-Migration` requires
 `-UseVerifiedGitHubCi`, refuses `-PreflightOnly`, and never uploads or runs the
 deploy runner, restarts a service, or publishes anything. Between steps 1 and 2
 the running application keeps the previous code on the new schema, so only
-apply migrations that code tolerates; the broker repeats this in its prompt.
+apply ordinary migrations; the broker prints the exceptional criteria in its prompt.
 
 Without the PowerShell client, the same broker runs over any SSH session as the
 operator account:
@@ -744,7 +752,7 @@ code as root. In one invocation it:
    `migrate-plan.txt`, then requires `migrate --check` to agree with it. Nothing
    pending ends with `MIGRATION_NOTHING_PENDING`; `plan` mode ends with
    `MIGRATION_PLAN_OK`;
-8. `apply` only: prints the compatibility reminder and waits up to 10 minutes for
+8. `apply` only: prints the exceptional criteria and waits up to 10 minutes for
    the operator to type exactly `apply <first 8 characters of the SHA>`. Any
    other answer, an empty line, or the timeout stops before the backup;
 9. runs `/usr/local/libexec/polypbase-deployment-backup <sha>` as

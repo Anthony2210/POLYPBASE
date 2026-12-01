@@ -515,8 +515,16 @@ class ConfirmTests(unittest.TestCase):
     def test_exact_phrase_accepted_and_reminder_shown(self):
         shown = self.ask(f"apply {TARGET[:8]}\n")
         self.assertIn(f'MIGRATION_CONFIRM type exactly "apply {TARGET[:8]}"', shown)
-        self.assertIn("running code tolerates", shown)
-        self.assertIn("normal", shown)
+        for criterion in (
+            "deletes or rewrites existing rows",
+            "drops a column or table",
+            "changes PostgreSQL roles, grants or ownership",
+            "not compatible with the code running between migrate and deploy",
+            "holds long locks on large tables",
+            "normal deploy",
+        ):
+            self.assertIn(criterion, shown)
+        self.assertLess(shown.index("large tables"), shown.index("MIGRATION_CONFIRM"))
         self.ask(f"apply {TARGET[:8]}\r\n")
 
     def test_anything_else_refused(self):

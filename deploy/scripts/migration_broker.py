@@ -71,6 +71,16 @@ CONFIRMATION_TIMEOUT_SECONDS = 600
 NO_OPERATIONS = "No planned migration operations."
 MIN_FREE_BYTES = 1 << 30
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "C.UTF-8"}
+# Product decision: the only criteria that make a migration exceptional.
+EXCEPTIONAL_REMINDER = (
+    "The running application keeps its current code until you run the normal deploy.",
+    "Stop and use the exceptional dedicated migrator if any migration in this plan:",
+    "- deletes or rewrites existing rows;",
+    "- drops a column or table;",
+    "- changes PostgreSQL roles, grants or ownership;",
+    "- is not compatible with the code running between migrate and deploy;",
+    "- or holds long locks on large tables.",
+)
 RESTORE_POINTER = (
     "docs/operations/deployment-operations.md, "
     '"Ordinary migrations with the migration broker", "After a failure"'
@@ -544,16 +554,8 @@ def confirm(target, output, stream=None, timeout=CONFIRMATION_TIMEOUT_SECONDS):
     stream = sys.stdin if stream is None else stream
     phrase = f"apply {target[:8]}"
     output.line("")
-    output.line(
-        "The running application keeps its current code until you run the normal"
-    )
-    output.line(
-        "deploy. Apply only migrations that the running code tolerates (for example a"
-    )
-    output.line(
-        "new nullable column or a new table). Otherwise stop and use the exceptional"
-    )
-    output.line("dedicated migrator.")
+    for line in EXCEPTIONAL_REMINDER:
+        output.line(line)
     output.line(
         f'MIGRATION_CONFIRM type exactly "{phrase}" then Enter to back up and apply:'
     )
