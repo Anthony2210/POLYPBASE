@@ -157,6 +157,26 @@ class ChangedLinesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 quality.diff_lines(Path.cwd(), BASE, PurePosixPath("gone.py"))
 
+    def test_diff_lines_counts_a_binary_file_as_fully_changed(self):
+        diff = (
+            b"diff --git a/bin.py b/bin.py\n"
+            b"new file mode 100644\n"
+            b"index 0000000..f1ada71\n"
+            b"Binary files /dev/null and b/bin.py differ\n"
+        )
+
+        def fake_git_output(root, command, env=None):
+            if "diff" in command:
+                return diff
+            return b"x = 1\ny = 2\nz = 3\n"  # HEAD blob: 3 lines
+
+        with patch.object(quality, "git_output", side_effect=fake_git_output):
+            is_new, added = quality.diff_lines(
+                Path.cwd(), BASE, PurePosixPath("bin.py")
+            )
+        self.assertTrue(is_new)
+        self.assertEqual(added, {1, 2, 3})
+
     def test_blame_lines_maps_each_line_to_its_last_commit(self):
         porcelain = (
             b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 3 1 2\n"
@@ -800,6 +820,16 @@ class ChangedLinesGateTests(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("mod.py:1 F401", output)
         self.assertNotIn("Excluding changes by", output)
+
+    def test_binary_files_count_as_fully_changed(self):
+        self.write("mod.py", b"def f():\n    return 1\n")
+        base = self.commit("add a clean module")
+        self.write("bin.py", b"import os\n\x00\x01 garbage\ndef broken(:\n")
+        self.commit("add a binary module")
+        code, output = self.gate(base)
+        self.assertEqual(code, 1, output)
+        self.assertIn("New lint problems", output)
+        self.assertIn("bin.py:2", output)
 
     def test_base_is_resolved_through_the_merge_base(self):
         self.write("mod.py", b"def f():\n    return 1\n")

@@ -172,19 +172,24 @@ def diff_lines(root, base, path):
 
     The added lines come from the PR's unified=0 diff in HEAD numbering, so
     every line of a new file counts and pure deletions contribute nothing.
+    git prints no hunks for a binary file ("Binary files ... differ"), so a
+    binary file counts as fully changed instead of as changed nowhere.
     """
     command = ["git", "--no-pager", "diff", "-U0", "--no-renames", "--no-ext-diff"]
     command += ["--no-textconv", f"{base}^{{commit}}", "HEAD", "--", os.fspath(path)]
     output = git_output(root, command, env=GIT_ENV)
     if b"diff --git " not in output:
         raise ValueError(f"git diff reported nothing for {str(path)!r}")
+    is_new = b"\nnew file mode" in output
+    if b"Binary files" in output:
+        return is_new, set(range(1, head_line_count(root, path) + 1))
     added = set()
     for line in output.splitlines():
         match = HUNK_HEADER.match(line)
         if match:
             start, count = int(match.group(1)), int(match.group(2) or 1)
             added.update(range(start, start + count))
-    return b"\nnew file mode" in output, added
+    return is_new, added
 
 
 def head_line_count(root, path):
