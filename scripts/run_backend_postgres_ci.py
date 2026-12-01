@@ -36,7 +36,9 @@ ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_concurrent_successful_logins_do_not_consume_the_shared_ip_budget",
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
-    "test_concurrent_mixed_logins_block_on_failures_only",
+    "test_concurrent_logins_run_at_most_limit_password_checks",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_mixed_logins_block_on_failures_only",
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_blocked_ip_concurrent_distinct_identifiers_create_no_rows",
     "apps.accounts.test_postgres_concurrency.IntermediateMigrationCompatibilityTests."

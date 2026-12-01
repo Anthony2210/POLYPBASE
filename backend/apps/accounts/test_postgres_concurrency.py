@@ -95,16 +95,55 @@ class ThrottleAdmissionConcurrencyTests(TransactionTestCase):
         responses = self._burst([attempt] * CONCURRENCY)
 
         statuses = [response.status_code for response in responses]
-        # The row lock serializes admission: the first max-1 failures reach the
-        # password check (400); the failure reaching the limit trips the block
-        # (429), and every later one is refused at admission (429) before any
-        # password work. All reservations are released or committed.
+        # The row lock serializes admission and in-flight reservations count
+        # against the budget: exactly 5 of the 10 requests reach the password
+        # check (counted in test_concurrent_logins_run_at_most_limit_password_checks).
+        # The first four failures answer 400; the fifth trips the block (429);
+        # the other five are refused at admission (429) before any password
+        # work. All reservations are released or committed.
         self.assertEqual(statuses.count(400), 4)
         self.assertEqual(statuses.count(429), 6)
         throttle = AuthenticationThrottle.objects.get(scope="login_client_account")
         self.assertEqual(throttle.event_count, 5)
         self.assertEqual(throttle.reserved_count, 0)
         self.assertIsNotNone(throttle.blocked_until)
+
+    @override_settings(
+        AUTH_LOGIN_IP_MAX_FAILURES=100,
+        AUTH_LOGIN_CLIENT_MAX_FAILURES=5,
+        AUTH_LOGIN_CLIENT_WINDOW_SECONDS=900,
+        AUTH_LOGIN_CLIENT_BLOCK_SECONDS=900,
+        AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS=86400,
+    )
+    def test_concurrent_logins_run_at_most_limit_password_checks(self):
+        checks = []
+        checks_lock = threading.Lock()
+        real_authenticate = api_views.authenticate
+
+        def counting_authenticate(*args, **kwargs):
+            with checks_lock:
+                checks.append(1)
+            return real_authenticate(*args, **kwargs)
+
+        def attempt():
+            client = Client()
+            return client.post(
+                self.login_url,
+                data={"email": self.user.email, "password": "wrong-password"},
+                REMOTE_ADDR=ATTACKER_IP,
+            )
+
+        with patch("apps.accounts.api_views.authenticate", counting_authenticate):
+            responses = self._burst([attempt] * CONCURRENCY)
+
+        statuses = [response.status_code for response in responses]
+        # With 10 parallel requests and a limit of 5, at most 5 requests reach
+        # the password check: admission is one atomic step under the row lock,
+        # and in-flight reservations count against the budget.
+        self.assertLessEqual(len(checks), 5)
+        self.assertEqual(len(checks), 5)
+        self.assertEqual(statuses.count(400), 4)
+        self.assertEqual(statuses.count(429), 6)
 
     @override_settings(
         AUTH_LOGIN_IP_MAX_FAILURES=5,
@@ -127,13 +166,27 @@ class ThrottleAdmissionConcurrencyTests(TransactionTestCase):
 
         responses = self._burst([attempt] * CONCURRENCY)
 
-        # Ten concurrent valid logins from one shared IP all succeed even
-        # though the IP limit is 5: successes release their reservation.
-        self.assertEqual([r.status_code for r in responses], [200] * CONCURRENCY)
+        # In-flight reservations count against the shared-IP budget (limit 5):
+        # at least the limit may be in flight and the rest are refused at
+        # admission with 429 — but successes release their reservation, so no
+        # failure is ever committed and no block is ever tripped.
+        statuses = [r.status_code for r in responses]
+        self.assertTrue(set(statuses) <= {200, 429})
+        self.assertGreaterEqual(statuses.count(200), 5)
+        for response in responses:
+            if response.status_code == 429:
+                self.assertIn("Retry-After", response)
         throttle = AuthenticationThrottle.objects.get(scope="login_ip")
         self.assertEqual(throttle.event_count, 0)
         self.assertEqual(throttle.reserved_count, 0)
         self.assertIsNone(throttle.blocked_until)
+        # The budget is free again: a later login from the same IP succeeds.
+        response = Client().post(
+            self.login_url,
+            data={"email": self.user.email, "password": "secret"},
+            REMOTE_ADDR=ATTACKER_IP,
+        )
+        self.assertEqual(response.status_code, 200)
 
     @override_settings(
         AUTH_LOGIN_IP_MAX_FAILURES=5,
@@ -145,31 +198,43 @@ class ThrottleAdmissionConcurrencyTests(TransactionTestCase):
         AUTH_LOGIN_CLIENT_BLOCK_SECONDS=900,
         AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS=86400,
     )
-    def test_concurrent_mixed_logins_block_on_failures_only(self):
-        attempts = [(self.user.email, "secret")] * 4 + [
-            (f"sonde{index}@example.org", "wrong-password") for index in range(6)
-        ]
+    def test_mixed_logins_block_on_failures_only(self):
+        # Four valid sign-ins from the shared IP succeed and record nothing:
+        # a success releases its reservation instead of committing a failure.
+        for _attempt in range(4):
+            response = Client().post(
+                self.login_url,
+                data={"email": self.user.email, "password": "secret"},
+                REMOTE_ADDR=ATTACKER_IP,
+            )
+            self.assertEqual(response.status_code, 200)
+        throttle = AuthenticationThrottle.objects.get(scope="login_ip")
+        self.assertEqual(throttle.event_count, 0)
+        self.assertIsNone(throttle.blocked_until)
 
-        def make_attempt(email, password):
+        # A concurrent burst of six failures from the same IP: at most five
+        # are admitted. The first four answer 400, the fifth trips the
+        # shared-IP block (429), and the sixth is refused at admission (429).
+        def make_attempt(index):
             def attempt():
                 client = Client()
                 return client.post(
                     self.login_url,
-                    data={"email": email, "password": password},
+                    data={
+                        "email": f"sonde{index}@example.org",
+                        "password": "wrong-password",
+                    },
                     REMOTE_ADDR=ATTACKER_IP,
                 )
 
             return attempt
 
-        responses = self._burst([make_attempt(*attempt) for attempt in attempts])
+        responses = self._burst([make_attempt(index) for index in range(6)])
 
         statuses = [response.status_code for response in responses]
-        # Four valid logins succeed; of the six failures, the first four are
-        # plain 400 and the last two trip/see the shared-IP block (429).
-        self.assertEqual(statuses.count(200), 4)
         self.assertEqual(statuses.count(400), 4)
         self.assertEqual(statuses.count(429), 2)
-        throttle = AuthenticationThrottle.objects.get(scope="login_ip")
+        throttle.refresh_from_db()
         self.assertEqual(throttle.event_count, 5)
         self.assertEqual(throttle.reserved_count, 0)
         self.assertIsNotNone(throttle.blocked_until)

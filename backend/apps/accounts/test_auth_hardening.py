@@ -6,6 +6,7 @@ throttle the attacking client instead of locking the account remotely.
 """
 
 from datetime import datetime, timedelta, timezone
+import itertools
 import os
 import threading
 from unittest.mock import ANY, patch
@@ -23,7 +24,14 @@ from apps.audit.models import AuditLog
 from .checks import check_legacy_login_account_variables
 from .models import AuthenticationThrottle
 from .password_emails import deliver_password_reset_email, queue_password_reset_email
-from .throttling import ThrottlePolicy, admit_event, sweep_expired_rows
+from .throttling import (
+    _SWEEP_EVERY,
+    ThrottlePolicy,
+    admit_event,
+    release_event,
+    reserve_event,
+    sweep_expired_rows,
+)
 
 
 @override_settings(
@@ -563,9 +571,73 @@ class ThrottleRetentionTests(TestCase):
 
     def test_admissions_sweep_periodically(self):
         stale = self._row(blocked_until=None, event_count=2, age_minutes=20)
-        with patch("apps.accounts.throttling._SWEEP_EVERY", 1):
+        # Move the shared counter onto a multiple of _SWEEP_EVERY so the next
+        # admission triggers the sweep, without lowering _SWEEP_EVERY itself.
+        with patch(
+            "apps.accounts.throttling._admission_counter", itertools.count(_SWEEP_EVERY)
+        ):
             admit_event("login_ip", "fresh-key", self.POLICY)
         self.assertFalse(AuthenticationThrottle.objects.filter(pk=stale.pk).exists())
+
+    def test_one_triggered_sweep_covers_every_scope(self):
+        now = datetime.now(tz=timezone.utc)
+        stale_ip = self._row(blocked_until=None, event_count=2, age_minutes=20)
+        stale_client = AuthenticationThrottle.objects.create(
+            scope="login_client_account",
+            key_hash=uuid.uuid4().hex,
+            event_count=1,
+            window_started_at=now - timedelta(minutes=20),
+        )
+        # An active block in another scope must survive the sweep.
+        active_reset_block = AuthenticationThrottle.objects.create(
+            scope="password_reset_account",
+            key_hash=uuid.uuid4().hex,
+            event_count=3,
+            block_count=1,
+            blocked_until=now + timedelta(minutes=5),
+            window_started_at=now - timedelta(minutes=5),
+        )
+
+        with patch(
+            "apps.accounts.throttling._admission_counter", itertools.count(_SWEEP_EVERY)
+        ):
+            # A single admission in the IP scope triggers the sweep.
+            admit_event("login_ip", "fresh-key", self.POLICY)
+
+        self.assertFalse(AuthenticationThrottle.objects.filter(pk=stale_ip.pk).exists())
+        self.assertFalse(
+            AuthenticationThrottle.objects.filter(pk=stale_client.pk).exists()
+        )
+        self.assertTrue(
+            AuthenticationThrottle.objects.filter(pk=active_reset_block.pk).exists()
+        )
+
+
+class ThrottleReservationTests(TestCase):
+    """In-flight reservations count against the admission budget."""
+
+    POLICY = ThrottlePolicy(
+        max_events=2,
+        window=timedelta(minutes=15),
+        block_for=timedelta(minutes=15),
+    )
+
+    def test_reservations_count_against_the_budget(self):
+        self.assertEqual(reserve_event("login_ip", "10.0.0.1", self.POLICY), 0)
+        self.assertEqual(reserve_event("login_ip", "10.0.0.1", self.POLICY), 0)
+        # The budget (event_count + reserved_count) is now exhausted: the
+        # next admission is refused without taking a reservation.
+        retry = reserve_event("login_ip", "10.0.0.1", self.POLICY)
+        self.assertGreater(retry, 0)
+        throttle = AuthenticationThrottle.objects.get(scope="login_ip")
+        self.assertEqual(throttle.reserved_count, 2)
+        self.assertEqual(throttle.event_count, 0)
+
+        # Releasing one reservation frees budget for one more admission.
+        release_event("login_ip", "10.0.0.1")
+        self.assertEqual(reserve_event("login_ip", "10.0.0.1", self.POLICY), 0)
+        throttle.refresh_from_db()
+        self.assertEqual(throttle.reserved_count, 2)
 
 
 class LegacyLoginVariableCheckTests(SimpleTestCase):

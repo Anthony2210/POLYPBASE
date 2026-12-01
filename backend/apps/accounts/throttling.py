@@ -22,6 +22,23 @@ class ThrottlePolicy:
     max_block_for: timedelta | None = None
 
 
+LOGIN_IP_SCOPE = "login_ip"
+LOGIN_CLIENT_ACCOUNT_SCOPE = "login_client_account"
+PASSWORD_RESET_IP_SCOPE = "password_reset_ip"
+PASSWORD_RESET_ACCOUNT_SCOPE = "password_reset_account"
+
+
+def _all_scope_policies():
+    """Every throttle scope with its policy, for the periodic row sweep."""
+
+    return (
+        (LOGIN_IP_SCOPE, login_ip_policy()),
+        (LOGIN_CLIENT_ACCOUNT_SCOPE, login_client_policy()),
+        (PASSWORD_RESET_IP_SCOPE, password_reset_ip_policy()),
+        (PASSWORD_RESET_ACCOUNT_SCOPE, password_reset_account_policy()),
+    )
+
+
 def login_ip_policy():
     return ThrottlePolicy(
         max_events=settings.AUTH_LOGIN_IP_MAX_FAILURES,
@@ -74,8 +91,9 @@ def get_client_ip(request):
     return remote_addr or "unknown"
 
 
-# Bounded retention: every _SWEEP_EVERY admissions, expired rows of that scope
-# are deleted, so throttle rows cannot accumulate without bound.
+# Bounded retention: every _SWEEP_EVERY admissions, expired rows are deleted
+# in EVERY scope (one shared counter, one sweep over all scopes), so throttle
+# rows cannot accumulate without bound in any scope.
 _SWEEP_EVERY = 50
 _admission_counter = itertools.count()
 
@@ -122,9 +140,10 @@ def _remaining_block(throttle, now):
     return 0
 
 
-def _maybe_sweep(scope, policy, now):
+def _maybe_sweep(now):
     if next(_admission_counter) % _SWEEP_EVERY == 0:
-        sweep_expired_rows(scope, policy, now)
+        for scope, policy in _all_scope_policies():
+            sweep_expired_rows(scope, policy, now)
 
 
 def sweep_expired_rows(scope, policy, now=None):
@@ -166,7 +185,7 @@ def admit_event(scope, identifier, policy):
     now = timezone.now()
     throttle = _locked_row(scope, identifier, now)
     _apply_expiry(throttle, policy, now)
-    _maybe_sweep(scope, policy, now)
+    _maybe_sweep(now)
     retry = _remaining_block(throttle, now)
     if retry:
         return retry
@@ -188,16 +207,24 @@ def reserve_event(scope, identifier, policy):
 
     An admitted request takes one in-flight reservation (reserved_count), not
     a committed event: commit_event() converts it when the password check
-    fails, release_event() drops it on success or rejection. Returns the retry
-    seconds when the key is already blocked (no reservation is taken then).
+    fails, release_event() drops it on success or rejection, so a successful
+    login never consumes the failure budget. In-flight reservations count
+    against the budget: when event_count + reserved_count has reached the
+    limit, admission is refused (no reservation is taken) and the caller gets
+    the seconds until the window resets. Returns the retry seconds when the
+    key is blocked or the budget is exhausted; 0 when admitted.
     """
     now = timezone.now()
     throttle = _locked_row(scope, identifier, now)
     _apply_expiry(throttle, policy, now)
-    _maybe_sweep(scope, policy, now)
+    _maybe_sweep(now)
     retry = _remaining_block(throttle, now)
     if retry:
         return retry
+    if throttle.event_count + throttle.reserved_count >= policy.max_events:
+        return math.ceil(
+            (throttle.window_started_at + policy.window - now).total_seconds()
+        )
     throttle.reserved_count += 1
     throttle.save()
     return 0

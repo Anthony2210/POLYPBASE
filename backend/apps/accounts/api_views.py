@@ -74,6 +74,10 @@ from .serializers import (
     available_interface_languages,
 )
 from .throttling import (
+    LOGIN_CLIENT_ACCOUNT_SCOPE,
+    LOGIN_IP_SCOPE,
+    PASSWORD_RESET_ACCOUNT_SCOPE,
+    PASSWORD_RESET_IP_SCOPE,
     admit_event,
     clear_events,
     commit_event,
@@ -92,11 +96,6 @@ from .tokens import (
 
 
 logger = logging.getLogger(__name__)
-
-LOGIN_IP_SCOPE = "login_ip"
-LOGIN_CLIENT_ACCOUNT_SCOPE = "login_client_account"
-PASSWORD_RESET_IP_SCOPE = "password_reset_ip"
-PASSWORD_RESET_ACCOUNT_SCOPE = "password_reset_account"
 
 
 EMAIL_LOCAL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$")
@@ -254,11 +253,12 @@ class SessionLoginAPIView(APIView):
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
 
-        # Atomic admission with a temporary reservation: a blocked key is
-        # refused before any password work and never reaches the
-        # per-identifier scope, so a blocked IP cannot create identifier rows.
-        # An admitted request holds one in-flight reservation that only a
-        # failed password converts into a committed failure — a successful
+        # Atomic admission with a temporary reservation: a blocked key, or a
+        # key whose budget (committed failures + in-flight reservations) is
+        # exhausted, is refused before any password work and never reaches
+        # the per-identifier scope, so a blocked IP cannot create identifier
+        # rows. An admitted request holds one in-flight reservation that only
+        # a failed password converts into a committed failure — a successful
         # login releases it, so successes never consume the shared-IP budget
         # and never reset other users' accumulated failures.
         retry_seconds = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
