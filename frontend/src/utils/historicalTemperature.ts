@@ -6,11 +6,11 @@ const PAGE_SIZE = 500;
 const DAY_MS = 86_400_000;
 
 // Plot-ready weekly point. `date` only positions the marker (middle of the ISO week); it is
-// never shown as an observation day.
+// never shown as an observation day. The zone is the occupied one, for move steps only.
 export type WeeklyTrendTemperature = {
   date: string;
   average_temperature_c: number;
-  zone_id?: undefined;
+  zone_id?: number;
   zone_name?: undefined;
   week: {
     id: number;
@@ -56,6 +56,7 @@ export function toWeeklyTrendTemperature(point: HistoricalTemperaturePoint): Wee
   return {
     date: new Date(first + Math.floor((last - first) / 2 / DAY_MS) * DAY_MS).toISOString().slice(0, 10),
     average_temperature_c: value,
+    zone_id: point.thermal_zone_id ?? undefined,
     week: {
       id: point.id,
       year: point.iso_year,

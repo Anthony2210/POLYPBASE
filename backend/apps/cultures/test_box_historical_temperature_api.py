@@ -142,3 +142,37 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             self.assertEqual(self.get().json()["count"], 9)
         self.assertEqual(len(queries), small)
+
+    def test_each_reading_carries_the_zone_occupied_on_its_measurement_day(self):
+        from datetime import datetime
+
+        from django.utils.timezone import make_aware
+
+        from .models import BoxLocation, ThermalZone
+
+        zone_a = ThermalZone.objects.create(
+            organization=self.organization, name="Historical cabinet A",
+        )
+        zone_b = ThermalZone.objects.create(
+            organization=self.organization, name="Historical cabinet B",
+        )
+        BoxLocation.objects.create(
+            box=self.box, thermal_zone=zone_a,
+            starts_at=make_aware(datetime(2026, 1, 1, 9)),
+            ends_at=make_aware(datetime(2026, 1, 12, 10)),
+        )
+        BoxLocation.objects.create(
+            box=self.box, thermal_zone=zone_b,
+            starts_at=make_aware(datetime(2026, 1, 12, 10)), ends_at=None,
+        )
+        self.reading(self.box, date(2026, 1, 7), "14")
+        self.reading(self.box, date(2026, 1, 14), "16")
+        self.reading(self.second_box, date(2026, 1, 7), "99")
+        results = self.get().json()["results"]
+        self.assertEqual(
+            [point["thermal_zone_id"] for point in results],
+            [zone_a.pk, zone_b.pk],
+        )
+        # Without recorded occupancy the zone stays unknown, never invented.
+        other = self.get(box=self.second_box).json()["results"]
+        self.assertEqual([point["thermal_zone_id"] for point in other], [None])

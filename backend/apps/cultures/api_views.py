@@ -136,6 +136,7 @@ from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
     has_merged_identity,
+    historical_reading_zone_ids,
     historical_temperature_history_point,
     temperature_history_point,
     temperature_support_periods,
@@ -1597,8 +1598,12 @@ class BoxHistoricalTemperatureAPIView(generics.GenericAPIView):
         query.is_valid(raise_exception=True)
         readings = box_historical_temperature_queryset(box, **query.validated_data)
         page = self.paginate_queryset(readings)
+        zone_ids = historical_reading_zone_ids(box, page)
         return self.get_paginated_response(
-            [historical_temperature_history_point(reading) for reading in page]
+            [
+                historical_temperature_history_point(reading, zone_ids.get(reading.pk))
+                for reading in page
+            ]
         )
 
 

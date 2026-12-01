@@ -168,7 +168,29 @@ def box_historical_temperature_queryset(box, start, end):
     ).order_by("biological_measurement__week_start", "pk")
 
 
-def historical_temperature_history_point(reading):
+def historical_reading_zone_ids(box, readings):
+    """Display-only zone occupied on each reading's measurement day.
+
+    The latest recorded start wins an overlapping conflict, like the chart's
+    location bands; a reading without recorded occupancy keeps ``None``.
+    """
+    periods = temperature_support_periods(box) if readings else []
+    if not periods:
+        return {}
+    zone_ids = {}
+    for reading in readings:
+        day = reading.biological_measurement.measured_on
+        zone_id = None
+        for period in periods:
+            if period["start"] <= day and (
+                period["open_ended"] or day <= period["last_proven_day"]
+            ):
+                zone_id = period["zone_id"]
+        zone_ids[reading.pk] = zone_id
+    return zone_ids
+
+
+def historical_temperature_history_point(reading, thermal_zone_id=None):
     return historical_temperature_point(
         reading_id=reading.pk,
         biological_measurement_id=reading.biological_measurement_id,
@@ -178,4 +200,5 @@ def historical_temperature_history_point(reading):
         temperature_c=reading.temperature_c,
         evidence_count=reading.evidence_total,
         association_status=reading.association_status,
+        thermal_zone_id=thermal_zone_id,
     )

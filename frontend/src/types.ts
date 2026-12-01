@@ -160,7 +160,8 @@ export type HistoricalTemperaturePoint = {
   measured_at: null;
   biological_measurement_id: number;
   box_id: number;
-  thermal_zone_id: null;
+  // Zone occupied on the reading's measurement day; null without recorded occupancy.
+  thermal_zone_id: number | null;
   probe_id: null;
   evidence_count: number;
 };
