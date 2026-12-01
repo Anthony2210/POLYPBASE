@@ -274,11 +274,9 @@ for (const language of ['fr', 'en']) {
           )
           .map((node) => [node.props.label, node.props.value]);
       };
-      const labels = [
-        'zoneSalinityShort',
-        'boxSalinityShort',
-        'temperatureShort',
-      ].map((key) => catalogues[language][key]);
+      const labels = ['boxSalinityShort', 'temperatureShort'].map(
+        (key) => catalogues[language][key],
+      );
       const expected = (values) =>
         labels.map((label, index) => [label, values[index]]);
       assert.deepEqual(
@@ -289,11 +287,11 @@ for (const language of ['fr', 'en']) {
           },
           boxSalinity: 0,
         }),
-        expected(['0.0', '0.0', '0.0°C']),
+        expected(['0.0', '0.0°C']),
       );
       assert.deepEqual(
         summaryValues({ boxSalinity: null }),
-        expected(['-', '-', '-']),
+        expected(['-', '-']),
       );
       assert.deepEqual(
         summaryValues({
@@ -302,7 +300,7 @@ for (const language of ['fr', 'en']) {
             latest_temperature: { average_temperature_c: null },
           },
         }),
-        expected(['-', '-', '-']),
+        expected(['-', '-']),
       );
       assert.deepEqual(
         summaryValues({
@@ -312,7 +310,7 @@ for (const language of ['fr', 'en']) {
           },
           boxSalinity: '30.00',
         }),
-        expected(['31.3', '30.0', '-2.3°C']),
+        expected(['30.0', '-2.3°C']),
       );
     });
   }

@@ -1,35 +1,46 @@
 @layer components {
+  /* Tray height follows the search input of the bar it sits in: contexts
+     override --segmented-control-height (default: the .search-field input). */
   .control {
+    --segmented-control-height: 42px;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
     min-inline-size: 0;
+    min-block-size: var(--segmented-control-height);
     margin: 0;
-    padding: var(--space-1);
-    border: 0;
-    border-radius: var(--radius-md);
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-subtle);
   }
 
   .control button {
     flex: 1 0 auto;
-    min-block-size: var(--touch-target);
-    padding-inline: var(--space-2);
+    min-block-size: calc(var(--segmented-control-height) - 2px);
+    padding-inline: var(--space-3);
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: calc(var(--radius-sm) - 1px);
     background: transparent;
-    color: var(--color-ink);
+    color: var(--color-ink-soft);
+    font-size: 0.8rem;
+    font-weight: 650;
+    white-space: nowrap;
     cursor: pointer;
   }
 
-  .control button:hover,
-  .control button[aria-pressed="true"] {
+  /* Segment separators keep the tray reading as one control. */
+  .control button + button {
+    border-inline-start: 1px solid var(--color-line);
+  }
+
+  .control button:hover {
     background: var(--color-primary-faint);
     color: var(--color-primary-hover);
   }
 
   .control button[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+    font-weight: 800;
   }
 
   .control button:focus-visible {

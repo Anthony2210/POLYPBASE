@@ -103,6 +103,7 @@ export function getLabelsViewLabels(t: Translator) {
     qrLabelRetry: t('qrLabelRetry'),
     qrLabelNoEligibleBoxes: t('qrLabelNoEligibleBoxes'),
     qrLabelNoMatches: t('qrLabelNoMatches'),
+    qrLabelNoResultsToAdd: t('qrLabelNoResultsToAdd'),
     qrLabelPrintCount: (count: number) =>
       t('qrLabelPrintCount').replace('{count}', String(count)),
     qrLabelSearchTitle: t('qrLabelSearchTitle'),

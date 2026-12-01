@@ -1,0 +1,5 @@
+# /etc/sudoers.d/polypbase-migration-broker (root:root 0440, install with visudo).
+# Replace OPERATOR with the SSH account that runs deploy/deploy_vm.ps1.
+# Needs sudo 1.9.10 or later for the regular expression arguments. Only the two
+# broker modes with a full lowercase SHA match; no shell, interpreter or SETENV.
+OPERATOR ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/polypbase-migration-broker ^(plan|apply) [0-9a-f]{40}$

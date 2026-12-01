@@ -16,6 +16,27 @@
     padding-inline-end: var(--space-2);
   }
 
+  /* The status tray matches the deck input height; its border separates the
+     segments from the input inside the shared search surface. */
+  .pilotage-search-surface .box-search-controls fieldset {
+    --segmented-control-height: var(--control-height);
+  }
+
+  /* On the phone lookup panel the tray takes its own full-width row under
+     the boxed search field, at the touch-target height. */
+  .tablet-manual-search.box-search-controls fieldset {
+    flex: 1 1 100%;
+    --segmented-control-height: var(--touch-target);
+  }
+
+  /* Tablet and coarse-pointer decks raise the input to the touch target. */
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    .pilotage-search-surface .box-search-controls fieldset {
+      --segmented-control-height: var(--touch-target);
+    }
+  }
+
   :is(.suggestion-row, .qr-search-result)[data-box-status],
   .pilotage-search-surface
     .suggestion-row[data-box-status]:is(:hover, :focus-visible, .is-selected) {

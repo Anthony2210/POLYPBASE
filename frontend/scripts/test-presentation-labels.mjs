@@ -125,6 +125,7 @@ const expectedKeys = {
     'qrLabelRetry',
     'qrLabelNoEligibleBoxes',
     'qrLabelNoMatches',
+    'qrLabelNoResultsToAdd',
     'qrLabelPrintCount',
     'qrLabelSearchTitle',
     'qrLabelSelected',
@@ -277,10 +278,12 @@ test('getLabelsViewLabels picks CLDR plural forms, and JA has none', () => {
   assert.equal(en.qrLabelSelected(1), 'label selected');
   assert.equal(en.qrLabelSelected(2), 'labels selected');
   assert.equal(ja.qrLabelSelected(1), ja.qrLabelSelected(2));
-  assert.equal(fr.qrLabelAddResults(1), 'Ajouter le 1 résultat');
-  assert.equal(fr.qrLabelAddResults(2), 'Ajouter les 2 résultats');
+  assert.equal(fr.qrLabelAddResults(1), 'Ajouter 1 résultat');
+  assert.equal(fr.qrLabelAddResults(2), 'Ajouter 2 résultats');
   assert.equal(en.qrLabelAddResults(1), 'Add 1 result');
   assert.equal(en.qrLabelAddResults(2), 'Add 2 results');
+  assert.equal(fr.qrLabelNoResultsToAdd, 'Aucun résultat à ajouter');
+  assert.equal(en.qrLabelNoResultsToAdd, 'No results to add');
   assert.equal(fr.qrLabelSpeciesSelected(1), '1 sélectionnée');
   assert.equal(fr.qrLabelSpeciesSelected(2), '2 sélectionnées');
   assert.equal(en.qrLabelSpeciesSelected(1), '1 selected');
