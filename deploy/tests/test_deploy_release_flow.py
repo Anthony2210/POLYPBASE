@@ -404,7 +404,6 @@ class DeployReleaseFlowTests(unittest.TestCase):
             ]
         )
 
-
     def assert_refused_before_anything(self, run, message):
         app = run["app"]
         self.assertNotEqual(run["result"].returncode, 0, run["output"])
