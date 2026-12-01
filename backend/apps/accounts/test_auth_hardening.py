@@ -28,6 +28,8 @@ from .throttling import (
     _SWEEP_EVERY,
     ThrottlePolicy,
     admit_event,
+    commit_event,
+    release_and_clear_events,
     release_event,
     reserve_event,
     sweep_expired_rows,
@@ -638,6 +640,34 @@ class ThrottleReservationTests(TestCase):
         self.assertEqual(reserve_event("login_ip", "10.0.0.1", self.POLICY), 0)
         throttle.refresh_from_db()
         self.assertEqual(throttle.reserved_count, 2)
+
+    def test_success_releases_only_its_own_reservation(self):
+        # Two requests hold reservations on the same key (budget 2 exhausted).
+        self.assertEqual(reserve_event("login_client_account", "key", self.POLICY), 0)
+        self.assertEqual(reserve_event("login_client_account", "key", self.POLICY), 0)
+        self.assertGreater(reserve_event("login_client_account", "key", self.POLICY), 0)
+
+        # The first request succeeds: its own reservation is released and the
+        # committed failure state is reset, but the second request's
+        # reservation survives — the budget is still spent.
+        release_and_clear_events("login_client_account", "key")
+        throttle = AuthenticationThrottle.objects.get(scope="login_client_account")
+        self.assertEqual(throttle.reserved_count, 1)
+        self.assertEqual(throttle.event_count, 0)
+        self.assertEqual(throttle.block_count, 0)
+        self.assertIsNone(throttle.blocked_until)
+        # ...so one more admission fits the budget, and no more.
+        self.assertEqual(reserve_event("login_client_account", "key", self.POLICY), 0)
+        self.assertGreater(reserve_event("login_client_account", "key", self.POLICY), 0)
+        throttle.refresh_from_db()
+        self.assertEqual(throttle.reserved_count, 2)
+
+        # The second request fails: its reservation becomes a committed
+        # failure, and every reservation is accounted for at the end.
+        self.assertEqual(commit_event("login_client_account", "key", self.POLICY), 0)
+        throttle.refresh_from_db()
+        self.assertEqual(throttle.reserved_count, 1)
+        self.assertEqual(throttle.event_count, 1)
 
 
 class LegacyLoginVariableCheckTests(SimpleTestCase):

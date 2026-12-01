@@ -38,6 +38,8 @@ ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_concurrent_logins_run_at_most_limit_password_checks",
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_mixed_burst_respects_the_budget_on_one_key",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_mixed_logins_block_on_failures_only",
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_blocked_ip_concurrent_distinct_identifiers_create_no_rows",

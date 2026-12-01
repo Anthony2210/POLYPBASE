@@ -276,25 +276,27 @@ def _block_duration(block_count, policy):
 
 
 @transaction.atomic
-def clear_events(scope, identifier):
-    """Reset a key to a fresh row in place.
+def release_and_clear_events(scope, identifier):
+    """On a successful login: release THIS request's reservation and reset the
+    committed failure state of the key, in one row-locked transaction.
 
-    An UPDATE, never a DELETE: deleting the row here races with concurrent
-    get_or_create calls on the same key, whose post-IntegrityError re-get can
-    then find nothing and re-raise. Resetting in place keeps the row visible.
+    reserved_count is only decremented (never below 0, never zeroed), so
+    reservations still held by other in-flight password checks on the same
+    key survive — new requests can then reserve only within the real budget.
+    event_count, block_count and blocked_until are reset as before. The row
+    is updated in place, never DELETEd: deleting it would race with concurrent
+    get_or_create calls on the same key, whose post-IntegrityError re-get
+    could then find nothing and re-raise.
     """
 
     now = timezone.now()
-    AuthenticationThrottle.objects.filter(
-        scope=scope,
-        key_hash=_hash_identifier(scope, identifier),
-    ).update(
-        event_count=0,
-        reserved_count=0,
-        block_count=0,
-        blocked_until=None,
-        window_started_at=now,
-    )
+    throttle = _locked_row(scope, identifier, now)
+    throttle.reserved_count = max(0, throttle.reserved_count - 1)
+    throttle.event_count = 0
+    throttle.block_count = 0
+    throttle.blocked_until = None
+    throttle.window_started_at = now
+    throttle.save()
 
 
 def _hash_identifier(scope, identifier):

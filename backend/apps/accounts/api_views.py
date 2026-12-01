@@ -79,13 +79,13 @@ from .throttling import (
     PASSWORD_RESET_ACCOUNT_SCOPE,
     PASSWORD_RESET_IP_SCOPE,
     admit_event,
-    clear_events,
     commit_event,
     get_client_ip,
     login_client_policy,
     login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
+    release_and_clear_events,
     release_event,
     reserve_event,
 )
@@ -310,11 +310,13 @@ class SessionLoginAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Success: release the shared-IP reservation and clear this client's
-        # own (client, identifier) row; unrelated failures stay untouched.
+        # Success: release the shared-IP reservation and, for this client's
+        # own (client, identifier) key, release only this request's
+        # reservation while resetting the key's committed failures; other
+        # in-flight reservations on the same key are never touched.
         release_event(LOGIN_IP_SCOPE, client_ip)
         if client_account is not None:
-            clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
+            release_and_clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
         login(request, user)
         preference, _created = UserPreference.objects.get_or_create(user=user)
         request.session["interface_language"] = preference.interface_language
