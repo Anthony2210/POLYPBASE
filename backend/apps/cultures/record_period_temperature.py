@@ -264,9 +264,17 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
         "max_temperature_c",
     )
     for zone_id, day, average, minimum, maximum in rows:
-        for owner, start, end in periods_by_zone[zone_id]:
-            if start <= day <= end:
-                daily_by_box[owner].append((day, average, minimum, maximum))
+        # One sample per covering box and zone-day, like the EXISTS
+        # attribution of box_temperature_queryset: overlapping occupancy
+        # periods of one box in one zone never re-count the day, while
+        # distinct zones covering the same day stay distinct samples.
+        owners = {
+            owner
+            for owner, start, end in periods_by_zone[zone_id]
+            if start <= day <= end
+        }
+        for owner in owners:
+            daily_by_box[owner].append((day, average, minimum, maximum))
 
     weekly_by_box = defaultdict(list)
     first_week = (

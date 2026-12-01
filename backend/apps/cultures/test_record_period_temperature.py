@@ -139,6 +139,37 @@ class RecordPeriodTemperatureTests(TestCase):
             for measurement in self.get_detail(box)["biological_measurements"]
         }
 
+    def history_periods(self, box=None):
+        box = box or self.box
+        response = self.client.get(
+            reverse("api_box_measurements", args=[box.pk]),
+            HTTP_X_ORGANIZATION_ID=str(box.organization_id),
+        )
+        self.assertEqual(response.status_code, 200)
+        return {
+            measurement["measured_on"]: measurement["period_temperature"]
+            for measurement in response.json()["results"]
+        }
+
+    def overview_periods(self, box=None):
+        target = box or self.box
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=self.today
+        ):
+            response = self.client.get(
+                reverse("api_overview_active_boxes"),
+                {"months": 3},
+                HTTP_X_ORGANIZATION_ID=str(target.organization_id),
+            )
+        self.assertEqual(response.status_code, 200)
+        for entry in response.json()["results"]:
+            if entry["id"] == target.pk:
+                return {
+                    point["date"]: point["period_temperature"]
+                    for point in entry["measurements"]
+                }
+        self.fail("box missing from the overview page")
+
     def test_normal_period_mean_and_bounds_use_daily_series(self):
         self.set_created_on(self.box, date(2023, 12, 1))
         self.location(self.zone, "2024-01-01T00:00:00", "2024-01-31T00:00:00")
@@ -216,6 +247,74 @@ class RecordPeriodTemperatureTests(TestCase):
         self.assertEqual(period["min_c"], "9.00")
         self.assertEqual(period["max_c"], "21.00")
         self.assertEqual(period["start"], "2024-01-06")
+
+    def test_overlapping_same_zone_occupancy_counts_the_zone_day_once(self):
+        self.set_created_on(self.box, date(2026, 1, 1))
+        self.record(date(2026, 11, 1))
+        self.record(date(2026, 11, 20))
+        self.location(self.zone, "2026-11-01T00:00:00", "2026-11-30T00:00:00")
+        self.location(self.zone, "2026-11-10T00:00:00", "2026-11-18T00:00:00")
+        self.reading(
+            self.zone,
+            date(2026, 11, 18),
+            Decimal("10.00"),
+            Decimal("9.00"),
+            Decimal("11.00"),
+        )
+        self.reading(
+            self.zone,
+            date(2026, 11, 19),
+            Decimal("20.00"),
+            Decimal("19.00"),
+            Decimal("21.00"),
+        )
+        expected = {
+            "mean_c": "15.00",
+            "min_c": "9.00",
+            "max_c": "21.00",
+            "start": "2026-11-02",
+            "end": "2026-11-20",
+        }
+        # The detail and history series keep one sample per covered zone-day.
+        self.assertEqual(self.detail_periods()["2026-11-20"], expected)
+        self.assertEqual(self.history_periods()["2026-11-20"], expected)
+        # The Overview page attribution counts the same zone-day once too:
+        # a second occupancy period in the same zone never re-counts it.
+        self.assertEqual(self.overview_periods()["2026-11-20"], expected)
+
+    def test_same_day_in_two_zones_keeps_one_sample_per_zone(self):
+        self.set_created_on(self.box, date(2026, 1, 1))
+        self.record(date(2026, 11, 10))
+        self.record(date(2026, 11, 20))
+        self.location(self.zone, "2026-11-01T00:00:00", "2026-11-18T12:00:00")
+        self.location(self.next_zone, "2026-11-18T12:00:00", "2026-11-30T00:00:00")
+        for day in range(11, 19):
+            self.reading(
+                self.zone,
+                date(2026, 11, day),
+                Decimal("10.00"),
+                Decimal("9.00"),
+                Decimal("11.00"),
+            )
+        for day in range(18, 21):
+            self.reading(
+                self.next_zone,
+                date(2026, 11, day),
+                Decimal("20.00"),
+                Decimal("19.00"),
+                Decimal("21.00"),
+            )
+        # November 18 is covered by both zones; each zone keeps its sample,
+        # on the Overview page exactly like the detail series.
+        expected = {
+            "mean_c": str((Decimal("10.00") * 8 + Decimal("20.00") * 3) / 11),
+            "min_c": "9.00",
+            "max_c": "21.00",
+            "start": "2026-11-11",
+            "end": "2026-11-20",
+        }
+        self.assertEqual(self.detail_periods()["2026-11-20"], expected)
+        self.assertEqual(self.overview_periods()["2026-11-20"], expected)
 
     def test_weekly_only_period_keeps_exact_reading_text(self):
         self.set_created_on(self.box, date(2026, 2, 20))
@@ -430,6 +529,48 @@ class RecordPeriodTemperatureTests(TestCase):
         self.assertEqual(points[0]["period_temperature"]["start"], "2025-02-02")
         self.assertEqual(points[0]["period_temperature"]["end"], "2026-11-20")
         self.assertEqual(points[0]["period_temperature"]["mean_c"], "16.00")
+
+    def test_merged_identity_same_zone_overlap_counts_one_sample_per_zone_day(self):
+        retired = Box.objects.create(
+            organization=self.organization,
+            strain=self.strain,
+            global_code="PDT-ABC-1.002",
+            box_number="002",
+            status=Box.Status.INACTIVE,
+            merged_into=self.box,
+        )
+        self.set_created_on(self.box, date(2026, 1, 1))
+        self.record(date(2026, 11, 1))
+        self.record(date(2026, 11, 20))
+        self.location(self.zone, "2026-11-01T00:00:00", "2026-11-30T00:00:00")
+        self.location(
+            self.zone, "2026-11-10T00:00:00", "2026-11-18T00:00:00", box=retired
+        )
+        self.reading(
+            self.zone,
+            date(2026, 11, 18),
+            Decimal("10.00"),
+            Decimal("9.00"),
+            Decimal("11.00"),
+        )
+        self.reading(
+            self.zone,
+            date(2026, 11, 19),
+            Decimal("20.00"),
+            Decimal("19.00"),
+            Decimal("21.00"),
+        )
+        expected = {
+            "mean_c": "15.00",
+            "min_c": "9.00",
+            "max_c": "21.00",
+            "start": "2026-11-02",
+            "end": "2026-11-20",
+        }
+        # The merged identity's overlapping period attributes to the same
+        # canonical box, so its zone-day still counts once on every surface.
+        self.assertEqual(self.detail_periods()["2026-11-20"], expected)
+        self.assertEqual(self.overview_periods()["2026-11-20"], expected)
 
     def test_export_trend_window_resolves_the_chain_before_the_window(self):
         self.set_created_on(self.box, date(2023, 12, 1))
