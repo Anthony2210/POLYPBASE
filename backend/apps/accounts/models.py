@@ -114,7 +114,8 @@ class AuthenticationThrottle(models.Model):
     key_hash = models.CharField(max_length=64)
     event_count = models.PositiveIntegerField(default=0)
     # Consecutive blocks on this key; drives the escalating block duration.
-    block_count = models.PositiveIntegerField(default=0)
+    # db_default keeps old workers' INSERTs valid between migrate and deploy.
+    block_count = models.PositiveIntegerField(default=0, db_default=0)
     window_started_at = models.DateTimeField()
     blocked_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

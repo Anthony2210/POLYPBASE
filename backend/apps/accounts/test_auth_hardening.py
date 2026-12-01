@@ -248,3 +248,25 @@ class SessionLoginHardeningTests(TestCase):
         self.assertTrue(
             AuthenticationThrottle.objects.filter(scope="login_client_account").exists()
         )
+
+
+class ThrottleMigrationTests(TestCase):
+    def test_raw_insert_without_block_count_uses_the_database_default(self):
+        # Old workers keep running between migrate and deploy: their INSERTs
+        # omit block_count, so the column must carry a database-level default.
+        with connection.cursor() as cursor:
+            # Old code knows every column except block_count: its INSERTs
+            # omit only the new column.
+            now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+            cursor.execute(
+                "INSERT INTO accounts_authenticationthrottle "
+                "(scope, key_hash, event_count, window_started_at, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                ["login_ip", "raw-insert", 1, now, now],
+            )
+            cursor.execute(
+                "SELECT block_count FROM accounts_authenticationthrottle "
+                "WHERE scope = %s AND key_hash = %s",
+                ["login_ip", "raw-insert"],
+            )
+            self.assertEqual(cursor.fetchone()[0], 0)
