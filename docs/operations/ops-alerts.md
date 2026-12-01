@@ -105,7 +105,8 @@ nightly run fails, and the journal of the failed unit remains the reference.
 A failing collection run is alerted above, but a run that succeeds while the
 cloud answers with no new data is silent: every run exits 0 and nobody is
 warned. `polypbase-probe-freshness.timer` starts
-`polypbase-probe-freshness.service` every 10 minutes, which runs the read-only
+`polypbase-probe-freshness.service` every 10 minutes at :05 and :15, always
+after the collection run at :00 and :10, and the service runs the read-only
 management command:
 
 ```bash
@@ -118,7 +119,11 @@ minutes, configured in `backend/.env`; exactly at the threshold a probe is
 still fresh). The latest reading is read from both storage tiers in one SQL
 statement: the per-minute `TemperatureMeasurement` rows and the condensed
 `ProbeTemperatureBucket` rows. Inactive probes and probes that are not
-collected from iMinilide are never reported.
+collected from iMinilide are never reported. Replacing a probe
+(`link_iminilide_probe --replace`) creates a new active probe row with no
+readings yet, so one expected alert can be sent until its first collection
+run (at most about 10 minutes later, and still at most one email per hour
+thanks to the throttle).
 
 Exit codes: `0` when every active collected probe is fresh, `1` when stale
 probes were found. While probes are stale the oneshot unit therefore shows as
