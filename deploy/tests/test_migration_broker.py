@@ -1,0 +1,895 @@
+"""Local guards of the migration broker: no sudo, VM, network or database.
+
+Every boundary (accounts, lock, GitHub, staging, Django, backup broker) is
+replaced by an in-memory fixture, except Git ancestry and flock, which run
+for real on local temporary files.
+"""
+
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[2]
+BROKER_PATH = ROOT / "deploy/scripts/migration_broker.py"
+SNIPPETS = ROOT / "deploy/migration-broker"
+SPEC = importlib.util.spec_from_file_location("migration_broker", BROKER_PATH)
+broker = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(broker)
+TARGET = "23a9f3edd37da19d2d11d4378009f339e6d14db8"
+BACKUP = f"/var/lib/polypbase/deployment-backups/pre-{TARGET[:8]}-20261201T101500Z.dump"
+CONFIG = {
+    "repository_url": "https://github.com/owner/repo.git",
+    "github_repository": "owner/repo",
+    "uv": "/usr/local/bin/uv",
+    "database": {"NAME": "polypbase", "HOST": "/var/run/postgresql", "PORT": "5433"},
+}
+PLAN = ["Planned operations:", "fixture.0002_add_note", "    Add field note to example"]
+
+
+class ArgumentTests(unittest.TestCase):
+    def test_accepts_only_the_two_modes_and_a_full_sha(self):
+        self.assertEqual(broker.parse_arguments(["plan", TARGET]), ("plan", TARGET))
+        self.assertEqual(broker.parse_arguments(["apply", TARGET]), ("apply", TARGET))
+
+    def test_refuses_everything_else(self):
+        for argv in (
+            [],
+            ["apply"],
+            [TARGET],
+            ["apply", TARGET, "extra"],
+            ["migrate", TARGET],
+            ["--plan", TARGET],
+            ["APPLY", TARGET],
+            ["apply", TARGET[:8]],
+            ["apply", TARGET.upper()],
+            ["apply", TARGET + "0"],
+            ["apply", "g" * 40],
+            ["apply", f" {TARGET}"],
+            ["apply", "origin/main"],
+        ):
+            with self.subTest(argv=argv), self.assertRaises(broker.BrokerError):
+                broker.parse_arguments(argv)
+
+    def test_main_refuses_a_non_isolated_interpreter_before_anything(self):
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            self.assertEqual(broker.main(["apply", TARGET]), 1)
+        self.assertRegex(
+            stderr.getvalue(), r"^MIGRATION_ERROR step=arguments schema=unchanged "
+        )
+
+
+class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.path = Path(self.temporary.name) / "config.json"
+        guard = patch.object(broker, "require_path")
+        self.guard = guard.start()
+        self.addCleanup(guard.stop)
+
+    def load(self, config):
+        self.path.write_text(json.dumps(config), encoding="utf-8")
+        return broker.load_config(self.path)
+
+    def test_valid_configuration(self):
+        self.assertEqual(self.load(CONFIG), CONFIG)
+        self.guard.assert_called_once_with(self.path)
+
+    def test_refusals(self):
+        def variant(**changes):
+            config = json.loads(json.dumps(CONFIG))
+            for key, value in changes.items():
+                if key.startswith("db_"):
+                    config["database"][key[3:]] = value
+                else:
+                    config[key] = value
+            return config
+
+        cases = {
+            "password key": variant(db_PASSWORD=""),
+            "TCP host needs a password": variant(db_HOST="127.0.0.1"),
+            "user override": variant(db_USER="polypbase"),
+            "extra key": variant(python="/srv/polypbase/app/.venv/bin/python"),
+            "relative uv": variant(uv="uv"),
+            "other clone URL": variant(
+                repository_url="https://example.com/owner/repo.git"
+            ),
+            "ssh clone URL": variant(repository_url="git@github.com:owner/repo.git"),
+            "bad slug": variant(github_repository="owner"),
+            "bad port": variant(db_PORT="5433; x"),
+        }
+        for name, config in cases.items():
+            with self.subTest(name), self.assertRaises(broker.BrokerError):
+                self.load(config)
+        self.path.write_text("{", encoding="utf-8")
+        with self.assertRaises(broker.BrokerError):
+            broker.load_config(self.path)
+
+
+def fake_pwd_grp(users, groups):
+    pwd = types.SimpleNamespace(getpwnam=lambda name: users[name])
+    grp = types.SimpleNamespace(getgrgid=lambda gid: groups[gid])
+    return patch.dict(sys.modules, {"pwd": pwd, "grp": grp})
+
+
+class AccountTests(unittest.TestCase):
+    def check(self, migrator_groups, web_groups, *, migrator_uid=1100, members=()):
+        users = {
+            "polypbase_migrator": types.SimpleNamespace(
+                pw_name="polypbase_migrator", pw_uid=migrator_uid, pw_gid=1100
+            ),
+            "polypbase": types.SimpleNamespace(
+                pw_name="polypbase", pw_uid=999, pw_gid=999
+            ),
+            "polypbase_backup": types.SimpleNamespace(
+                pw_name="polypbase_backup", pw_uid=1200, pw_gid=1200
+            ),
+        }
+        groups = {1100: types.SimpleNamespace(gr_mem=list(members))}
+        lists = {"polypbase_migrator": migrator_groups, "polypbase": web_groups}
+        with (
+            fake_pwd_grp(users, groups),
+            patch.object(
+                broker.os,
+                "getgrouplist",
+                create=True,
+                side_effect=lambda name, gid: lists[name],
+            ),
+        ):
+            return broker.isolated_accounts()
+
+    def test_isolated_migrator(self):
+        self.assertEqual(self.check([1100], [999]), (1100, 1100))
+
+    def test_shared_or_privileged_identity_refused(self):
+        for name, kwargs in {
+            "shares web group": dict(migrator_groups=[1100, 999], web_groups=[999]),
+            "root group": dict(migrator_groups=[1100, 0], web_groups=[999]),
+            "root uid": dict(migrator_groups=[1100], web_groups=[999], migrator_uid=0),
+            "web uid": dict(migrator_groups=[1100], web_groups=[999], migrator_uid=999),
+            "group has other members": dict(
+                migrator_groups=[1100], web_groups=[999], members=["polypbase"]
+            ),
+        }.items():
+            with self.subTest(name), self.assertRaises(broker.BrokerError):
+                self.check(**kwargs)
+
+
+@unittest.skipUnless(os.name == "posix", "flock needs POSIX")
+class LockTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.lock = Path(self.temporary.name) / "deploy.lock"
+        self.lock.write_bytes(b"")
+
+    def test_free_lock_is_held(self):
+        descriptor = broker.acquire_lock(self.lock)
+        self.addCleanup(os.close, descriptor)
+        import fcntl
+
+        # A deploy opening the same file now fails, as deploy_release.sh would.
+        other = os.open(self.lock, os.O_WRONLY)
+        self.addCleanup(os.close, other)
+        with self.assertRaises(OSError):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_held_lock_refuses(self):
+        import fcntl
+
+        holder = os.open(self.lock, os.O_WRONLY)
+        self.addCleanup(os.close, holder)
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        with self.assertRaisesRegex(broker.BrokerError, "already running"):
+            broker.acquire_lock(self.lock)
+
+    def test_missing_symlink_or_directory_refused(self):
+        with self.assertRaises(broker.BrokerError):
+            broker.acquire_lock(self.lock.with_name("absent.lock"))
+        link = self.lock.with_name("link.lock")
+        link.symlink_to(self.lock)
+        with self.assertRaises(broker.BrokerError):
+            broker.acquire_lock(link)
+        directory = self.lock.with_name("dir.lock")
+        directory.mkdir()
+        with self.assertRaises(broker.BrokerError):
+            broker.acquire_lock(directory)
+
+
+class OriginMainTests(unittest.TestCase):
+    """Real Git on a local fixture standing in for the root-owned mirror."""
+
+    @classmethod
+    def setUpClass(cls):
+        git = shutil.which("git")
+        if not git:
+            raise unittest.SkipTest("Git is unavailable")
+        cls.git = git
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        work = Path(self.temporary.name) / "work"
+        work.mkdir()
+
+        def run(*args):
+            return subprocess.run(
+                [self.git, "-C", str(work), *args],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+        run("init", "--quiet", "--initial-branch=main")
+        run("config", "user.email", "fixture@example.invalid")
+        run("config", "user.name", "Fixture")
+        run("commit", "--quiet", "--allow-empty", "-m", "first")
+        self.first = run("rev-parse", "HEAD")
+        run("commit", "--quiet", "--allow-empty", "-m", "second")
+        self.main = run("rev-parse", "HEAD")
+        run("checkout", "--quiet", "-b", "side", self.first)
+        run("commit", "--quiet", "--allow-empty", "-m", "side")
+        self.side = run("rev-parse", "HEAD")
+        run("update-ref", "refs/remotes/origin/main", self.main)
+        self.mirror = work / ".git"
+        env = dict(broker.SAFE_ENV)
+        if os.name == "nt":
+            env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+        for name, value in (("GIT", self.git), ("SAFE_ENV", env)):
+            mock = patch.object(broker, name, value)
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def test_head_and_ancestor_of_origin_main_accepted(self):
+        broker.require_on_origin_main(self.mirror, self.main)
+        broker.require_on_origin_main(self.mirror, self.first)
+
+    def test_commit_not_on_origin_main_refused(self):
+        with self.assertRaisesRegex(
+            broker.BrokerError, "not reachable from origin/main"
+        ):
+            broker.require_on_origin_main(self.mirror, self.side)
+
+    def test_unknown_commit_refused(self):
+        with self.assertRaisesRegex(broker.BrokerError, "not in origin/main"):
+            broker.require_on_origin_main(self.mirror, "e" * 40)
+
+
+class CiTests(unittest.TestCase):
+    slug = "owner/repo"
+
+    def fixture(self, run=None, jobs=None, total=None):
+        run_object = {
+            "id": 42,
+            "head_sha": TARGET,
+            "head_branch": "main",
+            "event": "push",
+            "path": ".github/workflows/ci.yml",
+            "status": "completed",
+            "conclusion": "success",
+            "repository": {"full_name": self.slug},
+            "head_repository": {"full_name": self.slug},
+        }
+        run_object.update(run or {})
+        if jobs is None:
+            jobs = [
+                {
+                    "name": name,
+                    "head_sha": TARGET,
+                    "status": "completed",
+                    "conclusion": "success",
+                }
+                for name in ("Frontend checks", "Backend checks")
+            ]
+        responses = {
+            "runs": {"workflow_runs": [run_object]},
+            "jobs": {
+                "total_count": len(jobs) if total is None else total,
+                "jobs": jobs,
+            },
+        }
+        self.urls = []
+
+        def fetch(url):
+            self.urls.append(url)
+            if "/jobs?" in url:
+                return responses["jobs"]
+            return responses["runs"]
+
+        self.responses = responses
+        return fetch
+
+    def test_verified_ci_accepted(self):
+        self.assertEqual(
+            broker.require_verified_ci(self.slug, TARGET, fetch=self.fixture()), 42
+        )
+        self.assertEqual(
+            self.urls[0],
+            f"https://api.github.com/repos/{self.slug}/actions/runs?head_sha={TARGET}&event=push&branch=main&per_page=100",
+        )
+        self.assertEqual(
+            self.urls[1],
+            f"https://api.github.com/repos/{self.slug}/actions/runs/42/jobs?filter=latest&per_page=100",
+        )
+
+    def test_unverified_ci_refused(self):
+        job = {"head_sha": TARGET, "status": "completed", "conclusion": "success"}
+        cases = {
+            "failed run": dict(run={"conclusion": "failure"}),
+            "incomplete run": dict(run={"status": "in_progress", "conclusion": None}),
+            "wrong commit": dict(run={"head_sha": "c" * 40}),
+            "wrong branch": dict(run={"head_branch": "feature"}),
+            "pull request": dict(run={"event": "pull_request"}),
+            "other workflow": dict(run={"path": ".github/workflows/other.yml"}),
+            "fork": dict(run={"head_repository": {"full_name": "fork/repo"}}),
+            "missing frontend": dict(jobs=[dict(job, name="Backend checks")]),
+            "missing backend": dict(jobs=[dict(job, name="Frontend checks")]),
+            "skipped job": dict(
+                jobs=[
+                    dict(job, name="Frontend checks"),
+                    dict(job, name="Backend checks", conclusion="skipped"),
+                ]
+            ),
+            "truncated jobs": dict(total=150),
+        }
+        for name, kwargs in cases.items():
+            with self.subTest(name), self.assertRaises(broker.BrokerError):
+                broker.require_verified_ci(
+                    self.slug, TARGET, fetch=self.fixture(**kwargs)
+                )
+
+        fetch = self.fixture()
+        self.responses["runs"]["workflow_runs"] *= 2
+        with self.assertRaisesRegex(broker.BrokerError, "found 2"):
+            broker.require_verified_ci(self.slug, TARGET, fetch=fetch)
+        fetch = self.fixture()
+        self.responses["runs"]["workflow_runs"] = []
+        with self.assertRaisesRegex(broker.BrokerError, "found 0"):
+            broker.require_verified_ci(self.slug, TARGET, fetch=fetch)
+
+    def test_unavailable_or_malformed_api_refused(self):
+        for error in (OSError("network down"), ValueError("not JSON"), KeyError("id")):
+            with (
+                self.subTest(error=error),
+                self.assertRaisesRegex(broker.BrokerError, "unavailable or malformed"),
+            ):
+                broker.require_verified_ci(
+                    self.slug, TARGET, fetch=Mock(side_effect=error)
+                )
+
+
+class StageTests(unittest.TestCase):
+    """Staging exports from the root-owned mirror and installs wheels only."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.release = Path(self.temporary.name) / "release"
+        self.release.mkdir()
+        self.mirror = Path("/var/lib/polypbase/migration-broker/repo.git")
+        self.calls = []
+        self.with_env_file = False
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(broker, "require_path"))
+        archive = Mock()
+        archive.wait.return_value = 0
+
+        def popen(argv, **kwargs):
+            self.calls.append(("popen", argv, kwargs))
+            return archive
+
+        def run(argv, **kwargs):
+            self.calls.append(("run", argv, kwargs))
+            source = self.release / "source"
+            if argv[0] == broker.TAR:
+                (source / "backend").mkdir()
+                if self.with_env_file:
+                    (source / "backend/.env").write_text("fixture", encoding="utf-8")
+            else:
+                (source / ".venv/bin").mkdir(parents=True)
+                (source / ".venv/bin/python").write_text("", encoding="utf-8")
+            return types.SimpleNamespace(returncode=0)
+
+        stack.enter_context(patch.object(broker.subprocess, "Popen", side_effect=popen))
+        stack.enter_context(patch.object(broker.subprocess, "run", side_effect=run))
+
+    def test_exports_from_mirror_and_installs_locked_wheels(self):
+        source = broker.stage_release(
+            self.mirror, TARGET, self.release, "/usr/local/bin/uv"
+        )
+        self.assertEqual(source, self.release / "source")
+        (_, git, _), (_, tar, _), (_, uv, uv_kwargs) = self.calls
+        self.assertEqual(git[0], broker.GIT)
+        self.assertIn(f"--git-dir={self.mirror}", git)
+        self.assertEqual(git[-3:], ["archive", "--format=tar", TARGET])
+        self.assertIn("--no-same-owner", tar)
+        self.assertEqual(
+            uv, ["/usr/local/bin/uv", "sync", "--frozen", "--no-build", "--no-editable"]
+        )
+        self.assertEqual(uv_kwargs["cwd"], source)
+        self.assertEqual(uv_kwargs["env"]["UV_PYTHON_DOWNLOADS"], "never")
+        self.assertEqual(uv_kwargs["env"]["UV_PYTHON"], broker.SYSTEM_PYTHON)
+        for _, argv, kwargs in self.calls:
+            for value in [
+                *argv,
+                str(kwargs.get("cwd", "")),
+                *kwargs.get("env", {}).values(),
+            ]:
+                self.assertNotIn("/srv/polypbase", str(value))
+
+    def test_env_file_in_the_staged_tree_refused_before_dependencies(self):
+        self.with_env_file = True
+        with self.assertRaisesRegex(broker.BrokerError, "backend/.env"):
+            broker.stage_release(self.mirror, TARGET, self.release, "/usr/local/bin/uv")
+        self.assertEqual([call[1][0] for call in self.calls], [broker.GIT, broker.TAR])
+
+
+class BackupTests(unittest.TestCase):
+    def take(self, stdout, returncode=0):
+        backup = types.SimpleNamespace(pw_uid=1200, pw_gid=1200)
+        result = types.SimpleNamespace(returncode=returncode, stdout=stdout)
+        with ExitStack() as stack:
+            stack.enter_context(
+                patch.dict(
+                    sys.modules,
+                    {"pwd": types.SimpleNamespace(getpwnam=lambda name: backup)},
+                )
+            )
+            stack.enter_context(patch.object(broker, "require_path"))
+            run = stack.enter_context(
+                patch.object(broker.subprocess, "run", return_value=result)
+            )
+            path = broker.take_backup(TARGET, broker.Output())
+        self.assertEqual(run.call_args.args[0], [str(broker.BACKUP_BROKER), TARGET])
+        kwargs = run.call_args.kwargs
+        self.assertEqual(
+            (kwargs["user"], kwargs["group"], kwargs["extra_groups"]), (1200, 1200, [])
+        )
+        self.assertEqual(kwargs["env"], broker.SAFE_ENV)
+        return path
+
+    def test_backup_ok_path_returned(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.take(f"BACKUP_OK {BACKUP}\n"), BACKUP)
+
+    def test_backup_failures_refused(self):
+        other = BACKUP.replace(TARGET[:8], "ffffffff")
+        for name, (stdout, status) in {
+            "broker error": ("", 1),
+            "nonzero despite line": (f"BACKUP_OK {BACKUP}\n", 1),
+            "other commit": (f"BACKUP_OK {other}\n", 0),
+            "other directory": (
+                f"BACKUP_OK /tmp/pre-{TARGET[:8]}-20261201T101500Z.dump\n",
+                0,
+            ),
+            "nightly": (
+                "BACKUP_OK /var/lib/polypbase/deployment-backups/nightly-20261201T101500Z.dump\n",
+                0,
+            ),
+        }.items():
+            with (
+                self.subTest(name),
+                redirect_stdout(io.StringIO()),
+                self.assertRaises(broker.BrokerError),
+            ):
+                self.take(stdout, status)
+
+
+class ConfirmTests(unittest.TestCase):
+    def ask(self, typed):
+        with (
+            patch.object(broker.select, "select", return_value=([None], [], [])),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            broker.confirm(TARGET, broker.Output(), stream=io.StringIO(typed))
+        return out.getvalue()
+
+    def test_exact_phrase_accepted_and_reminder_shown(self):
+        shown = self.ask(f"apply {TARGET[:8]}\n")
+        self.assertIn(f'MIGRATION_CONFIRM type exactly "apply {TARGET[:8]}"', shown)
+        self.assertIn("running code tolerates", shown)
+        self.assertIn("normal", shown)
+        self.ask(f"apply {TARGET[:8]}\r\n")
+
+    def test_anything_else_refused(self):
+        for typed in (
+            "",
+            "\n",
+            "y\n",
+            "yes\n",
+            f"apply {TARGET}\n",
+            f"Apply {TARGET[:8]}\n",
+            f" apply {TARGET[:8]}\n",
+            f"apply {TARGET[:7]}\n",
+        ):
+            with self.subTest(typed=typed), self.assertRaises(broker.BrokerError):
+                self.ask(typed)
+
+    def test_timeout_refused(self):
+        with (
+            patch.object(broker.select, "select", return_value=([], [], [])),
+            redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaises(broker.BrokerError):
+                broker.confirm(
+                    TARGET, broker.Output(), stream=io.StringIO(f"apply {TARGET[:8]}\n")
+                )
+
+
+class FlowTests(unittest.TestCase):
+    """run() with every boundary recorded; asserts what never happens."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.state_dir = Path(self.temporary.name)
+        self.events = []
+        self.pending = [True, False]
+        self.plans = [list(PLAN), list(PLAN)]
+        self.typed = f"apply {TARGET[:8]}\n"
+        self.migrate_status = 0
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+
+        def record(name, result=None, error=None):
+            def call(*args, **kwargs):
+                self.events.append(name)
+                if error is not None and name in self.failures:
+                    raise broker.BrokerError(self.failures[name])
+                return result() if callable(result) else result
+
+            return call
+
+        self.failures = {}
+        boundaries = {
+            "require_path": None,
+            "load_config": lambda: CONFIG,
+            "isolated_accounts": lambda: (1100, 1100),
+            "acquire_lock": lambda: 9,
+            "update_mirror": None,
+            "require_on_origin_main": None,
+            "require_verified_ci": lambda: 42,
+            "stage_release": lambda: self.state_dir / "source",
+            "require_database_identity": None,
+            "migration_plan": lambda: self.plans.pop(0),
+            "pending": lambda: self.pending.pop(0),
+            "take_backup": lambda: BACKUP,
+        }
+        for name, result in boundaries.items():
+            stack.enter_context(
+                patch.object(broker, name, side_effect=record(name, result, error=True))
+            )
+        stack.enter_context(
+            patch.object(
+                broker.shutil,
+                "disk_usage",
+                return_value=types.SimpleNamespace(free=2 << 30),
+            )
+        )
+        stack.enter_context(
+            patch.object(broker.select, "select", return_value=([None], [], []))
+        )
+        if not hasattr(os, "O_NOFOLLOW"):
+            # Windows development only; the broker runs on Linux.
+            stack.enter_context(patch.object(broker.os, "O_NOFOLLOW", 0, create=True))
+
+        def run_as_migrator(command, **kwargs):
+            self.events.append("migrate " + " ".join(command[-2:]))
+            return self.migrate_status, []
+
+        stack.enter_context(
+            patch.object(broker, "run_as_migrator", side_effect=run_as_migrator)
+        )
+
+    def run_broker(self, mode):
+        # Release names have one-second resolution; subtests rerun within a second.
+        shutil.rmtree(self.state_dir / "releases", ignore_errors=True)
+        state = broker.State(mode, TARGET)
+        output = broker.Output()
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            try:
+                status = broker.run(
+                    state,
+                    output,
+                    state_dir=self.state_dir,
+                    stdin=io.StringIO(self.typed),
+                )
+            except broker.BrokerError as error:
+                broker.report_failure(state, output, str(error))
+                status = 1
+            finally:
+                if output.log is not None:
+                    output.log.close()
+        return status, state, stdout.getvalue(), stderr.getvalue()
+
+    def applied(self):
+        return [event for event in self.events if event.startswith("migrate ")]
+
+    def test_apply_order(self):
+        status, state, stdout, _ = self.run_broker("apply")
+        self.assertEqual(status, 0)
+        self.assertEqual(state.schema, "migrated")
+        order = [e for e in self.events if e not in ("require_path",)]
+        self.assertEqual(
+            order,
+            [
+                "load_config",
+                "isolated_accounts",
+                "acquire_lock",
+                "update_mirror",
+                "require_on_origin_main",
+                "require_verified_ci",
+                "stage_release",
+                "require_database_identity",
+                "migration_plan",
+                "pending",
+                "take_backup",
+                "migration_plan",
+                "migrate migrate --noinput",
+                "pending",
+            ],
+        )
+        self.assertIn(f"MIGRATION_OK commit={TARGET} backup={BACKUP}", stdout)
+        log = (state.release / "migration.log").read_text(encoding="utf-8")
+        self.assertIn("MIGRATION_OK", log)
+        self.assertEqual(
+            (state.release / "migrate-plan.txt").read_text(encoding="utf-8"),
+            "\n".join(PLAN) + "\n",
+        )
+
+    def test_plan_mode_changes_nothing(self):
+        status, state, stdout, _ = self.run_broker("plan")
+        self.assertEqual(status, 0)
+        self.assertIn(f"MIGRATION_PLAN_OK commit={TARGET}", stdout)
+        self.assertNotIn("take_backup", self.events)
+        self.assertEqual(self.applied(), [])
+        self.assertNotIn("MIGRATION_CONFIRM", stdout)
+        self.assertEqual(state.schema, "unchanged")
+
+    def test_nothing_pending_stops_before_confirmation_and_backup(self):
+        self.pending = [False]
+        self.plans = [["Planned operations:", "  No planned migration operations."]]
+        status, _, stdout, _ = self.run_broker("apply")
+        self.assertEqual(status, 0)
+        self.assertIn(f"MIGRATION_NOTHING_PENDING commit={TARGET}", stdout)
+        self.assertNotIn("take_backup", self.events)
+        self.assertEqual(self.applied(), [])
+
+    def test_confirmation_mismatch_means_no_backup_and_no_migration(self):
+        for typed in ("yes\n", ""):
+            with self.subTest(typed=typed):
+                self.events.clear()
+                self.pending, self.plans = [True, False], [list(PLAN), list(PLAN)]
+                self.typed = typed
+                status, state, _, stderr = self.run_broker("apply")
+                self.assertEqual(status, 1)
+                self.assertIn(
+                    "MIGRATION_ERROR step=confirmation schema=unchanged", stderr
+                )
+                self.assertNotIn("take_backup", self.events)
+                self.assertEqual(self.applied(), [])
+
+    def test_backup_failure_means_no_migration(self):
+        self.failures["take_backup"] = (
+            "the backup broker did not return the expected BACKUP_OK path"
+        )
+        status, state, _, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertIn("MIGRATION_ERROR step=backup schema=unchanged", stderr)
+        self.assertEqual(self.applied(), [])
+        self.assertNotIn("restore", stderr)
+
+    def test_refusals_before_staging(self):
+        for boundary, step in (
+            ("acquire_lock", "lock"),
+            ("require_on_origin_main", "origin/main"),
+            ("require_verified_ci", "GitHub CI"),
+        ):
+            with self.subTest(boundary):
+                self.events.clear()
+                self.failures = {boundary: "fixture refusal"}
+                status, _, _, stderr = self.run_broker("apply")
+                self.assertEqual(status, 1)
+                self.assertIn(
+                    f"MIGRATION_ERROR step={step} schema=unchanged message=fixture refusal",
+                    stderr,
+                )
+                for later in ("stage_release", "migration_plan", "take_backup"):
+                    self.assertNotIn(later, self.events)
+                self.assertEqual(self.applied(), [])
+
+    def test_lock_held_stops_before_any_fetch(self):
+        self.failures = {
+            "acquire_lock": "another deployment or migration is already running"
+        }
+        self.run_broker("apply")
+        self.assertEqual(self.events[-1], "acquire_lock")
+        self.assertNotIn("update_mirror", self.events)
+
+    def test_check_and_plan_disagreeing_refused(self):
+        for pending, plan in (
+            ([True], ["Planned operations:", "  No planned migration operations."]),
+            ([False], list(PLAN)),
+        ):
+            with self.subTest(pending=pending):
+                self.events.clear()
+                self.pending, self.plans = list(pending), [plan]
+                status, _, _, stderr = self.run_broker("apply")
+                self.assertEqual(status, 1)
+                self.assertIn("MIGRATION_ERROR step=plan schema=unchanged", stderr)
+                self.assertNotIn("take_backup", self.events)
+                self.assertEqual(self.applied(), [])
+
+    def test_plan_changed_after_backup_means_no_migration(self):
+        self.plans = [list(PLAN), PLAN + ["fixture.0003_other"]]
+        status, _, _, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertIn("MIGRATION_ERROR step=plan recheck schema=unchanged", stderr)
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", stderr)
+        self.assertEqual(self.applied(), [])
+
+    def test_migrate_failure_reports_backup_and_manual_restore(self):
+        self.migrate_status = 1
+        status, state, _, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertEqual(state.schema, "unknown")
+        self.assertIn(
+            "MIGRATION_ERROR step=apply schema=unknown message=migrate failed", stderr
+        )
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", stderr)
+        self.assertIn("Nothing was restored automatically", stderr)
+        self.assertIn("manual restore steps", stderr)
+
+    def test_still_pending_after_migrate_is_an_error(self):
+        self.pending = [True, True]
+        status, _, _, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertIn("MIGRATION_ERROR step=check schema=unknown", stderr)
+
+    def test_staged_source_removed_and_log_kept(self):
+        _, state, _, _ = self.run_broker("plan")
+        (state.release / "source/.venv").mkdir(parents=True)
+        broker.remove_staged_source(state)
+        self.assertFalse((state.release / "source").exists())
+        self.assertTrue((state.release / "migration.log").exists())
+
+
+class MigratorEnvironmentTests(unittest.TestCase):
+    def test_peer_socket_owner_role_and_no_password(self):
+        env = broker.migrator_environment(CONFIG["database"])
+        self.assertEqual(env["POSTGRES_USER"], "box1902_migrator")
+        self.assertEqual(env["POSTGRES_HOST"], "/var/run/postgresql")
+        self.assertEqual(env["PGOPTIONS"], "-c role=box1902_owner")
+        self.assertEqual(env["PYTHON_DOTENV_DISABLED"], "1")
+        for key in env:
+            self.assertNotIn("PASS", key.upper())
+        self.assertNotEqual(
+            env["DJANGO_SECRET_KEY"],
+            broker.migrator_environment(CONFIG["database"])["DJANGO_SECRET_KEY"],
+        )
+
+    def test_django_runs_from_the_staged_tree(self):
+        source = Path("/var/lib/polypbase/migration-broker/releases/x/source")
+        argv = broker.django(source, "migrate", "--plan")
+        self.assertEqual(argv[0], str(source / ".venv/bin/python"))
+        self.assertEqual(argv[4], str(source / "backend/manage.py"))
+        self.assertIn("-E", argv)
+
+
+class StaticTests(unittest.TestCase):
+    """Repository-level guarantees that must survive later edits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.source = BROKER_PATH.read_text(encoding="utf-8")
+        cls.snippets = {
+            path.name: path.read_text(encoding="utf-8") for path in SNIPPETS.iterdir()
+        }
+
+    def test_no_password_variable_anywhere(self):
+        forbidden = re.compile(
+            r"POSTGRES_PASSWORD|PGPASSWORD|PGPASSFILE|passfile|\"PASSWORD\"|getpass"
+        )
+        self.assertIsNone(forbidden.search(self.source))
+        for name, text in self.snippets.items():
+            with self.subTest(name):
+                self.assertIsNone(forbidden.search(text))
+        rules = [
+            line
+            for line in self.snippets["pg_hba.conf"].splitlines()
+            if not line.startswith("#")
+        ]
+        for method in ("md5", "scram", "password", "trust"):
+            self.assertNotIn(method, " ".join(rules))
+
+    def test_no_use_of_the_web_checkout(self):
+        srv = [line for line in self.source.splitlines() if "/srv/polypbase" in line]
+        self.assertEqual(srv, ['LOCK_FILE = Path("/srv/polypbase/deploy.lock")'])
+        for word in ("load_dotenv", "POLYPBASE_APP_DIR", "app/.env"):
+            self.assertNotIn(word, self.source)
+
+    def test_absolute_tools_and_no_shell(self):
+        for name in ("GIT", "TAR", "SYSTEM_PYTHON", "PSQL"):
+            self.assertTrue(getattr(broker, name).startswith("/"), name)
+        self.assertNotIn("shell=True", self.source)
+        self.assertTrue(self.source.startswith("#!/usr/bin/python3 -I\n"))
+
+    def test_sudoers_rule_is_narrow(self):
+        rules = [
+            line
+            for line in self.snippets["sudoers"].splitlines()
+            if line and not line.startswith("#")
+        ]
+        self.assertEqual(
+            rules,
+            [
+                "OPERATOR ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/polypbase-migration-broker "
+                "^(plan|apply) [0-9a-f]{40}$"
+            ],
+        )
+
+    def test_peer_mapping_is_narrow(self):
+        hba = [
+            line.split()
+            for line in self.snippets["pg_hba.conf"].splitlines()
+            if line and not line.startswith("#")
+        ]
+        self.assertEqual(
+            hba,
+            [
+                [
+                    "local",
+                    "polypbase",
+                    "box1902_migrator",
+                    "peer",
+                    "map=polypbase_migration",
+                ]
+            ],
+        )
+        ident = [
+            line.split()
+            for line in self.snippets["pg_ident.conf"].splitlines()
+            if line and not line.startswith("#")
+        ]
+        self.assertEqual(
+            ident, [["polypbase_migration", "polypbase_migrator", "box1902_migrator"]]
+        )
+
+    def test_example_configuration_is_valid(self):
+        example = json.loads(self.snippets["migration-broker.json.example"])
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        path = Path(temporary.name) / "config.json"
+        path.write_text(json.dumps(example), encoding="utf-8")
+        with patch.object(broker, "require_path"):
+            self.assertEqual(broker.load_config(path), example)
+
+    def test_lock_file_is_the_deploy_lock(self):
+        deploy = (ROOT / "deploy/scripts/deploy_release.sh").read_text(encoding="utf-8")
+        self.assertIn(
+            f'LOCK_FILE="${{POLYPBASE_DEPLOY_LOCK:-{broker.LOCK_FILE.as_posix()}}}"',
+            deploy,
+        )
+
+    def test_backup_broker_is_called_as_the_deploy_calls_it(self):
+        deploy = (ROOT / "deploy/scripts/deploy_release.sh").read_text(encoding="utf-8")
+        self.assertIn(broker.BACKUP_BROKER.as_posix(), deploy)
+        self.assertIn("deployment-backups/pre-${SHORT_COMMIT}-", deploy)
+
+
+if __name__ == "__main__":
+    unittest.main()
