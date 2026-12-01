@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
@@ -167,6 +168,63 @@ class AccountTests(unittest.TestCase):
                 self.check(**kwargs)
 
 
+class LockParentTests(unittest.TestCase):
+    """The web account must not be able to replace the lock file."""
+
+    def test_parent_writable_by_web_refused_before_opening(self):
+        with ExitStack() as stack:
+            guard = stack.enter_context(patch.object(broker, "require_path"))
+            stack.enter_context(
+                patch.object(broker, "web_account_can_write", return_value=True)
+            )
+            opened = stack.enter_context(patch.object(broker.os, "open"))
+            with self.assertRaisesRegex(broker.BrokerError, "writable by polypbase"):
+                broker.acquire_lock(broker.LOCK_FILE)
+        guard.assert_called_once_with(broker.LOCK_FILE.parent, directory=True)
+        opened.assert_not_called()
+
+    def test_parent_not_root_owned_refused_before_opening(self):
+        with ExitStack() as stack:
+            stack.enter_context(
+                patch.object(
+                    broker,
+                    "require_path",
+                    side_effect=broker.BrokerError("unsafe trusted path"),
+                )
+            )
+            asked = stack.enter_context(patch.object(broker, "web_account_can_write"))
+            opened = stack.enter_context(patch.object(broker.os, "open"))
+            with self.assertRaises(broker.BrokerError):
+                broker.acquire_lock(broker.LOCK_FILE)
+        asked.assert_not_called()
+        opened.assert_not_called()
+
+    def test_web_writability_is_asked_as_the_web_account(self):
+        web = types.SimpleNamespace(pw_uid=999, pw_gid=999)
+        result = types.SimpleNamespace(returncode=1)
+        with ExitStack() as stack:
+            stack.enter_context(
+                patch.dict(
+                    sys.modules, {"pwd": types.SimpleNamespace(getpwnam=lambda n: web)}
+                )
+            )
+            run = stack.enter_context(
+                patch.object(broker.subprocess, "run", return_value=result)
+            )
+            self.assertFalse(broker.web_account_can_write(Path("/var/lib/polypbase")))
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/bin/test", "-w", str(Path("/var/lib/polypbase"))],
+        )
+        kwargs = run.call_args.kwargs
+        self.assertEqual((kwargs["user"], kwargs["group"]), (999, 999))
+        self.assertEqual(kwargs["extra_groups"], [])
+
+    def test_lock_path_is_root_owned_and_outside_the_web_tree(self):
+        self.assertEqual(broker.LOCK_FILE.as_posix(), "/var/lib/polypbase/deploy.lock")
+        self.assertEqual(broker.LOCK_OWNER_UID, 0)
+
+
 @unittest.skipUnless(os.name == "posix", "flock needs POSIX")
 class LockTests(unittest.TestCase):
     def setUp(self):
@@ -174,6 +232,15 @@ class LockTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.lock = Path(self.temporary.name) / "deploy.lock"
         self.lock.write_bytes(b"")
+        # Real flock on a local file; only root ownership is simulated.
+        for name, value in (
+            ("require_path", Mock()),
+            ("web_account_can_write", Mock(return_value=False)),
+            ("LOCK_OWNER_UID", os.getuid()),
+        ):
+            mock = patch.object(broker, name, value)
+            mock.start()
+            self.addCleanup(mock.stop)
 
     def test_free_lock_is_held(self):
         descriptor = broker.acquire_lock(self.lock)
@@ -181,7 +248,7 @@ class LockTests(unittest.TestCase):
         import fcntl
 
         # A deploy opening the same file now fails, as deploy_release.sh would.
-        other = os.open(self.lock, os.O_WRONLY)
+        other = os.open(self.lock, os.O_RDONLY)
         self.addCleanup(os.close, other)
         with self.assertRaises(OSError):
             fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -189,14 +256,14 @@ class LockTests(unittest.TestCase):
     def test_held_lock_refuses(self):
         import fcntl
 
-        holder = os.open(self.lock, os.O_WRONLY)
+        holder = os.open(self.lock, os.O_RDONLY)
         self.addCleanup(os.close, holder)
         fcntl.flock(holder, fcntl.LOCK_EX)
         with self.assertRaisesRegex(broker.BrokerError, "already running"):
             broker.acquire_lock(self.lock)
 
-    def test_missing_symlink_or_directory_refused(self):
-        with self.assertRaises(broker.BrokerError):
+    def test_missing_symlink_directory_or_foreign_owner_refused(self):
+        with self.assertRaisesRegex(broker.BrokerError, "missing or unsafe"):
             broker.acquire_lock(self.lock.with_name("absent.lock"))
         link = self.lock.with_name("link.lock")
         link.symlink_to(self.lock)
@@ -206,6 +273,152 @@ class LockTests(unittest.TestCase):
         directory.mkdir()
         with self.assertRaises(broker.BrokerError):
             broker.acquire_lock(directory)
+        with patch.object(broker, "LOCK_OWNER_UID", os.getuid() + 1):
+            with self.assertRaisesRegex(broker.BrokerError, "owned by root"):
+                broker.acquire_lock(self.lock)
+
+    def test_inode_swapped_while_locking_refused(self):
+        import fcntl
+
+        real_flock = fcntl.flock
+        replacement = self.lock.with_name("replacement.lock")
+        replacement.write_bytes(b"")
+
+        def flock_then_swap(descriptor, operation):
+            real_flock(descriptor, operation)
+            os.replace(replacement, self.lock)
+
+        with patch.object(fcntl, "flock", side_effect=flock_then_swap):
+            with self.assertRaisesRegex(broker.BrokerError, "replaced while locking"):
+                broker.acquire_lock(self.lock)
+
+    def test_lock_removed_while_locking_refused(self):
+        import fcntl
+
+        real_flock = fcntl.flock
+
+        def flock_then_remove(descriptor, operation):
+            real_flock(descriptor, operation)
+            self.lock.unlink()
+
+        with patch.object(fcntl, "flock", side_effect=flock_then_remove):
+            with self.assertRaisesRegex(broker.BrokerError, "replaced while locking"):
+                broker.acquire_lock(self.lock)
+
+
+class RunAsMigratorTests(unittest.TestCase):
+    def test_identity_umask_and_session_of_every_child(self):
+        process = Mock()
+        process.stdout = io.StringIO("first\nsecond\n")
+        process.wait.return_value = 0
+        with patch.object(broker.subprocess, "Popen", return_value=process) as popen:
+            status, lines = broker.run_as_migrator(
+                ["/bin/true"],
+                cwd="/",
+                env={"PATH": "/usr/bin:/bin"},
+                identity=(1100, 1101),
+                output=broker.Output(),
+                timeout=5,
+                capture=True,
+            )
+        self.assertEqual((status, lines), (0, ["first", "second"]))
+        kwargs = popen.call_args.kwargs
+        self.assertEqual(kwargs["user"], 1100)
+        self.assertEqual(kwargs["group"], 1101)
+        self.assertEqual(kwargs["extra_groups"], [])
+        self.assertEqual(kwargs["umask"], 0o077)
+        self.assertTrue(kwargs["start_new_session"])
+        self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+        process.wait.assert_called_once_with(timeout=5)
+
+    def test_every_call_site_has_a_time_limit(self):
+        calls = {}
+
+        def fake(command, **kwargs):
+            calls[" ".join(command[-2:])] = kwargs["timeout"]
+            return (0, ["box1902_migrator|box1902_owner|f|f"])
+
+        source = Path("/var/lib/polypbase/migration-broker/releases/x/source")
+        with patch.object(broker, "run_as_migrator", side_effect=fake):
+            broker.require_database_identity(CONFIG["database"], {}, (1, 1), None)
+            broker.migration_plan(source, {}, (1, 1), None)
+            broker.pending(source, {}, (1, 1), None)
+        self.assertEqual(
+            sorted(calls.values()),
+            sorted(
+                [
+                    broker.PSQL_TIMEOUT_SECONDS,
+                    broker.DJANGO_READ_TIMEOUT_SECONDS,
+                    broker.DJANGO_READ_TIMEOUT_SECONDS,
+                ]
+            ),
+        )
+        self.assertEqual(broker.MIGRATE_TIMEOUT_SECONDS, 3600)
+        self.assertLess(
+            broker.DJANGO_READ_TIMEOUT_SECONDS, broker.MIGRATE_TIMEOUT_SECONDS
+        )
+        self.assertLess(broker.PSQL_TIMEOUT_SECONDS, broker.MIGRATE_TIMEOUT_SECONDS)
+
+    @unittest.skipUnless(os.name == "posix", "process groups need POSIX")
+    def test_expired_child_is_killed_and_reported(self):
+        real_popen = subprocess.Popen
+
+        def own_identity(command, **kwargs):
+            for key in ("user", "group", "extra_groups"):
+                kwargs.pop(key)
+            return real_popen(command, **kwargs)
+
+        marker = Path(tempfile.mkdtemp()) / "still-running"
+        self.addCleanup(shutil.rmtree, marker.parent)
+        child = (
+            "import pathlib, sys, time; print('started', flush=True); time.sleep(5); "
+            f"pathlib.Path({str(marker)!r}).write_text('alive')"
+        )
+        started = time.monotonic()
+        with patch.object(broker.subprocess, "Popen", side_effect=own_identity):
+            with self.assertRaisesRegex(
+                broker.BrokerError, "exceeded 1 seconds and was killed"
+            ):
+                broker.run_as_migrator(
+                    [sys.executable, "-c", child],
+                    cwd="/",
+                    env=dict(os.environ),
+                    identity=(os.getuid(), os.getgid()),
+                    output=broker.Output(),
+                    timeout=1,
+                    capture=True,
+                )
+        self.assertLess(time.monotonic() - started, 5)
+        time.sleep(5)
+        self.assertFalse(marker.exists())
+
+
+class DatabaseIdentityTests(unittest.TestCase):
+    def check(self, lines, status=0):
+        with patch.object(
+            broker, "run_as_migrator", return_value=(status, lines)
+        ) as run:
+            broker.require_database_identity(CONFIG["database"], {}, (1, 1), None)
+        return run
+
+    def test_login_and_owner_both_non_superuser_accepted(self):
+        run = self.check(["box1902_migrator|box1902_owner|f|f"])
+        sql = run.call_args.args[0][-1]
+        self.assertIn("session_user", sql)
+        self.assertIn("c.rolname = current_user", sql)
+        self.assertIn("-w", run.call_args.args[0])
+
+    def test_superuser_or_other_identity_refused(self):
+        for lines, status in (
+            (["box1902_migrator|box1902_owner|t|f"], 0),
+            (["box1902_migrator|box1902_owner|f|t"], 0),
+            (["box1902_migrator|box1902_owner|f"], 0),
+            (["box1902_migrator|box1902_migrator|f|f"], 0),
+            (["polypbase|box1902_owner|f|f"], 0),
+            ([], 2),
+        ):
+            with self.subTest(lines=lines), self.assertRaises(broker.BrokerError):
+                self.check(lines, status)
 
 
 class OriginMainTests(unittest.TestCase):
@@ -398,7 +611,7 @@ class StageTests(unittest.TestCase):
         self.with_env_file = False
         stack = ExitStack()
         self.addCleanup(stack.close)
-        stack.enter_context(patch.object(broker, "require_path"))
+        self.guard = stack.enter_context(patch.object(broker, "require_path"))
         archive = Mock()
         archive.wait.return_value = 0
 
@@ -422,6 +635,7 @@ class StageTests(unittest.TestCase):
         stack.enter_context(patch.object(broker.subprocess, "run", side_effect=run))
 
     def test_exports_from_mirror_and_installs_locked_wheels(self):
+        self.guard.reset_mock()
         source = broker.stage_release(
             self.mirror, TARGET, self.release, "/usr/local/bin/uv"
         )
@@ -435,6 +649,7 @@ class StageTests(unittest.TestCase):
             uv, ["/usr/local/bin/uv", "sync", "--frozen", "--no-build", "--no-editable"]
         )
         self.assertEqual(uv_kwargs["cwd"], source)
+        self.guard.assert_any_call(broker.UV_CACHE, directory=True)
         self.assertEqual(uv_kwargs["env"]["UV_PYTHON_DOWNLOADS"], "never")
         self.assertEqual(uv_kwargs["env"]["UV_PYTHON"], broker.SYSTEM_PYTHON)
         for _, argv, kwargs in self.calls:
@@ -564,6 +779,7 @@ class FlowTests(unittest.TestCase):
         self.plans = [list(PLAN), list(PLAN)]
         self.typed = f"apply {TARGET[:8]}\n"
         self.migrate_status = 0
+        self.migrate_timeout = None
         stack = ExitStack()
         self.addCleanup(stack.close)
 
@@ -611,6 +827,9 @@ class FlowTests(unittest.TestCase):
 
         def run_as_migrator(command, **kwargs):
             self.events.append("migrate " + " ".join(command[-2:]))
+            self.migrate_timeout = kwargs["timeout"]
+            if self.migrate_status == "timeout":
+                raise broker.BrokerError("python exceeded 3600 seconds and was killed")
             return self.migrate_status, []
 
         stack.enter_context(
@@ -777,6 +996,53 @@ class FlowTests(unittest.TestCase):
         self.assertIn("Nothing was restored automatically", stderr)
         self.assertIn("manual restore steps", stderr)
 
+    def test_migrate_timeout_reports_schema_unknown_and_backup(self):
+        self.migrate_status = "timeout"
+        status, state, _, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertEqual(self.migrate_timeout, broker.MIGRATE_TIMEOUT_SECONDS)
+        self.assertIn(
+            "MIGRATION_ERROR step=apply schema=unknown message=python exceeded", stderr
+        )
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", stderr)
+        self.assertIn("manual restore steps", stderr)
+
+    def test_timeout_before_migrate_reports_schema_unchanged(self):
+        for boundary, step in (
+            ("require_database_identity", "database identity"),
+            ("migration_plan", "plan"),
+            ("pending", "plan"),
+        ):
+            with self.subTest(boundary):
+                self.events.clear()
+                self.pending, self.plans = [True, False], [list(PLAN), list(PLAN)]
+                self.failures = {boundary: "psql exceeded 60 seconds and was killed"}
+                status, _, _, stderr = self.run_broker("apply")
+                self.assertEqual(status, 1)
+                self.assertIn(f"MIGRATION_ERROR step={step} schema=unchanged", stderr)
+                self.assertNotIn("take_backup", self.events)
+                self.assertEqual(self.applied(), [])
+
+    def test_existing_release_directory_refused_and_left_alone(self):
+        moment = broker.datetime.datetime(
+            2026, 12, 1, 10, 15, tzinfo=broker.datetime.UTC
+        )
+        existing = self.state_dir / "releases" / f"20261201T101500Z-{TARGET[:8]}"
+        clock = types.SimpleNamespace(
+            datetime=types.SimpleNamespace(now=lambda tz: moment),
+            UTC=broker.datetime.UTC,
+        )
+        state = broker.State("apply", TARGET)
+        output = broker.Output()
+        with patch.object(broker, "datetime", clock), redirect_stdout(io.StringIO()):
+            (existing / "source").mkdir(parents=True)
+            with self.assertRaisesRegex(broker.BrokerError, "already exists"):
+                broker.run(state, output, state_dir=self.state_dir)
+        self.assertIsNone(state.release)
+        broker.remove_staged_source(state)
+        self.assertTrue((existing / "source").is_dir())
+        self.assertNotIn("update_mirror", self.events)
+
     def test_still_pending_after_migrate_is_an_error(self):
         self.pending = [True, True]
         status, _, _, stderr = self.run_broker("apply")
@@ -840,8 +1106,7 @@ class StaticTests(unittest.TestCase):
             self.assertNotIn(method, " ".join(rules))
 
     def test_no_use_of_the_web_checkout(self):
-        srv = [line for line in self.source.splitlines() if "/srv/polypbase" in line]
-        self.assertEqual(srv, ['LOCK_FILE = Path("/srv/polypbase/deploy.lock")'])
+        self.assertNotIn("/srv/polypbase", self.source)
         for word in ("load_dotenv", "POLYPBASE_APP_DIR", "app/.env"):
             self.assertNotIn(word, self.source)
 
@@ -901,12 +1166,17 @@ class StaticTests(unittest.TestCase):
         with patch.object(broker, "require_path"):
             self.assertEqual(broker.load_config(path), example)
 
-    def test_lock_file_is_the_deploy_lock(self):
-        deploy = (ROOT / "deploy/scripts/deploy_release.sh").read_text(encoding="utf-8")
-        self.assertIn(
-            f'LOCK_FILE="${{POLYPBASE_DEPLOY_LOCK:-{broker.LOCK_FILE.as_posix()}}}"',
-            deploy,
+    def test_one_lock_file_for_every_consumer(self):
+        expected = (
+            f'LOCK_FILE="${{POLYPBASE_DEPLOY_LOCK:-{broker.LOCK_FILE.as_posix()}}}"'
         )
+        for script in ("deploy_release.sh", "run_dedicated_migrations.sh"):
+            with self.subTest(script):
+                text = (ROOT / "deploy/scripts" / script).read_text(encoding="utf-8")
+                self.assertIn(expected, text)
+                # Opened read-only: never created or truncated by a script.
+                self.assertIn('exec 9<"$LOCK_FILE"', text)
+                self.assertNotIn('exec 9>"$LOCK_FILE"', text)
 
     def test_backup_broker_is_called_as_the_deploy_calls_it(self):
         deploy = (ROOT / "deploy/scripts/deploy_release.sh").read_text(encoding="utf-8")

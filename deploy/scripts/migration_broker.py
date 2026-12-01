@@ -37,17 +37,22 @@ import re
 import secrets
 import select
 import shutil
+import signal
 import stat
 import subprocess
 import sys
+import threading
 import urllib.request
 
 LAUNCHER = Path("/usr/local/libexec/polypbase-migration-broker")
 CONFIG = Path("/etc/polypbase/migration-broker.json")
 STATE = Path("/var/lib/polypbase/migration-broker")
 UV_CACHE = Path("/var/cache/polypbase-migration-broker/uv")
-# Same lock file as deploy_release.sh, so a deploy and a migration never overlap.
-LOCK_FILE = Path("/srv/polypbase/deploy.lock")
+# Same lock file as deploy_release.sh and run_dedicated_migrations.sh, so a
+# deploy and a migration never overlap. Root creates it once at install
+# (root:polypbase 0660) in a root-owned directory; no script ever creates it.
+LOCK_FILE = Path("/var/lib/polypbase/deploy.lock")
+LOCK_OWNER_UID = 0
 BACKUP_BROKER = Path("/usr/local/libexec/polypbase-deployment-backup")
 BACKUP_OK = re.compile(
     r"BACKUP_OK (/var/lib/polypbase/deployment-backups/pre-([0-9a-f]{8})-[0-9]{8}T[0-9]{6}Z\.dump)"
@@ -70,6 +75,10 @@ CONFIRMATION_TIMEOUT_SECONDS = 600
 # Exact line Django migrate --plan prints when the plan is empty.
 NO_OPERATIONS = "No planned migration operations."
 MIN_FREE_BYTES = 1 << 30
+# Child time limits: migrate may legitimately run long; read-only steps may not.
+MIGRATE_TIMEOUT_SECONDS = 60 * 60
+DJANGO_READ_TIMEOUT_SECONDS = 10 * 60
+PSQL_TIMEOUT_SECONDS = 60
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "C.UTF-8"}
 # Product decision: the only criteria that make a migration exceptional.
 EXCEPTIONAL_REMINDER = (
@@ -219,21 +228,49 @@ def isolated_accounts():
     return migrator.pw_uid, migrator.pw_gid
 
 
-def acquire_lock(path=LOCK_FILE):
-    """Hold the deploy lock without creating, truncating or following a link."""
-    import fcntl
+def web_account_can_write(directory):
+    """Ask the kernel, as the web account, so ACLs count too."""
+    import pwd
 
+    web = pwd.getpwnam(WEB_ACCOUNT)
+    result = subprocess.run(
+        ["/usr/bin/test", "-w", str(directory)],
+        user=web.pw_uid,
+        group=web.pw_gid,
+        extra_groups=[],
+        env=SAFE_ENV,
+        cwd="/",
+        stdin=subprocess.DEVNULL,
+        timeout=30,
+    )
+    return result.returncode == 0
+
+
+def acquire_lock(path=LOCK_FILE):
+    """Hold the deploy lock without creating, truncating or following it.
+
+    The web account must not be able to replace the file: its directory must be
+    root-owned and not writable by that account, and after locking the path must
+    still name the locked inode.
+    """
+    parent = Path(path).parent
+    require_path(parent, directory=True)
+    if web_account_can_write(parent):
+        raise BrokerError(f"lock directory {parent} is writable by {WEB_ACCOUNT}")
     try:
         descriptor = os.open(
             path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
         )
     except OSError as error:
         raise BrokerError(
-            "deployment lock file is missing or unsafe; run one normal deploy first"
+            f"deploy lock {path} is missing or unsafe; root creates it at install"
         ) from error
-    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+    info = os.fstat(descriptor)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != LOCK_OWNER_UID:
         os.close(descriptor)
-        raise BrokerError("deployment lock is not a regular file")
+        raise BrokerError("deploy lock must be a regular file owned by root")
+    import fcntl
+
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:
@@ -241,6 +278,16 @@ def acquire_lock(path=LOCK_FILE):
         raise BrokerError(
             "another deployment or migration is already running"
         ) from error
+    try:
+        current = os.lstat(path)
+    except OSError:
+        current = None
+    if current is None or (current.st_dev, current.st_ino) != (
+        info.st_dev,
+        info.st_ino,
+    ):
+        os.close(descriptor)
+        raise BrokerError(f"deploy lock {path} was replaced while locking")
     return descriptor
 
 
@@ -405,6 +452,7 @@ def stage_release(mirror, target, release, uv):
     if (source / "backend/.env").exists() or (source / "backend/.env").is_symlink():
         raise BrokerError("the staged tree must not contain backend/.env")
     require_path(Path(uv), executable=True)
+    require_path(UV_CACHE, directory=True)
     # --no-build: root installs only hash-locked wheels and never runs a build
     # backend. The project itself has no build system, so it is never built.
     env = dict(
@@ -448,8 +496,12 @@ def migrator_environment(database):
     )
 
 
-def run_as_migrator(command, *, cwd, env, identity, output, capture=False):
-    """Run a command as polypbase_migrator, streaming its output into the log."""
+def run_as_migrator(command, *, cwd, env, identity, output, timeout, capture=False):
+    """Run a command as polypbase_migrator, streaming its output into the log.
+
+    On expiry the whole child process group is killed and the step fails; the
+    caller's schema state says whether migrate had started.
+    """
     uid, gid = identity
     process = subprocess.Popen(
         command,
@@ -459,18 +511,37 @@ def run_as_migrator(command, *, cwd, env, identity, output, capture=False):
         group=gid,
         extra_groups=[],
         umask=0o077,
+        start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
     lines = []
-    for line in process.stdout:
-        line = line.rstrip("\n")
-        lines.append(line)
-        if not capture:
-            output.line(line)
-    return process.wait(), lines
+
+    def read():
+        for line in process.stdout:
+            line = line.rstrip("\n")
+            lines.append(line)
+            if not capture:
+                output.line(line)
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        status = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+        reader.join(timeout=5)
+        raise BrokerError(
+            f"{Path(command[0]).name} exceeded {timeout} seconds and was killed"
+        ) from None
+    reader.join()
+    return status, lines
 
 
 def django(source, *args):
@@ -506,15 +577,18 @@ def require_database_identity(database, env, identity, output):
             "-d",
             database["NAME"],
             "-c",
-            "SELECT session_user, current_user, r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = session_user",
+            "SELECT session_user, current_user, s.rolsuper, c.rolsuper"
+            " FROM pg_catalog.pg_roles s, pg_catalog.pg_roles c"
+            " WHERE s.rolname = session_user AND c.rolname = current_user",
         ],
         cwd="/",
         env=env,
         identity=identity,
         output=output,
+        timeout=PSQL_TIMEOUT_SECONDS,
         capture=True,
     )
-    expected = f"{MIGRATOR_ROLE}|{OWNER_ROLE}|f"
+    expected = f"{MIGRATOR_ROLE}|{OWNER_ROLE}|f|f"
     if status != 0 or lines != [expected]:
         raise BrokerError(
             f"database identity must be {expected} through passwordless peer authentication"
@@ -528,6 +602,7 @@ def migration_plan(source, env, identity, output):
         env=env,
         identity=identity,
         output=output,
+        timeout=DJANGO_READ_TIMEOUT_SECONDS,
         capture=True,
     )
     if status != 0:
@@ -542,6 +617,7 @@ def pending(source, env, identity, output):
         env=env,
         identity=identity,
         output=output,
+        timeout=DJANGO_READ_TIMEOUT_SECONDS,
         capture=True,
     )
     if status not in (0, 1):
@@ -634,8 +710,15 @@ def run(state, output, *, config_path=CONFIG, state_dir=STATE, stdin=None):
     releases = state_dir / "releases"
     releases.mkdir(mode=0o755, exist_ok=True)
     require_path(releases, directory=True)
-    state.release = releases / f"{timestamp}-{short}"
-    state.release.mkdir(mode=0o755)
+    release = releases / f"{timestamp}-{short}"
+    try:
+        release.mkdir(mode=0o755)
+    except FileExistsError:
+        # Not ours: never adopt it, so the exit cleanup cannot touch it.
+        raise BrokerError(
+            f"release directory {release} already exists; rerun in a few seconds"
+        ) from None
+    state.release = release
     output.open_log(state.release / "migration.log")
     output.line(f"MIGRATION_START mode={mode} commit={target} release={state.release}")
 
@@ -694,6 +777,7 @@ def run(state, output, *, config_path=CONFIG, state_dir=STATE, stdin=None):
         env=env,
         identity=identity,
         output=output,
+        timeout=MIGRATE_TIMEOUT_SECONDS,
     )
     if status != 0:
         raise BrokerError("migrate failed")
