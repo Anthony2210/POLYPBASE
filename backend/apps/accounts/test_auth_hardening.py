@@ -6,6 +6,7 @@ throttle the attacking client instead of locking the account remotely.
 """
 
 from datetime import datetime, timedelta, timezone
+import threading
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -18,7 +19,7 @@ from django.urls import reverse
 from apps.audit.models import AuditLog
 
 from .models import AuthenticationThrottle
-from .password_emails import deliver_password_reset_email
+from .password_emails import deliver_password_reset_email, queue_password_reset_email
 
 
 @override_settings(
@@ -108,6 +109,44 @@ class PasswordResetDeliveryTests(TestCase):
         self.assertEqual(len(known.captured_queries), len(unknown.captured_queries))
         self.assertEqual(queue.call_count, 1)
         queue.assert_called_once_with(self.user.pk)
+
+    def test_full_queue_drops_the_email_and_keeps_the_answer(self):
+        slots = threading.BoundedSemaphore(1)
+        slots.acquire()  # the single pending slot is taken
+        with (
+            patch("apps.accounts.password_emails._pending_slots", slots),
+            patch("apps.accounts.password_emails._executor") as executor,
+            self.assertLogs("apps.accounts.password_emails", level="WARNING") as logs,
+        ):
+            response = self.post_reset("bio@example.org")
+
+        # The HTTP answer is unchanged; the email is dropped and the warning
+        # carries no address.
+        self.assertEqual(response.status_code, 204)
+        executor.submit.assert_not_called()
+        self.assertTrue(any("queue full" in line for line in logs.output))
+        self.assertFalse(any("bio@example.org" in line for line in logs.output))
+
+    def test_delivery_releases_the_pending_slot(self):
+        submitted = []
+
+        class RecordingExecutor:
+            def submit(self, function, *args):
+                submitted.append((function, args))
+
+        slots = threading.BoundedSemaphore(1)
+        with (
+            patch("apps.accounts.password_emails._pending_slots", slots),
+            patch("apps.accounts.password_emails._executor", RecordingExecutor()),
+        ):
+            queue_password_reset_email(self.user.pk)
+            self.assertEqual(len(submitted), 1)
+            # The worker delivers the email and releases its slot...
+            submitted[0][0](*submitted[0][1])
+            self.assertEqual(len(mail.outbox), 1)
+            # ...so the next reset email can be queued again.
+            queue_password_reset_email(self.user.pk)
+            self.assertEqual(len(submitted), 2)
 
 
 class SessionLoginHardeningTests(TestCase):

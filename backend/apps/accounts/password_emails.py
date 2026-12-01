@@ -13,6 +13,7 @@ Tests patch ``queue_password_reset_email`` or ``_executor`` to run inline.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+import threading
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -29,6 +30,11 @@ logger = logging.getLogger(__name__)
 # Bounded pool: reset requests are already rate-limited per client IP and per
 # account, so the pending queue cannot grow without bound in practice.
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="password-email")
+
+# Explicit bound on pending (queued or running) reset emails. When the bound is
+# reached the email is dropped with a warning; the HTTP answer is unchanged.
+PENDING_EMAIL_LIMIT = 100
+_pending_slots = threading.BoundedSemaphore(PENDING_EMAIL_LIMIT)
 
 
 def password_setup_link(user, *, invitation=None):
@@ -96,4 +102,16 @@ def queue_password_reset_email(user_id):
     address. Only the account identifier crosses the thread boundary; the
     request object never does.
     """
-    _executor.submit(deliver_password_reset_email, user_id)
+    if not _pending_slots.acquire(blocking=False):
+        # Queue full: drop the email instead of growing without bound. The
+        # warning carries no address, and the public response is unchanged.
+        logger.warning("Password-reset email queue full; dropping one reset email")
+        return
+    _executor.submit(_deliver_and_release_slot, user_id)
+
+
+def _deliver_and_release_slot(user_id):
+    try:
+        deliver_password_reset_email(user_id)
+    finally:
+        _pending_slots.release()
