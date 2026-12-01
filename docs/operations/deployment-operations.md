@@ -619,7 +619,7 @@ empty, with `POLYPBASE_SSH_KEY`. Without either setting,
 `deploy/deploy_vm.ps1` stops with an error: it does not fall back to a personal
 path. The key and its contents are never copied into the repository.
 
-### Schema readiness and the dedicated migrator
+### Schema readiness and the two migration paths
 
 Normal deployment is now **strictly read-only with respect to migrations**:
 the `database migration readiness` step runs `migrate --check --noinput` on the
@@ -629,22 +629,35 @@ contents, before the backup and before any live change. It never applies a
 migration, and the release script no longer accepts migration approval
 parameters.
 
-For any dedicated migration run, use `deploy/scripts/run_dedicated_migrations.sh`
-with the isolated `polypbase_migrator` OS account, using an authenticated control
-bundle and a target snapshot installed by root outside the web checkout. The
-migrator verifies the exact JSON plan, `COMMIT:SHA256` approval, and a new
-verified backup before applying migrations. For 0018 and any future migration,
-follow the [authenticated verification and recovery procedure](#reprise-par-migrateur-dédié).
+A pending migration goes through one of two paths, both under the
+`polypbase_migrator` OS account and the `box1902_migrator` PostgreSQL role,
+never the web account:
+
+- **Ordinary migrations** (for example a new nullable column or a new table)
+  that the running code tolerates until the following deploy: the
+  [migration broker](#ordinary-migrations-with-the-migration-broker), two
+  operator commands from the owner's PC.
+- **Exceptional migrations** (0018-style: protected roles or functions,
+  provisioning, data corrections, or anything the running code cannot tolerate):
+  `deploy/scripts/run_dedicated_migrations.sh` with an authenticated control
+  bundle and a target snapshot installed by root outside the web checkout. It
+  verifies the exact JSON plan, `COMMIT:SHA256` approval, and a new verified
+  backup before applying migrations. Follow the
+  [authenticated verification and recovery procedure](#reprise-par-migrateur-dédié).
+  The dedicated approval plan is a deterministic JSON file; the text-based
+  deployment `migrate-plan.txt` is not interchangeable with it.
+
 No operation, even a custom or apparently additive one, receives implicit
-approval. The dedicated approval plan is a deterministic JSON file; the
-text-based deployment `migrate-plan.txt` is not interchangeable with it.
+approval: the broker shows the plan and requires a typed confirmation, and the
+dedicated migrator requires its hash approval. When in doubt, use the
+exceptional path.
 A deployment with no pending migrations continues normally. A pending migration
 stops the deployment with a non-zero exit code and
 `pending migrations require the separately authorized dedicated migrator; nothing live was changed`.
 The live checkout stays on the previous commit, and the live virtual
 environment, static files, published frontend, and running service are
 untouched, so no manual restore is needed. The migration must then go through
-the dedicated runner after a new human review.
+the broker or the dedicated runner after a new human review of the plan.
 
 The runner retains `migrate-plan.txt` in the release directory for diagnosis.
 Its contents may describe any Django operation: no keyword or text summary
@@ -657,6 +670,281 @@ anomaly. For the release above, the Phase 3B diagnostic using
 `Organization.portable_id` cannot be used before `organizations.0002`; the
 taxonomy migration retains its own duplicate precheck on historical models.
 The dedicated migration procedure does not bypass that precheck.
+
+### Ordinary migrations with the migration broker
+
+The migration broker replaces the dedicated migrator's manual ceremony for
+ordinary migrations. It keeps the same separation: the web account never gets
+schema rights, Django runs as `polypbase_migrator`, and backups go through the
+deployment backup broker. Exceptional migrations still use the
+[dedicated migrator](#schema-readiness-and-the-two-migration-paths).
+
+#### Operator flow
+
+From PowerShell at the root of a local copy aligned with `origin/main`, with the
+deploy SSH key:
+
+```powershell
+# 1. Migrate: plan, typed confirmation, backup, migrate, migrate --check.
+.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi -Migration Apply
+# 2. The normal deploy, which now finds nothing pending.
+.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi
+```
+
+`-Migration Plan` runs the same checks and prints the plan, then stops: no
+confirmation, no backup, no schema change. `-Migration` requires
+`-UseVerifiedGitHubCi`, refuses `-PreflightOnly`, and never uploads or runs the
+deploy runner, restarts a service, or publishes anything. Between steps 1 and 2
+the running application keeps the previous code on the new schema, so only
+apply migrations that code tolerates; the broker repeats this in its prompt.
+
+Without the PowerShell client, the same broker runs over any SSH session as the
+operator account:
+
+```bash
+sudo -n /usr/local/libexec/polypbase-migration-broker plan  <full-commit-sha>
+sudo -n /usr/local/libexec/polypbase-migration-broker apply <full-commit-sha>
+```
+
+`deploy_vm.ps1` carries the mode because it already holds the commit,
+`origin/main`, GitHub CI and SSH host-key checks; a separate script would
+duplicate them. The option sits after the local preflight and returns before
+the first deploy step, so a run without `-Migration` is unchanged.
+
+#### What the broker does
+
+`deploy/scripts/migration_broker.py`, installed by root as
+`/usr/local/libexec/polypbase-migration-broker`, runs as root through a single
+sudoers rule and accepts exactly `plan` or `apply` followed by a full lowercase
+40-character SHA. It clears the environment, uses isolated system Python
+(standard library only) and absolute tool paths, and never imports application
+code as root. In one invocation it:
+
+1. checks its own installation, `/etc/polypbase/migration-broker.json`, its state
+   directory, and that `polypbase_migrator` shares no UID or group with root or
+   `polypbase`;
+2. takes `/srv/polypbase/deploy.lock` (the deploy's lock) without creating,
+   truncating or following it, and keeps it until it exits, so a deploy and a
+   migration never overlap;
+3. fetches `main` from the configured GitHub URL into its root-owned mirror and
+   requires the commit to be reachable from `origin/main`;
+4. requires the same GitHub CI evidence as `-UseVerifiedGitHubCi` (exactly one
+   successful `push` run of `ci.yml` on `main` for that SHA, with successful
+   `Frontend checks` and `Backend checks`), through the public GitHub API;
+5. exports the commit with `git archive` from the mirror into
+   `/var/lib/polypbase/migration-broker/releases/<timestamp>-<commit>/source` and
+   installs its locked dependencies with a root-owned `uv`
+   (`uv sync --frozen --no-build --no-editable`: hash-locked wheels only, no build
+   code runs as root, no Python download);
+6. as `polypbase_migrator`, checks with `psql -w` that peer authentication gives
+   `session_user=box1902_migrator`, `current_user=box1902_owner`, not superuser;
+7. as `polypbase_migrator`, prints `migrate --plan` and saves it as
+   `migrate-plan.txt`, then requires `migrate --check` to agree with it. Nothing
+   pending ends with `MIGRATION_NOTHING_PENDING`; `plan` mode ends with
+   `MIGRATION_PLAN_OK`;
+8. `apply` only: prints the compatibility reminder and waits up to 10 minutes for
+   the operator to type exactly `apply <first 8 characters of the SHA>`. Any
+   other answer, an empty line, or the timeout stops before the backup;
+9. runs `/usr/local/libexec/polypbase-deployment-backup <sha>` as
+   `polypbase_backup`, exactly as the deploy does, and requires its `BACKUP_OK`
+   line for that commit. If it fails, nothing is migrated;
+10. checks that the plan did not change, runs `migrate --noinput`, then
+    `migrate --check`, and prints `MIGRATION_OK commit=... backup=... release=...`.
+
+Django runs from the staged tree with the staged venv, `-E -s -B`, and an
+environment holding only the database name, socket, port, role,
+`PGOPTIONS=-c role=box1902_owner`, `PYTHON_DOTENV_DISABLED=1` and a random
+per-run `DJANGO_SECRET_KEY` (migrations sign nothing; the value is never stored
+and is not the web key). The staged tree has no `.env`; the broker refuses one.
+No password exists anywhere: the connection is peer authentication on the local
+socket.
+
+The web checkout `/srv/polypbase/app`, its venv and its `.env` are never read or
+executed. The only path under `/srv/polypbase` the broker opens is the lock file.
+
+#### Output lines
+
+| Line | Meaning |
+|---|---|
+| `MIGRATION_START mode=... commit=... release=...` | Lock held, release directory created |
+| `CI_VERIFIED run=<id>` | GitHub CI evidence accepted |
+| `MIGRATION_NOTHING_PENDING commit=...` | Nothing to apply; exit 0, nothing changed |
+| `MIGRATION_PLAN_OK commit=... release=...` | `plan` mode finished; exit 0, nothing changed |
+| `MIGRATION_CONFIRM type exactly "apply <short>" ...` | Waiting for the typed confirmation |
+| `BACKUP_OK <path>` | Backup broker attestation |
+| `MIGRATION_OK commit=... backup=... release=...` | Applied and `migrate --check` is clean |
+| `MIGRATION_ERROR step=<step> schema=<state> message=...` | Stopped; exit 1 |
+| `MIGRATION_BACKUP <path>` | The pre-migration backup of a stopped run |
+
+`schema=unchanged` means the broker stopped before `migrate` started.
+`schema=unknown` means `migrate` started: some migrations may be applied.
+
+#### After a failure
+
+Nothing is restored, reversed or faked automatically. With `schema=unchanged`,
+fix the cause and rerun. With `schema=unknown`:
+
+1. Do not deploy, do not run `migrate --fake`, and never edit code on the VM.
+   The service still runs the previous commit.
+2. Keep the release directory (`migration.log`, `migrate-plan.txt`) and note the
+   `MIGRATION_BACKUP` path.
+3. Diagnose read-only: `-Migration Plan` for the same commit shows what is still
+   pending. Django runs each PostgreSQL migration in its own transaction, so the
+   usual state is "earlier migrations applied, the failed one rolled back"; check
+   it rather than assume it.
+4. If the schema or data must go back to the backup, that restore is a separate,
+   explicitly approved operation following [Completeness and restore](#completeness-and-restore):
+   an authorized identity distinct from the backup account, roles, memberships
+   and authentication rules verified first, owners and ACLs preserved,
+   `--exit-on-error`, then the runtime privileges checked. The service stays
+   on the previous commit until the restore is verified.
+
+#### Release directories and retention
+
+`/var/lib/polypbase/migration-broker/releases/<timestamp>-<commit>/` keeps
+`migration.log` (root, `0600`) and `migrate-plan.txt`. The staged `source`
+directory, with its venv, is removed when the broker exits, whatever the result;
+it can be rebuilt from the commit. Release directories are small and kept for
+the audit trail; root may delete old ones by hand. The pre-migration backup is a
+normal `pre-<commit>` archive in the backup broker's directory and follows its
+[retention](#deployment-backup-retention); the deploy that follows creates a
+second one for the same commit.
+
+#### One-time root installation
+
+Run by the owner as root on the VM, after this change is merged. Nothing here
+runs a migration. Stop at the first unexpected result.
+
+**Pre-check (read-only).**
+
+```bash
+sudo -V | head -n 1                       # 1.9.10 or later (sudoers regex arguments)
+/usr/bin/python3 --version                 # must satisfy .python-version (3.13)
+id polypbase_migrator; id polypbase; id polypbase_backup
+ls -l /usr/local/libexec/polypbase-deployment-backup /srv/polypbase/deploy.lock
+ls -ld /var/lib/polypbase /etc/polypbase
+test -x /usr/lib/postgresql/18/bin/psql && echo psql-ok
+ls -l /usr/local/bin/uv                    # must be root:root and not group/other writable
+grep -n 'box1902_migrator\|polypbase_migration' \
+    /etc/postgresql/18/main/pg_hba.conf /etc/postgresql/18/main/pg_ident.conf
+ls -l /etc/sudoers.d/
+sudo -u postgres psql -p 5433 -XAtc "SELECT m.rolname, r.rolname, a.set_option, a.inherit_option, a.admin_option
+  FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+  WHERE m.rolname = 'box1902_migrator'"     # expect box1902_migrator|box1902_owner|t|f|f
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com/   # expect 200
+```
+
+`polypbase_migrator` must have its own primary group and no group shared with
+`polypbase` or root. `box1902_migrator` must be a non-superuser login whose only
+membership is the SET-only membership in `box1902_owner` from the Box 1902
+provisioning. The current `pg_hba.conf` must not already route
+`box1902_migrator` through a broader `local` rule.
+
+**Installation.**
+
+1. Fetch the reviewed commit as root into a private directory, never from the web
+   checkout:
+
+   ```bash
+   install -d -o root -g root -m 0700 /root/polypbase-broker-install
+   git -c core.hooksPath=/dev/null clone --quiet --no-checkout \
+       https://github.com/OWNER/REPOSITORY.git /root/polypbase-broker-install/src
+   git -C /root/polypbase-broker-install/src -c core.hooksPath=/dev/null \
+       checkout --quiet --detach <reviewed-commit-sha>
+   cd /root/polypbase-broker-install/src
+   ```
+
+2. If `/usr/local/bin/uv` is missing, install the official `uv` release binary,
+   verified against its published SHA-256, as `root:root 0755`. Never use the
+   web account's `uv`.
+3. Install the broker, its directories and its configuration:
+
+   ```bash
+   install -o root -g root -m 0755 deploy/scripts/migration_broker.py \
+       /usr/local/libexec/polypbase-migration-broker
+   install -d -o root -g root -m 0755 /var/lib/polypbase/migration-broker
+   install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker
+   install -o root -g root -m 0644 deploy/migration-broker/migration-broker.json.example \
+       /etc/polypbase/migration-broker.json
+   editor /etc/polypbase/migration-broker.json   # set OWNER/REPOSITORY, check uv and database
+   ```
+
+   The file holds no secret. `HOST` must be the socket directory: the broker
+   refuses a TCP host, which would need a password.
+4. Install the sudoers rule for the SSH account that runs `deploy_vm.ps1`:
+
+   ```bash
+   sed 's/^OPERATOR /<ssh-account> /' deploy/migration-broker/sudoers \
+       > /root/polypbase-broker-install/sudoers
+   visudo -cf /root/polypbase-broker-install/sudoers
+   install -o root -g root -m 0440 /root/polypbase-broker-install/sudoers \
+       /etc/sudoers.d/polypbase-migration-broker
+   visudo -c
+   ```
+
+5. With the cluster administrator's approval, add the line from
+   `deploy/migration-broker/pg_hba.conf` to `/etc/postgresql/18/main/pg_hba.conf`
+   **before** any broader `local` rule, and the line from
+   `deploy/migration-broker/pg_ident.conf` to
+   `/etc/postgresql/18/main/pg_ident.conf`. Keep a copy of both files first,
+   then reload (no restart):
+
+   ```bash
+   cp -p /etc/postgresql/18/main/pg_hba.conf /root/polypbase-broker-install/pg_hba.conf.before
+   cp -p /etc/postgresql/18/main/pg_ident.conf /root/polypbase-broker-install/pg_ident.conf.before
+   editor /etc/postgresql/18/main/pg_hba.conf /etc/postgresql/18/main/pg_ident.conf
+   pg_ctlcluster 18 main reload
+   ```
+
+   No grant or role change is needed: the broker uses the privileges
+   `box1902_migrator` already has. Never map `polypbase` or root to it.
+
+**Verification.**
+
+```bash
+sudo -l -U <ssh-account> | grep polypbase-migration-broker   # exactly the rule above
+cd / && sudo -u polypbase_migrator env -i PGOPTIONS='-c role=box1902_owner' \
+    /usr/lib/postgresql/18/bin/psql -X -w -h /var/run/postgresql -p 5433 \
+    -U box1902_migrator -d polypbase -Atc 'SELECT session_user, current_user'
+                                   # expect box1902_migrator|box1902_owner, no prompt
+cd / && sudo -u polypbase /usr/lib/postgresql/18/bin/psql -X -w -h /var/run/postgresql \
+    -p 5433 -U box1902_migrator -d polypbase -c 'SELECT 1'
+                                   # must fail: the web account is not mapped
+```
+
+Then, from the owner's PC, `.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi -Migration Plan`
+must end with `MIGRATION_NOTHING_PENDING` or `MIGRATION_PLAN_OK`. Keep the
+`.before` copies until the first real migration has succeeded, then remove
+`/root/polypbase-broker-install`.
+
+**Rollback to the current state.** The backup broker, the deploy and the
+dedicated migrator do not depend on any of this, so removal is safe at any point
+when no broker run is active:
+
+```bash
+rm -f /etc/sudoers.d/polypbase-migration-broker && visudo -c
+cp -p /root/polypbase-broker-install/pg_hba.conf.before /etc/postgresql/18/main/pg_hba.conf
+cp -p /root/polypbase-broker-install/pg_ident.conf.before /etc/postgresql/18/main/pg_ident.conf
+pg_ctlcluster 18 main reload
+rm -f /usr/local/libexec/polypbase-migration-broker /etc/polypbase/migration-broker.json
+rm -rf /var/cache/polypbase-migration-broker
+```
+
+If the copies are gone, delete only the two added lines instead. Keep
+`/var/lib/polypbase/migration-broker/releases` if a run happened: it is the audit
+trail.
+
+#### Security impact
+
+- New root entry point: one sudoers rule, two modes, a full SHA, no `SETENV`.
+  The operator account already deploys; it gains no shell, interpreter or
+  database access.
+- Root runs only the broker (standard library), `git`, `tar` and `uv` on a
+  root-owned tree; it never runs application code or build backends.
+- `polypbase_migrator` gains a passwordless local route to `box1902_migrator`
+  only; the existing authentication of that role is unchanged. The web account
+  gains nothing.
+- The backup broker is unchanged and called exactly as the deploy calls it.
 
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 
@@ -701,8 +989,9 @@ without running DDL as `polypbase`, takes a new backup, then fast-forwards,
 publishes the frontend, restarts the service, and runs health checks. If the
 check still finds a pending migration, stop and go back to
 the dedicated runner; never grant an additional privilege to the runtime role.
-Future migrations follow the same separation and require a new human review of
-the exact commit and exact JSON plan, even for a simple addition. A partially
+Future exceptional migrations follow the same separation and require a new
+human review of the exact commit and exact JSON plan. Ordinary migrations use the
+[migration broker](#ordinary-migrations-with-the-migration-broker) instead. A partially
 prepared release can resume only if the checkout is clean, the target commit is
 exact, the previous backup and log are retained, and the plan and identity
 checks pass.
@@ -920,6 +1209,9 @@ A restore is a separate operation, using an authorized identity distinct from th
 <a name="reprise-par-migrateur-dédié"></a>
 
 ### Recovery with the dedicated migrator
+
+For exceptional migrations only; ordinary ones use the
+[migration broker](#ordinary-migrations-with-the-migration-broker).
 
 1. Identify the full target commit and the commit containing the reviewed controls; verify their fingerprints. Prepare a control bundle and target snapshot installed by root outside the web checkout. The broker's identity remains separate from the migrator's.
 2. Capture the dedicated JSON plan and establish it for the exact identity, database, and snapshot. Have the plan and `COMMIT:SHA256` approval reviewed before any execution; an approximate plan or a text release plan is not equivalent.

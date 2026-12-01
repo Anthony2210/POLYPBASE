@@ -33,7 +33,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Set up a development environment | [Getting started](../README.md) |
 | Windows worktrees, draft PRs, merges, Dependabot, and cleanup | [Local pull request workflow](operations/local-pr-workflow.md) |
 | Tests, browser QA, and migrations in an isolated environment | [Development and QA](operations/development-qa.md) |
-| Release, backups, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
+| Release, backups, migration broker, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
 | Alert emails for failed VM services, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
