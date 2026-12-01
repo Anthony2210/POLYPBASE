@@ -174,12 +174,39 @@ class ChangedLinesTests(unittest.TestCase):
             b"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 1 4\n"
             b"\tfourth\n"
         )
-        with patch.object(quality, "git_output", return_value=porcelain):
+
+        def fake_git_output(root, command, env=None):
+            if "blame" in command:
+                return porcelain
+            return b"first\nsecond\nthird\nfourth\n"  # HEAD blob: 4 lines
+
+        with patch.object(quality, "git_output", side_effect=fake_git_output):
             blamed = quality.blame_lines(Path.cwd(), PurePosixPath("mod.py"), set())
         self.assertEqual(
             blamed,
             {1: "a" * 40, 2: "a" * 40, 3: "d" * 40, 4: "b" * 40},
         )
+
+    def test_blame_lines_fails_closed_when_output_does_not_cover_the_file(self):
+        porcelain = (
+            b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 2\n"
+            b"author Dev Check\n"
+            b"summary base\n"
+            b"filename mod.py\n"
+            b"\tfirst\n"
+            b"\tsecond\n"
+        )
+
+        def fake_git_output(root, command, env=None):
+            if "blame" in command:
+                return porcelain
+            return b"first\nsecond\nthird\nfourth\n"  # HEAD blob: 4 lines
+
+        with (
+            patch.object(quality, "git_output", side_effect=fake_git_output),
+            self.assertRaises(ValueError),
+        ):
+            quality.blame_lines(Path.cwd(), PurePosixPath("mod.py"), set())
 
     def test_ignore_revs_reads_the_base_commit_not_the_working_tree(self):
         with tempfile.TemporaryDirectory() as directory:

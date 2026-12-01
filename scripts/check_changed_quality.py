@@ -187,12 +187,21 @@ def diff_lines(root, base, path):
     return b"\nnew file mode" in output, added
 
 
+def head_line_count(root, path):
+    """Number of lines of the file at HEAD; git and the tools number from 1."""
+    blob = git_output(root, ["git", "cat-file", "blob", f"HEAD:{os.fspath(path)}"])
+    return len(blob.splitlines())
+
+
 def blame_lines(root, path, ignored):
     """Map each HEAD line of one file to the commit that last changed it.
 
     Commits in `ignored` are skipped exactly like git blame's
     --ignore-revs-file, through a temporary file of resolved full SHAs so
-    entries that git itself could not parse never break the gate.
+    entries that git itself could not parse never break the gate. The parse
+    must cover every line of the file at HEAD: anything less (a different
+    object format, a changed porcelain layout) fails the gate instead of
+    silently excluding lines from the changed-lines decision.
     """
     command = ["git", "--no-pager", "blame", "--porcelain"]
     ignore_path = None
@@ -217,6 +226,13 @@ def blame_lines(root, path, ignored):
             start, count = int(match.group(2)), int(match.group(3) or 1)
             for number in range(start, start + count):
                 blamed[number] = sha
+    expected = set(range(1, head_line_count(root, path) + 1))
+    if set(blamed) != expected:
+        raise ValueError(
+            f"git blame did not report every line of {str(path)!r} at HEAD "
+            f"({len(blamed)} of {len(expected)} lines parsed); refusing to "
+            "decide on incomplete data"
+        )
     return blamed
 
 
