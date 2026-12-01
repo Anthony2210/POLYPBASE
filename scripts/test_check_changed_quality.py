@@ -181,33 +181,76 @@ class ChangedLinesTests(unittest.TestCase):
             {1: "a" * 40, 2: "a" * 40, 3: "d" * 40, 4: "b" * 40},
         )
 
-    def test_ignore_revs_resolves_entries_and_skips_comments(self):
+    def test_ignore_revs_reads_the_base_commit_not_the_working_tree(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / quality.IGNORE_REVS_FILE).write_text(
-                f"# Mechanical commits only.\n\n{MECHANICAL_SHA} trailing comment\n",
-                encoding="utf-8",
-            )
-            resolved = b"%s\n" % REAL_SHA.encode()
-            with patch.object(quality, "git_output", return_value=resolved):
-                self.assertEqual(quality.ignore_revs(root), {REAL_SHA})
-
-    def test_ignore_revs_missing_file_lists_nothing(self):
-        with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(quality.ignore_revs(Path(directory)), set())
-
-    def test_ignore_revs_skips_entries_that_do_not_resolve(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            # A file added in the working tree (the PR head) must not count.
             (root / quality.IGNORE_REVS_FILE).write_text(
                 f"{MECHANICAL_SHA}\n", encoding="utf-8"
             )
-            failure = subprocess.CalledProcessError(128, ["git", "rev-parse"])
+            content = f"# Mechanical commits only.\n\n{REAL_SHA} trailing comment\n"
+
+            def fake_git_output(root, command, env=None):
+                if command[1] == "show":
+                    self.assertTrue(command[2].endswith(f":{quality.IGNORE_REVS_FILE}"))
+                    return content.encode()
+                if command[1] == "rev-parse":
+                    return b"%s\n" % REAL_SHA.encode()
+                raise AssertionError(command)
+
             with (
-                patch.object(quality, "git_output", side_effect=failure),
+                patch.object(quality.subprocess, "run") as run,
+                patch.object(quality, "git_output", side_effect=fake_git_output),
+            ):
+                run.return_value = subprocess.CompletedProcess([], 0)
+                self.assertEqual(quality.ignore_revs(root, BASE), {REAL_SHA})
+
+    def test_ignore_revs_missing_at_the_base_lists_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(quality.subprocess, "run") as run:
+                run.return_value = subprocess.CompletedProcess([], 128)
+                self.assertEqual(quality.ignore_revs(Path(directory), BASE), set())
+            run.assert_called_once()
+
+    def test_ignore_revs_skips_entries_that_are_not_full_shas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            content = f"HEAD~1\n{REAL_SHA}\n"
+
+            def fake_git_output(root, command, env=None):
+                if command[1] == "show":
+                    return content.encode()
+                if command[1] == "rev-parse":
+                    self.assertIn(REAL_SHA, command[-1])
+                    return b"%s\n" % REAL_SHA.encode()
+                raise AssertionError(command)
+
+            with (
+                patch.object(quality.subprocess, "run") as run,
+                patch.object(quality, "git_output", side_effect=fake_git_output),
                 redirect_stdout(io.StringIO()) as output,
             ):
-                self.assertEqual(quality.ignore_revs(root), set())
+                run.return_value = subprocess.CompletedProcess([], 0)
+                self.assertEqual(quality.ignore_revs(Path(directory), BASE), {REAL_SHA})
+            self.assertIn("non-SHA", output.getvalue())
+            self.assertIn("HEAD~1", output.getvalue())
+
+    def test_ignore_revs_skips_entries_that_do_not_resolve(self):
+        with tempfile.TemporaryDirectory() as directory:
+            content = f"{MECHANICAL_SHA}\n"
+            failure = subprocess.CalledProcessError(128, ["git", "rev-parse"])
+
+            def fake_git_output(root, command, env=None):
+                if command[1] == "show":
+                    return content.encode()
+                raise failure
+
+            with (
+                patch.object(quality.subprocess, "run") as run,
+                patch.object(quality, "git_output", side_effect=fake_git_output),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                run.return_value = subprocess.CompletedProcess([], 0)
+                self.assertEqual(quality.ignore_revs(Path(directory), BASE), set())
             self.assertIn("unresolvable", output.getvalue())
 
     def test_changed_line_map_filters_lines_touched_only_by_ignored_commits(self):
@@ -367,6 +410,7 @@ class LintClassificationTests(unittest.TestCase):
 class GateTests(unittest.TestCase):
     def test_no_sources_does_not_start_tools(self):
         with (
+            patch.object(quality, "resolve_base", return_value=BASE),
             patch.object(quality, "git_changes", return_value=record(b"docs/guide.md")),
             patch.object(quality, "run_checks") as checks,
             redirect_stdout(io.StringIO()),
@@ -377,7 +421,17 @@ class GateTests(unittest.TestCase):
     def test_git_failure_is_not_a_successful_empty_diff(self):
         error = subprocess.CalledProcessError(128, ["git", "diff"])
         with (
+            patch.object(quality, "resolve_base", return_value=BASE),
             patch.object(quality, "git_changes", side_effect=error),
+            redirect_stderr(io.StringIO()) as output,
+        ):
+            self.assertEqual(quality.main(["--base", BASE]), 1)
+        self.assertIn("quality check failed", output.getvalue())
+
+    def test_merge_base_failure_fails_the_gate(self):
+        error = subprocess.CalledProcessError(128, ["git", "merge-base"])
+        with (
+            patch.object(quality, "resolve_base", side_effect=error),
             redirect_stderr(io.StringIO()) as output,
         ):
             self.assertEqual(quality.main(["--base", BASE]), 1)
@@ -473,6 +527,7 @@ class GateTests(unittest.TestCase):
             )
             with (
                 patch.object(quality, "ROOT", root),
+                patch.object(quality, "resolve_base", return_value=BASE),
                 patch.object(quality, "git_changes", return_value=raw_diff),
                 patch.object(quality, "ignore_revs", return_value=set()),
                 patch.object(quality, "changed_line_map", return_value={}),
@@ -650,20 +705,8 @@ class ChangedLinesGateTests(unittest.TestCase):
         self.assertIn("ruff format: changed files would be reformatted", output)
         self.assertNotIn("New lint problems", output)
 
-    def test_new_files_are_checked_even_when_added_by_ignored_commits(self):
-        self.write("mod.py", b"def f():\n    return 1\n")
-        base = self.commit("add a clean module")
-        self.write("generated.py", b"import json\n\n\ndef h():\n    return 4\n")
-        mechanical = self.commit("add a generated module")
-        self.write(
-            quality.IGNORE_REVS_FILE,
-            f"# Mechanical commits\n{mechanical}\n".encode(),
-        )
-        code, output = self.gate(base)
-        self.assertEqual(code, 1, output)
-        self.assertIn("generated.py:1 F401", output)
-
     def make_repo_with_mechanical_change(self):
+        """Linear PR history with a mechanical commit and no ignore list."""
         self.write("mod.py", b"def f():\n    return 1\n")
         base = self.commit("add a clean module")
         self.write("mod.py", b"def f():\n    import os\n\n    return 1\n")
@@ -672,23 +715,81 @@ class ChangedLinesGateTests(unittest.TestCase):
         self.commit("change the return value")
         return base, mechanical
 
-    def test_changes_made_only_by_ignored_commits_do_not_count(self):
-        base, mechanical = self.make_repo_with_mechanical_change()
+    def make_repo_with_ignored_commit(self, *, add_generated=False):
+        """Base already lists a mechanical commit that the PR merges in.
+
+        The ignore list lives at the base commit, like on origin/main after
+        the reviewed PR that adds it; the mechanical commit itself only
+        reaches HEAD through a merge inside the PR range.
+        """
+        self.write("mod.py", b"def f():\n    return 1\n")
+        self.commit("root")
+        branch = self.git("branch", "--show-current")
+        self.git("checkout", "-qb", "mechanical")
+        self.write("mod.py", b"def f():\n    import os\n\n    return 1\n")
+        if add_generated:
+            self.write("generated.py", b"import json\n\n\ndef h():\n    return 4\n")
+        mechanical = self.commit("mechanical reformatting")
+        self.git("checkout", "-q", branch)
         self.write(
             quality.IGNORE_REVS_FILE,
             f"# Mechanical commits\n{mechanical}\n".encode(),
         )
+        base = self.commit("add the ignore list at the base")
+        self.write("other.py", b"x = 1\n")
+        self.commit("pr: real change")
+        self.git("merge", "-q", "--no-ff", "mechanical", "-m", "merge mechanical")
+        return base, mechanical
+
+    def test_changes_made_only_by_ignored_commits_do_not_count(self):
+        base, _ = self.make_repo_with_ignored_commit()
         code, output = self.gate(base)
         self.assertEqual(code, 0, output)
         self.assertIn("Excluding changes by 1 commit(s)", output)
         self.assertIn("1 existing lint problem(s)", output)
         self.assertIn("ruff: 1", output)
 
+    def test_new_files_are_checked_even_when_added_by_ignored_commits(self):
+        base, _ = self.make_repo_with_ignored_commit(add_generated=True)
+        code, output = self.gate(base)
+        self.assertEqual(code, 1, output)
+        self.assertIn("generated.py:1 F401", output)
+
     def test_a_missing_ignore_revs_file_counts_the_mechanical_changes(self):
         base, _ = self.make_repo_with_mechanical_change()
         code, output = self.gate(base)
         self.assertEqual(code, 1, output)
         self.assertIn("mod.py:2 F401", output)
+        self.assertIn("New lint problems", output)
+
+    def test_an_ignore_list_added_by_the_pr_head_does_not_hide_changes(self):
+        self.write("mod.py", b"def f():\n    return 1\n")
+        base = self.commit("add a clean module")
+        self.write("mod.py", b"import os\n\n\ndef f():\n    return 1\n")
+        evil = self.commit("add an unused import")
+        self.write(quality.IGNORE_REVS_FILE, f"{evil}\n".encode())
+        self.commit("list own commit as mechanical")
+        code, output = self.gate(base)
+        self.assertEqual(code, 1, output)
+        self.assertIn("mod.py:1 F401", output)
+        self.assertNotIn("Excluding changes by", output)
+
+    def test_base_is_resolved_through_the_merge_base(self):
+        self.write("mod.py", b"def f():\n    return 1\n")
+        root = self.commit("root")
+        branch = self.git("branch", "--show-current")
+        self.git("checkout", "-qb", "side")
+        self.write("side.py", b"y = 2\n")
+        side = self.commit("side branch")
+        self.git("checkout", "-q", branch)
+        self.write("mod.py", b"import os\n\n\ndef f():\n    return 1\n")
+        self.commit("add an unused import")
+        # `side` is not an ancestor of HEAD: the gate must diff from the
+        # merge base (root), not from the raw base argument.
+        code, output = self.gate(side)
+        self.assertEqual(code, 1, output)
+        self.assertIn(f"Comparing {root}..HEAD", output)
+        self.assertIn("mod.py:1 F401", output)
         self.assertIn("New lint problems", output)
 
 

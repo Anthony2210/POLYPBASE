@@ -6,7 +6,9 @@ count only on lines the PR itself added or modified; diagnostics on lines the
 PR left untouched are reported as warnings, so pre-existing lint debt in a
 touched file does not block unrelated changes. Lines changed only by commits
 listed in .git-blame-ignore-revs (mechanical formatting commits) do not count
-as changed lines.
+as changed lines. The base is the merge base of the requested base and HEAD,
+and the ignore list is read from that base commit only, never from the PR
+head, so a PR cannot exclude its own commits.
 """
 
 import argparse
@@ -98,21 +100,51 @@ def source_paths(raw_diff):
     return sorted(python), sorted(frontend)
 
 
-def ignore_revs(root):
-    """Full SHAs listed in .git-blame-ignore-revs; a missing file lists none.
+def resolve_base(root, base):
+    """Merge base of the requested base and HEAD: the effective PR base.
 
-    Each entry is resolved so abbreviated hashes still match blame output.
-    Entries that do not resolve in this clone cannot be part of the PR
+    CI passes the base branch head, which is an ancestor of the checked-out
+    merge ref, so this is usually the base itself. Resolving it here keeps a
+    run on a raw head (where the base is not an ancestor) consistent with CI
+    instead of diffing two unrelated trees.
+    """
+    return (
+        git_output(root, ["git", "merge-base", f"{base}^{{commit}}", "HEAD"])
+        .decode()
+        .strip()
+    )
+
+
+def ignore_revs(root, base):
+    """Full SHAs listed in .git-blame-ignore-revs at the BASE commit.
+
+    The list is read with `git show` from the base commit only, never from
+    the working tree: a PR must not be able to exclude its own commits from
+    the changed-lines gate. Entries must be full 40-hex SHAs, so a base-side
+    entry cannot dynamically resolve into the PR (no branch or HEAD~N
+    tokens). An entry may name a commit inside the PR range (a mechanical
+    commit merged into the PR), so no ancestor-of-base check is applied.
+    Entries that do not resolve in this clone cannot be in the PR range
     either, so they are skipped with a warning instead of failing the gate.
     """
-    try:
-        text = (root / IGNORE_REVS_FILE).read_text(encoding="utf-8")
-    except FileNotFoundError:
+    revision = f"{base}^{{commit}}:{IGNORE_REVS_FILE}"
+    probe = subprocess.run(
+        ["git", "cat-file", "-e", revision],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=60,
+    )
+    if probe.returncode != 0:
         return set()
+    text = git_output(root, ["git", "show", revision]).decode()
     shas = set()
     for line in text.splitlines():
         token = line.split("#", 1)[0].split()
         if not token:
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", token[0]):
+            print(f"Warning: skipping non-SHA {IGNORE_REVS_FILE} entry: {token[0]}")
             continue
         try:
             output = git_output(
@@ -452,7 +484,9 @@ def main(argv=None):
         parser.error("--base must be a full Git commit SHA")
 
     try:
-        python, frontend = source_paths(git_changes(ROOT, args.base))
+        base = resolve_base(ROOT, args.base)
+        print(f"Comparing {base}..HEAD (merge base of {args.base} and HEAD).")
+        python, frontend = source_paths(git_changes(ROOT, base))
         if not (python or frontend):
             print("No changed Python or frontend source files.")
             return 0
@@ -475,7 +509,7 @@ def main(argv=None):
         )
         warn(ROOT, [*python, *frontend])
         changed = changed_line_map(
-            ROOT, args.base, [*python, *frontend], ignore_revs(ROOT)
+            ROOT, base, [*python, *frontend], ignore_revs(ROOT, base)
         )
         sys.stdout.flush()
         return run_checks(ROOT, python, frontend, changed)

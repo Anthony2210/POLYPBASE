@@ -341,10 +341,10 @@ Each failed check names the check and how to fix it.
 - **Formatting is whole-file.** `ruff format --check` and Biome's formatter run over every changed file, so format drift anywhere in a touched file fails the gate, even on lines the change did not touch. The tree is formatted, so this stays cheap and keeps it that way.
 - **Lint fails only on changed lines.** `ruff check` and Biome lint report their diagnostics as JSON, and a diagnostic fails the gate only when the line it points at is one the pull request really added or modified. Diagnostics on untouched lines of a touched file are pre-existing lint debt: the summary reports them as a warning with a count, and they never fail the gate.
 
-The changed lines come from the pull request's diff (base to head, `git diff -U0`), with two special cases:
+The changed lines come from the pull request's diff (merge base of the PR base and HEAD, to HEAD, `git diff -U0`), with two special cases:
 
 - Every line of a new file counts as changed; new files are never filtered.
-- Commits listed in `.git-blame-ignore-revs` are mechanical: lines changed only by such a commit do not count. When one of them is in the PR's commit range, the gate re-examines the added lines with `git blame --ignore-revs-file` and keeps only the lines a real PR commit touched. The file may be absent or list unknown commits; nothing is excluded then, and every added line counts.
+- Commits listed in `.git-blame-ignore-revs` are mechanical: lines changed only by such a commit do not count. When one of them is in the PR's commit range, the gate re-examines the added lines with `git blame --ignore-revs-file` and keeps only the lines a real PR commit touched. The list is read from the base commit only (`git show <base>:.git-blame-ignore-revs`), never from the PR head, and entries must be full 40-character SHAs, so a PR cannot exclude its own commits and adding an entry needs its own reviewed PR. If the file is absent at the base, or an entry is not a full SHA or does not resolve, nothing is excluded and every added line counts.
 
 Tool output that is not readable JSON, diagnostics that name a file outside the checked batch, or diagnostics the tool did not print fail the gate instead of letting it pass partially.
 
