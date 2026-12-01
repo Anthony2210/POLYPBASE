@@ -6,7 +6,7 @@ dependencies = [
     "asgiref==3.13.0",
     "django==5.2.17",
     "djangorestframework==3.18.3",
-    "gunicorn==26.0.0",
+    "gunicorn==27.0.1",
     "psycopg[binary]==3.3.9",
     "python-dotenv==1.2.4",
     "qrcode>=8.2",
