@@ -16,8 +16,30 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 });
+function compileDependency(path) {
+  const dependencySource = readFileSync(new URL(path, import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(dependencySource, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(compiled.outputText, { exports: module.exports });
+  return module.exports;
+}
+const environmentFormat = compileDependency(
+  '../src/utils/environmentFormat.ts',
+);
 const exports = {};
-vm.runInNewContext(outputText, { exports, Date });
+vm.runInNewContext(outputText, {
+  exports,
+  Date,
+  require(name) {
+    assert.equal(name, './environmentFormat');
+    return environmentFormat;
+  },
+});
 
 const reading = (id, date, polyps, ephyrae) => ({
   id,
@@ -58,50 +80,13 @@ test('legend keeps one series on, without changing readings', () => {
   assert.equal(exports.toggleChartSeries(onlyEphyrae, 'polyps').polyps, true);
 });
 
-test('pinned detail takes precedence over focus and hover until explicitly replaced or cleared', () => {
+test('focus takes precedence over hover and an absent detail stays hidden', () => {
   const first = reading(1, '2026-02-01', 0, 0);
   const second = reading(2, '2026-02-03', 2, 3);
-  assert.equal(exports.resolveChartDetail(first, second, second), first);
-  assert.equal(exports.resolveChartDetail(second, first, first), second);
-  assert.equal(exports.resolveChartDetail(null, first, second), first);
-  assert.equal(exports.resolveChartDetail(null, null, second), second);
-  assert.equal(exports.resolveChartDetail(null, null, null), null);
-});
-
-test('Escape clears only the pinned measurement, event or location detail', () => {
-  for (const pinned of [
-    { id: 'measurement-1' },
-    { id: 'event-transfer-1' },
-    { id: 'location-zone-1' },
-  ]) {
-    const result = exports.dismissPinnedChartDetail('Escape', pinned);
-    assert.equal(result.handled, true);
-    assert.equal(result.pinned, null);
-  }
-  const pinned = { id: 'event-transfer-1' };
-  const enter = exports.dismissPinnedChartDetail('Enter', pinned);
-  assert.equal(enter.handled, false);
-  assert.equal(enter.pinned, pinned);
-  const space = exports.dismissPinnedChartDetail(' ', pinned);
-  assert.equal(space.handled, false);
-  assert.equal(space.pinned, pinned);
-  const empty = exports.dismissPinnedChartDetail('Escape', null);
-  assert.equal(empty.handled, true);
-  assert.equal(empty.pinned, null);
-});
-
-test('selection only resolves to an observed point in the visible window', () => {
-  const visible = [reading(1, '2026-02-01', 0, 0)];
-  assert.equal(exports.selectedVisibleReading(visible, 1)?.polypCount, 0);
-  assert.equal(exports.selectedVisibleReading(visible, 2), null);
-  assert.equal(
-    exports.resolveChartDetail(
-      exports.selectedVisibleReading([], 1),
-      null,
-      null,
-    ),
-    null,
-  );
+  assert.equal(exports.resolveChartDetail(first, second), first);
+  assert.equal(exports.resolveChartDetail(null, second), second);
+  assert.equal(exports.resolveChartDetail(first, null), first);
+  assert.equal(exports.resolveChartDetail(null, null), null);
 });
 
 test('detail values retain zeros and omit absent optional salinity', () => {
@@ -203,6 +188,10 @@ test('tooltip measurement follows wrapping, resize and the scrolled plot anchor'
   const tooltip = {};
   vm.runInNewContext(outputText, {
     exports: tooltip,
+    require(name) {
+      assert.equal(name, './environmentFormat');
+      return environmentFormat;
+    },
     ResizeObserver: class {
       constructor(onResize) {
         notify = onResize;

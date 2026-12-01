@@ -43,6 +43,16 @@ export type ThermalZoneSummary = {
   is_active: boolean;
 };
 
+// Server-computed period temperature of a record: the period since the
+// previous record, in exact decimal text. Missing data is null, never zero.
+export type RecordPeriodTemperature = {
+  mean_c: string;
+  min_c: string | null;
+  max_c: string | null;
+  start: string;
+  end: string;
+};
+
 export type BiologicalMeasurement = {
   id: number;
   measured_on: string;
@@ -73,6 +83,7 @@ export type BiologicalMeasurement = {
     | 'legacy_unclassified'
     | 'box_creation'
     | string;
+  readonly period_temperature?: RecordPeriodTemperature | null;
 };
 
 export type CurrentPolypState = {
@@ -299,6 +310,7 @@ export type OverviewMeasurementPoint = {
   readonly duplicate_of?: number | null;
   readonly environment_source_box?: number | null;
   readonly environment_locations?: readonly BoxLocation[] | null;
+  readonly period_temperature?: RecordPeriodTemperature | null;
 };
 
 export type OverviewTemperaturePoint = {

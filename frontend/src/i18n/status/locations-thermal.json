@@ -561,6 +561,16 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "temperatureSincePreviousRecord": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "f7edc5c239787ff3ccf57535f21a1c9836f6b1dcbcafdc8b1d51d8d69170fd48"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4383d93a527d4b718292cd6e9aae9ab65e275ffde82681b65170e87f824c28e2"
+    }
+  },
   "zoneAddProbeTitle": {
     "en": {
       "status": "validated",

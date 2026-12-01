@@ -199,23 +199,6 @@
   font-weight: 650;
 }
 
-.probe-series-tooltip-close {
-  min-width: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0;
-  flex: 0 0 auto;
-  color: var(--color-ink);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.probe-series-tooltip-close:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
 /* One aligned row per curve: name, value, then a muted detail. */
 .probe-series-tooltip span {
   display: contents;

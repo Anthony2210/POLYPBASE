@@ -32,7 +32,8 @@ function load(path, dependencies = {}) {
   return exports;
 }
 const timeline = load('../src/utils/biologicalTimeline.ts');
-const utility = (name) => load(`../src/utils/${name}.ts`);
+const utility = (name, dependencies = {}) =>
+  load(`../src/utils/${name}.ts`, dependencies);
 const historyDependencies = {
   '../hooks/useBoxHistory': {
     useBoxHistory: () => ({
@@ -171,7 +172,9 @@ function chartHarness() {
     'd3-shape': shapes,
     '../utils/userIdentity': utility('userIdentity'),
     '../utils/dateFormat': utility('dateFormat'),
-    '../utils/chartBiology': utility('chartBiology'),
+    '../utils/chartBiology': utility('chartBiology', {
+      './environmentFormat': utility('environmentFormat'),
+    }),
     '../utils/chartLocations': utility('chartLocations'),
     '../utils/environmentFormat': utility('environmentFormat'),
   });
@@ -415,24 +418,44 @@ for (const [language, catalog] of [
     const sourceLocations = [
       location(200, 'JKA zone 2', '2026-01-12', null, true),
     ];
+    // The server reports each record's own-day period summary; the chart
+    // formats it without recomputing anything from the plotted samples.
+    const serverPeriod = (meanC, start, end) => ({
+      mean_c: meanC,
+      min_c: null,
+      max_c: null,
+      start,
+      end,
+    });
     const raw = [
       {
         ...reading(41, '2025-12-29', 0),
         environment_source_box: 2141,
         environment_locations: [],
+        period_temperature: serverPeriod('15.00', '2025-12-29', '2025-12-29'),
       },
       {
         ...reading(42, '2026-01-12', 1),
         environment_source_box: 2141,
         environment_locations: sourceLocations,
+        period_temperature: serverPeriod('15.00', '2026-01-12', '2026-01-12'),
       },
       {
         ...reading(43, '2026-01-19', 2),
         environment_source_box: 2141,
         environment_locations: sourceLocations,
+        period_temperature: serverPeriod('15.00', '2026-01-19', '2026-01-19'),
       },
-      { ...reading(44, '2026-10-05', 3), environment_locations: null },
-      { ...reading(45, '2026-10-12', 4), environment_locations: null },
+      {
+        ...reading(44, '2026-10-05', 3),
+        environment_locations: null,
+        period_temperature: serverPeriod('15.00', '2026-10-05', '2026-10-05'),
+      },
+      {
+        ...reading(45, '2026-10-12', 4),
+        environment_locations: null,
+        period_temperature: serverPeriod('10.00', '2026-10-12', '2026-10-12'),
+      },
     ];
     const before = JSON.stringify({ raw, canonicalLocations, sourceLocations });
     const temperatures = raw.map((point) => ({
@@ -450,6 +473,9 @@ for (const [language, catalog] of [
       'react/jsx-runtime': jsxRuntime,
       '../utils/chartWindow': utility('chartWindow'),
       '../utils/biologicalTimeline': timeline,
+      '../utils/chartBiology': utility('chartBiology', {
+        './environmentFormat': utility('environmentFormat'),
+      }),
       './BiologicalTrendChart': {
         ...chartHarness().chart,
         default: () => null,
@@ -692,6 +718,17 @@ for (const [language, catalog] of [
       [44, 'CHO 15 C'],
       [45, 'CHO 10 C'],
     ]);
+    // Each record's server payload resolves to its own day's value, so the
+    // period never shows the next record's data.
+    const expectedPeriod = new Map([
+      [41, 15],
+      [42, 15],
+      [43, 15],
+      [44, 15],
+      [45, 10],
+    ]);
+    const format =
+      utility('environmentFormat').createOneDecimalFormatter(language);
     for (const [id, expected] of expectedLocations) {
       const point = allNodes(harness.render(props)).find(
         (node) => node.key === `measurement-${id}`,
@@ -710,10 +747,13 @@ for (const [language, catalog] of [
       const markup = renderToStaticMarkup(tooltip);
       if (expected) assert.ok(markup.includes(expected));
       else assert.doesNotMatch(markup, /CHO 15 C|CHO 10 C|JKA zone 2/);
-      assert.doesNotMatch(
-        markup,
-        /°C|Temperature|Température/,
-        'no canonical or nearest temperature is attached to a biological point',
+      assert.ok(
+        markup.includes(catalog.temperatureSincePreviousRecord),
+        'each record tooltip labels its period temperature',
+      );
+      assert.ok(
+        markup.includes(`${format.format(expectedPeriod.get(id))} °C`),
+        'the period temperature uses the shared locale formatter',
       );
     }
     const temperaturePoints = allNodes(harness.render(props)).filter(
@@ -731,8 +771,11 @@ for (const [language, catalog] of [
     );
     const markup = renderToStaticMarkup(tooltip);
     assert.ok(markup.includes(catalog.dailyTemperatureAggregate));
-    assert.match(markup, /CHO 15 C/);
-    assert.doesNotMatch(markup, /JKA zone 2/);
+    assert.doesNotMatch(
+      markup,
+      /CHO 15 C|JKA zone 2/,
+      'the temperature tooltip carries no location line',
+    );
     assert.equal(
       JSON.stringify({ raw, canonicalLocations, sourceLocations }),
       before,
@@ -903,7 +946,7 @@ for (const [language, catalog] of [
   ['fr', fr],
   ['en', en],
 ]) {
-  test(`${language.toUpperCase()} chart exposes the subculture point and allocations by focus, pinning and Escape`, () => {
+  test(`${language.toUpperCase()} chart exposes the subculture point and allocations by focus and Escape`, () => {
     const data = timeline.prepareBiologicalChartData(
       [measurement],
       [parentEntry, measurementEntry],
@@ -939,6 +982,7 @@ for (const [language, catalog] of [
       markup,
       /undefined|NaN|measurement.*edit|Scientist.*salinity/,
     );
+    // Enter and Space never pin: the focused detail simply stays open.
     let prevented = false;
     point.props.onKeyDown({
       key: 'Enter',
@@ -946,11 +990,12 @@ for (const [language, catalog] of [
         prevented = true;
       },
     });
-    assert.equal(prevented, true);
+    assert.equal(prevented, false);
     markup = renderToStaticMarkup(harness.render(props));
-    assert.match(markup, /bio-trend-tooltip is-pinned/);
-    point.props.onBlur();
+    assert.match(markup, /bio-trend-tooltip/);
+    assert.doesNotMatch(markup, /bio-trend-tooltip is-pinned/);
     point.props.onKeyDown({ key: 'Escape', preventDefault() {} });
+    point.props.onBlur();
     assert.doesNotMatch(
       renderToStaticMarkup(harness.render(props)),
       /bio-trend-tooltip/,
@@ -962,7 +1007,7 @@ for (const [language, catalog, movementLabel] of [
   ['fr', fr, 'Déplacement'],
   ['en', en, 'Movement'],
 ]) {
-  test(`${language}: ordinary movement markers and hover, focus and pinned details keep exact evidence with a simple label`, () => {
+  test(`${language}: ordinary movement markers keep exact hover and focus details with a simple label`, () => {
     const source = [
       {
         id: 'movement:1',
@@ -1006,16 +1051,25 @@ for (const [language, catalog, movementLabel] of [
     assert.match(marker.props['aria-label'], new RegExp(movementLabel));
     assert.match(marker.props['aria-label'], /08:12:34 UTC/);
     assert.equal(projection.events[0].detail, 'Origin → Destination');
-    for (const action of ['onMouseEnter', 'onFocus', 'onClick']) {
+    for (const action of ['onMouseEnter', 'onFocus']) {
       marker.props[action]({ stopPropagation() {} });
       const markup = renderToStaticMarkup(harness.render(props));
       assert.match(markup, /bio-trend-tooltip/);
+      assert.doesNotMatch(markup, /bio-trend-tooltip is-pinned/);
       assert.match(markup, new RegExp(movementLabel));
       assert.match(markup, /Origin → Destination/);
       assert.doesNotMatch(markup, /Déplacement ordinaire|Ordinary movement/);
-      if (action === 'onClick')
-        assert.match(markup, /bio-trend-tooltip is-pinned/);
     }
+    // A click neither pins nor dismisses the revealed detail.
+    marker.props.onClick({ stopPropagation() {} });
+    const markup = renderToStaticMarkup(harness.render(props));
+    assert.match(markup, /bio-trend-tooltip/);
+    assert.doesNotMatch(markup, /bio-trend-tooltip is-pinned/);
+    marker.props.onKeyDown({ key: 'Escape', preventDefault() {} });
+    assert.doesNotMatch(
+      renderToStaticMarkup(harness.render(props)),
+      /bio-trend-tooltip/,
+    );
     const paths = (tree) =>
       allNodes(tree)
         .filter((node) => node.type === 'path')
@@ -1112,8 +1166,8 @@ test('short same-zone lifecycle exit and entry remain visible with semantic labe
           (node) => node.props?.className === 'bio-trend-event-line',
         ),
       );
-      for (const action of ['onMouseEnter', 'onFocus', 'onKeyDown']) {
-        marker.props[action]({ key: 'Enter', preventDefault() {} });
+      for (const action of ['onMouseEnter', 'onFocus']) {
+        marker.props[action]();
         const markup = renderToStaticMarkup(harness.render(props));
         assert.ok(
           markup.includes(catalog[locationKey].replace('{zone}', zone.name)),
@@ -1561,6 +1615,9 @@ test('tracking window prefers the latest quantitative state over an older ordina
     'react/jsx-runtime': jsxRuntime,
     '../utils/chartWindow': utility('chartWindow'),
     '../utils/biologicalTimeline': timeline,
+    '../utils/chartBiology': utility('chartBiology', {
+      './environmentFormat': utility('environmentFormat'),
+    }),
     './BiologicalTrendChart': { ...chartHarness().chart, default: () => null },
     './ChartWindowControls': { default: () => null },
     '../hooks/useTemperatureHistory': {
@@ -1624,6 +1681,7 @@ test('lifecycle grouping and preview integration use one event per parent operat
     'react/jsx-runtime': jsxRuntime,
     '../utils/chartWindow': utility('chartWindow'),
     '../utils/biologicalTimeline': timeline,
+    '../utils/chartBiology': {},
     './BiologicalTrendChart': {},
     './ChartWindowControls': {},
     '../hooks/useTemperatureHistory': {},

@@ -137,7 +137,6 @@ const copy = {
     previewPaginationPage: 'Page',
     previewPaginationPrevious: 'Page précédente',
     previewPeriod: 'Période analysée',
-    previewReading: 'Relevé consulté',
     previewTitle: 'Évolution des relevés',
     previewZone: 'Emplacement actuel',
     previousBox: 'Boîte précédente',
@@ -200,7 +199,6 @@ const copy = {
     previewPaginationPage: 'Page',
     previewPaginationPrevious: 'Previous page',
     previewPeriod: 'Analysed period',
-    previewReading: 'Reviewed measurement',
     previewTitle: 'Measurement trends',
     previewZone: 'Current location',
     previousBox: 'Previous box',
@@ -263,7 +261,6 @@ const copy = {
     previewPaginationPage: 'ページ',
     previewPaginationPrevious: '前のページ',
     previewPeriod: '分析期間',
-    previewReading: '閲覧中の測定記録',
     previewTitle: '測定値の推移',
     previewZone: '現在の設置場所',
     previousBox: '前の容器',
@@ -1084,13 +1081,13 @@ export default function ExportsView({
                 salinity: measurement.salinity_psu,
                 user_identity: measurement.user_identity,
                 note: measurement.notes,
+                periodTemperature: measurement.period_temperature,
               }))}
               locations={historyProjection.locations}
               events={historyProjection.events}
               selectionScope={selectedPreviewDetail.id}
               labels={{
                 chartTitle: labels.previewTitle,
-                closeDetail: translations[language].close,
                 empty: labels.previewEmpty,
                 enteredBy: language === 'fr' ? 'Saisi par' : 'Entered by',
                 historicalUser: translations[language].historicalUser,
@@ -1113,6 +1110,8 @@ export default function ExportsView({
                 dailyTemperature:
                   translations[language].dailyTemperatureAggregate,
                 temperatureLocale: language,
+                temperatureSincePreviousRecord:
+                  translations[language].temperatureSincePreviousRecord,
                 temperatureMultipleSources:
                   translations[language].temperatureMultipleSources,
                 temperatureCombinedSources:
@@ -1126,11 +1125,6 @@ export default function ExportsView({
                   translations[language].historicalTemperaturePeriod,
                 temperatureOutsideScale:
                   translations[language].temperatureOutsideScale,
-                selectReading:
-                  language === 'fr'
-                    ? 'Sélectionnez un point pour consulter le relevé.'
-                    : 'Select a point to review the measurement.',
-                selectedReading: labels.previewReading,
               }}
             />
           </div>
