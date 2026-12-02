@@ -3,21 +3,19 @@
 SECURITY: this command rewrites personal and secret data of a restored
 production backup. It refuses to run unless the configured database name ends
 with ``_prodcopy``, the database host is loopback, DEBUG is enabled and the
-connected PostgreSQL server provably is the dedicated local prod-copy
-cluster: a loopback port can be a tunnel to a shared or production server, so
-a one-time setup stores a random marker as a comment on the cluster's admin
-database and in a git-ignored file outside the repository, and every run
-requires the server to carry exactly that marker while hosting no database
-owned by a ``box1902_*`` role (a production sign). The command fails closed
-when the identity cannot be checked and never prints the marker. It prints
-counts only, never row contents.
+connected PostgreSQL server provably runs on this machine and is the marked
+prod-copy cluster (see ``apps.accounts.prodcopy_server``: production signs,
+a local proof through the data directory, ``postmaster.pid`` and the local
+process table, then the one-time marker). The command fails closed when the
+identity cannot be checked and never prints the marker. It prints counts
+only, never row contents.
 
-Before anonymizing, the command snapshots every inventoried personal value
-(emails, names, IPs, tokens, free-text fields); inside the same transaction,
-after anonymizing, it proves none of those values remains in any targeted
-column and refuses to commit otherwise, so the transaction rolls back. The
-full field inventory (model.field and the action applied) lives in
-docs/operations/local-prod-copy.md.
+Inside the same transaction, after anonymizing, the command verifies every
+inventoried cell: it must be empty (or NULL) or hold exactly the value this
+command generates for that field and row, and the deleted tables must be
+empty. Anything else is a retained value, so the command refuses to commit
+and the transaction rolls back. The full field inventory (model.field and the
+action applied) lives in docs/operations/local-prod-copy.md.
 
 Three groups are additionally protected by database integrity triggers:
 quantitative subculture events (``occurred_at`` set), history revisions
@@ -34,11 +32,6 @@ full field inventory (model.field and the action applied) lives in the same
 guide.
 """
 
-import json
-import os
-from pathlib import Path
-import re
-
 from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
@@ -49,6 +42,7 @@ from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
 
 from apps.accounts.models import AccountInvitation, AuthenticationThrottle
+from apps.accounts.prodcopy_server import LOCAL_HOSTS, require_local_prodcopy_server
 from apps.audit.models import Alert, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision
 from apps.cultures.models import (
@@ -78,7 +72,6 @@ from apps.sharing.models import BoxReaderShare
 
 FAKE_DOMAIN = "example.invalid"
 NAME_SUFFIX = "_prodcopy"
-LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 TEMPORARY_PREFIX = "prodcopy-anonymizing-"
 DNA_EVIDENCE_URL = f"https://{FAKE_DOMAIN}/dna-evidence"
 AUDIT_ACCOUNT_TYPE = "account"
@@ -90,104 +83,6 @@ PROTECTED_TABLES = (
     MeasurementImportReceipt._meta.db_table,
     HistoricalTemperatureImportReceipt._meta.db_table,
 )
-# Server identity proof: a one-time setup stores a random marker as a comment
-# on the local cluster's admin database and in a git-ignored file outside the
-# repository. Every run requires an exact match and fails closed otherwise.
-MARKER_DATABASE = "postgres"
-MARKER_COMMENT_PREFIX = "polypbase-prodcopy-local:"
-MARKER_FILE_ENV = "PRODCOPY_SERVER_MARKER_FILE"
-MARKER_PATTERN = re.compile(rf"^{re.escape(MARKER_COMMENT_PREFIX)}[0-9a-f]{{64}}$")
-# A "polypbase" database owned by a box1902_* role is the production cluster.
-# Bare box1902_* roles, or box1902-owned disposable databases, are not a sign:
-# the disposable CI cluster legitimately has both for migration testing.
-PRODUCTION_OWNER_PATTERN = "box1902\\_%"
-PRODUCTION_DATABASE = "polypbase"
-# Values shaped like the fakes this command writes are not personal content;
-# collecting them would only produce false positives on re-runs.
-FAKE_VALUE_PATTERN = re.compile(
-    r"^(?:user-\d+(?:@example\.invalid)?|Prod|Copy-\d+|org-\d+@example\.invalid"
-    r"|contact-\d+|partner-\d+@example\.invalid|reader-\d+@example\.invalid"
-    r"|import-\d+\.csv|https://example\.invalid/dna-evidence"
-    r"|prodcopy-anonymizing-.*|!.*)$"
-)
-
-
-def marker_file_path():
-    """Local marker file, outside the repository by default."""
-    override = os.environ.get(MARKER_FILE_ENV)
-    if override:
-        return Path(override)
-    return Path.home() / ".polypbase" / "prodcopy-server-marker"
-
-
-def load_local_marker():
-    """Read and validate the local marker; fail closed when unreadable."""
-    path = marker_file_path()
-    try:
-        text = path.read_text(encoding="utf-8").strip()
-    except OSError:
-        raise CommandError(
-            f"Refusing to run: the local prod-copy server marker file {path} is"
-            " missing or unreadable. Run the one-time setup"
-            " (scripts/restore-prod-copy.ps1 -InitProdCopyServer) on the local"
-            " cluster first; this command fails closed when the server identity"
-            " cannot be checked. The marker value is never printed."
-        )
-    if not MARKER_PATTERN.match(text):
-        raise CommandError(
-            f"Refusing to run: the marker file {path} is not a valid prod-copy"
-            " server marker; re-run the one-time setup"
-            " (scripts/restore-prod-copy.ps1 -InitProdCopyServer)."
-        )
-    return text
-
-
-def require_local_prodcopy_server():
-    """Prove the connected PostgreSQL server is the marked local cluster.
-
-    SECURITY: a loopback host and a ``_prodcopy`` database name do not prove
-    the server is local; a local port can be a tunnel to a shared or
-    production server. The connected server must carry exactly the local
-    marker comment and must not host the production database: a ``polypbase``
-    database owned by a ``box1902_*`` role is a production sign.
-    On non-PostgreSQL vendors there is no server to prove; the name, host and
-    DEBUG guards still apply.
-    """
-    if connection.vendor != "postgresql":
-        return
-    local_marker = load_local_marker()
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d"
-            " WHERE d.datname = %s",
-            [MARKER_DATABASE],
-        )
-        row = cursor.fetchone()
-        server_marker = row[0] if row else None
-        cursor.execute(
-            "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba"
-            " WHERE d.datname = %s AND r.rolname LIKE %s",
-            [PRODUCTION_DATABASE, PRODUCTION_OWNER_PATTERN],
-        )
-        production_owned = cursor.fetchone()[0]
-    if production_owned:
-        raise CommandError(
-            "Refusing to run: the connected server hosts the production"
-            " 'polypbase' database owned by a box1902_* role, a sign of the"
-            " production cluster."
-        )
-    if server_marker is None:
-        raise CommandError(
-            "Refusing to run: the connected server carries no prod-copy marker"
-            " comment on its admin database; it is not the marked local"
-            " cluster. Run the one-time setup on the local machine first."
-        )
-    if server_marker != local_marker:
-        raise CommandError(
-            "Refusing to run: the connected server's prod-copy marker does not"
-            " match the local marker file, so the server is not the marked"
-            " local cluster. Marker values are never printed."
-        )
 
 
 def require_prod_copy_target():
@@ -232,11 +127,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         require_prod_copy_target()
-        require_local_prodcopy_server()
+        # SQLite has no server to prove; the name, host and DEBUG guards
+        # still apply there.
+        if connection.vendor == "postgresql":
+            require_local_prodcopy_server()
+        self._generated_passwords = {}
         with transaction.atomic():
-            originals = self._collect_personal_values()
             counts = self._anonymize()
-            self._verify_no_personal_values(originals)
+            self._verify_no_personal_values()
         for label, count in counts:
             self.stdout.write(self.style.SUCCESS(f"{label}: {count}"))
         self.stdout.write(self.style.SUCCESS("Production copy anonymized."))
@@ -313,6 +211,7 @@ class Command(BaseCommand):
             user.last_name = f"Copy-{user.pk}"
             user.email = f"user-{user.pk}@{FAKE_DOMAIN}"
             user.set_unusable_password()
+            self._generated_passwords[user.pk] = user.password
         user_model.objects.bulk_update(
             users, ["username", "first_name", "last_name", "email", "password"]
         )
@@ -682,17 +581,19 @@ class Command(BaseCommand):
             ),
         ]
 
-    @staticmethod
-    def _personal_field_inventory():
-        """Every targeted personal or secret column, as (model, field, filter).
+    def _personal_field_inventory(self):
+        """Every targeted column as (model, field, filter, expected).
 
-        INVARIANT: this list mirrors the inventory in
-        docs/operations/local-prod-copy.md. Columns that legitimately keep
-        scientific identifiers (for example AuditLog.object_id on non-account
-        rows) are deliberately not listed, because they are not rewritten.
-        On PostgreSQL the trigger-protected groups are anonymized too, so no
-        filter is needed; on SQLite they stay intact, so their fields are
-        excluded and subculture free text is only verified on legacy rows.
+        ``expected`` maps a row (``pk``, the field and its dependencies) to
+        the exact value this command generates for that field and row, or is
+        None when the column is cleared. INVARIANT: this list mirrors the
+        inventory in docs/operations/local-prod-copy.md. Columns that
+        legitimately keep scientific identifiers (for example
+        AuditLog.object_id on non-account rows) are deliberately not listed,
+        because they are not rewritten. On PostgreSQL the trigger-protected
+        groups are anonymized too, so no filter is needed; on SQLite they stay
+        intact, so their fields are excluded and subculture free text is only
+        verified on legacy rows.
         """
         user_model = get_user_model()
         on_postgres = connection.vendor == "postgresql"
@@ -711,63 +612,104 @@ class Command(BaseCommand):
                 (HistoricalTemperatureImportReceipt, "results"),
             }
         )
+        passwords = self._generated_passwords
+        fake_usernames = {
+            f"user-{pk}" for pk in user_model._base_manager.values_list("pk", flat=True)
+        }
+
+        def by_pk(template):
+            return lambda row: template.format(pk=row["pk"])
+
+        def author_name(row):
+            return f"user-{row['user_id']}" if row["user_id"] is not None else None
+
+        def account_reference(row):
+            return row["object_id"] if row["object_id"] in fake_usernames else None
+
         entries = [
-            (user_model, "username", None),
-            (user_model, "first_name", None),
-            (user_model, "last_name", None),
-            (user_model, "email", None),
-            (user_model, "password", None),
-            (Organization, "contact_email", None),
-            (Organization, "notes", None),
-            (PartnerInstitution, "contact_name", None),
-            (PartnerInstitution, "contact_email", None),
-            (PartnerInstitution, "notes", None),
-            (SharingAgreement, "notes", None),
-            (BoxReaderShare, "recipient_email", None),
-            (BoxReaderShare, "invitation_token_hash", None),
-            (ThermalZone, "notes", None),
-            (Box, "notes", None),
-            (Box, "stop_reason", None),
-            (BoxLocation, "notes", None),
-            (BoxMovement, "notes", None),
-            (BoxLineage, "notes", None),
-            (BoxTransfer, "notes", None),
-            (HistoricalBoxMovement, "notes", None),
-            (BoxHistoryRevision, "author_label", None),
-            (BoxDnaValidation, "evidence_url", None),
-            (SubcultureEvent, "reason", subculture_filter),
-            (SubcultureEvent, "notes", subculture_filter),
-            (SubcultureEvent, "author_name", subculture_filter),
-            (BiologicalMeasurement, "notes", None),
-            (Observation, "notes", None),
-            (SalinityMeasurement, "notes", None),
-            (ThermalAnomaly, "notes", None),
-            (Probe, "notes", None),
-            (Probe, "location", None),
-            (Probe, "external_serial", None),
-            (Probe, "external_channel", None),
-            (MeasurementImportReceipt, "source_bytes", None),
-            (MeasurementImportReceipt, "preparation", None),
-            (MeasurementImportReceipt, "accepted_plan", None),
-            (MeasurementImportReceipt, "result", None),
-            (HistoricalTemperatureImportReceipt, "source_archive", None),
-            (HistoricalTemperatureImportReceipt, "accepted_plan", None),
-            (HistoricalTemperatureImportReceipt, "results", None),
-            (ExcelImport, "file_name", None),
-            (ExcelImport, "notes", None),
-            (ExcelImportRow, "raw_data", None),
-            (ExcelImportRow, "errors", None),
-            (DataExport, "file_name", None),
-            (Alert, "message", None),
-            (AuditLog, "description", None),
-            (AuditLog, "metadata", None),
-            (AuditLog, "original_values", None),
+            (user_model, "username", None, by_pk("user-{pk}")),
+            (user_model, "first_name", None, lambda row: "Prod"),
+            (user_model, "last_name", None, by_pk("Copy-{pk}")),
+            (user_model, "email", None, by_pk("user-{pk}@" + FAKE_DOMAIN)),
+            (user_model, "password", None, lambda row: passwords.get(row["pk"])),
+            (Organization, "contact_email", None, by_pk("org-{pk}@" + FAKE_DOMAIN)),
+            (Organization, "notes", None, None),
+            (PartnerInstitution, "contact_name", None, by_pk("contact-{pk}")),
+            (
+                PartnerInstitution,
+                "contact_email",
+                None,
+                by_pk("partner-{pk}@" + FAKE_DOMAIN),
+            ),
+            (PartnerInstitution, "notes", None, None),
+            (SharingAgreement, "notes", None, None),
+            (
+                BoxReaderShare,
+                "recipient_email",
+                None,
+                by_pk("reader-{pk}@" + FAKE_DOMAIN),
+            ),
+            (BoxReaderShare, "invitation_token_hash", None, None),
+            (ThermalZone, "notes", None, None),
+            (Box, "notes", None, None),
+            (Box, "stop_reason", None, None),
+            (BoxLocation, "notes", None, None),
+            (BoxMovement, "notes", None, None),
+            (BoxLineage, "notes", None, None),
+            (BoxTransfer, "notes", None, None),
+            (HistoricalBoxMovement, "notes", None, None),
+            (
+                BoxHistoryRevision,
+                "author_label",
+                None,
+                lambda row: f"user-{row['author_identifier']}",
+            ),
+            (BoxDnaValidation, "evidence_url", None, lambda row: DNA_EVIDENCE_URL),
+            (SubcultureEvent, "reason", subculture_filter, None),
+            (SubcultureEvent, "notes", subculture_filter, None),
+            (SubcultureEvent, "author_name", subculture_filter, author_name),
+            (BiologicalMeasurement, "notes", None, None),
+            (Observation, "notes", None, None),
+            (SalinityMeasurement, "notes", None, None),
+            (ThermalAnomaly, "notes", None, None),
+            (Probe, "notes", None, None),
+            (Probe, "location", None, None),
+            (Probe, "external_serial", None, None),
+            (Probe, "external_channel", None, None),
+            (MeasurementImportReceipt, "source_bytes", None, None),
+            (MeasurementImportReceipt, "preparation", None, None),
+            (MeasurementImportReceipt, "accepted_plan", None, None),
+            (MeasurementImportReceipt, "result", None, None),
+            (HistoricalTemperatureImportReceipt, "source_archive", None, None),
+            (HistoricalTemperatureImportReceipt, "accepted_plan", None, None),
+            (HistoricalTemperatureImportReceipt, "results", None, None),
+            (ExcelImport, "file_name", None, by_pk("import-{pk}.csv")),
+            (ExcelImport, "notes", None, None),
+            (ExcelImportRow, "raw_data", None, None),
+            (ExcelImportRow, "errors", None, None),
+            (DataExport, "file_name", None, None),
+            (Alert, "message", None, None),
+            (AuditLog, "description", None, None),
+            (AuditLog, "metadata", None, None),
+            (AuditLog, "original_values", None, None),
+            (
+                AuditLog,
+                "object_id",
+                {"object_type": AUDIT_ACCOUNT_TYPE},
+                account_reference,
+            ),
         ]
         return [
-            (model, field, row_filter)
-            for model, field, row_filter in entries
-            if (model, field) not in protected_on_sqlite
+            entry
+            for entry in entries
+            if (entry[0], entry[1]) not in protected_on_sqlite
         ]
+
+    # Row values an expected-value function reads besides pk and the field.
+    EXPECTED_DEPENDENCIES = {
+        (BoxHistoryRevision, "author_label"): ("author_identifier",),
+        (SubcultureEvent, "author_name"): ("user_id",),
+    }
 
     # Tables whose rows are deleted entirely; verified empty after the run.
     DELETED_MODELS = (
@@ -779,72 +721,36 @@ class Command(BaseCommand):
     )
 
     @staticmethod
-    def _value_leaves(value):
-        """Yield the comparable leaves of a column value."""
-        if value is None:
-            return
-        if isinstance(value, str):
-            yield value
-        elif isinstance(value, (bytes, bytearray, memoryview)):
-            yield bytes(value)
-        elif isinstance(value, dict):
-            for key, item in value.items():
-                yield from Command._value_leaves(key)
-                yield from Command._value_leaves(item)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                yield from Command._value_leaves(item)
-        else:
-            yield str(value)
+    def _is_cleared(value):
+        """NULL, or an empty string, byte string, object or list."""
+        if isinstance(value, (bytearray, memoryview)):
+            value = bytes(value)
+        return value is None or value in ("", b"", {}, [])
 
-    def _collect_personal_values(self):
-        """Snapshot every inventoried personal value before anonymizing.
+    def _verify_no_personal_values(self):
+        """Refuse to commit while any inventoried cell holds a retained value.
 
-        SECURITY: values already shaped like the fakes this command writes are
-        skipped, so re-running on an anonymized copy cannot false-positive.
-        Values are only compared, never printed.
+        SECURITY: an allowlist, not a pattern. Each cell must be cleared or
+        equal exactly the value generated for that field and row; a value
+        merely shaped like a fake (``Prod`` in a notes field, another row's
+        ``Copy-<pk>``, a restored ``!`` password hash) is a retention. Runs
+        inside the anonymization transaction, before commit: a failure rolls
+        every change back. Counts only are reported, never values.
         """
-        values = set()
-        for model, field, row_filter in self._personal_field_inventory():
-            rows = model._base_manager.all()
-            if row_filter:
-                rows = rows.filter(**row_filter)
-            for raw in rows.values_list(field, flat=True):
-                for leaf in self._value_leaves(raw):
-                    if leaf and not (
-                        isinstance(leaf, str) and FAKE_VALUE_PATTERN.match(leaf)
-                    ):
-                        values.add(leaf)
-        return values
-
-    def _verify_no_personal_values(self, originals):
-        """Refuse to commit while any original personal value remains.
-
-        Runs inside the anonymization transaction, before commit: a failure
-        rolls every change back. Counts only are reported, never values.
-        """
-        strings = [v for v in originals if isinstance(v, str)]
-        binaries = [v for v in originals if isinstance(v, bytes)]
         problems = 0
         columns = 0
-        for model, field, row_filter in self._personal_field_inventory():
+        for model, field, row_filter, expected in self._personal_field_inventory():
             columns += 1
             rows = model._base_manager.all()
             if row_filter:
                 rows = rows.filter(**row_filter)
-            for raw in rows.values_list(field, flat=True):
-                if raw is None or raw == "" or raw == {} or raw == [] or raw == b"":
+            dependencies = self.EXPECTED_DEPENDENCIES.get((model, field), ())
+            for row in rows.values("pk", field, *dependencies):
+                value = row[field]
+                if self._is_cleared(value):
                     continue
-                if isinstance(raw, (bytes, bytearray, memoryview)):
-                    cell = bytes(raw)
-                    if any(value in cell for value in binaries):
-                        problems += 1
-                else:
-                    if isinstance(raw, str) and FAKE_VALUE_PATTERN.match(raw):
-                        continue  # a fake this command wrote, not a retention
-                    text = raw if isinstance(raw, str) else json.dumps(raw, default=str)
-                    if any(value in text for value in strings):
-                        problems += 1
+                if expected is None or value != expected(row):
+                    problems += 1
         for model in self.DELETED_MODELS:
             columns += 1
             problems += model._base_manager.count()

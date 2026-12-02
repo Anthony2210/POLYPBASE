@@ -685,6 +685,79 @@ class AnonymizeProdCopyTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "mlabbe")
 
+    def _anonymize_then(self, step, damage):
+        """Run the command with ``damage()`` applied right after ``step``."""
+        original = getattr(Command, step)
+
+        def damaged(command):
+            result = original(command)
+            damage()
+            return result
+
+        with mock.patch.object(Command, step, damaged):
+            with self.assertRaises(CommandError) as raised:
+                self._anonymize()
+        self.assertIn("post-anonymization check", str(raised.exception))
+
+    def test_verification_catches_fake_shaped_values_in_cleared_columns(self):
+        # "Prod" and "!..." were excluded by the former fake-value pattern;
+        # in a cleared column they are retentions.
+        self.box.notes = "Prod"
+        self.box.save()
+        self.measurement.notes = "!call Marine"
+        self.measurement.save()
+        with mock.patch.object(Command, "_anonymize_cultures", lambda self: []):
+            with self.assertRaises(CommandError):
+                self._anonymize()
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Prod")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+
+    def test_verification_catches_another_rows_fake(self):
+        other_pk = self.user.pk + 1000
+        self._anonymize_then(
+            "_anonymize_users",
+            lambda: (
+                get_user_model()
+                .objects.filter(pk=self.user.pk)
+                .update(last_name=f"Copy-{other_pk}")
+            ),
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_name, "Labbé")
+
+    def test_verification_catches_a_retained_unusable_password(self):
+        # The restored hash is already unusable ("!..."); losing the
+        # password write must still be caught, since only the exact value
+        # generated for this run is accepted.
+        self.user.set_unusable_password()
+        self.user.save()
+        restored = self.user.password
+        self._anonymize_then(
+            "_anonymize_users",
+            lambda: (
+                get_user_model()
+                .objects.filter(pk=self.user.pk)
+                .update(password=restored)
+            ),
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, restored)
+        self.assertEqual(self.user.username, "mlabbe")
+
+    def test_verification_covers_account_audit_object_ids(self):
+        for retained in ("mlabbe", "user-999999"):
+            with self.subTest(retained=retained):
+                self._anonymize_then(
+                    "_anonymize_users",
+                    lambda value=retained: AuditLog.objects.filter(
+                        pk=self.account_audit.pk
+                    ).update(object_id=value),
+                )
+                self.account_audit.refresh_from_db()
+                self.assertEqual(self.account_audit.object_id, "mlabbe")
+
     def _full_state(self):
         state = {
             "users": [

@@ -4,12 +4,15 @@ These tests run in the backend PostgreSQL CI job, against a disposable
 database whose name genuinely ends with ``_prodcopy`` and whose migrations
 installed every integrity trigger, so the command guards pass without
 overriding the database settings; only DEBUG is turned on for the process.
-The CI test connection is the database owner, like the local restore owner
-who runs the command. Each test installs the local prod-copy server marker
-(a random comment on the cluster's admin database plus a temporary marker
-file pointed to by PRODCOPY_SERVER_MARKER_FILE), the same way the one-time
-setup does on the product owner's machine. No real data is involved
-anywhere: every value is fake. On SQLite this module is skipped; that vendor
+The CI test connection is a superuser, like the local restore owner who
+runs the command. The disposable CI server is a service container, so it
+genuinely fails the local server proof: the tests that pin that refusal run
+the real proof, and the other tests stub only that proof (its success path
+is covered offline in test_prodcopy_server.py) and install the marker the
+same way the one-time setup does: a random comment on the cluster's admin
+database plus a marker file holding it and the cluster's system identifier,
+at a temporary path patched in place of the fixed one. No real data is
+involved anywhere: every value is fake. On SQLite this module is skipped; that vendor
 has no per-table trigger switch and the protected groups stay intact, which
 test_anonymize_prod_copy.py pins down.
 """
@@ -30,11 +33,12 @@ from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from apps.accounts import prodcopy_server
 from apps.accounts.management.commands.anonymize_prod_copy import (
-    MARKER_COMMENT_PREFIX,
-    MARKER_FILE_ENV,
     PROTECTED_TABLES,
+    Command,
 )
+from apps.accounts.prodcopy_server import MARKER_COMMENT_PREFIX
 from apps.cultures.history_revision_models import BoxHistoryRevision, BoxHistoryStream
 from apps.cultures.models import Box, SubcultureEvent, ThermalZone
 from apps.measurements.models import (
@@ -42,36 +46,67 @@ from apps.measurements.models import (
     HistoricalTemperatureImportReceipt,
     MeasurementImportReceipt,
 )
+from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 RECEIPT_BYTES = b"date,notes\n2026-01-05,Marine saw 12 polyps\n"
 
 
-def install_marker(test_case):
+def server_comment():
+    """The comment on the cluster's admin database, where the marker lives."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d"
+            " WHERE d.datname = 'postgres'"
+        )
+        return cursor.fetchone()[0]
+
+
+def patch_marker_path(test_case):
+    """Point the fixed marker path at a fresh temporary location."""
+    directory = Path(tempfile.mkdtemp(prefix="prodcopy-marker-"))
+    test_case.addCleanup(shutil.rmtree, directory, True)
+    marker_file = directory / ".polypbase" / "prodcopy-server-marker"
+    patcher = mock.patch.object(
+        prodcopy_server, "marker_file_path", return_value=marker_file
+    )
+    patcher.start()
+    test_case.addCleanup(patcher.stop)
+    return marker_file
+
+
+def stub_local_proof(test_case):
+    """Stub only the local proof: the CI server is a service container."""
+    patcher = mock.patch.object(prodcopy_server, "prove_local_server")
+    patcher.start()
+    test_case.addCleanup(patcher.stop)
+
+
+def install_marker(test_case, *, real_local_proof=False):
     """Install the server marker exactly like the one-time local setup.
 
     Sets the marker comment on the cluster's admin database (transactional
-    DDL, rolled back with the test) and points the marker file environment
-    variable at a temporary file holding the same value.
+    DDL, rolled back with the test, or reset in tearDown) and writes the
+    marker and the cluster's system identifier to the patched marker path,
+    owner-only.
     """
     marker = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
     with connection.cursor() as cursor:
         # Dollar-quoted literal: the marker is a fixed prefix plus hex, so
         # inlining is safe, and COMMENT ... IS does not take a bound parameter.
         cursor.execute(f"COMMENT ON DATABASE postgres IS $m${marker}$m$")
-        cursor.execute(
-            "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d"
-            " WHERE d.datname = 'postgres'"
-        )
-        assert cursor.fetchone()[0] == marker, "marker comment not visible"
-    directory = Path(tempfile.mkdtemp(prefix="prodcopy-marker-"))
-    test_case.addCleanup(shutil.rmtree, directory, True)
-    marker_file = directory / "prodcopy-server-marker"
-    marker_file.write_text(marker + "\n", encoding="utf-8")
-    patcher = mock.patch.dict(os.environ, {MARKER_FILE_ENV: str(marker_file)})
-    patcher.start()
-    test_case.addCleanup(patcher.stop)
+        cursor.execute("SELECT system_identifier FROM pg_control_system()")
+        identifier = cursor.fetchone()[0]
+    assert server_comment() == marker, "marker comment not visible"
+    marker_file = patch_marker_path(test_case)
+    marker_file.parent.mkdir()
+    marker_file.write_text(
+        f"{marker}\nsystem_identifier={identifier}\n", encoding="utf-8"
+    )
+    os.chmod(marker_file, 0o600)
+    if not real_local_proof:
+        stub_local_proof(test_case)
     return marker
 
 
@@ -308,11 +343,9 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         self.assertEqual(user_triggers(disabled=True), [])
 
     def test_refuses_when_the_marker_file_is_missing(self):
-        with mock.patch.dict(
-            os.environ, {MARKER_FILE_ENV: str(Path(tempfile.mkdtemp()) / "absent")}
-        ):
-            with self.assertRaises(CommandError) as raised:
-                self._anonymize()
+        prodcopy_server.marker_file_path().unlink()
+        with self.assertRaises(CommandError) as raised:
+            self._anonymize()
         self.assertIn("fails closed", str(raised.exception))
         self.assertNotIn(self.marker, str(raised.exception))
         # The refusal happens before any write: data and triggers untouched.
@@ -324,8 +357,9 @@ class AnonymizeProdCopyPostgresTests(TestCase):
 
     def test_refuses_on_a_marker_mismatch(self):
         other = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
-        marker_file = Path(os.environ[MARKER_FILE_ENV])
-        marker_file.write_text(other + "\n", encoding="utf-8")
+        marker_file = prodcopy_server.marker_file_path()
+        identifier_line = marker_file.read_text(encoding="utf-8").split()[1]
+        marker_file.write_text(f"{other}\n{identifier_line}\n", encoding="utf-8")
         with self.assertRaises(CommandError) as raised:
             self._anonymize()
         self.assertIn("does not match", str(raised.exception))
@@ -343,6 +377,66 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         self.assertIn("no prod-copy marker", str(raised.exception))
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "mlabbe")
+        self.assertEqual(user_triggers(disabled=True), [])
+
+    def test_refuses_a_marker_file_of_another_cluster(self):
+        # Same marker, another system identifier: the file was made for
+        # another cluster.
+        prodcopy_server.marker_file_path().write_text(
+            f"{self.marker}\nsystem_identifier=1\n", encoding="utf-8"
+        )
+        with self.assertRaises(CommandError) as raised:
+            self._anonymize()
+        self.assertIn("does not match", str(raised.exception))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+
+    def test_retained_fake_shaped_values_are_caught_and_rolled_back(self):
+        # Values shaped like the fakes, but not the exact value generated for
+        # that field and row, are retentions: a skipped culture step leaves
+        # "Prod" and a "!" string in notes, and a lost account audit remap
+        # leaves a fake username of no current user.
+        self.box.notes = "Prod"
+        self.box.save()
+        self.measurement.notes = "!Prod"
+        self.measurement.save()
+        audit = AuditLog.objects.create(
+            organization=self.organization,
+            user=self.user,
+            action=AuditLog.Action.UPDATE,
+            object_type="account",
+            object_id="mlabbe",
+        )
+        anonymize_users = Command._anonymize_users
+
+        def lose_audit_remap(command):
+            count = anonymize_users(command)
+            AuditLog.objects.filter(pk=audit.pk).update(object_id="user-999999")
+            return count
+
+        with (
+            mock.patch.object(Command, "_anonymize_cultures", lambda self: []),
+            mock.patch.object(Command, "_anonymize_users", lose_audit_remap),
+        ):
+            with self.assertRaises(CommandError) as raised:
+                self._anonymize()
+        self.assertIn("post-anonymization check", str(raised.exception))
+        self.assertNotIn("Prod", str(raised.exception))
+        # Data and trigger state rolled back together.
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Prod")
+        self.measurement.refresh_from_db()
+        self.assertEqual(self.measurement.notes, "!Prod")
+        audit.refresh_from_db()
+        self.assertEqual(audit.object_id, "mlabbe")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.subculture.refresh_from_db()
+        self.assertEqual(self.subculture.reason, "Marine decided to split the culture")
+        self.revision.refresh_from_db()
+        self.assertEqual(self.revision.author_label, "Marine Labbé")
+        self.receipt.refresh_from_db()
+        self.assertEqual(bytes(self.receipt.source_bytes), RECEIPT_BYTES)
         self.assertEqual(user_triggers(disabled=True), [])
 
     def _protected_state(self):
@@ -421,3 +515,85 @@ class AnonymizeProdCopyProdSignsTests(TransactionTestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, "mlabbe")
         self.assertEqual(user_triggers(disabled=True), [])
+
+
+@skipUnless(connection.vendor == "postgresql", "PostgreSQL-only server identity check.")
+@override_settings(DEBUG=True)
+class ProdCopyServerCommandPostgresTests(TestCase):
+    """The prodcopy_server init and check actions on a real server.
+
+    The disposable CI server is a service container: it genuinely fails the
+    local proof, which the refusal tests below rely on (no stub). Every
+    COMMENT runs inside the test transaction and is rolled back.
+    """
+
+    def setUp(self):
+        self.comment_before = server_comment()
+
+    def test_init_is_refused_on_a_server_that_fails_the_local_proof(self):
+        marker_file = patch_marker_path(self)
+        with self.assertRaises(CommandError) as raised:
+            call_command("prodcopy_server", "init", stdout=StringIO())
+        self.assertIn("not proven to run on this machine", str(raised.exception))
+        self.assertFalse(marker_file.exists())
+        self.assertEqual(server_comment(), self.comment_before)
+
+    def test_a_matching_marker_cannot_authorize_a_server_that_fails_the_proof(self):
+        marker = install_marker(self, real_local_proof=True)
+        for action in (
+            lambda: call_command("prodcopy_server", "check", stdout=StringIO()),
+            lambda: call_command("anonymize_prod_copy", stdout=StringIO()),
+        ):
+            with self.assertRaises(CommandError) as raised:
+                action()
+            self.assertIn("not proven to run on this machine", str(raised.exception))
+            self.assertNotIn(marker, str(raised.exception))
+
+    def test_an_override_marker_file_cannot_authorize_the_server(self):
+        # A valid, matching marker file at the former override path is
+        # ignored: only the fixed path counts, and it is absent.
+        marker = install_marker(self)
+        fixed = prodcopy_server.marker_file_path()
+        override = fixed.parent / "override-marker"
+        override.write_text(fixed.read_text(encoding="utf-8"), encoding="utf-8")
+        fixed.unlink()
+        with mock.patch.dict(
+            os.environ, {"PRODCOPY_SERVER_MARKER_FILE": str(override)}
+        ):
+            with self.assertRaises(CommandError) as raised:
+                call_command("prodcopy_server", "check", stdout=StringIO())
+        self.assertIn("missing or unreadable", str(raised.exception))
+        self.assertNotIn(marker, str(raised.exception))
+
+    def test_init_marks_a_proven_local_server_and_check_then_passes(self):
+        stub_local_proof(self)
+        marker_file = patch_marker_path(self)
+        output = StringIO()
+        call_command("prodcopy_server", "init", stdout=output)
+        marker, identifier_line = marker_file.read_text(encoding="utf-8").split()
+        self.assertRegex(marker, rf"^{MARKER_COMMENT_PREFIX}[0-9a-f]{{64}}$")
+        self.assertRegex(identifier_line, r"^system_identifier=\d+$")
+        self.assertEqual(server_comment(), marker)
+        self.assertNotIn(marker, output.getvalue())
+        if os.name == "posix":
+            self.assertEqual(marker_file.stat().st_mode & 0o777, 0o600)
+        call_command("prodcopy_server", "check", stdout=StringIO())
+        # A second init never rotates silently.
+        with self.assertRaises(CommandError) as raised:
+            call_command("prodcopy_server", "init", stdout=StringIO())
+        self.assertIn("already exists", str(raised.exception))
+        self.assertEqual(server_comment(), marker)
+
+    def test_init_deletes_the_marker_file_when_restricting_it_fails(self):
+        stub_local_proof(self)
+        marker_file = patch_marker_path(self)
+        with mock.patch.object(
+            prodcopy_server,
+            "_restrict_to_current_account",
+            side_effect=OSError("denied"),
+        ):
+            with self.assertRaises(CommandError) as raised:
+                call_command("prodcopy_server", "init", stdout=StringIO())
+        self.assertIn("could not restrict", str(raised.exception).lower())
+        self.assertFalse(marker_file.exists())
+        self.assertEqual(server_comment(), self.comment_before)
