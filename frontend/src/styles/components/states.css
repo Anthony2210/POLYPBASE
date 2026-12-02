@@ -160,15 +160,13 @@
 .loader-strip > .loader-block {
   height: 64px;
 }
-.loader-summary {
+.loader-summary,
+.loader-form-grid,
+.loader-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .loader-summary > .loader-block {
   height: 76px;
-}
-.loader-form-grid,
-.loader-metrics {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .loader-metrics > .loader-block {
   height: 58px;
@@ -298,9 +296,6 @@
 .loader-thermal-chart .is-chart {
   height: 190px;
 }
-.loader-thermal-chart .loader-summary {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 .loader-zone-body {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.75fr);
@@ -413,12 +408,11 @@
   height: 48px;
   border-radius: var(--radius-pill);
 }
-.page-loader-admin .loader-summary {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 .loader-admin-form {
   min-height: 190px;
 }
+.loader-thermal-chart .loader-summary,
+.page-loader-admin .loader-summary,
 .loader-admin-form .loader-form-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -578,14 +572,8 @@
   .loader-zone-card {
     min-height: 190px;
   }
-  .loader-zone-header .loader-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .loader-thermal-chart {
     min-height: 330px;
-  }
-  .loader-thermal-chart .loader-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .loader-side-chart {
     display: none;
@@ -602,6 +590,8 @@
   .loader-label-grid > .loader-block:nth-child(n + 6) {
     display: none;
   }
+  .loader-zone-header .loader-summary,
+  .loader-thermal-chart .loader-summary,
   .page-loader-admin .loader-summary,
   .loader-admin-form .loader-form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

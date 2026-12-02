@@ -199,15 +199,16 @@
 .box-dialog-body :is(p, strong, small, label) {
   overflow-wrap: anywhere;
 }
-.box-dialog-body > .box-dialog-context {
+.box-dialog-body > .box-dialog-context,
+.box-dialog-body > .box-dialog-context p,
+.box-dialog .subculture-error {
   margin: 0;
+}
+.box-dialog-body > .box-dialog-context {
   padding: var(--space-3);
   background: var(--color-surface-subtle);
   border-left: 3px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
-}
-.box-dialog-body > .box-dialog-context p {
-  margin: 0;
 }
 .box-dialog-body > .box-dialog-context small {
   display: block;
@@ -231,9 +232,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.box-dialog .subculture-error {
-  margin: 0;
-}
 
 .box-dialog .box-dialog-actions {
   display: flex;
@@ -251,10 +249,14 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 759px), (max-width: 900px) and (orientation: portrait),
+  (max-height: 600px) {
   .box-dialog-backdrop {
     --box-dialog-edge: var(--space-2);
   }
+}
+
+@media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
   .box-dialog {
     --box-dialog-inset: var(--space-4);
   }
@@ -267,9 +269,6 @@
 }
 
 @media (max-height: 600px) {
-  .box-dialog-backdrop {
-    --box-dialog-edge: var(--space-2);
-  }
   .box-dialog .box-dialog-heading {
     padding-block: var(--space-2);
   }

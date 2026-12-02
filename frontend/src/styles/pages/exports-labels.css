@@ -203,6 +203,8 @@
   cursor: pointer;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: keep checkbox sizing after the export date-input rule without raising filter specificity */
+:where(.export-filter-options) input,
 .export-zone-scope input {
   width: 16px;
   height: 16px;
@@ -248,14 +250,6 @@
 :where(.export-filter-options > label):has(input:checked) {
   border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-line));
   background: var(--color-primary-soft);
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: shared input sizing follows the checked-state rule */
-:where(.export-filter-options) input {
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  accent-color: var(--color-primary);
 }
 
 :where(.export-filter-options) :where(strong, small, em) {
@@ -1269,6 +1263,24 @@
     flex-basis: 100%;
   }
 
+  .labels-page .label-selection-clear {
+    min-height: var(--touch-target);
+  }
+
+  .labels-page .profile-label-selector .label-box-row {
+    min-height: 44px;
+  }
+
+  .labels-page .label-box-toggle {
+    min-height: 44px;
+    width: 40px;
+    flex-basis: 40px;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1023px),
+  (min-width: 760px) and (max-width: 1180px) and (pointer: coarse),
+  (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
   .labels-page .label-add-results-full {
     display: none;
   }
@@ -1277,20 +1289,9 @@
     display: inline;
   }
 
-  .labels-page .label-selection-clear {
-    min-height: var(--touch-target);
-  }
-
   .labels-page .profile-label-selector .label-box-row {
-    min-height: 44px;
     gap: var(--space-1);
     padding-inline: var(--space-1);
-  }
-
-  .labels-page .label-box-toggle {
-    min-height: 44px;
-    width: 40px;
-    flex-basis: 40px;
   }
 
   .labels-page .profile-label-selector .label-box-copy {
@@ -1317,14 +1318,6 @@
   .labels-page .label-toolbar-actions {
     flex: 1 1 100%;
     justify-content: space-between;
-  }
-
-  .labels-page .label-add-results-full {
-    display: none;
-  }
-
-  .labels-page .label-add-results-compact {
-    display: inline;
   }
 
   .labels-page {
@@ -1443,17 +1436,10 @@
 
   .labels-page .profile-label-selector .label-box-row {
     min-height: 46px;
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
   }
 
   .labels-page .label-box-toggle {
     min-height: 46px;
-  }
-
-  .labels-page .profile-label-selector .label-box-copy {
-    gap: 0;
-    padding: 0;
   }
 
   .labels-page .profile-label-selector .label-box-copy a {

@@ -39,10 +39,7 @@
     background: rgb(255 255 255 / 96%);
   }
 
-  .brand-switcher {
-    display: none;
-  }
-
+  .brand-switcher,
   .sidebar > .tabbar {
     display: none;
   }
@@ -148,14 +145,8 @@
     border-radius: var(--radius-pill);
   }
 
-  .tab-icon {
-    display: none;
-  }
-
-  .sidebar-footer {
-    display: none;
-  }
-
+  .tab-icon,
+  .sidebar-footer,
   .tab-labels {
     display: none;
   }
