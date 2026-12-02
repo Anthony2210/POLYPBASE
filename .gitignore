@@ -20,7 +20,7 @@ backend/default_*.sqlite3
 backend/.env.prodcopy
 backend/.env.prod-copy
 # The one-time local prod-copy server marker lives outside the repository
-# by default; ignore it too if an override ever points inside the repo.
+# (fixed path ~/.polypbase/prodcopy-server-marker); never commit a copy of it.
 .prodcopy-server-marker
 .polypbase/prodcopy-server-marker
 

@@ -1,14 +1,18 @@
-"""Offline tests for scripts/restore-prod-copy.ps1: parse plus fail-closed
-refusals that must happen before any destructive statement.
+"""Offline tests for scripts/restore-prod-copy.ps1: parse, the server proof
+gate and fail-closed refusals that must happen before any destructive step.
 
-These tests never touch a database: the marker file checks run before any
-client tool is required, so they work on a runner without PostgreSQL.
+These tests never touch a database. Fake client tools (pg_restore, dropdb,
+createdb, uv) placed first on PATH log every invocation with the
+POSTGRES_DB they received; the fake uv stands in for
+``manage.py prodcopy_server`` and can be told to refuse like the real
+command does. The server proof itself is tested in the backend suites.
 """
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "restore-prod-copy.ps1"
 POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
+WINDOWS = sys.platform == "win32"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -34,9 +39,30 @@ FAKE_ENV = (
     "POSTGRES_PASSWORD=probe\n"
     "DJANGO_DEBUG=1\n"
 )
+NOT_LOCAL = "Refusing to run: the connected server is not proven to run on this machine"
+MISMATCH = "Refusing to run: the connected server's prod-copy marker does not match"
+
+WINDOWS_TOOL = """@echo off
+echo {name} %* POSTGRES_DB=%POSTGRES_DB%>>"%FAKE_TOOL_LOG%"
+if "%1"=="--version" echo pg_restore (PostgreSQL) 18.1
+if "{name}"=="uv" if defined FAKE_UV_REFUSAL (
+  echo CommandError: %FAKE_UV_REFUSAL% 1>&2
+  exit /b 1
+)
+exit /b 0
+"""
+POSIX_TOOL = """#!/bin/sh
+echo "{name} $* POSTGRES_DB=$POSTGRES_DB" >> "$FAKE_TOOL_LOG"
+if [ "$1" = "--version" ]; then echo "pg_restore (PostgreSQL) 18.1"; fi
+if [ "{name}" = "uv" ] && [ -n "$FAKE_UV_REFUSAL" ]; then
+  echo "CommandError: $FAKE_UV_REFUSAL" >&2
+  exit 1
+fi
+exit 0
+"""
 
 
-def run_script(args, env_overrides):
+def run_script(args, env_overrides, stdin="wrong-name\n"):
     env = dict(os.environ)
     env.update(env_overrides)
     return subprocess.run(
@@ -49,6 +75,7 @@ def run_script(args, env_overrides):
             str(SCRIPT),
             *args,
         ],
+        input=stdin,
         capture_output=True,
         text=True,
         timeout=120,
@@ -65,11 +92,43 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
         self.env_file.write_text(FAKE_ENV, encoding="utf-8")
         self.dump = self.tmp / "nightly-fake.dump"
         self.dump.write_bytes(b"PGDMP fake, not a real backup")
-        self.marker_file = self.tmp / "marker"
+        self.log = self.tmp / "tools.log"
+        tools = self.tmp / "bin"
+        tools.mkdir()
+        for name in ("pg_restore", "dropdb", "createdb", "uv"):
+            if WINDOWS:
+                (tools / f"{name}.cmd").write_text(
+                    WINDOWS_TOOL.format(name=name), encoding="ascii"
+                )
+            else:
+                path = tools / name
+                path.write_text(POSIX_TOOL.format(name=name), encoding="ascii")
+                path.chmod(0o755)
         self.base_env = {
             "RESTORE_PROD_COPY_ENV_FILE": str(self.env_file),
-            "PRODCOPY_SERVER_MARKER_FILE": str(self.marker_file),
+            "FAKE_TOOL_LOG": str(self.log),
+            "PATH": str(tools) + os.pathsep + os.environ.get("PATH", ""),
         }
+
+    def calls(self):
+        if not self.log.exists():
+            return []
+        return [
+            line.strip()
+            for line in self.log.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines()
+            if line.strip()
+        ]
+
+    def assert_nothing_destructive(self, output):
+        self.assertNotIn("Type the database name", output)
+        for call in self.calls():
+            self.assertFalse(call.startswith(("dropdb", "createdb")), call)
+            if call.startswith("pg_restore"):
+                self.assertIn("--version", call)
+            if call.startswith("uv"):
+                self.assertIn("prodcopy_server", call)
 
     def test_script_parses_without_errors(self):
         result = subprocess.run(
@@ -90,39 +149,102 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_has_no_marker_path_override(self):
+        self.assertNotIn(
+            "PRODCOPY_SERVER_MARKER_FILE", SCRIPT.read_text(encoding="utf-8")
+        )
+
     def test_dumppath_required_without_init_switch(self):
         result = run_script([], self.base_env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DumpPath is required", clean(result.stderr + result.stdout))
+        self.assertEqual(self.calls(), [])
 
-    def test_refuses_before_any_destructive_step_when_marker_missing(self):
+    def test_refuses_on_a_marker_mismatch_before_any_destructive_step(self):
+        result = run_script(
+            ["-DumpPath", str(self.dump)],
+            {**self.base_env, "FAKE_UV_REFUSAL": MISMATCH},
+        )
+        output = clean(result.stderr + result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", output)
+        self.assertIn("nothing was changed", output)
+        self.assert_nothing_destructive(output)
+        self.assertIn(
+            "uv run --frozen python manage.py prodcopy_server check POSTGRES_DB=postgres",
+            self.calls(),
+        )
+
+    def test_refuses_a_server_that_fails_the_local_proof(self):
+        result = run_script(
+            ["-DumpPath", str(self.dump)],
+            {**self.base_env, "FAKE_UV_REFUSAL": NOT_LOCAL},
+        )
+        output = clean(result.stderr + result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not proven to run on this machine", output)
+        self.assert_nothing_destructive(output)
+
+    def test_runs_the_server_check_before_the_confirmation_prompt(self):
+        # The check passes; the operator then types a wrong name, so nothing
+        # is dropped, created or restored.
         result = run_script(["-DumpPath", str(self.dump)], self.base_env)
         output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("no local prod-copy server marker", output)
-        # The confirmation prompt and dropdb are never reached.
-        self.assertNotIn("Type the database name", output)
+        self.assertIn("Confirmation did not match", output)
+        uv_calls = [call for call in self.calls() if call.startswith("uv")]
+        self.assertEqual(
+            uv_calls,
+            [
+                "uv run --frozen python manage.py prodcopy_server check POSTGRES_DB=postgres"
+            ],
+        )
+        for call in self.calls():
+            self.assertFalse(call.startswith(("dropdb", "createdb")), call)
 
-    def test_refuses_an_invalid_marker_file(self):
-        self.marker_file.write_text("not-a-marker\n", encoding="utf-8")
-        result = run_script(["-DumpPath", str(self.dump)], self.base_env)
+    def test_init_runs_only_the_server_init_on_the_admin_database(self):
+        result = run_script(["-InitProdCopyServer"], self.base_env)
+        output = clean(result.stderr + result.stdout)
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("Done.", output)
+        self.assertEqual(
+            self.calls(),
+            [
+                "uv run --frozen python manage.py prodcopy_server init POSTGRES_DB=postgres"
+            ],
+        )
+
+    def test_init_is_refused_when_the_server_fails_the_local_proof(self):
+        result = run_script(
+            ["-InitProdCopyServer"], {**self.base_env, "FAKE_UV_REFUSAL": NOT_LOCAL}
+        )
         output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not a valid prod-copy server marker", output)
-        # The marker file content is never echoed back.
-        self.assertNotIn("not-a-marker\n", output)
-        self.assertNotIn("Type the database name", output)
+        self.assertIn("not proven to run on this machine", output)
+        self.assertIn("prod-copy server init failed", output)
+        self.assertNotIn("Done.", output)
 
     def test_refuses_a_non_local_host_before_anything_else(self):
         self.env_file.write_text(
             FAKE_ENV.replace("POSTGRES_HOST=127.0.0.1", "POSTGRES_HOST=10.0.0.5"),
             encoding="utf-8",
         )
-        result = run_script(["-DumpPath", str(self.dump)], self.base_env)
-        output = clean(result.stderr + result.stdout)
+        for args in (["-DumpPath", str(self.dump)], ["-InitProdCopyServer"]):
+            with self.subTest(args=args):
+                result = run_script(args, self.base_env)
+                output = clean(result.stderr + result.stdout)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("not local", output)
+                self.assertEqual(self.calls(), [])
+
+    def test_refuses_debug_off_before_any_server_call(self):
+        self.env_file.write_text(
+            FAKE_ENV.replace("DJANGO_DEBUG=1", "DJANGO_DEBUG=0"), encoding="utf-8"
+        )
+        result = run_script(["-InitProdCopyServer"], self.base_env)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not local", output)
-        self.assertNotIn("Type the database name", output)
+        self.assertIn("DJANGO_DEBUG=1", clean(result.stderr + result.stdout))
+        self.assertEqual(self.calls(), [])
 
 
 if __name__ == "__main__":
