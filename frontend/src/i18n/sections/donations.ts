@@ -40,10 +40,6 @@ export const donations = {
     en: 'Country not specified',
   },
   donationDate: { fr: 'Date', en: 'Date' },
-  donationDestination: {
-    fr: 'Institution destinataire',
-    en: 'Destination institution',
-  },
   donationDestinationUnavailable: {
     fr: 'Cette structure destinataire n’est plus disponible. Choisissez une autre structure.',
     en: 'This destination institution is no longer available. Choose another institution.',
@@ -133,10 +129,6 @@ export const donations = {
   exchangePreviewFrozen: {
     fr: 'Partage de données figé via POLYPBASE',
     en: 'Frozen data sharing via POLYPBASE',
-  },
-  exchangePreviewInstitution: {
-    fr: 'Institution destinataire',
-    en: 'Destination institution',
   },
   exchangePreviewInstitutionPlaceholder: {
     fr: 'Saisir un nom d’institution',

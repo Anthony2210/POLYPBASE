@@ -96,11 +96,6 @@ export const probes = {
     en: 'Partially displayed buckets: complete statistics may include observations outside the selection.',
     ja: '集計区間の一部のみを表示しています。区間全体の統計には、選択範囲外の測定値が含まれる場合があります。',
   },
-  probePeriod: {
-    fr: 'Période affichée',
-    en: 'Displayed period',
-    ja: '表示期間',
-  },
   probePeriodCustom: { fr: 'Dates précises', en: 'Exact dates' },
   probePeriodLast30Days: { fr: '30 derniers jours', en: 'Last 30 days' },
   probePeriodLast7Days: { fr: '7 derniers jours', en: 'Last 7 days' },
@@ -145,7 +140,6 @@ export const probes = {
     en: 'Reset zoom',
     ja: 'ズームをリセット',
   },
-  probeRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   probeSeriesToggle: {
     fr: 'Afficher ou masquer {probe}',
     en: 'Show or hide {probe}',

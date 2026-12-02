@@ -192,7 +192,7 @@ export default function LabConfigurationAdminSection({
                 <th scope="col">{t('zoneLabel')}</th>
                 <th scope="col">{t('adminLabActiveBoxes')}</th>
                 <th scope="col">{t('adminLabMaxCapacity')}</th>
-                <th scope="col">{t('adminTargetTemperature')}</th>
+                <th scope="col">{t('commonTargetTemperature')}</th>
                 <th scope="col">{t('adminLabReferenceSalinity')}</th>
                 <th scope="col" className="member-action-heading" />
               </tr>
@@ -976,7 +976,7 @@ export function LabLocationDeleteDialog({
                 type="button"
                 onClick={() => setCheckRequest((current) => current + 1)}
               >
-                {t('taxonomyRetry')}
+                {t('commonRetry')}
               </button>
             ) : null}
             {/* The destructive action exists only when the server allows it. */}

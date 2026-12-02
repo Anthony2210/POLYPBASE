@@ -95,25 +95,10 @@ export const loginPasswords = {
     en: 'The two passwords do not match.',
     ja: 'パスワードが一致しません。',
   },
-  passwordResetNewPassword: {
-    fr: 'Nouveau mot de passe',
-    en: 'New password',
-    ja: '新しいパスワード',
-  },
   passwordResetSave: {
     fr: 'Enregistrer',
     en: 'Save password',
     ja: 'パスワードを保存',
-  },
-  passwordResetSaving: {
-    fr: 'Enregistrement...',
-    en: 'Saving...',
-    ja: '保存中…',
-  },
-  passwordResetTitle: {
-    fr: 'Nouveau mot de passe',
-    en: 'New password',
-    ja: '新しいパスワード',
   },
   passwordResetUnavailable: {
     fr: 'Enregistrement impossible pour le moment.',

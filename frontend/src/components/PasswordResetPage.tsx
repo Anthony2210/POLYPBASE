@@ -72,7 +72,7 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
 
         <form className="login-form" onSubmit={handleSubmit}>
           <header>
-            <h1 id="reset-title">{t('passwordResetTitle')}</h1>
+            <h1 id="reset-title">{t('commonNewPassword')}</h1>
             <p>{t('passwordResetIntro')}</p>
           </header>
 
@@ -88,7 +88,7 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
           ) : (
             <>
               <label>
-                {t('passwordResetNewPassword')}
+                {t('commonNewPassword')}
                 <input
                   ref={passwordRef}
                   autoComplete="new-password"
@@ -123,9 +123,7 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
                 type="submit"
                 disabled={isSubmitting}
               >
-                {isSubmitting
-                  ? t('passwordResetSaving')
-                  : t('passwordResetSave')}
+                {isSubmitting ? t('saving') : t('passwordResetSave')}
               </button>
               <button className="login-link" type="button" onClick={onDone}>
                 {t('backToLogin')}

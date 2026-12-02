@@ -711,7 +711,7 @@ export default function CreateBoxPanel({
           <span aria-hidden="true">
             <PolypbaseIcon name={isOpen ? 'close' : 'plus'} size={18} />
           </span>
-          <strong>{isOpen ? t('createBoxClose') : t('createBoxOpen')}</strong>
+          <strong>{isOpen ? t('close') : t('createBoxOpen')}</strong>
         </button>
       ) : null}
 
@@ -780,7 +780,7 @@ export default function CreateBoxPanel({
                   <LockKeyhole size={14} strokeWidth={1.5} aria-hidden="true" />
                 </span>
               ) : (
-                t('createBoxStrain')
+                t('commonStrain')
               )}
             </legend>
             {isStrainsLoading ? (
@@ -793,7 +793,7 @@ export default function CreateBoxPanel({
                   type="button"
                   onClick={() => setStrainsAttempt((value) => value + 1)}
                 >
-                  {t('createBoxRetry')}
+                  {t('commonRetry')}
                 </button>
               </p>
             ) : null}
@@ -818,7 +818,7 @@ export default function CreateBoxPanel({
                   <span>
                     <strong>
                       {selectedStrain.name.trim() ||
-                        `${t('createBoxStrainLabel')} ${selectedStrain.identity.strain_number}`}
+                        `${t('commonStrain')} ${selectedStrain.identity.strain_number}`}
                     </strong>{' '}
                     ({selectedStrain.code})
                   </span>
@@ -846,7 +846,7 @@ export default function CreateBoxPanel({
           </fieldset>
 
           <label className="create-box-location-field">
-            <span>{t('createBoxZone')}</span>
+            <span>{t('zoneLabel')}</span>
             <select
               disabled={isLocked}
               required
@@ -858,7 +858,7 @@ export default function CreateBoxPanel({
               }
             >
               <option value="" disabled>
-                {isOptionsLoading ? t('loading') : t('createBoxSelectZone')}
+                {isOptionsLoading ? t('loading') : t('commonChooseLocation')}
               </option>
               {availableZones.map((zone) => (
                 <option key={zone.id} value={zone.id}>
@@ -874,7 +874,7 @@ export default function CreateBoxPanel({
           </label>
 
           <label className="create-box-date-field">
-            <span>{t('createBoxEnteredOn')}</span>
+            <span>{t('commonEntryDate')}</span>
             <input
               disabled={isLocked}
               required

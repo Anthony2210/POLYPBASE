@@ -1318,7 +1318,7 @@ for (const [language, prefix, options, names] of [
     }).render('ZoneProbeChart');
     const group = periodGroup(view);
     assert.equal(group.props.role, 'group');
-    assert.equal(group.props['aria-label'], view.copy.probePeriod);
+    assert.equal(group.props['aria-label'], view.copy.commonDisplayedPeriod);
     assert.deepEqual(
       periodButtons(view).map((node) => view.text(node)),
       options,

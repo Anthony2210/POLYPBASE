@@ -227,16 +227,6 @@
       "source_sha256": "0ad843616f6c4d64ca2890cc0165cc0fa2b94bcd6a182f0ddf8d992a814e7f04"
     }
   },
-  "probePeriod": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "6e8826337cfa45cfef797724e1eed77371b9c704bdadb5da93e9ac1e5a9d122f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "5d9a23cfcca2bb6a980fed96a0a7933c019fa3264fb09f4fb8adb541a3532492"
-    }
-  },
   "probePeriodCustom": {
     "en": {
       "status": "ai",
@@ -379,16 +369,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "91a661b24f1bc2bf723557e11c049600681ce2c73fd5a1962281ba44e293a5fe"
-    }
-  },
-  "probeRetry": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852"
     }
   },
   "probeSeriesToggle": {

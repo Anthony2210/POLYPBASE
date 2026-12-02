@@ -176,7 +176,7 @@ test('zone cards retain factual zero temperatures, salinity, and capacity withou
   assert.equal(zoneFunctions.getZoneThermalStatus(entry), 'recorded');
   const html = renderZone(value);
   assert.match(html, /temperatureShort<\/small><strong>0\.0°C/);
-  assert.match(html, /zoneTarget<\/small><strong>0\.0°C/);
+  assert.match(html, /targetTemperature<\/small><strong>0\.0°C/);
   assert.match(html, /zoneSalinity<\/small><strong>0\.0/);
   assert.match(html, /zone-occupancy">0 \/ 0/);
   assert.match(html, /zone-card-target/);
@@ -194,7 +194,7 @@ test('zone target is never substituted for a missing observed temperature or vic
     }),
   );
   assert.match(targetOnly, /temperatureShort<\/small><strong>-/);
-  assert.match(targetOnly, /zoneTarget<\/small><strong>20\.0°C/);
+  assert.match(targetOnly, /targetTemperature<\/small><strong>20\.0°C/);
   assert.match(targetOnly, /zoneSalinity<\/small><strong>-/);
   assert.doesNotMatch(targetOnly, /zone-card-current/);
 
@@ -208,7 +208,7 @@ test('zone target is never substituted for a missing observed temperature or vic
   );
   const html = renderZone(observedOnly);
   assert.match(html, /temperatureShort<\/small><strong>0\.0°C/);
-  assert.match(html, /zoneTarget<\/small><strong>-/);
+  assert.match(html, /targetTemperature<\/small><strong>-/);
   assert.doesNotMatch(html, /zone-card-target|zone-card-current/);
 });
 
@@ -339,7 +339,7 @@ for (const status of ['idle', 'loading', 'error']) {
     assert.equal(buttons.length, status === 'error' ? 1 : 0);
     if (status === 'error') {
       assert.equal(buttons[0].props.type, 'button');
-      assert.equal(buttons[0].props.children, 'boxCollectionRetry');
+      assert.equal(buttons[0].props.children, 'commonTryAgain');
       buttons[0].props.onClick();
       assert.equal(retries, 1);
     }
@@ -412,7 +412,7 @@ for (const isPhoneLayout of [false, true]) {
       assert.equal(option.props.type, 'button');
       const row = renderToStaticMarkup(option);
       const statusKey =
-        index === 0 ? 'boxInventoryStatusActive' : 'boxInventoryStatusPending';
+        index === 0 ? 'commonActiveBoxFilter' : 'boxInventoryStatusPending';
       assert.ok(row.includes(`<span class="sr-only">${statusKey}</span>`));
       assert.match(row, /suggestion-identity/);
       assert.match(row, /suggestion-reading/);

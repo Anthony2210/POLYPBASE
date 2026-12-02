@@ -19,7 +19,6 @@ export const boxCreation = {
     en: 'Create another box',
     ja: '別の容器を作成',
   },
-  createBoxClose: { fr: 'Fermer', en: 'Close', ja: '閉じる' },
   createBoxConnectionPending: {
     fr: 'Connexion au serveur interrompue. La création reprendra automatiquement.',
     en: 'Connection to the server interrupted. Creation will resume automatically.',
@@ -34,7 +33,6 @@ export const boxCreation = {
     fr: 'Preuve ADN (facultatif)',
     en: 'DNA evidence (optional)',
   },
-  createBoxEnteredOn: { fr: 'Date d’entrée', en: 'Entry date', ja: '登録日' },
   createBoxForbidden: {
     fr: 'Ce compte ne peut pas créer de boîte. Merci de contacter un administrateur.',
     en: 'This account cannot create boxes. Please contact your administrator.',
@@ -87,24 +85,16 @@ export const boxCreation = {
     fr: 'La création précédente ne peut pas encore être confirmée. La vérification reprendra automatiquement. La création reste indisponible.',
     en: 'The previous creation cannot yet be confirmed. Verification will resume automatically. Creation remains unavailable.',
   },
-  createBoxRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
-  createBoxSelectZone: {
-    fr: 'Choisir un emplacement',
-    en: 'Choose a location',
-    ja: '設置場所を選択',
-  },
   createBoxSelectedStrain: { fr: 'Souche sélectionnée', en: 'Selected strain' },
   createBoxStorageUnavailable: {
     fr: 'Ce navigateur ne permet pas de créer une boîte pour le moment. Rechargez la page puis réessayez.',
     en: 'This browser cannot create a box right now. Reload the page and try again.',
     ja: '現在、このブラウザーでは容器を作成できません。ページを再読み込みして、もう一度お試しください。',
   },
-  createBoxStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
   createBoxStrainFixed: {
     fr: 'Cette souche est fixée pour la création.',
     en: 'This strain is fixed for this creation.',
   },
-  createBoxStrainLabel: { fr: 'Souche', en: 'Strain', ja: '系統' },
   createBoxStrainNoMatch: {
     fr: 'Aucune souche ne correspond à cette recherche.',
     en: 'No strain matches this search.',
@@ -122,7 +112,6 @@ export const boxCreation = {
     ja: '容器を作成しました',
   },
   createBoxTitle: { fr: 'Nouvelle boîte', en: 'New box', ja: '容器を作成' },
-  createBoxZone: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   creationContinueNo: { fr: 'Non', en: 'No' },
   creationContinueYes: { fr: 'Oui', en: 'Yes' },
 };

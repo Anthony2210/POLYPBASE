@@ -1,5 +1,4 @@
 export const taxonomy = {
-  adminTabSpecies: { fr: 'Espèces', en: 'Species' },
   quickStrainBackToStrain: {
     fr: 'Revenir à la souche',
     en: 'Back to strain',
@@ -54,7 +53,6 @@ export const taxonomy = {
   },
   speciesCatalogStrain: { fr: 'souche', en: 'strain' },
   speciesCatalogStrains: { fr: 'souches', en: 'strains' },
-  speciesCatalogTitle: { fr: 'Espèces', en: 'Species' },
   speciesCreateAboveSpeciesRank: {
     fr: 'Ce rang ne permet pas de vérifier une référence au niveau espèce.',
     en: 'This rank cannot verify a species-level reference.',
@@ -259,7 +257,6 @@ export const taxonomy = {
     ja: '生物情報の参照データを読み込めませんでした。',
   },
   taxonomyNameByLanguage: { fr: 'Nom', en: 'Name', ja: '名称' },
-  taxonomyRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   taxonomyScientificName: {
     fr: 'Nom scientifique',
     en: 'Scientific name',
