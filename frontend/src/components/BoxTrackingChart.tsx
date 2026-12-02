@@ -31,6 +31,8 @@ import TemperatureHistoryStatus from './TemperatureHistoryStatus';
 import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
 import { useHistoricalTemperatures } from '../hooks/useHistoricalTemperatures';
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
+import { useTemperatureSetpoints } from '../hooks/useTemperatureSetpoints';
+import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import { useBoxHistory, type BoxHistoryState } from '../hooks/useBoxHistory';
 import { projectBoxHistory } from '../utils/boxHistory';
 import BoxHistoryStatus from './BoxHistoryStatus';
@@ -263,12 +265,32 @@ export default function BoxTrackingChart({
     () => weeklyTrendTemperatures(historicalTemperatures.points),
     [historicalTemperatures.points],
   );
+  // The setpoint fill is display-only: the server marks every week
+  // `zone_setpoint` so it can never be mistaken for a measurement.
+  const setpointTemperatures = useTemperatureSetpoints(
+    boxId,
+    historicalRefreshScope,
+  );
+  const setpointWeeks = useMemo(
+    () => setpointTrendTemperatures(setpointTemperatures.points),
+    [setpointTemperatures.points],
+  );
   const chartTemperatures = useMemo(
     () =>
       boxId == null
         ? temperatures
-        : [...temperatureHistory.points, ...weeklyTemperatures],
-    [boxId, temperatureHistory.points, temperatures, weeklyTemperatures],
+        : [
+            ...temperatureHistory.points,
+            ...weeklyTemperatures,
+            ...setpointWeeks,
+          ],
+    [
+      boxId,
+      temperatureHistory.points,
+      temperatures,
+      weeklyTemperatures,
+      setpointWeeks,
+    ],
   );
   const preparedData = useMemo(
     () => ({

@@ -17,7 +17,9 @@ MAX_TEMPERATURE_RANGE_DAYS = 366
 
 def identity_box_ids(box):
     """Return the canonical box and the retired same-institution identities merged into it."""
-    merged = Box.objects.filter(merged_into_id=box.pk, organization_id=box.organization_id)
+    merged = Box.objects.filter(
+        merged_into_id=box.pk, organization_id=box.organization_id
+    )
     return [box.pk, *merged.order_by("pk").values_list("pk", flat=True)]
 
 
@@ -30,25 +32,35 @@ def box_temperature_queryset(box, start, end):
     """
     # Preserve the detail serializer's UTC datetime.date() boundaries, rather
     # than silently changing historical attribution to the active timezone.
-    occupancy = BoxLocation.objects.filter(
-        Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
-        box__organization_id=box.organization_id,
-        thermal_zone__organization_id=box.organization_id,
-        thermal_zone_id=OuterRef("thermal_zone_id"),
-    ).annotate(
-        start_day=TruncDate("starts_at", tzinfo=datetime_timezone.utc),
-        end_day=Coalesce(
-                    TruncDate("ends_at", tzinfo=datetime_timezone.utc),
-                    Value(timezone.localdate()),
-                ),
-    ).filter(start_day__lte=OuterRef("date")).filter(
-        Q(end_date_unknown=True, start_day=OuterRef("date"))
-        | Q(end_date_unknown=False, end_day__gte=OuterRef("date"))
+    occupancy = (
+        BoxLocation.objects.filter(
+            Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
+            box__organization_id=box.organization_id,
+            thermal_zone__organization_id=box.organization_id,
+            thermal_zone_id=OuterRef("thermal_zone_id"),
+        )
+        .annotate(
+            start_day=TruncDate("starts_at", tzinfo=datetime_timezone.utc),
+            end_day=Coalesce(
+                TruncDate("ends_at", tzinfo=datetime_timezone.utc),
+                Value(timezone.localdate()),
+            ),
+        )
+        .filter(start_day__lte=OuterRef("date"))
+        .filter(
+            Q(end_date_unknown=True, start_day=OuterRef("date"))
+            | Q(end_date_unknown=False, end_day__gte=OuterRef("date"))
+        )
     )
-    return DailyTemperature.objects.filter(
-        thermal_zone__organization_id=box.organization_id,
-        date__range=(start, end),
-    ).filter(Exists(occupancy)).select_related("thermal_zone").order_by("date", "thermal_zone_id")
+    return (
+        DailyTemperature.objects.filter(
+            thermal_zone__organization_id=box.organization_id,
+            date__range=(start, end),
+        )
+        .filter(Exists(occupancy))
+        .select_related("thermal_zone")
+        .order_by("date", "thermal_zone_id")
+    )
 
 
 def _recorded_code(box):
@@ -62,23 +74,38 @@ def _utc_day(value):
 def temperature_support_periods(box):
     """Recorded periods per identity; each keeps the box record it came from."""
     ids = identity_box_ids(box)
-    boxes = {row.pk: row for row in Box.objects.filter(pk__in=ids, organization_id=box.organization_id)}
+    boxes = {
+        row.pk: row
+        for row in Box.objects.filter(pk__in=ids, organization_id=box.organization_id)
+    }
     today = timezone.localdate()
     periods = []
-    for location in BoxLocation.objects.filter(
-        box_id__in=ids, thermal_zone__organization_id=box.organization_id,
-    ).select_related("thermal_zone").order_by("starts_at", "pk"):
+    for location in (
+        BoxLocation.objects.filter(
+            box_id__in=ids,
+            thermal_zone__organization_id=box.organization_id,
+        )
+        .select_related("thermal_zone")
+        .order_by("starts_at", "pk")
+    ):
         start = _utc_day(location.starts_at)
         unknown = location.end_date_unknown
-        periods.append({
-            "location_id": location.pk, "box_id": location.box_id,
-            "box_code": _recorded_code(boxes[location.box_id]),
-            "zone_id": location.thermal_zone_id, "zone_name": location.thermal_zone.name,
-            "start": start, "end_unknown": unknown,
-            # An unknown end proves only the recorded start day.
-            "last_proven_day": start if unknown else (_utc_day(location.ends_at) or today),
-            "open_ended": unknown or location.ends_at is None,
-        })
+        periods.append(
+            {
+                "location_id": location.pk,
+                "box_id": location.box_id,
+                "box_code": _recorded_code(boxes[location.box_id]),
+                "zone_id": location.thermal_zone_id,
+                "zone_name": location.thermal_zone.name,
+                "start": start,
+                "end_unknown": unknown,
+                # An unknown end proves only the recorded start day.
+                "last_proven_day": start
+                if unknown
+                else (_utc_day(location.ends_at) or today),
+                "open_ended": unknown or location.ends_at is None,
+            }
+        )
     return periods
 
 
@@ -91,24 +118,39 @@ def location_provenance_conflicts(box):
     periods = temperature_support_periods(box)
     conflicts = []
     for index, first in enumerate(periods):
-        for second in periods[index + 1:]:
-            if first["box_id"] == second["box_id"] or first["zone_id"] == second["zone_id"]:
+        for second in periods[index + 1 :]:
+            if (
+                first["box_id"] == second["box_id"]
+                or first["zone_id"] == second["zone_id"]
+            ):
                 continue
             first_end = None if first["open_ended"] else first["last_proven_day"]
             second_end = None if second["open_ended"] else second["last_proven_day"]
-            overlaps = (
-                (first_end is None or second["start"] <= first_end)
-                and (second_end is None or first["start"] <= second_end)
+            overlaps = (first_end is None or second["start"] <= first_end) and (
+                second_end is None or first["start"] <= second_end
             )
             if overlaps:
-                conflicts.append({
-                    "locations": [
-                        {key: period[key] for key in ("location_id", "box_id", "box_code", "zone_id", "zone_name")}
-                        | {"end_unknown": period["end_unknown"]}
-                        for period in (first, second)
-                    ],
-                    "basis": "end_unknown" if first["end_unknown"] or second["end_unknown"] else "recorded",
-                })
+                conflicts.append(
+                    {
+                        "locations": [
+                            {
+                                key: period[key]
+                                for key in (
+                                    "location_id",
+                                    "box_id",
+                                    "box_code",
+                                    "zone_id",
+                                    "zone_name",
+                                )
+                            }
+                            | {"end_unknown": period["end_unknown"]}
+                            for period in (first, second)
+                        ],
+                        "basis": "end_unknown"
+                        if first["end_unknown"] or second["end_unknown"]
+                        else "recorded",
+                    }
+                )
     return conflicts
 
 
@@ -121,12 +163,19 @@ def temperature_history_point(temperature, support_periods=None):
     point = temperature_history_point_values(temperature)
     if support_periods is not None:
         point["supported_by"] = [
-            {"location_id": period["location_id"], "box_id": period["box_id"], "box_code": period["box_code"]}
+            {
+                "location_id": period["location_id"],
+                "box_id": period["box_id"],
+                "box_code": period["box_code"],
+            }
             for period in support_periods
             if period["zone_id"] == temperature.thermal_zone_id
             and period["start"] <= temperature.date
-            and (temperature.date == period["start"] if period["end_unknown"]
-                 else temperature.date <= period["last_proven_day"])
+            and (
+                temperature.date == period["start"]
+                if period["end_unknown"]
+                else temperature.date <= period["last_proven_day"]
+            )
         ]
     return point
 
@@ -137,11 +186,13 @@ def temperature_history_point_values(temperature):
         "average_temperature_c": float(temperature.average_temperature_c),
         "min_temperature_c": (
             float(temperature.min_temperature_c)
-            if temperature.min_temperature_c is not None else None
+            if temperature.min_temperature_c is not None
+            else None
         ),
         "max_temperature_c": (
             float(temperature.max_temperature_c)
-            if temperature.max_temperature_c is not None else None
+            if temperature.max_temperature_c is not None
+            else None
         ),
         "zone_id": temperature.thermal_zone_id,
         "zone_name": temperature.thermal_zone.name,
@@ -155,20 +206,47 @@ def box_historical_temperature_queryset(box, start, end):
     Pending associations are excluded from the confirmed series.
     """
     first_week = start - timedelta(days=start.weekday())
-    return HistoricalTemperatureReading.objects.filter(
-        biological_measurement__box_id=box.pk,
-        biological_measurement__duplicate_of__isnull=True,
-        biological_measurement__box__merged_into__isnull=True,
-        biological_measurement__box__organization_id=box.organization_id,
-        association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
-        biological_measurement__week_start__gte=first_week,
-        biological_measurement__week_start__lte=end,
-    ).annotate(evidence_total=Count("evidences")).select_related(
-        "biological_measurement",
-    ).order_by("biological_measurement__week_start", "pk")
+    return (
+        HistoricalTemperatureReading.objects.filter(
+            biological_measurement__box_id=box.pk,
+            biological_measurement__duplicate_of__isnull=True,
+            biological_measurement__box__merged_into__isnull=True,
+            biological_measurement__box__organization_id=box.organization_id,
+            association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+            biological_measurement__week_start__gte=first_week,
+            biological_measurement__week_start__lte=end,
+        )
+        .annotate(evidence_total=Count("evidences"))
+        .select_related(
+            "biological_measurement",
+        )
+        .order_by("biological_measurement__week_start", "pk")
+    )
 
 
-def historical_temperature_history_point(reading):
+def historical_reading_zone_ids(box, readings):
+    """Display-only zone occupied on each reading's measurement day.
+
+    The latest recorded start wins an overlapping conflict, like the chart's
+    location bands; a reading without recorded occupancy keeps ``None``.
+    """
+    periods = temperature_support_periods(box) if readings else []
+    if not periods:
+        return {}
+    zone_ids = {}
+    for reading in readings:
+        day = reading.biological_measurement.measured_on
+        zone_id = None
+        for period in periods:
+            if period["start"] <= day and (
+                period["open_ended"] or day <= period["last_proven_day"]
+            ):
+                zone_id = period["zone_id"]
+        zone_ids[reading.pk] = zone_id
+    return zone_ids
+
+
+def historical_temperature_history_point(reading, thermal_zone_id=None):
     return historical_temperature_point(
         reading_id=reading.pk,
         biological_measurement_id=reading.biological_measurement_id,
@@ -178,4 +256,5 @@ def historical_temperature_history_point(reading):
         temperature_c=reading.temperature_c,
         evidence_count=reading.evidence_total,
         association_status=reading.association_status,
+        thermal_zone_id=thermal_zone_id,
     )

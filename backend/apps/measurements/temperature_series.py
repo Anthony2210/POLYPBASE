@@ -43,13 +43,22 @@ def agreed_temperature(values: Iterable[str]) -> str:
 def iso_week_bounds(iso_year: int, iso_week: int) -> tuple[date, date]:
     if type(iso_year) is not int or type(iso_week) is not int:
         raise ValueError("ISO year and week must be integers.")
-    return date.fromisocalendar(iso_year, iso_week, 1), date.fromisocalendar(iso_year, iso_week, 7)
+    return date.fromisocalendar(iso_year, iso_week, 1), date.fromisocalendar(
+        iso_year, iso_week, 7
+    )
 
 
 def historical_temperature_point(
-    *, reading_id: int, biological_measurement_id: int, box_id: int,
-    iso_year: int, iso_week: int, temperature_c: str, evidence_count: int,
+    *,
+    reading_id: int,
+    biological_measurement_id: int,
+    box_id: int,
+    iso_year: int,
+    iso_week: int,
+    temperature_c: str,
+    evidence_count: int,
     association_status: str,
+    thermal_zone_id: int | None = None,
 ) -> dict | None:
     """Project explicitly supplied, authorized scalars without ORM access.
 
@@ -82,16 +91,22 @@ def historical_temperature_point(
         "measured_at": None,
         "biological_measurement_id": biological_measurement_id,
         "box_id": box_id,
-        "thermal_zone_id": None,
+        "thermal_zone_id": thermal_zone_id,
         "probe_id": None,
         "evidence_count": evidence_count,
     }
 
 
 def daily_temperature_point(
-    *, reading_id: int, box_id: int, thermal_zone_id: int, day: str,
-    average_temperature_c: str, min_temperature_c: str | None,
-    max_temperature_c: str | None, measurement_count: int,
+    *,
+    reading_id: int,
+    box_id: int,
+    thermal_zone_id: int,
+    day: str,
+    average_temperature_c: str,
+    min_temperature_c: str | None,
+    max_temperature_c: str | None,
+    measurement_count: int,
 ) -> dict:
     """Project a stored daily aggregate, without asserting its acquisition source."""
     parsed_day = date.fromisoformat(day)
@@ -104,21 +119,37 @@ def daily_temperature_point(
     if type(measurement_count) is not int or measurement_count < 0:
         raise ValueError("A stored nonnegative measurement count is required.")
     return {
-        "id": reading_id, "key": f"daily_aggregate:{reading_id}",
-        "source_kind": "daily_aggregate", "temporal_precision": "calendar_day",
-        "statistic": "daily_mean", "temperature_c": average_temperature_c, "unit": "degC",
-        "interval_start": day, "interval_end": day,
-        "measured_on": day, "measured_at": None,
-        "biological_measurement_id": None, "box_id": box_id,
-        "thermal_zone_id": thermal_zone_id, "probe_id": None,
-        "min_temperature_c": min_temperature_c, "max_temperature_c": max_temperature_c,
-        "measurement_count": measurement_count, "acquisition_origin": "not_recorded",
+        "id": reading_id,
+        "key": f"daily_aggregate:{reading_id}",
+        "source_kind": "daily_aggregate",
+        "temporal_precision": "calendar_day",
+        "statistic": "daily_mean",
+        "temperature_c": average_temperature_c,
+        "unit": "degC",
+        "interval_start": day,
+        "interval_end": day,
+        "measured_on": day,
+        "measured_at": None,
+        "biological_measurement_id": None,
+        "box_id": box_id,
+        "thermal_zone_id": thermal_zone_id,
+        "probe_id": None,
+        "min_temperature_c": min_temperature_c,
+        "max_temperature_c": max_temperature_c,
+        "measurement_count": measurement_count,
+        "acquisition_origin": "not_recorded",
     }
 
 
 def probe_temperature_point(
-    *, reading_id: int, box_id: int, thermal_zone_id: int, probe_id: int,
-    measured_at: str, temperature_c: str, source: str,
+    *,
+    reading_id: int,
+    box_id: int,
+    thermal_zone_id: int,
+    probe_id: int,
+    measured_at: str,
+    temperature_c: str,
+    source: str,
 ) -> dict:
     """Project a genuine probe record; a zone/Box match must be authorized upstream."""
     timestamp = datetime.fromisoformat(measured_at)
@@ -126,11 +157,20 @@ def probe_temperature_point(
         raise ValueError("A genuine timestamp with an explicit offset is required.")
     temperature_decimal(temperature_c)
     return {
-        "id": reading_id, "key": f"probe_observation:{reading_id}",
-        "source_kind": "probe_observation", "temporal_precision": "timestamp",
-        "statistic": "individual_reading", "temperature_c": temperature_c, "unit": "degC",
-        "interval_start": None, "interval_end": None,
-        "measured_on": None, "measured_at": measured_at,
-        "biological_measurement_id": None, "box_id": box_id,
-        "thermal_zone_id": thermal_zone_id, "probe_id": probe_id, "source": source,
+        "id": reading_id,
+        "key": f"probe_observation:{reading_id}",
+        "source_kind": "probe_observation",
+        "temporal_precision": "timestamp",
+        "statistic": "individual_reading",
+        "temperature_c": temperature_c,
+        "unit": "degC",
+        "interval_start": None,
+        "interval_end": None,
+        "measured_on": None,
+        "measured_at": measured_at,
+        "biological_measurement_id": None,
+        "box_id": box_id,
+        "thermal_zone_id": thermal_zone_id,
+        "probe_id": probe_id,
+        "source": source,
     }

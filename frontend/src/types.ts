@@ -160,9 +160,24 @@ export type HistoricalTemperaturePoint = {
   measured_at: null;
   biological_measurement_id: number;
   box_id: number;
-  thermal_zone_id: null;
+  // Zone occupied on the reading's measurement day; null without recorded occupancy.
+  thermal_zone_id: number | null;
   probe_id: null;
   evidence_count: number;
+};
+
+// Display-only zone setpoint week: never a measurement and never a reading id.
+export type BoxSetpointWeek = {
+  id: string;
+  source_kind: 'zone_setpoint';
+  temperature_c: string;
+  iso_year: number;
+  iso_week: number;
+  // Clipped to the covered run; the ISO week stays the anchor and tooltip title.
+  interval_start: string;
+  interval_end: string;
+  zone_id: number;
+  zone_name: string;
 };
 
 export type LocationConflict = {

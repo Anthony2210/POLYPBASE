@@ -278,7 +278,6 @@ test('chart renders week-only readings as a titled week with a measured period, 
     chartSource,
     /point\.week\s*\?\s*`\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
   );
-  assert.match(chartSource, /bio-trend-week-span/);
   assert.match(
     chartSource,
     /point\.week\?\.valueText \?\? String\(point\.average_temperature_c\)/,
@@ -295,8 +294,9 @@ test('chart renders week-only readings as a titled week with a measured period, 
         average_temperature_c: 12,
         week: { id: 2, start: '2026-01-12', end: '2026-01-18' },
       },
-    ])[0].uncertain,
-    true,
+    ])[0].stepDate ?? null,
+    null,
+    'two week-only readings draw one continuous probe-style line',
   );
   assert.equal(
     chart.buildTemperatureConnections([
@@ -373,7 +373,7 @@ test('generic temperature copy replaces imported labels and removed legend wordi
   }
 });
 
-test('weekly and daily points share visibility while preserving ids, square markers and scale handling', () => {
+test('weekly and daily points share visibility while preserving ids and scale handling', () => {
   assert.match(
     chartSource,
     /temperaturePointId[\s\S]*temperature-week-\$\{point\.week\.id\}/,
@@ -385,18 +385,6 @@ test('weekly and daily points share visibility while preserving ids, square mark
   assert.match(
     chartSource,
     /const temperatureDetails = temperatureVisible \? allTemperatureDetails : \[\]/,
-  );
-  assert.match(
-    chartSource,
-    /<rect\s+className="bio-trend-dot is-temperature is-weekly"/,
-  );
-  assert.doesNotMatch(
-    chartSource,
-    /<circle\s+className="bio-trend-dot is-temperature"/,
-  );
-  assert.match(
-    chartSource,
-    /point\.week\s*\?\s*\(?\s*<line\s+className="bio-trend-week-span"/,
   );
   assert.match(chartSource, /historicalTemperature\?: string/);
   assert.match(chartSource, /labels\.temperature\} \(°C\)/);
@@ -423,6 +411,11 @@ function TrendChart() {}
 test('Box tracking forwards daily and weekly readings independently of biology and source failures', () => {
   const jsx = (type, props) => ({ type, props });
   const historical = utilities(async () => response([]));
+  const setpoints = compile(read('../src/utils/setpointTemperature.ts'), {
+    '../api/client': resourceClient({
+      fetch: async () => response([]),
+    }),
+  });
   const daily = { date: '2026-01-08', average_temperature_c: 0, zone_id: 7 };
   const weekly = point(1, 2, '15.250');
   for (const compact of [false, true]) {
@@ -465,6 +458,15 @@ test('Box tracking forwards daily and weekly readings independently of biology a
             }),
           },
           '../utils/historicalTemperature': historical,
+          '../hooks/useTemperatureSetpoints': {
+            useTemperatureSetpoints: () => ({
+              points: [],
+              loading: false,
+              failed: false,
+              retry() {},
+            }),
+          },
+          '../utils/setpointTemperature': setpoints,
           '../hooks/useBoxHistory': {
             useBoxHistory: () => ({
               events: [],
@@ -559,14 +561,12 @@ test('zero, negative and above-usual-range weekly values retain exact text on an
   const path = geometry.temperatureLine(geometry.plottedTemperatures);
   assert.equal((path.match(/M/g) ?? []).length, 1);
   assert.equal((path.match(/L/g) ?? []).length, 2);
-  assert.ok(
-    [...chart.buildTemperatureConnections(geometry.plottedTemperatures)].every(
-      (connection) => connection.uncertain,
-    ),
-  );
-  assert.match(
-    chartSource,
-    /point\.average_temperature_c === 0\s*\?\s*layout\.zeroRadius/,
+  assert.deepEqual(
+    chart
+      .buildTemperatureConnections(geometry.plottedTemperatures)
+      .map((connection) => connection.stepDate ?? null),
+    [null, null],
+    'adjacent week-only readings connect without a move step',
   );
 });
 
@@ -630,7 +630,10 @@ test('overlapping weekly intervals remain visible with midpoint anchors clamped 
       geometry.plottedTemperatures,
     );
     assert.equal(connections.length, Math.max(0, expected.length - 1));
-    assert.ok([...connections].every((connection) => connection.uncertain));
+    assert.ok(
+      [...connections].every((connection) => connection.stepDate == null),
+      'clamped week-only readings connect without a move step',
+    );
   }
   assert.equal(JSON.stringify(weekly), snapshot);
 });
@@ -667,11 +670,17 @@ test('coincident weekly and daily anchors sort deterministically by display date
       expected,
     );
     assert.equal(geometry.plottedTemperatures.length, 4);
-    assert.ok(
-      [
-        ...chart.buildTemperatureConnections(geometry.plottedTemperatures),
-      ].every((connection) => connection.uncertain),
-    );
+    for (const connection of chart.buildTemperatureConnections(
+      geometry.plottedTemperatures,
+    )) {
+      assert.equal(
+        connection.stepDate != null,
+        connection.from.zone_id != null &&
+          connection.to.zone_id != null &&
+          connection.from.zone_id !== connection.to.zone_id,
+        'only a recorded zone change steps; every coincident pair stays flat',
+      );
+    }
   }
 });
 
