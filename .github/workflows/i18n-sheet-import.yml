@@ -1,0 +1,21 @@
+name: i18n sheet import
+
+on:
+  schedule:
+    - cron: '23 7 * * 1' # Monday, 07:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  import:
+    name: Import reviewed translations and propose a draft PR
+    if: github.ref == 'refs/heads/main' && vars.I18N_SHEET_AUTOMATION_ENABLED == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    uses: ./.github/workflows/i18n-sheet-import-run.yml
+    secrets:
+      # Pass the existing variable as a runtime secret so the called job masks it.
+      spreadsheet_id: ${{ vars.I18N_SHEET_SPREADSHEET_ID }}

@@ -92,7 +92,7 @@ npm run i18n:find -- overviewEmpty
 npm run i18n:find -- "No living box to display."
 ```
 
-Edit the key in its owning `frontend/src/i18n/sections/<section>.ts` file and its review record in the matching `frontend/src/i18n/status/<section>.json`. Add keys in sorted order and provide FR, EN, and JA for new copy. For a wording correction, check all three values in that same entry, update those that need to change, and preserve approved text unless the correction is explicit. The legacy catalog may still omit JA. Each EN value and each present JA value must have a status record. FR is reviewed in the PR and has no status record. If you add or rename a section, run `npm run i18n:generate-index`.
+Edit the key in its owning `frontend/src/i18n/sections/<section>.ts` file and its review record in the matching `frontend/src/i18n/status/<section>.json`. Add keys in sorted order and provide FR, EN, and JA for new copy. For a wording correction, check all three values in that same entry, update those that need to change, and preserve approved text unless the correction is explicit. The legacy catalog may still omit JA. Each EN value and each present JA value must have a status record. FR is reviewed in the PR and has no status record. If you add or rename a section, run `npm run i18n:generate-index` and update its [sheet metadata](../../frontend/src/i18n/sheet-sections.json). Keep its French display name stable unless the product owner has approved moving its sheet remarks.
 
 | Status | Required fields | Meaning |
 |---|---|---|
