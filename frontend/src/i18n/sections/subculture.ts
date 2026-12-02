@@ -84,6 +84,7 @@ export const subculture = {
   subcultureNoZones: {
     fr: 'Aucun emplacement actif disponible.',
     en: 'No active thermal zone available.',
+    ja: '利用できる有効な設置場所がありません。',
   },
   subcultureNote: {
     fr: 'Note du repiquage (facultatif)',

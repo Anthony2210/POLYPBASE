@@ -39,162 +39,270 @@
     "en": {
       "status": "ai",
       "source_sha256": "2bf38f1ed03eb6c31d26e322c370bc409aed0488ba063309c0b0c52ce409296e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2e299873d42a9023548da48a79a242be680063aee8dfe41a1a8c00a489fb5ff1"
     }
   },
   "adminLabAddLocation": {
     "en": {
       "status": "ai",
       "source_sha256": "8d3b4e733451226393f3f671eb639ce33cf1a0540dab6c29652877334051c69a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "db07192b3f0df91387b16dea0cd58633acaa0c8f0be2d049a9ca05bc8aca0659"
     }
   },
   "adminLabCapacityInvalid": {
     "en": {
       "status": "ai",
       "source_sha256": "1ae8537b9d69d4338b8f1c765c0857b430e8cd7ccb2d442b7860161cb46662e8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "66b7e0cbd1d9d8d4e7998efae79cf8732f5e49fd5f38050b8309887900c97981"
     }
   },
   "adminLabDeleteBoxCount": {
     "en": {
       "status": "ai",
       "source_sha256": "2659cc7278deafae6ca9fdc050991f6b4f15971ac1a37a5c35b9061e70534327"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fe65c276690dcbbdf83d428d32d28104d1845e7e6e37fcccf690fdb03dcd38f2"
     }
   },
   "adminLabDeleteChanged": {
     "en": {
       "status": "ai",
       "source_sha256": "4990ffcc3aa55d999edef8b54a22994e6db4f85cf3798c2ab018b1e712106a70"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "dfdd2d84d2310691d18bb5e5106fa8efc49433cf173a9118edc05d758ce7a154"
     }
   },
   "adminLabDeleteCheckError": {
     "en": {
       "status": "ai",
       "source_sha256": "0407c7bc769e419247c22abeebb529c7991f38be0f763b3951f93f0f41769968"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ef6519e4d6c5e13576ee078719b057bedda091a29c2abde86407ed31488950e7"
     }
   },
   "adminLabDeleteChecking": {
     "en": {
       "status": "ai",
       "source_sha256": "b186f6a4197c9d955f28268b68de313a0f6e5c48b71532c2eecb91e7b47f25a4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b3c5f69aaf29076bf696c5ccc30b39681d70aec82840c9374eb40151f0d15168"
     }
   },
   "adminLabDeleteHistory": {
     "en": {
       "status": "ai",
       "source_sha256": "5cac7a35b1633f137db516f225d4bfe19037177e52881e0850c074dadf251fc4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2197036f96c588bc707cc75b62469453f3955730baccce66a215db39f1b27750"
     }
   },
   "adminLabDeleteLocation": {
     "en": {
       "status": "ai",
       "source_sha256": "5e5d0216ce0b5b9ef8c015800730294a0ae3fb3f153f3015423b908dbe579d63"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e2d0a54968ead24efc0dffa6ac78fc606dceec34a0f586177a74a54cc2272cf8"
     }
   },
   "adminLabDeleteNeverUsed": {
     "en": {
       "status": "ai",
       "source_sha256": "658032ed6604af2dde3a01d6a9f9e2f4d4cd30d57d0e7fb799b3a9e2997a497c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "24a83c20a6c6d98a02c0178b03b9ed95deb2ac44626ba2a1f98181549aa13b6d"
     }
   },
   "adminLabDeleteNoBoxes": {
     "en": {
       "status": "ai",
       "source_sha256": "bd7191ac35e60be09102b72e3bf607dcbc0c8bfb981c949cf25ae84310073a12"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "12f51b7d25606d087ba676bc1ce7ffbafe390c1b1fc3d294b742bd88ae9fbc69"
     }
   },
   "adminLabDeleteOccupied": {
     "en": {
       "status": "ai",
       "source_sha256": "c01853b9ebb60d0fe6dd4b1cdd68c03b0ada1d1bb229e36f1dbf4f4f668710b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7cc5505dabc983f6f1e6e0bedaaf2123e711f18026c77c439f925d829c7f42df"
     }
   },
   "adminLabDeleteOneBox": {
     "en": {
       "status": "ai",
       "source_sha256": "34e67f5f7f6d2da47b9f1b7d9ea4d5538de3b817829a074f0ace39303be70cde"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "39d6aaa40976585a3c10be59cfd46f0b85631c8c66750ee255da1d51850a33d8"
     }
   },
   "adminLabDeleteTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "b7b9abc1db104855fb0cc2935ea9cc1233c2117fee1bd77ebb86f467fdd74337"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "34555621a706b76295e649ac11e4df0d9b306ea5b431935f482b6d6ca474762d"
     }
   },
   "adminLabDeleted": {
     "en": {
       "status": "ai",
       "source_sha256": "2e2246f90648cb68d18179d8a2f162a0a82aa5db667816f311dcb7e7f28afe52"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1e3c8d7784c2f16aebb8a594a414a4478043999fe822bc73a54e8a44611f491c"
     }
   },
   "adminLabDeleting": {
     "en": {
       "status": "ai",
       "source_sha256": "8bc870d6c98fce8c8214441859f64641be559686dc7912fc326045c6de1d742e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "685ecb984ac29ce868b226a6599304fa3a6635a640749836ea12d1da8eb8689c"
     }
   },
   "adminLabEditLocation": {
     "en": {
       "status": "ai",
       "source_sha256": "42e37604b638b62790fde6210fe9af90567961220206ec36e2739e075c85a7ae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "464c4ffd019e1e9691dcf0537c797353ef2b1c1d4833d3d463e5b74ae4547344"
     }
   },
   "adminLabEditTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "f057991053160779c6c2583e6bb35bf41910d76455bd44b6ebfe87e5976d77d4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f6c4549dab52796ee670ec7056b7e64937d1e189b172d3b2781b516865dd6ab7"
     }
   },
   "adminLabInactive": {
     "en": {
       "status": "ai",
       "source_sha256": "cdcf2ea348f7875813e276d3b9d1e076573a5e3d0e679e5cc9fe83df1750e8d0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac7c949f1211b7814bdd28a698e6c04e05e1a83f9f86e7ad43d2086d00e98afd"
     }
   },
   "adminLabLocationsTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "692cf7711c400f157be6932c3638065790f71a979b819cd39048e3840849b504"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "95c61170318a2851165109a8116a27a9ec36ef96bcfb0a8c211de5d568435655"
     }
   },
   "adminLabMaxCapacity": {
     "en": {
       "status": "ai",
       "source_sha256": "582910bb826f1fa5f9872423d63ca287fee9ab2de578854f43ce20b370e97542"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7cbe32a48454162d4c47cea72bd50fb5daa26afb6bc5b69ff04fbcab45d46b04"
     }
   },
   "adminLabNoLocations": {
     "en": {
       "status": "ai",
       "source_sha256": "55500c3b15181eb565d676f21bde4ba336da0c22d0aea60203ac568d30cdde8d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1befcc5702cff6c7f940e2d00333ef9bc0c37a9c8f9a5ff85cfdfdb842f208b5"
     }
   },
   "adminLabReferenceSalinity": {
     "en": {
       "status": "ai",
       "source_sha256": "d9a61b211664342a04f95c93e76e8b1b91cc631f99f089718466b2f80a504387"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f01a4ca13f9a5d09374a84dda070f81ede0ce44b9bb4e3d99c0c6faa6ed36e79"
     }
   },
   "adminLabSalinityInvalid": {
     "en": {
       "status": "ai",
       "source_sha256": "12b3953dd90c575a1537f2f41b40551f0ed9f5fe919e77d49f2245f2dcf6ef23"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c08ed68cdaab12bf98b2465073b5b88fd6dee091d893af116600c5b894d37abd"
     }
   },
   "adminLabSaved": {
     "en": {
       "status": "ai",
       "source_sha256": "e59801dfa1144250f1002b7684acb3a7db969c47a5ae478cbad65d5e13dda7ee"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4524036dd1bbb3eea93033cf33a2f45dd33c707952911888d3cff1da4d198c93"
     }
   },
   "adminLabTargetTemperatureField": {
     "en": {
       "status": "ai",
       "source_sha256": "402b89a6af9d7776e2c05743ac3ad89315b7f0fb41256fb1c98b5d631a6ca98d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8a3aafbeb315c01b078a27a1cde011f22610ab82ce96e80b227e2828f6bbff3b"
     }
   },
   "adminLabTemperatureInvalid": {
     "en": {
       "status": "ai",
       "source_sha256": "bf3ea0f4f0f101bb6f9ade10f3f0507cda023323956b5c7a641a1b3e001cfb7a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "555cfd490e0148b4e1d0312ca5a540128cbf629f6eae3cec726d63fbaf29c86c"
     }
   },
   "adminProbeNoZone": {

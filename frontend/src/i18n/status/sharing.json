@@ -21,12 +21,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "bf193cff314c410018e965e4d6f89ee5ad669049bdaacd113912a5ddd54d275e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a7419c32c0358d474aaf4679ec1491f1f2108f2aa9cba27f8fbc6986a7679dbc"
     }
   },
   "shareBoxSearchHint": {
     "en": {
       "status": "ai",
       "source_sha256": "cda21672e78d29d5a4deba57df85fa28419d8f478f4abd789831243dd6853144"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8630e7ade8e7bbeeb2225a08fae58de82a17b6347323f07681f43c725feb7908"
     }
   },
   "shareConfirmExpansion": {
@@ -189,6 +197,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "2f64934a7bb1852201224e9cb5b027b1748597f4f4fcc058928b8db0367169ab"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "673c5fa5d889030df44ca921e28c82363a09afe0d98308652a9c9882241454e1"
     }
   },
   "shareInstitution": {
@@ -213,12 +225,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "df2df3bc713a79064b75356c0d00c71fe5f98fbeb5939f60e7d2c69321f6d6db"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1ff57a29d7c9d11bdf61c1b80f2b289b44c1ea844824d4b94a0d52b6ba5fc858"
     }
   },
   "shareNoBox": {
     "en": {
       "status": "ai",
       "source_sha256": "453a59faa13ae12c757ff2ec2d2adae493e6bf8b64d6f3cdbef5647412635552"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b6aa86359f2e03d701d76fd5ea12a3b59c0d959c05bfa3c35aaf664f82c5a19b"
     }
   },
   "shareNull": {
@@ -267,6 +287,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "6facb64c9f89b7e30290f018002a485c926fd0c85686e7923bc9d6ae750b9a4b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e595f17fac1d8384c7287aa20ab48ec05476a9a557a524091c03727732582e76"
     }
   },
   "sharePolyps": {
@@ -279,12 +303,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "30b0e9a45aba4d1630554cb3ec0f721dea2e9bd4b76e6321b48eb096ac1617fb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a57b08a480b822a0a572b993391c292ede593bf8000b406675b180bbb16260fa"
     }
   },
   "shareSearch": {
     "en": {
       "status": "ai",
       "source_sha256": "733d1c742675f53792b10c780b3584b2197101e56f892ca382c35133ca6dce55"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "49c266baaaa70981ea188fa714d5c40cf13830d786a861c9943ae0d26a7f3fe9"
     }
   },
   "shareSpecies": {

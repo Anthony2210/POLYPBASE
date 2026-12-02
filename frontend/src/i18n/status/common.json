@@ -171,6 +171,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "f99214a439d5bd534955dadb3e4f83121d099c5a3d6766849dd3b2660dde77f0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2"
     }
   },
   "commonDisplayedPeriod": {
@@ -189,6 +193,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "0054dcc22f52336f9b9d0b13e97657702e2183a3b89f6d0202460f4bc8b7ffb0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "89a7b7c46e820047ad9902c204e790c39787d063b31fd5fcb228bcebf72b3bd5"
     }
   },
   "commonEntryDate": {
@@ -232,6 +240,10 @@
       "status": "validated",
       "source_sha256": "446de2fee69ee03cfe0562d73f1d2ca50125c065cd95d9f765c11b4bc93f004e",
       "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "27d88ee3b551fce0ad1004acf616914dfd3dbd5488e52edd723d23dd79d8bc50"
     }
   },
   "commonLatestRecord": {
@@ -346,6 +358,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "351f78964783ba2476ed0378a5d19329cdac2befebc6007e403ec408a41b0798"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "56205e12c20fb56849e82c95df6eabdd67382338c1cfc8f7ee7b8c41ae542e60"
     }
   },
   "commonStrain": {

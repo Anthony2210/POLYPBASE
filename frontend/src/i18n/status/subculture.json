@@ -259,6 +259,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "2c1ca50c03f542b35212b65c41f40dfee2f73588c9aa305007fcfc09ed85f6ee"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "52adca094c37f17d4892f226f15e7e37db5c225dcd418ed7445433fbfb56b9de"
     }
   },
   "subcultureNote": {

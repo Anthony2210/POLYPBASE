@@ -263,6 +263,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "50353733116bddbb44468aac282c6744d5c9226d62405d34f492e86216578a71"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b09e2ec9c5290a6d22781adab96ae8d191b0af92b7b8119bb3af7ae5a1db995"
     }
   },
   "historicalTemperatureWeek": {
@@ -447,6 +451,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "553b259444df6340447951983a16c0a9cb7038f6be5ac882772217f06e2e3ee2"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a45e94e8ee93cb604aaf16c787c1dc9cad56d72b3e03851214f0e997ec333915"
     }
   },
   "measurementCountsRequired": {

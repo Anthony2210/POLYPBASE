@@ -12,6 +12,7 @@ export const overview = {
   overviewEmpty: {
     fr: 'Aucune boîte vivante à afficher.',
     en: 'No living box to display.',
+    ja: '表示できる、生体が入った容器はありません。',
   },
   overviewFilterAllSpecies: {
     fr: 'Toutes les espèces',

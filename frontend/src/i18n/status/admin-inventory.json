@@ -3,6 +3,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "39e48ae3cbc33beb2e0207315df508f251bec740dd5642fa71d97cefddcf66d6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c1f88e9d6c4145cf0530ae020155384d5688d70ed82a07a35d783bbc4b32238c"
     }
   },
   "boxInventoryActions": {
@@ -21,6 +25,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "b19130df69c13f66d2189f9ddc57aa87454908016e7c995c818da6a05e1c839d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7449bfbeced7ad72056c1d5ff109578775bbd8df3e051481516194a7f28da5e8"
     }
   },
   "boxInventoryAgeSuggestions": {
@@ -686,12 +694,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "1283e52e82c9e25caacf6d7d85ee44801469e7d2499171ceb5d42aa5de67bfa8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a37a47b21164e7baea6e21c0332ccc2a0273054a01f81feee5c183b4191715f7"
     }
   },
   "boxInventorySuspectedInactive": {
     "en": {
       "status": "ai",
       "source_sha256": "d42641a0b7f4d560b9a8d75cb564e990492cf9e7d8a584c2e7fdd4b0146b9c9d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bbd94b645c9f77a4dd18609c29172a04af6fc177dec23f800c95ee775b001ef7"
     }
   }
 }

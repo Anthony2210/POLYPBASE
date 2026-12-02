@@ -7,6 +7,7 @@ export const boxLifecycle = {
   boxActivateForbidden: {
     fr: 'Seul un administrateur peut réactiver le suivi de cette boîte. Merci de contacter un administrateur.',
     en: 'Only an administrator can enable tracking for this box. Please contact your administrator.',
+    ja: 'この容器の管理を再有効化できるのは管理者のみです。管理者にお問い合わせください。',
   },
   boxArchiveAction: {
     fr: 'Désactiver le suivi',

@@ -15,6 +15,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "32193d5ae2773bc249cbcfc377934da3018850cb914f0bb7346a6ddc3c4e3d5f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "cdc1031479454a558596d0596d24748d48dd904a149f18eacfbf68ca8606abc8"
     }
   },
   "boxArchiveAction": {

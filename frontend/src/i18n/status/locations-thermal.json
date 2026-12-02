@@ -321,6 +321,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "81842a954ec66e31d3ef785ca9f6255134d125243670ffbb4d0b5b0151264873"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c5378f3b1445cb99421f56957bc68cc6f86e678a3aecd304825d2201a52f8d45"
     }
   },
   "temperatureShort": {
@@ -506,6 +510,10 @@
       "status": "validated",
       "source_sha256": "c28aa6066d69d6e708e47947b315a923db8bc78edf6a27c811591b8abcff10d1",
       "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5e561017c8169c76a3ae58c95a68fc84bb94c5db2cc0878f228ffd09f4fbc7c6"
     }
   },
   "zoneMovementExitsEmpty": {
@@ -548,12 +556,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "39e6a000d69426def7118aea21685acfc3c9db7f69b90efe1eaeee7d3e5750c7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b7ed0ac970679c184ea8e44d138b78b5819053c12f042bc08466852d61dc1dc1"
     }
   },
   "zoneMovementHistoricalExit": {
     "en": {
       "status": "ai",
       "source_sha256": "98bc9fff75a50f6c10429d8249dd22c254b9eb3edc6d1eb8a8ba2b91b3cf3dc9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "aa571871e9fbb61fe3b7c72529aece1320f44ccee3f84eb5239dc429e2317de2"
     }
   },
   "zoneMovementHistoryTitle": {
@@ -572,12 +588,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "aa0484ef54a0519aa6ab283ea2445a9cfa69d06c6b98da8d610afae656a510ed"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "436e55eb9750ae75d5bb847bac6adf4e4d320ec941b8f40bd9ce76967df4e489"
     }
   },
   "zoneMovementIntervalAcrossYears": {
     "en": {
       "status": "ai",
       "source_sha256": "6d6b22d84d0f06d917679104001e007ef8f55ecff7728656df95b2094a8c7a0e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1501077531c495f2d1543319b2e1b67cb7ce92a1ac63584de2fbd9d2cfe08874"
     }
   },
   "zoneMovementNext": {
@@ -728,30 +752,50 @@
     "en": {
       "status": "ai",
       "source_sha256": "0b8b58b9c833648d444c22521a89e462b58cdc2e4fee957094c53831bf6cd75d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "28c4502ec8e96ba8986ee610c74f2c07a84e48bd3b0f9e7a379a0b35000483fa"
     }
   },
   "zoneSalinityCreateTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "ca97936be16bd4623c8d2dd32d77b0bc8c81747195d9ef217a1ee2fd3ded898f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a0fca31e14b8d4f5960c85380533b21776980d7da9d0cabebd2630136ec6bec3"
     }
   },
   "zoneSalinityEditExpired": {
     "en": {
       "status": "ai",
       "source_sha256": "0a13a29d3b6bee0fad05d9164d7e8dce0321967ef5ed1a5838758a37d4799701"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5f334c99136265648904c5da8bcb0af491f3d5469d45b3315cca9f422a39351c"
     }
   },
   "zoneSalinityLatestTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "30511570b01035f02d8137113dfd908ac6d4ecb561d8609f690de0b933733e60"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "53e66d06e98259a8b5ba6685d3b8eda077e792b46d651c874987d3d342b3842c"
     }
   },
   "zoneSalinityNoReading": {
     "en": {
       "status": "ai",
       "source_sha256": "0f32371167f49e5f8a2543517b995d83c7e1efc8e6397d25e8b7268414541a69"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "131c99a5af962ff8825195daabdb5e6585b6801f3deb590b11f8c662df954299"
     }
   },
   "zoneSalinityNotes": {

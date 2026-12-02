@@ -52,10 +52,12 @@ export const adminAccounts = {
   manageDemoteToViewer: {
     fr: 'Rétrograder en lecteur',
     en: 'Demote to Read-only mode',
+    ja: '閲覧専用に降格',
   },
   manageErrorActiveResponsableRequired: {
     fr: 'Vous n’êtes plus responsable de cette institution. Merci de contacter un administrateur.',
     en: 'You are no longer a manager. Please contact your administrator.',
+    ja: 'この機関の責任者ではなくなりました。管理者にお問い合わせください。',
   },
   manageErrorInvitationNotPending: {
     fr: 'Cette invitation n’est plus en attente. La liste a été actualisée.',
@@ -75,6 +77,7 @@ export const adminAccounts = {
   manageErrorMembershipAdminRequired: {
     fr: 'Vous n’administrez plus cette institution. Rechargez la page. Merci de contacter un administrateur.',
     en: 'You no longer administer this institution. Reload the page. Please contact your administrator.',
+    ja: 'この機関の管理者ではなくなりました。ページを再読み込みしてください。管理者にお問い合わせください。',
   },
   manageErrorResponsableProtected: {
     fr: 'Le statut de responsable ne peut pas être modifié depuis cette interface.',
@@ -84,6 +87,7 @@ export const adminAccounts = {
   manageErrorResponsableRequired: {
     fr: 'Seul un responsable d’institution peut nommer ou modifier un administrateur. Merci de contacter un administrateur.',
     en: 'Only a manager can appoint or change an administrator. Please contact your administrator.',
+    ja: '管理者の任命や変更ができるのは機関の責任者のみです。管理者にお問い合わせください。',
   },
   manageFieldFirstName: { fr: 'Prénom', en: 'First name', ja: '名' },
   manageFieldLastName: { fr: 'Nom', en: 'Last name', ja: '姓' },

@@ -10,6 +10,7 @@ export const appNavigation = {
   adminPaginationLabel: {
     fr: 'Pagination des résultats',
     en: 'Results pagination',
+    ja: '結果のページ切り替え',
   },
   adminPreviousPage: {
     fr: 'Page précédente',
@@ -34,7 +35,11 @@ export const appNavigation = {
     en: 'Parent box',
     ja: '親容器',
   },
-  demoModeBanner: { fr: 'Mode démonstration', en: 'Demonstration mode' },
+  demoModeBanner: {
+    fr: 'Mode démonstration',
+    en: 'Demonstration mode',
+    ja: 'デモモード',
+  },
   ephyrae: { fr: 'Éphyr.', en: 'Ephyrae', ja: 'エフィラ' },
   ephyraeCountLabel: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ数' },
   ephyraeFull: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ' },
@@ -70,6 +75,7 @@ export const appNavigation = {
   organizationChoiceIntro: {
     fr: 'Choisissez la structure dans laquelle vous souhaitez travailler. Les données affichées et vos droits dépendent de la structure sélectionnée.',
     en: 'Each institution keeps its own data and permissions. Choose the working context for this session.',
+    ja: '表示されるデータと利用できる操作は機関によって異なります。このセッションで作業する機関を選択してください。',
   },
   organizationChoiceLoading: {
     fr: 'Chargement du compte',
@@ -85,6 +91,7 @@ export const appNavigation = {
   organizationMenuTitle: {
     fr: 'Institution de travail',
     en: 'Working institution',
+    ja: '現在の機関',
   },
   pageLoadErrorTitle: {
     fr: 'Page indisponible',

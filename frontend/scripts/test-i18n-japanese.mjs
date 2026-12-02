@@ -96,8 +96,31 @@ test('Japanese uses localized values and falls back to English for untranslated 
   const ja = createTranslator('ja');
   assert.equal(ja('createBoxTitle'), '容器を作成');
   assert.equal(ja('back'), '戻る');
-  assert.equal(ja('boxActivateForbidden'), en('boxActivateForbidden'));
   assert.equal(ja('missingKeyForTest'), 'missingKeyForTest');
+  // Real keys without Japanese are the PR's purpose, so prove the English
+  // fallback with a synthetic untranslated key in a test-only catalog.
+  const synthetic = moduleLoader({
+    'src/i18n/sections/index.ts': {
+      sections: [
+        {
+          testOnlyUntranslated: {
+            fr: 'Uniquement en français',
+            en: 'English only, no Japanese',
+          },
+        },
+      ],
+    },
+  })('src/i18n/index.ts');
+  const syntheticJa = synthetic.createTranslator('ja');
+  const syntheticEn = synthetic.createTranslator('en');
+  assert.equal(
+    syntheticJa('testOnlyUntranslated'),
+    'English only, no Japanese',
+  );
+  assert.equal(
+    syntheticJa('testOnlyUntranslated'),
+    syntheticEn('testOnlyUntranslated'),
+  );
 });
 
 test('Japanese create-box count composition preserves zero and singular/plural selection', () => {

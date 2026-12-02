@@ -103,6 +103,7 @@ export const movements = {
   movementErrorForbidden: {
     fr: 'Ce compte n’est pas autorisé à corriger ce mouvement.',
     en: 'This account is not allowed to correct this movement.',
+    ja: 'このアカウントでは、この移動記録を修正できません。管理者にお問い合わせください。',
   },
   movementErrorFuture: {
     fr: 'Un mouvement enregistré ne peut pas être daté dans le futur.',
@@ -147,6 +148,7 @@ export const movements = {
   movementErrorProvenance: {
     fr: 'La provenance de ce mouvement n’est pas établie. Seul son commentaire peut être corrigé.',
     en: 'The provenance of this movement is not established. Only its comment can be corrected.',
+    ja: 'この移動の経緯は確認できません。修正できるのはコメントのみです。',
   },
   movementErrorRefresh: {
     fr: 'Impossible d’actualiser la fiche. Réessayez avant toute nouvelle correction.',
@@ -198,6 +200,7 @@ export const movements = {
   movementKindUnclassified: {
     fr: 'Provenance non établie',
     en: 'Provenance not established',
+    ja: '移動の経緯を確認できません',
   },
   movementNoNotes: {
     fr: 'Aucun commentaire.',

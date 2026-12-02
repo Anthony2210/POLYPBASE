@@ -9,30 +9,50 @@
     "en": {
       "status": "ai",
       "source_sha256": "7604df87a441589f2f6fe29613eee33ff4b8f15b4305f78b7432f328f5477c2d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0233a89242653f1203621691664281b35ff8f6a7676c25bff518d62f937c4c5b"
     }
   },
   "speciesCodeDataIssue": {
     "en": {
       "status": "ai",
       "source_sha256": "e2aba87637d51ee2cfde2c570a51025fac9bd3e309a9f27c94394a602853cc60"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2075a079d2f8d33498d4823b861207d978c34eb0464321b41e995fc4d9850f99"
     }
   },
   "speciesCodeExhausted": {
     "en": {
       "status": "ai",
       "source_sha256": "0b3259ad1393e37718a22dd905cd3fb2e337b4a8e944d8f18be5cea4c0df9288"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "17fe21183d778f4551ed5f721f6b2472c4bafb4e631b02dd45130605eac2447d"
     }
   },
   "speciesCodeHistoricalConflict": {
     "en": {
       "status": "ai",
       "source_sha256": "678ea296d6b34171f7cdf99ac088ccad7fcd5a0914b54fb3d807c1ce06f922f9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9f0876d007fb7e2bb22af501ddf131c08c0712ae70d4b5791fccd993d1a03688"
     }
   },
   "speciesCodeNameNotDerivable": {
     "en": {
       "status": "ai",
       "source_sha256": "756e7b1670185534872389561ba943b36a7486e229ccb25eb07261424f6de00a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e51c8543ac75d4e4f1e368134b2aed2f44734b18933206269069096fa2968d9a"
     }
   }
 }

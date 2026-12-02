@@ -1,9 +1,10 @@
 export const adminInventory = {
-  adminWorkInProgress: { fr: 'En travaux', en: 'In progress' },
+  adminWorkInProgress: { fr: 'En travaux', en: 'In progress', ja: '準備中' },
   boxInventoryActions: { fr: 'Actions', en: 'Actions', ja: '操作' },
   boxInventoryActiveWithoutLocation: {
     fr: 'Actives sans emplacement',
     en: 'Active with no location',
+    ja: '設置場所のない有効な容器',
   },
   boxInventoryAgeSuggestions: {
     fr: 'Afficher les suggestions d’inactivation',
@@ -247,9 +248,11 @@ export const adminInventory = {
   boxInventorySummary: {
     fr: 'Inventaire de l’aquarium',
     en: 'Institution inventory',
+    ja: '機関の容器一覧',
   },
   boxInventorySuspectedInactive: {
     fr: 'Suspectées inactives',
     en: 'Suspected inactive',
+    ja: '無効の可能性あり',
   },
 };
