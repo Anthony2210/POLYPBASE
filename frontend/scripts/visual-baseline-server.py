@@ -1,0 +1,75 @@
+"""Serve the visual QA build and a fresh synthetic SQLite database on loopback."""
+
+import io
+import mimetypes
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+from wsgiref.simple_server import WSGIRequestHandler, make_server
+
+
+class QuietHandler(WSGIRequestHandler):
+    def log_request(self, *args):
+        pass
+
+
+def deny_outbound(event, args):
+    if event == "socket.connect":
+        raise RuntimeError("Visual QA cannot make outbound connections")
+
+
+def main():
+    build, port, instant = sys.argv[1:]
+    build = Path(build).resolve(strict=True)
+    port = int(port)
+    now = datetime.fromisoformat(instant)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+    os.environ.update(
+        DJANGO_SETTINGS_MODULE="config.preflight_settings",
+        DJANGO_DEBUG="1",
+        PYTHON_DOTENV_DISABLED="1",
+        POLYPBASE_TEST_POSTGRES="0",
+    )
+    sys.addaudithook(deny_outbound)
+
+    from django.conf import settings
+    from django.core.management import call_command
+    from django.core.wsgi import get_wsgi_application
+    from django.urls import re_path
+    from django.views.static import serve
+
+    settings.PUBLIC_BASE_URL = f"http://127.0.0.1:{port}"
+    settings.EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+    settings.EMAIL_DELIVERY_ENABLED = False
+    assert settings.DATABASES == {
+        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
+    }
+    settings.ROOT_URLCONF = __name__
+    mimetypes.add_type("text/javascript", ".js")
+
+    def frontend(request, resource):
+        asset = resource if Path(resource).suffix else "index.html"
+        return serve(request, asset, document_root=build)
+
+    with (
+        patch("django.utils.timezone.now", return_value=now),
+        make_server(
+            "127.0.0.1", port, get_wsgi_application(), handler_class=QuietHandler
+        ) as server,
+    ):
+        from config.urls import urlpatterns as backend_urls
+
+        globals()["urlpatterns"] = [
+            *backend_urls,
+            re_path(r"^(?P<resource>.*)$", frontend),
+        ]
+        call_command("migrate", verbosity=0, interactive=False)
+        call_command("seed_demo_data", volume=2, stdout=io.StringIO())
+        print("visual QA ready", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

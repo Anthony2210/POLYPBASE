@@ -296,6 +296,35 @@ New component tests render the component instead of reading its source. They use
 
 For a substantial change, use a real browser to verify the affected device types, loading, empty, error, and zero states, and keyboard and touch interactions. Do not leave behind screenshots, servers, databases, or temporary QA settings.
 
+### Pixel baseline with synthetic data
+
+Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`
+from `frontend/`) and run `npx playwright install chromium` from `frontend/`.
+With loopback port `18174` free, run from `frontend/`:
+
+```sh
+node scripts/visual-baseline.mjs record
+node scripts/visual-baseline.mjs compare unchanged-1
+node scripts/visual-baseline.mjs compare unchanged-2
+```
+
+Record before the change, then use a new comparison name after each commit.
+Keep the same machine, OS fonts, and Playwright Chromium version. Each run builds
+into a temporary directory, starts its own loopback Django server, and migrates
+and seeds a fresh in-memory SQLite database (`seed_demo_data --volume 2`). The
+browser and Django share a fixed date inside the seeded chart range. No existing
+server, database, or `.env` is needed. The fixed port also keeps QR images stable.
+
+The matrix uses 1440×1000 and 1024×800 desktop, 768×600 touch tablet, and 390×844
+phone viewports, all at device scale factor 1. Screenshots use the actual
+viewport to avoid compositor changes from beyond-viewport captures. The runner
+also scrolls to the box and probe charts for separate captures.
+Exports and Administration capture the redirect to Pilotage on touch layouts.
+No regions are masked. The runner compares exact pixel values, writes per-case
+counts to `report.json`, and writes a PNG to `diff/` for every changed case
+under `.local-docs/visual-baseline/`. A nonzero count fails the run; do
+not overwrite the reference to make a comparison pass. Do not commit the PNGs.
+
 ## Performance sweep with synthetic data
 
 Prepare a **disposable** instance with no real `.env`, no server-side outbound network access, and an explicitly verified local database. Do not use the production copy described above. On this migrated database only, run `seed_demo_data --volume 150` with the instance's isolated settings (and `--allow-non-debug` only if needed). The volume represents additional boxes with fictional series; rerunning does not add duplicates. Enable `POLYPBASE_LOG_SLOW_API=1` in the Django process: the log warns above 500 ms and reports the count and cumulative duration of SQL queries, without logging SQL or parameters. Disable it after measuring.
