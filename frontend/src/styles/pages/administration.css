@@ -20,8 +20,7 @@
   padding: var(--space-2);
 }
 
-.admin-flow-step button,
-.environment-action-tabs button {
+.admin-flow-step button {
   width: 100%;
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
@@ -145,7 +144,6 @@ button.account-overview-card {
 }
 
 :where(.admin-transfer-form) button[type="submit"],
-.environment-zone-save,
 .admin-audit-load-more {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
@@ -158,7 +156,6 @@ button.account-overview-card {
 }
 
 :where(.admin-transfer-form) button[type="submit"]:hover,
-.environment-zone-save:hover,
 .admin-audit-load-more:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
@@ -186,13 +183,6 @@ button.account-overview-card {
 .member-add-form {
   display: grid;
   gap: var(--space-4);
-}
-
-.member-add-title {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 1rem;
-  font-weight: 800;
 }
 
 .member-password-flow {
@@ -223,7 +213,6 @@ button.account-overview-card {
   min-width: 160px;
 }
 
-.account-list-toolbar,
 .environment-directory-toolbar {
   display: grid;
   grid-template-columns: minmax(240px, 1fr) auto auto auto;
@@ -246,15 +235,6 @@ button.account-overview-card {
   font-weight: 750;
 }
 
-.account-status-filter,
-.environment-action-tabs {
-  display: flex;
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
 :where(.account-status-filter) button {
   min-height: 36px;
   padding: 0 var(--space-3);
@@ -271,40 +251,12 @@ button.account-overview-card {
   background: var(--color-primary);
 }
 
-.account-visible-count,
 .environment-visible-count,
 .transfer-box-result-count {
   align-self: center;
   min-width: auto;
   font-weight: 800;
   text-align: center;
-}
-
-.member-card-list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.member-card {
-  --member-state-color: var(--color-success);
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--member-state-color);
-}
-
-.member-card.is-inactive {
-  --member-state-color: var(--color-muted);
-  opacity: 0.72;
-}
-
-.member-card-main,
-.member-card-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
 }
 
 .member-identity {
@@ -327,14 +279,7 @@ button.account-overview-card {
   color: var(--color-muted);
 }
 
-.member-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .member-state,
-.probe-chip,
 .zone-occupancy,
 .environment-zone-type {
   display: inline-flex;
@@ -356,13 +301,11 @@ button.account-overview-card {
   border-color: color-mix(in srgb, var(--color-success) 25%, white);
 }
 
-.member-state.is-off,
-.probe-chip.is-inactive {
+.member-state.is-off {
   color: var(--color-danger-hover);
   background: var(--color-danger-soft);
 }
 
-.member-toggle,
 .admin-transfer-open-box {
   min-height: 36px;
   padding: 0 var(--space-3);
@@ -375,14 +318,6 @@ button.account-overview-card {
 }
 
 /* Taxonomy */
-
-.transfer-selected-box-card dl,
-.transfer-import-preview dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-}
 
 :where(.transfer-selected-box-card, .transfer-import-preview) dl > div {
   min-width: 0;
@@ -408,13 +343,6 @@ button.account-overview-card {
 }
 
 /* Thermal locations and probes */
-.admin-environment-workspace,
-.transfer-admin-workspace {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.36fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
 
 .environment-action-panel,
 .organization-create-panel {
@@ -422,32 +350,11 @@ button.account-overview-card {
   top: var(--space-6);
 }
 
-.environment-action-tabs {
-  margin-bottom: var(--space-4);
-}
-
-.environment-action-tabs button {
-  text-align: center;
-}
-
 .environment-action-body,
 .environment-settings-panel,
 .environment-directory {
   display: grid;
   gap: var(--space-4);
-}
-
-.environment-zone-grid {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.environment-zone-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.environment-zone-editor {
-  padding: var(--space-4);
 }
 
 .environment-zone-editor-head {
@@ -471,33 +378,6 @@ button.account-overview-card {
   background: var(--color-danger-soft);
 }
 
-.environment-zone-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-}
-
-.environment-zone-metrics > div {
-  padding: var(--space-2);
-  background: var(--color-primary-faint);
-  border-radius: var(--radius-sm);
-}
-
-.environment-zone-metrics :is(dt, dd) {
-  margin: 0;
-}
-
-.environment-zone-metrics dt {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-}
-
-.environment-zone-metrics dd {
-  margin-top: 2px;
-  font-weight: 800;
-}
-
 .environment-probe-list {
   display: flex;
   flex-wrap: wrap;
@@ -505,49 +385,11 @@ button.account-overview-card {
   min-height: 28px;
 }
 
-.probe-chip.is-empty {
-  font-weight: 650;
-}
-
 .environment-zone-edit-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-3);
-}
-
-.zone-step-field {
-  display: grid;
-  grid-template-columns: 36px minmax(64px, 1fr) 36px;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.zone-step-field input {
-  padding: 0 var(--space-1);
-  text-align: center;
-  appearance: textfield;
-}
-
-.zone-step-field input::-webkit-inner-spin-button,
-.zone-step-field input::-webkit-outer-spin-button {
-  appearance: none;
-}
-
-.zone-step-field button {
-  width: 36px;
-  min-height: 36px;
-  color: var(--color-primary-hover);
-  font-size: 1.1rem;
-  font-weight: 800;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.environment-zone-save {
-  grid-column: 1 / -1;
 }
 
 /* Organizations */
@@ -562,15 +404,6 @@ button.account-overview-card {
 }
 
 /* Transfers */
-.transfer-admin-workspace {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.transfer-work-card {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-}
 
 .transfer-work-card-head {
   position: relative;
@@ -591,28 +424,11 @@ button.account-overview-card {
   background: var(--color-ink-soft);
 }
 
-.admin-transfer-form,
-.transfer-box-picker,
-.transfer-box-results {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.transfer-box-picker {
-  padding: var(--space-3);
-}
-
 .transfer-box-picker-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--space-2);
-}
-
-.transfer-box-results {
-  max-height: 420px;
-  padding-right: var(--space-1);
-  overflow: auto;
 }
 
 .transfer-box-group > header {
@@ -627,74 +443,6 @@ button.account-overview-card {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-}
-
-.transfer-box-option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.transfer-box-option:hover,
-.transfer-box-option.is-selected {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-.transfer-box-option :is(strong, small, em) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transfer-box-option small {
-  color: var(--color-muted);
-}
-
-.transfer-box-option > span {
-  display: grid;
-  gap: 2px;
-}
-
-.transfer-box-option em {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  padding: 3px var(--space-2);
-  color: var(--color-primary-hover);
-  font-size: 0.68rem;
-  font-style: normal;
-  font-weight: 800;
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-pill);
-}
-
-.transfer-selected-box-card,
-.transfer-import-preview,
-.transfer-package {
-  padding: var(--space-3);
-  background: var(--color-primary-faint);
-}
-
-.transfer-selected-box-card > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.transfer-selected-box-card > div > span {
-  color: var(--color-muted);
-}
-.transfer-selected-box-card > div > em {
-  color: var(--color-ink-soft);
 }
 
 .transfer-package-actions {
@@ -946,13 +694,6 @@ button.account-overview-card {
   gap: var(--space-1);
 }
 
-.admin-audit-provenance {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  line-height: 1.45;
-}
-
 .admin-audit-pagination {
   display: grid;
   justify-items: center;
@@ -990,15 +731,6 @@ button.account-overview-card {
   }
   .member-add-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .account-list-toolbar {
-    grid-template-columns: minmax(220px, 1fr) auto auto;
-  }
-  .account-visible-count {
-    display: none;
-  }
-  .environment-zone-grid {
-    grid-template-columns: 1fr;
   }
   .admin-audit-row {
     grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto;
@@ -1209,25 +941,9 @@ button.account-overview-card {
   font-size: 1rem;
 }
 
-.account-list-toolbar,
-.environment-directory-toolbar,
-.admin-audit-filters {
+.environment-directory-toolbar {
   padding: var(--space-3) 0;
   background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 0;
-}
-
-.member-card-list {
-  gap: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.member-card {
   border: 0;
   border-bottom: 1px solid var(--color-line);
   border-radius: 0;
@@ -1236,47 +952,14 @@ button.account-overview-card {
 :where(.member-card):last-child {
   border-bottom: 0;
 }
-
-.member-card {
-  min-height: 72px;
-  padding: var(--space-3);
-  border-left: 0;
-}
-
-.member-card.is-inactive {
-  background: var(--color-surface-subtle);
-  opacity: 1;
-}
-
-.member-card-controls {
-  gap: var(--space-3);
-}
 .member-last-login {
   min-width: 124px;
-}
-
-.admin-environment-workspace,
-.transfer-admin-workspace {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .environment-settings-panel {
   padding: 0;
   background: transparent;
   border: 0;
-}
-
-.environment-zone-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.environment-zone-editor {
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-}
-
-.environment-zone-metrics > div {
-  background: var(--color-surface-subtle);
 }
 
 .admin-mode-switch {
@@ -1302,12 +985,6 @@ button.account-overview-card {
   color: var(--color-primary-hover);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-}
-
-.transfer-work-card {
-  width: 100%;
-  padding: var(--space-4);
-  border-radius: var(--radius-sm);
 }
 
 .transfer-work-card-head {
@@ -1386,73 +1063,6 @@ button.account-overview-card {
   gap: var(--space-2);
 }
 
-.quick-reference-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.quick-reference-tabs button {
-  min-height: 38px;
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.quick-reference-tabs button.active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-}
-
-.quick-reference-form {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.quick-reference-form label {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 750;
-}
-
-.quick-reference-two-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.quick-reference-inline-action {
-  display: flex;
-  width: max-content;
-  min-height: 36px;
-  padding: 0;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-primary-hover);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.quick-reference-submit {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
 @media (max-width: 1180px) {
   .admin-workspace {
     grid-template-columns: 200px minmax(0, 1fr);
@@ -1462,9 +1072,6 @@ button.account-overview-card {
   }
   .admin-flow-step {
     padding-inline: var(--space-2);
-  }
-  .environment-zone-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3205,13 +2812,6 @@ button.account-overview-card:focus-visible {
   outline-offset: 2px;
 }
 
-.species-list-code {
-  color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-}
-
 .species-list-count {
   padding-inline: var(--space-2);
   color: var(--color-ink-soft);
@@ -3225,10 +2825,6 @@ button.account-overview-card:focus-visible {
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.species-list-kind {
-  text-align: right;
 }
 
 /* A Species page is a full entity page: the section list is not kept beside it. */
@@ -3304,49 +2900,11 @@ button.account-overview-card:focus-visible {
   white-space: nowrap;
 }
 
-.species-detail-facts {
-  display: flex;
-  margin: var(--space-2) 0 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  font-size: 0.78rem;
-}
-
-.species-detail-facts > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.species-detail-facts dt {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-}
-.species-detail-facts dd {
-  margin: 0;
-}
-.species-detail-facts .is-muted {
-  color: var(--color-muted);
-}
-
 .species-detail-code {
   color: var(--color-ink-soft);
   font-size: 0.78rem;
   font-weight: 650;
   letter-spacing: 0.04em;
-}
-
-.species-detail-facts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-primary-hover);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.species-detail-facts a:hover {
-  text-decoration: underline;
 }
 
 :where(.species-detail-message, .species-detail-note) {
@@ -3362,9 +2920,6 @@ button.account-overview-card:focus-visible {
 .species-detail-message strong {
   color: var(--color-primary-hover);
   letter-spacing: 0.04em;
-}
-.species-detail-note {
-  border-left-color: var(--color-line-strong);
 }
 
 .species-detail-empty {
@@ -3852,27 +3407,6 @@ button.account-overview-card:focus-visible {
   padding: 0;
   font-weight: 650;
 }
-.strain-location-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.strain-location-mode {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.86rem;
-  overflow-wrap: normal;
-}
-.strain-location-mode input[type="radio"] {
-  width: 1rem;
-  height: 1rem;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  flex: 0 0 auto;
-}
 .strain-location-new {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 9rem;
@@ -3902,9 +3436,6 @@ button.account-overview-card:focus-visible {
   font-size: 0.68rem;
   font-weight: 650;
 }
-.strain-code-preview {
-  margin: var(--space-2) 0 0;
-}
 /* Buttons and inputs use the species dialog focus rule; add the location select. */
 .strain-create-dialog select:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -3913,75 +3444,8 @@ button.account-overview-card:focus-visible {
 
 /* Species code-change preview: a read-only simulation opened from the Species
    detail. One bounded panel, dense before/after rows, no decorative metrics. */
-.species-code-change-trigger[aria-expanded="true"] {
-  background: var(--color-primary-soft);
-}
-
-.code-change-panel {
-  display: grid;
-  min-width: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  gap: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-
-.code-change-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.code-change-heading h3 {
-  margin: 0;
-  font-size: 0.96rem;
-}
-
-.code-change-context {
-  display: flex;
-  margin: 2px 0 0;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.code-change-context em {
-  color: var(--color-ink-soft);
-  overflow-wrap: anywhere;
-}
 
 /* Always visible: a preview must never read as an applied change. */
-.code-change-simulation {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 650;
-  background: var(--color-surface-info);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-form {
-  display: grid;
-  grid-template-columns: auto auto 8.5rem auto minmax(0, 1fr);
-  align-items: end;
-  gap: var(--space-1) var(--space-3);
-}
-
-.code-change-field {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-.code-change-field-label {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-}
 
 :where(.code-change-current, .code-change-form input) {
   display: flex;
@@ -3992,142 +3456,9 @@ button.account-overview-card:focus-visible {
   letter-spacing: 0.08em;
 }
 
-.code-change-current {
-  color: var(--color-ink-soft);
-}
-
-.code-change-form input {
-  width: 100%;
-  padding: 0 var(--space-3);
-  color: var(--color-ink);
-  text-transform: uppercase;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-form input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-.code-change-arrow {
-  min-height: 40px;
-  align-content: center;
-  color: var(--color-muted);
-}
-.code-change-submit {
-  min-height: 40px;
-  white-space: nowrap;
-}
-.code-change-form > p {
-  grid-column: 1 / -1;
-}
-
 :where(.code-change-hint, .code-change-problem) {
   margin: 0;
   font-size: 0.74rem;
-}
-.code-change-hint {
-  color: var(--color-muted);
-}
-.code-change-problem {
-  color: var(--color-danger);
-  font-weight: 650;
-}
-.code-change-live:empty {
-  display: none;
-}
-
-.code-change-impact {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-4);
-}
-
-.code-change-verdict {
-  display: grid;
-  padding: var(--space-3);
-  gap: var(--space-2);
-  background: var(--color-surface-subtle);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-verdict.is-blocked {
-  background: var(--color-danger-soft);
-  border-left-color: var(--color-danger);
-}
-.code-change-verdict :is(h4, p) {
-  margin: 0;
-}
-.code-change-verdict h4 {
-  font-size: 0.95rem;
-}
-.code-change-verdict.is-blocked h4 {
-  color: var(--color-danger-hover);
-}
-.code-change-verdict-note {
-  color: var(--color-ink-soft);
-  font-size: 0.8rem;
-}
-.code-change-invariant {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-}
-
-.code-change-codes {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-}
-
-.code-change-codes-label {
-  margin-right: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.code-change-old {
-  color: var(--color-ink-soft);
-  font-weight: 600;
-}
-.code-change-new {
-  color: var(--color-primary-hover);
-}
-
-.code-change-facts {
-  display: flex;
-  margin: 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  font-size: 0.8rem;
-}
-
-.code-change-facts > div {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.code-change-facts dt {
-  color: var(--color-ink-soft);
-}
-.code-change-facts dd {
-  display: flex;
-  margin: 0;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.code-change-facts strong {
-  font-variant-numeric: tabular-nums;
-}
-.code-change-facts small {
-  color: var(--color-muted);
-  font-size: 0.72rem;
 }
 
 :where(.code-change-issues, .code-change-records) {
@@ -4143,231 +3474,9 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
   font-size: 0.88rem;
 }
-
-.code-change-issues h4 span {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-issues ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--color-line);
-}
-
-.code-change-issues li {
-  display: grid;
-  padding: var(--space-2) var(--space-3);
-  gap: 2px;
-  font-size: 0.82rem;
-  border-bottom: 1px solid var(--color-line-soft);
-  border-left: 3px solid var(--color-warning);
-}
-
-.code-change-issues.is-blocker li {
-  border-left-color: var(--color-danger);
-}
-.code-change-issues li p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.code-change-issues li small {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-}
-.code-change-issue-records {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px var(--space-2);
-}
-
-.code-change-issue-records code {
-  color: var(--color-ink-soft);
-  font-family: inherit;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.code-change-records-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
-.code-change-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.code-change-filters button {
-  display: inline-flex;
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.code-change-filters button:hover {
-  background: var(--color-primary-faint);
-}
-
-.code-change-filters button.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-}
-
-.code-change-filters button span {
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-table {
-  width: 100%;
-  font-size: 0.82rem;
-  border-collapse: collapse;
-  border-top: 1px solid var(--color-line);
-}
-
-.code-change-table :is(th, td) {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--color-line-soft);
-}
-
-.code-change-table thead th {
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.code-change-table tbody th {
-  font-weight: 600;
-}
-.code-change-table .is-numeric {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-table :is(.code-change-old, .code-change-proposed) {
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.code-change-proposed {
-  color: var(--color-ink);
-  font-weight: 600;
-}
 /* Only the Species code segment differs from the current identifier. */
-.code-change-proposed strong {
-  color: var(--color-primary-hover);
-  font-weight: 800;
-}
-.code-change-proposed.is-blocked,
-.code-change-proposed.is-blocked strong {
-  color: var(--color-muted);
-}
-.code-change-kept {
-  color: var(--color-muted);
-}
-
-.code-change-strain small {
-  display: block;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 400;
-}
-
-.code-change-consequence {
-  border-left: 3px solid transparent;
-}
-.code-change-consequence strong {
-  display: block;
-  font-size: 0.78rem;
-}
-.code-change-consequence small {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  line-height: 1.3;
-}
-.code-change-consequence.is-rename strong {
-  color: var(--color-primary-hover);
-}
-.code-change-consequence.is-blocked {
-  border-left-color: var(--color-danger);
-}
-.code-change-consequence.is-blocked strong {
-  color: var(--color-danger-hover);
-}
-.code-change-consequence.is-unchanged strong {
-  color: var(--color-ink-soft);
-}
 
 .code-change-more {
   justify-self: start;
   min-height: 36px;
-}
-
-.code-change-history {
-  font-size: 0.8rem;
-}
-
-.code-change-history > summary {
-  width: fit-content;
-  color: var(--color-ink-soft);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.code-change-history p {
-  margin: var(--space-2) 0 0;
-  color: var(--color-ink-soft);
-}
-
-.code-change-dependencies {
-  display: grid;
-  max-width: 640px;
-  margin: var(--space-2) 0 0;
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.code-change-dependencies > div {
-  display: flex;
-  padding: var(--space-1) 0;
-  justify-content: space-between;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--color-line-soft);
-}
-
-.code-change-dependencies dt {
-  color: var(--color-ink-soft);
-}
-.code-change-dependencies dd {
-  margin: 0;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-panel :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
