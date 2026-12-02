@@ -140,7 +140,7 @@ export const boxSheet = {
   measurementCountsInvalid: {
     fr: 'Les comptages doivent être des entiers de 0 à 2147483647.',
     en: 'Counts must be integers from 0 to 2147483647.',
-    ja: '個数は0～2147483647の整数で入力してください。',
+    ja: '個数は0以上2,147,483,647以下の整数で入力してください。',
   },
   measurementCountsRequired: {
     fr: 'Polypes et éphyrules sont obligatoires.',

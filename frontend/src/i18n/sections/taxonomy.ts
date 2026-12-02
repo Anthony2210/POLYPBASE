@@ -82,7 +82,7 @@ export const taxonomy = {
   speciesCreateAphiaExists: {
     fr: 'Cette référence WoRMS est déjà associée à {name} dans cette structure.',
     en: 'This WoRMS reference is already linked to {name} in this institution.',
-    ja: 'この WoRMS 参照情報は、この機関ですでに {name} に紐づけられています。',
+    ja: 'このWoRMS参照は、この機関ですでに{name}に紐づけられています。',
   },
   speciesCreateError: {
     fr: 'L’espèce n’a pas pu être créée. Réessayez.',
@@ -152,7 +152,7 @@ export const taxonomy = {
   speciesCreateSharedReferenceConflict: {
     fr: 'Une espèce de même nom existe avec une autre référence WoRMS. Vérifiez la référence, ou enregistrez sans référence WoRMS.',
     en: 'A species with the same name exists with another WoRMS reference. Check the reference, or save without a WoRMS reference.',
-    ja: '同じ学名の種に別の WoRMS 参照情報が登録されています。参照情報を確認するか、参照情報なしで登録してください。',
+    ja: '同じ学名の種に別のWoRMS参照が登録されています。参照を確認するか、参照なしで保存してください。',
   },
   speciesCreateShowExisting: {
     fr: 'Afficher l’espèce',
@@ -177,7 +177,7 @@ export const taxonomy = {
   speciesCreateWithoutReference: {
     fr: 'Créer sans référence WoRMS',
     en: 'Create without WoRMS reference',
-    ja: 'WoRMS 参照情報なしで登録',
+    ja: 'WoRMS参照なしで登録',
   },
   speciesCreateWormsEmpty: {
     fr: 'Aucun résultat WoRMS pour ce nom.',
@@ -202,7 +202,7 @@ export const taxonomy = {
   speciesCreateWormsReferenceRejected: {
     fr: 'WoRMS ne confirme pas cette référence pour ce nom d’espèce. Retirez la référence ou choisissez un autre résultat.',
     en: 'WoRMS does not confirm this reference for this species name. Remove the reference or choose another result.',
-    ja: 'WoRMS では、この学名に対してこの参照情報を確認できませんでした。参照を解除するか、別の検索結果を選択してください。',
+    ja: 'この学名のWoRMS参照を確認できませんでした。参照を解除するか、別の検索結果を選択してください。',
   },
   speciesCreateWormsReferenceUnavailable: {
     fr: 'WoRMS ne répond pas : la référence choisie ne peut pas être vérifiée. Réessayez, ou enregistrez sans référence WoRMS.',
@@ -227,7 +227,7 @@ export const taxonomy = {
   speciesCreateWormsUnavailable: {
     fr: 'WoRMS ne répond pas pour le moment. Le nom peut être enregistré sans référence WoRMS.',
     en: 'WoRMS is not responding right now. The name can be saved without a WoRMS reference.',
-    ja: '現在、WoRMS から応答がありません。WoRMS 参照情報なしで学名を保存できます。',
+    ja: 'WoRMSが応答していません。参照なしで学名を保存できます。',
   },
   speciesCreateWormsUnsupportedQuery: {
     fr: 'La recherche WoRMS accepte uniquement des lettres sans accent, des espaces, des points, des tirets et des parenthèses. Le nom peut tout de même être enregistré sans référence WoRMS.',
@@ -352,7 +352,7 @@ export const taxonomy = {
   speciesEditWithoutReference: {
     fr: 'Enregistrer sans référence WoRMS',
     en: 'Save without WoRMS reference',
-    ja: 'WoRMS 参照情報なしで保存',
+    ja: 'WoRMS参照なしで保存',
   },
   speciesEditWormsCheck: {
     fr: 'Vérifier avec WoRMS',
@@ -396,7 +396,7 @@ export const taxonomy = {
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',
     en: 'The WoRMS reference no longer matches this name. Remove it or choose a result.',
-    ja: 'WoRMS の参照情報がこの学名と一致しなくなりました。参照を解除するか、検索結果から選択してください。',
+    ja: 'WoRMS参照がこの学名と一致しなくなりました。参照を解除するか、検索結果から選択してください。',
   },
   taxonomyDescriptionByLanguage: {
     fr: 'Description',

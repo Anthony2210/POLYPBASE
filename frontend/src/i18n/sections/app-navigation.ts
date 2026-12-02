@@ -10,7 +10,7 @@ export const appNavigation = {
   adminPaginationLabel: {
     fr: 'Pagination des résultats',
     en: 'Results pagination',
-    ja: '検索結果のページ切り替え',
+    ja: '結果のページ切り替え',
   },
   adminPreviousPage: {
     fr: 'Page précédente',
@@ -91,7 +91,7 @@ export const appNavigation = {
   organizationMenuTitle: {
     fr: 'Institution de travail',
     en: 'Working institution',
-    ja: '作業中の機関',
+    ja: '現在の機関',
   },
   pageLoadErrorTitle: {
     fr: 'Page indisponible',

@@ -50,7 +50,7 @@ export const auditHistory = {
   auditActionDeletion: {
     fr: 'Suppression enregistrée',
     en: 'Deletion saved',
-    ja: '削除を記録',
+    ja: '削除を記録しました',
   },
   auditActionEntry: {
     fr: 'Nouvelle donnée enregistrée',
@@ -76,12 +76,12 @@ export const auditHistory = {
   auditActionSubculture: {
     fr: 'Repiquage enregistré',
     en: 'Transplant saved',
-    ja: '移植を記録',
+    ja: '移植を記録しました',
   },
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移管を準備',
+    ja: '移動の準備が完了しました',
   },
   auditActionUpdate: {
     fr: 'Modification enregistrée',
@@ -690,7 +690,7 @@ export const auditHistory = {
   auditSummaryLocationDeleted: {
     fr: 'Emplacement supprimé',
     en: 'Location deleted',
-    ja: '設置場所を削除',
+    ja: '設置場所を削除しました',
   },
   auditSummaryLocationUpdated: {
     fr: 'Emplacement modifié',

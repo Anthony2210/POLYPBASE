@@ -17,7 +17,7 @@ export const donations = {
   donationAlreadyPending: {
     fr: 'Une proposition de don est déjà en attente pour cette boîte.',
     en: 'A donation proposal is already pending for this box.',
-    ja: 'この容器の寄贈はすでに提案されており、回答待ちです。',
+    ja: 'この容器には、すでに保留中の寄贈の提案があります。',
   },
   donationBoxIneligible: {
     fr: 'Cette boîte ne peut pas faire l’objet d’une proposition de don.',
@@ -62,7 +62,7 @@ export const donations = {
   donationCountryUnspecified: {
     fr: 'Pays non renseigné',
     en: 'Country not specified',
-    ja: '国の指定なし',
+    ja: '国情報なし',
   },
   donationDate: {
     fr: 'Date',
@@ -92,7 +92,7 @@ export const donations = {
   donationHistoryChanged: {
     fr: 'L’historique a changé. Vérifiez à nouveau la boîte et relisez son historique avant l’envoi.',
     en: 'The history changed. Check the box again and review its history before sending.',
-    ja: '履歴が変更されました。送信前に容器を再確認し、履歴を見直してください。',
+    ja: '履歴が変更されました。提案を送信する前に、容器と履歴をもう一度確認してください。',
   },
   donationIncoming: {
     fr: 'Réceptions',
@@ -127,7 +127,7 @@ export const donations = {
   donationPending: {
     fr: 'En attente',
     en: 'Pending',
-    ja: '回答待ち',
+    ja: '保留中',
   },
   donationPreflightError: {
     fr: 'Impossible de vérifier l’éligibilité au don. Réessayez.',
@@ -157,7 +157,7 @@ export const donations = {
   donationSend: {
     fr: 'Envoyer',
     en: 'Send',
-    ja: '送る',
+    ja: '寄贈を提案',
   },
   donationSendError: {
     fr: 'Impossible d’envoyer la proposition de don.',
@@ -217,7 +217,7 @@ export const donations = {
   exchangePreviewTitle: {
     fr: 'Nouvel envoi',
     en: 'New shipment',
-    ja: '新規発送',
+    ja: '新しい寄贈の提案',
   },
   exchangePreviewType: {
     fr: 'Type d’échange',

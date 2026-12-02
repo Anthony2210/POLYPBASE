@@ -2,12 +2,12 @@ export const strainManagement = {
   speciesStrainAcquisitionVia: {
     fr: ', via {acquisition}',
     en: ', via {acquisition}',
-    ja: '（入手経路：{acquisition}）',
+    ja: '（入手方法：{acquisition}）',
   },
   speciesStrainActiveBoxes: {
     fr: 'Boîtes actives',
     en: 'Active boxes',
-    ja: '有効な容器',
+    ja: '有効な容器数 / 総数',
   },
   speciesStrainAddBox: { fr: 'Ajouter une boîte', en: 'Add a box' },
   speciesStrainBoxColumn: { fr: 'Boîte', en: 'Box' },
@@ -20,17 +20,17 @@ export const strainManagement = {
   speciesStrainConflict: {
     fr: 'Un autre enregistrement était en cours. Aucune souche n’a été créée, vous pouvez réessayer.',
     en: 'Another record was in progress. No strain was created; you can try again.',
-    ja: '別の登録処理が進行中だったため、系統は作成されませんでした。もう一度お試しください。',
+    ja: '別の登録処理が進行中だったため、系統は登録されませんでした。もう一度お試しください。',
   },
   speciesStrainCreateError: {
     fr: 'La souche n’a pas pu être créée.',
     en: 'The strain could not be created.',
-    ja: '系統を作成できませんでした。',
+    ja: '系統を登録できませんでした。',
   },
   speciesStrainCreateSubmit: {
     fr: 'Créer la souche',
     en: 'Create strain',
-    ja: '系統を作成',
+    ja: '系統を登録',
   },
   speciesStrainCreated: {
     fr: 'Souche créée. Code attribué : {code}',
@@ -170,17 +170,17 @@ export const strainManagement = {
   speciesStrainRequestConflict: {
     fr: 'Cette demande a déjà été envoyée avec d’autres informations. Fermez cette fenêtre pour créer une nouvelle souche.',
     en: 'This request was already sent with different details. Close this window to create a new strain.',
-    ja: 'このリクエストは別の内容ですでに送信されています。新しい系統を作成するには、この画面を閉じてください。',
+    ja: 'このリクエストは別の内容ですでに送信されています。新しい系統を登録するには、この画面を閉じてください。',
   },
   speciesStrainSpeciesCodeMissing: {
     fr: 'Cette espèce n’a pas de code dans cette structure. Aucune souche ne peut être créée.',
     en: 'This species has no code in this institution. No strain can be created.',
-    ja: 'この機関では、この種にコードが割り当てられていないため、系統を作成できません。',
+    ja: 'この機関では種コードが未割り当てのため、系統を登録できません。',
   },
   speciesStrainSpeciesCodeUnusable: {
     fr: 'Le code de cette espèce n’a pas le format à trois lettres requis. Aucune souche ne peut être créée.',
     en: 'This species code does not have the required three-letter format. No strain can be created.',
-    ja: 'この種のコードは英字3文字の形式ではないため、系統を作成できません。',
+    ja: '種コードが英字3文字ではないため、系統を登録できません。',
   },
   speciesStrainTechnique: {
     fr: 'Technique',
@@ -261,7 +261,7 @@ export const strainManagement = {
   strainCountryLinked: {
     fr: 'Code {code} de {name}, associé à ce pays à la création de la souche.',
     en: 'Code {code} from {name}, linked to this country when the strain is created.',
-    ja: '系統の作成時に、{name} のコード {code} をこの国に関連付けます。',
+    ja: '系統の登録時に、{name}のコード{code}をこの国に関連付けます。',
   },
   strainCountryLocationConflict: {
     fr: 'Ce code est déjà associé à un autre pays. Saisissez un autre code.',
@@ -321,7 +321,7 @@ export const strainManagement = {
   strainOfferBoxMessage: {
     fr: 'La souche {strain} a été créée.',
     en: 'Strain {strain} was created.',
-    ja: '系統 {strain} を作成しました。',
+    ja: '{strain}を登録しました。',
   },
   strainOfferBoxTitle: {
     fr: 'Souhaitez-vous créer une boîte ?',

@@ -2,7 +2,7 @@ export const dna = {
   dnaAdd: {
     fr: 'Ajouter une preuve ADN',
     en: 'Add DNA evidence',
-    ja: 'DNAによる確認の根拠資料を追加',
+    ja: 'DNAの根拠資料を追加',
   },
   dnaAddedByLabel: {
     fr: 'Ajoutée par',
@@ -22,12 +22,12 @@ export const dna = {
   dnaAuditUpdated: {
     fr: 'Lien de preuve ADN modifié',
     en: 'DNA evidence link updated',
-    ja: 'DNAによる確認の根拠資料へのリンクを更新',
+    ja: 'DNAの根拠資料へのリンクを更新',
   },
   dnaConflict: {
     fr: 'La validation ADN a changé ou existe déjà. Rechargez la fiche avant toute nouvelle action. Aucune écriture ne sera rejouée.',
     en: 'The DNA validation has changed or already exists. Reload the box before taking any further action. No write will be replayed.',
-    ja: 'DNAによる確認は変更済みか登録済みです。続ける前に容器の詳細を再読み込みしてください。変更は自動再送されません。',
+    ja: 'DNAによる確認は変更済みか登録済みです。続ける前に容器情報を再読み込みしてください。変更は自動再送されません。',
   },
   dnaDateLabel: {
     fr: 'Date',
@@ -47,7 +47,7 @@ export const dna = {
   dnaEvidenceUrl: {
     fr: 'Lien vers la preuve ADN',
     en: 'DNA evidence link',
-    ja: 'DNAによる確認の根拠資料へのリンク',
+    ja: 'DNAの根拠資料へのリンク',
   },
   dnaForbidden: {
     fr: 'Ce compte ne peut pas modifier la validation ADN. Merci de contacter un administrateur.',
@@ -67,12 +67,12 @@ export const dna = {
   dnaReload: {
     fr: 'Recharger la fiche',
     en: 'Reload box',
-    ja: '容器の詳細を再読み込み',
+    ja: '容器情報を再読み込み',
   },
   dnaReloadError: {
     fr: 'Impossible de recharger la fiche. Réessayez le rechargement.',
     en: 'Unable to reload the box. Try reloading again.',
-    ja: '容器の詳細を読み込めませんでした。もう一度お試しください。',
+    ja: '容器情報を再読み込みできませんでした。もう一度お試しください。',
   },
   dnaRevoke: {
     fr: 'Retirer la validation',

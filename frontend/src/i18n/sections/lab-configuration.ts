@@ -67,7 +67,7 @@ export const labConfiguration = {
   adminLabDeleteNoBoxes: {
     fr: 'Aucune boîte active dans cet emplacement.',
     en: 'No active boxes in this location.',
-    ja: 'この設置場所に有効な容器はありません。',
+    ja: 'この設置場所には有効な容器はありません。',
   },
   adminLabDeleteOccupied: {
     fr: 'Un emplacement qui contient des boîtes ne peut pas être supprimé.',

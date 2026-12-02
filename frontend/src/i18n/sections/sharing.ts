@@ -110,7 +110,7 @@ export const sharing = {
   shareFindBox: {
     fr: 'Rechercher une boîte de la structure active',
     en: 'Find a box in the active institution',
-    ja: '現在の機関で容器を検索',
+    ja: '現在の機関の容器を検索',
   },
   shareInstitution: { fr: 'Structure propriétaire', en: 'Owning institution' },
   shareInstitutionId: {

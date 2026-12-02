@@ -27,7 +27,7 @@ export const boxHistory = {
   historyCandidate: {
     fr: 'Transition historique à vérifier',
     en: 'Historical transition to review',
-    ja: '要確認の履歴上の切り替わり',
+    ja: '要確認の設置期間の切り替わり',
   },
   historyDeactivation: {
     fr: 'Désactivation',
@@ -107,7 +107,7 @@ export const boxHistory = {
   historyReasonCoexist: {
     fr: 'Une reconstitution et un déplacement enregistré représentent la même transition.',
     en: 'A reconstruction and a recorded movement represent the same transition.',
-    ja: '同じ切り替わりに、再構成した移動と記録された移動の両方があります。',
+    ja: '同じ設置期間の切り替わりに、再構成した移動と移動記録の両方があります。',
   },
   historyReasonContinuity: {
     fr: 'La continuité des périodes n’est pas établie.',
@@ -117,7 +117,7 @@ export const boxHistory = {
   historyReasonDestination: {
     fr: 'La période de destination ne couvre pas la semaine.',
     en: 'The destination period does not cover the week.',
-    ja: '移動先での設置期間に対象週が含まれていません。',
+    ja: '移動先の設置期間が対象週の全体をカバーしていません。',
   },
   historyReasonEnvironment: {
     fr: 'L’attribution de l’environnement des relevés n’est pas établie.',
@@ -152,7 +152,7 @@ export const boxHistory = {
   historyReasonMovement: {
     fr: 'Un déplacement est déjà enregistré cette semaine.',
     en: 'A movement is already recorded in this week.',
-    ja: 'この週には、すでに移動が記録されています。',
+    ja: 'この週には、すでに移動記録があります。',
   },
   historyReasonMultiple: {
     fr: 'Plusieurs transitions de période concernent la même semaine.',
@@ -192,7 +192,7 @@ export const boxHistory = {
   historyReasonRepresentations: {
     fr: 'Plusieurs déplacements enregistrés représentent la même transition.',
     en: 'Several recorded movements represent the same transition.',
-    ja: '同じ切り替わりに対応する移動記録が複数あります。',
+    ja: '同じ設置期間の切り替わりに対応する移動記録が複数あります。',
   },
   historyReasonSource: {
     fr: 'La provenance de l’emplacement source n’est pas établie.',
@@ -207,7 +207,7 @@ export const boxHistory = {
   historyReasonWholeWeek: {
     fr: 'Les périodes ne justifient pas des semaines complètes.',
     en: 'The periods do not support whole weeks.',
-    ja: '設置期間の情報では、週全体を裏づけられません。',
+    ja: '設置期間が対象週の全体をカバーしていることを確認できません。',
   },
   historyReconstruction: {
     fr: 'Déplacement historique reconstitué',
@@ -217,7 +217,7 @@ export const boxHistory = {
   historyReconstructionUnresolved: {
     fr: 'Rapprochement non résolu : cette transition n’est pas confirmée.',
     en: 'Reconciliation unresolved: this transition is not confirmed.',
-    ja: '記録の照合が済んでいないため、この切り替わりは未確定です。',
+    ja: '記録の照合では、この設置期間の切り替わりを確認できていません。',
   },
   historyRecordedViaPolypbase: {
     fr: 'Réalisé via POLYPBASE',
@@ -227,7 +227,7 @@ export const boxHistory = {
   historyStartingLocation: {
     fr: 'Emplacement de départ',
     en: 'Starting location',
-    ja: '移動元の設置場所',
+    ja: '最初に確認できた設置場所',
   },
   historyUnresolved: {
     fr: 'Date non établie',

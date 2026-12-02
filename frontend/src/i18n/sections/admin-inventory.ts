@@ -4,7 +4,7 @@ export const adminInventory = {
   boxInventoryActiveWithoutLocation: {
     fr: 'Actives sans emplacement',
     en: 'Active with no location',
-    ja: '有効（設置場所なし）',
+    ja: '設置場所のない有効な容器',
   },
   boxInventoryAgeSuggestions: {
     fr: 'Afficher les suggestions d’inactivation',

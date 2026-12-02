@@ -33,7 +33,7 @@ export const boxCreation = {
   createBoxDnaEvidence: {
     fr: 'Preuve ADN (facultatif)',
     en: 'DNA evidence (optional)',
-    ja: 'DNAの根拠資料（任意）',
+    ja: 'DNAによる確認の根拠資料へのリンク（任意）',
   },
   createBoxForbidden: {
     fr: 'Ce compte ne peut pas créer de boîte. Merci de contacter un administrateur.',
@@ -52,7 +52,7 @@ export const boxCreation = {
   createBoxInitialPolypsRequired: {
     fr: 'Indiquez le nombre initial de polypes observé (un nombre entier, 0 compris).',
     en: 'Enter the initial number of polyps observed (a whole number, 0 included).',
-    ja: '最初に観察したポリプ数を入力してください（0を含む整数）。',
+    ja: '観察した初期ポリプ数を入力してください（0を含む整数）。',
   },
   createBoxNew: { fr: 'Nouvelle boîte', en: 'New box', ja: '新しい容器' },
   createBoxNoLocations: {

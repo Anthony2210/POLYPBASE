@@ -2,7 +2,7 @@ export const probes = {
   probeAverage: {
     fr: 'Moyenne des sondes',
     en: 'Probe average',
-    ja: 'センサーの平均値',
+    ja: 'センサーの測定値の平均',
   },
   probeAverageContributors: {
     fr: '{count} sondes contributrices',
