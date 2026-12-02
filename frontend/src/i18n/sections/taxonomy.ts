@@ -2,142 +2,268 @@ export const taxonomy = {
   speciesCatalogActionForbidden: {
     fr: 'Ce compte ne peut pas modifier les espèces. Merci de contacter un administrateur.',
     en: 'This account cannot modify species. Please contact your administrator.',
+    ja: 'このアカウントでは種を変更できません。管理者にお問い合わせください。',
   },
   speciesCatalogEmpty: {
     fr: 'Aucune espèce enregistrée pour cette structure.',
     en: 'No species recorded for this institution.',
+    ja: 'この機関には種が登録されていません。',
   },
   speciesCatalogForbidden: {
     fr: 'Cette section est réservée aux administrateurs. Merci de contacter un administrateur.',
     en: 'This section is reserved for administrators. Please contact your administrator.',
+    ja: 'このページは管理者専用です。管理者にお問い合わせください。',
   },
   speciesCatalogHistorical: { fr: 'Historique', en: 'Historical' },
   speciesCatalogLoadError: {
     fr: 'Impossible de charger les espèces.',
     en: 'Unable to load species.',
+    ja: '種の一覧を読み込めませんでした。',
   },
-  speciesCatalogNewSpecies: { fr: 'Nouvelle espèce', en: 'New species' },
+  speciesCatalogNewSpecies: {
+    fr: 'Nouvelle espèce',
+    en: 'New species',
+    ja: '種を新規登録',
+  },
   speciesCatalogNoResults: {
     fr: 'Aucune espèce ne correspond à cette recherche.',
     en: 'No species matches this search.',
+    ja: '検索条件に一致する種がありません。',
   },
   speciesCatalogNotBoxUsable: {
     fr: 'Non utilisable pour les boîtes',
     en: 'Not usable for boxes',
+    ja: '容器の作成に使用できません',
   },
-  speciesCatalogRefresh: { fr: 'Actualiser la liste', en: 'Refresh list' },
-  speciesCatalogSearch: { fr: 'Rechercher', en: 'Search' },
+  speciesCatalogRefresh: {
+    fr: 'Actualiser la liste',
+    en: 'Refresh list',
+    ja: '一覧を更新',
+  },
+  speciesCatalogSearch: {
+    fr: 'Rechercher',
+    en: 'Search',
+    ja: '検索',
+  },
   speciesCatalogSearchPlaceholder: {
     fr: 'Nom scientifique, code ou identifiant WoRMS',
     en: 'Scientific name, code or WoRMS identifier',
+    ja: '学名、コード、WoRMS ID',
   },
-  speciesCatalogStrain: { fr: 'souche', en: 'strain' },
-  speciesCatalogStrains: { fr: 'souches', en: 'strains' },
+  speciesCatalogStrain: {
+    fr: 'souche',
+    en: 'strain',
+    ja: '系統',
+  },
+  speciesCatalogStrains: {
+    fr: 'souches',
+    en: 'strains',
+    ja: '系統',
+  },
   speciesCreateAboveSpeciesRank: {
     fr: 'Ce rang ne permet pas de vérifier une référence au niveau espèce.',
     en: 'This rank cannot verify a species-level reference.',
   },
-  speciesCreateAccepted: { fr: 'Accepté', en: 'Accepted' },
-  speciesCreateAcceptedName: { fr: 'Nom accepté :', en: 'Accepted name:' },
+  speciesCreateAccepted: {
+    fr: 'Accepté',
+    en: 'Accepted',
+    ja: '採用',
+  },
+  speciesCreateAcceptedName: {
+    fr: 'Nom accepté :',
+    en: 'Accepted name:',
+    ja: '採用名：',
+  },
   speciesCreateAlreadyRecorded: {
     fr: 'Déjà dans cette structure',
     en: 'Already in this institution',
+    ja: 'この機関に登録済み',
   },
   speciesCreateAphiaExists: {
     fr: 'Cette référence WoRMS est déjà associée à {name} dans cette structure.',
     en: 'This WoRMS reference is already linked to {name} in this institution.',
+    ja: 'この WoRMS 参照情報は、この機関ですでに {name} に紐づけられています。',
   },
   speciesCreateError: {
     fr: 'L’espèce n’a pas pu être créée. Réessayez.',
     en: 'The species could not be created. Try again.',
+    ja: '種を登録できませんでした。もう一度お試しください。',
   },
   speciesCreateExists: {
     fr: 'Cette espèce est déjà enregistrée dans cette structure : {name}.',
     en: 'This species is already registered in this institution: {name}.',
+    ja: 'この種はこの機関にすでに登録されています：{name}',
   },
   speciesCreateHistoricalAdoption: {
     fr: 'Cette espèce est déjà utilisée dans cette structure : {name}. Ouvrez sa fiche.',
     en: 'This species is already used in this institution: {name}. Open its sheet.',
+    ja: 'この種はこの機関ですでに使用されています：{name}。種の詳細を開いてください。',
   },
   speciesCreateInvalidName: {
     fr: 'Saisissez un nom scientifique valide.',
     en: 'Enter a valid scientific name.',
+    ja: '有効な学名を入力してください。',
   },
   speciesCreateNamePlaceholder: {
     fr: 'Ex. Aurelia aurita',
     en: 'E.g. Aurelia aurita',
+    ja: '例：Aurelia aurita',
   },
-  speciesCreateRankFamily: { fr: 'Famille', en: 'Family' },
-  speciesCreateRankForma: { fr: 'Forme', en: 'Form' },
-  speciesCreateRankGenus: { fr: 'Genre', en: 'Genus' },
-  speciesCreateRankSpecies: { fr: 'Espèce', en: 'Species' },
-  speciesCreateRankSubgenus: { fr: 'Sous-genre', en: 'Subgenus' },
-  speciesCreateRankSubspecies: { fr: 'Sous-espèce', en: 'Subspecies' },
-  speciesCreateRankVariety: { fr: 'Variété', en: 'Variety' },
-  speciesCreateRemoveReference: { fr: 'Retirer', en: 'Remove' },
+  speciesCreateRankFamily: {
+    fr: 'Famille',
+    en: 'Family',
+    ja: '科',
+  },
+  speciesCreateRankForma: {
+    fr: 'Forme',
+    en: 'Form',
+    ja: '品種',
+  },
+  speciesCreateRankGenus: {
+    fr: 'Genre',
+    en: 'Genus',
+    ja: '属',
+  },
+  speciesCreateRankSpecies: {
+    fr: 'Espèce',
+    en: 'Species',
+    ja: '種',
+  },
+  speciesCreateRankSubgenus: {
+    fr: 'Sous-genre',
+    en: 'Subgenus',
+    ja: '亜属',
+  },
+  speciesCreateRankSubspecies: {
+    fr: 'Sous-espèce',
+    en: 'Subspecies',
+    ja: '亜種',
+  },
+  speciesCreateRankVariety: {
+    fr: 'Variété',
+    en: 'Variety',
+    ja: '変種',
+  },
+  speciesCreateRemoveReference: {
+    fr: 'Retirer',
+    en: 'Remove',
+    ja: '参照を解除',
+  },
   speciesCreateSharedReferenceConflict: {
     fr: 'Une espèce de même nom existe avec une autre référence WoRMS. Vérifiez la référence, ou enregistrez sans référence WoRMS.',
     en: 'A species with the same name exists with another WoRMS reference. Check the reference, or save without a WoRMS reference.',
+    ja: '同じ学名の種に別の WoRMS 参照情報が登録されています。参照情報を確認するか、参照情報なしで登録してください。',
   },
-  speciesCreateShowExisting: { fr: 'Afficher l’espèce', en: 'Show species' },
-  speciesCreateSubmit: { fr: 'Créer l’espèce', en: 'Create species' },
-  speciesCreateUnaccepted: { fr: 'Non accepté', en: 'Unaccepted' },
+  speciesCreateShowExisting: {
+    fr: 'Afficher l’espèce',
+    en: 'Show species',
+    ja: '種の詳細を表示',
+  },
+  speciesCreateSubmit: {
+    fr: 'Créer l’espèce',
+    en: 'Create species',
+    ja: '種を登録',
+  },
+  speciesCreateUnaccepted: {
+    fr: 'Non accepté',
+    en: 'Unaccepted',
+    ja: '非採用',
+  },
   speciesCreateUseAcceptedName: {
     fr: 'Utiliser le nom accepté',
     en: 'Use the accepted name',
+    ja: '採用名を使用',
   },
   speciesCreateWithoutReference: {
     fr: 'Créer sans référence WoRMS',
     en: 'Create without WoRMS reference',
+    ja: 'WoRMS 参照情報なしで登録',
   },
   speciesCreateWormsEmpty: {
     fr: 'Aucun résultat WoRMS pour ce nom.',
     en: 'No WoRMS results for this name.',
+    ja: 'この学名は WoRMS で見つかりませんでした。',
   },
   speciesCreateWormsInvalidQuery: {
     fr: 'Saisissez au moins 3 lettres d’un nom scientifique.',
     en: 'Enter at least 3 letters of a scientific name.',
+    ja: '学名を3文字以上入力してください。',
   },
   speciesCreateWormsQueryTooLong: {
     fr: 'La recherche WoRMS est limitée à 120 caractères.',
     en: 'WoRMS search is limited to 120 characters.',
+    ja: 'WoRMS で検索できるのは120文字までです。',
   },
-  speciesCreateWormsReference: { fr: 'WoRMS', en: 'WoRMS' },
+  speciesCreateWormsReference: {
+    fr: 'WoRMS',
+    en: 'WoRMS',
+    ja: 'WoRMS参照',
+  },
   speciesCreateWormsReferenceRejected: {
     fr: 'WoRMS ne confirme pas cette référence pour ce nom d’espèce. Retirez la référence ou choisissez un autre résultat.',
     en: 'WoRMS does not confirm this reference for this species name. Remove the reference or choose another result.',
+    ja: 'WoRMS では、この学名に対してこの参照情報を確認できませんでした。参照を解除するか、別の検索結果を選択してください。',
   },
   speciesCreateWormsReferenceUnavailable: {
     fr: 'WoRMS ne répond pas : la référence choisie ne peut pas être vérifiée. Réessayez, ou enregistrez sans référence WoRMS.',
     en: 'WoRMS is not responding: the selected reference cannot be verified. Try again, or save without a WoRMS reference.',
+    ja: 'WoRMSが応答せず、参照を確認できません。再試行するか、WoRMS参照なしで保存してください。',
   },
-  speciesCreateWormsResults: { fr: 'Résultats WoRMS', en: 'WoRMS results' },
-  speciesCreateWormsSearch: { fr: 'Rechercher dans WoRMS', en: 'Search WoRMS' },
-  speciesCreateWormsSearching: { fr: 'Recherche…', en: 'Searching…' },
+  speciesCreateWormsResults: {
+    fr: 'Résultats WoRMS',
+    en: 'WoRMS results',
+    ja: 'WoRMS の検索結果',
+  },
+  speciesCreateWormsSearch: {
+    fr: 'Rechercher dans WoRMS',
+    en: 'Search WoRMS',
+    ja: 'WoRMS で検索',
+  },
+  speciesCreateWormsSearching: {
+    fr: 'Recherche…',
+    en: 'Searching…',
+    ja: '検索中…',
+  },
   speciesCreateWormsUnavailable: {
     fr: 'WoRMS ne répond pas pour le moment. Le nom peut être enregistré sans référence WoRMS.',
     en: 'WoRMS is not responding right now. The name can be saved without a WoRMS reference.',
+    ja: '現在、WoRMS から応答がありません。WoRMS 参照情報なしで学名を保存できます。',
   },
   speciesCreateWormsUnsupportedQuery: {
     fr: 'La recherche WoRMS accepte uniquement des lettres sans accent, des espaces, des points, des tirets et des parenthèses. Le nom peut tout de même être enregistré sans référence WoRMS.',
     en: 'WoRMS search accepts only unaccented letters, spaces, periods, hyphens and parentheses. The name can still be saved without a WoRMS reference.',
+    ja: 'WoRMS検索可：アクセントなしの英字、空白、ピリオド、ハイフン、括弧。学名は参照なしでも保存できます。',
   },
   speciesDetailActionsUnavailable: {
     fr: 'Ces actions nécessitent une fiche d’espèce dans cette structure. Cette référence historique est disponible en lecture seule.',
     en: 'These actions require a species record in this institution. This historical reference is available as read-only.',
   },
-  speciesDetailBox: { fr: 'boîte', en: 'box' },
-  speciesDetailBoxes: { fr: 'boîtes', en: 'boxes' },
+  speciesDetailBox: {
+    fr: 'boîte',
+    en: 'box',
+    ja: '容器',
+  },
+  speciesDetailBoxes: {
+    fr: 'boîtes',
+    en: 'boxes',
+    ja: '容器',
+  },
   speciesDetailCode: { fr: 'Code', en: 'Code' },
   speciesDetailCreated: {
     fr: 'Espèce enregistrée. Code attribué : {code}',
     en: 'Species registered. Assigned code: {code}',
+    ja: '種を登録しました。割り当てられたコード：{code}',
   },
   speciesDetailCreatedWithoutCode: {
     fr: 'Espèce enregistrée.',
     en: 'Species registered.',
+    ja: '種を登録しました。',
   },
-  speciesDetailEdit: { fr: 'Modifier l’espèce', en: 'Edit species' },
+  speciesDetailEdit: {
+    fr: 'Modifier l’espèce',
+    en: 'Edit species',
+    ja: '種を編集',
+  },
   speciesDetailHistoricalLabel: {
     fr: 'Espèce historique',
     en: 'Historical species',
@@ -149,11 +275,17 @@ export const taxonomy = {
   speciesDetailIdentification: {
     fr: 'Nom scientifique et WoRMS',
     en: 'Scientific name and WoRMS',
+    ja: '学名と WoRMS',
   },
-  speciesDetailLabel: { fr: 'Fiche de l’espèce', en: 'Species sheet' },
+  speciesDetailLabel: {
+    fr: 'Fiche de l’espèce',
+    en: 'Species sheet',
+    ja: '種の詳細',
+  },
   speciesDetailLoadError: {
     fr: 'Impossible de charger cette espèce.',
     en: 'Unable to load this species.',
+    ja: 'この種の詳細を読み込めませんでした。',
   },
   speciesDetailNoCode: {
     fr: 'Aucun code dans cette structure',
@@ -162,6 +294,7 @@ export const taxonomy = {
   speciesDetailNoStrains: {
     fr: 'Aucune souche dans cette structure.',
     en: 'No strains in this institution.',
+    ja: 'この機関には系統がありません。',
   },
   speciesDetailNoWorms: {
     fr: 'Sans référence WoRMS',
@@ -170,11 +303,17 @@ export const taxonomy = {
   speciesDetailNotFound: {
     fr: 'Cette espèce n’est pas disponible dans cette structure.',
     en: 'This species is not available in this institution.',
+    ja: 'この機関ではこの種を表示できません。',
   },
-  speciesDetailStrains: { fr: 'Souches', en: 'Strains' },
+  speciesDetailStrains: {
+    fr: 'Souches',
+    en: 'Strains',
+    ja: '系統',
+  },
   speciesDetailStrainsAndBoxes: {
     fr: 'Souches et boîtes',
     en: 'Strains and boxes',
+    ja: '系統と容器',
   },
   speciesDetailUpdated: {
     fr: 'Modifications enregistrées.',
@@ -183,48 +322,81 @@ export const taxonomy = {
   speciesEditError: {
     fr: 'Les modifications n’ont pas pu être enregistrées. Réessayez.',
     en: 'The changes could not be saved. Try again.',
+    ja: '変更を保存できませんでした。もう一度お試しください。',
   },
   speciesEditHistoricalNameCollision: {
     fr: 'Ce nom est déjà utilisé par une autre espèce de cette structure.',
     en: 'This name is already used by another species in this institution.',
+    ja: 'この学名は、この機関ですでに別の種に使用されています。',
   },
   speciesEditNameExists: {
     fr: 'Ce nom est déjà utilisé par une autre espèce de cette structure.',
     en: 'This name is already used by another species in this institution.',
+    ja: 'この学名は、この機関ですでに別の種に使用されています。',
   },
-  speciesEditReload: { fr: 'Recharger', en: 'Reload' },
+  speciesEditReload: {
+    fr: 'Recharger',
+    en: 'Reload',
+    ja: '再読み込み',
+  },
   speciesEditStale: {
     fr: 'Cette espèce a été modifiée entre-temps. Rechargez-la avant de la modifier.',
     en: 'This species was changed in the meantime. Reload it before editing.',
+    ja: 'この種の情報はすでに変更されています。再読み込みしてから編集してください。',
   },
-  speciesEditSubmit: { fr: 'Enregistrer', en: 'Save' },
+  speciesEditSubmit: {
+    fr: 'Enregistrer',
+    en: 'Save',
+    ja: '保存',
+  },
   speciesEditWithoutReference: {
     fr: 'Enregistrer sans référence WoRMS',
     en: 'Save without WoRMS reference',
+    ja: 'WoRMS 参照情報なしで保存',
   },
-  speciesEditWormsCheck: { fr: 'Vérifier avec WoRMS', en: 'Check with WoRMS' },
+  speciesEditWormsCheck: {
+    fr: 'Vérifier avec WoRMS',
+    en: 'Check with WoRMS',
+    ja: 'WoRMS で確認',
+  },
   speciesOfferStrainTitle: {
     fr: 'Souhaitez-vous ajouter une souche ?',
     en: 'Would you like to add a strain?',
+    ja: '系統を追加しますか？',
   },
-  speciesSearchChange: { fr: 'Changer la recherche', en: 'Change search' },
-  speciesSearchChangeSpecies: { fr: 'Changer d’espèce', en: 'Change species' },
+  speciesSearchChange: {
+    fr: 'Changer la recherche',
+    en: 'Change search',
+    ja: '検索条件を変更',
+  },
+  speciesSearchChangeSpecies: {
+    fr: 'Changer d’espèce',
+    en: 'Change species',
+    ja: '別の種を選択',
+  },
   speciesSearchManual: {
     fr: 'Saisir sans WoRMS',
     en: 'Enter manually without WoRMS',
+    ja: 'WoRMS を使わずに手入力',
   },
   speciesSearchManualName: {
     fr: 'Saisie sans WoRMS',
     en: 'Manual entry without WoRMS',
+    ja: 'WoRMS を使わない手入力',
   },
   speciesSearchOtherRanks: {
     fr: 'Autres rangs taxonomiques',
     en: 'Other taxonomic ranks',
   },
-  speciesSearchSelected: { fr: 'Espèce sélectionnée', en: 'Selected species' },
+  speciesSearchSelected: {
+    fr: 'Espèce sélectionnée',
+    en: 'Selected species',
+    ja: '選択した種',
+  },
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',
     en: 'The WoRMS reference no longer matches this name. Remove it or choose a result.',
+    ja: 'WoRMS の参照情報がこの学名と一致しなくなりました。参照を解除するか、検索結果から選択してください。',
   },
   taxonomyDescriptionByLanguage: {
     fr: 'Description',
