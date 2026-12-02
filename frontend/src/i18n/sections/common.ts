@@ -15,6 +15,7 @@ export const common = {
     ja: '生物の測定記録を保存',
   },
   commonBox: { fr: 'Boîte', en: 'Box', ja: '容器' },
+  commonBoxCountPlural: { fr: 'boîtes', en: 'boxes', ja: '容器' },
   commonBoxInventory: {
     fr: 'Inventaire des boîtes',
     en: 'Box inventory',
@@ -77,6 +78,8 @@ export const common = {
     en: 'New password',
     ja: '新しいパスワード',
   },
+  commonPaginationNext: { fr: 'Suivant', en: 'Next', ja: '次へ' },
+  commonPaginationPrevious: { fr: 'Précédent', en: 'Previous', ja: '前へ' },
   commonRecordsAuditLabel: { fr: 'Relevés', en: 'Records', ja: '測定記録' },
   commonRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   commonSalinityPsu: {

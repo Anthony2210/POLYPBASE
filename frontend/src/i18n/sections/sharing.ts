@@ -121,11 +121,6 @@ export const sharing = {
     fr: 'Origine historique non classée',
     en: 'Unclassified historical origin',
   },
-  shareNext: {
-    fr: 'Suivant',
-    en: 'Next',
-    ja: '次へ',
-  },
   shareNoBox: {
     fr: 'Aucune boîte accessible ne correspond à cette recherche. Vérifiez le code ou modifiez la recherche.',
     en: 'No accessible box matches this search. Check the code or change the search.',
@@ -150,11 +145,6 @@ export const sharing = {
     ja: '発送',
   },
   sharePolyps: { fr: 'Polypes', en: 'Polyps' },
-  sharePrevious: {
-    fr: 'Précédent',
-    en: 'Previous',
-    ja: '前へ',
-  },
   shareSearch: {
     fr: 'Rechercher',
     en: 'Search',

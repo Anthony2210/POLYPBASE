@@ -190,7 +190,7 @@ test('inventory A success -> filters B -> B failure removes old rows/actions and
   assert.equal(named(harness.tree, 'BoxTrackingPreview').length, 0);
   assert.doesNotMatch(
     text(harness.tree),
-    /boxInventoryEmptyTitle|boxInventoryBatchMakeActive|1 boxInventoryBoxes/,
+    /boxInventoryEmptyTitle|boxInventoryBatchMakeActive|1 commonBoxCountPlural/,
   );
   assert.match(text(harness.tree), /B failed/);
   assert.equal(mutations.length, 0);
@@ -314,7 +314,7 @@ test('inventory empty is shown only for successful current zero-count response',
   assert.doesNotMatch(text(harness.tree), /boxInventoryEmptyTitle/);
   await resolveInventory(harness, 0, inventoryResponse([]));
   assert.match(text(harness.tree), /boxInventoryEmptyTitle/);
-  assert.match(text(harness.tree), /0 boxInventoryBoxes/);
+  assert.match(text(harness.tree), /0 commonBoxCountPlural/);
   assert.equal(named(harness.tree, 'BoxInventoryRowMenu').length, 0);
 });
 

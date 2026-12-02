@@ -608,7 +608,7 @@ export default function ZoneMovementHistoryPage({
                   setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))
                 }
               >
-                {t('zoneMovementPrevious')}
+                {t('commonPaginationPrevious')}
               </button>
               <strong>
                 {currentPage} / {totalPages}
@@ -619,7 +619,7 @@ export default function ZoneMovementHistoryPage({
                 disabled={!response.next || history.isLoading}
                 onClick={() => setOffset(offset + HISTORY_PAGE_SIZE)}
               >
-                {t('zoneMovementNext')}
+                {t('commonPaginationNext')}
               </button>
             </div>
           </nav>

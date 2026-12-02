@@ -39,8 +39,8 @@ const historyKeys = [
   'commonTryAgain',
   'zoneMovementPagination',
   'zoneMovementRange',
-  'zoneMovementPrevious',
-  'zoneMovementNext',
+  'commonPaginationPrevious',
+  'commonPaginationNext',
 ];
 
 test('historical sides show observation intervals and stay out of dated weekly buckets', () => {

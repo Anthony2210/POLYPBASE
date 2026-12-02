@@ -211,13 +211,11 @@ export const locationsThermal = {
     en: 'Between week {from} of {fromYear} and week {to} of {toYear}',
     ja: '{fromYear}年第{from}週から{toYear}年第{to}週までの間',
   },
-  zoneMovementNext: { fr: 'Suivant', en: 'Next', ja: '次へ' },
   zoneMovementPagination: {
     fr: 'Pagination de l’historique',
     en: 'History pagination',
     ja: '履歴のページ切り替え',
   },
-  zoneMovementPrevious: { fr: 'Précédent', en: 'Previous', ja: '前へ' },
   zoneMovementRange: {
     fr: '{start}–{end} sur {count}',
     en: '{start}–{end} of {count}',

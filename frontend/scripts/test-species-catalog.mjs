@@ -3729,7 +3729,7 @@ test('the header keeps counts but never promotes shared strain provenance to the
   });
   const context = flatText(h.view.byClass('species-sheet-context'));
   assert.match(context, /2 speciesCatalogStrains/);
-  assert.match(context, /3 speciesDetailBoxes/);
+  assert.match(context, /3 commonBoxCountPlural/);
   assert.doesNotMatch(
     context,
     /Origin:|Rade de Brest|speciesStrainRecordedProvenance/,

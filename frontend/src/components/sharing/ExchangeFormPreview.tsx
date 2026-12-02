@@ -357,7 +357,7 @@ export default function ExchangeFormPreview({
                         changePage(offset - DONATION_BOX_PAGE_SIZE)
                       }
                     >
-                      {t('sharePrevious')}
+                      {t('commonPaginationPrevious')}
                     </button>
                     <button
                       type="button"
@@ -367,7 +367,7 @@ export default function ExchangeFormPreview({
                         changePage(offset + DONATION_BOX_PAGE_SIZE)
                       }
                     >
-                      {t('shareNext')}
+                      {t('commonPaginationNext')}
                     </button>
                   </nav>
                 ) : null}
