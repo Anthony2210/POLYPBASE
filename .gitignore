@@ -14,6 +14,18 @@ backend/*.sqlite3
 .env
 .vscode/
 
+# Production backups and local prod-copy environment files must never
+# enter Git; see docs/operations/local-prod-copy.md.
+*.dump
+*.sql.gz
+*.prodcopy.env
+backend/.env.prodcopy
+backend/.env.prod-copy
+# The one-time local prod-copy server marker lives outside the repository
+# (fixed path ~/.polypbase/prodcopy-server-marker); never commit a copy of it.
+.prodcopy-server-marker
+.polypbase/prodcopy-server-marker
+
 # Real Aquarium files and temporary prototypes stay outside Git.
 /data/
 /.codex_rebuild/

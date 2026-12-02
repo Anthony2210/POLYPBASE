@@ -139,6 +139,38 @@ PLANNED_WEEKDAY_REQUIRED = {
         )
     ),
 }
+PRODCOPY_LABELS = ("apps.accounts.test_anonymize_prod_copy_postgres",)
+PRODCOPY_REQUIRED = (
+    {
+        f"{PRODCOPY_LABELS[0]}.AnonymizeProdCopyPostgresTests.{method}"
+        for method in (
+            "test_anonymizes_protected_groups_and_reenables_triggers",
+            "test_keeps_scientific_data_and_ids_on_postgresql",
+            "test_refuses_a_non_prodcopy_database",
+            "test_is_idempotent_on_postgresql",
+            "test_refuses_when_the_marker_file_is_missing",
+            "test_refuses_on_a_marker_mismatch",
+            "test_refuses_when_the_server_carries_no_marker",
+            "test_refuses_a_marker_file_of_another_cluster",
+            "test_retained_fake_shaped_values_are_caught_and_rolled_back",
+        )
+    }
+    | {
+        f"{PRODCOPY_LABELS[0]}.AnonymizeProdCopyProdSignsTests."
+        "test_refuses_a_server_hosting_a_box1902_owned_database"
+    }
+    | {
+        f"{PRODCOPY_LABELS[0]}.ProdCopyServerCommandPostgresTests.{method}"
+        for method in (
+            "test_init_is_refused_on_a_server_that_fails_the_local_proof",
+            "test_a_matching_marker_cannot_authorize_a_server_that_fails_the_proof",
+            "test_an_override_marker_file_cannot_authorize_the_server",
+            "test_init_marks_a_proven_local_server_and_check_then_passes",
+            "test_init_deletes_the_marker_file_on_any_failure_after_creating_it",
+            "test_init_deletes_the_marker_file_when_interrupted",
+        )
+    }
+)
 
 
 def prepare_environment():
@@ -353,6 +385,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    PRODCOPY_LABELS,
+                    template=template,
+                    suffix="prodcopy",
+                    required=PRODCOPY_REQUIRED,
                 )
                 test_suite(
                     service,
