@@ -42,24 +42,58 @@ FAKE_ENV = (
 NOT_LOCAL = "Refusing to run: the connected server is not proven to run on this machine"
 MISMATCH = "Refusing to run: the connected server's prod-copy marker does not match"
 
+# The fake uv refuses with FAKE_UV_REFUSAL: on every call, or, when
+# FAKE_UV_FAIL_AT=N is set, only on the Nth prodcopy_server call. The
+# Windows fake counts with findstr only: under Git Bash, `find` can
+# resolve to the POSIX find and scan the whole drive.
 WINDOWS_TOOL = """@echo off
 echo {name} %* POSTGRES_DB=%POSTGRES_DB%>>"%FAKE_TOOL_LOG%"
 if "%1"=="--version" echo pg_restore (PostgreSQL) 18.1
-if "{name}"=="uv" if defined FAKE_UV_REFUSAL (
-  echo CommandError: %FAKE_UV_REFUSAL% 1>&2
-  exit /b 1
-)
+if not "{name}"=="uv" exit /b 0
+if not defined FAKE_UV_REFUSAL exit /b 0
+if not defined FAKE_UV_FAIL_AT goto refuse
+echo %*| findstr /c:"prodcopy_server" >nul || exit /b 0
+set CALLS=0
+for /f %%l in ('findstr /c:"prodcopy_server" "%FAKE_TOOL_LOG%"') do set /a CALLS+=1
+if "%CALLS%"=="%FAKE_UV_FAIL_AT%" goto refuse
 exit /b 0
+:refuse
+echo CommandError: %FAKE_UV_REFUSAL% 1>&2
+exit /b 1
 """
 POSIX_TOOL = """#!/bin/sh
 echo "{name} $* POSTGRES_DB=$POSTGRES_DB" >> "$FAKE_TOOL_LOG"
 if [ "$1" = "--version" ]; then echo "pg_restore (PostgreSQL) 18.1"; fi
-if [ "{name}" = "uv" ] && [ -n "$FAKE_UV_REFUSAL" ]; then
-  echo "CommandError: $FAKE_UV_REFUSAL" >&2
-  exit 1
+if [ "{name}" != "uv" ] || [ -z "$FAKE_UV_REFUSAL" ]; then exit 0; fi
+if [ -n "$FAKE_UV_FAIL_AT" ]; then
+  case "$*" in *prodcopy_server*) ;; *) exit 0 ;; esac
+  calls=$(grep -c prodcopy_server "$FAKE_TOOL_LOG")
+  if [ "$calls" != "$FAKE_UV_FAIL_AT" ]; then exit 0; fi
 fi
-exit 0
+echo "CommandError: $FAKE_UV_REFUSAL" >&2
+exit 1
 """
+CHECK = "uv run --frozen python manage.py prodcopy_server check POSTGRES_DB=postgres"
+CONFIRM = "polypbase_prodcopy\nn\n"
+# Each re-check, numbered as the fake uv counts prodcopy_server calls, and
+# the destructive step it guards. Call 1 is the check before the prompt.
+GUARDED_STEPS = {
+    2: "dropdb",
+    3: "createdb",
+    4: "pg_restore",
+    5: "migrate",
+    6: "anonymize_prod_copy",
+}
+
+
+def step_of(call):
+    """Name a logged call: the tool, or the manage.py command for uv."""
+    words = call.split()
+    if words[0] == "uv":
+        return words[words.index("manage.py") + 1]
+    if words[0] == "pg_restore" and "--version" in words:
+        return "pg_restore --version"
+    return words[0]
 
 
 def run_script(args, env_overrides, stdin="wrong-name\n"):
@@ -168,7 +202,8 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
         output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not match", output)
-        self.assertIn("nothing was changed", output)
+        self.assertIn("Refusing to run the confirmation prompt", output)
+        self.assertIn("runs no further step", output)
         self.assert_nothing_destructive(output)
         self.assertIn(
             "uv run --frozen python manage.py prodcopy_server check POSTGRES_DB=postgres",
@@ -202,6 +237,62 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
         for call in self.calls():
             self.assertFalse(call.startswith(("dropdb", "createdb")), call)
 
+    def test_rechecks_the_server_right_before_each_destructive_step(self):
+        result = run_script(["-DumpPath", str(self.dump)], self.base_env, CONFIRM)
+        output = clean(result.stderr + result.stdout)
+        self.assertEqual(result.returncode, 0, output)
+        calls = self.calls()
+        self.assertEqual(
+            [step_of(call) for call in calls],
+            [
+                "pg_restore --version",
+                "prodcopy_server",
+                "prodcopy_server",
+                "dropdb",
+                "prodcopy_server",
+                "createdb",
+                "prodcopy_server",
+                "pg_restore",
+                "prodcopy_server",
+                "migrate",
+                "prodcopy_server",
+                "anonymize_prod_copy",
+            ],
+        )
+        # Every check targets the admin database; migrate and anonymize
+        # still get the copy, even though a check ran in between.
+        for call in calls:
+            if step_of(call) == "prodcopy_server":
+                self.assertEqual(call, CHECK)
+            if step_of(call) in ("migrate", "anonymize_prod_copy"):
+                self.assertTrue(call.endswith("POSTGRES_DB=polypbase_prodcopy"), call)
+
+    def test_a_failing_check_before_any_destructive_step_stops_everything(self):
+        for failing_call, step in GUARDED_STEPS.items():
+            with self.subTest(step=step):
+                if self.log.exists():
+                    self.log.unlink()
+                result = run_script(
+                    ["-DumpPath", str(self.dump)],
+                    {
+                        **self.base_env,
+                        "FAKE_UV_REFUSAL": NOT_LOCAL,
+                        "FAKE_UV_FAIL_AT": str(failing_call),
+                    },
+                    CONFIRM,
+                )
+                output = clean(result.stderr + result.stdout)
+                self.assertNotEqual(result.returncode, 0, output)
+                self.assertIn(f"Refusing to run {step}:", output)
+                steps = [step_of(call) for call in self.calls()]
+                # The failing check is the last call: the guarded step and
+                # everything after it never ran.
+                self.assertEqual(steps[-1], "prodcopy_server")
+                self.assertEqual(steps.count("prodcopy_server"), failing_call)
+                self.assertNotIn(step, steps)
+                for later in list(GUARDED_STEPS.values())[failing_call - 1 :]:
+                    self.assertNotIn(later, steps)
+
     def test_init_runs_only_the_server_init_on_the_admin_database(self):
         result = run_script(["-InitProdCopyServer"], self.base_env)
         output = clean(result.stderr + result.stdout)
@@ -222,6 +313,7 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not proven to run on this machine", output)
         self.assertIn("prod-copy server init failed", output)
+        self.assertIn("Refusing to run the marker setup", output)
         self.assertNotIn("Done.", output)
 
     def test_refuses_a_non_local_host_before_anything_else(self):

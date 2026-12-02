@@ -11,10 +11,11 @@ checkout's schema and anonymizes it in place.
 Safety rules enforced here:
 - the PostgreSQL target must be local (localhost, 127.0.0.1 or ::1) and uses
   the host and port configured in backend/.env;
-- before the confirmation prompt and any DROP, CREATE, restore or
-  anonymization, 'manage.py prodcopy_server check' must prove that the
-  connected server runs on THIS machine and is the dedicated prod-copy
-  cluster. A loopback port can be a tunnel or a container port forward, so
+- before the confirmation prompt, and again right before EACH destructive
+  step (dropdb, createdb, pg_restore, migrate, anonymize_prod_copy),
+  'manage.py prodcopy_server check' must prove that the connected server
+  runs on THIS machine and is the dedicated prod-copy cluster; the first
+  failure stops the script before that step. A loopback port can be a tunnel or a container port forward, so
   host and database name alone are not proof. The check refuses a server
   hosting the production 'polypbase' database owned by a box1902_* role,
   then requires the server's data directory to exist locally with a
@@ -162,25 +163,31 @@ function Invoke-ProdCopyServerCommand {
     <#
     Run 'manage.py prodcopy_server <action>' against the cluster's admin
     database. The command holds the whole server proof (production signs,
-    local data directory and processes, marker); any refusal stops here.
+    local data directory and processes, marker); any refusal stops the
+    script before the step named by -Before.
     #>
     param(
         [Parameter(Mandatory)][ValidateSet('init', 'check')][string]$Action,
         [Parameter(Mandatory)][string]$UvPath,
-        [Parameter(Mandatory)][hashtable]$Saved
+        [Parameter(Mandatory)][hashtable]$Saved,
+        [Parameter(Mandatory)][string]$Before
     )
     # The marker lives on the cluster and the prod-copy database may not
-    # exist yet, so the check connects to the admin database.
+    # exist yet, so the check connects to the admin database. POSTGRES_DB is
+    # set for this child only: the caller's value (for example the copy,
+    # during migrate and anonymize) is put back right after.
+    $previousDb = [Environment]::GetEnvironmentVariable('POSTGRES_DB', 'Process')
     Add-ProcessEnvOverride -Saved $Saved -Name 'POSTGRES_DB' -Value 'postgres'
     Push-Location -LiteralPath (Join-Path $script:Root 'backend')
     try {
         & $UvPath run --frozen python manage.py prodcopy_server $Action
         if ($LASTEXITCODE -ne 0) {
-            throw "Refusing to run: the prod-copy server $Action failed (see the refusal above). The connected server is not proven to be the local prod-copy cluster; nothing was changed and no marker value is printed."
+            throw "Refusing to run ${Before}: the prod-copy server $Action failed (see the refusal above). The connected server is not proven to be the local prod-copy cluster, so the script stops here and runs no further step; no marker value is printed."
         }
     }
     finally {
         Pop-Location
+        [Environment]::SetEnvironmentVariable('POSTGRES_DB', $previousDb, 'Process')
     }
 }
 
@@ -249,14 +256,17 @@ try {
     Add-ProcessEnvOverride -Saved $savedEnv -Name 'PGPASSWORD' -Value $password
 
     if ($InitProdCopyServer) {
-        Invoke-ProdCopyServerCommand -Action init -UvPath $uvPath -Saved $savedEnv
+        Invoke-ProdCopyServerCommand -Action init -UvPath $uvPath -Saved $savedEnv -Before 'the marker setup'
         Write-Host 'Done. Now restore a copy with: powershell -File scripts\restore-prod-copy.ps1 -DumpPath <file>'
         return
     }
 
-    # Server identity proof before the confirmation prompt and before any
-    # DROP, CREATE, pg_restore, migrate or anonymize statement.
-    Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv
+    # Server identity proof before the confirmation prompt, then again right
+    # before EACH destructive step (dropdb, createdb, pg_restore, migrate,
+    # anonymize): the server behind the configured port can change while the
+    # operator reads the prompt or while a long restore runs (for example a
+    # tunnel opened meanwhile). The first failure stops everything.
+    Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'the confirmation prompt'
 
     Write-Host "Target: ${postgresHost}:$postgresPort, database $($script:TargetDatabase) (user '$postgresUser')."
     Write-Host "Dump:   $dump"
@@ -265,14 +275,17 @@ try {
         throw "Confirmation did not match '$($script:TargetDatabase)'; nothing was changed."
     }
 
+    Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'dropdb'
     Invoke-Checked -FilePath dropdb -ArgumentList @(
         '--if-exists', '-h', $postgresHost, '-p', $postgresPort, '-U', $postgresUser, $script:TargetDatabase
     ) -Failure 'dropdb failed; the previous copy may still exist.'
 
+    Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'createdb'
     Invoke-Checked -FilePath createdb -ArgumentList @(
         '-h', $postgresHost, '-p', $postgresPort, '-U', $postgresUser, $script:TargetDatabase
     ) -Failure 'createdb failed; check that the local role may create databases.'
 
+    Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'pg_restore'
     Invoke-Checked -FilePath pg_restore -ArgumentList @(
         '--no-owner', '--no-privileges', '--exit-on-error',
         '-h', $postgresHost, '-p', $postgresPort, '-U', $postgresUser,
@@ -286,11 +299,13 @@ try {
     try {
         Write-Host ''
         Write-Host 'Migrating the copy to this checkout (main may be ahead of production)...'
+        Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'migrate'
         Invoke-Checked -FilePath $uvPath -ArgumentList @(
             'run', '--frozen', 'python', 'manage.py', 'migrate', '--noinput'
         ) -Failure 'migrate failed; the copy keeps the restored schema.'
 
         Write-Host 'Anonymizing the production copy...'
+        Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'anonymize_prod_copy'
         Invoke-Checked -FilePath $uvPath -ArgumentList @(
             'run', '--frozen', 'python', 'manage.py', 'anonymize_prod_copy'
         ) -Failure 'anonymize_prod_copy failed; do not browse or share the copy before re-running it.'
