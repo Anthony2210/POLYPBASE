@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
+import chartStyles from '../styles/components/biological-trend-chart.css?raw';
+
 import BiologicalTrendChart, {
   type TrendMeasurement,
   type TrendTemperature,
@@ -21,6 +23,8 @@ const labels = {
   dailyTemperature: t('temperature'),
   temperatureLocale: 'fr',
   temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
+  historicalWeek: t('historicalTemperatureWeek'),
+  historicalPeriod: t('historicalTemperaturePeriod'),
 };
 
 const measurements: TrendMeasurement[] = [
@@ -272,5 +276,199 @@ describe('BiologicalTrendChart tooltips', () => {
     expect((tooltip() as HTMLElement).className).toContain('is-pinned');
     fireEvent.click(view.svg as Element);
     expect(tooltip()).toBeNull();
+  });
+});
+
+describe('BiologicalTrendChart temperature step line', () => {
+  it('draws weekly and isolated daily readings as dots and keeps connected zero visible', () => {
+    const { container } = render(
+      <>
+        <style>{chartStyles}</style>
+        <BiologicalTrendChart
+          endDate="2026-01-31"
+          labels={labels}
+          measurements={[]}
+          startDate="2026-01-01"
+          temperatures={[
+            {
+              date: '2026-01-08',
+              average_temperature_c: 0,
+              week: {
+                id: 1,
+                year: 2026,
+                number: 2,
+                start: '2026-01-05',
+                end: '2026-01-11',
+                valueText: '0.0',
+              },
+            },
+            {
+              date: '2026-01-15',
+              average_temperature_c: 12,
+              week: {
+                id: 2,
+                year: 2026,
+                number: 3,
+                start: '2026-01-12',
+                end: '2026-01-18',
+                valueText: '12.0',
+              },
+            },
+            { date: '2026-01-22', average_temperature_c: 15 },
+          ]}
+        />
+      </>,
+    );
+    expect(
+      container.querySelectorAll('path.bio-trend-line.is-temperature'),
+    ).toHaveLength(1);
+    const weeklyZero = screen.getByRole('button', { name: /Semaine 2, 2026/ });
+    const weeklyNonzero = screen.getByRole('button', {
+      name: /Semaine 3, 2026/,
+    });
+    const isolatedDaily = screen.getByRole('button', {
+      name: /22 janv\. 2026, Température/,
+    });
+    const dot = (point: HTMLElement) =>
+      point.querySelector('circle.bio-trend-temperature-marker');
+    const zeroDot = dot(weeklyZero);
+    expect(zeroDot?.classList.contains('is-zero')).toBe(true);
+    expect(zeroDot?.classList.contains('is-isolated')).toBe(false);
+    expect(zeroDot && getComputedStyle(zeroDot).opacity).toBe('1');
+    const nonzeroDot = dot(weeklyNonzero);
+    expect(nonzeroDot && getComputedStyle(nonzeroDot).opacity).toBe('0');
+    const isolatedDot = dot(isolatedDaily);
+    expect(isolatedDot && getComputedStyle(isolatedDot).opacity).toBe('1');
+    expect(
+      container.querySelector('.bio-trend-week-span, rect.is-weekly'),
+    ).toBeNull();
+  });
+
+  it('keeps the setpoint fill tooltip identical to the historical weekly tooltip', () => {
+    const week = (
+      id: number | string,
+      number: number,
+      start: string,
+      end: string,
+      valueText: string,
+      zoneId?: number,
+    ) => ({
+      date: '2026-01-22',
+      average_temperature_c: Number(valueText),
+      zone_id: zoneId,
+      week: { id, year: 2026, number, start, end, valueText },
+    });
+    render(
+      <BiologicalTrendChart
+        endDate="2026-02-28"
+        labels={labels}
+        measurements={[]}
+        startDate="2026-01-01"
+        temperatures={[
+          week(11, 3, '2026-01-19', '2026-01-25', '15.2'),
+          week(
+            'zone_setpoint:8:2026-01-26',
+            4,
+            '2026-01-26',
+            '2026-02-01',
+            '15.0',
+            8,
+          ),
+        ]}
+      />,
+    );
+    const markers = screen.getAllByRole('button', { name: /Semaine/ });
+    expect(markers).toHaveLength(2);
+
+    fireEvent.mouseEnter(markers[1]);
+    let panel = tooltip() as HTMLElement;
+    expect(within(panel).getByText('Semaine 4, 2026'));
+    expect(within(panel).getByText('Température (°C)'));
+    expect(within(panel).getByText('15.0'));
+    expect(within(panel).getByText('Mesuré pour la période :'));
+    expect(within(panel).getByText('26 janv. 2026 - 1 févr. 2026'));
+
+    fireEvent.mouseLeave(markers[1]);
+    fireEvent.mouseEnter(markers[0]);
+    panel = tooltip() as HTMLElement;
+    expect(within(panel).getByText('Semaine 3, 2026'));
+    expect(within(panel).getByText('Température (°C)'));
+    expect(within(panel).getByText('15.2'));
+    expect(within(panel).getByText('Mesuré pour la période :'));
+    expect(within(panel).getByText('19 janv. 2026 - 25 janv. 2026'));
+  });
+
+  it('raises a solid vertical step exactly at the movement date between two zones', () => {
+    const move = '2026-01-10T15:00:00Z';
+    const daily = (date: string, zoneId: number, value: number) => ({
+      date,
+      average_temperature_c: value,
+      min_temperature_c: value - 0.5,
+      max_temperature_c: value + 0.5,
+      zone_id: zoneId,
+      zone_name: `Zone ${zoneId}`,
+    });
+    const view = render(
+      <>
+        <style>{chartStyles}</style>
+        <BiologicalTrendChart
+          endDate="2026-01-31"
+          events={[
+            {
+              id: 1,
+              kind: 'movement',
+              date: '2026-01-10',
+              instant: move,
+              title: 'Déplacement',
+            },
+          ]}
+          labels={labels}
+          locations={[
+            { id: 1, name: 'Zone 7', startsAt: '2026-01-01', endsAt: move },
+            { id: 2, name: 'Zone 8', startsAt: move, endsAt: null },
+          ]}
+          measurements={[]}
+          startDate="2026-01-01"
+          temperatures={[
+            daily('2026-01-09', 7, 15),
+            daily('2026-01-10', 7, 15.2),
+            daily('2026-01-11', 8, 16),
+            daily('2026-01-12', 8, 15.9),
+          ]}
+        />
+      </>,
+    );
+    const paths = Array.from(
+      (view.container.querySelector('svg') as Element).querySelectorAll(
+        'path.bio-trend-line.is-temperature',
+      ),
+    );
+    expect(paths).toHaveLength(3);
+    expect(paths.map((path) => path.getAttribute('class') ?? '')).toEqual(
+      expect.arrayContaining(['bio-trend-line is-temperature']),
+    );
+    for (const path of paths) {
+      expect(path.getAttribute('class')).not.toContain('is-uncertain');
+      expect(path.getAttribute('stroke-dasharray') ?? 'none').toBe('none');
+      expect(
+        getComputedStyle(path).getPropertyValue('stroke-dasharray') || 'none',
+      ).toBe('none');
+    }
+    expect(
+      paths.map((path) => (path.getAttribute('d')?.match(/H/g) ?? []).length),
+    ).toEqual([1, 2, 1]);
+    const stepPath = paths[1].getAttribute('d') as string;
+    expect(stepPath).toMatch(/^M[0-9.]+,[0-9.]+H[0-9.]+V[0-9.]+H[0-9.]+$/);
+    const stepX = Number(stepPath.match(/H([0-9.]+)V/)?.[1]);
+    const marker = document.querySelector('g.bio-trend-event.is-movement');
+    const markerX = Number(
+      marker?.getAttribute('transform')?.match(/translate\(([0-9.-]+)/)?.[1],
+    );
+    expect(stepX).toBe(markerX);
+    const movementLine = marker?.querySelector('.bio-trend-event-line');
+    expect(
+      movementLine &&
+        getComputedStyle(movementLine).getPropertyValue('stroke-dasharray'),
+    ).toBe('4 3');
   });
 });

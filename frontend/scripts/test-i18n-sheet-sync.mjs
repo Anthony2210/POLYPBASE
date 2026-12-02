@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +26,12 @@ import {
   serializeStringLiteral,
 } from './i18n-sheet-sync.mjs';
 import { readSections, sha256 } from './i18n-sections.mjs';
+import {
+  buildCatalogTabs,
+  readSheetSectionMetadata,
+  SECTIONS_HEADER,
+  TRANSLATIONS_HEADER,
+} from './i18n-sheet-catalog.mjs';
 
 const scriptsDirectory = fileURLToPath(new URL('./', import.meta.url));
 const fixtureDirectory = join(scriptsDirectory, 'fixtures', 'i18n-sheet-sync');
@@ -77,6 +89,101 @@ test('queue building: ai, hash mismatch, validated skipped', () => {
   assert.ok(!ids.includes('demoWidgetDone.ja'));
   assert.ok(!ids.includes('demoWidgetNotice.ja'));
   assert.ok(!ids.includes('demoWidgetEnOnly.ja'));
+});
+
+test('catalog groups and sorts every key, keeps remarks by display name, and writes exact progress formulas', () => {
+  const data = inventory();
+  data.sections = new Map([...data.sections].reverse());
+  for (const section of data.sections.values())
+    section.entries = new Map([...section.entries].reverse());
+  const { translations, sections } = buildCatalogTabs(
+    data,
+    readSheetSectionMetadata(fixtureDirectory),
+    [
+      SECTIONS_HEADER,
+      [
+        'Widgets de démonstration',
+        'old description',
+        '',
+        '',
+        'Keep this verbatim.',
+      ],
+      ['Django — exemple', '', '', '', 'not part of the frontend'],
+      ['Alpha de démonstration', '', '', '', 0],
+    ],
+  );
+  assert.deepEqual(translations[0], TRANSLATIONS_HEADER);
+  assert.deepEqual(
+    translations.slice(1).map((row) => row.slice(0, 2)),
+    [
+      ['Alpha de démonstration', 'demoAlphaA'],
+      ['', 'demoAlphaZ'],
+      ['Widgets de démonstration', 'demoWidgetCount'],
+      ['', 'demoWidgetDone'],
+      ['', 'demoWidgetEnOnly'],
+      ['', 'demoWidgetFormula'],
+      ['', 'demoWidgetHint'],
+      ['', 'demoWidgetNotice'],
+    ],
+  );
+  assert.deepEqual(
+    translations.slice(1).map((row) => [row[4], row[5], row[7]]),
+    [
+      ['Fait', '', ''],
+      ['Fait', '', ''],
+      ['À vérifier', '', 'À vérifier'],
+      ['Fait', '', 'Fait'],
+      ['À vérifier', '', ''],
+      ['À vérifier', '', 'À vérifier'],
+      ['À vérifier', '', 'À vérifier'],
+      ['À vérifier', '', 'Fait'],
+    ],
+  );
+  assert.deepEqual(sections[0], SECTIONS_HEADER);
+  assert.deepEqual(
+    sections.slice(1).map((row) => [row[0], row[1], ...row.slice(4)]),
+    [
+      ['Alpha de démonstration', 'Section de test.', 0, true, 2, 3],
+      [
+        'Widgets de démonstration',
+        'Suivi des widgets de test.',
+        'Keep this verbatim.',
+        true,
+        4,
+        9,
+      ],
+    ],
+  );
+  assert.equal(
+    sections[1][2],
+    `=REPT("█",ROUND((COUNTIFS('Traductions i18n'!E2:E3,"Fait",'Traductions i18n'!D2:D3,"<>")/2)*10,0))&REPT("░",10-ROUND((COUNTIFS('Traductions i18n'!E2:E3,"Fait",'Traductions i18n'!D2:D3,"<>")/2)*10,0))&" "&TEXT((COUNTIFS('Traductions i18n'!E2:E3,"Fait",'Traductions i18n'!D2:D3,"<>")/2),"0%")`,
+  );
+  assert.equal(
+    sections[2][3],
+    `=REPT("█",ROUND((COUNTIFS('Traductions i18n'!H4:H9,"Fait",'Traductions i18n'!G4:G9,"<>")/6)*10,0))&REPT("░",10-ROUND((COUNTIFS('Traductions i18n'!H4:H9,"Fait",'Traductions i18n'!G4:G9,"<>")/6)*10,0))&" "&TEXT((COUNTIFS('Traductions i18n'!H4:H9,"Fait",'Traductions i18n'!G4:G9,"<>")/6),"0%")`,
+  );
+});
+
+test('an empty repo section gets a section row but no translation range', () => {
+  const data = inventory();
+  data.sections.set('demo-empty', { entries: new Map() });
+  const { translations, sections } = buildCatalogTabs(data, {
+    ...readSheetSectionMetadata(fixtureDirectory),
+    'demo-empty': ['Section vide', 'Sans clés.'],
+  });
+  const empty = '=REPT("░",10)&" "&TEXT(0,"0%")';
+  assert.deepEqual(sections[2], [
+    'Section vide',
+    'Sans clés.',
+    empty,
+    empty,
+    '',
+    true,
+    '',
+    '',
+  ]);
+  assert.equal(translations.length, data.entries.size + 1);
+  assert.deepEqual(sections[3].slice(-2), [4, 9]);
 });
 
 test('sheet rows: carry-over of reviewer columns and loss of Done', () => {
@@ -209,6 +316,30 @@ test('import planning: done, correction, refusals, skips', () => {
       (line) => line.includes('demoWidgetGone en') && line.includes('unknown'),
     ),
   );
+});
+
+test('importing the current validated text as a correction is a no-op', () => {
+  const { plans, refused, skipped } = planImport(
+    [
+      SHEET_HEADER,
+      [
+        'demo-widgets',
+        'demoWidgetDone',
+        'en',
+        'AI text',
+        'Widget prêt.',
+        'Widget ready.',
+        'english-reviewer',
+        'Done',
+        'Widget ready.',
+        '',
+      ],
+    ],
+    inventory(),
+  );
+  assert.deepEqual(plans, []);
+  assert.deepEqual(refused, []);
+  assert.match(skipped[0].reason, /already validated/);
 });
 
 test('import: a correction without Done does not validate', () => {
@@ -353,6 +484,17 @@ test('CLI export dry-run prints rows with no credentials and no Google call', ()
   const output = runCli(['export', '--frontend', fixtureDirectory]);
   assert.match(output, /export \(dry-run\)/);
   assert.match(output, /Queue: 8 rows to write/);
+  assert.match(output, /Tab: Traductions i18n \(8 rows\)/);
+  assert.match(output, /Tab: Sections \(2 rows\)/);
+  assert.match(
+    output,
+    /Alpha de démonstration\tdemoAlphaA\tAlpha\tAlpha\tFait/,
+  );
+  assert.ok(output.includes(`COUNTIFS('Traductions i18n'!H2:H3,"Fait"`));
+  assert.match(
+    output,
+    /previous queue becomes the backup and Sections remarks are carried over by name/,
+  );
   assert.match(
     output,
     /section\tkey\tlanguage\treason\tFR source\tcurrent text\treviewer role\tValidation\tCorrection\tRemarks/,
@@ -436,6 +578,89 @@ test('CLI import --apply updates a copy of the fixture files', () => {
       after.entries.get('demoWidgetHint').statuses.ja.status,
       'validated',
     );
+  });
+});
+
+test('CLI import reports keys moved by the dedupe mapping rather than unknown', () => {
+  const output = runCli([
+    'import',
+    '--from',
+    fixture('sheet-tab.json'),
+    '--frontend',
+    fixtureDirectory,
+  ]);
+  assert.match(
+    output,
+    /SKIPPED demo-widgets demoWidgetRetired en: moved to demoWidgetHint/,
+  );
+});
+
+test('CLI import reports moved and removed keys from the repository retirement map', () => {
+  withTemporaryCopy((copy) => {
+    const snapshot = join(copy, 'retired-keys.json');
+    writeFileSync(
+      snapshot,
+      JSON.stringify([
+        SHEET_HEADER,
+        ['audit-history', 'adminAuditTitle', 'en'],
+        ['locations-thermal', 'adminCreateZone', 'en'],
+      ]),
+    );
+    // With no --frontend override the CLI uses the actual repository map.
+    const output = runCli(['import', '--from', snapshot]);
+    assert.match(
+      output,
+      /SKIPPED audit-history adminAuditTitle en: moved to commonInstitutionActions/,
+    );
+    assert.match(
+      output,
+      /SKIPPED locations-thermal adminCreateZone en: key was retired without a replacement/,
+    );
+  });
+});
+
+test('CLI import fails when the retirement map is missing', () => {
+  withTemporaryCopy((copy) => {
+    rmSync(join(copy, 'src/i18n/key-retirements.json'));
+    assert.throws(
+      () =>
+        runCli([
+          'import',
+          '--from',
+          fixture('import-tab-clean.json'),
+          '--frontend',
+          copy,
+        ]),
+      (error) =>
+        error.status === 1 &&
+        /ENOENT.+key-retirements\.json/.test(error.stderr),
+    );
+  });
+});
+
+test('automated import writes a summary with only key and language, without logging reviewer input', () => {
+  withTemporaryCopy((copy) => {
+    const summary = join(copy, 'summary.json');
+    const snapshot = readSheetSnapshot(fixture('import-tab-clean.json'));
+    snapshot.values[2][9] = 'Reviewer X private remark';
+    const snapshotPath = join(copy, 'private-snapshot.json');
+    writeFileSync(snapshotPath, JSON.stringify(snapshot));
+    const output = runCli([
+      'import',
+      '--from',
+      snapshotPath,
+      '--apply',
+      '--pr-summary',
+      summary,
+      '--frontend',
+      copy,
+    ]);
+    assert.deepEqual(JSON.parse(readFileSync(summary, 'utf8')), [
+      { key: 'demoWidgetHint', language: 'en' },
+      { key: 'demoWidgetHint', language: 'ja' },
+      { key: 'demoWidgetNotice', language: 'en' },
+    ]);
+    assert.equal(output.trim(), 'Import: 3 planned, 0 refused, 0 skipped.');
   });
 });
 

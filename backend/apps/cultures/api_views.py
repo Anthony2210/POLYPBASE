@@ -136,6 +136,7 @@ from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
     has_merged_identity,
+    historical_reading_zone_ids,
     historical_temperature_history_point,
     temperature_history_point,
     temperature_support_periods,
@@ -145,6 +146,7 @@ from .record_period_temperature import (
     canonical_record_days,
     page_record_period_payloads,
 )
+from .temperature_setpoints import box_setpoint_weeks
 from .box_codes import lock_local_id_registry, preview_box_codes
 from .box_identity import box_strain_display_names
 from .automatic_box_creation import (
@@ -1596,9 +1598,31 @@ class BoxHistoricalTemperatureAPIView(generics.GenericAPIView):
         query.is_valid(raise_exception=True)
         readings = box_historical_temperature_queryset(box, **query.validated_data)
         page = self.paginate_queryset(readings)
+        zone_ids = historical_reading_zone_ids(box, page)
         return self.get_paginated_response(
-            [historical_temperature_history_point(reading) for reading in page]
+            [
+                historical_temperature_history_point(reading, zone_ids.get(reading.pk))
+                for reading in page
+            ]
         )
+
+
+class BoxTemperatureSetpointAPIView(APIView):
+    """Read the zone setpoints displayed between a Box's real temperatures.
+
+    Display-only chart data: every point is marked ``zone_setpoint`` and no
+    evidence row or stored series changes. Real readings always win over the
+    fill, which never covers a probe outage after probe data has started.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, box_id):
+        organization = get_required_active_organization_from_request(request)
+        box = resolve_box_identity(
+            Box.objects.filter(organization=organization), box_id
+        )
+        return Response({"results": box_setpoint_weeks(box)})
 
 
 class BoxScanAPIView(APIView):

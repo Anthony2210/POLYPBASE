@@ -1,25 +1,19 @@
 import json
 import re
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from io import StringIO
-from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import close_old_connections, connection, connections
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
-from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 
-from .api_views import OrganizationInvitationResendAPIView
 from .models import AccountInvitation, OrganizationMembership
 from .tokens import INVITATION_TOKEN_PREFIX, INVITATION_TOKEN_TIMEOUT
 
@@ -116,7 +110,13 @@ class InvitationTestCase(TestCase):
             )
 
     def make_legacy_invitation(
-        self, username="legacy", role="viewer", organization=None, *, audit=True, **extra
+        self,
+        username="legacy",
+        role="viewer",
+        organization=None,
+        *,
+        audit=True,
+        **extra,
     ):
         """What the pre-change invitation API left behind: an unusable password,
         no AccountInvitation row, and its creation audit for this exact membership."""
@@ -153,10 +153,13 @@ class InvitationLifecycleTests(InvitationTestCase):
         response = self.invite("new@example.org")
 
         self.assertEqual(response.status_code, 201)
-        invitation = AccountInvitation.objects.get(membership__user__email="new@example.org")
+        invitation = AccountInvitation.objects.get(
+            membership__user__email="new@example.org"
+        )
         self.assertEqual(invitation.issued_at, ISSUED_AT)
         self.assertEqual(
-            invitation.expires_at, ISSUED_AT + timedelta(seconds=INVITATION_TOKEN_TIMEOUT)
+            invitation.expires_at,
+            ISSUED_AT + timedelta(seconds=INVITATION_TOKEN_TIMEOUT),
         )
         self.assertEqual(INVITATION_TOKEN_TIMEOUT, 24 * 60 * 60)
         body = response.json()["invitation"]
@@ -203,7 +206,13 @@ class InvitationLifecycleTests(InvitationTestCase):
                 for field in ("uid", "token", "link"):
                     self.assertNotIn(field, row)
                 text = response.content.decode()
-                for secret in (old_uid, old_token, new_uid, new_token, "reset-password"):
+                for secret in (
+                    old_uid,
+                    old_token,
+                    new_uid,
+                    new_token,
+                    "reset-password",
+                ):
                     self.assertNotIn(secret, text)
 
     def test_pending_invitation_is_excluded_from_members_and_listed_as_invitation(self):
@@ -213,8 +222,12 @@ class InvitationLifecycleTests(InvitationTestCase):
         members = self.client.get(self.members_url, **self._header(self.paris)).json()
         invitations = self.invitations().json()
 
-        self.assertNotIn("pending@example.org", {m["email"] for m in members["members"]})
-        self.assertEqual([i["email"] for i in invitations["invitations"]], ["pending@example.org"])
+        self.assertNotIn(
+            "pending@example.org", {m["email"] for m in members["members"]}
+        )
+        self.assertEqual(
+            [i["email"] for i in invitations["invitations"]], ["pending@example.org"]
+        )
         self.assertEqual(invitations["server_time"], "2026-09-09T08:00:00+00:00")
 
     def test_exact_expiry_boundary_matches_token_validation_and_status(self):
@@ -242,11 +255,15 @@ class InvitationLifecycleTests(InvitationTestCase):
         self.invite("accepted@example.org")
         uid, token = self.link_parts()
 
-        self.assertEqual(self.confirm(uid, token, ISSUED_AT + timedelta(hours=1)).status_code, 204)
+        self.assertEqual(
+            self.confirm(uid, token, ISSUED_AT + timedelta(hours=1)).status_code, 204
+        )
 
         self.login(self.admin)
         invitations = self.invitations().json()["invitations"]
-        members = self.client.get(self.members_url, **self._header(self.paris)).json()["members"]
+        members = self.client.get(self.members_url, **self._header(self.paris)).json()[
+            "members"
+        ]
         self.assertEqual(invitations, [])
         self.assertIn("accepted@example.org", {m["email"] for m in members})
 
@@ -266,7 +283,9 @@ class InvitationLifecycleTests(InvitationTestCase):
         user.save(update_fields=["password"])
 
         self.assertEqual(self.invitations().json()["invitations"], [])
-        members = self.client.get(self.members_url, **self._header(self.paris)).json()["members"]
+        members = self.client.get(self.members_url, **self._header(self.paris)).json()[
+            "members"
+        ]
         self.assertIn("forgot@example.org", {m["email"] for m in members})
 
     def test_legacy_invitation_is_expired_without_fabricated_timestamp(self):
@@ -281,7 +300,9 @@ class InvitationLifecycleTests(InvitationTestCase):
         self.assertIsNone(body[0]["expires_at"])
         self.assertTrue(body[0]["can_resend"])
         self.assertFalse(AccountInvitation.objects.exists())
-        members = self.client.get(self.members_url, **self._header(self.paris)).json()["members"]
+        members = self.client.get(self.members_url, **self._header(self.paris)).json()[
+            "members"
+        ]
         self.assertNotIn("legacy@example.org", {m["email"] for m in members})
 
     def test_legacy_invitation_can_be_resent_and_gets_real_validity(self):
@@ -297,7 +318,9 @@ class InvitationLifecycleTests(InvitationTestCase):
         self.assertFalse(body["can_resend"])
         self.assertEqual(len(mail.outbox), 1)
         uid, token = self.link_parts()
-        self.assertEqual(self.confirm(uid, token, ISSUED_AT + timedelta(hours=1)).status_code, 204)
+        self.assertEqual(
+            self.confirm(uid, token, ISSUED_AT + timedelta(hours=1)).status_code, 204
+        )
 
     def test_resend_restarts_validity_and_invalidates_the_old_link(self):
         self.login(self.admin)
@@ -328,7 +351,9 @@ class InvitationLifecycleTests(InvitationTestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["code"], "invitation_still_valid")
         self.assertEqual(mail.outbox, [])
-        self.assertEqual(AccountInvitation.objects.get(membership=membership).generation, 1)
+        self.assertEqual(
+            AccountInvitation.objects.get(membership=membership).generation, 1
+        )
 
     def test_resend_rejects_an_accepted_account(self):
         self.login(self.admin)
@@ -356,7 +381,9 @@ class InvitationLifecycleTests(InvitationTestCase):
         second = self.resend(membership.id)
 
         self.assertEqual(second.status_code, 409)
-        self.assertEqual(AccountInvitation.objects.get(membership=membership).generation, 1)
+        self.assertEqual(
+            AccountInvitation.objects.get(membership=membership).generation, 1
+        )
         self.assertEqual(len(mail.outbox), 1)
 
     def test_resend_audit_is_scoped_and_holds_no_secret(self):
@@ -371,7 +398,12 @@ class InvitationLifecycleTests(InvitationTestCase):
         self.assertEqual(log.action, AuditLog.Action.UPDATE)
         uid, token = self.link_parts()
         serialized = json.dumps(log.metadata) + log.description + log.object_id
-        for secret in (uid, token, "reset-password", token.removeprefix(INVITATION_TOKEN_PREFIX)):
+        for secret in (
+            uid,
+            token,
+            "reset-password",
+            token.removeprefix(INVITATION_TOKEN_PREFIX),
+        ):
             self.assertNotIn(secret, serialized)
 
     def test_apis_never_expose_link_uid_or_token(self):
@@ -397,13 +429,19 @@ class InvitationLifecycleTests(InvitationTestCase):
         membership = self.make_legacy_invitation()
         self.login(self.admin)
 
-        with patch("apps.accounts.api_views._send_password_email", side_effect=OSError("smtp")):
+        with patch(
+            "apps.accounts.api_views.send_password_email", side_effect=OSError("smtp")
+        ):
             response = self.resend(membership.id)
 
         self.assertEqual(response.status_code, 503)
         self.assertFalse(AccountInvitation.objects.exists())
-        self.assertFalse(AuditLog.objects.filter(description="Member invitation resent").exists())
-        self.assertEqual(self.invitations().json()["invitations"][0]["status"], "expired")
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member invitation resent").exists()
+        )
+        self.assertEqual(
+            self.invitations().json()["invitations"][0]["status"], "expired"
+        )
 
     def test_resend_unavailable_when_email_delivery_is_disabled(self):
         membership = self.make_legacy_invitation()
@@ -418,12 +456,16 @@ class InvitationLifecycleTests(InvitationTestCase):
     def test_creation_email_failure_leaves_no_invitation_row(self):
         self.login(self.admin)
 
-        with patch("apps.accounts.api_views._send_password_email", side_effect=OSError("smtp")):
+        with patch(
+            "apps.accounts.api_views.send_password_email", side_effect=OSError("smtp")
+        ):
             response = self.invite("fails@example.org")
 
         self.assertEqual(response.status_code, 503)
         self.assertFalse(AccountInvitation.objects.exists())
-        self.assertFalse(self.user_model.objects.filter(email="fails@example.org").exists())
+        self.assertFalse(
+            self.user_model.objects.filter(email="fails@example.org").exists()
+        )
 
 
 class InvitationPermissionTests(InvitationTestCase):
@@ -431,7 +473,9 @@ class InvitationPermissionTests(InvitationTestCase):
         membership = self.make_legacy_invitation()
         self.assertIn(self.client.get(self.invitations_url).status_code, (401, 403))
         self.assertIn(
-            self.client.post(reverse("api_account_invitation_resend", args=[membership.id])).status_code,
+            self.client.post(
+                reverse("api_account_invitation_resend", args=[membership.id])
+            ).status_code,
             (401, 403),
         )
         for user in (self.tech, self.viewer):
@@ -491,7 +535,9 @@ class InvitationPermissionTests(InvitationTestCase):
 
     def test_partner_admin_sees_only_partner_invitations(self):
         self.make_legacy_invitation("paris-legacy")
-        partner_membership = self.make_legacy_invitation("partner-legacy", organization=self.partner)
+        partner_membership = self.make_legacy_invitation(
+            "partner-legacy", organization=self.partner
+        )
         self.login(self.partner_admin)
 
         listed = self.invitations(organization=self.partner).json()["invitations"]
@@ -508,10 +554,14 @@ class HiddenTeamMembershipTests(InvitationTestCase):
         )
 
     def members(self):
-        return self.client.get(self.members_url, **self._header(self.paris)).json()["members"]
+        return self.client.get(self.members_url, **self._header(self.paris)).json()[
+            "members"
+        ]
 
     def test_hidden_membership_defaults_to_visible(self):
-        self.assertFalse(OrganizationMembership.objects.get(user=self.tech).is_hidden_from_team)
+        self.assertFalse(
+            OrganizationMembership.objects.get(user=self.tech).is_hidden_from_team
+        )
 
     def test_hidden_membership_is_excluded_and_ordinary_ones_remain(self):
         self.login(self.admin)
@@ -521,7 +571,12 @@ class HiddenTeamMembershipTests(InvitationTestCase):
         self.assertNotIn("hidden@example.org", emails)
         self.assertEqual(
             emails,
-            {"admin@example.org", "responsable@example.org", "tech@example.org", "viewer@example.org"},
+            {
+                "admin@example.org",
+                "responsable@example.org",
+                "tech@example.org",
+                "viewer@example.org",
+            },
         )
 
     def test_member_counters_source_excludes_hidden_membership(self):
@@ -536,9 +591,14 @@ class HiddenTeamMembershipTests(InvitationTestCase):
         superuser = get_user_model().objects.create_superuser(
             username="solo-root", email="solo-root@example.org", password="secret"
         )
-        visible = self._membership(self._user("solo-visible", password="secret"), solo, "admin")
+        visible = self._membership(
+            self._user("solo-visible", password="secret"), solo, "admin"
+        )
         hidden = self._membership(
-            self._user("solo-hidden", password="secret"), solo, "admin", is_hidden_from_team=True
+            self._user("solo-hidden", password="secret"),
+            solo,
+            "admin",
+            is_hidden_from_team=True,
         )
         self.client.force_login(superuser)
 
@@ -580,9 +640,12 @@ class TeamVisibilityCommandTests(InvitationTestCase):
         output = StringIO()
         call_command(
             "set_team_membership_visibility",
-            "--organization-id", str(self.paris.pk),
-            "--membership-id", str((membership or self.target).pk),
-            "--actor-user-id", str(self.superuser.pk),
+            "--organization-id",
+            str(self.paris.pk),
+            "--membership-id",
+            str((membership or self.target).pk),
+            "--actor-user-id",
+            str(self.superuser.pk),
             *extra,
             stdout=output,
         )
@@ -594,7 +657,11 @@ class TeamVisibilityCommandTests(InvitationTestCase):
         self.assertIn("DRY RUN", output)
         self.target.refresh_from_db()
         self.assertFalse(self.target.is_hidden_from_team)
-        self.assertFalse(AuditLog.objects.filter(description="Member team visibility updated").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(
+                description="Member team visibility updated"
+            ).exists()
+        )
 
     def test_apply_hides_audits_and_keeps_role(self):
         self.run_command("--hide", "--apply")
@@ -621,9 +688,12 @@ class TeamVisibilityCommandTests(InvitationTestCase):
         with self.assertRaises(CommandError):
             call_command(
                 "set_team_membership_visibility",
-                "--organization-id", str(self.paris.pk),
-                "--membership-id", str(self.target.pk),
-                "--actor-user-id", str(self.admin.pk),
+                "--organization-id",
+                str(self.paris.pk),
+                "--membership-id",
+                str(self.target.pk),
+                "--actor-user-id",
+                str(self.admin.pk),
                 "--hide",
                 "--apply",
                 stdout=StringIO(),

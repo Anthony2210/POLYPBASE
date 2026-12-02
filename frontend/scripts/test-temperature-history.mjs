@@ -701,6 +701,17 @@ function trackingChartHarness() {
       }),
     },
     '../utils/historicalTemperature': { weeklyTrendTemperatures: () => [] },
+    '../hooks/useTemperatureSetpoints': {
+      useTemperatureSetpoints: () => ({
+        points: [],
+        loading: false,
+        failed: false,
+        retry() {},
+      }),
+    },
+    '../utils/setpointTemperature': {
+      setpointTrendTemperatures: () => [],
+    },
     '../hooks/useBoxHistory': {
       useBoxHistory: () => ({
         events: [],
