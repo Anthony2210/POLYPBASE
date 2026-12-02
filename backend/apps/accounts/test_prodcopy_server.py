@@ -54,7 +54,7 @@ class ProveLocalServerTests(SimpleTestCase):
 
     def facts(self, **overrides):
         facts = {
-            "loopback": True,
+            "client_loopback": True,
             "data_directory": str(self.data_directory),
             "port": PORT,
             "backend_pid": BACKEND_PID,
@@ -77,8 +77,8 @@ class ProveLocalServerTests(SimpleTestCase):
     def test_accepts_a_local_server_whose_backend_is_a_child_of_its_postmaster(self):
         self.prove()
 
-    def test_refuses_a_connection_seen_on_a_non_loopback_address(self):
-        self.assert_not_local("non-loopback", self.facts(loopback=False))
+    def test_refuses_a_connection_from_a_non_loopback_client(self):
+        self.assert_not_local("non-loopback client", self.facts(client_loopback=False))
 
     def test_refuses_a_data_directory_absent_from_this_machine(self):
         self.assert_not_local(

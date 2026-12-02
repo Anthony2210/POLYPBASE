@@ -758,6 +758,38 @@ class AnonymizeProdCopyTests(TestCase):
                 self.account_audit.refresh_from_db()
                 self.assertEqual(self.account_audit.object_id, "mlabbe")
 
+    def test_verification_refuses_a_reference_remapped_to_another_users_fake(self):
+        # User A's audit entry ends up holding user B's fake username, which
+        # is a valid fake of an existing user but not A's: it must fail and
+        # roll everything back.
+        self._anonymize_then(
+            "_anonymize_users",
+            lambda: AuditLog.objects.filter(pk=self.account_audit.pk).update(
+                object_id=f"user-{self.marker_user.pk}"
+            ),
+        )
+        self.account_audit.refresh_from_db()
+        self.assertEqual(self.account_audit.object_id, "mlabbe")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.assertTrue(Session.objects.exists())
+
+    def test_clears_a_fake_shaped_reference_that_matches_no_username(self):
+        # "user-<pk>" of an existing user, but no user had that username at
+        # the start: the reference must be cleared, not kept.
+        stray = AuditLog.objects.create(
+            organization=self.organization,
+            user=self.user,
+            action=AuditLog.Action.UPDATE,
+            object_type="account",
+            object_id=f"user-{self.marker_user.pk}",
+        )
+        self._anonymize()
+        stray.refresh_from_db()
+        self.assertEqual(stray.object_id, "")
+        self.account_audit.refresh_from_db()
+        self.assertEqual(self.account_audit.object_id, f"user-{self.user.pk}")
+
     def _full_state(self):
         state = {
             "users": [

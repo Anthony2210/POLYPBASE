@@ -133,6 +133,7 @@ class Command(BaseCommand):
             require_local_prodcopy_server()
         self._generated_passwords = {}
         with transaction.atomic():
+            self._expected_account_references = self._account_reference_mapping()
             counts = self._anonymize()
             self._verify_no_personal_values()
         for label, count in counts:
@@ -171,6 +172,30 @@ class Command(BaseCommand):
         ]
         counts.append(("users anonymized", self._anonymize_users()))
         return counts
+
+    @staticmethod
+    def _account_reference_mapping():
+        """Map each account audit row to the exact fake it must end with.
+
+        SECURITY: taken before any write, from the source values: a row whose
+        object_id is the username of user ``pk`` must become ``user-<pk>``;
+        any other row must be cleared. The verification compares against
+        this mapping, so an entry of user A remapped to user B's fake is a
+        failure, not an accepted fake.
+        """
+        username_to_pk = {
+            username: pk
+            for pk, username in get_user_model()._base_manager.values_list(
+                "pk", "username"
+            )
+        }
+        mapping = {}
+        for pk, object_id in AuditLog._base_manager.filter(
+            object_type=AUDIT_ACCOUNT_TYPE
+        ).values_list("pk", "object_id"):
+            owner = username_to_pk.get(object_id)
+            mapping[pk] = f"user-{owner}" if owner is not None else None
+        return mapping
 
     def _anonymize_users(self):
         """Fake username, names and email, and set unusable passwords.
@@ -220,15 +245,17 @@ class Command(BaseCommand):
             AuditLog.objects.filter(
                 object_type=AUDIT_ACCOUNT_TYPE, object_id=old_usernames[user.pk]
             ).update(object_id=markers[user.pk])
+        # Account references that matched no current username (for example
+        # a deleted account's username, or a value merely shaped like a
+        # fake) hold personal identifiers or point at the wrong user: clear
+        # them while only the remapped rows hold markers.
+        AuditLog.objects.filter(object_type=AUDIT_ACCOUNT_TYPE).exclude(
+            object_id__in=set(markers.values())
+        ).update(object_id="")
         for user in users:
             AuditLog.objects.filter(
                 object_type=AUDIT_ACCOUNT_TYPE, object_id=markers[user.pk]
             ).update(object_id=fake_usernames[user.pk])
-        # Account references that no longer resolve to a current user (for
-        # example a deleted account's username) hold personal identifiers.
-        AuditLog.objects.filter(object_type=AUDIT_ACCOUNT_TYPE).exclude(
-            object_id__in=set(fake_usernames.values())
-        ).update(object_id="")
         return len(users)
 
     def _anonymize_organizations(self):
@@ -613,9 +640,7 @@ class Command(BaseCommand):
             }
         )
         passwords = self._generated_passwords
-        fake_usernames = {
-            f"user-{pk}" for pk in user_model._base_manager.values_list("pk", flat=True)
-        }
+        account_references = self._expected_account_references
 
         def by_pk(template):
             return lambda row: template.format(pk=row["pk"])
@@ -624,7 +649,7 @@ class Command(BaseCommand):
             return f"user-{row['user_id']}" if row["user_id"] is not None else None
 
         def account_reference(row):
-            return row["object_id"] if row["object_id"] in fake_usernames else None
+            return account_references.get(row["pk"])
 
         entries = [
             (user_model, "username", None, by_pk("user-{pk}")),

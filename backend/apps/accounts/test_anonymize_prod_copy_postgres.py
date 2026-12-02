@@ -584,16 +584,33 @@ class ProdCopyServerCommandPostgresTests(TestCase):
         self.assertIn("already exists", str(raised.exception))
         self.assertEqual(server_comment(), marker)
 
-    def test_init_deletes_the_marker_file_when_restricting_it_fails(self):
+    def test_init_deletes_the_marker_file_on_any_failure_after_creating_it(self):
+        failures = {
+            "writing the marker file": "_write_marker_file",
+            "restricting the marker file": "_restrict_to_current_account",
+            "setting the server marker comment": "_set_server_comment",
+        }
+        stub_local_proof(self)
+        marker_file = patch_marker_path(self)
+        for step, helper in failures.items():
+            with self.subTest(step=step):
+                with mock.patch.object(
+                    prodcopy_server, helper, side_effect=OSError("denied")
+                ):
+                    with self.assertRaises(CommandError) as raised:
+                        call_command("prodcopy_server", "init", stdout=StringIO())
+                self.assertIn(step, str(raised.exception))
+                self.assertIn("marker file was deleted", str(raised.exception))
+                self.assertFalse(marker_file.exists())
+                self.assertEqual(server_comment(), self.comment_before)
+
+    def test_init_deletes_the_marker_file_when_interrupted(self):
         stub_local_proof(self)
         marker_file = patch_marker_path(self)
         with mock.patch.object(
-            prodcopy_server,
-            "_restrict_to_current_account",
-            side_effect=OSError("denied"),
+            prodcopy_server, "_set_server_comment", side_effect=KeyboardInterrupt
         ):
-            with self.assertRaises(CommandError) as raised:
+            with self.assertRaises(KeyboardInterrupt):
                 call_command("prodcopy_server", "init", stdout=StringIO())
-        self.assertIn("could not restrict", str(raised.exception).lower())
         self.assertFalse(marker_file.exists())
         self.assertEqual(server_comment(), self.comment_before)

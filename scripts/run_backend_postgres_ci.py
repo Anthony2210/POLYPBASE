@@ -123,7 +123,8 @@ PRODCOPY_REQUIRED = (
             "test_a_matching_marker_cannot_authorize_a_server_that_fails_the_proof",
             "test_an_override_marker_file_cannot_authorize_the_server",
             "test_init_marks_a_proven_local_server_and_check_then_passes",
-            "test_init_deletes_the_marker_file_when_restricting_it_fails",
+            "test_init_deletes_the_marker_file_on_any_failure_after_creating_it",
+            "test_init_deletes_the_marker_file_when_interrupted",
         )
     }
 )

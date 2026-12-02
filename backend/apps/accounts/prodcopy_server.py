@@ -8,9 +8,9 @@ checks fail closed and never print the marker):
 
 1. No production sign: the server hosts no ``polypbase`` database owned by a
    ``box1902_*`` role.
-2. Local proof: the server must see this connection arrive on a loopback
-   address (or a Unix socket), which already rules out a container port
-   forward. It reports its data directory, port, postmaster start time and
+2. Local proof: the server must see this connection come from a loopback
+   client address (``inet_client_addr()``; NULL means a Unix socket), which
+   already rules out a container port forward. It reports its data directory, port, postmaster start time and
    the pid of the backend serving this connection. The data
    directory must exist on this machine and hold a ``postmaster.pid`` naming
    that directory, that port and that start time; the postmaster pid it
@@ -119,12 +119,12 @@ def server_facts(cursor):
         " pg_backend_pid(),"
         " floor(extract(epoch FROM pg_postmaster_start_time()))::bigint,"
         " (SELECT system_identifier FROM pg_control_system()),"
-        " inet_server_addr() IS NULL"
-        " OR host(inet_server_addr()) IN ('127.0.0.1', '::1')",
+        " inet_client_addr() IS NULL"
+        " OR host(inet_client_addr()) IN ('127.0.0.1', '::1')",
     )
-    data_directory, port, backend_pid, started, system_identifier, loopback = row
+    data_directory, port, backend_pid, started, system_identifier, client_loopback = row
     return {
-        "loopback": bool(loopback),
+        "client_loopback": bool(client_loopback),
         "data_directory": data_directory,
         "port": int(port),
         "backend_pid": int(backend_pid),
@@ -220,10 +220,10 @@ def _not_local(reason):
 
 def prove_local_server(facts, process_lookup=local_process):
     """Prove the server's data directory and processes are on this machine."""
-    if not facts["loopback"]:
-        # Cheap first sign: a container port forward or a remote listener
-        # sees this connection arrive on a non-loopback address.
-        raise _not_local("it sees this connection on a non-loopback address")
+    if not facts["client_loopback"]:
+        # Cheap first sign: behind a container port forward or a forward to
+        # another host, the server sees a non-loopback client address.
+        raise _not_local("it sees this connection come from a non-loopback client")
     data_directory = Path(facts["data_directory"])
     if not data_directory.is_absolute() or not data_directory.is_dir():
         raise _not_local("its data directory does not exist on this machine")
@@ -345,13 +345,25 @@ def _restrict_to_current_account(path):
         raise OSError(f"icacls exited with {result.returncode}")
 
 
+def _write_marker_file(descriptor, text):
+    with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+        handle.write(text)
+
+
+def _set_server_comment(cursor, marker):
+    # Dollar-quoted literal: the marker is a fixed prefix plus hex, and
+    # COMMENT ... IS does not take a bound parameter.
+    cursor.execute(f"COMMENT ON DATABASE {MARKER_DATABASE} IS $m${marker}$m$")
+
+
 def initialize_marker():
     """One-time setup: mark the proven-local cluster and save the marker file.
 
     SECURITY: the local proof runs first, so a tunnel or a remote server is
-    never marked. The file is restricted to the current account before the
-    server comment is set; if restricting fails, or setting the comment
-    fails, the file is deleted and the setup aborts.
+    never marked. Once this run has created the marker file, ANY failure
+    (writing it, restricting it to the current account, setting the server
+    comment, or an interruption) deletes the file and aborts, so a partial
+    setup never leaves a marker behind.
     """
     path = marker_file_path()
     if path.exists():
@@ -366,25 +378,34 @@ def initialize_marker():
         prove_local_server(facts)
         marker = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # O_EXCL: this run owns the file from here on, so deleting it on
+        # failure never removes a marker created by someone else.
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "w", encoding="ascii") as handle:
-            handle.write(f"{marker}\nsystem_identifier={facts['system_identifier']}\n")
+        step = "writing the marker file"
+        descriptor_open = True
         try:
+            _write_marker_file(
+                descriptor,
+                f"{marker}\nsystem_identifier={facts['system_identifier']}\n",
+            )
+            descriptor_open = False
+            step = "restricting the marker file to the current account"
             _restrict_to_current_account(path)
-        except OSError as error:
+            step = "setting the server marker comment"
+            _set_server_comment(cursor, marker)
+        except BaseException as error:
+            if descriptor_open:
+                # Windows cannot delete a file that is still open.
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass  # already closed by the failed write
             path.unlink(missing_ok=True)
+            if not isinstance(error, Exception):
+                raise
             raise CommandError(
-                f"Could not restrict the marker file to the current account"
-                f" ({error}); the file was deleted and nothing was marked."
-            ) from None
-        try:
-            # Dollar-quoted literal: the marker is a fixed prefix plus hex, and
-            # COMMENT ... IS does not take a bound parameter.
-            cursor.execute(f"COMMENT ON DATABASE {MARKER_DATABASE} IS $m${marker}$m$")
-        except DatabaseError as error:
-            path.unlink(missing_ok=True)
-            raise CommandError(
-                "Could not set the server marker comment"
-                f" ({type(error).__name__}); the marker file was deleted."
+                f"Prod-copy marker setup failed while {step}"
+                f" ({type(error).__name__}); the marker file was deleted and"
+                " nothing was marked."
             ) from None
     return path
