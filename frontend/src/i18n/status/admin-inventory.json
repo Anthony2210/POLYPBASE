@@ -355,18 +355,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxInventoryBoxes": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "045c90136097c01c080586d2870b62d348aafb6504f7bcd1f034315bb9666127",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "ff1f51bdc88ddff105542b5e621a9f793c40f314e8b46caa84fcf2c9cd39eb7e",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "boxInventoryCreationYear": {
     "en": {
       "status": "validated",

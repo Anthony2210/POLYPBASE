@@ -133,7 +133,6 @@ export const adminInventory = {
     en: 'Without a location',
     ja: '設置場所なし',
   },
-  boxInventoryBoxes: { fr: 'boîtes', en: 'boxes', ja: '容器' },
   boxInventoryCreationYear: {
     fr: 'Année de création',
     en: 'Year created',

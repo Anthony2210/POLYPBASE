@@ -487,16 +487,6 @@
       "source_sha256": "26f8567f2569182294c3fa5b9f9cb2270b554eef628b4c149cf82a42888ff4ae"
     }
   },
-  "speciesDetailBoxes": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "045c90136097c01c080586d2870b62d348aafb6504f7bcd1f034315bb9666127"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "ff1f51bdc88ddff105542b5e621a9f793c40f314e8b46caa84fcf2c9cd39eb7e"
-    }
-  },
   "speciesDetailCode": {
     "en": {
       "status": "ai",

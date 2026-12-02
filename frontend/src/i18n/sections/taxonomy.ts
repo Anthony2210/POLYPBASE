@@ -243,11 +243,6 @@ export const taxonomy = {
     en: 'box',
     ja: '容器',
   },
-  speciesDetailBoxes: {
-    fr: 'boîtes',
-    en: 'boxes',
-    ja: '容器',
-  },
   speciesDetailCode: { fr: 'Code', en: 'Code' },
   speciesDetailCreated: {
     fr: 'Espèce enregistrée. Code attribué : {code}',

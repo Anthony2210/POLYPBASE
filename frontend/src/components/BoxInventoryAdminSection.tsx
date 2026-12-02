@@ -409,7 +409,7 @@ export default function BoxInventoryAdminSection({
         </div>
         {response ? (
           <strong>
-            {totalCount} {t('boxInventoryBoxes')}
+            {totalCount} {t('commonBoxCountPlural')}
           </strong>
         ) : null}
       </header>
