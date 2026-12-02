@@ -12,6 +12,7 @@ here the protected groups stay intact, which these tests pin down.
 
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 from uuid import uuid4
 
 from django.contrib.admin.models import ADDITION, LogEntry
@@ -23,6 +24,7 @@ from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.accounts.management.commands.anonymize_prod_copy import Command
 from apps.accounts.models import (
     AccountInvitation,
     AuthenticationThrottle,
@@ -655,6 +657,33 @@ class AnonymizeProdCopyTests(TestCase):
             "secret",
         ):
             self.assertNotIn(secret, text)
+
+    def test_verification_catches_a_retained_user_value_and_rolls_back(self):
+        # Simulate a step that failed to anonymize: the original personal
+        # values must be detected inside the transaction and rolled back.
+        with mock.patch.object(Command, "_anonymize_users", lambda self: 0):
+            with self.assertRaises(CommandError) as raised:
+                self._anonymize()
+        self.assertIn("post-anonymization check", str(raised.exception))
+        self.assertNotIn("marine@example.org", str(raised.exception))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.assertEqual(self.user.email, "marine@example.org")
+        self.assertTrue(Session.objects.exists())
+
+    def test_verification_catches_a_value_retained_in_another_column(self):
+        # The same distinct synthetic secret sits in an email and in a
+        # free-text field; skipping the cultures step must still be caught.
+        self.box.notes = "reach marine@example.org for the transfer"
+        self.box.save()
+        with mock.patch.object(Command, "_anonymize_cultures", lambda self: []):
+            with self.assertRaises(CommandError) as raised:
+                self._anonymize()
+        self.assertIn("post-anonymization check", str(raised.exception))
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "reach marine@example.org for the transfer")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
 
     def _full_state(self):
         state = {

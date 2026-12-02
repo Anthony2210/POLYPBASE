@@ -5,24 +5,36 @@ database whose name genuinely ends with ``_prodcopy`` and whose migrations
 installed every integrity trigger, so the command guards pass without
 overriding the database settings; only DEBUG is turned on for the process.
 The CI test connection is the database owner, like the local restore owner
-who runs the command. No real data is involved anywhere: every value is
-fake. On SQLite this module is skipped; that vendor has no per-table
-trigger switch and the protected groups stay intact, which
+who runs the command. Each test installs the local prod-copy server marker
+(a random comment on the cluster's admin database plus a temporary marker
+file pointed to by PRODCOPY_SERVER_MARKER_FILE), the same way the one-time
+setup does on the product owner's machine. No real data is involved
+anywhere: every value is fake. On SQLite this module is skipped; that vendor
+has no per-table trigger switch and the protected groups stay intact, which
 test_anonymize_prod_copy.py pins down.
 """
 
+import os
 from io import StringIO
-from unittest import skipUnless
+import secrets
+import shutil
+import tempfile
+from pathlib import Path
+from unittest import mock, skipUnless
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from apps.accounts.management.commands.anonymize_prod_copy import PROTECTED_TABLES
+from apps.accounts.management.commands.anonymize_prod_copy import (
+    MARKER_COMMENT_PREFIX,
+    MARKER_FILE_ENV,
+    PROTECTED_TABLES,
+)
 from apps.cultures.history_revision_models import BoxHistoryRevision, BoxHistoryStream
 from apps.cultures.models import Box, SubcultureEvent, ThermalZone
 from apps.measurements.models import (
@@ -34,6 +46,26 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 RECEIPT_BYTES = b"date,notes\n2026-01-05,Marine saw 12 polyps\n"
+
+
+def install_marker(test_case):
+    """Install the server marker exactly like the one-time local setup.
+
+    Sets the marker comment on the cluster's admin database (transactional
+    DDL, rolled back with the test) and points the marker file environment
+    variable at a temporary file holding the same value.
+    """
+    marker = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
+    with connection.cursor() as cursor:
+        cursor.execute("COMMENT ON DATABASE postgres IS %s", [marker])
+    directory = Path(tempfile.mkdtemp(prefix="prodcopy-marker-"))
+    test_case.addCleanup(shutil.rmtree, directory, True)
+    marker_file = directory / "prodcopy-server-marker"
+    marker_file.write_text(marker + "\n", encoding="utf-8")
+    patcher = mock.patch.dict(os.environ, {MARKER_FILE_ENV: str(marker_file)})
+    patcher.start()
+    test_case.addCleanup(patcher.stop)
+    return marker
 
 
 def user_triggers(*, disabled=False):
@@ -57,6 +89,7 @@ def user_triggers(*, disabled=False):
 class AnonymizeProdCopyPostgresTests(TestCase):
     def setUp(self):
         self.now = timezone.now()
+        self.marker = install_marker(self)
         self._create_fake_production_data()
 
     def _create_fake_production_data(self):
@@ -267,6 +300,44 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         self.assertEqual(self._protected_state(), first)
         self.assertEqual(user_triggers(disabled=True), [])
 
+    def test_refuses_when_the_marker_file_is_missing(self):
+        with mock.patch.dict(
+            os.environ, {MARKER_FILE_ENV: str(Path(tempfile.mkdtemp()) / "absent")}
+        ):
+            with self.assertRaises(CommandError) as raised:
+                self._anonymize()
+        self.assertIn("fails closed", str(raised.exception))
+        self.assertNotIn(self.marker, str(raised.exception))
+        # The refusal happens before any write: data and triggers untouched.
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.subculture.refresh_from_db()
+        self.assertEqual(self.subculture.reason, "Marine decided to split the culture")
+        self.assertEqual(user_triggers(disabled=True), [])
+
+    def test_refuses_on_a_marker_mismatch(self):
+        other = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
+        marker_file = Path(os.environ[MARKER_FILE_ENV])
+        marker_file.write_text(other + "\n", encoding="utf-8")
+        with self.assertRaises(CommandError) as raised:
+            self._anonymize()
+        self.assertIn("does not match", str(raised.exception))
+        self.assertNotIn(self.marker, str(raised.exception))
+        self.assertNotIn(other, str(raised.exception))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.assertEqual(user_triggers(disabled=True), [])
+
+    def test_refuses_when_the_server_carries_no_marker(self):
+        with connection.cursor() as cursor:
+            cursor.execute("COMMENT ON DATABASE postgres IS NULL")
+        with self.assertRaises(CommandError) as raised:
+            self._anonymize()
+        self.assertIn("no prod-copy marker", str(raised.exception))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.assertEqual(user_triggers(disabled=True), [])
+
     def _protected_state(self):
         user_model = get_user_model()
         return (
@@ -302,3 +373,48 @@ class AnonymizeProdCopyPostgresTests(TestCase):
                 )
             ],
         )
+
+
+@skipUnless(connection.vendor == "postgresql", "PostgreSQL-only server identity check.")
+@override_settings(DEBUG=True)
+class AnonymizeProdCopyProdSignsTests(TransactionTestCase):
+    """A database owned by a box1902_* role is a production sign: refuse.
+
+    TransactionTestCase (autocommit) because ALTER DATABASE OWNER cannot run
+    inside the TestCase transaction; the CI runner recreates the disposable
+    test database from its template after this test.
+    """
+
+    def setUp(self):
+        self.marker = install_marker(self)
+        user_model = get_user_model()
+        self.user = user_model.objects.create_user(
+            username="mlabbe",
+            first_name="Marine",
+            last_name="Labbé",
+            email="marine@example.org",
+            password="secret",
+        )
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE ROLE box1902_probe NOLOGIN")
+            cursor.execute(
+                "ALTER DATABASE %s OWNER TO box1902_probe"
+                % connection.settings_dict["NAME"]
+            )
+
+    def tearDown(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "ALTER DATABASE %s OWNER TO postgres" % connection.settings_dict["NAME"]
+            )
+            cursor.execute("DROP ROLE IF EXISTS box1902_probe")
+            cursor.execute("COMMENT ON DATABASE postgres IS NULL")
+
+    def test_refuses_a_server_hosting_a_box1902_owned_database(self):
+        with self.assertRaises(CommandError) as raised:
+            call_command("anonymize_prod_copy")
+        self.assertIn("box1902_*", str(raised.exception))
+        self.assertNotIn(self.marker, str(raised.exception))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "mlabbe")
+        self.assertEqual(user_triggers(disabled=True), [])

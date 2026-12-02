@@ -104,7 +104,13 @@ PRODCOPY_REQUIRED = {
         "test_keeps_scientific_data_and_ids_on_postgresql",
         "test_refuses_a_non_prodcopy_database",
         "test_is_idempotent_on_postgresql",
+        "test_refuses_when_the_marker_file_is_missing",
+        "test_refuses_on_a_marker_mismatch",
+        "test_refuses_when_the_server_carries_no_marker",
     )
+} | {
+    f"{PRODCOPY_LABELS[0]}.AnonymizeProdCopyProdSignsTests."
+    "test_refuses_a_server_hosting_a_box1902_owned_database"
 }
 
 
