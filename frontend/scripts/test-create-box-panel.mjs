@@ -655,7 +655,7 @@ describe('Actual extracted CreateBoxPanel', () => {
       h.env.requests[0].reject(new Error('Private strain error'));
       await h.panel.settle();
       assert.deepEqual(errors(h), [
-        t('taxonomyLoadError') + ' ' + t('commonRetry'),
+        `${t('taxonomyLoadError')} ${t('commonRetry')}`,
       ]);
       h.panel.setProps({ isOpen: false });
       h.panel.setProps({ isOpen: true });
