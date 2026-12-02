@@ -3121,9 +3121,10 @@ test('journal identities reuse the Team and Inventory name and box-code treatmen
   const timelineCss = readSource('../src/styles/components/audit-timeline.css');
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
 
+  const memberNameStart = adminCss.lastIndexOf('.member-identity strong {');
   const memberNameCss = adminCss.slice(
-    adminCss.indexOf('.member-identity strong {'),
-    adminCss.indexOf('.member-identity small {'),
+    memberNameStart,
+    adminCss.indexOf('}', memberNameStart) + 1,
   );
   const authorCss = adminCss.slice(
     adminCss.indexOf('.admin-audit-author {'),

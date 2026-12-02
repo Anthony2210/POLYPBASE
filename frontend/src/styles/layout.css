@@ -39,6 +39,20 @@
   padding: var(--space-6) 0 var(--space-6) var(--sidebar-border-width);
 }
 
+.brand-block {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  grid-template-columns: var(--sidebar-icon-slot) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  text-align: left;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+}
+
 .sidebar.is-collapsed .brand-block {
   display: grid;
   grid-template-columns: var(--sidebar-icon-slot);
@@ -61,20 +75,6 @@
 
 .brand-switcher {
   position: relative;
-}
-
-.brand-block {
-  display: grid;
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  grid-template-columns: var(--sidebar-icon-slot) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  text-align: left;
-  color: var(--color-ink);
-  background: transparent;
-  border: 0;
 }
 
 .brand-block.is-clickable {

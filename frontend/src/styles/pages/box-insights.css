@@ -83,8 +83,6 @@
   border-color: transparent;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: series button refines its own container rule */
-
 .measurement-chart .bio-trend-svg {
   display: block;
   width: 100%;

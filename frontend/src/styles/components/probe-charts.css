@@ -51,11 +51,7 @@
   border-top-width: 3px;
 }
 
-.probe-series-frame {
-  position: relative;
-  min-width: 0;
-}
-
+.probe-series-frame,
 .probe-series-canvas {
   position: relative;
   min-width: 0;

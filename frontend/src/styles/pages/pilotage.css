@@ -761,11 +761,14 @@
   border-bottom: 1px solid var(--color-line-soft);
 }
 
-.strain-picker-group:last-child .strain-picker-option:last-child {
-  border-bottom: 0;
-}
 .strain-picker-option:hover {
   background: var(--color-surface-subtle);
+}
+.strain-picker-list[aria-disabled="true"] .strain-picker-option {
+  cursor: default;
+}
+.strain-picker-group:last-child .strain-picker-option:last-child {
+  border-bottom: 0;
 }
 .strain-picker-option.is-active {
   outline: 2px solid var(--color-primary);
@@ -775,10 +778,6 @@
 .strain-picker-option.is-selected {
   background: var(--color-primary-faint);
   box-shadow: inset 3px 0 0 var(--color-primary);
-}
-
-.strain-picker-list[aria-disabled="true"] .strain-picker-option {
-  cursor: default;
 }
 
 .strain-picker-option-main {
@@ -972,7 +971,6 @@
 @media (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
   .pilotage-flow {
-    --lookup-width: 100%;
     --scan-width: 220px;
     --scan-height: 174px;
     min-height: 0;

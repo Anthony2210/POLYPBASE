@@ -9,13 +9,11 @@
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-6);
 }
 
 .admin-flow-nav {
   position: sticky;
   top: var(--space-6);
-  display: grid;
   gap: 3px;
   padding: var(--space-2);
 }
@@ -173,7 +171,6 @@ button.account-overview-card {
 
 .account-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .account-overview-card {
@@ -268,13 +265,6 @@ button.account-overview-card {
   display: block;
 }
 
-.member-identity strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.member-identity small,
 .member-last-login small {
   color: var(--color-muted);
 }
@@ -774,7 +764,6 @@ button.account-overview-card {
 
 .admin-flow-nav {
   position: static;
-  display: grid;
   gap: 2px;
   padding: 0;
   background: transparent;
@@ -787,11 +776,8 @@ button.account-overview-card {
   grid-template-columns: 22px minmax(0, 1fr);
   width: 100%;
   min-height: 46px;
-  padding: var(--space-2) var(--space-3);
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-ink-soft);
-  font-weight: 720;
   text-align: left;
   background: transparent;
   border: 0;
@@ -899,9 +885,6 @@ button.account-overview-card {
   border-radius: var(--radius-sm);
 }
 
-.account-overview {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 .admin-environment-summary,
 .transfer-admin-metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3357,7 +3340,6 @@ button.account-overview-card:focus-visible {
   grid-row: 1 / span 2;
 }
 .species-selection-label {
-  color: var(--color-muted);
   font-size: 0.78rem;
   text-align: start;
 }

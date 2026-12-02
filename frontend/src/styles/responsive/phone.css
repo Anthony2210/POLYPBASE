@@ -98,6 +98,15 @@
     color: var(--color-primary-hover);
   }
 
+  .phone-nav-qr .phone-nav-icon {
+    width: 56px;
+    height: 56px;
+    color: var(--color-primary-hover);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
   .phone-nav-item.is-active .phone-nav-icon {
     background: var(--color-primary-faint);
   }
@@ -117,15 +126,6 @@
     height: var(--phone-qr-size);
     transform: translateY(-12px);
     border-radius: 50%;
-  }
-
-  .phone-nav-qr .phone-nav-icon {
-    width: 56px;
-    height: 56px;
-    color: var(--color-primary-hover);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-md);
   }
 
   .phone-nav-qr:is(:hover, :focus-visible) .phone-nav-icon {

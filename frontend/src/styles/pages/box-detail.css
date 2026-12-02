@@ -699,8 +699,6 @@ button.dna-validation-badge {
 @media (min-width: 760px) and (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
   .entity-header--box {
-    --entity-columns: minmax(250px, 1.15fr) 76px minmax(260px, 0.95fr) 126px;
-    --entity-areas: "identity tools summary actions";
     gap: var(--space-3);
   }
   .box-sheet-identity {

@@ -119,6 +119,13 @@
   border-bottom: 0;
 }
 
+.profile-organization-options button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
 .profile-organization-options button:hover:not(.is-active) {
   background: var(--color-surface-subtle);
 }
@@ -126,13 +133,6 @@
 .profile-organization-options button.is-active {
   background: var(--color-primary-faint);
   box-shadow: inset 3px 0 0 var(--color-primary);
-}
-
-.profile-organization-options button:focus-visible {
-  position: relative;
-  z-index: 1;
-  outline: 2px solid var(--color-primary);
-  outline-offset: -3px;
 }
 
 .profile-organization-options :where(strong, small) {
@@ -185,12 +185,7 @@
   }
 
   .profile-identity-actions {
-    width: 100%;
     justify-items: stretch;
-  }
-
-  .profile-sign-out {
-    width: 100%;
   }
 
   .profile-organization-options {
@@ -296,12 +291,12 @@
   opacity: 0.7;
 }
 
-.profile-actions-load-more:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
 .profile-actions-load-more:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+.profile-actions-load-more:hover:not(:disabled) {
+  background: var(--color-primary-hover);
 }
 
 @media (max-width: 759px) {

@@ -166,9 +166,7 @@
 .loader-summary > .loader-block {
   height: 76px;
 }
-.loader-form-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
+.loader-form-grid,
 .loader-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -537,14 +535,14 @@
   .loader-strip {
     grid-template-columns: 1fr;
   }
+  .loader-summary > .loader-block {
+    height: 64px;
+  }
   .loader-strip > .loader-block:nth-child(n + 4) {
     display: none;
   }
   .loader-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .loader-summary > .loader-block {
-    height: 64px;
   }
   .loader-scanner {
     width: min(196px, 62vw);

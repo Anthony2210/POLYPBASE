@@ -229,15 +229,15 @@ button {
   border-color: #ef9e8c;
 }
 
+.profile-sign-out {
+  color: var(--color-danger-hover);
+}
+
 .archive-box-trigger:hover,
 .profile-sign-out:hover {
   color: var(--color-danger-hover);
   background: #ffe5de;
   border-color: var(--color-danger);
-}
-
-.profile-sign-out {
-  color: var(--color-danger-hover);
 }
 
 button:disabled {

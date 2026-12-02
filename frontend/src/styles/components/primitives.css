@@ -169,12 +169,10 @@
   display: block;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: The small rule refines the shared small/strong block above it. */
 :where(.info-pill, .metric) small {
   color: var(--color-muted);
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: The strong rule refines the shared small/strong block above it. */
 :where(.info-pill, .metric) strong {
   margin-top: 2px;
   color: var(--color-ink);
