@@ -101,6 +101,7 @@ export const locationsThermal = {
   temperatureOutsideScale: {
     fr: 'Valeur hors de la plage habituelle 0–40 °C : échelle étendue.',
     en: 'Value outside the usual 0–40 °C range: expanded scale.',
+    ja: '水温が通常の範囲（0～40 °C）を外れているため、グラフの表示範囲を広げています。',
   },
   temperatureShort: { fr: 'Temp.', en: 'Temp.', ja: '水温' },
   temperatureSincePreviousRecord: {
@@ -165,7 +166,11 @@ export const locationsThermal = {
     en: 'No entry recorded.',
     ja: '設置記録はありません。',
   },
-  zoneMovementExits: { fr: 'Sorties', en: 'Exits' },
+  zoneMovementExits: {
+    fr: 'Sorties',
+    en: 'Exits',
+    ja: '撤去',
+  },
   zoneMovementExitsEmpty: {
     fr: 'Aucune sortie enregistrée.',
     en: 'No exit recorded.',
@@ -184,10 +189,12 @@ export const locationsThermal = {
   zoneMovementHistoricalEntry: {
     fr: 'Entrée historique',
     en: 'Historical entry',
+    ja: '設置（過去データ）',
   },
   zoneMovementHistoricalExit: {
     fr: 'Sortie historique',
     en: 'Historical exit',
+    ja: '撤去（過去データ）',
   },
   zoneMovementHistoryTitle: {
     fr: 'Historique des entrées et sorties',
@@ -197,10 +204,12 @@ export const locationsThermal = {
   zoneMovementInterval: {
     fr: 'Entre les semaines {from} et {to} de {year}',
     en: 'Between weeks {from} and {to} of {year}',
+    ja: '{year}年の第{from}週から第{to}週までの間',
   },
   zoneMovementIntervalAcrossYears: {
     fr: 'Entre la semaine {from} de {fromYear} et la semaine {to} de {toYear}',
     en: 'Between week {from} of {fromYear} and week {to} of {toYear}',
+    ja: '{fromYear}年第{from}週から{toYear}年第{to}週までの間',
   },
   zoneMovementNext: { fr: 'Suivant', en: 'Next', ja: '次へ' },
   zoneMovementPagination: {
@@ -241,20 +250,28 @@ export const locationsThermal = {
   zoneSalinityCreateAction: {
     fr: 'Ajouter un relevé de salinité',
     en: 'Add a salinity measurement',
+    ja: '塩分の測定値を追加',
   },
   zoneSalinityCreateTitle: {
     fr: 'Nouveau relevé de salinité',
     en: 'New salinity measurement',
+    ja: '塩分の測定値を新規入力',
   },
   zoneSalinityEditExpired: {
     fr: 'La période de correction est terminée. Ajoutez un nouveau relevé.',
     en: 'The correction window has closed. Add a new measurement.',
+    ja: '修正期限を過ぎました。新しい測定値を追加してください。',
   },
   zoneSalinityLatestTitle: {
     fr: 'Dernier relevé de salinité',
     en: 'Latest salinity measurement',
+    ja: '最新の塩分測定値',
   },
-  zoneSalinityNoReading: { fr: 'Aucun relevé', en: 'No measurements' },
+  zoneSalinityNoReading: {
+    fr: 'Aucun relevé',
+    en: 'No measurements',
+    ja: '測定値なし',
+  },
   zoneSalinityNotes: { fr: 'Commentaire', en: 'Comment', ja: 'コメント' },
   zoneSheet: {
     fr: 'Fiche emplacement thermique',

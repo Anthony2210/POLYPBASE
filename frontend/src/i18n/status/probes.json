@@ -3,12 +3,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "1ac113fe4b76b2ce3ebdc3c850bce1307d4f627cb36bf49785c265179dd167a6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b5daf0f29ce52b10946e11eef23b3d33688bdbcf811a84d25c87461c28a8615"
     }
   },
   "probeAverageContributors": {
     "en": {
       "status": "ai",
       "source_sha256": "1d59af0999967840477276e95ce261407dbed07638017e94c21833a5cbb4eca7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "23f16403f18eeb44ebf0d8f3e228ffb1f24dab2fd3787ab5ebedc1ad35406898"
     }
   },
   "probeChartSummary": {
@@ -25,6 +33,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "477c7ca16bc596440fb8f97b742c5ca79ba981d38bddcb6a446dfa2b7c54d782"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d95846b4afe5b0a2726a406b2e848a189762c11ad3e45b29e93edcae6f511ceb"
     }
   },
   "probeElapsedDays": {
@@ -71,6 +83,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "39024cbce806f435f4137ad766ba9398f7f6b27fa25a1a4a150ea866374d6547"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "727a7d114f4d518ecf4bd4e9b7537c01ad29da3da8b18bdfd84dd539f841d992"
     }
   },
   "probeLastReading": {
@@ -97,12 +113,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "02d0a6fa0fad3b7ed8585521b80212f85bf2fc418a6a03b41d2da0fcdebaab8e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8047673024b0afb5f2804ee318c178847254ccb9bfbf5fd1638251a100bede00"
     }
   },
   "probeLegendProbe": {
     "en": {
       "status": "ai",
       "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3bd51ab9c14f9514ea37fac91f5f245e93cf5733bd39ca1652e5525a1d67b5d1"
     }
   },
   "probeMonitoringError": {
@@ -159,18 +183,30 @@
     "en": {
       "status": "ai",
       "source_sha256": "85ed5d8f1e2db7394413c5abf48f428650dc46e0acfef846bfbf7935d4fcadaa"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a52b53302203c4a7954eae6e7cdc25627ef5c8e6c847a57435d5ad1548ddd669"
     }
   },
   "probePeriodLast30Days": {
     "en": {
       "status": "ai",
       "source_sha256": "558ee1cbc1795c1919461aafc1c3e0aff1dd0dc42a4a6ff3350eed906085455a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f8f03fb441b8b4ae1abf7d0f8dd534ae0244cd4b842d2c08e5d3530dcab04eed"
     }
   },
   "probePeriodLast7Days": {
     "en": {
       "status": "ai",
       "source_sha256": "1ffaa48893f192a7f8b7d331068771cf78f15a4cc9872b9fc5a6077b2642febc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0603deca4fcb660f1c06a02621423721bd48084970ecf2b2de0e326dc783d191"
     }
   },
   "probePeriod_24h": {
@@ -207,36 +243,60 @@
     "en": {
       "status": "ai",
       "source_sha256": "e5adbe81e8aaa15dccf9e7084377db68fcfe2d80f3919bc9fde2431dddb839f4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6"
     }
   },
   "probeRangeEdit": {
     "en": {
       "status": "ai",
       "source_sha256": "1d6b31425c1abb6d340d2f54f0ff4d299e629c938cb137a1a67af4b7004fa298"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "755e73bf89819ee05fc931bdc3abfd03d79ebc7d12618705def926cf906dc814"
     }
   },
   "probeRangeEnd": {
     "en": {
       "status": "ai",
       "source_sha256": "3325c2b56f2bd49455356ae390f870bd53352ef2affb17eac0216448a01fa636"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f4b06ef6d3c81436f60a318c81c42f8f7e2d774d45a22f3b9b5f3b6980d28146"
     }
   },
   "probeRangeInvalid": {
     "en": {
       "status": "ai",
       "source_sha256": "54c02ba32a3278b76472a1f595d319312454524f8189f06f7a76bda33f6f3461"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "becaba52621eac2fc004f521f16f95b11ff252afd1b193dfc1b0571009a27267"
     }
   },
   "probeRangeReset": {
     "en": {
       "status": "ai",
       "source_sha256": "525484a606758062d5785cfe7536a11a6413550b3de611c262408cd755d3dab9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7990a59ab085d76eebd59780c286218c652fa1f600cc68aa9bc4822e7e0101c8"
     }
   },
   "probeRangeStart": {
     "en": {
       "status": "ai",
       "source_sha256": "0b6722a8adfb93540bc8b6008e2e82d9940e1f5a2c48af03e0dc04524ffecd0e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "218197693424e0154cefc0af31aed96c084b987e08136e91d5528ddbb5461e24"
     }
   },
   "probeReadingAgo": {
@@ -263,6 +323,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "2a15eca15895a7b01364fac8bc628b037c66254b3dcf00936e5f5727efaac3d5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3877d356637aee7b927cebfc12274ae634616d846d932ec75af7fc0cafb71d8a"
     }
   }
 }
