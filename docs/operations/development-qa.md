@@ -325,6 +325,27 @@ counts to `report.json`, and writes a PNG to `diff/` for every changed case
 under `.local-docs/visual-baseline/`. A nonzero count fails the run; do
 not overwrite the reference to make a comparison pass. Do not commit the PNGs.
 
+For the extended CSS-cleanup matrix, use these commands instead (`git` and `tar`
+must be on `PATH`):
+
+```sh
+node scripts/visual-baseline.mjs record-extended
+node scripts/visual-baseline.mjs compare-extended unchanged-1 --reference
+node scripts/visual-baseline.mjs compare-extended unchanged-2 --reference
+node scripts/visual-baseline.mjs compare-extended cleanup-head --coverage
+```
+
+Recording and `--reference` comparisons build and seed from a temporary
+archive of `e3bbc19`, before any CSS cleanup. The runner checks the dependency
+lockfiles before reusing local dependencies. Other comparisons build the
+working checkout. The extended matrix includes native and popup print media,
+seeded dialogs, a forced collection failure and retry, empty/selected results,
+hover and keyboard focus, administration tabs, and phone/tablet navigation.
+`--coverage` also saves per-viewport Chromium rule-match ranges. These are
+positive evidence only: an unmatched rule can still be live in a different
+viewport, accessibility mode, locale, role, or interaction state.
+`--width` limits a comparison for diagnosis; it is not the full gate.
+
 ## Performance sweep with synthetic data
 
 Prepare a **disposable** instance with no real `.env`, no server-side outbound network access, and an explicitly verified local database. Do not use the production copy described above. On this migrated database only, run `seed_demo_data --volume 150` with the instance's isolated settings (and `--allow-non-debug` only if needed). The volume represents additional boxes with fictional series; rerunning does not add duplicates. Enable `POLYPBASE_LOG_SLOW_API=1` in the Django process: the log warns above 500 ms and reports the count and cumulative duration of SQL queries, without logging SQL or parameters. Disable it after measuring.

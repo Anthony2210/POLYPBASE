@@ -21,11 +21,11 @@ def deny_outbound(event, args):
 
 
 def main():
-    build, port, instant = sys.argv[1:]
+    build, port, instant, backend = sys.argv[1:]
     build = Path(build).resolve(strict=True)
     port = int(port)
     now = datetime.fromisoformat(instant)
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+    sys.path.insert(0, str(Path(backend).resolve(strict=True)))
     os.environ.update(
         DJANGO_SETTINGS_MODULE="config.preflight_settings",
         DJANGO_DEBUG="1",
@@ -50,7 +50,11 @@ def main():
     mimetypes.add_type("text/javascript", ".js")
 
     def frontend(request, resource):
-        asset = resource if Path(resource).suffix else "index.html"
+        # Box codes can contain dots; only assets and root-level files are static.
+        is_asset = resource.startswith("assets/") or (
+            "/" not in resource and Path(resource).suffix
+        )
+        asset = resource if is_asset else "index.html"
         return serve(request, asset, document_root=build)
 
     with (

@@ -1,17 +1,65 @@
-import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { parseArgs, promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { build } from 'vite';
 import { setup } from './perf-sweep.mjs';
+import { captureAdminCases } from './visual-admin-cases.mjs';
+import { trackCssCoverage } from './visual-css-coverage.mjs';
+import { captureLabCases } from './visual-lab-cases.mjs';
+import { captureStateCases, capturePrintCases } from './visual-state-cases.mjs';
 import { comparePixels } from './visual-pixels.mjs';
 
 const frontend = fileURLToPath(new URL('../', import.meta.url));
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const artifacts = join(repo, '.local-docs', 'visual-baseline');
+const preCleanup = 'e3bbc193fc99ac3ec028c7b63b7a638e70987f57';
+const runFile = promisify(execFile);
+
+async function referenceProject(temp) {
+  const { stdout } = await runFile(
+    'git',
+    ['rev-parse', `${preCleanup}^{commit}`],
+    { cwd: repo },
+  );
+  const sha = stdout.trim();
+  const archive = join(temp, 'reference.tar');
+  const root = join(temp, 'reference');
+  await mkdir(root);
+  await runFile('git', ['archive', '--output', archive, sha], { cwd: repo });
+  await runFile('tar', ['-xf', '../reference.tar'], { cwd: root });
+  const source = join(root, 'frontend');
+  const lock = 'package-lock.json';
+  if (
+    !(await readFile(join(source, lock))).equals(
+      await readFile(join(frontend, lock)),
+    ) ||
+    !(await readFile(join(root, 'uv.lock'))).equals(
+      await readFile(join(repo, 'uv.lock')),
+    )
+  ) {
+    throw new Error(
+      'Reference and working checkout require different locked dependencies',
+    );
+  }
+  await symlink(
+    join(frontend, 'node_modules'),
+    join(source, 'node_modules'),
+    'junction',
+  );
+  return { root: source, sha };
+}
 // Keep the origin stable: QR images encode the port as well as the box ID.
 const port = '18174';
 const base = new URL(`http://127.0.0.1:${port}`);
@@ -37,7 +85,7 @@ const fixture = {
   zoneName: 'Demo Volume 15 C',
 };
 
-function startBackend(dist) {
+function startBackend(dist, source) {
   const python = join(
     repo,
     '.venv',
@@ -61,6 +109,7 @@ function startBackend(dist) {
       dist,
       port,
       instant,
+      join(source, '..', 'backend'),
     ],
     { cwd: repo, env, stdio: ['ignore', 'pipe', 'inherit'] },
   );
@@ -124,7 +173,7 @@ async function waitForImage(page, selector) {
   await page.locator(selector).evaluate((image) => image.decode());
 }
 
-async function captureDevice(browser, device, save) {
+async function captureDevice(browser, device, save, options) {
   const { width, height, hasTouch } = device;
   const context = await browser.newContext({
     viewport: { width, height },
@@ -136,6 +185,7 @@ async function captureDevice(browser, device, save) {
     colorScheme: 'light',
     serviceWorkers: 'block',
   });
+  let coverage;
   try {
     await context.route('**/*', (route) =>
       new URL(route.request().url()).origin === base.origin
@@ -143,21 +193,28 @@ async function captureDevice(browser, device, save) {
         : route.abort(),
     );
     const page = await context.newPage();
+    if (options.extended) page.setDefaultTimeout(10_000);
+    if (options.coverage)
+      coverage = await trackCssCoverage(context, page, options.coverage);
     await page.clock.setFixedTime(new Date(instant));
-    const capture = async (screen, expected = page.url()) => {
-      await page.waitForLoadState('networkidle');
-      await page.evaluate(async () => {
+    const capturePage = async (screen, target, expected = target.url()) => {
+      await target.waitForLoadState('networkidle');
+      await target.evaluate(async () => {
         await document.fonts.ready;
         await new Promise((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );
       });
-      if (page.url() !== expected)
+      if (target.url() !== expected)
         throw new Error(`Route changed before capturing ${screen}`);
-      await save(`${width}-${screen}`, page);
-      if (page.url() !== expected)
+      if (target === page) await coverage?.sample(`${width}-${screen}`);
+      await save(`${width}-${screen}`, target);
+      if (target.url() !== expected)
         throw new Error(`Route changed while capturing ${screen}`);
     };
+    const capture = (screen, expected) => capturePage(screen, page, expected);
+    const navigate = (path, selector, expected) =>
+      go(page, path, selector, expected);
 
     await go(page, '/login?next=%2F', '.login-screen');
     await capture('login');
@@ -235,6 +292,14 @@ async function captureDevice(browser, device, save) {
     }
     await waitForImage(page, '.qr-label-modal-preview img');
     await capture('qr-dialog');
+    if (options.extended)
+      await capturePrintCases({
+        page,
+        capture,
+        capturePage,
+        go: navigate,
+        width,
+      });
 
     // Opening the box writes a real recent-access entry. Wait for its detail
     // to render rather than capturing the transient empty dashboard list.
@@ -257,47 +322,103 @@ async function captureDevice(browser, device, save) {
     await capture('overview');
     await go(page, '/profile', '.profile-page');
     await capture('profile');
+    if (options.extended) {
+      const args = {
+        page,
+        go: navigate,
+        capture,
+        width,
+        hasTouch,
+        boxPath,
+        zoneId,
+        waitForImage,
+      };
+      await captureStateCases(args);
+      await captureAdminCases(args);
+      await captureLabCases(args);
+    }
   } finally {
+    await coverage?.stop();
     await context.close();
   }
 }
 
 async function main() {
-  const [mode, run, extra] = process.argv.slice(2);
-  if (mode === '--help') {
-    console.log(
-      'Usage: node scripts/visual-baseline.mjs record | compare <run-name>',
-    );
+  const {
+    positionals: [mode, run, extra],
+    values,
+  } = parseArgs({
+    allowPositionals: true,
+    options: {
+      help: { type: 'boolean' },
+      reference: { type: 'boolean' },
+      coverage: { type: 'boolean' },
+      width: { type: 'string' },
+    },
+  });
+  if (values.help) {
+    console.log(`Usage: node scripts/visual-baseline.mjs
+  record | compare <run-name>
+  record-extended | compare-extended <run-name> [--reference] [--coverage]
+Use --width <pixels> on compare-extended for a partial diagnostic run.`);
     return;
   }
+  const extended = mode === 'record-extended' || mode === 'compare-extended';
+  const record = mode === 'record' || mode === 'record-extended';
+  const compare = mode === 'compare' || mode === 'compare-extended';
+  const reference = extended && (record || values.reference);
+  const baselineName = extended ? 'extended-baseline' : 'baseline';
+  const selected = devices.filter(
+    (device) => !values.width || String(device.width) === values.width,
+  );
   if (
     extra ||
+    !selected.length ||
+    ((values.reference || values.coverage || values.width) &&
+      !(extended && compare)) ||
     !(
-      (mode === 'record' && !run) ||
-      (mode === 'compare' &&
+      (record && !run) ||
+      (compare &&
         /^[a-z0-9][a-z0-9-]*$/.test(run ?? '') &&
-        run !== 'baseline')
+        !['baseline', 'extended-baseline'].includes(run))
     )
   ) {
-    throw new Error('Use record or compare <unique-run-name> (see --help)');
+    throw new Error('Invalid visual baseline arguments (see --help)');
   }
-  const baseline = join(artifacts, 'baseline');
-  const output = join(artifacts, mode === 'record' ? 'baseline' : run);
+  const baseline = join(artifacts, baselineName);
+  const output = join(artifacts, record ? baselineName : run);
   const diff = join(output, 'diff');
+  const referenceReport =
+    extended && compare
+      ? JSON.parse(await readFile(join(baseline, 'report.json'), 'utf8'))
+      : null;
+  if (
+    referenceReport &&
+    (referenceReport.revision !== preCleanup ||
+      Object.keys(referenceReport.failures).length)
+  ) {
+    throw new Error(
+      'Extended baseline must be complete and use the pinned pre-cleanup revision',
+    );
+  }
   await mkdir(artifacts, { recursive: true });
   await mkdir(output);
-  if (mode === 'compare') await mkdir(diff);
-  const dist = await mkdtemp(join(tmpdir(), 'polypbase-visual-'));
+  if (compare) await mkdir(diff);
+  const temp = await mkdtemp(join(tmpdir(), 'polypbase-visual-'));
+  const dist = join(temp, 'dist');
   let backend;
   let browser;
   try {
+    const project = reference
+      ? await referenceProject(temp)
+      : { root: frontend };
     await build({
-      root: frontend,
+      root: project.root,
       envDir: false,
       build: { outDir: dist, emptyOutDir: false },
       logLevel: 'warn',
     });
-    backend = startBackend(dist);
+    backend = startBackend(dist, project.root);
     await backend.ready;
     browser = await chromium.launch({
       args: [
@@ -312,39 +433,67 @@ async function main() {
     });
     const decoder = await browser.newPage();
     const counts = {};
-    for (const device of devices) {
-      await captureDevice(browser, device, async (id, page) => {
-        const filename = `${id}.png`;
-        const current = join(output, filename);
-        try {
-          await writeFile(current, await settledScreenshot(page));
-        } catch (error) {
-          throw new Error(`Could not capture ${id}`, { cause: error });
-        }
-        const count =
-          mode === 'compare'
-            ? await comparePixels(
-                decoder,
-                join(baseline, filename),
-                current,
-                join(diff, filename),
-              )
-            : null;
-        counts[id] = count;
-        console.log(
-          `${id}: ${count === null ? 'recorded' : `${count} differing pixels`}`,
+    const failures = {};
+    for (const device of selected) {
+      try {
+        await captureDevice(
+          browser,
+          device,
+          async (id, page) => {
+            const filename = `${id}.png`;
+            const current = join(output, filename);
+            try {
+              await writeFile(current, await settledScreenshot(page));
+            } catch (error) {
+              throw new Error(`Could not capture ${id}`, { cause: error });
+            }
+            const count = compare
+              ? await comparePixels(
+                  decoder,
+                  join(baseline, filename),
+                  current,
+                  join(diff, filename),
+                )
+              : null;
+            counts[id] = count;
+            console.log(
+              `${id}: ${count === null ? 'recorded' : `${count} differing pixels`}`,
+            );
+          },
+          {
+            extended,
+            coverage: values.coverage
+              ? join(output, `coverage-${device.width}.json`)
+              : null,
+          },
         );
-      });
+      } catch (error) {
+        if (!extended) throw error;
+        failures[device.width] = [error, error.cause]
+          .filter(Boolean)
+          .map(String);
+        console.error(error);
+      }
     }
+    const missing = Object.keys(referenceReport?.counts ?? {}).filter(
+      (id) =>
+        selected.some(({ width }) => id.startsWith(`${width}-`)) &&
+        !(id in counts),
+    );
     await writeFile(
       join(output, 'report.json'),
-      `${JSON.stringify({ masks: [], counts }, null, 2)}\n`,
+      `${JSON.stringify({ revision: project.sha ?? null, masks: [], counts, failures, missing }, null, 2)}\n`,
     );
-    if (Object.values(counts).some((count) => count > 0)) process.exitCode = 1;
+    if (
+      missing.length ||
+      Object.keys(failures).length ||
+      Object.values(counts).some((count) => count > 0)
+    )
+      process.exitCode = 1;
   } finally {
     await browser?.close();
     await backend?.stop();
-    await rm(dist, { recursive: true, force: true, maxRetries: 5 });
+    await rm(temp, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
