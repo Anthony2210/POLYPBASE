@@ -7,7 +7,6 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404
@@ -15,8 +14,8 @@ from django.shortcuts import get_object_or_404
 from django.utils import translation
 from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_decode
+from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework import status
@@ -68,21 +67,27 @@ from .invitations import (
     unaccepted_invitation_q,
 )
 from .models import AccountInvitation, OrganizationMembership, UserPreference
+from .password_emails import queue_password_reset_email, send_password_email
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
     available_interface_languages,
 )
 from .throttling import (
-    clear_events,
-    consume_event,
+    LOGIN_CLIENT_ACCOUNT_SCOPE,
+    LOGIN_IP_SCOPE,
+    PASSWORD_RESET_ACCOUNT_SCOPE,
+    PASSWORD_RESET_IP_SCOPE,
+    admit_event,
+    commit_event,
     get_client_ip,
-    login_account_policy,
+    login_client_policy,
     login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
-    record_event,
-    retry_after,
+    release_and_clear_events,
+    release_event,
+    reserve_event,
 )
 from .tokens import (
     INVITATION_TOKEN_PREFIX,
@@ -91,11 +96,6 @@ from .tokens import (
 
 
 logger = logging.getLogger(__name__)
-
-LOGIN_IP_SCOPE = "login_ip"
-LOGIN_ACCOUNT_SCOPE = "login_account"
-PASSWORD_RESET_IP_SCOPE = "password_reset_ip"
-PASSWORD_RESET_ACCOUNT_SCOPE = "password_reset_account"
 
 
 EMAIL_LOCAL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$")
@@ -178,51 +178,55 @@ class InvitationConflict(APIException):
 
 def _too_many_attempts(retry_seconds):
     response = Response(
-        {"detail": "Trop de tentatives. Réessayez plus tard."},
+        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
         status=status.HTTP_429_TOO_MANY_REQUESTS,
     )
     response["Retry-After"] = str(max(1, retry_seconds))
     return response
 
 
-def _password_setup_link(user, *, invitation=None):
-    """Build a setup link; `invitation` is the issued AccountInvitation, or None for a reset."""
-    uid = urlsafe_base64_encode(force_bytes(user.pk))
-    if invitation is not None:
-        token = f"{INVITATION_TOKEN_PREFIX}{invitation_token_generator.make_token(invitation)}"
-    else:
-        token = default_token_generator.make_token(user)
-    return f"{settings.PUBLIC_BASE_URL}/reset-password/{uid}/{token}"
+def _service_unavailable():
+    """Uniform temporary-unavailability answer (reset queue saturated or
+    submission failed). Reuses the localized retry-later message and carries
+    no account information, so it cannot distinguish known from unknown
+    addresses."""
+    response = Response(
+        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+    response["Retry-After"] = "60"
+    return response
 
 
-def _send_password_email(user, *, invitation=None):
-    link = _password_setup_link(user, invitation=invitation)
-    if invitation is not None:
-        subject = "Invitation Polypbase"
-        message = (
-            "Hello,\n\n"
-            "A Polypbase account has been created for you.\n\n"
-            "Use this one-time link to choose your password:\n"
-            f"{link}\n\n"
-            "This link is valid for 24 hours and can only be used once.\n"
-        )
-    else:
-        subject = "Réinitialisation de votre mot de passe Polypbase"
-        message = (
-            "Bonjour,\n\n"
-            "Vous avez demandé la réinitialisation de votre mot de passe Polypbase.\n"
-            "Choisissez un nouveau mot de passe avec ce lien à usage unique :\n"
-            f"{link}\n\n"
-            "Ce lien est valable une heure. Si vous n'êtes pas à l'origine de cette "
-            "demande, ignorez ce message : votre mot de passe reste inchangé.\n"
-        )
+def _client_account_identifier(client_ip, email):
+    """Throttle key of one (client, submitted address) pair.
 
-    return send_mail(
-        subject,
-        message,
-        settings.DEFAULT_FROM_EMAIL,
-        [user.email],
-        fail_silently=False,
+    SECURITY: the key uses the submitted identifier for known and unknown
+    addresses alike, so both get an identical response sequence, and guessing
+    is bounded per source. The account alone is never a throttle key, so
+    failures from one client cannot lock the account for the real user on
+    another client.
+    """
+    return f"{client_ip}|{email}"
+
+
+def _record_failed_login(*, account, email, client_ip):
+    """Audit and log every failed sign-in; the password is never recorded."""
+    logger.warning(
+        "Failed login attempt",
+        extra={
+            "email": email,
+            "client_ip": client_ip,
+            "account_id": account.pk if account is not None else None,
+        },
+    )
+    AuditLog.objects.create(
+        user=account,
+        action=AuditLog.Action.LOGIN,
+        object_type="account",
+        object_id=account.get_username() if account is not None else "",
+        description="Failed login attempt",
+        metadata={"client_ip": client_ip},
     )
 
 
@@ -248,6 +252,29 @@ class SessionLoginAPIView(APIView):
         email = normalize_email(request.data.get("email"))
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
+
+        # Atomic admission with a temporary reservation: a blocked key, or a
+        # key whose budget (committed failures + in-flight reservations) is
+        # exhausted, is refused before any password work and never reaches
+        # the per-identifier scope, so a blocked IP cannot create identifier
+        # rows. An admitted request holds one in-flight reservation that only
+        # a failed password converts into a committed failure — a successful
+        # login releases it, so successes never consume the shared-IP budget
+        # and never reset other users' accumulated failures.
+        retry_seconds = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+        if retry_seconds:
+            return _too_many_attempts(retry_seconds)
+        client_account = _client_account_identifier(client_ip, email) if email else None
+        if client_account is not None:
+            retry_seconds = reserve_event(
+                LOGIN_CLIENT_ACCOUNT_SCOPE,
+                client_account,
+                login_client_policy(),
+            )
+            if retry_seconds:
+                release_event(LOGIN_IP_SCOPE, client_ip)
+                return _too_many_attempts(retry_seconds)
+
         user_model = get_user_model()
         matching_accounts = (
             list(user_model.objects.filter(email=email, is_active=True).only("pk")[:2])
@@ -258,19 +285,6 @@ class SessionLoginAPIView(APIView):
             logger.error("Ambiguous email identity encountered during login.")
         account = matching_accounts[0] if len(matching_accounts) == 1 else None
 
-        retry_seconds = retry_after(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-        if account is not None:
-            retry_seconds = max(
-                retry_seconds,
-                retry_after(
-                    LOGIN_ACCOUNT_SCOPE,
-                    account.pk,
-                    login_account_policy(),
-                ),
-            )
-        if retry_seconds:
-            return _too_many_attempts(retry_seconds)
-
         user = authenticate(
             request,
             username=account.get_username() if account is not None else "",
@@ -278,19 +292,31 @@ class SessionLoginAPIView(APIView):
         )
 
         if user is None or not user.is_active:
-            record_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-            if account is not None:
-                record_event(
-                    LOGIN_ACCOUNT_SCOPE,
-                    account.pk,
-                    login_account_policy(),
+            _record_failed_login(account=account, email=email, client_ip=client_ip)
+            retry_seconds = commit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+            if client_account is not None:
+                retry_seconds = max(
+                    retry_seconds,
+                    commit_event(
+                        LOGIN_CLIENT_ACCOUNT_SCOPE,
+                        client_account,
+                        login_client_policy(),
+                    ),
                 )
+            if retry_seconds:
+                return _too_many_attempts(retry_seconds)
             return Response(
                 {"detail": "Invalid credentials."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        clear_events(LOGIN_ACCOUNT_SCOPE, user.pk)
+        # Success: release the shared-IP reservation and, for this client's
+        # own (client, identifier) key, release only this request's
+        # reservation while resetting the key's committed failures; other
+        # in-flight reservations on the same key are never touched.
+        release_event(LOGIN_IP_SCOPE, client_ip)
+        if client_account is not None:
+            release_and_clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
         login(request, user)
         preference, _created = UserPreference.objects.get_or_create(user=user)
         request.session["interface_language"] = preference.interface_language
@@ -313,7 +339,11 @@ class PasswordResetRequestAPIView(APIView):
     """Email a reset link to whoever owns the address.
 
     The answer is deliberately identical whether or not an account exists: a
-    different response would let anyone probe which addresses are registered.
+    different response, or a response that waits for the email send, would let
+    anyone probe which addresses are registered. The reset email is queued on a
+    bounded worker pool and the worker resolves the account, so the request
+    path does no account-dependent work. A saturated queue answers 503
+    uniformly for known and unknown addresses.
     """
 
     permission_classes = [AllowAny]
@@ -325,40 +355,38 @@ class PasswordResetRequestAPIView(APIView):
     def post(self, request):
         email = normalize_email(request.data.get("email"))
         client_ip = get_client_ip(request)
-        retry_seconds = consume_event(
+
+        # Atomic admission and counter update, honoured before the email
+        # submission. A blocked IP is refused before the per-address scope is
+        # touched, so hammering from a blocked IP cannot create rows.
+        retry_seconds = admit_event(
             PASSWORD_RESET_IP_SCOPE,
             client_ip,
             password_reset_ip_policy(),
         )
         if retry_seconds:
             return _too_many_attempts(retry_seconds)
-
         if email:
-            matching_users = list(
-                get_user_model().objects.filter(email=email, is_active=True)[:2]
+            # Same throttle work for known and unknown addresses: the account
+            # scope is keyed by the submitted address itself.
+            retry_seconds = admit_event(
+                PASSWORD_RESET_ACCOUNT_SCOPE,
+                email,
+                password_reset_account_policy(),
             )
-            if len(matching_users) > 1:
-                logger.error(
-                    "Ambiguous email identity encountered during password reset."
-                )
-            user = matching_users[0] if len(matching_users) == 1 else None
-            if user is not None:
-                account_retry = consume_event(
-                    PASSWORD_RESET_ACCOUNT_SCOPE,
-                    user.pk,
-                    password_reset_account_policy(),
-                )
-                if not account_retry and settings.EMAIL_DELIVERY_ENABLED:
-                    self._send_reset_link(user)
+            if retry_seconds:
+                return _too_many_attempts(retry_seconds)
+
+        if email and settings.EMAIL_DELIVERY_ENABLED:
+            # Queue admission happens before any account-dependent work and the
+            # worker resolves the account, so the request path — queries,
+            # status, headers, timing — is identical for known and unknown
+            # addresses. A saturated queue or a failed submission answers 503
+            # uniformly; it never silently drops a request behind a normal 204.
+            if not queue_password_reset_email(email):
+                return _service_unavailable()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-    def _send_reset_link(self, user):
-        try:
-            _send_password_email(user)
-        except Exception:
-            # The public response stays identical to avoid revealing accounts.
-            logger.exception("Password-reset email delivery failed")
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -687,7 +715,7 @@ def _format_last_name(value):
 
 def _deliver_invitation_email(user, invitation):
     try:
-        sent_count = _send_password_email(user, invitation=invitation)
+        sent_count = send_password_email(user, invitation=invitation)
     except Exception as error:
         raise EmailDeliveryUnavailable() from error
     if sent_count != 1:

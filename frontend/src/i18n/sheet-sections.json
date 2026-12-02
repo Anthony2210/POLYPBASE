@@ -1,0 +1,115 @@
+{
+  "admin-accounts": [
+    "Administration — comptes et équipe",
+    "Gestion active des membres, rôles et invitations sur ordinateur."
+  ],
+  "admin-inventory": [
+    "Administration — inventaire",
+    "Inventaire, qualification et actions groupées sur ordinateur."
+  ],
+  "app-navigation": [
+    "Application et navigation",
+    "Actions communes, navigation et contexte institutionnel."
+  ],
+  "audit-history": [
+    "Audit et historique des actions",
+    "Actions présentes et historiques, y compris domaines différés."
+  ],
+  "box-creation": [
+    "Création de boîtes",
+    "Création de boîtes hors formulaires taxonomiques différés."
+  ],
+  "box-history": [
+    "Historique des boîtes",
+    "Consultation et révision des données historiques des boîtes."
+  ],
+  "box-lifecycle": [
+    "Cycle de vie des boîtes",
+    "Qualification, désactivation, réactivation et archivage."
+  ],
+  "box-sheet": [
+    "Fiche boîte, relevés et graphiques",
+    "Comptages, observations, historique, lignées et graphiques."
+  ],
+  "common": [
+    "Libellés communs",
+    "Libellés partagés entre plusieurs parcours de l’application."
+  ],
+  "csv-imports": [
+    "Imports CSV",
+    "Préparation, validation et suivi des imports de fichiers CSV."
+  ],
+  "dna": [
+    "Analyses ADN",
+    "Consultation et gestion des analyses ADN des boîtes."
+  ],
+  "donations": [
+    "Dons de boîtes",
+    "Enregistrement et suivi des dons entre structures."
+  ],
+  "exports": [
+    "Exports de relevés",
+    "Exports scientifiques disponibles sur ordinateur."
+  ],
+  "institutions": [
+    "Institutions",
+    "Gestion des structures et du contexte de travail."
+  ],
+  "lab-configuration": [
+    "Configuration du laboratoire",
+    "Paramètres des espaces et des équipements du laboratoire."
+  ],
+  "lab-research": [
+    "Suivi laboratoire et recherche",
+    "Suivi hebdomadaire, recherche et accès récents."
+  ],
+  "labels-qr": [
+    "Étiquettes et QR",
+    "Préparation des étiquettes et lecture des QR codes."
+  ],
+  "locations-thermal": [
+    "Emplacements, température et salinité",
+    "Parcours actif Emplacements et saisies environnementales."
+  ],
+  "login-passwords": [
+    "Connexion et mots de passe",
+    "Connexion, déconnexion et réinitialisation du mot de passe."
+  ],
+  "movements": [
+    "Déplacements",
+    "Déplacements enregistrés et limites de périodes d'emplacement."
+  ],
+  "overview": ["Vue d'ensemble", "Vue et filtres de la collection suivie."],
+  "probes": [
+    "Sondes",
+    "Configuration des sondes et consultation de leurs mesures."
+  ],
+  "profile-preferences": [
+    "Profil et préférences",
+    "Profil, rôles et choix de langue."
+  ],
+  "sharing": [
+    "Partage des données",
+    "Gestion des partages et des accès entre structures."
+  ],
+  "species-codes": [
+    "Codes des espèces",
+    "Consultation et gestion des codes d’espèces."
+  ],
+  "strain-management": [
+    "Gestion des souches",
+    "Consultation, création et modification des souches."
+  ],
+  "subculture": [
+    "Repiquage",
+    "Répartition des polypes du parent vers les boîtes enfants."
+  ],
+  "taxonomy": [
+    "Taxonomie",
+    "Identification taxonomique et recherche d’espèces."
+  ],
+  "transfers": [
+    "Transferts entre institutions",
+    "Préparation et suivi des transferts de boîtes entre structures."
+  ]
+}

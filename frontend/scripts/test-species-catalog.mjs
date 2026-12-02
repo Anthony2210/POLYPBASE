@@ -3130,6 +3130,7 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
     fr.historyInitialObservedBy,
     'Nombre initial de polypes observé par',
   );
+  assert.equal(fr.historyInitialMeasurement, 'Nombre initial de polypes');
   assert.equal(fr.createBoxInitialPolyps, 'Nombre initial de polypes');
   assert.equal(fr.strainGps, 'Coordonnées GPS (facultatif)');
   assert.equal(fr.strainName, 'Nom de la souche (facultatif)');

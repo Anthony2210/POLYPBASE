@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,6 @@ import {
   TAB_TITLE,
   buildReviewQueue,
   buildSheetRows,
-  formatChanges,
   formatExportDryRun,
   formatImportReport,
   parseSheetValues,
@@ -16,12 +16,19 @@ import {
   readSheetSnapshot,
 } from './i18n-sheet-sync.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
+import { readRetirements } from './i18n-key-retirements.mjs';
+import {
+  buildCatalogTabs,
+  readSheetSectionMetadata,
+  SECTIONS_TAB_TITLE,
+  TRANSLATIONS_TAB_TITLE,
+} from './i18n-sheet-catalog.mjs';
 
 const USAGE = `Usage:
   node scripts/i18n-sheet-sync-cli.mjs export [--apply] [--dry-run]
       [--frontend <dir>] [--previous <tab-snapshot.json>]
   node scripts/i18n-sheet-sync-cli.mjs import (--from <tab-snapshot.json> | --sheet)
-      [--apply] [--dry-run] [--frontend <dir>]
+      [--apply] [--dry-run] [--frontend <dir>] [--pr-summary <file.json>]
 
 --dry-run is the default: it prints the exact rows and planned changes without
 any Google call (export) and without writing files (import). --apply performs
@@ -47,6 +54,7 @@ function parseArgs(argv) {
     else if (arg === '--previous') args.previous = resolve(value());
     else if (arg === '--from') args.from = resolve(value());
     else if (arg === '--sheet') args.sheet = true;
+    else if (arg === '--pr-summary') args.prSummary = resolve(value());
     else throw new Error(`unknown argument ${JSON.stringify(arg)}\n${USAGE}`);
   }
   if (args.command !== 'export' && args.command !== 'import')
@@ -59,40 +67,47 @@ function parseArgs(argv) {
     throw new Error(`export does not take --from\n${USAGE}`);
   if (args.apply && args.previous)
     throw new Error(`--previous is only used with --dry-run\n${USAGE}`);
+  if (args.prSummary && (args.command !== 'import' || !args.apply))
+    throw new Error('--pr-summary requires import --apply');
   return args;
 }
 
 async function exportCommand(args) {
   const inventory = readSections(args.frontend);
   const queue = buildReviewQueue(inventory);
+  const metadata = readSheetSectionMetadata(args.frontend);
   if (args.apply) {
     // Loaded only on --apply so a dry-run never touches the network path.
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    const result = await google.syncBotTab(client, queue);
+    const result = await google.syncBotTabs(client, queue, inventory, metadata);
     if (result.aborted) {
       console.error(`i18n sheet sync export aborted: ${result.reason}`);
       return 1;
     }
     console.log(
       `Wrote ${result.rows.length - 1} rows to tab ${JSON.stringify(TAB_TITLE)} ` +
-        `and backed up the previous cells to ${JSON.stringify(BACKUP_TAB_TITLE)} ` +
-        'in the same spreadsheet (id never logged).',
+        `(backup: ${BACKUP_TAB_TITLE}), ${result.translations.length - 1} translation rows, ` +
+        `and ${result.sections.length - 1} section rows (spreadsheet id masked).`,
     );
-    for (const line of formatChanges(result.changes)) console.log(line);
     return 0;
   }
   const previous = args.previous
     ? parseSheetValues(readSheetSnapshot(args.previous)).rows
     : null;
   const { rows, changes } = buildSheetRows(queue, previous ?? []);
+  const { translations, sections } = buildCatalogTabs(inventory, metadata);
   console.log(
     formatExportDryRun({
       rows,
       changes,
       spreadsheetId: process.env.I18N_SHEET_SPREADSHEET_ID,
       previous: Boolean(previous),
+      catalogTabs: [
+        [TRANSLATIONS_TAB_TITLE, translations],
+        [SECTIONS_TAB_TITLE, sections],
+      ],
     }),
   );
   return 0;
@@ -100,6 +115,7 @@ async function exportCommand(args) {
 
 async function importCommand(args) {
   const inventory = readSections(args.frontend);
+  const { keys: retiredKeys } = readRetirements(args.frontend);
   let values;
   let source;
   if (args.from) {
@@ -108,7 +124,10 @@ async function importCommand(args) {
   } else {
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
-    const client = await google.createSheetsClient(config);
+    const client = await google.createSheetsClient({
+      ...config,
+      readOnly: true,
+    });
     try {
       // Read-only: import never creates the tab and never writes to it.
       values = await client.readTab();
@@ -124,7 +143,29 @@ async function importCommand(args) {
     }
     source = `tab "À vérifier" (read-only, spreadsheet id masked)`;
   }
-  const { plans, refused, skipped } = planImport(values, inventory);
+  const { plans, refused, skipped } = planImport(
+    values,
+    inventory,
+    retiredKeys,
+  );
+  if (args.prSummary) {
+    // CI is public: never publish text, remarks, or sheet-provided identifiers.
+    for (const row of skipped) {
+      if (row.retiredKey)
+        console.log(`SKIPPED ${row.retiredKey} ${row.language}: ${row.reason}`);
+    }
+    console.log(
+      `Import: ${plans.length} planned, ${refused.length} refused, ${skipped.length} skipped.`,
+    );
+    if (refused.length) return 1;
+    applyImport(plans, args.frontend, { write: true });
+    writeFileSync(
+      args.prSummary,
+      JSON.stringify(plans.map(({ key, language }) => ({ key, language }))),
+      'utf8',
+    );
+    return 0;
+  }
   const applied = {
     plans,
     ...applyImport(plans, args.frontend, { write: args.apply }),
@@ -153,7 +194,13 @@ if (
         : await importCommand(args);
     process.exitCode = code;
   } catch (error) {
-    console.error(`i18n sheet sync failed: ${error.message}`);
+    const message = process.argv.includes('--pr-summary')
+      ? 'automated import failed before publication; diagnose privately with a local dry-run.'
+      : error.message;
+    const id = process.env.I18N_SHEET_SPREADSHEET_ID?.trim();
+    console.error(
+      `i18n sheet sync failed: ${id ? message.replaceAll(id, '(masked)') : message}`,
+    );
     process.exitCode = 1;
   }
 }

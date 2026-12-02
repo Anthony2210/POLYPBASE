@@ -83,6 +83,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |
 | `/api/boxes/<int:box_id>/subcultures/` | `POST` | `apps.cultures.api_views.BoxSubcultureCreateAPIView` |
 | `/api/boxes/<int:box_id>/subcultures/code-preview/` | `GET` | `apps.cultures.api_views.BoxSubcultureCodePreviewAPIView` |
+| `/api/boxes/<int:box_id>/temperature-setpoints/` | `GET` | `apps.cultures.api_views.BoxTemperatureSetpointAPIView` |
 | `/api/boxes/<int:box_id>/temperatures/` | `GET` | `apps.cultures.api_views.BoxTemperatureHistoryAPIView` |
 | `/api/boxes/<int:pk>/` | `GET` | `apps.cultures.api_views.BoxDetailAPIView` |
 | `/api/boxes/automatic/` | `POST` | `apps.cultures.api_views.AutomaticBoxCreateAPIView` |

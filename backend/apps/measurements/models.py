@@ -14,18 +14,41 @@ class BiologicalMeasurementQuerySet(models.QuerySet):
     def canonical(self):
         return self.filter(duplicate_of__isnull=True)
 
+    def bonus(self):
+        """Initial counts entered with an ordinary Box creation.
+
+        A bonus record never occupies the weekly record slot and never
+        validates the week; only regular canonical records do.
+        """
+
+        return self.filter(origin="box_creation")
+
+    def weekly_slot(self):
+        """Canonical records that occupy the one-record-per-box-per-week slot."""
+
+        return self.canonical().exclude(origin="box_creation")
+
     def delete(self):
         self._for_write = True
         with transaction.atomic(using=self.db):
             # Lock a plain PK selection so distinct/search querysets keep their
             # delete semantics while a reviewed reclassification cannot race us.
-            rows = list(self.model._base_manager.using(self.db).filter(
-                pk__in=self.values("pk"),
-            ).select_for_update().order_by("pk"))
+            rows = list(
+                self.model._base_manager.using(self.db)
+                .filter(
+                    pk__in=self.values("pk"),
+                )
+                .select_for_update()
+                .order_by("pk")
+            )
             duplicates = [row for row in rows if row.duplicate_of_id is not None]
             if duplicates:
-                raise ProtectedError(_("Duplicate measurement evidence cannot be deleted."), duplicates)
-            result = models.QuerySet.delete(self.filter(pk__in=[row.pk for row in rows]))
+                raise ProtectedError(
+                    _("Duplicate measurement evidence cannot be deleted."), duplicates
+                )
+            result = models.QuerySet.delete(
+                self.filter(pk__in=[row.pk for row in rows])
+            )
             self._result_cache = None
             return result
 
@@ -39,7 +62,10 @@ class BiologicalMeasurement(models.Model):
         EXACT_DATE = "exact_date", "Verified exact observation date"
 
     class ObserverStatus(models.TextChoices):
-        LEGACY_UNESTABLISHED = "legacy_unestablished", "Legacy attribution not established"
+        LEGACY_UNESTABLISHED = (
+            "legacy_unestablished",
+            "Legacy attribution not established",
+        )
         NOT_RECORDED = "not_recorded", "Observer not recorded"
         KNOWN = "known", "Known observer"
 
@@ -67,57 +93,88 @@ class BiologicalMeasurement(models.Model):
         related_name="biological_measurements",
     )
     duplicate_of = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="duplicate_measurements", editable=False,
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="duplicate_measurements",
+        editable=False,
     )
     environment_source_box = models.ForeignKey(
-        "cultures.Box", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="environment_source_measurements", editable=False,
+        "cultures.Box",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="environment_source_measurements",
+        editable=False,
     )
     measured_on = models.DateField()
     week_start = models.DateField(editable=False)
     # Only ordinary creation certifies an exact date. Generic saves and
     # corrections must not infer precision from a stored date or ISO Monday.
     temporal_precision = models.CharField(
-        max_length=30, choices=TemporalPrecision.choices,
-        default=TemporalPrecision.LEGACY_UNVERIFIED, editable=False,
+        max_length=30,
+        choices=TemporalPrecision.choices,
+        default=TemporalPrecision.LEGACY_UNVERIFIED,
+        editable=False,
     )
     polyp_count = models.PositiveIntegerField(default=0)
     ephyrae_count = models.PositiveIntegerField(default=0)
     # NULL means not measured (historical sources that never report strobilae);
     # 0 is a measured scientific zero. Live entry keeps defaulting to 0.
     strobila_count = models.PositiveIntegerField(default=0, null=True, blank=True)
-    salinity_psu = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    salinity_psu = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
     # File imports preserve unknown optional metadata as NULL. Ordinary entry
     # keeps its existing defaults; canonical source states live in the receipt.
     culture_status = models.CharField(
         max_length=30,
         choices=CultureStatus.choices,
-        default=CultureStatus.NOT_SPECIFIED, null=True,
+        default=CultureStatus.NOT_SPECIFIED,
+        null=True,
     )
     needs_attention = models.BooleanField(default=False, null=True)
     notes = models.TextField(blank=True, null=True, default="")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
     # user remains the legacy latest writer. Provenance is captured explicitly,
     # never inferred by save() from that field or a measurement's date.
     observer_status = models.CharField(
-        max_length=30, choices=ObserverStatus.choices,
-        default=ObserverStatus.LEGACY_UNESTABLISHED, editable=False,
+        max_length=30,
+        choices=ObserverStatus.choices,
+        default=ObserverStatus.LEGACY_UNESTABLISHED,
+        editable=False,
     )
     original_observer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="original_observations", editable=False,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="original_observations",
+        editable=False,
     )
     origin = models.CharField(
-        max_length=30, choices=Origin.choices,
-        default=Origin.LEGACY_UNCLASSIFIED, editable=False,
+        max_length=30,
+        choices=Origin.choices,
+        default=Origin.LEGACY_UNCLASSIFIED,
+        editable=False,
     )
     import_format = models.CharField(
-        max_length=20, choices=ImportFormat.choices, blank=True, default="", editable=False,
+        max_length=20,
+        choices=ImportFormat.choices,
+        blank=True,
+        default="",
+        editable=False,
     )
     imported_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="imported_measurements", editable=False,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="imported_measurements",
+        editable=False,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     polyp_state_sequence = models.PositiveBigIntegerField(null=True, editable=False)
@@ -129,9 +186,14 @@ class BiologicalMeasurement(models.Model):
     class Meta:
         ordering = ["-measured_on", "-created_at"]
         constraints = [
+            # The weekly slot holds at most one regular canonical record.
+            # INVARIANT: a bonus record (the Box-creation initial count,
+            # origin=box_creation) never occupies it, so a regular record can
+            # still be entered in a week that only has a bonus record.
             models.UniqueConstraint(
                 fields=["box", "week_start"],
-                condition=models.Q(duplicate_of__isnull=True),
+                condition=models.Q(duplicate_of__isnull=True)
+                & ~models.Q(origin="box_creation"),
                 name="unique_biological_measurement_per_box_week",
             ),
             models.CheckConstraint(
@@ -139,7 +201,9 @@ class BiologicalMeasurement(models.Model):
                 name="measurement_duplicate_not_self",
             ),
             models.CheckConstraint(
-                condition=models.Q(temporal_precision__in=["legacy_unverified", "exact_date"]),
+                condition=models.Q(
+                    temporal_precision__in=["legacy_unverified", "exact_date"]
+                ),
                 name="measurement_temporal_precision_supported",
             ),
             # A known account may later be deleted; do not retain a name snapshot
@@ -158,14 +222,20 @@ class BiologicalMeasurement(models.Model):
                 condition=(
                     models.Q(origin="file_import", import_format="csv")
                     | models.Q(
-                        origin__in=["direct_entry", "box_creation", "legacy_unclassified"],
-                        import_format="", imported_by__isnull=True,
+                        origin__in=[
+                            "direct_entry",
+                            "box_creation",
+                            "legacy_unclassified",
+                        ],
+                        import_format="",
+                        imported_by__isnull=True,
                     )
                 ),
                 name="measurement_origin_consistent",
             ),
             models.CheckConstraint(
-                condition=~models.Q(origin__in=["direct_entry", "box_creation"]) | models.Q(observer_status="known"),
+                condition=~models.Q(origin__in=["direct_entry", "box_creation"])
+                | models.Q(observer_status="known"),
                 name="measurement_direct_observer_known",
             ),
             # At most one Box-creation initial measurement per Box.
@@ -193,34 +263,66 @@ class BiologicalMeasurement(models.Model):
             account_id = getattr(self, f"{field}_id")
             if account_id is None:
                 continue
-            if previous and previous[f"{field}_id"] == account_id and previous["box_id"] == self.box_id:
+            if (
+                previous
+                and previous[f"{field}_id"] == account_id
+                and previous["box_id"] == self.box_id
+            ):
                 continue
             if not OrganizationMembership.objects.filter(
-                user_id=account_id, organization_id=self.box.organization_id,
+                user_id=account_id,
+                organization_id=self.box.organization_id,
             ).exists():
-                raise ValidationError({field: "The account must belong to the measurement institution."})
+                raise ValidationError(
+                    {field: "The account must belong to the measurement institution."}
+                )
 
     def _validate_evidence_relations(self):
         if self.environment_source_box_id is not None:
             if self.environment_source_box.organization_id != self.box.organization_id:
-                raise ValidationError({
-                    "environment_source_box": "The environment source must belong to the measurement institution.",
-                })
+                raise ValidationError(
+                    {
+                        "environment_source_box": "The environment source must belong to the measurement institution.",
+                    }
+                )
         if self.duplicate_of_id is not None:
             target = self.duplicate_of
             if target.pk == self.pk or target.duplicate_of_id is not None:
-                raise ValidationError({"duplicate_of": "A duplicate must reference a different canonical measurement."})
+                raise ValidationError(
+                    {
+                        "duplicate_of": "A duplicate must reference a different canonical measurement."
+                    }
+                )
             if target.box.organization_id != self.box.organization_id:
-                raise ValidationError({"duplicate_of": "The canonical measurement must belong to the same institution."})
+                raise ValidationError(
+                    {
+                        "duplicate_of": "The canonical measurement must belong to the same institution."
+                    }
+                )
             if target.week_start != self.week_start_for(self.measured_on):
-                raise ValidationError({"duplicate_of": "The canonical measurement must belong to the same ISO week."})
+                raise ValidationError(
+                    {
+                        "duplicate_of": "The canonical measurement must belong to the same ISO week."
+                    }
+                )
             if self.pk and self.duplicate_measurements.exists():
-                raise ValidationError({"duplicate_of": "A canonical measurement with duplicate evidence cannot become a duplicate."})
-        elif self.pk and self.duplicate_measurements.exclude(
-            week_start=self.week_start_for(self.measured_on),
-            box__organization_id=self.box.organization_id,
-        ).exists():
-            raise ValidationError({"measured_on": "The correction would invalidate retained duplicate evidence."})
+                raise ValidationError(
+                    {
+                        "duplicate_of": "A canonical measurement with duplicate evidence cannot become a duplicate."
+                    }
+                )
+        elif (
+            self.pk
+            and self.duplicate_measurements.exclude(
+                week_start=self.week_start_for(self.measured_on),
+                box__organization_id=self.box.organization_id,
+            ).exists()
+        ):
+            raise ValidationError(
+                {
+                    "measured_on": "The correction would invalidate retained duplicate evidence."
+                }
+            )
 
     def clean(self):
         super().clean()
@@ -243,12 +345,22 @@ class BiologicalMeasurement(models.Model):
             box = Box.objects.select_for_update().get(pk=self.box_id)
             previous = None
             if self.pk is not None:
-                previous = type(self).objects.select_for_update().filter(pk=self.pk).values(
-                    "box_id", "original_observer_id", "imported_by_id", "duplicate_of_id",
-                ).first()
+                previous = (
+                    type(self)
+                    .objects.select_for_update()
+                    .filter(pk=self.pk)
+                    .values(
+                        "box_id",
+                        "original_observer_id",
+                        "imported_by_id",
+                        "duplicate_of_id",
+                    )
+                    .first()
+                )
                 if previous and previous["duplicate_of_id"] is not None:
                     raise ValidationError(
-                        _("Duplicate measurement evidence is read-only."), code="measurement_duplicate_read_only",
+                        _("Duplicate measurement evidence is read-only."),
+                        code="measurement_duplicate_read_only",
                     )
             self._validate_evidence_relations()
             if self.original_observer_id is not None or self.imported_by_id is not None:
@@ -262,9 +374,17 @@ class BiologicalMeasurement(models.Model):
     def delete(self, using=None, keep_parents=False):
         using = using or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=using):
-            current = type(self).objects.using(using).select_for_update().filter(pk=self.pk).first()
+            current = (
+                type(self)
+                .objects.using(using)
+                .select_for_update()
+                .filter(pk=self.pk)
+                .first()
+            )
             if current is not None and current.duplicate_of_id is not None:
-                raise ProtectedError(_("Duplicate measurement evidence cannot be deleted."), [current])
+                raise ProtectedError(
+                    _("Duplicate measurement evidence cannot be deleted."), [current]
+                )
             return super().delete(using=using, keep_parents=keep_parents)
 
     def __str__(self):
@@ -291,7 +411,8 @@ class MeasurementImportReceipt(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey(
-        "organizations.Organization", on_delete=models.PROTECT,
+        "organizations.Organization",
+        on_delete=models.PROTECT,
         related_name="measurement_import_receipts",
     )
     # Keep the accepting account identity without mutable account name snapshots.
@@ -334,7 +455,9 @@ class Observation(models.Model):
         MORTALITY = "mortality", _("Mortalité")
         OTHER = "other", _("Autre")
 
-    box = models.ForeignKey("cultures.Box", on_delete=models.CASCADE, related_name="observations")
+    box = models.ForeignKey(
+        "cultures.Box", on_delete=models.CASCADE, related_name="observations"
+    )
     observed_on = models.DateField(default=timezone.localdate)
     observation_type = models.CharField(
         max_length=40,
@@ -342,7 +465,9 @@ class Observation(models.Model):
         default=ObservationType.GENERAL,
     )
     notes = models.TextField()
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -359,14 +484,18 @@ class Probe(models.Model):
         MANUAL = "manual", _("Saisie manuelle")
         OTHER = "other", _("Autre")
 
-    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="probes")
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.CASCADE, related_name="probes"
+    )
     thermal_zone = models.ForeignKey(
         "cultures.ThermalZone",
         on_delete=models.CASCADE,
         related_name="probes",
     )
     code = models.CharField(max_length=120)
-    probe_type = models.CharField(max_length=30, choices=ProbeType.choices, default=ProbeType.OTHER)
+    probe_type = models.CharField(
+        max_length=30, choices=ProbeType.choices, default=ProbeType.OTHER
+    )
     location = models.CharField(max_length=180, blank=True)
     is_active = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
@@ -393,7 +522,10 @@ class Probe(models.Model):
             models.CheckConstraint(
                 condition=(
                     models.Q(external_serial="", external_channel__isnull=True)
-                    | (~models.Q(external_serial="") & models.Q(external_channel__isnull=False))
+                    | (
+                        ~models.Q(external_serial="")
+                        & models.Q(external_channel__isnull=False)
+                    )
                 ),
                 name="probe_external_channel_complete",
             ),
@@ -407,37 +539,59 @@ class Probe(models.Model):
     def _validate_historical_zone(self, using, previous):
         if previous is not None and previous.thermal_zone_id != self.thermal_zone_id:
             has_history = (
-                TemperatureMeasurement.objects.using(using).filter(probe_id=self.pk).exists()
-                or ProbeTemperatureBucket.objects.using(using).filter(probe_id=self.pk).exists()
+                TemperatureMeasurement.objects.using(using)
+                .filter(probe_id=self.pk)
+                .exists()
+                or ProbeTemperatureBucket.objects.using(using)
+                .filter(probe_id=self.pk)
+                .exists()
             )
             if has_history:
-                raise ValidationError({
-                    "thermal_zone": _(
-                        "A probe with measurements cannot change thermal zone. "
-                        "Use link_iminilide_probe --replace to preserve its history."
-                    ),
-                })
+                raise ValidationError(
+                    {
+                        "thermal_zone": _(
+                            "A probe with measurements cannot change thermal zone. "
+                            "Use link_iminilide_probe --replace to preserve its history."
+                        ),
+                    }
+                )
 
     def clean(self):
         super().clean()
         using = self._state.db or router.db_for_read(type(self), instance=self)
-        previous = type(self).objects.using(using).filter(pk=self.pk).first() if self.pk else None
+        previous = (
+            type(self).objects.using(using).filter(pk=self.pk).first()
+            if self.pk
+            else None
+        )
         self._validate_historical_zone(using, previous)
 
     def save(self, *args, **kwargs):
         using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=using):
-            previous = type(self).objects.using(using).filter(pk=self.pk).first() if self.pk else None
+            previous = (
+                type(self).objects.using(using).filter(pk=self.pk).first()
+                if self.pk
+                else None
+            )
             # Writers share the zone -> probe order with collection and replacement.
             from apps.cultures.models import ThermalZone
+
             zone_ids = {self.thermal_zone_id}
             if previous is not None:
                 zone_ids.add(previous.thermal_zone_id)
-            list(ThermalZone.objects.using(using).select_for_update().filter(
-                pk__in=zone_ids,
-            ).order_by("pk"))
+            list(
+                ThermalZone.objects.using(using)
+                .select_for_update()
+                .filter(
+                    pk__in=zone_ids,
+                )
+                .order_by("pk")
+            )
             if previous is not None:
-                previous = type(self).objects.using(using).select_for_update().get(pk=self.pk)
+                previous = (
+                    type(self).objects.using(using).select_for_update().get(pk=self.pk)
+                )
             self._validate_historical_zone(using, previous)
             return super().save(*args, **kwargs)
 
@@ -450,12 +604,16 @@ class Probe(models.Model):
 
 
 class TemperatureMeasurement(models.Model):
-    probe = models.ForeignKey(Probe, on_delete=models.CASCADE, related_name="temperature_measurements")
+    probe = models.ForeignKey(
+        Probe, on_delete=models.CASCADE, related_name="temperature_measurements"
+    )
     measured_at = models.DateTimeField()
     temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
     source = models.CharField(max_length=80, blank=True)
     raw_data = models.JSONField(default=dict, blank=True)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
     imported_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -481,12 +639,16 @@ class ProbeTemperatureBucket(models.Model):
     probe within a fixed period starting at ``period_start``.
     """
 
-    probe = models.ForeignKey(Probe, on_delete=models.CASCADE, related_name="temperature_buckets")
+    probe = models.ForeignKey(
+        Probe, on_delete=models.CASCADE, related_name="temperature_buckets"
+    )
     period_start = models.DateTimeField()
     period_minutes = models.PositiveSmallIntegerField()
     last_measured_at = models.DateTimeField()
     # Historical buckets cannot reconstruct the value at their latest instant.
-    last_temperature_c = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    last_temperature_c = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
     min_temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
     average_temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
     max_temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
@@ -498,7 +660,10 @@ class ProbeTemperatureBucket(models.Model):
     class Meta:
         ordering = ["period_start"]
         indexes = [
-            models.Index(fields=["probe", "last_measured_at"], name="bucket_probe_last_measured_idx"),
+            models.Index(
+                fields=["probe", "last_measured_at"],
+                name="bucket_probe_last_measured_idx",
+            ),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -506,7 +671,8 @@ class ProbeTemperatureBucket(models.Model):
                 name="unique_temperature_bucket_per_probe_period",
             ),
             models.CheckConstraint(
-                condition=models.Q(measurement_count__gt=0) & models.Q(period_minutes__gt=0),
+                condition=models.Q(measurement_count__gt=0)
+                & models.Q(period_minutes__gt=0),
                 name="temperature_bucket_not_empty",
             ),
         ]
@@ -522,9 +688,13 @@ class DailyTemperature(models.Model):
         related_name="daily_temperatures",
     )
     date = models.DateField()
-    min_temperature_c = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    min_temperature_c = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
     average_temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
-    max_temperature_c = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    max_temperature_c = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
     measurement_count = models.PositiveIntegerField(default=0)
     # True only while the whole day is recomputed from collected probe readings.
     # A day holding any manual or historical value keeps False and is never
@@ -552,7 +722,9 @@ class SalinityMeasurement(models.Model):
     )
     measured_on = models.DateField()
     salinity_psu = models.DecimalField(max_digits=5, decimal_places=2)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -582,9 +754,15 @@ class ThermalAnomaly(models.Model):
     )
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
-    reference_temperature_c = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    max_deviation_c = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    level = models.CharField(max_length=20, choices=Level.choices, default=Level.WARNING)
+    reference_temperature_c = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    max_deviation_c = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    level = models.CharField(
+        max_length=20, choices=Level.choices, default=Level.WARNING
+    )
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -607,13 +785,17 @@ class HistoricalTemperatureQuerySet(models.QuerySet):
         raise ValidationError("Historical temperature records cannot be changed.")
 
     def bulk_create(self, objs, *args, **kwargs):
-        raise ValidationError("Historical temperature records require validated inserts.")
+        raise ValidationError(
+            "Historical temperature records require validated inserts."
+        )
 
 
 class HistoricalTemperatureImportReceipt(models.Model):
     """Private, durable approval, original workbooks and exact acceptance results."""
 
-    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT)
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.PROTECT
+    )
     # Match biological import receipts: retain identity even if an account is removed.
     actor_id = models.PositiveBigIntegerField()
     plan_fingerprint = models.CharField(max_length=64, unique=True)
@@ -647,12 +829,15 @@ class HistoricalTemperatureReading(models.Model):
         PENDING_REVIEW = "pending_review", "Pending review"
 
     biological_measurement = models.OneToOneField(
-        BiologicalMeasurement, on_delete=models.PROTECT,
+        BiologicalMeasurement,
+        on_delete=models.PROTECT,
         related_name="historical_temperature",
     )
     association_status = models.CharField(
-        max_length=20, choices=AssociationStatus.choices,
-        default=AssociationStatus.CONFIRMED, editable=False,
+        max_length=20,
+        choices=AssociationStatus.choices,
+        default=AssociationStatus.CONFIRMED,
+        editable=False,
     )
     iso_year = models.PositiveSmallIntegerField()
     iso_week = models.PositiveSmallIntegerField()
@@ -668,7 +853,9 @@ class HistoricalTemperatureReading(models.Model):
                 name="historical_temp_year_valid",
             ),
             models.CheckConstraint(
-                condition=models.Q(association_status__in=["confirmed", "pending_review"]),
+                condition=models.Q(
+                    association_status__in=["confirmed", "pending_review"]
+                ),
                 name="historical_temp_status_valid",
             ),
             models.CheckConstraint(
@@ -688,21 +875,41 @@ class HistoricalTemperatureReading(models.Model):
         try:
             first, _last = iso_week_bounds(self.iso_year, self.iso_week)
         except (ValueError, TypeError) as exc:
-            raise ValidationError({"iso_week": "A valid ISO year and week are required."}) from exc
-        if self._state.adding and self.association_status != self.AssociationStatus.CONFIRMED:
-            raise ValidationError({"association_status": "New historical associations must be confirmed."})
+            raise ValidationError(
+                {"iso_week": "A valid ISO year and week are required."}
+            ) from exc
+        if (
+            self._state.adding
+            and self.association_status != self.AssociationStatus.CONFIRMED
+        ):
+            raise ValidationError(
+                {"association_status": "New historical associations must be confirmed."}
+            )
         if self.biological_measurement_id and (
             self.biological_measurement.duplicate_of_id is not None
             or self.biological_measurement.box.merged_into_id is not None
         ):
-            raise ValidationError({"biological_measurement": "Historical readings require canonical biology and Box identity."})
-        if self.biological_measurement_id and self.association_status == self.AssociationStatus.CONFIRMED and (
-            self.biological_measurement.week_start != first
-            or BiologicalMeasurement.week_start_for(self.biological_measurement.measured_on) != first
+            raise ValidationError(
+                {
+                    "biological_measurement": "Historical readings require canonical biology and Box identity."
+                }
+            )
+        if (
+            self.biological_measurement_id
+            and self.association_status == self.AssociationStatus.CONFIRMED
+            and (
+                self.biological_measurement.week_start != first
+                or BiologicalMeasurement.week_start_for(
+                    self.biological_measurement.measured_on
+                )
+                != first
+            )
         ):
-            raise ValidationError({
-                "biological_measurement": "The biological measurement must belong to the source ISO week.",
-            })
+            raise ValidationError(
+                {
+                    "biological_measurement": "The biological measurement must belong to the source ISO week.",
+                }
+            )
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -729,7 +936,9 @@ class HistoricalTemperatureEvidence(models.Model):
     """
 
     reading = models.ForeignKey(
-        HistoricalTemperatureReading, on_delete=models.PROTECT, related_name="evidences",
+        HistoricalTemperatureReading,
+        on_delete=models.PROTECT,
+        related_name="evidences",
     )
     source_file = models.CharField(max_length=255)
     source_sha256 = models.CharField(max_length=64)
@@ -753,7 +962,13 @@ class HistoricalTemperatureEvidence(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["reading", "source_sha256", "sheet", "polyp_cell", "ephyrae_cell"],
+                fields=[
+                    "reading",
+                    "source_sha256",
+                    "sheet",
+                    "polyp_cell",
+                    "ephyrae_cell",
+                ],
                 name="unique_historical_temp_evidence",
             ),
             models.CheckConstraint(
@@ -774,78 +989,154 @@ class HistoricalTemperatureEvidence(models.Model):
 
         super().clean()
         errors = {}
-        if not isinstance(self.source_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", self.source_sha256):
+        if not isinstance(self.source_sha256, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", self.source_sha256
+        ):
             errors["source_sha256"] = "A lowercase SHA-256 digest is required."
         for field in ("temperature_cell", "polyp_cell", "ephyrae_cell", "week_cell"):
             value = getattr(self, field)
-            pattern = r"C[1-9][0-9]*" if field == "temperature_cell" else r"[A-Z]+[1-9][0-9]*"
+            pattern = (
+                r"C[1-9][0-9]*" if field == "temperature_cell" else r"[A-Z]+[1-9][0-9]*"
+            )
             if not isinstance(value, str) or not re.fullmatch(pattern, value):
-                errors[field] = "An unqualified A1 cell reference is required (column C for temperature)."
+                errors[field] = (
+                    "An unqualified A1 cell reference is required (column C for temperature)."
+                )
         if self.temperature_merged_range:
-            match = re.fullmatch(r"(C[1-9][0-9]*):C([1-9][0-9]*)", self.temperature_merged_range)
-            if (not match or match[1] != self.temperature_cell
-                    or int(match[2]) <= int(match[1][1:])):
-                errors["temperature_merged_range"] = "The column C merge must start at the source cell."
-        if not any(field in errors for field in (
-            "temperature_cell", "temperature_merged_range", "polyp_cell", "ephyrae_cell", "week_cell",
-        )):
+            match = re.fullmatch(
+                r"(C[1-9][0-9]*):C([1-9][0-9]*)", self.temperature_merged_range
+            )
+            if (
+                not match
+                or match[1] != self.temperature_cell
+                or int(match[2]) <= int(match[1][1:])
+            ):
+                errors["temperature_merged_range"] = (
+                    "The column C merge must start at the source cell."
+                )
+        if not any(
+            field in errors
+            for field in (
+                "temperature_cell",
+                "temperature_merged_range",
+                "polyp_cell",
+                "ephyrae_cell",
+                "week_cell",
+            )
+        ):
             polyp = re.fullmatch(r"([A-Z]+)([0-9]+)", self.polyp_cell)
             ephyrae = re.fullmatch(r"([A-Z]+)([0-9]+)", self.ephyrae_cell)
             week = re.fullmatch(r"([A-Z]+)([0-9]+)", self.week_cell)
             start = int(self.temperature_cell[1:])
-            end = int(self.temperature_merged_range.split(":")[1][1:]) if self.temperature_merged_range else None
-            if (polyp[1] != ephyrae[1] or polyp[1] != week[1]
-                    or int(ephyrae[2]) != int(polyp[2]) + 1
-                    or (end is None and int(polyp[2]) != start)
-                    or (end is not None and not (start <= int(polyp[2]) and int(ephyrae[2]) <= end))):
-                errors["polyp_cell"] = "Biological source cells must be paired within the temperature block."
+            end = (
+                int(self.temperature_merged_range.split(":")[1][1:])
+                if self.temperature_merged_range
+                else None
+            )
+            if (
+                polyp[1] != ephyrae[1]
+                or polyp[1] != week[1]
+                or int(ephyrae[2]) != int(polyp[2]) + 1
+                or (end is None and int(polyp[2]) != start)
+                or (
+                    end is not None
+                    and not (start <= int(polyp[2]) and int(ephyrae[2]) <= end)
+                )
+            ):
+                errors["polyp_cell"] = (
+                    "Biological source cells must be paired within the temperature block."
+                )
         try:
             source_temperature = temperature_decimal(self.source_value)
         except ValueError:
             errors["source_value"] = "A finite source decimal string is required."
         else:
-            if self.reading_id and source_temperature != temperature_decimal(self.reading.temperature_c):
-                errors["source_value"] = "Conflicting source temperatures cannot support one reading."
+            if self.reading_id and source_temperature != temperature_decimal(
+                self.reading.temperature_c
+            ):
+                errors["source_value"] = (
+                    "Conflicting source temperatures cannot support one reading."
+                )
         try:
             iso_week_bounds(self.source_iso_year, self.source_iso_week)
         except (ValueError, TypeError):
             errors["source_iso_week"] = "A valid source ISO year and week are required."
         if self.reading_id and (self.source_iso_year, self.source_iso_week) != (
-            self.reading.iso_year, self.reading.iso_week,
+            self.reading.iso_year,
+            self.reading.iso_week,
         ):
-            errors["source_iso_week"] = "Source evidence must belong to the reading's ISO week."
+            errors["source_iso_week"] = (
+                "Source evidence must belong to the reading's ISO week."
+            )
         if self.reading_id:
-            if self.reading.association_status != HistoricalTemperatureReading.AssociationStatus.CONFIRMED:
-                errors["reading"] = "Pending associations cannot receive automatic source evidence."
+            if (
+                self.reading.association_status
+                != HistoricalTemperatureReading.AssociationStatus.CONFIRMED
+            ):
+                errors["reading"] = (
+                    "Pending associations cannot receive automatic source evidence."
+                )
             biology = self.reading.biological_measurement
-            if biology.duplicate_of_id is not None or biology.box.merged_into_id is not None:
-                errors["reading"] = "Historical evidence requires canonical biology and Box identity."
-            if (not isinstance(self.source_box, str)
-                    or not temperature_source_matches(canonical_box(self.source_box), biology.box.global_code)):
+            if (
+                biology.duplicate_of_id is not None
+                or biology.box.merged_into_id is not None
+            ):
+                errors["reading"] = (
+                    "Historical evidence requires canonical biology and Box identity."
+                )
+            if not isinstance(self.source_box, str) or not temperature_source_matches(
+                canonical_box(self.source_box), biology.box.global_code
+            ):
                 from django.db import connections
+
                 using = self._state.db or router.db_for_read(type(self), instance=self)
                 database = connections[using]
                 historically_valid = False
-                if database.vendor == "postgresql" and self.pk and not self._state.adding:
+                if (
+                    database.vendor == "postgresql"
+                    and self.pk
+                    and not self._state.adding
+                ):
                     # A PK alone cannot authorize a modified in-memory evidence row.
-                    stored = type(self).objects.using(using).filter(pk=self.pk).values().first()
+                    stored = (
+                        type(self)
+                        .objects.using(using)
+                        .filter(pk=self.pk)
+                        .values()
+                        .first()
+                    )
                     unchanged = stored is not None and all(
                         getattr(self, field.attname) == stored[field.attname]
-                        for field in self._meta.concrete_fields)
+                        for field in self._meta.concrete_fields
+                    )
                     if unchanged:
                         with database.cursor() as cursor:
-                            cursor.execute("SELECT public.box_1902_evidence_valid_v2(%s)", [self.pk])
+                            cursor.execute(
+                                "SELECT public.box_1902_evidence_valid_v2(%s)",
+                                [self.pk],
+                            )
                             historically_valid = cursor.fetchone()[0]
                 if not historically_valid:
-                    errors["source_box"] = "The original source Box must match the linked Box identity."
+                    errors["source_box"] = (
+                        "The original source Box must match the linked Box identity."
+                    )
             first, _last = iso_week_bounds(self.reading.iso_year, self.reading.iso_week)
-            if (biology.week_start != first
-                    or BiologicalMeasurement.week_start_for(biology.measured_on) != first):
-                errors["reading"] = "The biological measurement must belong to the source ISO week."
-            for field, expected in (("polyp_value", biology.polyp_count), ("ephyrae_value", biology.ephyrae_count)):
+            if (
+                biology.week_start != first
+                or BiologicalMeasurement.week_start_for(biology.measured_on) != first
+            ):
+                errors["reading"] = (
+                    "The biological measurement must belong to the source ISO week."
+                )
+            for field, expected in (
+                ("polyp_value", biology.polyp_count),
+                ("ephyrae_value", biology.ephyrae_count),
+            ):
                 try:
                     if temperature_decimal(getattr(self, field)) != expected:
-                        errors[field] = "Source biological counts must match the linked measurement."
+                        errors[field] = (
+                            "Source biological counts must match the linked measurement."
+                        )
                 except ValueError:
                     errors[field] = "A finite biological count string is required."
         if errors:

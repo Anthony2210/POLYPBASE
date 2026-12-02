@@ -23,11 +23,13 @@ from .polyp_state import resolve_current_polyp_state
 class BoxStrainScopingTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Box strain laboratory")
-        self.other_organization = Organization.objects.create(name="Other box laboratory")
+        self.other_organization = Organization.objects.create(
+            name="Other box laboratory"
+        )
         self.user = get_user_model().objects.create_user(
             username="box_strain_technician",
-                        email="box_strain_technician@example.org",
-                        password="secret"
+            email="box_strain_technician@example.org",
+            password="secret",
         )
         OrganizationMembership.objects.create(
             user=self.user,
@@ -42,10 +44,14 @@ class BoxStrainScopingTests(TestCase):
         )
         self.legacy = Strain.objects.create(species=self.species, code="ASC-LEG-1")
         self.foreign = Strain.objects.create(
-            species=self.species, code="ASC-OTHER-1", organization=self.other_organization
+            species=self.species,
+            code="ASC-OTHER-1",
+            organization=self.other_organization,
         )
         self.zone = ThermalZone.objects.create(
-            organization=self.organization, name="Box strain zone", target_temperature_c=15
+            organization=self.organization,
+            name="Box strain zone",
+            target_temperature_c=15,
         )
         self.client.force_login(self.user)
 
@@ -69,13 +75,23 @@ class BoxStrainScopingTests(TestCase):
         box = Box.objects.get(global_code="ASC-OWN-1.001")
         self.assertEqual(box.organization_id, self.organization.pk)
         self.assertEqual(box.strain_id, self.owned.pk)
-        self.assertTrue(BoxLocation.objects.filter(box=box, thermal_zone=self.zone).exists())
+        self.assertTrue(
+            BoxLocation.objects.filter(box=box, thermal_zone=self.zone).exists()
+        )
 
     def test_legacy_unowned_strain_remains_eligible_for_box_creation(self):
-        Box.objects.create(organization=self.organization, strain=self.legacy, global_code="ASC-LEG-1.000", box_number="000", status=Box.Status.INACTIVE)
+        Box.objects.create(
+            organization=self.organization,
+            strain=self.legacy,
+            global_code="ASC-LEG-1.000",
+            box_number="000",
+            status=Box.Status.INACTIVE,
+        )
         response = self.create_box_request(self.legacy)
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(Box.objects.get(global_code="ASC-LEG-1.001").strain_id, self.legacy.pk)
+        self.assertEqual(
+            Box.objects.get(global_code="ASC-LEG-1.001").strain_id, self.legacy.pk
+        )
 
     def test_foreign_owned_strain_is_rejected_without_partial_writes(self):
         response = self.create_box_request(self.foreign)
@@ -85,8 +101,16 @@ class BoxStrainScopingTests(TestCase):
         self.assertFalse(BoxLocation.objects.exists())
 
     def test_legacy_strain_only_used_elsewhere_or_orphan_is_rejected(self):
-        Box.objects.create(organization=self.other_organization, strain=self.legacy, global_code="ASC-LEG-1.000", box_number="000")
-        for strain in (self.legacy, Strain.objects.create(species=self.species, code="ASC-ORPHAN-1")):
+        Box.objects.create(
+            organization=self.other_organization,
+            strain=self.legacy,
+            global_code="ASC-LEG-1.000",
+            box_number="000",
+        )
+        for strain in (
+            self.legacy,
+            Strain.objects.create(species=self.species, code="ASC-ORPHAN-1"),
+        ):
             response = self.create_box_request(strain)
             self.assertEqual(response.status_code, 400, response.content)
             self.assertIn("strain", response.json())
@@ -105,7 +129,12 @@ class BoxStrainScopingTests(TestCase):
         child = {"thermal_zone_id": self.zone.pk, "allocated_polyps": 0}
         response = self.client.post(
             reverse("api_box_subcultures", args=[parent.pk]),
-            data={"expected_current_state_revision": resolve_current_polyp_state(parent)["revision"], "children": [child]},
+            data={
+                "expected_current_state_revision": resolve_current_polyp_state(parent)[
+                    "revision"
+                ],
+                "children": [child],
+            },
             content_type="application/json",
             HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
         )
@@ -122,13 +151,17 @@ class BoxStrainScopingTests(TestCase):
                 parent_box=parent,
                 user=self.user,
                 organization=self.organization,
-                expected_current_state_revision=resolve_current_polyp_state(parent)["revision"],
+                expected_current_state_revision=resolve_current_polyp_state(parent)[
+                    "revision"
+                ],
                 reason="",
                 notes="",
-                children=[{
-                    "thermal_zone": self.zone,
-                    "allocated_polyps": 0,
-                }],
+                children=[
+                    {
+                        "thermal_zone": self.zone,
+                        "allocated_polyps": 0,
+                    }
+                ],
             )
         self.assertEqual(Box.objects.count(), 1)
         self.assertFalse(SubcultureEvent.objects.exists())
@@ -142,16 +175,22 @@ class BoxStrainScopingTests(TestCase):
             box_number="001",
             thermal_zone=self.zone,
         )
-        BiologicalMeasurement.objects.create(box=parent, measured_on=date(2026, 9, 1), polyp_count=0)
+        BiologicalMeasurement.objects.create(
+            box=parent, measured_on=date(2026, 9, 1), polyp_count=0
+        )
         parent.refresh_from_db()
         response = self.client.post(
             reverse("api_box_subcultures", args=[parent.pk]),
             data={
-                "expected_current_state_revision": resolve_current_polyp_state(parent)["revision"],
-                "children": [{
-                    "thermal_zone_id": self.zone.pk,
-                    "allocated_polyps": 0,
-                }],
+                "expected_current_state_revision": resolve_current_polyp_state(parent)[
+                    "revision"
+                ],
+                "children": [
+                    {
+                        "thermal_zone_id": self.zone.pk,
+                        "allocated_polyps": 0,
+                    }
+                ],
             },
             content_type="application/json",
             HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
@@ -160,5 +199,9 @@ class BoxStrainScopingTests(TestCase):
         child = Box.objects.get(global_code="ASC-LEG-1.002")
         self.assertEqual(child.organization_id, self.organization.pk)
         self.assertEqual(child.strain_id, self.legacy.pk)
-        self.assertFalse(child.biological_measurements.exists())
+        # The zero allocation is a real bonus record (0 is a real value), not a
+        # weekly-slot record.
+        bonus = child.biological_measurements.get()
+        self.assertEqual(bonus.origin, "box_creation")
+        self.assertEqual(bonus.polyp_count, 0)
         self.assertEqual(child.subculture_initialization.allocated_polyps, 0)

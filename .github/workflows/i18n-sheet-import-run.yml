@@ -1,0 +1,74 @@
+name: Run i18n sheet import
+
+on:
+  workflow_call:
+    secrets:
+      spreadsheet_id:
+        description: Existing spreadsheet ID, passed as a runtime secret for log masking
+        required: true
+
+permissions: {}
+
+jobs:
+  import:
+    name: Import reviewed translations and propose a draft PR
+    if: github.ref == 'refs/heads/main' && vars.I18N_SHEET_AUTOMATION_ENABLED == 'true'
+    concurrency:
+      group: i18n-sheet-sync-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A queued import should start from current main, not the event SHA.
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.15.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test publication with local fixtures
+        working-directory: frontend
+        run: node --test scripts/test-i18n-sheet-import-pr.mjs
+
+      - name: Apply reviewed decisions to the checkout
+        id: sheet
+        working-directory: frontend
+        env:
+          I18N_SHEET_SPREADSHEET_ID: ${{ secrets.spreadsheet_id }}
+          I18N_SHEET_SYNC_SERVICE_ACCOUNT: ${{ vars.I18N_SHEET_SYNC_SERVICE_ACCOUNT }}
+          I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          if [ -z "$I18N_SHEET_SPREADSHEET_ID" ]; then
+            echo 'Set the I18N_SHEET_SPREADSHEET_ID repository variable before enabling import.' >&2
+            exit 1
+          fi
+          umask 077
+          node scripts/i18n-sheet-sync-cli.mjs import --sheet --apply \
+            --pr-summary "$RUNNER_TEMP/i18n-sheet-import-summary.json"
+
+      - name: Publish a draft pull request if there are changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: node frontend/scripts/i18n-sheet-import-pr.mjs "$RUNNER_TEMP/i18n-sheet-import-summary.json"
+
+      - name: Report an aborted sheet import
+        if: failure() && steps.sheet.outcome == 'failure'
+        run: |
+          printf '## i18n sheet import\n\nImport failed; no changes were published. See the sanitized import step log.\n' >> "$GITHUB_STEP_SUMMARY"

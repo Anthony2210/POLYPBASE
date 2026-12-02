@@ -141,7 +141,15 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
             )
         planning, rows = self.overview(monday)
         self.assertEqual(rows[child.pk]["current_polyp_state"]["polyp_count"], 2)
-        self.assertEqual(rows[child.pk]["measurements"], [])
+        # The transplant bonus is the child's first chart point, exactly once.
+        self.assertEqual(
+            [
+                (point["date"], point["polyp_count"])
+                for point in rows[child.pk]["measurements"]
+            ],
+            [("2025-12-29", 2)],
+        )
+        # ... but it never completes the week.
         self.assert_status(rows, child, "due_today")
         self.assertEqual(planning["counters"]["done"], 1)
         self.assertEqual(planning["counters"]["to_record"], 1)
@@ -236,3 +244,85 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         self.assertEqual(len(rows), 8)
         with self.assertNumQueries(17):
             self.overview(today, history="full")
+
+    def test_dst_spring_forward_keeps_the_weekly_status_on_local_days(self):
+        # Europe/Paris springs forward on Sunday 2026-03-29 at 02:00 CET; that
+        # Sunday is the last day of ISO week 2026-W13 (Monday 2026-03-23).
+        self.configure(self.box, weekday=None)  # no_day: never an anomaly
+        sunday_box = self.planned_box(2, 7, created=date(2026, 3, 27))
+        saturday = datetime(
+            2026, 3, 28, 22, 59, tzinfo=utc_timezone.utc
+        )  # Sat 23:59 CET
+        planning, rows = self.overview(saturday)
+        self.assertEqual(planning["current_week"], "2026-W13")
+        self.assert_status(rows, sunday_box, "upcoming")
+
+        # Sunday 00:00 CET, then 03:00 CEST right after the jump: same local day.
+        for instant in (
+            datetime(2026, 3, 28, 23, 0, tzinfo=utc_timezone.utc),
+            datetime(2026, 3, 29, 0, 30, tzinfo=utc_timezone.utc),  # 01:30 CET
+            datetime(2026, 3, 29, 1, 0, tzinfo=utc_timezone.utc),  # 03:00 CEST
+        ):
+            with self.subTest(instant=instant):
+                planning, rows = self.overview(instant)
+                self.assertEqual(planning["current_week"], "2026-W13")
+                self.assert_status(rows, sunday_box, "due_today")
+
+        # Deactivated during the DST Sunday (03:30 CEST), reactivated Monday
+        # 00:30 CEST (= 2026-03-29 22:30 UTC): the audits must land on their own
+        # local days, so the planned Sunday does not count as active.
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 3, 29, 1, 30, tzinfo=utc_timezone.utc),
+        ):
+            deactivate_box(box=sunday_box, user=self.admin, reason="DST Sunday stop")
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 3, 29, 22, 30, tzinfo=utc_timezone.utc),
+        ):
+            sunday_box.refresh_from_db()
+            reactivate_box(box=sunday_box, user=self.admin, thermal_zone=self.zone)
+        monday = datetime(2026, 3, 30, 10, 0, tzinfo=utc_timezone.utc)  # Mon 12:00 CEST
+        planning, rows = self.overview(monday)
+        self.assertEqual(planning["current_week"], "2026-W14")
+        self.assert_status(rows, sunday_box, "upcoming")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+
+        # Without the deactivation the same Sunday is a miss from Monday on.
+        other = self.planned_box(3, 7, created=date(2026, 3, 27))
+        planning, rows = self.overview(monday)
+        self.assert_status(rows, other, "upcoming", "2026-W13")
+        self.assertEqual(planning["counters"]["anomalies"], 1)
+
+    def test_dst_fall_back_attributes_ambiguous_hours_to_the_right_local_day(self):
+        # Europe/Paris falls back on Sunday 2026-10-25 at 03:00 CEST: 02:30
+        # local time occurs twice (02:30 CEST then 02:30 CET). That Sunday is
+        # the last day of ISO week 2026-W43 (Monday 2026-10-19).
+        self.configure(self.box, weekday=None)  # no_day: never an anomaly
+        sunday_box = self.planned_box(2, 7, created=date(2026, 10, 23))
+        # 2026-10-25 01:30 UTC is the second (CET) occurrence of 02:30 local.
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 10, 25, 1, 30, tzinfo=utc_timezone.utc),
+        ):
+            deactivate_box(box=sunday_box, user=self.admin, reason="DST Sunday stop")
+        # 2026-10-25 23:30 UTC is already Monday 00:30 CET.
+        with patch.object(
+            timezone,
+            "now",
+            return_value=datetime(2026, 10, 25, 23, 30, tzinfo=utc_timezone.utc),
+        ):
+            sunday_box.refresh_from_db()
+            reactivate_box(box=sunday_box, user=self.admin, thermal_zone=self.zone)
+        monday = datetime(2026, 10, 26, 11, 0, tzinfo=utc_timezone.utc)  # Mon 12:00 CET
+        planning, rows = self.overview(monday)
+        self.assertEqual(planning["current_week"], "2026-W44")
+        self.assert_status(rows, sunday_box, "upcoming")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+
+        other = self.planned_box(3, 7, created=date(2026, 10, 23))
+        planning, rows = self.overview(monday)
+        self.assert_status(rows, other, "upcoming", "2026-W43")
