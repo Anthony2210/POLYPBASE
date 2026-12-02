@@ -27,7 +27,7 @@ export default function HistoricalTemperatureStatus({
             className="bio-trend-series-retry"
             onClick={retry}
           >
-            {t('historicalTemperatureRetry')}
+            {t('commonTryAgain')}
           </button>
         </span>
       ) : null}

@@ -31,6 +31,8 @@ import TemperatureHistoryStatus from './TemperatureHistoryStatus';
 import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
 import { useHistoricalTemperatures } from '../hooks/useHistoricalTemperatures';
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
+import { useTemperatureSetpoints } from '../hooks/useTemperatureSetpoints';
+import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import { useBoxHistory, type BoxHistoryState } from '../hooks/useBoxHistory';
 import { projectBoxHistory } from '../utils/boxHistory';
 import BoxHistoryStatus from './BoxHistoryStatus';
@@ -40,7 +42,7 @@ export type BoxTrackingChartLabels = {
   chartTitle: string;
   historyButton?: string;
   historyEnteredBy: string;
-  historyObservation: string;
+  recordObservation: string;
   ephyraeFull: string;
   missingReading: string;
   polyps: string;
@@ -263,12 +265,32 @@ export default function BoxTrackingChart({
     () => weeklyTrendTemperatures(historicalTemperatures.points),
     [historicalTemperatures.points],
   );
+  // The setpoint fill is display-only: the server marks every week
+  // `zone_setpoint` so it can never be mistaken for a measurement.
+  const setpointTemperatures = useTemperatureSetpoints(
+    boxId,
+    historicalRefreshScope,
+  );
+  const setpointWeeks = useMemo(
+    () => setpointTrendTemperatures(setpointTemperatures.points),
+    [setpointTemperatures.points],
+  );
   const chartTemperatures = useMemo(
     () =>
       boxId == null
         ? temperatures
-        : [...temperatureHistory.points, ...weeklyTemperatures],
-    [boxId, temperatureHistory.points, temperatures, weeklyTemperatures],
+        : [
+            ...temperatureHistory.points,
+            ...weeklyTemperatures,
+            ...setpointWeeks,
+          ],
+    [
+      boxId,
+      temperatureHistory.points,
+      temperatures,
+      weeklyTemperatures,
+      setpointWeeks,
+    ],
   );
   const preparedData = useMemo(
     () => ({
@@ -356,6 +378,9 @@ export default function BoxTrackingChart({
               initialObservedBy: createTranslator(language)(
                 'historyInitialObservedBy',
               ),
+              initialMeasurement: createTranslator(language)(
+                'historyInitialMeasurement',
+              ),
               historicalUser: createTranslator(language)('historicalUser'),
               ephyrae: labels.ephyraeFull,
               location: language === 'fr' ? 'Emplacement' : 'Location',
@@ -373,13 +398,11 @@ export default function BoxTrackingChart({
               movementAtBoundaryNote: createTranslator(language)(
                 'movementAtPeriodBoundaryNote',
               ),
-              observation: labels.historyObservation,
+              observation: labels.recordObservation,
               polyps: labels.polyps,
               salinity: labels.salinityFull,
               temperature: createTranslator(language)('temperature'),
-              dailyTemperature: createTranslator(language)(
-                'dailyTemperatureAggregate',
-              ),
+              dailyTemperature: createTranslator(language)('temperature'),
               temperatureLocale: language,
               temperatureSincePreviousRecord: createTranslator(language)(
                 'temperatureSincePreviousRecord',

@@ -87,10 +87,6 @@
   --series-color: var(--color-temperature);
 }
 
-.bio-trend-line.is-temperature.is-uncertain {
-  stroke-dasharray: 5 4;
-}
-
 .bio-trend-value-label {
   fill: var(--color-muted);
   font-family: inherit;
@@ -113,23 +109,6 @@
   transition:
     r var(--transition-fast),
     stroke-width var(--transition-fast);
-}
-/* Weekly intervals express uncertainty, not an observed day. */
-.bio-trend-dot.is-weekly {
-  fill: var(--color-surface);
-  stroke: var(--series-color);
-  stroke-width: 2;
-}
-.bio-trend-week-span {
-  stroke: var(--color-temperature);
-  stroke-width: 2;
-  stroke-opacity: 0.45;
-  stroke-linecap: round;
-}
-.bio-trend-legend button.is-temperature::before {
-  width: 9px;
-  height: 9px;
-  border-radius: 0;
 }
 
 .bio-trend-temperature-point:focus {

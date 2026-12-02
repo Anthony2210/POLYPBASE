@@ -166,7 +166,7 @@ export default function ProfileActionsSection({
             {isLoadingMore
               ? t('loading')
               : state.loadMoreError
-                ? t('profileActionsRetry')
+                ? t('commonRetry')
                 : t('adminAuditLoadMore')}
           </button>
         </div>

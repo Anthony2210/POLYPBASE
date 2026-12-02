@@ -26,11 +26,11 @@ export const MEMBER_MUTATION_FEEDBACK: Record<
   { key: TranslationKey; tone: MemberFeedbackTone }
 > = {
   created: { key: 'manageMemberAdded', tone: 'positive' },
-  promote: { key: 'manageMemberPromoted', tone: 'positive' },
+  promote: { key: 'commonTechnicianRoleUpdated', tone: 'positive' },
   demote: { key: 'manageMemberDemoted', tone: 'negative' },
   promote_to_admin: { key: 'manageMemberPromotedToAdmin', tone: 'positive' },
   demote_to_technician: {
-    key: 'manageMemberDemotedToTechnician',
+    key: 'commonTechnicianRoleUpdated',
     tone: 'negative',
   },
   deactivate: { key: 'manageMemberDeactivated', tone: 'negative' },

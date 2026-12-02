@@ -1107,8 +1107,7 @@ export default function ExportsView({
                 polyps: language === 'fr' ? 'Polypes' : 'Polyps',
                 salinity: 'PSU',
                 temperature: translations[language].temperature,
-                dailyTemperature:
-                  translations[language].dailyTemperatureAggregate,
+                dailyTemperature: translations[language].temperature,
                 temperatureLocale: language,
                 temperatureSincePreviousRecord:
                   translations[language].temperatureSincePreviousRecord,

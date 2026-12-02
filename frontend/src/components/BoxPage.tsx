@@ -659,12 +659,12 @@ export default function BoxPage({
       title: t('confirmSubcultureTitle'),
       message: t('confirmSubcultureMessage'),
       confirmLabel: t('confirmSubcultureAction'),
-      cancelLabel: t('confirmCancel'),
+      cancelLabel: t('cancel'),
       variant: 'warning',
       details: [
         { label: t('confirmDetailParentBox'), value: box.global_code },
         {
-          label: t('confirmDetailSpecies'),
+          label: t('commonSpecies'),
           value: box.species.scientific_name,
         },
         { label: t('confirmDetailChildren'), value: payload.children.length },
@@ -753,12 +753,12 @@ export default function BoxPage({
     const confirmed = await confirmAction({
       title: t('confirmMoveTitle'),
       message: t('confirmMoveMessage'),
-      confirmLabel: t('confirmMoveAction'),
-      cancelLabel: t('confirmCancel'),
+      confirmLabel: t('moveAction'),
+      cancelLabel: t('cancel'),
       details: [
-        { label: t('confirmDetailBox'), value: box.global_code },
+        { label: t('commonBox'), value: box.global_code },
         {
-          label: t('confirmDetailCurrentLocation'),
+          label: t('commonCurrentLocation'),
           value: currentZone?.name ?? '-',
         },
         {
@@ -1462,7 +1462,7 @@ export default function BoxPage({
                       disabled={isSaving}
                       onClick={cancelMeasurementEdit}
                     >
-                      {t('cancelEdit')}
+                      {t('cancel')}
                     </button>
                   ) : null}
                 </div>
@@ -1607,7 +1607,7 @@ export default function BoxPage({
               qrLabelPreparationFailed: t('qrLabelPreparationFailed'),
               qrLabelStrainNameTooLong: t('qrLabelStrainNameTooLong'),
               qrLabelStrainNameTooLongBatch: t('qrLabelStrainNameTooLongBatch'),
-              qrLabelRetry: t('qrLabelRetry'),
+              retryLabels: t('commonTryAgain'),
               print: t('print'),
               qrCode: t('qrCode'),
               selectionCount: (count: number) =>

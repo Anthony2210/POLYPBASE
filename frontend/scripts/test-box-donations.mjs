@@ -795,7 +795,7 @@ test('source and destination errors can be retried; empty results remain disable
     assert.equal(field(tree, suffix).props.disabled, true);
     const error = choiceStatus(tree, suffix);
     assert.equal(text(one(error, (node) => node.props.role === 'alert')), key);
-    button(error, 'lineageRetry').props.onClick();
+    button(error, 'reloadAction').props.onClick();
   }
   assert.equal(submitButton(tree).props.disabled, true);
   f.renderPreview();
@@ -910,7 +910,7 @@ test('explicit confirmation gates send, duplicate submits are locked, and uncert
   assert.equal(field(tree, 'box').props.disabled, true);
   assert.equal(field(tree, 'institution').props.disabled, true);
   assert.equal(confirmation(tree).props.disabled, true);
-  assert.equal(text(submitButton(tree)), 'lineageRetry');
+  assert.equal(text(submitButton(tree)), 'reloadAction');
   assert.equal(submitButton(tree).props.disabled, false);
   submit(tree);
   submit(tree);
@@ -1011,7 +1011,7 @@ for (const [status, key] of [
       assert.equal(alert.props.role, 'alert');
       assert.match(text(alert), new RegExp(key));
       assert.equal(rows(tree).length, 0);
-      button(alert, 'lineageRetry').props.onClick();
+      button(alert, 'reloadAction').props.onClick();
       assert.equal(
         elements(
           render(),

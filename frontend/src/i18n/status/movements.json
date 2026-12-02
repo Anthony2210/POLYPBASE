@@ -1,16 +1,4 @@
 {
-  "confirmMoveAction": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "96d83ee0e0803450a896f62e53866f2c2701a6360139aca6f4a40e0fda0041f1",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "confirmMoveMessage": {
     "en": {
       "status": "validated",
@@ -71,18 +59,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "moveAction": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "96d83ee0e0803450a896f62e53866f2c2701a6360139aca6f4a40e0fda0041f1",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "moveDialogCurrent": {
     "en": {
       "status": "validated",
@@ -92,17 +68,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "97b0560280ed60a5a1eaa1bc45492543c8a986ad5a25b468c427eb83c3e88191",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "moveDialogCurrentZone": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "cf8c8078d8db95505b5fb5c7ffc5d06ca57e590803572283eb30578bcdf8d1ea",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -338,6 +303,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "effe078a11caa7bb0921e8bf017dbe39297ce3ce1204d7a00b18ff0af814c05c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1d82f5a3764e49ff200391086cb00f6687e46be4acc8ea5a8ed83c60a78ffc9b"
     }
   },
   "movementErrorFuture": {
@@ -441,6 +410,10 @@
       "status": "validated",
       "source_sha256": "bd74184c25c57d0fe265329d700a8d59983273e011601b4fca9ba5ce69f33d57",
       "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e93badb0455a9cc3c994889a7e2b40218ac58a60a20de4c8d5e27e361bef6f98"
     }
   },
   "movementErrorRefresh": {
@@ -578,6 +551,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "6d0f17bd4c7532d5726f85c73480718882e70701e73023e2f28c27996f1003a6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f59ef5b8e8756d69ce0bccc63146f7f863dc801eda33edea36d56d6374d1e83f"
     }
   },
   "movementNoNotes": {

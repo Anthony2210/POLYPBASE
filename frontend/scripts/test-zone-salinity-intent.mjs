@@ -213,7 +213,8 @@ for (const latest of [yesterday, { ...yesterday, notes: '' }, null]) {
     );
     assert.equal(
       view.find(
-        (node) => node.props?.['aria-label'] === 'zoneSalinityEditAction',
+        (node) =>
+          node.props?.['aria-label'] === 'commonEditSalinityMeasurement',
       ).length,
       latest ? 1 : 0,
     );
@@ -285,7 +286,7 @@ for (const measuredOn of ['2026-10-02', '2026-10-03']) {
 
   test(`pencil corrects immutable existing date ${measuredOn} and preserves zero`, async () => {
     const view = createView({ ...yesterday, measured_on: measuredOn });
-    view.click('zoneSalinityEditAction');
+    view.click('commonEditSalinityMeasurement');
     const date = view.find(
       (node) => node.type === 'input' && node.props.type === 'date',
     )[0];
@@ -313,7 +314,7 @@ for (const measuredOn of ['2026-10-02', '2026-10-03']) {
 
 test('cancel correction then create clears the existing identity, date and note', async () => {
   const view = createView(yesterday);
-  view.click('zoneSalinityEditAction');
+  view.click('commonEditSalinityMeasurement');
   view.cancel();
   view.click('zoneSalinityCreateAction');
   view.change('date', '2026-10-04');
@@ -351,7 +352,9 @@ for (const mode of ['create', 'correct']) {
       },
     });
     view.click(
-      mode === 'create' ? 'zoneSalinityCreateAction' : 'zoneSalinityEditAction',
+      mode === 'create'
+        ? 'zoneSalinityCreateAction'
+        : 'commonEditSalinityMeasurement',
     );
     view.change('number', '0');
     const completion = view.submit();
@@ -383,7 +386,7 @@ test('cancelled delayed expiry refresh does not present the expiry message or cl
       return pending.promise;
     },
   });
-  view.click('zoneSalinityEditAction');
+  view.click('commonEditSalinityMeasurement');
   const completion = view.submit();
   await started.promise;
   pending.reject(new ApiResourceCancelledError('stale refresh'));
@@ -412,7 +415,7 @@ for (const outcome of ['success', 'failure']) {
         return pending.promise;
       },
     });
-    view.click('zoneSalinityEditAction');
+    view.click('commonEditSalinityMeasurement');
     const completion = view.submit();
     await started.promise;
     if (outcome === 'success') pending.resolve();
@@ -456,7 +459,7 @@ test('expired capability removes only correction; readonly removes both actions'
   const expired = createView({ ...yesterday, can_edit: false });
   assert.equal(
     expired.find(
-      (node) => node.props?.['aria-label'] === 'zoneSalinityEditAction',
+      (node) => node.props?.['aria-label'] === 'commonEditSalinityMeasurement',
     ).length,
     0,
   );

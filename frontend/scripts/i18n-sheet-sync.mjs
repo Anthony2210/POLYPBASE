@@ -12,8 +12,7 @@ import {
   statusDirectory,
 } from './i18n-sections.mjs';
 
-// Bot-owned tab in the existing review spreadsheet. The writer only ever
-// addresses this tab by title; other tabs are never read or written.
+// Reviewers edit only the three reviewer columns of this bot-owned tab.
 export const TAB_TITLE = 'À vérifier';
 // Second bot-owned tab holding the previous "À vérifier" cells as an in-sheet
 // backup. It stays inside the private spreadsheet and is never uploaded.
@@ -78,9 +77,11 @@ export function parseSheetValues(values) {
   if (!Array.isArray(rows)) throw new Error('expected an array of rows');
   if (!rows.length) return { index: null, rows: [] };
   const header = rows[0].map((cell) => String(cell ?? ''));
-  const expected = [...SHEET_HEADER].sort();
-  if (header.slice().sort().join(' ') !== expected.join(' '))
-    throw new Error(`unexpected tab header: ${JSON.stringify(header)}`);
+  if (
+    header.length !== SHEET_HEADER.length ||
+    !SHEET_HEADER.every((name) => header.includes(name))
+  )
+    throw new Error('unexpected tab header');
   const index = new Map(header.map((name, i) => [name, i]));
   const parsed = rows.slice(1).map((row) => {
     const object = {};
@@ -160,7 +161,13 @@ export function formatChanges(changes) {
   });
 }
 
-export function formatExportDryRun({ rows, changes, spreadsheetId, previous }) {
+export function formatExportDryRun({
+  rows,
+  changes,
+  spreadsheetId,
+  previous,
+  catalogTabs = [],
+}) {
   // The spreadsheet id is never printed; only whether it is configured.
   const lines = [
     'i18n sheet sync export (dry-run)',
@@ -180,10 +187,18 @@ export function formatExportDryRun({ rows, changes, spreadsheetId, previous }) {
         'by (key, language) when the source and current text are unchanged.',
     );
   }
+  for (const [title, tabRows] of catalogTabs) {
+    lines.push(
+      '',
+      `Tab: ${title} (${tabRows.length - 1} rows)`,
+      formatSheetRows(tabRows),
+    );
+  }
   lines.push(
     '',
+    'At apply time, the previous queue becomes the backup and Sections remarks are carried over by name.',
     'Dry-run: no Google call was made and nothing was written. ' +
-      'Re-run with --apply to write the tab.',
+      'Re-run with --apply to write the bot-owned tabs.',
   );
   return lines.join('\n');
 }
@@ -204,7 +219,7 @@ function entryFor(inventory, row) {
  * Plan the import of a tab snapshot into the section and status files.
  * Returns plans to apply plus refused and skipped rows with reasons.
  */
-export function planImport(values, inventory) {
+export function planImport(values, inventory, retirements = {}) {
   const { rows } = parseSheetValues(values);
   const plans = [];
   const refused = [];
@@ -229,6 +244,21 @@ export function planImport(values, inventory) {
     }
     const { section, entry } = entryFor(inventory, row);
     if (!section || !entry) {
+      const retirement = Object.hasOwn(retirements, row.key)
+        ? retirements[row.key]
+        : null;
+      if (retirement) {
+        skipped.push({
+          id,
+          reason:
+            retirement === 'removed'
+              ? 'key was retired without a replacement'
+              : `moved to ${retirement}`,
+          retiredKey: row.key,
+          language: row.language,
+        });
+        continue;
+      }
       skipped.push({
         id,
         reason: 'unknown (section, key, language) in the repository',
@@ -304,7 +334,7 @@ export function planImport(values, inventory) {
       continue;
     }
     if (
-      !correction &&
+      (!correction || correction === entry.values[row.language]) &&
       oldStatus.status === 'validated' &&
       oldStatus.source_sha256 === newStatus.source_sha256
     ) {

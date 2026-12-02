@@ -1,5 +1,4 @@
 export const overview = {
-  overview: { fr: 'Vue d’ensemble', en: 'Overview', ja: '概要' },
   overviewByZone: {
     fr: 'Par emplacement',
     en: 'By location',
@@ -13,6 +12,7 @@ export const overview = {
   overviewEmpty: {
     fr: 'Aucune boîte vivante à afficher.',
     en: 'No living box to display.',
+    ja: '表示できる、生体が入った容器はありません。',
   },
   overviewFilterAllSpecies: {
     fr: 'Toutes les espèces',
@@ -56,7 +56,6 @@ export const overview = {
     ja: '検索と絞り込み',
   },
   overviewResetFilters: { fr: 'Réinitialiser', en: 'Reset', ja: 'リセット' },
-  overviewSearch: { fr: 'Rechercher', en: 'Search', ja: '検索' },
   overviewSearchPlaceholder: {
     fr: 'Code, espèce ou emplacement',
     en: 'Code, species or location',
@@ -75,7 +74,6 @@ export const overview = {
     en: 'Oldest reading',
     ja: '最も古い測定記録',
   },
-  overviewTitle: { fr: 'Vue d’ensemble', en: 'Overview', ja: '概要' },
   overviewZoneRemaining: {
     fr: 'reste à relever',
     en: 'left to record',

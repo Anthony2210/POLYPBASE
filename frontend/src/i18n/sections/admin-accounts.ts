@@ -26,11 +26,8 @@ export const adminAccounts = {
     en: 'Last login',
     ja: '最終ログイン',
   },
-  manageColRole: { fr: 'Rôle', en: 'Role', ja: '役職' },
   manageColStatus: { fr: 'Statut', en: 'Status', ja: 'ステータス' },
-  manageColUser: { fr: 'Utilisateur', en: 'User', ja: 'ユーザー' },
   manageColValidity: { fr: 'Validité', en: 'Validity', ja: '有効期間' },
-  manageConfirmMember: { fr: 'Utilisateur', en: 'User', ja: 'ユーザー' },
   manageConfirmOrganization: {
     fr: 'Institution',
     en: 'Institution',
@@ -55,10 +52,12 @@ export const adminAccounts = {
   manageDemoteToViewer: {
     fr: 'Rétrograder en lecteur',
     en: 'Demote to Read-only mode',
+    ja: '閲覧専用に降格',
   },
   manageErrorActiveResponsableRequired: {
     fr: 'Vous n’êtes plus responsable de cette institution. Merci de contacter un administrateur.',
     en: 'You are no longer a manager. Please contact your administrator.',
+    ja: 'この機関の責任者ではなくなりました。管理者にお問い合わせください。',
   },
   manageErrorInvitationNotPending: {
     fr: 'Cette invitation n’est plus en attente. La liste a été actualisée.',
@@ -78,6 +77,7 @@ export const adminAccounts = {
   manageErrorMembershipAdminRequired: {
     fr: 'Vous n’administrez plus cette institution. Rechargez la page. Merci de contacter un administrateur.',
     en: 'You no longer administer this institution. Reload the page. Please contact your administrator.',
+    ja: 'この機関の管理者ではなくなりました。ページを再読み込みしてください。管理者にお問い合わせください。',
   },
   manageErrorResponsableProtected: {
     fr: 'Le statut de responsable ne peut pas être modifié depuis cette interface.',
@@ -87,11 +87,10 @@ export const adminAccounts = {
   manageErrorResponsableRequired: {
     fr: 'Seul un responsable d’institution peut nommer ou modifier un administrateur. Merci de contacter un administrateur.',
     en: 'Only a manager can appoint or change an administrator. Please contact your administrator.',
+    ja: '管理者の任命や変更ができるのは機関の責任者のみです。管理者にお問い合わせください。',
   },
-  manageFieldEmail: { fr: 'Email', en: 'Email', ja: 'メールアドレス' },
   manageFieldFirstName: { fr: 'Prénom', en: 'First name', ja: '名' },
   manageFieldLastName: { fr: 'Nom', en: 'Last name', ja: '姓' },
-  manageFieldRole: { fr: 'Rôle', en: 'Role', ja: '役職' },
   manageInvitationExpired: { fr: 'Expirée', en: 'Expired', ja: '期限切れ' },
   manageInvitationExpiresIn: {
     fr: 'Expire dans',
@@ -124,7 +123,6 @@ export const adminAccounts = {
     en: 'Invitation resent. The previous link is no longer valid.',
     ja: '招待を再送信しました。以前のリンクは無効になりました。',
   },
-  manageInvitationsRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   manageInvitationsTitle: { fr: 'Invitations', en: 'Invitations', ja: '招待' },
   manageLastLoginTodayAt: { fr: 'Aujourd’hui à', en: 'Today at', ja: '今日' },
   manageLastLoginYesterdayAt: { fr: 'Hier à', en: 'Yesterday at', ja: '昨日' },
@@ -147,16 +145,6 @@ export const adminAccounts = {
     fr: 'Rôle mis à jour : lecteur.',
     en: 'Role updated: Read-only mode.',
     ja: '役職を閲覧専用に変更しました。',
-  },
-  manageMemberDemotedToTechnician: {
-    fr: 'Rôle mis à jour : technicien laboratoire.',
-    en: 'Role updated: lab technician.',
-    ja: '役職を技術スタッフに変更しました。',
-  },
-  manageMemberPromoted: {
-    fr: 'Rôle mis à jour : technicien laboratoire.',
-    en: 'Role updated: lab technician.',
-    ja: '役職を技術スタッフに変更しました。',
   },
   manageMemberPromotedToAdmin: {
     fr: 'Rôle mis à jour : administrateur.',

@@ -47,6 +47,17 @@ const historyDependencies = {
   },
   '../utils/boxHistory': utility('boxHistory'),
   './BoxHistoryStatus': { default: () => null },
+  '../hooks/useTemperatureSetpoints': {
+    useTemperatureSetpoints: () => ({
+      points: [],
+      loading: false,
+      failed: false,
+      retry() {},
+    }),
+  },
+  '../utils/setpointTemperature': {
+    setpointTrendTemperatures: () => [],
+  },
 };
 const { fr, en } = loadI18n().translations;
 const TrackingChart = () => null;
@@ -195,7 +206,7 @@ const chartLabels = (catalog) => ({
   empty: catalog.chartEmpty,
   polyps: catalog.polyps,
   ephyrae: catalog.ephyraeFull,
-  location: catalog.confirmDetailCurrentLocation,
+  location: catalog.commonCurrentLocation,
   missingReading: catalog.chartMissingReading,
   salinity: catalog.salinityFull,
   subculture: catalog.subcultureEvent,
@@ -761,16 +772,14 @@ for (const [language, catalog] of [
     );
     assert.equal(temperaturePoints.length, temperatures.length);
     assert.ok(
-      temperaturePoints[0].props['aria-label'].includes(
-        catalog.dailyTemperatureAggregate,
-      ),
+      temperaturePoints[0].props['aria-label'].includes(catalog.temperature),
     );
     temperaturePoints[0].props.onFocus();
     const tooltip = allNodes(harness.render(props)).find((node) =>
       node.props?.className?.startsWith('bio-trend-tooltip'),
     );
     const markup = renderToStaticMarkup(tooltip);
-    assert.ok(markup.includes(catalog.dailyTemperatureAggregate));
+    assert.ok(markup.includes(catalog.temperature));
     assert.doesNotMatch(
       markup,
       /CHO 15 C|JKA zone 2/,
@@ -1504,13 +1513,13 @@ test('a reconstructed historical movement draws a red labelled line and the temp
   const yA = geometry.yTemperature(15),
     yB = geometry.yTemperature(10);
   assert.equal(path.props.d, `M${from},${yA}H${markerX}V${yB}H${to}`);
-  // Without a movement between them, the readings keep their direct connector.
+  // Without a movement between them, the readings hold flat until the next one.
   const plain = allNodes(render({ ...props, events: [] })).find(
     (node) =>
       node.type === 'path' &&
       node.props.className?.startsWith('bio-trend-line is-temperature'),
   );
-  assert.doesNotMatch(plain.props.d, /H/);
+  assert.equal(plain.props.d, `M${from},${yA}H${to}V${yB}`);
 });
 
 test('timeline points respect gaps and chart windows and stay on the count scale', () => {

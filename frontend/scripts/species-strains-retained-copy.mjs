@@ -3,51 +3,6 @@
 export const retainedSpeciesCopy = Object.freeze({
   ...Object.fromEntries(
     [
-      'quickStrainBackToStrain',
-      'quickStrainCreateAndUse',
-      'quickStrainNewSpecies',
-      'quickStrainTitle',
-    ].map((key) => [
-      key,
-      'Species integration (2026-11-17): the legacy QuickStrainCreator was retired in favor of the institutional Species workflow. Preserve existing catalog and Japanese provenance pending an explicit removal batch.',
-    ]),
-  ),
-  ...Object.fromEntries(
-    [
-      'speciesCodeChangeBoxPreviewHint',
-      'speciesCodeChangeBreakdown',
-      'speciesCodeChangeCodeLabel',
-      'speciesCodeChangeConsequence',
-      'speciesCodeChangeDependencyActions',
-      'speciesCodeChangeDependencyLabels',
-      'speciesCodeChangeDependencyLineage',
-      'speciesCodeChangeDependencyMergedRecords',
-      'speciesCodeChangeDependencyPreviousIds',
-      'speciesCodeChangeDependencyQr',
-      'speciesCodeChangeDependencyTransfers',
-      'speciesCodeChangeDependencyTransplants',
-      'speciesCodeChangeFeasible',
-      'speciesCodeChangeHint',
-      'speciesCodeChangeHistoryNote',
-      'speciesCodeChangeHistoryTitle',
-      'speciesCodeChangeIdentifiersToChange',
-      'speciesCodeChangeImpossibleNote',
-      'speciesCodeChangeInvariant',
-      'speciesCodeChangeLabelsNote',
-      'speciesCodeChangeLabelsToReview',
-      'speciesCodeChangeMissingGlobalId',
-      'speciesCodeChangeNoImpact',
-      'speciesCodeChangeNothingApplied',
-      'speciesCodeChangeOpen',
-      'speciesCodeChangeReady',
-      'speciesCodeChangeSimulation',
-    ].map((key) => [
-      key,
-      'Species integration (2026-11-17): retain the original code-change preview copy. The Species sheet hid the preview entry before PR2 removed the standalone preview. Preserve existing catalog and Japanese provenance pending an explicit removal batch.',
-    ]),
-  ),
-  ...Object.fromEntries(
-    [
       'speciesCatalogHistorical',
       'speciesDetailActionsUnavailable',
       'speciesDetailCode',

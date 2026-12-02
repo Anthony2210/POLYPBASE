@@ -19,10 +19,10 @@ export const boxCreation = {
     en: 'Create another box',
     ja: '別の容器を作成',
   },
-  createBoxClose: { fr: 'Fermer', en: 'Close', ja: '閉じる' },
   createBoxConnectionPending: {
     fr: 'Connexion au serveur interrompue. La création reprendra automatiquement.',
     en: 'Connection to the server interrupted. Creation will resume automatically.',
+    ja: 'サーバーとの接続が切れました。作成は自動で再開します。',
   },
   createBoxConnectionRetry: {
     fr: 'Réessayer maintenant',
@@ -33,8 +33,8 @@ export const boxCreation = {
   createBoxDnaEvidence: {
     fr: 'Preuve ADN (facultatif)',
     en: 'DNA evidence (optional)',
+    ja: 'DNAによる確認の根拠資料へのリンク（任意）',
   },
-  createBoxEnteredOn: { fr: 'Date d’entrée', en: 'Entry date', ja: '登録日' },
   createBoxForbidden: {
     fr: 'Ce compte ne peut pas créer de boîte. Merci de contacter un administrateur.',
     en: 'This account cannot create boxes. Please contact your administrator.',
@@ -43,6 +43,7 @@ export const boxCreation = {
   createBoxInitialPolyps: {
     fr: 'Nombre initial de polypes',
     en: 'Initial number of polyps',
+    ja: '初期ポリプ数',
   },
   createBoxInitialPolypsHint: {
     fr: 'Enregistré comme premier relevé à la date d’entrée, avec 0 éphyrule.',
@@ -51,6 +52,7 @@ export const boxCreation = {
   createBoxInitialPolypsRequired: {
     fr: 'Indiquez le nombre initial de polypes observé (un nombre entier, 0 compris).',
     en: 'Enter the initial number of polyps observed (a whole number, 0 included).',
+    ja: '観察した初期ポリプ数を入力してください（0を含む整数）。',
   },
   createBoxNew: { fr: 'Nouvelle boîte', en: 'New box', ja: '新しい容器' },
   createBoxNoLocations: {
@@ -66,8 +68,13 @@ export const boxCreation = {
   createBoxNotCreated: {
     fr: 'La boîte n’a pas été créée. Vérifiez les informations puis réessayez.',
     en: 'The box was not created. Check the information and try again.',
+    ja: '容器を作成できませんでした。入力内容を確認して、もう一度お試しください。',
   },
-  createBoxNotes: { fr: 'Note (facultatif)', en: 'Note (optional)' },
+  createBoxNotes: {
+    fr: 'Note (facultatif)',
+    en: 'Note (optional)',
+    ja: 'メモ（任意）',
+  },
   createBoxOpen: {
     fr: 'Créer une boîte',
     en: 'Create a box',
@@ -86,25 +93,23 @@ export const boxCreation = {
   createBoxRecoveryUnavailable: {
     fr: 'La création précédente ne peut pas encore être confirmée. La vérification reprendra automatiquement. La création reste indisponible.',
     en: 'The previous creation cannot yet be confirmed. Verification will resume automatically. Creation remains unavailable.',
+    ja: '前回の作成結果はまだ確認できていません。確認は自動で再開します。それまでは新しい容器を作成できません。',
   },
-  createBoxRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
-  createBoxSelectZone: {
-    fr: 'Choisir un emplacement',
-    en: 'Choose a location',
-    ja: '設置場所を選択',
+  createBoxSelectedStrain: {
+    fr: 'Souche sélectionnée',
+    en: 'Selected strain',
+    ja: '選択した系統',
   },
-  createBoxSelectedStrain: { fr: 'Souche sélectionnée', en: 'Selected strain' },
   createBoxStorageUnavailable: {
     fr: 'Ce navigateur ne permet pas de créer une boîte pour le moment. Rechargez la page puis réessayez.',
     en: 'This browser cannot create a box right now. Reload the page and try again.',
     ja: '現在、このブラウザーでは容器を作成できません。ページを再読み込みして、もう一度お試しください。',
   },
-  createBoxStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
   createBoxStrainFixed: {
     fr: 'Cette souche est fixée pour la création.',
     en: 'This strain is fixed for this creation.',
+    ja: 'この容器の作成では、系統を変更できません。',
   },
-  createBoxStrainLabel: { fr: 'Souche', en: 'Strain', ja: '系統' },
   createBoxStrainNoMatch: {
     fr: 'Aucune souche ne correspond à cette recherche.',
     en: 'No strain matches this search.',
@@ -122,7 +127,6 @@ export const boxCreation = {
     ja: '容器を作成しました',
   },
   createBoxTitle: { fr: 'Nouvelle boîte', en: 'New box', ja: '容器を作成' },
-  createBoxZone: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
-  creationContinueNo: { fr: 'Non', en: 'No' },
-  creationContinueYes: { fr: 'Oui', en: 'Yes' },
+  creationContinueNo: { fr: 'Non', en: 'No', ja: 'いいえ' },
+  creationContinueYes: { fr: 'Oui', en: 'Yes', ja: 'はい' },
 };

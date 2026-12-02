@@ -3,6 +3,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "39e48ae3cbc33beb2e0207315df508f251bec740dd5642fa71d97cefddcf66d6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c1f88e9d6c4145cf0530ae020155384d5688d70ed82a07a35d783bbc4b32238c"
     }
   },
   "boxInventoryActions": {
@@ -21,6 +25,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "b19130df69c13f66d2189f9ddc57aa87454908016e7c995c818da6a05e1c839d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7449bfbeced7ad72056c1d5ff109578775bbd8df3e051481516194a7f28da5e8"
     }
   },
   "boxInventoryAgeSuggestions": {
@@ -56,18 +64,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "a0f09510650034a044386b5c601342a2430df6e4665a7d39792d4542681d4edb",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryAssignLocation": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "5fc689b1b7db09c47b8d22f636384a4972edd2e04f5dfd2e35e2805205294e1a",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "ab73fcdc4d0cb12b10d024e744e5549755d0158c2c6bac565e6b569fd3d2b753",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -128,18 +124,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "a7d7787b9fa9e345eb01910651ecc3f8ffa42104239727b7e0417dd7d751143a",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryBatchConfirm": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b704763e5e6464e6ba0f910bcfbd93c9a0680de5395ae951b5be49b4aa107e18",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "c89c17f6efebc551dd9973bb9881710b82c2cf8920ea913ec02f668acc4f9119",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -371,18 +355,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxInventoryBox": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "512fd3c6042cd1d9150d46fa59b5911a1f97b8275d73eb0a841daa31e93bd349",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "boxInventoryBoxes": {
     "en": {
       "status": "validated",
@@ -392,18 +364,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "ff1f51bdc88ddff105542b5e621a9f793c40f314e8b46caa84fcf2c9cd39eb7e",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryCreatedOn": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "7eab4b5173791f3d72ebd1e0acab870242e467d447c30a1ceeb37c9d4445241f",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "c3f6d36e5b095c3de41bde076556d0289082992c1c75d48405854e314043dae9",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -488,49 +448,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "da8dc05ed73f0f89ec72125e39cc31af686079ebf7a337d53e4435d308c95f27",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryLastKnownLocation": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "446de2fee69ee03cfe0562d73f1d2ca50125c065cd95d9f765c11b4bc93f004e",
-      "reviewer": "english-reviewer"
-    }
-  },
-  "boxInventoryLastMeasurement": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9f2d2d930e1a96c3349c5f49a40358a5c71d631a923c9d1aa02647f386168a3b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryLatestCounts": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9f2d2d930e1a96c3349c5f49a40358a5c71d631a923c9d1aa02647f386168a3b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryLocation": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "bd92a6db9ba87fc87f38eede26f9f31bf1b48bd287731966c696137844ef39f0",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -665,18 +582,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxInventorySearch": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "733d1c742675f53792b10c780b3584b2197101e56f892ca382c35133ca6dce55",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "49c266baaaa70981ea188fa714d5c40cf13830d786a861c9943ae0d26a7f3fe9",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "boxInventorySearchPlaceholder": {
     "en": {
       "status": "validated",
@@ -725,42 +630,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxInventoryStatusActive": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b121ee0ad853c000fef2f8a93977e27e961d2f50f5ce4349800318901b992fc4",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryStatusAll": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "42623b97b4815a8a5520e24ab0f2cfaf8639cef7bc9213d782ac9c56b8dd28c5",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "a52ace420f2175d08b1577a1bea5445e36801229c074ef9ed6c55a73401fd9c2",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryStatusInactive": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "95e2c785dc1768be49a89a6031a8fa0c5fe4a155e18d87d891ddfbb6bf91657d",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "ac7c949f1211b7814bdd28a698e6c04e05e1a83f9f86e7ad43d2086d00e98afd",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "boxInventoryStatusPending": {
     "en": {
       "status": "validated",
@@ -770,18 +639,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "331551b0de4157c9abc7b72b61b96a2a928fd6db3cdf029c1fc44b08ad633aa6",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventorySuggestionAge": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9f2d2d930e1a96c3349c5f49a40358a5c71d631a923c9d1aa02647f386168a3b",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -837,36 +694,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "1283e52e82c9e25caacf6d7d85ee44801469e7d2499171ceb5d42aa5de67bfa8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a37a47b21164e7baea6e21c0332ccc2a0273054a01f81feee5c183b4191715f7"
     }
   },
   "boxInventorySuspectedInactive": {
     "en": {
       "status": "ai",
       "source_sha256": "d42641a0b7f4d560b9a8d75cb564e990492cf9e7d8a584c2e7fdd4b0146b9c9d"
-    }
-  },
-  "boxInventoryTitle": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "8b15299cfadacc2f7d3d8c784d2beb4292e910d528d0a0c962eab495bf8ca782",
-      "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "14a55a17d5178cbdb8b20323c56baec35e4e1005fcf841a23eab8061a1d097dd",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "boxInventoryWithoutLocation": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b705e7c6b335449f1eda1f6cabd4ffb1a0761524f3fb9eae694ed09ec89d353d",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "2c0781d826c1f329f0da5b08c7ec028f22a9224b06ed7baaf76b136e8acd12a7",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "bbd94b645c9f77a4dd18609c29172a04af6fc177dec23f800c95ee775b001ef7"
     }
   }
 }

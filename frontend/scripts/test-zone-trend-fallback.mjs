@@ -369,7 +369,7 @@ function bench({
     retryButton: () =>
       find(
         (node) =>
-          node.type === 'button' && node.props.children === 'probeRetry',
+          node.type === 'button' && node.props.children === 'commonRetry',
       )[0],
     find,
     empty: () =>
@@ -522,7 +522,9 @@ for (const probes of [
         'probeNoConnectedProbe',
       );
       assert.equal(
-        view.find((node) => node.props['aria-label'] === 'probePeriod').length,
+        view.find(
+          (node) => node.props['aria-label'] === 'commonDisplayedPeriod',
+        ).length,
         0,
       );
       assert.equal(

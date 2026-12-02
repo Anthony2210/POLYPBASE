@@ -149,7 +149,7 @@ export default function StrainPicker({
         className="strain-picker-list"
         id={LISTBOX_ID}
         role="listbox"
-        aria-label={t('createBoxStrain')}
+        aria-label={t('commonStrain')}
         aria-disabled={disabled || undefined}
       >
         {groups.map((group) => (
@@ -216,7 +216,7 @@ function renderStrainOption({
   ]
     .filter(Boolean)
     .join(' ');
-  const name = `${t('createBoxStrainLabel')} ${identity.strain_number}`;
+  const name = `${t('commonStrain')} ${identity.strain_number}`;
   const details = `${option.active_box_count} ${t(option.active_box_count === 1 ? 'createBoxActiveBox' : 'createBoxActiveBoxes')}`;
 
   return (

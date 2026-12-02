@@ -3,40 +3,68 @@
     "en": {
       "status": "ai",
       "source_sha256": "5a2c9a35697abc1c6133a4c1813e3c395c78a483333d665b9e1120ea62c4a547"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bd1625d7f8a034eb48bb098ae3032cfdba40983a221734055319db8be3c95ce7"
     }
   },
   "dnaAddedByLabel": {
     "en": {
       "status": "ai",
       "source_sha256": "c774c5f76969f7b346bc213b4685e568e2848961975690aaef617644becad93e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bb0c46c1e987eca569943834b92d7e2a279b67eb7fd2b7872f55813d9eedf6af"
     }
   },
   "dnaAuditAdded": {
     "en": {
       "status": "ai",
       "source_sha256": "73a59f44facc0b0e4a3e45c7c4959cf43e5107e13211b3d3cbc00a4892704409"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "48c540da78f1e862db07f7b81fd597158591be0019a2f54a88b9b6d09687845f"
     }
   },
   "dnaAuditRevoked": {
     "en": {
       "status": "ai",
       "source_sha256": "8cee04b00d43bd140e2f4ef3e095bf5e61319403027b1c8257a785c4b25e25ba"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "98305ed833655750e615ed972174d200abfc02fd4ae1469d8be2a40bcb20ac6c"
     }
   },
   "dnaAuditUpdated": {
     "en": {
       "status": "ai",
       "source_sha256": "de401dfb41a644b61704e23799b16629174fd5cd35b95789256540bcf19e3cee"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ad5315d2b8a5445b9e25628b491ca3e403395db3c9f1f5a0760ece74cf9616f3"
     }
   },
   "dnaConflict": {
     "en": {
       "status": "ai",
       "source_sha256": "8545b406758625c0a443a7ec3267e1d2c27b8a4e08d3c09535bf3717b346b067"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac5eafdd022eb48cf9809573be4facdef6fba6a1f40abd2ce08d842ab2cbca79"
     }
   },
   "dnaDateLabel": {
     "en": {
+      "status": "ai",
+      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
+    },
+    "ja": {
       "status": "ai",
       "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
     }
@@ -45,84 +73,140 @@
     "en": {
       "status": "ai",
       "source_sha256": "308cc0c809a9c5f741ac4b7321a1a4812a3abd3664f2905b5c4ee0c2d13fdbc4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "94026ca2d09f5a79f0ba4790395184208c56f0d1e12f42afe5dd32f40e7fc2da"
     }
   },
   "dnaEvidenceLabel": {
     "en": {
       "status": "ai",
       "source_sha256": "0b2cd2085bb084c802eaacea08f98ae339b5db0aab7a6e88ae8c6c6237aae501"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "03867aea70acaf4c5dce37a76cf5a04dab1716d6ff70bf03761c439daa8be984"
     }
   },
   "dnaEvidenceUrl": {
     "en": {
       "status": "ai",
       "source_sha256": "b3d71c9553c8cc7f37c41587fcc4306f7496f01972010537992312c223543503"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bb314bb87ee196947fcbc93f9331d44e28be9713190c223d9e5dae2877ad36bc"
     }
   },
   "dnaForbidden": {
     "en": {
       "status": "ai",
       "source_sha256": "a9530fb4c4c8d57bf27d9cb4a44f2ba753ba08d6f0e71a9db3ef57e4633f73ad"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9629529becb370b1ee1ae0a7dcfc513cf5b06ef840cbc4ae8f61f50b276c9e0f"
     }
   },
   "dnaInvalidUrl": {
     "en": {
       "status": "ai",
       "source_sha256": "21d1423eb7407160f9016e2dced762ed6bb902a36ab60baecad0d241a0e94cb1"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e450c8fea657a672f63c3f8b645965d7e799e52bfef8e69ff55fd16b5f5df2d6"
     }
   },
   "dnaMissing": {
     "en": {
       "status": "ai",
       "source_sha256": "89fe30cba76d026f26bd0139cb004fca0a7af928945631148a6ad5b1086f7cdd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1cd4804a5ef9190ae262c40fc69929f21750ce0f3f56a52d5d4a0395b28005ab"
     }
   },
   "dnaReload": {
     "en": {
       "status": "ai",
       "source_sha256": "02bfc654392df81cb16f47e5afa998919b5a33f842d5d91508cbdc3e3b6c22e5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a8e24e43ce1e011afb75f92fa53ab7f455055e6df811fa2a8c5d90958cfe244c"
     }
   },
   "dnaReloadError": {
     "en": {
       "status": "ai",
       "source_sha256": "4dc4257c4ae2c2d5c41804c9184553e3890c862780d90576d489c54697d3c138"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f910def6a1958158fbfc6d03ddacc03a2b56a593ab47802672a7f9c70c207645"
     }
   },
   "dnaRevoke": {
     "en": {
       "status": "ai",
       "source_sha256": "237c112f1b895f2134518663e5043e79c9a0bb90da9843082907b94c3bcf13b7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fe90f7bfe1405b24d39621d6642003734c668b68ed4c1853037fd9e51ee98add"
     }
   },
   "dnaRevokeMessage": {
     "en": {
       "status": "ai",
       "source_sha256": "beefe470d3653af39550485bc492cbffb492f43ac14d71dcfdf170efe297076c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4194881aef928acdd8ffd1a3e6df92e6bf7c820cfc68beac53b42452c4b2e5b4"
     }
   },
   "dnaSave": {
     "en": {
       "status": "ai",
       "source_sha256": "71dc74873e23107dfda512ec806b4cf4b98270b4937e2bcc4202b8a79359d6b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d"
     }
   },
   "dnaSaveError": {
     "en": {
       "status": "ai",
       "source_sha256": "579a550b90915e11b0d2517880be50846857d1fa4f554e33ad0bcff7bcc5c37d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "58e9c16b9050e2dc96aebc611d4694cf479511202f65d5cf79496a537a281509"
     }
   },
   "dnaTitle": {
     "en": {
       "status": "ai",
       "source_sha256": "0c8426e21bacf07ab68ce9339060c24a462a0b3975eff263139cc8ea1cedefa9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "134eaae7f1eef2daa08f47c1f3d8cf6de36b6e97ebed7885f113724fc7bb7ed5"
     }
   },
   "dnaValidated": {
     "en": {
       "status": "ai",
       "source_sha256": "d50470c23616ac617d36c87e0d95de5e50a4cb35b93f07f92e5fdaa3cf3bd66e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6d65fb96c883a47d66249cd095b27fa08d57cee1d4f8b017dfcc118e145b3fd5"
     }
   }
 }

@@ -1,30 +1,16 @@
 export const sharing = {
   shareAbsent: { fr: 'Absent de la source', en: 'Absent from source' },
-  shareAccept: { fr: 'Accepter l’invitation', en: 'Accept invitation' },
-  shareAcceptedAt: { fr: 'Accepté le', en: 'Accepted' },
-  shareAccessExpiry: { fr: 'Expiration de l’accès', en: 'Access expires' },
-  shareAddedFields: { fr: 'Informations ajoutées', en: 'Added information' },
-  shareAreas: { fr: 'Partages scientifiques', en: 'Scientific sharing' },
   shareBlank: { fr: 'Vide', en: 'Blank' },
   shareBoxCode: { fr: 'Code de la boîte', en: 'Box code' },
   shareBoxPages: {
     fr: 'Pages des résultats de recherche',
     en: 'Search result pages',
+    ja: '検索結果のページ切り替え',
   },
-  shareBoxSearchHint: { fr: 'Code de boîte', en: 'Box code' },
-  shareCaptureHash: {
-    fr: 'Empreinte SHA-256 de la capture',
-    en: 'Capture SHA-256 digest',
-  },
-  shareCapturedAt: { fr: 'Capture enregistrée le', en: 'Capture recorded' },
-  shareChangeBox: { fr: 'Changer de boîte', en: 'Change box' },
-  shareCheckingAccess: {
-    fr: 'Vérification de votre accès…',
-    en: 'Checking your access…',
-  },
-  shareConfirmDisclosure: {
-    fr: 'Vérifiez le destinataire, les données et les dates avant de confirmer cette divulgation scientifique.',
-    en: 'Check the recipient, data and dates before confirming this scientific disclosure.',
+  shareBoxSearchHint: {
+    fr: 'Code de boîte',
+    en: 'Box code',
+    ja: '容器コード',
   },
   shareConfirmExpansion: {
     fr: 'La sélection divulgue des informations supplémentaires. Confirmer autorise explicitement cette extension.',
@@ -34,37 +20,7 @@ export const sharing = {
     fr: 'Une nouvelle capture de la source actuelle sera créée pour cette révision. Les captures précédentes ne seront pas réécrites.',
     en: 'A new capture of the current source will be created for this revision. Earlier captures will not be rewritten.',
   },
-  shareCreate: { fr: 'Partager une boîte', en: 'Share a box' },
-  shareCreateConfirm: {
-    fr: 'Créer le partage et envoyer l’invitation',
-    en: 'Create share and send invitation',
-  },
-  shareCreatedAt: { fr: 'Créé le', en: 'Created' },
-  shareDeliveryFailed: { fr: 'Échec de l’envoi', en: 'Delivery failed' },
-  shareDeliveryHelp: {
-    fr: 'Aucune nouvelle tentative automatique. Si nécessaire, régénérez manuellement l’invitation.',
-    en: 'There is no automatic retry. Regenerate the invitation manually if needed.',
-  },
-  shareDeliveryPending: {
-    fr: 'Envoi en attente de confirmation',
-    en: 'Delivery awaiting confirmation',
-  },
-  shareDeliverySent: {
-    fr: 'Invitation remise au relais SMTP',
-    en: 'Invitation accepted by SMTP relay',
-  },
-  shareDeliveryUncertain: { fr: 'Envoi incertain', en: 'Delivery uncertain' },
-  shareDeliveryUpdated: {
-    fr: 'État de l’envoi mis à jour le',
-    en: 'Delivery status updated',
-  },
   shareDirectEntry: { fr: 'Saisie directe', en: 'Direct entry' },
-  shareDisclosure: { fr: 'Données partagées', en: 'Shared data' },
-  shareDisclosureHelp: {
-    fr: 'Sélectionnez chaque information à partager. Les champs non sélectionnés ne sont pas divulgués. Le nom de la structure propriétaire est obligatoire.',
-    en: 'Select each piece of information to share. Unselected fields are not disclosed. The owning institution name is required.',
-  },
-  shareEdit: { fr: 'Modifier le partage', en: 'Edit share' },
   shareEphyrae: { fr: 'Éphyrules', en: 'Ephyrae' },
   shareErrorBox: {
     fr: 'Cette boîte ne peut pas être partagée : elle est indisponible, fusionnée ou hors de la structure active. Vérifiez la boîte auprès d’un administrateur.',
@@ -151,112 +107,32 @@ export const sharing = {
     en: 'Check the box, recipient, required fields, mode and dates, then calculate the preview before confirming.',
   },
   shareFileImport: { fr: 'Import de fichier', en: 'File import' },
-  shareFilterBox: { fr: 'Filtrer par boîte', en: 'Filter by box' },
   shareFindBox: {
     fr: 'Rechercher une boîte de la structure active',
     en: 'Find a box in the active institution',
+    ja: '現在の機関の容器を検索',
   },
-  shareFrozen: { fr: 'Instantané figé', en: 'Frozen snapshot' },
-  shareFrozenHelp: {
-    fr: 'Le destinataire consulte une capture enregistrée, sans les modifications ultérieures de la source. Une nouvelle capture nécessite une confirmation explicite.',
-    en: 'The recipient sees a recorded capture, without later source changes. A new capture requires explicit confirmation.',
-  },
-  shareHistoryEmpty: {
-    fr: 'L’historique est autorisé, mais ne contient aucun relevé.',
-    en: 'History is authorized but contains no records.',
-  },
-  shareHistoryPages: {
-    fr: 'Pages des relevés autorisés',
-    en: 'Authorized record pages',
-  },
-  shareHistoryScope: {
-    fr: 'La sélection de l’historique partage tous les relevés disponibles pour les champs choisis. Aucune restriction de période n’est appliquée.',
-    en: 'Selecting history shares all available records for the chosen fields. No time-range restriction is applied.',
-  },
-  shareHistoryScroll: {
-    fr: 'Si le tableau dépasse la largeur disponible, faites-le défiler horizontalement pour consulter tous les champs autorisés.',
-    en: 'If the table exceeds the available width, scroll it horizontally to view all authorized fields.',
-  },
-  shareHistoryUndisclosed: {
-    fr: 'L’historique des relevés n’est pas divulgué dans ce partage.',
-    en: 'Record history is not disclosed in this share.',
-  },
-  shareIdentity: { fr: 'Identité scientifique', en: 'Scientific identity' },
   shareInstitution: { fr: 'Structure propriétaire', en: 'Owning institution' },
   shareInstitutionId: {
     fr: 'Identifiant portable de la structure',
     en: 'Institution portable identifier',
   },
-  shareInvitationExpiry: {
-    fr: 'Expiration de l’invitation',
-    en: 'Invitation expires',
-  },
-  shareInvitationFrom: {
-    fr: '{institution} vous invite à consulter les données scientifiques d’une boîte.',
-    en: '{institution} invites you to view the scientific data of a box.',
-  },
-  shareInvitationReadOnly: {
-    fr: 'Cet accès personnel est strictement en lecture seule. Il ne permet ni de modifier la boîte ni de parcourir l’inventaire de la structure source.',
-    en: 'This personal access is strictly read-only. It does not allow editing the box or browsing the source institution’s inventory.',
-  },
-  shareInvitationSignIn: {
-    fr: 'Connectez-vous avec le compte correspondant à l’adresse invitée. La connexion n’accepte pas automatiquement l’invitation.',
-    en: 'Sign in with the account matching the invited email address. Signing in does not automatically accept the invitation.',
-  },
-  shareInvitationTitle: {
-    fr: 'Invitation à consulter une boîte',
-    en: 'Invitation to view a box',
-  },
-  shareKeepExpiry: {
-    fr: 'Pour conserver l’expiration actuelle, laissez ce champ vide : {date}.',
-    en: 'Leave this field empty to keep the current expiry: {date}.',
-  },
-  shareLegacyDate: {
-    fr: 'Précision historique non vérifiée — aucun jour exact attesté',
-    en: 'Unverified historical precision — no attested exact day',
-  },
   shareLegacyOrigin: {
     fr: 'Origine historique non classée',
     en: 'Unclassified historical origin',
   },
-  shareLifetimeLimit: {
-    fr: 'Durée maximale à partir de la demande : {hours} h.',
-    en: 'Maximum lifetime from the request: {hours} h.',
-  },
-  shareLive: { fr: 'Données actualisées', en: 'Live data' },
-  shareLiveHelp: {
-    fr: 'À chaque consultation, les informations autorisées reflètent les mises à jour et corrections de la source.',
-    en: 'On each visit, authorized information reflects updates and corrections to the source.',
-  },
-  shareMode: { fr: 'Mode de partage', en: 'Sharing mode' },
-  shareNext: { fr: 'Suivant', en: 'Next' },
-  shareNoAccount: {
-    fr: 'L’acceptation nécessite un compte POLYPBASE existant. Si vous n’en avez pas, contactez la structure qui vous a invité. Aucune appartenance à cette structure n’est créée par le partage.',
-    en: 'Acceptance requires an existing POLYPBASE account. If you do not have one, contact the inviting institution. Sharing does not create membership in that institution.',
+  shareNext: {
+    fr: 'Suivant',
+    en: 'Next',
+    ja: '次へ',
   },
   shareNoBox: {
     fr: 'Aucune boîte accessible ne correspond à cette recherche. Vérifiez le code ou modifiez la recherche.',
     en: 'No accessible box matches this search. Check the code or change the search.',
-  },
-  shareNoMatchingOutgoing: {
-    fr: 'Aucun partage pour cette boîte. Retirez le filtre pour consulter les autres envois.',
-    en: 'No shares for this box. Clear the filter to view other outgoing shares.',
-  },
-  shareNoOutgoing: {
-    fr: 'Aucun partage enregistré. Utilisez « Partager une boîte » pour préparer une invitation si le partage est configuré.',
-    en: 'No shares recorded. Use “Share a box” to prepare an invitation when sharing is configured.',
-  },
-  shareNoReceived: {
-    fr: 'Aucun partage accepté pour ce compte. Pour recevoir un accès, ouvrez le lien personnel envoyé par la structure propriétaire et acceptez l’invitation.',
-    en: 'No accepted shares for this account. To receive access, open the personal link sent by the owning institution and accept the invitation.',
-  },
-  shareNonAtomic: {
-    fr: 'Cette projection rassemble plusieurs lectures de la source. Elle ne constitue pas un instantané scientifique atomique.',
-    en: 'This projection combines several source reads. It is not an atomic scientific snapshot.',
+    ja: '条件に一致する閲覧可能な容器がありません。容器コードを確認するか、検索条件を変更してください。',
   },
   shareNull: { fr: 'Inconnu (NULL)', en: 'Unknown (NULL)' },
   shareObservationTime: { fr: 'Temps du relevé', en: 'Record time' },
-  shareObservations: { fr: 'Historique des relevés', en: 'Record history' },
   shareObserver: { fr: 'Statut de l’observateur', en: 'Observer status' },
   shareObserverKnown: { fr: 'Observateur connu', en: 'Known observer' },
   shareObserverLegacy: {
@@ -268,89 +144,22 @@ export const sharing = {
     en: 'Observer not recorded',
   },
   shareOrigin: { fr: 'Origine du relevé', en: 'Record origin' },
-  shareOutgoing: { fr: 'Envois', en: 'Sending' },
-  shareOutgoingPages: { fr: 'Pages des envois', en: 'Outgoing share pages' },
-  sharePage: { fr: 'Page {page}', en: 'Page {page}' },
+  shareOutgoing: {
+    fr: 'Envois',
+    en: 'Sending',
+    ja: '発送',
+  },
   sharePolyps: { fr: 'Polypes', en: 'Polyps' },
-  sharePreview: {
-    fr: 'Calculer l’aperçu des données',
-    en: 'Calculate data preview',
+  sharePrevious: {
+    fr: 'Précédent',
+    en: 'Previous',
+    ja: '前へ',
   },
-  sharePreviewHelp: {
-    fr: 'Contenu actuellement autorisé par cette sélection. Cet aperçu n’est pas une capture figée : la source peut évoluer avant la création du partage.',
-    en: 'Content currently authorized by this selection. This preview is not a frozen capture: the source may change before the share is created.',
+  shareSearch: {
+    fr: 'Rechercher',
+    en: 'Search',
+    ja: '検索',
   },
-  sharePreviewTitle: { fr: 'Aperçu des données', en: 'Data preview' },
-  sharePrevious: { fr: 'Précédent', en: 'Previous' },
-  shareProjectedAt: { fr: 'Projection commencée le', en: 'Projection started' },
-  shareProvenance: { fr: 'Provenance des relevés', en: 'Record provenance' },
-  shareRead: { fr: 'Consulter le partage', en: 'View share' },
-  shareReadOnly: { fr: 'Lecture seule', en: 'Read-only' },
-  shareReaderScope: {
-    fr: 'Vous consultez uniquement les données scientifiques autorisées par cette structure.',
-    en: 'You can view only the scientific data authorized by this institution.',
-  },
-  shareReaderSignIn: {
-    fr: 'Connectez-vous pour consulter vos partages personnels.',
-    en: 'Sign in to view your personal shares.',
-  },
-  shareReceived: { fr: 'Boîtes partagées reçues', en: 'Received box shares' },
-  shareReceivedHelp: {
-    fr: 'Vos accès personnels acceptés, indépendants de vos appartenances institutionnelles. Chaque consultation est autorisée par le serveur.',
-    en: 'Your accepted personal grants, independent of institutional memberships. Each visit is authorized by the server.',
-  },
-  shareReceivedPages: {
-    fr: 'Pages des partages reçus',
-    en: 'Received share pages',
-  },
-  shareRecipient: { fr: 'Destinataire', en: 'Recipient' },
-  shareReissue: { fr: 'Régénérer l’invitation', en: 'Regenerate invitation' },
-  shareReissueHelp: {
-    fr: 'Le nouveau lien invalide tous les liens précédents. Saisissez une nouvelle expiration d’invitation. L’expiration de l’accès reste inchangée.',
-    en: 'The new link invalidates all previous links. Enter a new invitation expiry. The access expiry stays unchanged.',
-  },
-  shareReloadPolicy: {
-    fr: 'Relire la politique actuelle et abandonner le brouillon',
-    en: 'Reload current policy and discard draft',
-  },
-  shareRequired: {
-    fr: 'Obligatoire — à sélectionner explicitement',
-    en: 'Required — select explicitly',
-  },
-  shareRequires: { fr: 'Nécessite : {fields}.', en: 'Requires: {fields}.' },
-  shareRevision: { fr: 'Révision de la politique', en: 'Policy revision' },
-  shareRevoke: { fr: 'Révoquer le partage', en: 'Revoke share' },
-  shareRevokeHelp: {
-    fr: 'La révocation bloque les consultations futures et invalide l’invitation. Elle ne peut pas effacer les informations déjà consultées ou téléchargées.',
-    en: 'Revocation blocks future visits and invalidates the invitation. It cannot erase information already viewed or downloaded.',
-  },
-  shareRevokedAt: { fr: 'Révoqué le', en: 'Revoked' },
-  shareRevokedSuccess: {
-    fr: 'Accès révoqué. Les consultations futures sont bloquées.',
-    en: 'Access revoked. Future visits are blocked.',
-  },
-  shareSave: { fr: 'Enregistrer les modifications', en: 'Save changes' },
-  shareSaved: {
-    fr: 'Partage enregistré. Vérifiez ci-dessous l’état de l’invitation et de son envoi.',
-    en: 'Share saved. Check the invitation and delivery status below.',
-  },
-  shareScientificLegend: {
-    fr: '0 est une valeur mesurée. NULL : valeur explicitement inconnue ; vide : cellule source vide ; absent : champ non fourni par la source. Une information non divulguée n’est pas une donnée manquante.',
-    en: '0 is a measured value. NULL: explicitly unknown value; blank: empty source cell; absent: field not supplied by the source. Undisclosed information is not missing data.',
-  },
-  shareSearch: { fr: 'Rechercher', en: 'Search' },
-  shareSelectedBox: { fr: 'Boîte source', en: 'Source box' },
-  shareSentHelp: {
-    fr: 'Le relais SMTP a accepté le message. Cela ne prouve ni sa réception ni son ouverture.',
-    en: 'The SMTP relay accepted the message. This does not prove receipt or opening.',
-  },
-  shareSharedBox: { fr: 'Boîte partagée', en: 'Shared box' },
-  shareSharedBy: {
-    fr: 'Boîte partagée par {institution}',
-    en: 'Box shared by {institution}',
-  },
-  shareSkip: { fr: 'Aller aux données partagées', en: 'Skip to shared data' },
-  shareSource: { fr: 'Source', en: 'Source' },
   shareSpecies: {
     fr: 'Nom scientifique de l’espèce',
     en: 'Species scientific name',
@@ -373,38 +182,9 @@ export const sharing = {
     en: 'Global strain identity',
   },
   shareStrobilae: { fr: 'Strobiles', en: 'Strobilae' },
-  shareTracking: {
-    fr: 'Afficher le suivi et les données partagées',
-    en: 'View tracking and shared data',
-  },
-  shareTrackingHelp: {
-    fr: 'Le suivi conserve les invitations, acceptations, expirations et révocations. Actualisez la liste pour relire leur état auprès du serveur.',
-    en: 'Tracking retains invitations, acceptance, expiry and revocation. Refresh the list to read their current server state.',
-  },
-  shareUTC: {
-    fr: 'Date et heure en UTC, sans conversion depuis l’heure locale.',
-    en: 'Date and time in UTC, without conversion from local time.',
-  },
-  shareUnavailableTitle: {
-    fr: 'Partage indisponible',
-    en: 'Share unavailable',
-  },
-  shareUncertainHelp: {
-    fr: 'L’envoi ne peut pas être confirmé. Le message peut avoir été envoyé. Une régénération manuelle invalide l’ancien lien.',
-    en: 'Delivery cannot be confirmed. The message may have been sent. Manual regeneration invalidates the old link.',
-  },
   shareUndisclosed: { fr: 'Non divulgué', en: 'Undisclosed' },
   shareUnsupported: {
     fr: 'Ce champ ou cette version scientifique n’est pas pris en charge. Demandez une mise à jour de l’application avant de poursuivre.',
     en: 'This scientific field or version is not supported. Request an application update before continuing.',
-  },
-  shareWeekOnly: {
-    fr: 'Semaine ISO uniquement — jour non établi',
-    en: 'ISO week only — day not established',
-  },
-  shareWorkspace: { fr: 'Envois et réceptions', en: 'Sending and receiving' },
-  shareWorkspaceHelp: {
-    fr: 'Partager les données scientifiques d’une boîte en lecture seule, avec un destinataire identifié.',
-    en: 'Share the scientific data of one box, read-only, with an identified recipient.',
   },
 };

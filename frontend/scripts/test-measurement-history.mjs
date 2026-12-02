@@ -167,7 +167,7 @@ const labels = {
   historyDate: 'Date',
   historyEnteredBy: 'Entered by',
   historyHideComment: 'Hide comment',
-  historyObservation: 'Observation',
+  recordObservation: 'Observation',
   historyReadComment: 'Read comment',
   historyShowMore: 'Show more',
   measurementHistory: 'Measurement history',
@@ -905,6 +905,10 @@ for (const language of ['fr', 'en']) {
       cells(history.rows()[1]).slice(1, 3).map(cellValue),
       ['0', '0'],
       'initial zeros stay real values',
+    );
+    assert.equal(
+      catalogs.fr.historyInitialMeasurement,
+      'Nombre initial de polypes',
     );
     assert.equal(catalogs.fr.auditObjectMeasurement, 'Relevé');
   });

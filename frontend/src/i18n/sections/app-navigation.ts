@@ -1,6 +1,5 @@
 export const appNavigation = {
   account: { fr: 'Compte', en: 'Account', ja: 'アカウント' },
-  admin: { fr: 'Administration', en: 'Administration', ja: '管理' },
   adminFlowLabel: {
     fr: 'Navigation administrateur',
     en: 'Administration navigation',
@@ -11,36 +10,21 @@ export const appNavigation = {
   adminPaginationLabel: {
     fr: 'Pagination des résultats',
     en: 'Results pagination',
+    ja: '結果のページ切り替え',
   },
   adminPreviousPage: {
     fr: 'Page précédente',
     en: 'Previous page',
     ja: '前のページ',
   },
-  adminTabHistory: {
-    fr: "Actions de l'institution",
-    en: 'Institution actions',
-    ja: '機関の管理操作',
-  },
-  adminTabInventory: {
-    fr: 'Inventaire des boîtes',
-    en: 'Box inventory',
-    ja: '容器一覧',
-  },
   adminTabUsers: { fr: 'Équipe', en: 'Team', ja: 'メンバー' },
-  adminTitle: { fr: 'Administration', en: 'Administration', ja: '管理' },
   back: { fr: 'Retour', en: 'Back', ja: '戻る' },
   boxCollectionLoadError: {
     fr: 'La liste des boîtes n’a pas pu être chargée.',
     en: 'The box list could not be loaded.',
     ja: '容器一覧を読み込めませんでした',
   },
-  boxCollectionRetry: { fr: 'Réessayer', en: 'Try again', ja: '再試行' },
   boxes: { fr: 'Boîtes', en: 'Boxes', ja: '容器' },
-  cancel: { fr: 'Annuler', en: 'Cancel', ja: 'キャンセル' },
-  close: { fr: 'Fermer', en: 'Close', ja: '閉じる' },
-  confirmCancel: { fr: 'Annuler', en: 'Cancel', ja: 'キャンセル' },
-  confirmDetailBox: { fr: 'Boîte', en: 'Box', ja: '容器' },
   confirmDetailChildren: {
     fr: 'Boîtes enfants',
     en: 'Child boxes',
@@ -51,8 +35,11 @@ export const appNavigation = {
     en: 'Parent box',
     ja: '親容器',
   },
-  confirmDetailSpecies: { fr: 'Espèce', en: 'Species', ja: '種' },
-  demoModeBanner: { fr: 'Mode démonstration', en: 'Demonstration mode' },
+  demoModeBanner: {
+    fr: 'Mode démonstration',
+    en: 'Demonstration mode',
+    ja: 'デモモード',
+  },
   ephyrae: { fr: 'Éphyr.', en: 'Ephyrae', ja: 'エフィラ' },
   ephyraeCountLabel: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ数' },
   ephyraeFull: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ' },
@@ -83,12 +70,12 @@ export const appNavigation = {
     en: 'No recent comment for this box.',
     ja: 'この容器には最近のコメントがありません。',
   },
-  noZone: { fr: 'Sans emplacement', en: 'No location', ja: '場所未設定' },
   oneMonth: { fr: '1 mois', en: '1 month', ja: '1ヶ月' },
   oneYear: { fr: '1 an', en: '1 year', ja: '1年' },
   organizationChoiceIntro: {
     fr: 'Choisissez la structure dans laquelle vous souhaitez travailler. Les données affichées et vos droits dépendent de la structure sélectionnée.',
     en: 'Each institution keeps its own data and permissions. Choose the working context for this session.',
+    ja: '表示されるデータと利用できる操作は機関によって異なります。このセッションで作業する機関を選択してください。',
   },
   organizationChoiceLoading: {
     fr: 'Chargement du compte',
@@ -104,6 +91,7 @@ export const appNavigation = {
   organizationMenuTitle: {
     fr: 'Institution de travail',
     en: 'Working institution',
+    ja: '現在の機関',
   },
   pageLoadErrorTitle: {
     fr: 'Page indisponible',
@@ -119,8 +107,6 @@ export const appNavigation = {
   phoneQrAction: { fr: 'QR', en: 'QR', ja: 'QRコード' },
   polypCountLabel: { fr: 'Polypes', en: 'Polyps', ja: 'ポリプ数' },
   polyps: { fr: 'Polypes', en: 'Polyps', ja: 'ポリプ' },
-  reloadAction: { fr: 'Recharger', en: 'Reload', ja: '再読み込み' },
-  saving: { fr: 'Enregistrement...', en: 'Saving...', ja: '保存中…' },
   sidebarCollapse: {
     fr: 'Réduire le menu',
     en: 'Collapse menu',
@@ -132,6 +118,5 @@ export const appNavigation = {
     ja: 'メニューを開く',
   },
   sixMonths: { fr: '6 mois', en: '6 months', ja: '6ヶ月' },
-  speciesLabel: { fr: 'Espèce', en: 'Species', ja: '種' },
   threeMonths: { fr: '3 mois', en: '3 months', ja: '3ヶ月' },
 };

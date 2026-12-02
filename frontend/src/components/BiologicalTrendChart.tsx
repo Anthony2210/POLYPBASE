@@ -77,8 +77,10 @@ export type TrendTemperature = {
   // Omitted by the current daily payload. Unrecognized sources remain uncertain.
   source_kind?: string;
   // Week-only observation: `date` positions the marker and is never displayed as a day.
+  // `id` is a reading id or a server setpoint key; synthetic setpoint weeks never
+  // collide with reading ids.
   week?: {
-    id: number;
+    id: number | string;
     year: number;
     number: number;
     start: string;
@@ -127,6 +129,8 @@ type TrendLabels = {
   enteredBy?: string;
   // Observer label of the initial measurement; other readings keep enteredBy.
   initialObservedBy?: string;
+  // Type label of the bonus initial count; other readings keep the polyps label.
+  initialMeasurement?: string;
   historicalUser?: string;
   location: string;
   sourceLocation?: string;
@@ -250,6 +254,15 @@ function isDailyTemperature(point: TrendTemperature) {
 }
 
 // The input is in display order. These are visual connectors, never extra samples.
+type TemperatureConnectionPoint = {
+  from: TrendTemperature;
+  to: TrendTemperature;
+  // Server movement step between two historical readings (already an x position).
+  stepX?: number;
+  // Zone-change step: the movement instant, positioned by the renderer.
+  stepDate?: string;
+};
+
 export function buildTemperatureConnections(
   points: readonly TrendTemperature[],
   steps: ReadonlyMap<string, number> = new Map(),
@@ -303,7 +316,20 @@ export function buildTemperatureConnections(
     );
     if (Number.isFinite(start) && end > start) gaps.push({ start, end });
   }
-  return points.slice(1).flatMap((to, index) => {
+  // A step can only rise where a recorded occupancy opens or a movement marker
+  // stands; both are known instants, never a plotted sample's position.
+  const moveInstants = [
+    ...locations.map((location) => location.startsAt),
+    ...events
+      .filter(
+        (event) =>
+          event.kind === 'movement' ||
+          event.kind === 'location_change' ||
+          event.kind === 'historical_movement',
+      )
+      .map((event) => event.instant ?? event.date),
+  ].sort();
+  return points.slice(1).flatMap<TemperatureConnectionPoint>((to, index) => {
     const from = points[index];
     // Like the probe curves, never draw across a period without data: a day
     // covered by neither reading (its own day, or its whole ISO week) breaks the line.
@@ -326,25 +352,33 @@ export function buildTemperatureConnections(
       from.week && to.week
         ? steps.get(`${from.week.id}:${to.week.id}`)
         : undefined;
-    if (stepX != null) return [{ from, to, uncertain: true, stepX }];
+    if (stepX != null) return [{ from, to, stepX }];
 
-    // Historical payloads establish neither zone nor probe equivalence. Their
-    // midpoint ordering is conventional, even across distinct ISO weeks.
-    const comparable =
-      isDailyTemperature(from) &&
-      isDailyTemperature(to) &&
-      from.date < to.date &&
-      from.zone_id != null &&
-      from.zone_id === to.zone_id;
-    return [
-      {
-        from,
-        to,
-        uncertain: !comparable,
-        stepX: undefined as number | undefined,
-      },
-    ];
+    // The temperature series is a step line: within one location it holds each
+    // value horizontally and rises at the next reading; a move between different
+    // zones rises at the movement date itself, never as a same-location line.
+    const zoneChange =
+      from.zone_id != null && to.zone_id != null && from.zone_id !== to.zone_id;
+    const stepDate = zoneChange
+      ? lastMoveInstant(moveInstants, from.date, to.date)
+      : undefined;
+    return [{ from, to, stepDate }];
   });
+}
+
+// The latest movement marker or recorded location opening between two readings
+// carries the vertical of a zone change; without one it rises at the next point.
+// A move on the earlier reading's own day still steps at its marker, never later.
+function lastMoveInstant(
+  instants: readonly string[],
+  fromDay: string,
+  toDay: string,
+) {
+  for (let index = instants.length - 1; index >= 0; index -= 1) {
+    const day = instants[index].slice(0, 10);
+    if (day >= fromDay && day <= toDay) return instants[index];
+  }
+  return toDay;
 }
 
 function calendarDayNumber(value: string) {
@@ -368,8 +402,8 @@ export function buildTemperatureBand(
   const known = (value: number | null | undefined): value is number =>
     typeof value === 'number' && Number.isFinite(value);
   return connections
-    .map(({ from, to, uncertain, stepX }) => {
-      if (uncertain || stepX != null) return '';
+    .map(({ from, to, stepX, stepDate }) => {
+      if (stepX != null || stepDate != null) return '';
       const { min_temperature_c: fromMin, max_temperature_c: fromMax } = from;
       const { min_temperature_c: toMin, max_temperature_c: toMax } = to;
       if (!known(fromMin) || !known(fromMax) || !known(toMin) || !known(toMax))
@@ -575,7 +609,6 @@ export default function BiologicalTrendChart({
     xPosition,
     yCount,
     plottedTemperatures,
-    temperatureLine,
     temperatureTicks,
     yTemperature,
   } = geometry;
@@ -745,7 +778,7 @@ export default function BiologicalTrendChart({
   // same original anchor and exact value. A weekly anchor is not an observed day.
   // Match before clipping so a narrowed window cannot manufacture a coincidence.
   type TemperatureDetail = (typeof rawTemperatureDetails)[number];
-  const originalWeekDates = new Map<number, string>();
+  const originalWeekDates = new Map<number | string, string>();
   for (const { week, date } of temperatures) {
     if (week) originalWeekDates.set(week.id, date);
   }
@@ -1035,47 +1068,64 @@ export default function BiologicalTrendChart({
             />
           ) : null}
           {temperatureEnabled &&
-            temperatureConnections.map(
-              ({ from, to, uncertain, stepX }, index) => {
-                const previous = temperatureConnections[index - 1],
-                  next = temperatureConnections[index + 1];
-                const previousStep =
-                  previous?.to === from ? previous.stepX : undefined;
-                const nextStep = next?.from === to ? next.stepX : undefined;
-                const fromX = Math.max(
-                  xPosition(from.date),
-                  previousStep ?? -Infinity,
-                );
-                const toX = Math.min(xPosition(to.date), nextStep ?? Infinity);
-                const fromY = yTemperature(from.average_temperature_c),
-                  toY = yTemperature(to.average_temperature_c);
-                // Weekly anchors are conventional, not observed instants. Extend the
-                // connector to its owner and bound neighboring connectors there too,
-                // without moving samples or drawing a backwards scientific sequence.
-                if (
-                  (stepX == null && fromX > toX) ||
-                  (stepX != null &&
-                    ((previousStep != null && previousStep > stepX) ||
-                      (nextStep != null && nextStep < stepX)))
-                )
-                  return null;
-                const d =
-                  stepX == null
-                    ? previousStep == null && nextStep == null
-                      ? (temperatureLine([from, to]) ?? '')
-                      : `M${fromX},${fromY}L${toX},${toY}`
-                    : `M${Math.min(fromX, stepX)},${fromY}H${stepX}V${toY}H${Math.max(toX, stepX)}`;
-                return (
-                  <path
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Connectors are stateless drawing segments; coincident samples can share endpoint IDs.
-                    key={index}
-                    className={`bio-trend-line is-temperature${uncertain ? ' is-uncertain' : ''}`}
-                    clipPath={`url(#${chartId}-temperature-plot)`}
-                    d={d}
-                  />
-                );
-              },
-            )}
+            temperatureConnections.map((connection, index) => {
+              const { from, to } = connection;
+              // Server movement steps and zone-change steps rise at the same
+              // kind of instant: the movement marker itself.
+              const stepX =
+                connection.stepX ??
+                (connection.stepDate != null
+                  ? xPosition(connection.stepDate)
+                  : undefined);
+              const previous = temperatureConnections[index - 1],
+                next = temperatureConnections[index + 1];
+              const previousStep =
+                previous?.to === from
+                  ? (previous.stepX ??
+                    (previous.stepDate != null
+                      ? xPosition(previous.stepDate)
+                      : undefined))
+                  : undefined;
+              const nextStep =
+                next?.from === to
+                  ? (next.stepX ??
+                    (next.stepDate != null
+                      ? xPosition(next.stepDate)
+                      : undefined))
+                  : undefined;
+              const fromX = Math.max(
+                xPosition(from.date),
+                previousStep ?? -Infinity,
+              );
+              const toX = Math.min(xPosition(to.date), nextStep ?? Infinity);
+              const fromY = yTemperature(from.average_temperature_c),
+                toY = yTemperature(to.average_temperature_c);
+              // Weekly anchors are conventional, not observed instants. Extend the
+              // connector to its owner and bound neighboring connectors there too,
+              // without moving samples or drawing a backwards scientific sequence.
+              if (
+                (stepX == null && fromX > toX) ||
+                (stepX != null &&
+                  ((previousStep != null && previousStep > stepX) ||
+                    (nextStep != null && nextStep < stepX)))
+              )
+                return null;
+              // A step line: each value holds horizontally, then rises at the
+              // next reading, or at the movement date between two zones.
+              const d =
+                stepX == null
+                  ? `M${fromX},${fromY}H${toX}V${toY}`
+                  : `M${Math.min(fromX, stepX)},${fromY}H${stepX}V${toY}H${Math.max(toX, stepX)}`;
+              return (
+                <path
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Connectors are stateless drawing segments; coincident samples can share endpoint IDs.
+                  key={index}
+                  className="bio-trend-line is-temperature"
+                  clipPath={`url(#${chartId}-temperature-plot)`}
+                  d={d}
+                />
+              );
+            })}
 
           {plottedReadingDetails.map(
             ({ detail, measurement, x }, measurementIndex) => {
@@ -1266,51 +1316,10 @@ export default function BiologicalTrendChart({
                   {observations.map(
                     ({ point, detail: observationDetail, x, y }) => (
                       <g key={observationDetail.id}>
-                        {point.week ? (
-                          <line
-                            className="bio-trend-week-span"
-                            x1={Math.max(
-                              padding.left,
-                              xPosition(point.week.start),
-                            )}
-                            x2={Math.min(
-                              width - padding.right,
-                              xPosition(point.week.end),
-                            )}
-                            y1={y}
-                            y2={y}
-                          />
-                        ) : null}
-                        {point.week ? (
-                          // A week-only reading keeps its square: it is not an observed day.
-                          <rect
-                            className="bio-trend-dot is-temperature is-weekly"
-                            x={
-                              x -
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius)
-                            }
-                            y={
-                              y -
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius)
-                            }
-                            width={
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius) * 2
-                            }
-                            height={
-                              (point.average_temperature_c === 0
-                                ? layout.zeroRadius
-                                : layout.pointRadius) * 2
-                            }
-                          />
-                        ) : observations.length === 1 ? (
-                          // A shared anchor uses the weekly square; a daily circle would obscure it.
-                          // Otherwise show the dot for a lone day, real zero or active reading.
+                        {point.week || observations.length === 1 ? (
+                          // Week-only readings follow the probe-curve style: one
+                          // dot at a shared anchor, and a visible dot only when
+                          // isolated, a real zero, hovered, or focused.
                           <circle
                             className={`bio-trend-temperature-marker${connectedTemperatures.has(point) ? '' : ' is-isolated'}${point.average_temperature_c === 0 ? ' is-zero' : ''}`}
                             cx={x}
@@ -1643,6 +1652,17 @@ function buildMeasurementDetailLines(
           })),
         ]
       : chartBiologicalValues(measurement, labels);
+
+  // The bonus initial count is the first point: label its count line as the
+  // initial count instead of an ordinary polyp reading.
+  if (
+    !('kind' in measurement) &&
+    measurement.isInitial &&
+    labels.initialMeasurement &&
+    lines.length > 0
+  ) {
+    lines[0] = { ...lines[0], label: labels.initialMeasurement };
+  }
 
   // The period temperature belongs to the record, never to a transplant event.
   if (periodTemperature && labels.temperatureSincePreviousRecord) {

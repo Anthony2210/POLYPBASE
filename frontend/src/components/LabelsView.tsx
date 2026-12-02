@@ -309,7 +309,7 @@ export default function LabelsView({
                   disabled={isPreparing || !selectedLabels.length}
                   onClick={() => void handlePrint()}
                 >
-                  {labels.qrLabelRetry}
+                  {labels.retryLabels}
                 </button>
               ) : null}
             </div>

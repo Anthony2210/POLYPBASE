@@ -3,16 +3,20 @@ import { readFileSync } from 'node:fs';
 
 import {
   BACKUP_TAB_TITLE,
-  SHEET_HEADER,
   TAB_TITLE,
   buildSheetRows,
   parseSheetValues,
 } from './i18n-sheet-sync.mjs';
+import {
+  buildCatalogTabs,
+  SECTIONS_TAB_TITLE,
+  TRANSLATIONS_TAB_TITLE,
+} from './i18n-sheet-catalog.mjs';
 
 // Google Sheets API v4 over plain REST with the Node.js built-in fetch, so
 // this tool adds no npm dependency. Authentication supports Workload Identity
 // Federation (GitHub Actions OIDC token, no key) and, locally, a service
-// account key file. The client only ever addresses the bot-owned tab.
+// account key file.
 
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 const STS_TOKEN_URL = 'https://sts.googleapis.com/v1/token';
@@ -29,12 +33,8 @@ const base64url = (buffer) => buffer.toString('base64url');
 
 async function request(fetchImpl, url, options, what) {
   const response = await fetchImpl(url, options);
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `${what} failed: HTTP ${response.status} ${body.slice(0, 500)}`,
-    );
-  }
+  // Google error bodies can include private cell contents or identifiers.
+  if (!response.ok) throw new Error(`${what} failed: HTTP ${response.status}`);
   return response.json();
 }
 
@@ -100,7 +100,7 @@ async function getOidcToken(auth, fetchImpl) {
   return data.value;
 }
 
-async function wifAccessToken(auth, fetchImpl) {
+async function wifAccessToken(auth, fetchImpl, scope) {
   const oidcToken = await getOidcToken(auth, fetchImpl);
   const form = new URLSearchParams({
     grant_type: TOKEN_EXCHANGE_GRANT,
@@ -130,7 +130,7 @@ async function wifAccessToken(auth, fetchImpl) {
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        scope: [SHEETS_SCOPE],
+        scope: [scope],
         lifetime: '3600s',
       }),
     },
@@ -149,12 +149,12 @@ function signJwt(claims, privateKey) {
   return `${input}.${createSign('RSA-SHA256').update(input).sign(privateKey, 'base64url')}`;
 }
 
-async function keyAccessToken(auth, fetchImpl) {
+async function keyAccessToken(auth, fetchImpl, scope) {
   const now = Math.floor(Date.now() / 1000);
   const assertion = signJwt(
     {
       iss: auth.clientEmail,
-      scope: SHEETS_SCOPE,
+      scope,
       aud: auth.tokenUrl,
       iat: now,
       exp: now + 3600,
@@ -181,152 +181,212 @@ async function keyAccessToken(auth, fetchImpl) {
 }
 
 export async function getAccessToken(config, fetchImpl = fetch) {
+  const scope = config.readOnly ? `${SHEETS_SCOPE}.readonly` : SHEETS_SCOPE;
   return config.auth.mode === 'wif'
-    ? wifAccessToken(config.auth, fetchImpl)
-    : keyAccessToken(config.auth, fetchImpl);
+    ? wifAccessToken(config.auth, fetchImpl, scope)
+    : keyAccessToken(config.auth, fetchImpl, scope);
 }
 
-const tabRange = (title, range) => `'${title}'!${range}`;
-const encodedRange = (title, range) =>
-  encodeURIComponent(tabRange(title, range));
+const tabWidths = new Map([
+  [TAB_TITLE, 10],
+  [BACKUP_TAB_TITLE, 10],
+  [TRANSLATIONS_TAB_TITLE, 8],
+  [SECTIONS_TAB_TITLE, 8],
+]);
 
-/** Thrown when the bot tab is missing and the caller must not create it. */
 export class MissingTabError extends Error {}
 
-/**
- * Sheets client scoped to the two bot-owned tabs (`À vérifier` and its
- * backup). Value reads and writes only ever address those two tabs by title;
- * the only other call lists sheet titles (metadata, no cell values) to detect
- * missing tabs and create them when asked. Import reads only the main tab.
- */
+const cellValue = (cell) =>
+  cell?.stringValue ??
+  cell?.formulaValue ??
+  cell?.numberValue ??
+  cell?.boolValue ??
+  '';
+
+function tabValues(snapshot, title) {
+  const width = tabWidths.get(title);
+  return (snapshot.tabs.get(title)?.cells ?? []).map((row) => {
+    const values = row.slice(0, width).map(cellValue);
+    while (values.length && values.at(-1) === '') values.pop();
+    return values;
+  });
+}
+
+function updateRequests(snapshot, grids) {
+  const requests = [];
+  const ids = new Set(snapshot.ids);
+  let nextId = 0;
+  for (const [title, rows] of grids) {
+    const before = snapshot.tabs.get(title);
+    const width = (before?.cells ?? []).reduce(
+      (max, row) => Math.max(max, row.length),
+      tabWidths.get(title),
+    );
+    const height = Math.max(rows.length, before?.cells.length ?? 0, 1);
+    while (ids.has(nextId)) nextId += 1;
+    const sheetId = before?.properties.sheetId ?? nextId++;
+    if (!before) {
+      requests.push({
+        addSheet: {
+          properties: {
+            title,
+            sheetId,
+            gridProperties: {
+              rowCount: Math.max(1000, height),
+              columnCount: 26,
+            },
+          },
+        },
+      });
+    } else {
+      const grid = before.properties.gridProperties;
+      for (const [dimension, required, size] of [
+        ['ROWS', height, grid.rowCount],
+        ['COLUMNS', width, grid.columnCount],
+      ]) {
+        if (required > size)
+          requests.push({
+            appendDimension: {
+              sheetId,
+              dimension,
+              length: required - size,
+            },
+          });
+      }
+    }
+    requests.push({
+      updateCells: {
+        range: {
+          sheetId,
+          startRowIndex: 0,
+          endRowIndex: height,
+          startColumnIndex: 0,
+          endColumnIndex: width,
+        },
+        fields: 'userEnteredValue',
+        rows: Array.from({ length: height }, (_, i) => ({
+          values: Array.from({ length: width }, (_, j) => {
+            const value = rows[i]?.[j];
+            if (value == null || value === '') return {};
+            // Typed UpdateCells is the atomic equivalent of RAW text and
+            // USER_ENTERED formulas, without parsing any untrusted string.
+            const field =
+              title === SECTIONS_TAB_TITLE && i > 0 && (j === 2 || j === 3)
+                ? 'formulaValue'
+                : ({ boolean: 'boolValue', number: 'numberValue' }[
+                    typeof value
+                  ] ?? 'stringValue');
+            return { userEnteredValue: { [field]: value } };
+          }),
+        })),
+      },
+    });
+  }
+  return requests;
+}
+
+/** Read only owned cells; use a read-only OAuth scope for import. */
 export async function createSheetsClient(config, fetchImpl = fetch) {
   const token = await getAccessToken(config, fetchImpl);
   const headers = { authorization: `Bearer ${token}` };
   const base = `${SHEETS_BASE}/${encodeURIComponent(config.spreadsheetId)}`;
-  const call = (url, options, what) =>
-    request(fetchImpl, url, { headers, ...options }, what);
+  const call = (path, options, what) =>
+    request(fetchImpl, `${base}${path}`, { headers, ...options }, what);
 
-  const client = {
-    /** Sheet titles only (metadata); never reads any tab's cells. */
-    async listTabTitles() {
-      const data = await call(
-        `${base}?fields=sheets.properties.title`,
-        {},
-        'list sheet titles',
-      );
-      return (data.sheets ?? [])
-        .map((sheet) => sheet.properties?.title)
-        .filter(Boolean);
-    },
+  async function snapshot(titles) {
+    const fields =
+      'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))';
+    const catalog = await call(`?fields=${fields}`, {}, 'list sheet titles');
+    const properties = (catalog.sheets ?? []).map((sheet) => sheet.properties);
+    const owned = properties.filter(({ title }) => titles.includes(title));
+    const tabs = new Map();
+    if (owned.length) {
+      const params = new URLSearchParams({
+        fields:
+          'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue)))',
+      });
+      for (const { title } of owned) params.append('ranges', `'${title}'`);
+      const data = await call(`?${params}`, {}, 'read bot tabs');
+      for (const sheet of data.sheets ?? []) {
+        const { properties: tab } = sheet;
+        if (!titles.includes(tab.title)) continue;
+        const cells = (sheet.data?.[0]?.rowData ?? []).map((row) => {
+          const values = (row.values ?? []).map(
+            (cell) => cell.userEnteredValue ?? null,
+          );
+          while (values.length && values.at(-1) === null) values.pop();
+          return values;
+        });
+        while (cells.length && !cells.at(-1).length) cells.pop();
+        tabs.set(tab.title, { properties: tab, cells });
+      }
+      if (
+        owned.some(
+          ({ title, sheetId }) =>
+            tabs.get(title)?.properties.sheetId !== sheetId,
+        )
+      )
+        throw new Error('Bot tabs changed while being read; retry the sync');
+    }
+    return { tabs, ids: properties.map(({ sheetId }) => sheetId) };
+  }
 
-    async tabExists(title) {
-      return (await client.listTabTitles()).includes(title);
-    },
-
-    /** Create the given bot-owned tabs when absent (one batchUpdate). */
-    async ensureTabs(titles) {
-      const existing = new Set(await client.listTabTitles());
-      const missing = titles.filter((title) => !existing.has(title));
-      if (!missing.length) return;
-      await call(
-        `${base}:batchUpdate`,
-        {
-          method: 'POST',
-          headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            requests: missing.map((title) => ({
-              addSheet: { properties: { title } },
-            })),
-          }),
-        },
-        'create bot tabs',
-      );
-    },
-
-    /** Current cells of a bot-owned tab, rendered as entered (FORMULA). */
-    async getTabValues(title = TAB_TITLE) {
-      return call(
-        `${base}/values/${encodedRange(title, 'A1:J')}?valueRenderOption=FORMULA`,
-        {},
-        'read bot tab',
-      );
-    },
-
-    /**
-     * Read-only read of the main bot tab for import: never creates it, never
-     * reads the backup tab, throws MissingTabError when absent, and never
-     * issues a write.
-     */
+  return {
+    snapshot,
     async readTab() {
-      if (!(await client.tabExists(TAB_TITLE)))
+      const before = await snapshot([TAB_TITLE]);
+      if (!before.tabs.has(TAB_TITLE))
         throw new MissingTabError(
           `tab ${JSON.stringify(TAB_TITLE)} is missing`,
         );
-      return client.getTabValues(TAB_TITLE);
+      return { values: tabValues(before, TAB_TITLE) };
     },
-
-    /**
-     * Replace a whole bot-owned tab in one call: a single values.update
-     * padded with blank rows up to the previous row count, so the tab ends
-     * up containing exactly the given rows and no stale row survives below.
-     */
-    async writeTab(rows, previousRowCount, title = TAB_TITLE) {
-      const rowCount = Math.max(rows.length, previousRowCount, 1);
-      const blank = Array(SHEET_HEADER.length).fill('');
-      const values = [...rows];
-      while (values.length < rowCount) values.push([...blank]);
-      const range = tabRange(title, `A1:J${rowCount}`);
+    async writeTabs(before, grids) {
+      if (config.readOnly)
+        throw new Error('Cannot write with a read-only client');
       await call(
-        `${base}/values/${encodedRange(title, `A1:J${rowCount}`)}?valueInputOption=RAW`,
+        ':batchUpdate',
         {
-          method: 'PUT',
+          method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            range,
-            majorDimension: 'ROWS',
-            values,
-          }),
+          body: JSON.stringify({ requests: updateRequests(before, grids) }),
         },
-        'write bot tab',
+        'write bot tabs',
       );
     },
   };
-  return client;
 }
 
-const normalize = (values) => JSON.stringify(values?.values ?? []);
-
-/**
- * Export orchestration. The export writes only the two bot-owned tabs: the
- * previous main-tab cells are copied to the backup tab first (fully
- * overwritten, padded so no stale backup row survives), then the rebuilt
- * rows are written to the main tab. Before writing, the main tab is re-read
- * and the run aborts without writing anything when it changed. The backup
- * never leaves the private spreadsheet: no artifact, no log file.
- */
-export async function syncBotTab(client, queue) {
-  await client.ensureTabs([TAB_TITLE, BACKUP_TAB_TITLE]);
-  const first = await client.getTabValues(TAB_TITLE);
-  const backup = await client.getTabValues(BACKUP_TAB_TITLE);
-  const previous = parseSheetValues(first).rows;
-  const { rows, changes } = buildSheetRows(queue, previous);
-  const reread = await client.getTabValues(TAB_TITLE);
-  if (normalize(reread) !== normalize(first)) {
-    return {
-      aborted: true,
-      rows,
-      changes,
-      previous,
-      reason:
-        `tab ${JSON.stringify(TAB_TITLE)} changed since the first read; ` +
-        'aborting without writing, the next run retries',
-    };
-  }
-  await client.writeTab(
-    first.values ?? [],
-    (backup.values ?? []).length,
-    BACKUP_TAB_TITLE,
+/** Recheck every owned grid, then create/resize/write them in one atomic batch. */
+export async function syncBotTabs(client, queue, inventory, metadata) {
+  const titles = [...tabWidths.keys()];
+  const first = await client.snapshot(titles);
+  const previous = tabValues(first, TAB_TITLE);
+  const { rows } = buildSheetRows(queue, parseSheetValues(previous).rows);
+  const { translations, sections } = buildCatalogTabs(
+    inventory,
+    metadata,
+    tabValues(first, SECTIONS_TAB_TITLE),
   );
-  await client.writeTab(rows, (first.values ?? []).length, TAB_TITLE);
-  return { aborted: false, rows, changes, previous };
+  const latest = await client.snapshot(titles);
+  for (const title of titles) {
+    if (
+      JSON.stringify(first.tabs.get(title)) !==
+      JSON.stringify(latest.tabs.get(title))
+    )
+      return {
+        aborted: true,
+        reason: `tab ${JSON.stringify(title)} changed since the first read; aborting without writing`,
+      };
+  }
+  await client.writeTabs(
+    latest,
+    new Map([
+      [BACKUP_TAB_TITLE, previous],
+      [TAB_TITLE, rows],
+      [TRANSLATIONS_TAB_TITLE, translations],
+      [SECTIONS_TAB_TITLE, sections],
+    ]),
+  );
+  return { aborted: false, rows, translations, sections };
 }

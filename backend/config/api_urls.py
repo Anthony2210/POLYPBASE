@@ -65,6 +65,7 @@ from apps.cultures.api_views import (
     BoxSubcultureCreateAPIView,
     BoxHistoricalTemperatureAPIView,
     BoxTemperatureHistoryAPIView,
+    BoxTemperatureSetpointAPIView,
     BoxTransferCreateAPIView,
     BoxTransferImportAPIView,
     DashboardAPIView,
@@ -315,6 +316,11 @@ urlpatterns = [
         "boxes/<int:box_id>/historical-temperatures/",
         BoxHistoricalTemperatureAPIView.as_view(),
         name="api_box_historical_temperatures",
+    ),
+    path(
+        "boxes/<int:box_id>/temperature-setpoints/",
+        BoxTemperatureSetpointAPIView.as_view(),
+        name="api_box_temperature_setpoints",
     ),
     path("boxes/<int:box_id>/scan/", BoxScanAPIView.as_view(), name="api_box_scan"),
     path(

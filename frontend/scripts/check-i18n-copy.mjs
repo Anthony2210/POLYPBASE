@@ -6,6 +6,10 @@ import { bannedPhrases } from './i18n-copy-banned-phrases.mjs';
 
 import { readMergeBase } from './check-i18n-sections.mjs';
 
+import {
+  analyzeRetirements,
+  readRetirements,
+} from './i18n-key-retirements.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
 
 // Copy lint for user-facing i18n text. Warns about copy that looks AI-written
@@ -155,13 +159,13 @@ export function lintPlaceholders(entry, severity = 'error') {
 
 // `hard` marks the hard errors (missing language, placeholder mismatch); it is
 // set for new keys in delta mode. Everything else stays a warning.
-export function lintEntry(entry, { hard = false } = {}) {
+export function lintEntry(entry, { hard = false, merged = false } = {}) {
   const severity = hard ? 'error' : 'warning';
   return [
     ...lintLength(entry),
     ...lintBannedPhrases(entry),
     ...lintMiddleDot(entry),
-    ...lintLanguages(entry, severity),
+    ...lintLanguages(entry, merged ? 'warning' : severity),
     ...lintPlaceholders(entry, severity),
   ];
 }
@@ -192,9 +196,18 @@ export function lintChanged({ directory = frontendDirectory } = {}) {
   const { base, inventory: previous } = readMergeBase(directory);
   const current = readSections(directory);
   const changed = changedKeys(previous.entries, current.entries);
+  const { mergedTargets } = analyzeRetirements(
+    previous,
+    current,
+    readRetirements(directory),
+  );
   const issues = [];
-  for (const { entry, isNew } of changed.values())
-    issues.push(...withLocation(lintEntry(entry, { hard: isNew }), entry));
+  for (const { entry, isNew } of changed.values()) {
+    const merged = mergedTargets.has(entry.key);
+    issues.push(
+      ...withLocation(lintEntry(entry, { hard: isNew, merged }), entry),
+    );
+  }
   return { base, changed, issues };
 }
 
