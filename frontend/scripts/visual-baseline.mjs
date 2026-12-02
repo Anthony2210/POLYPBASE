@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
@@ -25,9 +26,72 @@ const frontend = fileURLToPath(new URL('../', import.meta.url));
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const artifacts = join(repo, '.local-docs', 'visual-baseline');
 const preCleanup = 'e3bbc193fc99ac3ec028c7b63b7a638e70987f57';
+const adjustedDependencies = 'b16af49bbeca2c0b19333d97022ada765ad638b3';
 const runFile = promisify(execFile);
+const git = (...args) => runFile('git', args, { cwd: repo });
+const lockfiles = ['frontend/package-lock.json', 'uv.lock'];
+const python = join(
+  repo,
+  '.venv',
+  ...(process.platform === 'win32'
+    ? ['Scripts', 'python.exe']
+    : ['bin', 'python']),
+);
 
-async function referenceProject(temp) {
+async function adjustedProvenance() {
+  const hashes = {};
+  for (const file of lockfiles) {
+    const { stdout } = await git(
+      '--no-pager',
+      'show',
+      `${adjustedDependencies}:${file}`,
+    );
+    const actual = await readFile(join(repo, file), 'utf8');
+    if (actual !== stdout)
+      throw new Error(
+        `Dependency lock no longer matches ${adjustedDependencies}: ${file}`,
+      );
+    hashes[file] = createHash('sha256').update(actual).digest('hex');
+  }
+  const packages = {};
+  for (const name of ['@xyflow/react', 'lucide-react', 'playwright', 'vite']) {
+    const metadata = JSON.parse(
+      await readFile(
+        join(frontend, 'node_modules', name, 'package.json'),
+        'utf8',
+      ),
+    );
+    const lock = JSON.parse(
+      await readFile(join(frontend, 'package-lock.json'), 'utf8'),
+    );
+    if (metadata.version !== lock.packages[`node_modules/${name}`].version) {
+      throw new Error(
+        `Installed ${name} does not match the dependency lock; run npm ci`,
+      );
+    }
+    packages[name] = metadata.version;
+  }
+  const { stdout } = await runFile(python, [
+    '-I',
+    '-c',
+    'import django, sys; print(sys.version.split()[0], django.get_version())',
+  ]);
+  const [pythonVersion, django] = stdout.trim().split(' ');
+  const pyproject = await readFile(join(repo, 'pyproject.toml'), 'utf8');
+  if (!pyproject.includes(`"django==${django}"`))
+    throw new Error(
+      'Installed Django does not match pyproject.toml; run uv sync --frozen',
+    );
+  return {
+    dependencyCommit: adjustedDependencies,
+    lockfiles: hashes,
+    packages,
+    python: pythonVersion,
+    django,
+  };
+}
+
+async function referenceProject(temp, adjusted) {
   const { stdout } = await runFile(
     'git',
     ['rev-parse', `${preCleanup}^{commit}`],
@@ -42,12 +106,13 @@ async function referenceProject(temp) {
   const source = join(root, 'frontend');
   const lock = 'package-lock.json';
   if (
-    !(await readFile(join(source, lock))).equals(
+    !adjusted &&
+    (!(await readFile(join(source, lock))).equals(
       await readFile(join(frontend, lock)),
     ) ||
-    !(await readFile(join(root, 'uv.lock'))).equals(
-      await readFile(join(repo, 'uv.lock')),
-    )
+      !(await readFile(join(root, 'uv.lock'))).equals(
+        await readFile(join(repo, 'uv.lock')),
+      ))
   ) {
     throw new Error(
       'Reference and working checkout require different locked dependencies',
@@ -58,6 +123,13 @@ async function referenceProject(temp) {
     join(source, 'node_modules'),
     'junction',
   );
+  if (adjusted) {
+    await runFile(
+      process.execPath,
+      [join(frontend, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'],
+      { cwd: source },
+    );
+  }
   return { root: source, sha };
 }
 // Keep the origin stable: QR images encode the port as well as the box ID.
@@ -86,13 +158,6 @@ const fixture = {
 };
 
 function startBackend(dist, source) {
-  const python = join(
-    repo,
-    '.venv',
-    ...(process.platform === 'win32'
-      ? ['Scripts', 'python.exe']
-      : ['bin', 'python']),
-  );
   // OS startup variables only. Do not inherit credentials, Django settings,
   // proxy configuration, or Python import paths.
   const env = Object.fromEntries(
@@ -352,6 +417,7 @@ async function main() {
     options: {
       help: { type: 'boolean' },
       reference: { type: 'boolean' },
+      adjusted: { type: 'boolean' },
       coverage: { type: 'boolean' },
       width: { type: 'string' },
     },
@@ -359,7 +425,8 @@ async function main() {
   if (values.help) {
     console.log(`Usage: node scripts/visual-baseline.mjs
   record | compare <run-name>
-  record-extended | compare-extended <run-name> [--reference] [--coverage]
+  record-extended [--adjusted]
+  compare-extended <run-name> [--adjusted] [--reference] [--coverage]
 Use --width <pixels> on compare-extended for a partial diagnostic run.`);
     return;
   }
@@ -367,20 +434,29 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
   const record = mode === 'record' || mode === 'record-extended';
   const compare = mode === 'compare' || mode === 'compare-extended';
   const reference = extended && (record || values.reference);
-  const baselineName = extended ? 'extended-baseline' : 'baseline';
+  const baselineName = values.adjusted
+    ? 'extended-adjusted-baseline'
+    : extended
+      ? 'extended-baseline'
+      : 'baseline';
   const selected = devices.filter(
     (device) => !values.width || String(device.width) === values.width,
   );
   if (
     extra ||
     !selected.length ||
+    (values.adjusted && !extended) ||
     ((values.reference || values.coverage || values.width) &&
       !(extended && compare)) ||
     !(
       (record && !run) ||
       (compare &&
         /^[a-z0-9][a-z0-9-]*$/.test(run ?? '') &&
-        !['baseline', 'extended-baseline'].includes(run))
+        ![
+          'baseline',
+          'extended-baseline',
+          'extended-adjusted-baseline',
+        ].includes(run))
     )
   ) {
     throw new Error('Invalid visual baseline arguments (see --help)');
@@ -401,6 +477,10 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
       'Extended baseline must be complete and use the pinned pre-cleanup revision',
     );
   }
+  const dependencyProvenance = values.adjusted
+    ? await adjustedProvenance()
+    : null;
+  const { stdout: checkout } = await git('rev-parse', 'HEAD');
   await mkdir(artifacts, { recursive: true });
   await mkdir(output);
   if (compare) await mkdir(diff);
@@ -410,7 +490,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
   let browser;
   try {
     const project = reference
-      ? await referenceProject(temp)
+      ? await referenceProject(temp, values.adjusted)
       : { root: frontend };
     await build({
       root: project.root,
@@ -431,6 +511,21 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
         '--run-all-compositor-stages-before-draw',
       ],
     });
+    const provenance = dependencyProvenance && {
+      ...dependencyProvenance,
+      chromium: browser.version(),
+      node: process.version,
+      platform: process.platform,
+    };
+    if (
+      values.adjusted &&
+      compare &&
+      JSON.stringify(referenceReport.provenance) !== JSON.stringify(provenance)
+    ) {
+      throw new Error(
+        'Current browser or dependencies do not match the adjusted reference',
+      );
+    }
     const decoder = await browser.newPage();
     const counts = {};
     const failures = {};
@@ -482,7 +577,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
     );
     await writeFile(
       join(output, 'report.json'),
-      `${JSON.stringify({ revision: project.sha ?? null, masks: [], counts, failures, missing }, null, 2)}\n`,
+      `${JSON.stringify({ revision: project.sha ?? checkout.trim(), provenance, masks: [], counts, failures, missing }, null, 2)}\n`,
     );
     if (
       missing.length ||

@@ -346,6 +346,16 @@ positive evidence only: an unmatched rule can still be live in a different
 viewport, accessibility mode, locale, role, or interaction state.
 `--width` limits a comparison for diagnosis; it is not the full gate.
 
+For Part 1b, use the separate `--adjusted` reference and add `--adjusted` to
+both repeatability comparisons and the working-checkout comparison. This builds
+unchanged `e3bbc19` application and CSS sources with the locally installed,
+locked dependencies at `b16af49`. Install those dependencies with `npm ci` and
+`uv sync --frozen`. The runner checks the archived source with TypeScript and
+records the source revision, dependency commit, lockfile SHA-256 digests, and
+runtime versions. It rejects a mismatched runtime and stores the adjusted
+reference separately; the original captures remain evidence of differences
+introduced by the upstream upgrade.
+
 ## Performance sweep with synthetic data
 
 Prepare a **disposable** instance with no real `.env`, no server-side outbound network access, and an explicitly verified local database. Do not use the production copy described above. On this migrated database only, run `seed_demo_data --volume 150` with the instance's isolated settings (and `--allow-non-debug` only if needed). The volume represents additional boxes with fictional series; rerunning does not add duplicates. Enable `POLYPBASE_LOG_SLOW_API=1` in the Django process: the log warns above 500 ms and reports the count and cumulative duration of SQL queries, without logging SQL or parameters. Disable it after measuring.
