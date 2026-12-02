@@ -378,6 +378,9 @@ export default function BoxTrackingChart({
               initialObservedBy: createTranslator(language)(
                 'historyInitialObservedBy',
               ),
+              initialMeasurement: createTranslator(language)(
+                'historyInitialMeasurement',
+              ),
               historicalUser: createTranslator(language)('historicalUser'),
               ephyrae: labels.ephyraeFull,
               location: language === 'fr' ? 'Emplacement' : 'Location',

@@ -15,10 +15,13 @@ duplicates do not complete a week. Neither initial count completes the week:
 ordinary creation stores it as an `origin=box_creation` row excluded from
 planning, while transplant stores it as a child allocation, not a measurement.
 Imported or legacy canonical records count; no count or other measured value is
-tested. In particular, a record with `0` counts. The existing uniqueness rule
-still reserves the week for the ordinary creation row. A separate bonus record
-for initial counts is planned for a later change; this API does not change
-storage, entry, or catch-up rules.
+tested. In particular, a record with `0` counts. The `origin=box_creation` row
+is a **bonus record**: migration `measurements.0020` excludes it from the
+`unique_biological_measurement_per_box_week` slot, so a regular record can be
+entered the same day or any later day of that week, and the bonus alone never
+marks the week as recorded. The bonus still appears in the record history and
+the box chart as the first point, labelled as the initial count (`origin` is
+exposed in the chart points).
 
 Each result has `weekly_status`:
 

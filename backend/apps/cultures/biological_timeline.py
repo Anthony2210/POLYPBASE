@@ -35,9 +35,12 @@ def biological_timeline(box, *, context, measurements=None):
     timeline_measurements = (
         measurements if measurements is not None else box.biological_measurements.all()
     )
+    has_bonus_record = False
     for measurement in timeline_measurements:
         if measurement.duplicate_of_id is not None:
             continue
+        if measurement.origin == "box_creation":
+            has_bonus_record = True
         data = BiologicalMeasurementSerializer(measurement, context=context).data
         entries.append(
             {
@@ -108,7 +111,9 @@ def biological_timeline(box, *, context, measurements=None):
         )
         .first()
     )
-    if allocation:
+    # A bonus initial record (transplant) already carries the allocation as the
+    # child's first point: never emit the initialization entry on top of it.
+    if allocation and not has_bonus_record:
         event = allocation.event
         entries.append(
             {

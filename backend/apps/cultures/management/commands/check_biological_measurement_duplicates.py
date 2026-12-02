@@ -6,22 +6,30 @@ from apps.measurements.models import BiologicalMeasurement
 
 
 class Command(BaseCommand):
-    help = "Read-only check for multiple biological measurements in one box and ISO week."
+    help = (
+        "Read-only check for multiple biological measurements in one box and ISO week."
+    )
 
     def handle(self, *args, **options):
         grouped = defaultdict(list)
-        rows = BiologicalMeasurement.objects.canonical().values(
-            "id",
-            "box_id",
-            "box__global_code",
-            "box__organization_id",
-            "box__organization__name",
-            "measured_on",
-        ).order_by(
-            "box__organization_id",
-            "box__global_code",
-            "measured_on",
-            "id",
+        # A bonus initial count (origin=box_creation) never occupies the weekly
+        # slot, so a bonus plus a regular record in one week is not a conflict.
+        rows = (
+            BiologicalMeasurement.objects.weekly_slot()
+            .values(
+                "id",
+                "box_id",
+                "box__global_code",
+                "box__organization_id",
+                "box__organization__name",
+                "measured_on",
+            )
+            .order_by(
+                "box__organization_id",
+                "box__global_code",
+                "measured_on",
+                "id",
+            )
         )
         for measurement in rows.iterator():
             week_start = BiologicalMeasurement.week_start_for(

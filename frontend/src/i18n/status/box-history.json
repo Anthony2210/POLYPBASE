@@ -53,10 +53,24 @@
       "source_sha256": "1058465ec8fd24e54de245bfbf61faf2c6b8739291c68e5ea87e723ae838a0b2"
     }
   },
+  "historyInitialMeasurement": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "67bf29d34470a5f765ef996ecec36934b0387767bf4ca71909b0e1b6765b75fe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a7088bd309b295f0fbb2fb13fcc03471b8136f931c981e38fe98fc4dd13d5283"
+    }
+  },
   "historyInitialObservedBy": {
     "en": {
       "status": "ai",
       "source_sha256": "3f04570874cf1c8d575cf9665efd586528b94be1e553ef6a75954bdb8dae7fbc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4882385707552ffd32462731e5658ed59e82f6e377667ceccaef6d701c20b783"
     }
   },
   "historyIsoWeek": {

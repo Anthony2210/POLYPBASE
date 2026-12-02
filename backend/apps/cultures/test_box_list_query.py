@@ -125,13 +125,13 @@ def legacy_box_list_queryset_for_user(user, organization_ids=None):
     organization_ids = organization_ids or get_authorized_organization_ids(user)
     latest_measurement_id = Subquery(
         BiologicalMeasurement.objects.filter(box_id=OuterRef("box_id"))
-        .order_by("-measured_on", "-created_at")
+        .order_by("-measured_on", "-created_at", "-pk")
         .values("id")[:1]
     )
     latest_measurements = (
         BiologicalMeasurement.objects.filter(id__in=latest_measurement_id)
-        .select_related("user")
-        .order_by("-measured_on", "-created_at")
+        .select_related("user", "original_observer", "imported_by")
+        .order_by("-measured_on", "-created_at", "-pk")
     )
     latest_salinity = Subquery(
         BiologicalMeasurement.objects.filter(
@@ -584,14 +584,23 @@ class BoxListQueryTests(TestCase):
         ):
             with self.subTest(child=child.pk):
                 row = rows[child.pk]
-                self.assertIsNone(row["latest_measurement"])
                 self.assertEqual(row["current_polyp_state"]["polyp_count"], value)
                 if value is None:
+                    self.assertIsNone(row["latest_measurement"])
                     self.assertIsNone(row["current_polyp_state"]["source"])
                 else:
+                    # A known allocation is the child's bonus record: it is the
+                    # latest measurement and the state source, exactly once.
                     self.assertEqual(
-                        row["current_polyp_state"]["source"]["kind"],
-                        "subculture_initialization",
+                        row["latest_measurement"]["origin"], "box_creation"
+                    )
+                    self.assertEqual(row["latest_measurement"]["polyp_count"], value)
+                    self.assertEqual(
+                        row["current_polyp_state"]["source"]["kind"], "measurement"
+                    )
+                    self.assertEqual(
+                        row["current_polyp_state"]["source"]["id"],
+                        row["latest_measurement"]["id"],
                     )
                 self.assertIsNotNone(row["current_location_started_at"])
 
@@ -720,17 +729,22 @@ class BoxListQueryTests(TestCase):
             _, children = self.operation(parent, (40,))
         child = children[0]
         initialization = child.subculture_initialization
+        # The allocated 40 is the child's bonus record: the state source and a
+        # candidate, instead of a bare initialization entry.
+        bonus = child.biological_measurements.get()
+        self.assertEqual(bonus.origin, "box_creation")
+        self.assertEqual(bonus.polyp_count, 40)
         self.assert_candidate_and_state_equivalent(
             child,
-            candidate_ids=[],
+            candidate_ids=[bonus.pk],
             polyp_count=40,
-            source_kind="subculture_initialization",
-            source=initialization,
+            source_kind="measurement",
+            source=bonus,
         )
         consumed = self.measurement(child, days=28, polyp_count=40)
         self.assert_candidate_and_state_equivalent(
             child,
-            candidate_ids=[consumed.pk],
+            candidate_ids=[consumed.pk, bonus.pk],
             polyp_count=40,
             source_kind="measurement",
             source=consumed,

@@ -88,6 +88,18 @@ PLANNING_STATUS_LABELS = (
     "apps.cultures.test_overview_weekly_planning",
     "apps.cultures.test_box_planned_weekday_bulk",
 )
+# Migration 0020: the weekly slot frees bonus initial counts on PostgreSQL, and
+# its rollback guard refuses a week mixing a bonus and a regular record.
+BONUS_RECORD_LABELS = (
+    "apps.measurements.test_bonus_record_migrations",
+    "apps.measurements.test_bonus_record",
+)
+BONUS_RECORD_REQUIRED = {
+    (
+        "apps.measurements.test_bonus_record_migrations."
+        "BonusRecordRollbackPostgresTests.test_postgresql_forward_and_guarded_rollback"
+    ),
+}
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:],
     (
@@ -97,6 +109,18 @@ PLANNED_WEEKDAY_REQUIRED = {
     (
         f"{PLANNING_STATUS_LABELS[1]}.BulkPlannedWeekdayTests."
         "test_later_failure_rolls_back_earlier_box_and_audit"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
+        "test_dst_spring_forward_keeps_the_weekly_status_on_local_days"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
+        "test_dst_fall_back_attributes_ambiguous_hours_to_the_right_local_day"
+    ),
+    (
+        f"{PLANNING_STATUS_LABELS[1]}.BulkPlannedWeekdayConcurrencyTests."
+        "test_bulk_batch_and_single_patch_serialize_on_the_shared_box"
     ),
     (
         "apps.cultures.test_box_planned_weekday_migrations.BoxPlannedWeekdayMigrationTests."
@@ -329,6 +353,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    BONUS_RECORD_LABELS,
+                    template=template,
+                    suffix="bonus_record",
+                    required=BONUS_RECORD_REQUIRED,
                 )
                 test_suite(
                     service,

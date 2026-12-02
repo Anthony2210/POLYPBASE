@@ -45,15 +45,27 @@ def select_measurement_export_data(
             )
         )
     )
-    measurements = _measurement_queryset(
-        boxes=[box.id for box in selected_boxes],
-        date_from=date_from,
-        date_to=date_to,
-    ).select_related(
-        "box", "box__thermal_zone", "user", "original_observer", "imported_by",
-        "environment_source_box", "environment_source_box__thermal_zone",
-    ).prefetch_related(
-        Prefetch("environment_source_box__locations", queryset=BoxLocation.objects.select_related("thermal_zone")),
+    measurements = (
+        _measurement_queryset(
+            boxes=[box.id for box in selected_boxes],
+            date_from=date_from,
+            date_to=date_to,
+        )
+        .select_related(
+            "box",
+            "box__thermal_zone",
+            "user",
+            "original_observer",
+            "imported_by",
+            "environment_source_box",
+            "environment_source_box__thermal_zone",
+        )
+        .prefetch_related(
+            Prefetch(
+                "environment_source_box__locations",
+                queryset=BoxLocation.objects.select_related("thermal_zone"),
+            ),
+        )
     )
     measurements = _filter_measurements_by_zones(
         measurements,
@@ -118,10 +130,16 @@ def build_weekly_measurement_csv(
         include_other_zones=include_other_zones,
     )
     export_codes = _build_export_codes(selected_boxes)
-    measurement_by_week_and_box = {}
+    measurements_by_week_and_box = {}
     for measurement in measurement_list:
         week_key = _iso_week_key(measurement.measured_on)
-        measurement_by_week_and_box[(week_key, measurement.box_id)] = measurement
+        measurements_by_week_and_box.setdefault(
+            (week_key, measurement.box_id), []
+        ).append(measurement)
+    measurement_by_week_and_box = {
+        key: _weekly_cell_measurement(rows)
+        for key, rows in measurements_by_week_and_box.items()
+    }
 
     effective_start, effective_end = _get_effective_period(
         measurement_list=measurement_list,
@@ -136,16 +154,14 @@ def build_weekly_measurement_csv(
         for measurement in measurement_list
     }
     zone_ids = {
-        zone_id
-        for box in environment_boxes.values()
-        for zone_id in _box_zone_ids(box)
+        zone_id for box in environment_boxes.values() for zone_id in _box_zone_ids(box)
     }
-    temperature_dates = {
-        measurement.measured_on
-        for measurement in measurement_list
-    }
+    temperature_dates = {measurement.measured_on for measurement in measurement_list}
     daily_temperatures = {
-        (temperature.thermal_zone_id, temperature.date): temperature.average_temperature_c
+        (
+            temperature.thermal_zone_id,
+            temperature.date,
+        ): temperature.average_temperature_c
         for temperature in DailyTemperature.objects.filter(
             thermal_zone_id__in=zone_ids,
             date__in=temperature_dates,
@@ -342,15 +358,38 @@ def _iter_iso_weeks(start_date, end_date):
     return week_keys
 
 
+def _weekly_cell_measurement(records):
+    """Pick the week-cell record: a regular record wins, the bonus is the fallback.
+
+    Deterministic by product decision: never last-wins by date, so a regular
+    record backdated earlier than the bonus still wins its own week.
+    """
+    regular = [
+        record
+        for record in records
+        if record.origin != BiologicalMeasurement.Origin.BOX_CREATION
+    ]
+    pool = regular or list(records)
+    return max(
+        pool, key=lambda record: (record.measured_on, record.created_at, record.pk)
+    )
+
+
 def _iso_week_key(value):
     iso_calendar = value.isocalendar()
     return iso_calendar.year, iso_calendar.week
 
 
 def _environment_box(measurement, canonical_box):
-    source = measurement.environment_source_box if measurement.environment_source_box_id else canonical_box
+    source = (
+        measurement.environment_source_box
+        if measurement.environment_source_box_id
+        else canonical_box
+    )
     if source.organization_id != canonical_box.organization_id:
-        raise ValueError("The environment source is outside the measurement institution.")
+        raise ValueError(
+            "The environment source is outside the measurement institution."
+        )
     return source
 
 
@@ -394,7 +433,9 @@ def _measurement_queryset(*, boxes, date_from=None, date_to=None):
     return measurements
 
 
-def _filter_measurements_by_zones(measurements, *, zone_ids=None, include_other_zones=False):
+def _filter_measurements_by_zones(
+    measurements, *, zone_ids=None, include_other_zones=False
+):
     selected_zone_ids = set(zone_ids or [])
     if not selected_zone_ids:
         return measurements
@@ -402,18 +443,23 @@ def _filter_measurements_by_zones(measurements, *, zone_ids=None, include_other_
     measurements = measurements.alias(
         environment_box_id=Coalesce("environment_source_box_id", "box_id"),
     )
-    matching_location = BoxLocation.objects.filter(
-        box_id=OuterRef("environment_box_id"),
-        thermal_zone__organization_id=OuterRef("box__organization_id"),
-        starts_at__date__lte=OuterRef("measured_on"),
-    ).filter(
-        Q(ends_at__isnull=True, end_date_unknown=False)
-        | Q(ends_at__date__gte=OuterRef("measured_on"))
-        | Q(end_date_unknown=True, starts_at__date=OuterRef("measured_on")),
-    ).order_by("-starts_at")
+    matching_location = (
+        BoxLocation.objects.filter(
+            box_id=OuterRef("environment_box_id"),
+            thermal_zone__organization_id=OuterRef("box__organization_id"),
+            starts_at__date__lte=OuterRef("measured_on"),
+        )
+        .filter(
+            Q(ends_at__isnull=True, end_date_unknown=False)
+            | Q(ends_at__date__gte=OuterRef("measured_on"))
+            | Q(end_date_unknown=True, starts_at__date=OuterRef("measured_on")),
+        )
+        .order_by("-starts_at")
+    )
     location_history = BoxLocation.objects.filter(box_id=OuterRef("environment_box_id"))
     source_box = Box.objects.filter(
-        pk=OuterRef("environment_box_id"), organization_id=OuterRef("box__organization_id"),
+        pk=OuterRef("environment_box_id"),
+        organization_id=OuterRef("box__organization_id"),
         thermal_zone__organization_id=OuterRef("box__organization_id"),
     )
     zoned_measurements = measurements.annotate(
@@ -424,7 +470,10 @@ def _filter_measurements_by_zones(measurements, *, zone_ids=None, include_other_
         has_location_history=Exists(location_history),
     ).annotate(
         export_zone_id=Case(
-            When(has_location_history=False, then=Subquery(source_box.values("thermal_zone_id")[:1])),
+            When(
+                has_location_history=False,
+                then=Subquery(source_box.values("thermal_zone_id")[:1]),
+            ),
             default=F("matched_zone_id"),
             output_field=IntegerField(),
         )
@@ -435,7 +484,9 @@ def _filter_measurements_by_zones(measurements, *, zone_ids=None, include_other_
     if not include_other_zones:
         return measurements_in_selected_zones
 
-    qualifying_box_ids = measurements_in_selected_zones.order_by().values("box_id").distinct()
+    qualifying_box_ids = (
+        measurements_in_selected_zones.order_by().values("box_id").distinct()
+    )
     return measurements.filter(box_id__in=Subquery(qualifying_box_ids))
 
 
