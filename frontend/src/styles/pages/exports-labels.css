@@ -1,5 +1,5 @@
 /* Data export and printable labels share the same quiet, work-focused surfaces. */
-:where(.export-page, .labels-page, .label-page-stack) {
+:where(.export-page, .labels-page) {
   display: grid;
   gap: var(--space-4);
 }
@@ -13,7 +13,7 @@
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
 
-:where(.export-step-heading h2, .label-panel-heading h3) {
+:where(.export-step-heading h2) {
   margin: 0;
   color: var(--color-ink);
   font-size: 1rem;
@@ -228,7 +228,7 @@
   line-height: 1.4;
 }
 
-:where(.export-filter-options > label, .admin-label-selector label) {
+:where(.export-filter-options > label) {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
   gap: var(--space-2);
@@ -240,28 +240,25 @@
   cursor: pointer;
 }
 
-:where(.export-filter-options > label, .admin-label-selector label):hover {
+:where(.export-filter-options > label):hover {
   border-color: var(--color-line-strong);
   background: var(--color-primary-faint);
 }
 
-:where(.export-filter-options > label, .admin-label-selector label):has(
-  input:checked
-) {
+:where(.export-filter-options > label):has(input:checked) {
   border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-line));
   background: var(--color-primary-soft);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: shared input sizing follows the checked-state rule */
-:where(.export-filter-options, .admin-label-selector) input {
+:where(.export-filter-options) input {
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
   accent-color: var(--color-primary);
 }
 
-:where(.export-filter-options, .admin-label-selector)
-  :where(strong, small, em) {
+:where(.export-filter-options) :where(strong, small, em) {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -269,11 +266,11 @@
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: shared strong follows the shared input rule */
-:where(.export-filter-options, .admin-label-selector) strong {
+:where(.export-filter-options) strong {
   font-size: 0.8rem;
 }
 
-:where(.export-filter-options, .admin-label-selector) :where(small, em) {
+:where(.export-filter-options) :where(small, em) {
   color: var(--color-muted);
   font-size: 0.7rem;
   font-style: normal;
@@ -735,14 +732,6 @@
 }
 
 /* Single-label modal */
-.qr-label-modal-species {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.86rem;
-  font-style: italic;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 
 .qr-label-modal-status:empty {
   position: absolute;

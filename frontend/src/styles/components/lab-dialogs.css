@@ -1,12 +1,8 @@
-:where(.history-modal, .lineage-modal, .subculture-modal, .move-modal) {
+:where(.history-modal, .subculture-modal, .move-modal) {
   width: min(760px, 100%);
 }
 
-.lineage-modal {
-  width: min(1120px, 100%);
-}
-
-:where(.subculture-heading, .subculture-children-heading) {
+:where(.subculture-heading) {
   display: flex;
   padding: var(--space-4) var(--space-5);
   align-items: center;
@@ -15,8 +11,7 @@
   border-bottom: 1px solid var(--color-line);
 }
 
-.subculture-heading :is(p, h2),
-.subculture-children-heading h3 {
+.subculture-heading :is(p, h2) {
   margin: 0;
 }
 
@@ -33,100 +28,12 @@
   font-style: italic;
 }
 
-:where(.subculture-form, .move-form) {
+:where(.move-form) {
   display: grid;
   max-height: calc(100dvh - 110px);
   padding: var(--space-5);
   gap: var(--space-4);
   overflow: auto;
-}
-
-.current-zone-card {
-  display: grid;
-  padding: var(--space-3);
-  gap: 2px;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.current-zone-card :is(span, small) {
-  color: var(--color-muted);
-}
-
-.current-zone-card strong {
-  color: var(--color-primary-hover);
-}
-
-.location-history {
-  display: grid;
-  gap: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
-}
-
-.location-history h3 {
-  margin-bottom: var(--space-2);
-  font-size: 0.95rem;
-  font-style: italic;
-}
-
-.location-row {
-  display: grid;
-  padding: var(--space-3) 0;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: var(--space-3);
-  border-top: 1px solid var(--color-line);
-}
-
-.location-row:first-of-type {
-  border-top: 0;
-}
-
-.location-row :is(strong, small) {
-  display: block;
-}
-
-.location-row small,
-.location-row p {
-  color: var(--color-muted);
-}
-
-.location-row p {
-  margin: 2px 0 0;
-}
-
-.subculture-children-heading {
-  padding-inline: 0;
-}
-
-.subculture-children-heading button {
-  min-height: 38px;
-  padding: 0 var(--space-3);
-  color: var(--color-primary-hover);
-  font-weight: 750;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.subculture-children {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.subculture-child {
-  display: grid;
-  padding: var(--space-4);
-  gap: var(--space-3);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-
-.subculture-child-notes {
-  grid-column: 1 / -1;
 }
 
 .subculture-error {
@@ -160,121 +67,18 @@
   border-color: var(--color-primary);
 }
 
-.lineage-modal-body {
-  min-height: 480px;
-  max-height: calc(100dvh - 110px);
-  padding: var(--space-4);
-  overflow: auto;
-}
-
-.lineage-columns {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.lineage-group {
-  min-width: 0;
-}
-
-.lineage-group > header {
-  display: flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.lineage-group h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-style: italic;
-}
-
-.lineage-group > header span {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-
-.lineage-empty {
-  padding: var(--space-4) 0;
-  color: var(--color-muted);
-}
-
-.lineage-relation {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-}
-
-.lineage-box-link {
-  display: grid;
-  padding: var(--space-3);
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px var(--space-2);
-  color: inherit;
-  text-decoration: none;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.lineage-box-link :is(strong, small) {
-  display: block;
-}
-
-.lineage-box-link strong {
-  color: var(--color-primary-hover);
-}
-
-.lineage-box-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.lineage-box-link small {
-  color: var(--color-muted);
-}
-
-.lineage-box-link > span:last-child {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-}
-
-.lineage-event {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-primary-faint);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-xs);
-}
-
-.lineage-event p {
-  margin: 2px 0 0;
-  color: var(--color-muted);
-}
-
-.lineage-event .lineage-note {
-  color: var(--color-ink-soft);
-}
-
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  :where(.history-modal, .lineage-modal, .subculture-modal, .move-modal) {
+  :where(.history-modal, .subculture-modal, .move-modal) {
     width: 100%;
     max-height: calc(100svh - 16px);
   }
 
-  :where(.subculture-heading, .subculture-form, .move-form) {
+  :where(.subculture-heading, .move-form) {
     padding-inline: var(--space-4);
   }
 
-  :where(.move-fields, .subculture-event-fields, .lineage-columns) {
+  :where(.move-fields) {
     grid-template-columns: 1fr;
-  }
-
-  .lineage-modal-body {
-    min-height: 0;
   }
 
   .subculture-actions button {
@@ -420,38 +224,12 @@
 .box-dialog .move-fields {
   grid-template-columns: minmax(0, 1fr);
 }
-.box-dialog .location-row {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding-block: var(--space-2);
-}
-.box-dialog .subculture-children-heading {
-  padding: 0 0 var(--space-2);
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.box-dialog .subculture-children-heading h3 {
-  font-size: 1rem;
-}
 .box-dialog-actions button {
   min-width: 44px;
   min-height: 44px;
   padding-inline: var(--space-3);
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.box-dialog .subculture-children-heading button {
-  min-height: 44px;
-}
-.box-dialog .subculture-child {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.box-dialog :is(.subculture-child-title, .subculture-global-code) {
-  grid-column: 1 / -1;
-}
-.box-dialog .subculture-child-title button {
-  width: 44px;
-  min-height: 44px;
 }
 .box-dialog .subculture-error {
   margin: 0;
@@ -480,8 +258,7 @@
   .box-dialog {
     --box-dialog-inset: var(--space-4);
   }
-  .box-dialog-location-flow,
-  .box-dialog .subculture-child {
+  .box-dialog-location-flow {
     grid-template-columns: minmax(0, 1fr);
   }
   .box-dialog .box-dialog-actions button {

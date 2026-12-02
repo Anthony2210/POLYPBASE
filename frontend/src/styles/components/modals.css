@@ -14,10 +14,8 @@
 
 :where(
   .history-modal,
-  .lineage-modal,
   .subculture-modal,
   .move-modal,
-  .zone-management-modal,
   .box-lifecycle-modal,
   .box-inventory-batch-modal
 ) {
@@ -525,8 +523,7 @@
   height: 52px;
 }
 
-.modal-heading :is(p, span),
-.modal-kicker {
+.modal-heading :is(p, span) {
   color: var(--color-muted);
   font-size: 0.78rem;
 }

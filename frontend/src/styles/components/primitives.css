@@ -10,22 +10,7 @@
   .profile-block,
   .profile-organization-options button,
   .admin-flow-nav,
-  .transfer-work-card,
-  .member-add-form,
-  .account-list-toolbar,
-  .member-card,
-  .environment-action-panel,
-  .environment-settings-panel,
-  .environment-zone-editor,
-  .organization-create-panel,
-  .transfer-box-picker,
-  .transfer-selected-box-card,
-  .transfer-import-preview,
-  .transfer-package,
-  .admin-audit-filters,
-  .admin-audit-table,
-  .export-chart-card,
-  .export-comparison-card
+  .member-add-form
 ) {
   min-width: 0;
   background: var(--panel-background, var(--color-surface));
@@ -33,7 +18,7 @@
   border-radius: var(--panel-radius, var(--radius-md));
 }
 
-:where(.last-reading-card .metric, .zone-hero-summary .metric) {
+:where(.last-reading-card .metric) {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--metric-background, var(--color-surface));
@@ -64,7 +49,7 @@
   --life-color: var(--color-muted);
 }
 
-:where(.single-panel, .login-notice, .empty-box-state) {
+:where(.login-notice, .empty-box-state) {
   min-width: 0;
   padding: var(--space-5);
   background: var(--color-surface);
@@ -72,49 +57,25 @@
   border-radius: var(--radius-md);
 }
 
-:where(.box-list, .activity-list, .skeleton-stack) {
+:where(.skeleton-stack) {
   display: grid;
   gap: var(--space-2);
 }
 
-:where(
-  .move-fields,
-  .subculture-event-fields,
-  .probe-create-form,
-  .transfer-destination-grid,
-  .zone-management-form
-) {
+:where(.move-fields) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
-:where(
-  .section-title,
-  .subculture-child-title,
-  .chart-toolbar,
-  .export-step-heading,
-  .label-panel-heading,
-  .label-print-page-heading,
-  .overview-chart > header
-) {
+:where(.section-title, .export-step-heading) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero,
-  .transfer-work-card-head,
-  .transfer-import-title-row,
-  .environment-settings-heading,
-  .member-add-header,
-  .admin-audit-page-heading,
-  .insight-heading
-) {
+:where(.admin-section-heading, .insight-heading) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -129,18 +90,7 @@
   background: var(--color-page);
 }
 
-:where(.chart-line, .export-chart-line) {
-  fill: none;
-  stroke: var(--series-color);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:where(
-  .export-comparison-card > header :where(strong, span),
-  .profile-organization-options :where(strong, small)
-) {
+:where(.profile-organization-options :where(strong, small)) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

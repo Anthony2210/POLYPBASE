@@ -189,15 +189,6 @@
   min-height: 0;
   aspect-ratio: 640 / 238;
 }
-.bio-trend-location-change {
-  stroke: var(--color-line);
-  stroke-width: 1;
-}
-.bio-trend-location-hit {
-  stroke: transparent;
-  stroke-width: 18;
-  pointer-events: stroke;
-}
 
 :where(.bio-trend-axis, .bio-trend-grid) {
   stroke: var(--color-line);

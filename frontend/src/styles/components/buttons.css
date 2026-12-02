@@ -74,11 +74,9 @@ button {
 
 :where(
   .icon-button,
-  .modal-close,
   .modal-close-button,
   .modal-heading > button,
-  .subculture-heading > button,
-  .subculture-child-title > button
+  .subculture-heading > button
 ) {
   display: grid;
   width: 40px;
@@ -95,11 +93,9 @@ button {
 
 :where(
   .icon-button,
-  .modal-close,
   .modal-close-button,
   .modal-heading > button,
-  .subculture-heading > button,
-  .subculture-child-title > button
+  .subculture-heading > button
 ):hover {
   color: var(--color-primary-hover);
   border-color: var(--color-primary);

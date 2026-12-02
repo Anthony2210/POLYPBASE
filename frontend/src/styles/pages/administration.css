@@ -18,31 +18,6 @@
   padding: var(--space-2);
 }
 
-.admin-flow-step button {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink-soft);
-  font-weight: 750;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-:where(.admin-flow-step, .environment-action-tabs) button:hover,
-:where(.admin-flow-step, .environment-action-tabs) button:focus-visible {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-}
-
-:where(.admin-flow-step, .environment-action-tabs)
-  button:is(.is-active, .active) {
-  color: #fff;
-  background: var(--color-primary);
-}
-
 .admin-flow-panel,
 .admin-section {
   min-width: 0;
@@ -50,8 +25,6 @@
 
 :where(
   .account-management,
-  .admin-environment-section,
-  .admin-transfer-section,
   .admin-audit-page,
   .box-inventory-section,
   .species-admin-section,
@@ -61,43 +34,25 @@
 }
 
 /* Shared administration composition */
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero
-) {
+:where(.admin-section-heading) {
   margin-bottom: var(--space-5);
 }
 
-:where(
-    .admin-section-heading,
-    .admin-environment-topbar,
-    .transfer-admin-hero,
-    .environment-settings-heading,
-    .transfer-work-card-head
-  )
-  :is(h2, h3, p) {
+:where(.admin-section-heading) :is(h2, h3, p) {
   margin: 0;
 }
 
-:where(.admin-section-heading, .admin-environment-topbar) p {
+:where(.admin-section-heading) p {
   color: var(--color-muted);
 }
 
-:where(.account-overview, .admin-environment-summary, .transfer-admin-metrics) {
+:where(.account-overview) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span,
-  .account-visible-count,
-  .environment-visible-count,
-  .transfer-box-result-count
-) {
+:where(.account-overview-card) {
   min-width: 84px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
@@ -106,12 +61,7 @@
   border-radius: var(--radius-sm);
 }
 
-:where(
-    .account-overview-card,
-    .admin-environment-summary span,
-    .transfer-admin-metrics span
-  )
-  strong {
+:where(.account-overview-card) strong {
   display: block;
   color: var(--color-ink);
   font-size: 1.15rem;
@@ -122,26 +72,15 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-:where(
-  .member-add-form,
-  .environment-action-panel,
-  .environment-settings-panel,
-  .organization-create-panel,
-  .transfer-work-card
-) {
+:where(.member-add-form) {
   padding: var(--admin-panel-padding);
 }
 
-:where(.admin-transfer-form, .member-add-grid) :is(input, select, textarea) {
+:where(.member-add-grid) :is(input, select, textarea) {
   color: var(--color-ink);
   background: var(--color-surface);
 }
 
-:where(.admin-transfer-form) textarea {
-  min-height: 84px;
-}
-
-:where(.admin-transfer-form) button[type="submit"],
 .admin-audit-load-more {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
@@ -153,7 +92,6 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-:where(.admin-transfer-form) button[type="submit"]:hover,
 .admin-audit-load-more:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
@@ -210,52 +148,6 @@ button.account-overview-card {
   min-width: 160px;
 }
 
-.environment-directory-toolbar {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) auto auto auto;
-  align-items: end;
-  gap: var(--space-3);
-  padding: var(--space-3);
-}
-
-:where(
-  .account-search-field,
-  .account-compact-filter,
-  .environment-search-field,
-  .transfer-box-search-field,
-  .admin-audit-filters label
-) {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
-}
-
-:where(.account-status-filter) button {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-:where(.account-status-filter) button:is(:hover, .is-active, .active) {
-  color: #fff;
-  background: var(--color-primary);
-}
-
-.environment-visible-count,
-.transfer-box-result-count {
-  align-self: center;
-  min-width: auto;
-  font-weight: 800;
-  text-align: center;
-}
-
 .member-identity {
   min-width: 0;
 }
@@ -270,8 +162,7 @@ button.account-overview-card {
 }
 
 .member-state,
-.zone-occupancy,
-.environment-zone-type {
+.zone-occupancy {
   display: inline-flex;
   min-height: 28px;
   padding: 0 var(--space-2);
@@ -294,204 +185,6 @@ button.account-overview-card {
 .member-state.is-off {
   color: var(--color-danger-hover);
   background: var(--color-danger-soft);
-}
-
-.admin-transfer-open-box {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  color: var(--color-primary-hover);
-  font-weight: 750;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-/* Taxonomy */
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dl > div {
-  min-width: 0;
-  padding: var(--space-2);
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) :is(dt, dd) {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dt {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 750;
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dd {
-  margin-top: 2px;
-  font-weight: 700;
-}
-
-/* Thermal locations and probes */
-
-.environment-action-panel,
-.organization-create-panel {
-  position: sticky;
-  top: var(--space-6);
-}
-
-.environment-action-body,
-.environment-settings-panel,
-.environment-directory {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.environment-zone-editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.environment-zone-editor-head :is(h3, p) {
-  margin: 0;
-}
-
-.zone-occupancy.is-warning {
-  color: #865a00;
-  background: var(--color-warning-soft);
-}
-
-.zone-occupancy.is-full {
-  color: var(--color-danger-hover);
-  background: var(--color-danger-soft);
-}
-
-.environment-probe-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  min-height: 28px;
-}
-
-.environment-zone-edit-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-/* Organizations */
-
-.organization-country {
-  padding: 3px var(--space-2);
-  color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 800;
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-pill);
-}
-
-/* Transfers */
-
-.transfer-work-card-head {
-  position: relative;
-  justify-content: flex-start;
-  padding-left: var(--space-3);
-}
-
-.transfer-work-card-head::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  content: "";
-  background: var(--color-primary);
-  border-radius: var(--radius-pill);
-}
-
-.transfer-work-card-incoming .transfer-work-card-head::before {
-  background: var(--color-ink-soft);
-}
-
-.transfer-box-picker-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-2);
-}
-
-.transfer-box-group > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-  color: var(--color-ink-soft);
-}
-
-.transfer-box-group-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.transfer-package-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.transfer-import-title-row {
-  align-items: flex-start;
-}
-
-.transfer-csv-info-wrap {
-  position: relative;
-}
-
-.transfer-csv-info-button {
-  width: 36px;
-  min-height: 36px;
-  color: var(--color-primary-hover);
-  font-weight: 850;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: help;
-}
-
-.transfer-csv-tooltip {
-  position: absolute;
-  z-index: 4;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  width: 220px;
-  padding: var(--space-3);
-  color: var(--color-surface);
-  font-size: 0.75rem;
-  background: var(--color-ink);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-float);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-4px);
-  transition:
-    opacity var(--transition-fast),
-    transform var(--transition-fast);
-}
-
-.transfer-csv-info-wrap:is(:hover, :focus-within) .transfer-csv-tooltip {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
-}
-
-.admin-transfer-open-box {
-  display: inline-flex;
-  width: max-content;
-  align-items: center;
-  text-decoration: none;
 }
 
 /* Audit history */
@@ -742,26 +435,6 @@ button.account-overview-card {
   border-right: 1px solid var(--color-line);
 }
 
-.admin-sidebar__heading {
-  display: flex;
-  min-height: 48px;
-  padding: 0 var(--space-2);
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-ink);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.admin-sidebar__heading > span {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-  border-radius: var(--radius-sm);
-}
-
 .admin-flow-nav {
   position: static;
   gap: 2px;
@@ -803,20 +476,11 @@ button.account-overview-card {
   padding-bottom: var(--space-6);
 }
 
-:where(
-  .account-management,
-  .admin-environment-section,
-  .admin-transfer-section,
-  .admin-audit-page
-) {
+:where(.account-management, .admin-audit-page) {
   gap: var(--space-4);
 }
 
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero
-) {
+:where(.admin-section-heading) {
   min-height: 52px;
   margin-bottom: 0;
   padding-bottom: var(--space-3);
@@ -824,28 +488,16 @@ button.account-overview-card {
   border-bottom: 1px solid var(--color-line);
 }
 
-:where(.admin-section-heading, .admin-environment-topbar, .transfer-admin-hero)
-  h2 {
+:where(.admin-section-heading) h2 {
   font-size: 1.18rem;
 }
 
-.admin-heading-actions,
-.admin-primary-action,
-.admin-secondary-action,
-.admin-mode-switch,
-.admin-mode-switch button {
+.admin-primary-action {
   display: flex;
   align-items: center;
 }
 
-.admin-heading-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.admin-primary-action,
-.admin-secondary-action {
+.admin-primary-action {
   min-height: 40px;
   padding: 0 var(--space-3);
   gap: var(--space-2);
@@ -864,18 +516,7 @@ button.account-overview-card {
   background: var(--color-primary-hover);
 }
 
-.admin-secondary-action {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-}
-
-.admin-secondary-action:hover {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-:where(.account-overview, .admin-environment-summary, .transfer-admin-metrics) {
+:where(.account-overview) {
   display: grid;
   width: 100%;
   margin: 0;
@@ -885,16 +526,7 @@ button.account-overview-card {
   border-radius: var(--radius-sm);
 }
 
-.admin-environment-summary,
-.transfer-admin-metrics {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-) {
+:where(.account-overview-card) {
   min-width: 0;
   min-height: 58px;
   padding: var(--space-2) var(--space-3);
@@ -905,78 +537,17 @@ button.account-overview-card {
   border-radius: 0;
 }
 
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-):last-child {
+:where(.account-overview-card):last-child {
   border-right: 0;
 }
 
-:where(
-    .account-overview-card,
-    .admin-environment-summary span,
-    .transfer-admin-metrics span
-  )
-  strong {
+:where(.account-overview-card) strong {
   display: inline;
   margin-right: var(--space-1);
   font-size: 1rem;
 }
-
-.environment-directory-toolbar {
-  padding: var(--space-3) 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 0;
-}
-
-:where(.member-card):last-child {
-  border-bottom: 0;
-}
 .member-last-login {
   min-width: 124px;
-}
-
-.environment-settings-panel {
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-
-.admin-mode-switch {
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.admin-mode-switch button {
-  min-height: 38px;
-  padding: 0 var(--space-3);
-  gap: var(--space-2);
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.admin-mode-switch button.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-}
-
-.transfer-work-card-head {
-  padding: 0 0 var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.transfer-work-card-head::before {
-  content: none;
 }
 
 /* Shared side panel for occasional administration forms. */
@@ -2803,13 +2374,6 @@ button.account-overview-card:focus-visible {
   text-align: right;
 }
 
-:where(.species-list-worms, .species-list-kind) {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* A Species page is a full entity page: the section list is not kept beside it. */
 .admin-workspace.is-entity-page {
   grid-template-columns: minmax(0, 1fr);
@@ -2890,7 +2454,7 @@ button.account-overview-card:focus-visible {
   letter-spacing: 0.04em;
 }
 
-:where(.species-detail-message, .species-detail-note) {
+:where(.species-detail-message) {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
@@ -3423,40 +2987,6 @@ button.account-overview-card:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
-
-/* Species code-change preview: a read-only simulation opened from the Species
-   detail. One bounded panel, dense before/after rows, no decorative metrics. */
-
-/* Always visible: a preview must never read as an applied change. */
-
-:where(.code-change-current, .code-change-form input) {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-:where(.code-change-hint, .code-change-problem) {
-  margin: 0;
-  font-size: 0.74rem;
-}
-
-:where(.code-change-issues, .code-change-records) {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-:where(.code-change-issues, .code-change-records) h4 {
-  display: flex;
-  margin: 0;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: 0.88rem;
-}
-/* Only the Species code segment differs from the current identifier. */
 
 .code-change-more {
   justify-self: start;

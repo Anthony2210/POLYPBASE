@@ -76,7 +76,7 @@
   gap: var(--space-3);
 }
 
-:is(.zone-card-heading, .zone-box-row) :is(strong, small) {
+.zone-card-heading :is(strong, small) {
   display: block;
 }
 
@@ -504,12 +504,6 @@
   border-radius: var(--radius-md);
 }
 
-:is(.zone-box-main, .zone-count-identity) strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .zone-temperature-action {
   min-height: var(--touch-target);
   justify-self: start;
@@ -518,14 +512,6 @@
 .zone-probe-empty {
   margin: 0;
   color: var(--color-muted);
-}
-
-:is(.temperature-target-marker, .temperature-observed-marker).is-start b {
-  transform: none;
-}
-
-:is(.temperature-target-marker, .temperature-observed-marker).is-end b {
-  transform: translateX(-100%);
 }
 
 .zone-inline-editor {
@@ -637,14 +623,6 @@
   margin: 0;
   font-size: 1rem;
   font-style: italic;
-}
-
-.zone-functional-heading {
-  display: flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .zone-section-reading {

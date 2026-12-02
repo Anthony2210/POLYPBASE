@@ -156,9 +156,7 @@
     display: none;
   }
 
-  .tab-labels,
-  .tab-admin,
-  .tab-exports {
+  .tab-labels {
     display: none;
   }
 
@@ -188,62 +186,6 @@
   .qr-search-modal .tablet-scanner-panel.is-scanning .scanner-preview {
     width: 100%;
     height: min(72vw, 36dvh, 320px);
-  }
-
-  .admin-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  .admin-sidebar {
-    position: static;
-    padding: 0;
-    overflow-x: auto;
-  }
-
-  .admin-flow-nav {
-    display: flex;
-    min-width: max-content;
-  }
-
-  .admin-nav-group {
-    display: flex;
-  }
-
-  .admin-flow-step {
-    min-width: 124px;
-  }
-
-  .box-inventory-heading,
-  .box-inventory-pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .box-inventory-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .box-inventory-summary button {
-    min-height: 60px;
-  }
-
-  .box-inventory-row {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .box-inventory-row .box-inventory-cell:not(.box-inventory-selection-cell) {
-    grid-column: 2;
-    grid-row: auto;
-  }
-
-  .box-inventory-actions {
-    grid-column: 1;
-    justify-content: stretch;
-  }
-
-  .box-inventory-actions button {
-    flex: 1 1 100%;
   }
 
   .page-heading h1 {

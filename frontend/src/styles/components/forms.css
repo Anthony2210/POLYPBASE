@@ -3,14 +3,7 @@ label {
   font-weight: 650;
 }
 
-:where(
-    .subculture-form,
-    .move-form,
-    .admin-transfer-form,
-    .member-add-grid,
-    .probe-create-form
-  )
-  label {
+:where(.move-form, .member-add-grid) label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
