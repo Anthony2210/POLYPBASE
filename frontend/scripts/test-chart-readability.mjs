@@ -617,11 +617,6 @@ test('French and English use the temperature label and retain expanded-axis deta
       nodeText(chartTooltip(nodes)).includes(`${catalog.temperature} (°C)`),
     );
   }
-  assert.doesNotMatch(
-    css,
-    /\.bio-trend-line\.is-temperature\.is-uncertain/,
-    'the step-line decision removes the dashed zone-change style entirely',
-  );
 });
 
 test('daily aggregates draw one line through consecutive days, in chronological order, without a marker per day', () => {

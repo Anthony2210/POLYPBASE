@@ -38,9 +38,12 @@ export function useTemperatureSetpoints(
         if (!controller.signal.aborted)
           setResult({ scope, points, failed: false });
       },
-      () => {
-        if (!controller.signal.aborted)
-          setResult({ scope, points: [], failed: true });
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (!(error instanceof DOMException && error.name === 'AbortError')) {
+          console.warn('Failed to load box temperature setpoints.');
+        }
+        setResult({ scope, points: [], failed: true });
       },
     );
     return () => {

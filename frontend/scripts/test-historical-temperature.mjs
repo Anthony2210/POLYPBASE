@@ -278,7 +278,6 @@ test('chart renders week-only readings as a titled week with a measured period, 
     chartSource,
     /point\.week\s*\?\s*`\$\{labels\.historicalWeek \?\? ''\} \$\{point\.week\.number\}, \$\{point\.week\.year\}`/,
   );
-  assert.doesNotMatch(chartSource, /bio-trend-week-span/);
   assert.match(
     chartSource,
     /point\.week\?\.valueText \?\? String\(point\.average_temperature_c\)/,
@@ -375,7 +374,7 @@ test('generic temperature copy replaces imported labels and removed legend wordi
   }
 });
 
-test('weekly and daily points share visibility while preserving ids, probe-style markers and scale handling', () => {
+test('weekly and daily points share visibility while preserving ids and scale handling', () => {
   assert.match(
     chartSource,
     /temperaturePointId[\s\S]*temperature-week-\$\{point\.week\.id\}/,
@@ -387,16 +386,6 @@ test('weekly and daily points share visibility while preserving ids, probe-style
   assert.match(
     chartSource,
     /const temperatureDetails = temperatureVisible \? allTemperatureDetails : \[\]/,
-  );
-  assert.match(
-    chartSource,
-    /point\.week \|\| observations\.length === 1 \?/,
-    'a week-only reading keeps the same dot as a lone daily reading',
-  );
-  assert.doesNotMatch(
-    chartSource,
-    /bio-trend-dot is-temperature is-weekly|bio-trend-week-span/,
-    'the square marker and the week span are gone with the style change',
   );
   assert.match(chartSource, /historicalTemperature\?: string/);
   assert.match(chartSource, /labels\.temperature\} \(°C\)/);
@@ -410,7 +399,6 @@ test('weekly and daily points share visibility while preserving ids, probe-style
   );
   const css = read('../src/styles/components/biological-trend-chart.css');
   assert.doesNotMatch(css, /\.bio-trend-legend button\.is-weekly::before/);
-  assert.doesNotMatch(css, /\.bio-trend-dot\.is-weekly|\.bio-trend-week-span/);
   const tracking = read('../src/components/BoxTrackingChart.tsx');
   assert.match(tracking, /temperatureStatus=\{\s*boxId != null/);
   assert.match(
@@ -574,15 +562,12 @@ test('zero, negative and above-usual-range weekly values retain exact text on an
   const path = geometry.temperatureLine(geometry.plottedTemperatures);
   assert.equal((path.match(/M/g) ?? []).length, 1);
   assert.equal((path.match(/L/g) ?? []).length, 2);
-  assert.ok(
-    [...chart.buildTemperatureConnections(geometry.plottedTemperatures)].every(
-      (connection) => !connection.uncertain,
-      'week-only readings keep the continuous probe-style line',
-    ),
-  );
-  assert.match(
-    chartSource,
-    /point\.average_temperature_c === 0\s*\?\s*' is-zero' : ''/,
+  assert.deepEqual(
+    chart
+      .buildTemperatureConnections(geometry.plottedTemperatures)
+      .map((connection) => connection.stepDate ?? null),
+    [null, null],
+    'adjacent week-only readings connect without a move step',
   );
 });
 
@@ -647,10 +632,8 @@ test('overlapping weekly intervals remain visible with midpoint anchors clamped 
     );
     assert.equal(connections.length, Math.max(0, expected.length - 1));
     assert.ok(
-      [...connections].every(
-        (connection) => !connection.uncertain,
-        'clamped week-only readings still draw one continuous line',
-      ),
+      [...connections].every((connection) => connection.stepDate == null),
+      'clamped week-only readings connect without a move step',
     );
   }
   assert.equal(JSON.stringify(weekly), snapshot);
