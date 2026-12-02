@@ -52,7 +52,7 @@
     "Exports scientifiques disponibles sur ordinateur."
   ],
   "institutions": [
-    "Structures",
+    "Institutions",
     "Gestion des structures et du contexte de travail."
   ],
   "lab-configuration": [
@@ -109,7 +109,7 @@
     "Identification taxonomique et recherche d’espèces."
   ],
   "transfers": [
-    "Transferts entre structures",
+    "Transferts entre institutions",
     "Préparation et suivi des transferts de boîtes entre structures."
   ]
 }
