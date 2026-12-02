@@ -1,6 +1,4 @@
-.segmented-control,
-.insight-tabs,
-.zone-filter-tabs {
+.insight-tabs {
   display: inline-flex;
   min-height: 42px;
   padding: 3px;
@@ -11,9 +9,7 @@
   border-radius: var(--radius-pill);
 }
 
-.segmented-control button,
-.insight-tabs button,
-.zone-filter-tabs button {
+.insight-tabs button {
   min-height: 34px;
   padding: 0 var(--space-4);
   color: var(--color-muted);
@@ -24,9 +20,7 @@
   cursor: pointer;
 }
 
-.segmented-control button.is-active,
-.insight-tabs button.is-active,
-.zone-filter-tabs button.is-active {
+.insight-tabs button.is-active {
   color: #fff;
   background: var(--color-primary);
 }

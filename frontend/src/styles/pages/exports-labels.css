@@ -20,8 +20,7 @@
   font-style: italic;
 }
 
-.export-step-heading :where(p, span),
-.label-print-page-heading {
+.export-step-heading :where(p, span) {
   color: var(--color-muted);
   font-size: 0.78rem;
   font-weight: 700;
@@ -101,8 +100,7 @@
 }
 
 .export-reset,
-.export-filter-actions button,
-.export-all-charts {
+.export-filter-actions button {
   padding: 0;
   border: 0;
   background: transparent;
@@ -634,53 +632,12 @@
   border-radius: 0;
 }
 
-.export-trend-panel .bio-trend-heading {
-  min-height: 0;
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
-}
-
-.export-trend-panel .bio-trend-readout {
-  min-height: 68px;
-  border: 0;
-  border-radius: 0;
-}
-
-.export-trend-panel .bio-trend-readout-header {
-  border-left: 0;
-}
-
 .export-trend-panel .bio-trend-canvas {
   padding: var(--space-2) var(--space-5) 0;
 }
 
 .export-trend-panel .bio-trend-legend {
   padding: var(--space-1) var(--space-5) var(--space-4);
-}
-
-.export-trend-empty {
-  display: grid;
-  gap: var(--space-1);
-  min-height: 88px;
-  place-content: center;
-  padding: var(--space-4) var(--space-5);
-  border-top: 1px solid var(--color-line-soft);
-  background: var(--color-surface-subtle);
-  text-align: center;
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: trend empty strong follows the review strong */
-.export-trend-empty strong {
-  color: var(--color-ink);
-  font-size: 0.9rem;
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: trend empty span follows the review span */
-.export-trend-empty span {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 650;
 }
 
 .export-chart-state {
@@ -738,8 +695,7 @@
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: review button follows the review count rules */
-.export-review > button,
-.admin-print-labels-button {
+.export-review > button {
   min-height: 46px;
   padding-inline: var(--space-5);
   border: 1px solid var(--color-primary);

@@ -157,40 +157,6 @@
   font-size: 0.78rem;
 }
 
-.box-row {
-  display: flex;
-  min-width: 0;
-  min-height: 58px;
-  padding: var(--space-2) var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  color: inherit;
-  text-align: left;
-  text-decoration: none;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.box-row:is(:hover, .is-selected) {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-.box-row :is(strong, small) {
-  display: block;
-}
-
-.box-row strong {
-  color: var(--color-ink);
-}
-
-.box-row small {
-  color: var(--color-muted);
-}
-
 .info-pill,
 .metric {
   min-width: 0;
@@ -234,29 +200,8 @@
   margin-bottom: var(--space-2);
 }
 
-.check-empty-icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  margin-bottom: var(--space-2);
-  place-items: center;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border-radius: 50%;
-}
-
 .box-section {
   min-width: 0;
-}
-
-.activity-list p {
-  margin: 0;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.activity-list p:last-child {
-  border-bottom: 0;
 }
 
 .pill,

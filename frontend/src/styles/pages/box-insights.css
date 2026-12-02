@@ -83,59 +83,7 @@
   border-color: transparent;
 }
 
-.chart-series-controls {
-  display: inline-flex;
-  min-width: 0;
-  padding: 3px;
-  align-items: center;
-  gap: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
 /* biome-ignore lint/style/noDescendingSpecificity: series button refines its own container rule */
-.chart-series-controls button {
-  min-width: 0;
-  min-height: 32px;
-  padding-inline: var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 800;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.chart-series-controls button.is-active {
-  color: #fff;
-  background: var(--series-color);
-}
-
-.chart-series-controls button:nth-child(2) {
-  --series-color: var(--color-ephyrae);
-}
-.chart-series-controls button:nth-child(3) {
-  --series-color: var(--color-temperature);
-}
-.chart-series-controls button:nth-child(4) {
-  --series-color: var(--color-ink-soft);
-}
-
-.activity-chart-canvas {
-  position: relative;
-  min-width: 0;
-  padding: var(--space-3) var(--space-2) var(--space-1);
-  background: linear-gradient(
-    180deg,
-    var(--color-surface),
-    var(--color-surface-subtle)
-  );
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
 
 .measurement-chart .bio-trend-svg {
   display: block;
@@ -147,12 +95,6 @@
 :where(.chart-axis, .chart-grid-line) {
   stroke: var(--color-line);
   stroke-width: 1;
-}
-.chart-axis.is-temperature-axis {
-  stroke: color-mix(in srgb, var(--color-temperature) 45%, transparent);
-}
-.chart-grid-line {
-  stroke-dasharray: 4 6;
 }
 
 :where(.chart-line, .chart-dot).is-polyps {
@@ -166,20 +108,6 @@
 :where(.chart-line, .chart-dot).is-temperature {
   --series-color: var(--color-temperature);
   stroke: var(--series-color);
-}
-.chart-line.is-temperature {
-  stroke-width: 2.4;
-}
-.chart-dot {
-  fill: var(--color-surface);
-  stroke-width: 2;
-  transition:
-    r var(--transition-fast),
-    filter var(--transition-fast);
-}
-.chart-measurement-point:hover .chart-dot,
-.chart-temperature-point:hover .chart-dot {
-  filter: drop-shadow(0 2px 4px rgb(16 25 35 / 20%));
 }
 
 .chart-missing-range rect {
@@ -204,30 +132,6 @@
 .chart-hit-area {
   fill: transparent;
   cursor: crosshair;
-}
-
-.chart-tooltip {
-  position: absolute;
-  z-index: 3;
-  display: grid;
-  min-width: 140px;
-  padding: var(--space-2) var(--space-3);
-  gap: 2px;
-  color: var(--color-ink);
-  font-size: 0.76rem;
-  background: rgb(255 255 255 / 97%);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-float);
-  pointer-events: none;
-  transform: translate(-50%, -100%);
-}
-
-.chart-tooltip strong {
-  color: var(--color-primary-hover);
-}
-.chart-tooltip span {
-  color: var(--color-muted);
 }
 
 :where(
@@ -256,46 +160,6 @@
 }
 .chart-empty-label.is-small {
   font-size: 0.76rem;
-}
-
-.chart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  color: var(--color-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.chart-legend span {
-  --series-color: var(--color-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--series-color);
-}
-
-.chart-legend span::before {
-  width: 18px;
-  height: 3px;
-  content: "";
-  background: currentColor;
-  border-radius: var(--radius-pill);
-}
-
-.chart-legend .is-polyps {
-  --series-color: var(--color-primary);
-}
-.chart-legend .is-ephyrae {
-  --series-color: var(--color-ephyrae);
-}
-.chart-legend .is-temperature {
-  --series-color: var(--color-temperature);
-}
-.chart-legend .is-missing::before {
-  height: 0;
-  background: transparent;
-  border-top: 2px dashed currentColor;
 }
 
 .movement-timeline {
@@ -729,23 +593,6 @@
   }
   .insight-panel {
     min-height: 340px;
-  }
-  .chart-toolbar {
-    display: grid;
-  }
-  .chart-series-controls {
-    width: 100%;
-    overflow-x: auto;
-  }
-  .chart-series-controls button {
-    flex: 1 0 auto;
-  }
-  .activity-chart-canvas {
-    overflow-x: auto;
-  }
-  .activity-chart-canvas svg {
-    width: 640px;
-    min-width: 640px;
   }
   .movement-timeline li {
     grid-template-columns: minmax(0, 1fr);

@@ -14,36 +14,9 @@
 }
 
 /* Overview */
-.zone-card-heading,
-.zone-boxes-heading {
+.zone-card-heading {
   display: flex;
   align-items: center;
-}
-
-.zone-filter-tabs {
-  padding: 3px;
-  gap: var(--space-1);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
-.zone-filter-tabs button {
-  min-height: 34px;
-  padding-inline: var(--space-3);
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.zone-filter-tabs button:is(:hover, .is-active) {
-  color: #fff;
-  background: var(--color-primary);
 }
 
 .zone-overview-grid {
@@ -111,8 +84,7 @@
   font-size: 1.08rem;
 }
 
-.zone-card-heading small,
-.zone-box-row small {
+.zone-card-heading small {
   color: var(--color-muted);
 }
 
@@ -245,13 +217,6 @@
 .zone-sheet-title span {
   margin-top: var(--space-1);
   color: var(--color-muted);
-}
-
-.zone-hero-actions {
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 .zone-box-directory-trigger {
@@ -539,76 +504,10 @@
   border-radius: var(--radius-md);
 }
 
-.zone-boxes-heading {
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.zone-box-list {
-  display: grid;
-  max-height: 620px;
-  padding-right: 3px;
-  gap: 7px;
-  overflow: auto;
-}
-
-.zone-box-row {
-  display: grid;
-  min-height: 60px;
-  padding: 11px var(--space-3);
-  grid-template-columns: minmax(180px, 1fr) minmax(150px, auto) auto auto;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink);
-  text-align: left;
-  background: rgb(255 255 255 / 80%);
-  border: 1px solid rgb(13 120 144 / 7%);
-  border-left: 4px solid var(--box-state, var(--color-line));
-  border-radius: var(--radius-md);
-  transition:
-    transform var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.zone-box-row.is-alive {
-  --box-state: var(--color-success);
-}
-.zone-box-row.is-dead {
-  --box-state: var(--color-danger);
-}
-.zone-box-row.is-warning {
-  --box-state: var(--color-warning);
-}
-
-.zone-box-row:hover {
-  border-color: color-mix(in srgb, var(--box-state) 40%, var(--color-line));
-  transform: translateX(2px);
-}
-
-.zone-box-main,
-.zone-count-identity {
-  min-width: 0;
-}
-
 :is(.zone-box-main, .zone-count-identity) strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.zone-box-reading {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  text-align: right;
-}
-
-.zone-box-reading small {
-  font-size: 0.74rem;
-}
-
-.zone-box-row .box-life-status {
-  display: none;
 }
 
 .zone-temperature-action {
@@ -616,91 +515,9 @@
   justify-self: start;
 }
 
-.zone-row-action {
-  min-height: 42px;
-}
-
 .zone-probe-empty {
   margin: 0;
   color: var(--color-muted);
-}
-
-.temperature-instrument {
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.temperature-ruler {
-  position: relative;
-  width: 100%;
-  height: 116px;
-  color: var(--color-ink);
-}
-
-.temperature-ruler-track,
-.temperature-observed-range,
-.temperature-target-marker,
-.temperature-observed-marker,
-.temperature-ruler-tick {
-  position: absolute;
-}
-
-.temperature-ruler-track {
-  top: 58px;
-  right: 0;
-  left: 0;
-  height: 2px;
-  background: var(--color-line);
-}
-
-.temperature-ruler-tick {
-  top: 50px;
-  left: var(--temperature-position);
-  width: 0;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.temperature-ruler-tick i {
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 18px;
-  background: var(--color-muted);
-}
-
-.temperature-ruler-tick b {
-  position: absolute;
-  top: 44px;
-  left: 0;
-  font-weight: 650;
-  transform: translateX(-50%);
-}
-
-.temperature-ruler-tick.is-start b {
-  transform: none;
-}
-
-.temperature-ruler-tick.is-end b {
-  transform: translateX(-100%);
-}
-
-.temperature-target-marker {
-  top: 4px;
-  left: var(--temperature-position);
-  width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.temperature-target-marker b,
-.temperature-observed-marker b {
-  position: absolute;
-  left: 0;
-  font-size: 0.76rem;
-  white-space: nowrap;
-  transform: translateX(-50%);
 }
 
 :is(.temperature-target-marker, .temperature-observed-marker).is-start b {
@@ -709,108 +526,6 @@
 
 :is(.temperature-target-marker, .temperature-observed-marker).is-end b {
   transform: translateX(-100%);
-}
-
-.temperature-target-marker b {
-  top: 0;
-}
-
-.temperature-target-marker i {
-  position: absolute;
-  top: 20px;
-  left: -6px;
-  width: 0;
-  height: 0;
-  border-top: 9px solid var(--color-ink);
-  border-right: 6px solid transparent;
-  border-left: 6px solid transparent;
-}
-
-.temperature-target-marker::after {
-  position: absolute;
-  top: 29px;
-  left: 0;
-  width: 1px;
-  height: 29px;
-  content: "";
-  background: var(--color-ink);
-}
-
-.temperature-observed-range {
-  top: 54px;
-  right: calc(100% - var(--temperature-range-end));
-  left: var(--temperature-range-start);
-  height: 10px;
-  background: color-mix(
-    in srgb,
-    var(--color-primary) 24%,
-    var(--color-surface)
-  );
-  border: 2px solid var(--color-primary);
-  border-radius: var(--radius-xs);
-}
-
-.temperature-observed-marker {
-  top: 51px;
-  left: var(--temperature-position);
-  z-index: 2;
-  width: 0;
-  color: var(--color-primary-hover);
-  font-variant-numeric: tabular-nums;
-}
-
-.temperature-observed-marker i {
-  position: absolute;
-  left: -8px;
-  width: 16px;
-  height: 16px;
-  background: var(--color-primary);
-  border: 3px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--color-primary);
-}
-
-.temperature-observed-marker b {
-  top: 24px;
-}
-
-.temperature-daily-period {
-  align-self: start;
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.temperature-summary {
-  display: grid;
-  width: 100%;
-  padding: var(--space-3) var(--space-2) 0;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: var(--space-2) var(--space-3);
-  font-variant-numeric: tabular-nums;
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.temperature-facts,
-.temperature-range-values {
-  display: contents;
-}
-
-.temperature-summary span {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 2px;
-}
-
-.temperature-summary small {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-}
-
-.temperature-summary strong {
-  color: var(--color-ink-soft);
-  font-size: 0.88rem;
 }
 
 .zone-inline-editor {
@@ -1315,31 +1030,6 @@
 }
 
 /* Dialogs */
-.zone-management-modal {
-  width: min(720px, calc(100vw - 36px));
-}
-
-.zone-management-form label {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.zone-management-form :is(input, select) {
-  min-height: var(--control-height);
-  padding-inline: var(--space-3);
-  color: var(--color-ink);
-  font: inherit;
-  background: #fff;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-
-.zone-management-form > :is(.inline-error, button) {
-  grid-column: 1 / -1;
-}
 
 @media (max-width: 1023px) {
   .zone-strain-section {
@@ -1363,26 +1053,6 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .zone-boxes-heading {
-    display: grid;
-    align-items: stretch;
-    grid-template-columns: 1fr;
-  }
-
-  .zone-filter-tabs {
-    display: grid;
-    width: 100%;
-  }
-
-  .zone-filter-tabs {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .zone-filter-tabs button {
-    min-width: 0;
-    padding-inline: var(--space-2);
-  }
-
   .zone-overview-grid {
     grid-template-columns: 1fr;
     gap: var(--space-3);
@@ -1408,11 +1078,6 @@
     font-size: 2rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .zone-hero-actions {
-    width: 100%;
-    justify-content: stretch;
   }
 
   .zone-box-directory-trigger {
@@ -1496,18 +1161,8 @@
     grid-column: 1;
   }
 
-  .temperature-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .zone-temperature-modal {
     padding: var(--space-4);
-  }
-
-  .zone-row-action {
-    grid-row: auto;
-    grid-column: 1;
-    justify-self: start;
   }
 
   .zone-recent-movement-columns {
@@ -1532,27 +1187,6 @@
 
   .zone-movement-pagination > div {
     justify-content: space-between;
-  }
-
-  .zone-box-list {
-    max-height: none;
-    padding: 0;
-  }
-
-  .zone-box-row {
-    min-height: 68px;
-    padding: var(--space-3);
-    grid-template-columns: 1fr auto;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .zone-management-form {
-    grid-template-columns: 1fr;
-  }
-
-  .zone-management-modal {
-    width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px);
   }
 }
 
@@ -1606,53 +1240,6 @@
   .zone-card-arrow {
     transition: none;
   }
-}
-
-.zone-thermal-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  margin-bottom: var(--space-3);
-  gap: var(--space-4);
-}
-
-.temperature-recent-facts {
-  display: grid;
-  min-width: 132px;
-  margin: 0;
-  gap: var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.temperature-recent-facts div {
-  display: grid;
-  gap: 2px;
-}
-
-.temperature-recent-facts dt {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-}
-
-.temperature-recent-facts dd {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.temperature-recent-facts dd.is-in-range,
-.temperature-recent-facts dd.is-out-of-range {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-}
-.temperature-recent-facts dd.is-in-range {
-  color: var(--color-success);
-  background: var(--color-success-soft);
-}
-.temperature-recent-facts dd.is-out-of-range {
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
 }
 
 .zone-probe-chart-section {
@@ -1778,16 +1365,6 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .zone-thermal-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .temperature-recent-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-  }
-
   /* Focused chart controls must stop above the fixed phone navigation. */
   .zone-probe-range-button,
   .zone-probe-period-option,

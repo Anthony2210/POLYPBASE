@@ -4,14 +4,6 @@
   gap: var(--space-4);
 }
 
-.box-page > .box-back-action {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  justify-self: start;
-  color: var(--color-primary-hover);
-}
-
 .entity-header--box {
   --entity-columns: minmax(300px, 1.25fr) 92px minmax(330px, 1fr)
     minmax(156px, auto);
@@ -381,27 +373,6 @@ button.dna-validation-badge {
 /* The current week already has its measurement and this account cannot change
    it: the form slot shows the recorded values as a locked summary instead, so
    the week never looks open for a second entry. */
-.measurement-weekly-state {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  border-left: 3px solid var(--color-muted);
-}
-
-.measurement-weekly-state .section-title p {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-}
-
-.measurement-weekly-state .metric {
-  min-height: 64px;
-  padding: var(--space-3);
-}
-
-.measurement-weekly-state .metric strong {
-  font-size: 1.25rem;
-}
 
 .measurement-entry-grid {
   display: grid;
@@ -581,26 +552,6 @@ button.dna-validation-badge {
   min-height: 44px;
 }
 
-.measurement-edit-actions {
-  display: flex;
-  min-height: 42px;
-  padding: var(--space-2) var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.measurement-edit-actions.is-editing {
-  background: var(--color-warning-soft);
-}
-.measurement-edit-hint {
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
 :where(.measurement-edit-button, .measurement-edit-cancel) {
   min-height: 34px;
   padding-inline: var(--space-3);
@@ -708,13 +659,6 @@ button.dna-validation-badge {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: start;
   gap: var(--space-4);
-}
-
-.latest-movement-editor .movement-editor-context {
-  margin: var(--space-2) 0 0;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
 }
 
 .latest-movement-editor input[readonly] {
@@ -912,9 +856,5 @@ button.dna-validation-badge {
   .measurement-save-button {
     min-height: 58px;
     border-radius: var(--radius-md);
-  }
-  .measurement-edit-actions {
-    align-items: stretch;
-    flex-direction: column;
   }
 }

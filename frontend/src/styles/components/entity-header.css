@@ -32,14 +32,11 @@
   min-width: 0;
 }
 
-.entity-header--box.is-status-alive,
-.entity-header--box.is-status-active {
+.entity-header--box.is-status-alive {
   --entity-accent: var(--color-success);
 }
 
-.entity-header--box.is-status-dead,
-.entity-header--box.is-status-inactive,
-.entity-header--box.is-status-archived {
+.entity-header--box.is-status-dead {
   --entity-accent: var(--color-danger);
 }
 

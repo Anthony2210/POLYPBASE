@@ -10,45 +10,6 @@
   --chart-line-width: 1.8;
 }
 
-.chart-periods {
-  display: inline-flex;
-  width: max-content;
-  min-width: 0;
-  padding: 3px;
-  align-items: center;
-  gap: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
-.chart-periods button {
-  min-width: 0;
-  min-height: 30px;
-  padding-inline: var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 800;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.chart-periods button.is-active {
-  color: #fff;
-  background: var(--color-primary);
-}
-
-.bio-trend-heading {
-  display: flex;
-  min-height: 26px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .bio-trend-legend {
   display: flex;
   flex-wrap: wrap;
@@ -201,127 +162,10 @@
   outline-offset: 2px;
 }
 
-.bio-trend.has-inline-detail .bio-trend-heading {
-  min-height: 72px;
-}
-
-.bio-trend-readout {
-  display: grid;
-  min-width: 0;
-  width: 100%;
-  min-height: 72px;
-  grid-template-columns: minmax(205px, 0.78fr) minmax(0, 2.22fr);
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.bio-trend-readout-header {
-  display: grid;
-  min-width: 0;
-  padding: 10px var(--space-4) 10px calc(var(--space-4) - 3px);
-  align-content: center;
-  gap: 4px;
-  background: var(--color-surface-subtle);
-  border-left: 3px solid var(--color-primary);
-  border-right: 1px solid var(--color-line);
-}
-
-.bio-trend-readout-header span {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.bio-trend-readout-header time {
-  min-width: 0;
-  color: var(--color-ink);
-  font-size: 1.04rem;
-  font-weight: 850;
-  line-height: 1.15;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.bio-trend-detail-values {
-  display: grid;
-  min-width: 0;
-  margin: 0;
-  grid-template-columns: repeat(var(--detail-columns, 4), minmax(90px, 1fr));
-  align-items: stretch;
-}
-
-.bio-trend-detail-values > div,
 .bio-trend-tooltip > span {
   display: grid;
   min-width: 0;
   gap: 4px;
-}
-
-.bio-trend-detail-values > div {
-  padding: 10px 15px;
-  align-content: center;
-  background: transparent;
-  border-radius: 0;
-}
-
-.bio-trend-detail-values > div:not(:first-child) {
-  border-left: 1px solid var(--color-line-soft);
-}
-
-.bio-trend-detail-values dt {
-  color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.bio-trend-detail-values dt {
-  display: block;
-  min-width: 0;
-  margin: 0;
-  line-height: 1.15;
-}
-
-.bio-trend-detail-values dd {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--color-ink);
-  font-size: 0.9rem;
-  font-weight: 750;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bio-trend-detail-values :is(.is-polyps, .is-ephyrae) dd {
-  font-size: 1.14rem;
-}
-
-.bio-trend-detail-values > .is-polyps dd {
-  color: var(--color-primary);
-}
-.bio-trend-detail-values > .is-ephyrae dd {
-  color: var(--color-ephyrae);
-}
-
-.bio-trend-detail-values > .is-note {
-  grid-column: 1 / -1;
-  padding-block: 9px;
-  background: var(--color-surface-subtle);
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.bio-trend-detail-values > .is-note dd {
-  font-size: 0.8rem;
-  font-weight: 650;
-  line-height: 1.35;
-  text-overflow: clip;
-  white-space: normal;
 }
 
 .bio-trend-canvas {
@@ -345,17 +189,6 @@
   min-height: 0;
   aspect-ratio: 640 / 238;
 }
-
-.bio-trend-location-band {
-  cursor: pointer;
-}
-.bio-trend-location-band:focus-visible {
-  outline: 2px solid var(--color-primary);
-}
-.bio-trend-location-band-baseline {
-  stroke: var(--color-line);
-  stroke-width: 1.5;
-}
 .bio-trend-location-change {
   stroke: var(--color-line);
   stroke-width: 1;
@@ -364,12 +197,6 @@
   stroke: transparent;
   stroke-width: 18;
   pointer-events: stroke;
-}
-.bio-trend-location-band text {
-  fill: var(--color-muted);
-  font-size: var(--chart-location-size);
-  font-weight: 600;
-  pointer-events: none;
 }
 
 :where(.bio-trend-axis, .bio-trend-grid) {
@@ -459,13 +286,6 @@
 
 .bio-trend-measurement:focus-visible .bio-trend-dot {
   stroke-width: 2.6;
-}
-
-.bio-trend-selection-guide {
-  stroke: color-mix(in srgb, var(--color-ink) 52%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
-  pointer-events: none;
 }
 
 .bio-trend-hit-area {
@@ -760,46 +580,6 @@
   --chart-line-width: 1.7;
 }
 
-.bio-trend.is-compact .bio-trend-heading {
-  min-height: auto;
-}
-
-.bio-trend.is-compact .bio-trend-readout {
-  min-height: 58px;
-  grid-template-columns: minmax(126px, 0.46fr) minmax(0, 1.54fr);
-}
-
-.bio-trend.is-compact .bio-trend-readout-header {
-  padding: 8px 10px;
-}
-.bio-trend.is-compact .bio-trend-readout-header {
-  border-right: 0;
-}
-
-.bio-trend.is-compact .bio-trend-readout-header span {
-  font-size: 0.62rem;
-}
-.bio-trend.is-compact .bio-trend-readout-header time {
-  font-size: 0.84rem;
-}
-
-.bio-trend.is-compact .bio-trend-detail-values {
-  grid-template-columns: repeat(var(--detail-columns, 2), minmax(62px, 1fr));
-}
-
-.bio-trend.is-compact .bio-trend-detail-values > div {
-  padding: 7px 8px;
-}
-.bio-trend.is-compact .bio-trend-detail-values > div:not(:first-child) {
-  border-left: 0;
-}
-.bio-trend.is-compact .bio-trend-detail-values dd {
-  font-size: 0.82rem;
-}
-.bio-trend.is-compact .bio-trend-detail-values :is(.is-polyps, .is-ephyrae) dd {
-  font-size: 1.05rem;
-}
-
 .bio-trend.is-compact .bio-trend-legend {
   gap: 10px;
 }
@@ -823,54 +603,6 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .chart-periods {
-    width: 100%;
-    overflow-x: auto;
-  }
-
-  .chart-periods button {
-    flex: 1 0 auto;
-  }
-  .bio-trend-heading {
-    align-items: flex-start;
-  }
-  .bio-trend.has-inline-detail .bio-trend-heading {
-    min-height: auto;
-    flex-direction: column;
-  }
-
-  .bio-trend-readout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bio-trend-readout-header {
-    padding: 10px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-line);
-  }
-  .bio-trend-detail-values {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .bio-trend-detail-values > div:nth-child(odd) {
-    border-left: 0;
-  }
-  .bio-trend-detail-values > div:nth-child(n + 3):not(.is-note) {
-    border-top-color: var(--color-line-soft);
-  }
-  .bio-trend-detail-values > .is-note {
-    grid-column: 1 / -1;
-  }
-  .bio-trend.is-compact .bio-trend-heading {
-    min-height: auto;
-  }
-  .bio-trend.is-compact .bio-trend-readout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bio-trend.is-compact .bio-trend-detail-values {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .bio-trend.is-compact .bio-trend-detail-values > .is-location {
-    grid-column: 1 / -1;
-  }
   .bio-trend-canvas {
     overflow-x: hidden;
   }
