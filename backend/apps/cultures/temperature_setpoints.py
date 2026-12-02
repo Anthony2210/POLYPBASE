@@ -9,11 +9,12 @@ and never covers a day with a manual aggregate. A probe outage stays a gap
 regardless of when the box arrived.
 """
 
+from bisect import bisect_right
 from collections import defaultdict
 from datetime import timedelta
 from datetime import timezone as datetime_timezone
 
-from django.db.models import Max, Min, Q
+from django.db.models import Min, Q
 from django.utils import timezone
 
 from apps.measurements.models import (
@@ -46,31 +47,46 @@ def _zone_day_ranges(box, today):
     )
     cutoff = min(today, box.deactivated_on) if box.deactivated_on else today
     per_zone = defaultdict(list)
+    measurement_days = None
     for index, location in enumerate(locations):
         next_location = locations[index + 1] if index + 1 < len(locations) else None
-        if next_location is None and box.status == Box.Status.INACTIVE:
+        if (
+            next_location is None
+            and box.status == Box.Status.INACTIVE
+            and location.ends_at is None
+        ):
             continue
         if location.thermal_zone.target_temperature_c is None:
             continue
         start = _utc_day(location.starts_at)
+        end = cutoff
         if location.ends_at is not None:
-            end = _utc_day(location.ends_at)
-        elif next_location is not None:
-            # The next location owns its start day for an inferred end.
-            end = _utc_day(next_location.starts_at) - ONE_DAY
-        elif location.end_date_unknown:
-            # Like the location band, do not extend an unknown end to today.
-            last_measurement = (
-                BiologicalMeasurement.objects.canonical()
-                .filter(box_id=box.pk, box__organization_id=box.organization_id)
-                .aggregate(last=Max("measured_on"))["last"]
+            end = min(end, _utc_day(location.ends_at))
+        if next_location is not None:
+            # Only the destination can contribute a setpoint on the move day.
+            end = min(end, _utc_day(next_location.starts_at) - ONE_DAY)
+        if end < start:
+            continue
+        if location.end_date_unknown:
+            # Batch once: measurements in later stays must not extend this one.
+            if measurement_days is None:
+                measurement_days = list(
+                    BiologicalMeasurement.objects.canonical()
+                    .filter(
+                        box_id=box.pk,
+                        box__organization_id=box.organization_id,
+                        measured_on__range=(start, cutoff),
+                    )
+                    .order_by("measured_on")
+                    .values_list("measured_on", flat=True)
+                )
+            index_after_end = bisect_right(measurement_days, end)
+            end = (
+                max(start, measurement_days[index_after_end - 1])
+                if index_after_end
+                else start
             )
-            end = max(start, last_measurement or start)
-        else:
-            end = today
-        end = min(cutoff, end)
-        if end >= start:
-            per_zone[location.thermal_zone].append((start, end))
+        per_zone[location.thermal_zone].append((start, end))
 
     ranges = []
     for zone, intervals in per_zone.items():
