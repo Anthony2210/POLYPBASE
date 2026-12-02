@@ -20,7 +20,10 @@ live personal data: the restore script anonymizes it immediately.
   from the app, no screenshots.
 - The dump file never lives inside the repository. `*.dump`, `*.sql.gz` and
   `*.prodcopy.env` files are ignored by Git (see `.gitignore`), and the restore
-  script refuses a dump stored inside the repository.
+  script refuses a dump stored inside the repository. The one-time server
+  marker file lives outside the repository by default (`%USERPROFILE%\.polypbase\prodcopy-server-marker`,
+  overridable with `PRODCOPY_SERVER_MARKER_FILE`) and its name is ignored by
+  Git as well.
 - Never use Neon or production for testing, demos, or trial imports; see
   [AGENTS.md](../../AGENTS.md). The copy is a local artifact of a backup, not a
   second production.
@@ -54,6 +57,40 @@ Practical requirements:
 
 ## 2. Restore and anonymize
 
+### One-time local server marker
+
+A loopback host and a `_prodcopy` database name do not prove the server is the
+local cluster: a local port can be a tunnel to a shared or production server.
+Before the first restore, mark the dedicated local cluster once:
+
+```powershell
+.\scripts\restore-prod-copy.ps1 -InitProdCopyServer
+```
+
+This generates a random marker, saves it in a git-ignored file outside the
+repository (`%USERPROFILE%\.polypbase\prodcopy-server-marker`, restricted to
+your user account; `PRODCOPY_SERVER_MARKER_FILE` overrides the path) and sets
+it as a comment on the cluster's `postgres` admin database. The marker value is
+never printed. If the cluster is ever rebuilt, delete the file and re-run the
+setup to rotate the marker.
+
+Every restore and every `anonymize_prod_copy` run then refuses to proceed
+unless the connected server provably is that cluster:
+
+- the marker file must exist and be valid (fail closed when it cannot be
+  checked);
+- the connected server must carry exactly that marker comment;
+- the server must not host a database owned by a `box1902_*` role, a sign of
+  the production cluster (bare `box1902_*` roles are not a sign: the disposable
+  CI cluster legitimately has them for migration testing but owns no database
+  with them);
+- plus the existing guards: loopback host, `_prodcopy` database name, DEBUG on.
+
+All refusals happen before any DROP, CREATE, `pg_restore`, migrate or
+anonymization statement, and never print the marker.
+
+### Restore
+
 From the root of a checkout aligned with `main`, with the local PostgreSQL
 instance running and `backend/.env` configured for it:
 
@@ -66,17 +103,23 @@ The script:
 1. verifies the target is the local PostgreSQL (host `localhost`,
    `127.0.0.1` or `::1`, port and role from `backend/.env`) and that
    `DJANGO_DEBUG=1` is set, because the anonymize command refuses DEBUG off;
-2. verifies the dump exists, is nonempty, lives outside the repository, and
+2. requires the local server marker file and validates it before anything
+   server-side (fail closed when missing or invalid);
+3. verifies the connected server carries exactly that marker and hosts no
+   `box1902_*`-owned database, before the confirmation prompt and before any
+   destructive statement;
+4. verifies the dump exists, is nonempty, lives outside the repository, and
    that the PostgreSQL 18 client tools are available;
-3. asks for the local role password when `backend/.env` does not provide it
+5. asks for the local role password when `backend/.env` does not provide it
    (masked input, never printed);
-4. drops and recreates `polypbase_prodcopy`, only after you type the exact
+6. drops and recreates `polypbase_prodcopy`, only after you type the exact
    database name;
-5. runs `pg_restore --no-owner --no-privileges --exit-on-error` into it;
-6. runs `manage.py migrate` (the checkout may be ahead of production) and then
+7. runs `pg_restore --no-owner --no-privileges --exit-on-error` into it;
+8. runs `manage.py migrate` (the checkout may be ahead of production) and then
    the `anonymize_prod_copy` command, both with `POSTGRES_DB` overridden to
-   `polypbase_prodcopy` for those processes only;
-7. offers to create a local superuser, since every restored password is
+   `polypbase_prodcopy` for those processes only (the command re-checks the
+   server identity itself);
+9. offers to create a local superuser, since every restored password is
    unusable after anonymization.
 
 The script never prints row contents and never writes the dump anywhere. A
@@ -129,7 +172,18 @@ It refuses to run unless:
 
 - the configured database name ends with `_prodcopy`;
 - the database host is `localhost`, `127.0.0.1` or `::1`;
-- `DEBUG` is on.
+- `DEBUG` is on;
+- on PostgreSQL, the connected server provably is the marked local cluster:
+  the marker file exists and is valid, the server carries exactly that marker
+  comment, and the server hosts no database owned by a `box1902_*` role.
+  Identity cannot be checked on SQLite (no server); the name, host and DEBUG
+  guards still apply there.
+
+Before anonymizing, the command snapshots every inventoried personal value
+(emails, names, IPs, tokens, free-text fields). Inside the same transaction,
+after anonymizing, it proves that none of those values remains in any targeted
+column and in the deleted tables, and refuses to commit otherwise, so the
+transaction rolls back. The check reports counts only and never prints values.
 
 The command is idempotent: re-running it produces the same state. It can also
 be run on its own, from `backend/`, with the database selected through the
