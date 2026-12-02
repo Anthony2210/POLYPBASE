@@ -16,7 +16,6 @@ export const profilePreferences = {
     ja: 'すべての機関へのアクセス権があります。',
   },
   profileDefaultOrganization: { fr: 'Active', en: 'Active', ja: '有効' },
-  profileEmail: { fr: 'Email', en: 'Email', ja: 'メールアドレス' },
   profileFullAccess: {
     fr: 'Accès complet',
     en: 'Full access',

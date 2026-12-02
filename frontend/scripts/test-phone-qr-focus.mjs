@@ -325,7 +325,7 @@ test('QR dialog filters before truncating, and Enter only selects a visible resu
       .filter((node) => node.props.role === 'option')
       .map((node) => node.props.id);
   assert.deepEqual(ids(), ['qr-search-result-1']);
-  h.choose('searchFilterInactive');
+  h.choose('commonInactiveBoxFilter');
   assert.deepEqual(
     ids(),
     [2, 3, 4, 5, 6].map((id) => `qr-search-result-${id}`),
@@ -334,7 +334,7 @@ test('QR dialog filters before truncating, and Enter only selects a visible resu
   h.render();
   assert.equal(h.input.props['aria-activedescendant'], 'qr-search-result-3');
   h.submit();
-  h.choose('searchFilterAll');
+  h.choose('commonAllBoxStatuses');
   assert.equal(h.input.props['aria-activedescendant'], 'qr-search-result-1');
   h.submit();
   assert.deepEqual(selected, [3, 1]);
@@ -480,7 +480,7 @@ test('Escape uses the latest callback exactly once and all listeners are removed
 test('modal Tab containment ignores segments outside the roving tab stop', () => {
   const h = harness();
   h.render();
-  for (const label of ['searchFilterActive', 'searchFilterInactive']) {
+  for (const label of ['commonActiveBoxFilter', 'commonInactiveBoxFilter']) {
     h.choose(label);
     h.close.focus();
     assert.equal(h.key('Tab', true), true);

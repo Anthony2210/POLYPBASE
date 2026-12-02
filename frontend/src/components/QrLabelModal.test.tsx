@@ -32,7 +32,7 @@ function modalLabels(t: Translator) {
     qrLabelPreparationFailed: t('qrLabelPreparationFailed'),
     qrLabelQrUnavailable: t('qrLabelQrUnavailable'),
     qrLabelResourceUnavailable: t('qrLabelResourceUnavailable'),
-    qrLabelRetry: t('qrLabelRetry'),
+    retryLabels: t('commonTryAgain'),
     qrLabelStrainNameTooLong: t('qrLabelStrainNameTooLong'),
     qrLabelStrainNameTooLongBatch: t('qrLabelStrainNameTooLongBatch'),
     selectionCount: (count: number) =>

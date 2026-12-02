@@ -217,7 +217,7 @@ export default function BoxInventoryBatchModal({
                   disabled={isBusy}
                   onClick={close}
                 >
-                  {t('confirmCancel')}
+                  {t('cancel')}
                 </button>
                 <button
                   className="primary-button"
@@ -225,7 +225,7 @@ export default function BoxInventoryBatchModal({
                   disabled={isBusy}
                   onClick={() => void submit(onConfirm)}
                 >
-                  {isSaving ? t('saving') : t('boxInventoryBatchConfirm')}
+                  {isSaving ? t('saving') : t('commonConfirmQualification')}
                 </button>
               </footer>
             </div>

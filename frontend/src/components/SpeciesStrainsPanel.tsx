@@ -77,7 +77,7 @@ export default function SpeciesStrainsPanel({
             type="button"
             onClick={onRetryBoxCollection}
           >
-            {t('boxCollectionRetry')}
+            {t('commonTryAgain')}
           </button>
         </div>
       ) : null}
@@ -139,7 +139,7 @@ function StrainItem({
 }) {
   const [areAllBoxesShown, setAreAllBoxesShown] = useState(false);
   const name = recordedStrainName(strain, language);
-  const title = strainTitle({ ...strain, name }, t('createBoxStrainLabel'));
+  const title = strainTitle({ ...strain, name }, t('commonStrain'));
   const origin = strain.origin;
   const description = strain.translations?.[language]?.description;
   const legacyLocation = !strain.recorded_country_code
@@ -170,7 +170,7 @@ function StrainItem({
         <span className="species-strain-summary">
           <strong className="species-strain-name">{`${title} (${strain.code})`}</strong>
           <span className="species-strain-provenance">
-            {`${t('adminCountry')} : ${strain.recorded_country_code ? countryName(strain.recorded_country_code, language) : t('speciesStrainNoProvenance')}`}
+            {`${t('commonCountry')} : ${strain.recorded_country_code ? countryName(strain.recorded_country_code, language) : t('speciesStrainNoProvenance')}`}
             {originType
               ? t('speciesStrainAcquisitionVia').replace(
                   '{acquisition}',
@@ -274,10 +274,10 @@ function StrainItem({
           // Same row layout and classes as the Box Inventory.
           <div className="box-inventory-list species-box-list">
             <div className="box-inventory-table-head" aria-hidden="true">
-              <span>{t('boxInventoryBox')}</span>
-              <span>{t('boxInventoryLocation')}</span>
+              <span>{t('commonBox')}</span>
+              <span>{t('zoneLabel')}</span>
               <span>{t('boxInventoryDates')}</span>
-              <span>{t('boxInventoryLatestCounts')}</span>
+              <span>{t('commonLatestRecord')}</span>
               <span />
             </div>
             {shownBoxes.map((box) => (
@@ -344,7 +344,7 @@ function SpeciesBoxRow({
       ) : null}
       <div
         className="box-inventory-cell box-inventory-identity"
-        data-label={t('boxInventoryBox')}
+        data-label={t('commonBox')}
       >
         {/* The Inventory's own tracking preview: real data, loaded only when opened. */}
         <BoxTrackingPreview
@@ -358,7 +358,7 @@ function SpeciesBoxRow({
       </div>
       <div
         className="box-inventory-cell box-inventory-location"
-        data-label={t('boxInventoryLocation')}
+        data-label={t('zoneLabel')}
       >
         {currentZone ? (
           <a
@@ -379,7 +379,7 @@ function SpeciesBoxRow({
             {currentZone.name}
           </a>
         ) : (
-          <span className="is-muted">{t('boxInventoryWithoutLocation')}</span>
+          <span className="is-muted">{t('noZone')}</span>
         )}
       </div>
       <div
@@ -388,7 +388,7 @@ function SpeciesBoxRow({
       >
         {/* Species display convention: scientific bounds, never technical timestamps. */}
         <span>
-          <small>{t('boxInventoryCreatedOn')}</small>
+          <small>{t('createdOn')}</small>
           <strong>
             {box.first_measurement_on
               ? formatDisplayDate(box.first_measurement_on)
@@ -396,7 +396,7 @@ function SpeciesBoxRow({
           </strong>
         </span>
         <span>
-          <small>{t('boxInventoryLastMeasurement')}</small>
+          <small>{t('commonLatestRecord')}</small>
           <strong>
             {box.last_measurement_on
               ? formatDisplayDate(box.last_measurement_on)
@@ -406,7 +406,7 @@ function SpeciesBoxRow({
       </div>
       <div
         className="box-inventory-cell box-inventory-counts"
-        data-label={t('boxInventoryLatestCounts')}
+        data-label={t('commonLatestRecord')}
       >
         {/* Zero is a real count; no measurement is shown as such, never as 0. */}
         {measurement ? (

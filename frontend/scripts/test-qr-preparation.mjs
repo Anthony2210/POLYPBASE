@@ -34,7 +34,7 @@ const feedback = {
   qrLabelStrainNameTooLong:
     '{code}: The strain name is too long for this label format.',
   qrLabelStrainNameTooLongBatch: '{code}: batch too long',
-  qrLabelRetry: 'Retry',
+  retryLabels: 'Retry',
 };
 
 function resourceImage({ complete = true, valid = true } = {}) {

@@ -19,7 +19,7 @@ export const deferred = () => {
 };
 export const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-export function moduleLoader(overrides = {}, globals = {}) {
+export function moduleLoader(overrides = {}, globals = {}, readSource = read) {
   const cache = new Map();
   function load(file) {
     const full = path.join(root, file);
@@ -27,7 +27,7 @@ export function moduleLoader(overrides = {}, globals = {}) {
     if (cache.has(full)) return cache.get(full);
     const exports = {};
     cache.set(full, exports);
-    const code = ts.transpileModule(read(file), {
+    const code = ts.transpileModule(readSource(file), {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
@@ -61,7 +61,7 @@ export function moduleLoader(overrides = {}, globals = {}) {
             if (Object.hasOwn(overrides, candidate))
               return overrides[candidate];
             try {
-              read(candidate);
+              readSource(candidate);
               return load(candidate);
             } catch (error) {
               if (error.code !== 'ENOENT') throw error;

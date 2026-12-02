@@ -211,7 +211,7 @@ describe('Actual extracted CreateBoxPanel', () => {
       await h.panel.settle();
       assert.deepEqual(errors(h), [
         (kind === 'api' ? 'Strains unavailable' : 'taxonomyLoadError') +
-          ' createBoxRetry',
+          ' commonRetry',
       ]);
       assert.equal(save(h).disabled, true);
       h.panel.setProps({ isOpen: false });
@@ -333,10 +333,10 @@ describe('Actual extracted CreateBoxPanel', () => {
       ['1', '2', '4'],
       'Only usable identities can be selected',
     );
-    assert.ok(text(option(h, 1)).includes('createBoxStrainLabel 1'));
+    assert.ok(text(option(h, 1)).includes('commonStrain 1'));
     assert.ok(text(option(h, 1)).includes('AUR-ATL-1'));
     assert.ok(text(option(h, 1)).includes('3 createBoxActiveBoxes'));
-    assert.ok(text(option(h, 2)).includes('createBoxStrainLabel 2'));
+    assert.ok(text(option(h, 2)).includes('commonStrain 2'));
     assert.ok(text(option(h, 2)).includes('AUR-MED-2'));
     assert.ok(text(option(h, 2)).includes('0 createBoxActiveBoxes'));
     assert.equal(option(h, 3), undefined);
@@ -655,7 +655,7 @@ describe('Actual extracted CreateBoxPanel', () => {
       h.env.requests[0].reject(new Error('Private strain error'));
       await h.panel.settle();
       assert.deepEqual(errors(h), [
-        t('taxonomyLoadError') + ' ' + t('createBoxRetry'),
+        `${t('taxonomyLoadError')} ${t('commonRetry')}`,
       ]);
       h.panel.setProps({ isOpen: false });
       h.panel.setProps({ isOpen: true });
@@ -848,7 +848,7 @@ describe('Contextual locked New Box', () => {
     assert.equal(save(h).disabled, true);
     assert.equal(search(h), undefined);
     const retry = h.panel.nodes.find(
-      (n) => n.type === 'button' && text(n) === 'createBoxRetry',
+      (n) => n.type === 'button' && text(n) === 'commonRetry',
     );
     h.panel.click(retry);
     assert.ok(panelText(h).includes('loading'));

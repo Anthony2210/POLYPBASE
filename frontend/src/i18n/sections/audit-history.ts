@@ -16,11 +16,6 @@ export const auditHistory = {
     en: 'Load more',
     ja: 'さらに読み込む',
   },
-  adminAuditTitle: {
-    fr: "Actions de l'institution",
-    en: 'Institution actions',
-    ja: '機関の管理操作',
-  },
   auditAccountDeactivated: {
     fr: 'Compte utilisateur désactivé',
     en: 'User account deactivated',
@@ -167,16 +162,6 @@ export const auditHistory = {
     fr: 'Relevé biologique corrigé',
     en: 'Biological record corrected',
     ja: '生物の測定記録を修正',
-  },
-  auditDescriptionMeasurementCreated: {
-    fr: 'Relevé biologique enregistré',
-    en: 'Biological record saved',
-    ja: '生物の測定記録を保存',
-  },
-  auditDescriptionMeasurementCreatedLegacy: {
-    fr: 'Relevé biologique enregistré',
-    en: 'Biological record saved',
-    ja: '生物の測定記録を保存',
   },
   auditDescriptionMemberCreated: {
     fr: 'Accès utilisateur créé',
@@ -420,7 +405,6 @@ export const auditHistory = {
     en: 'Contact email',
     ja: '連絡先メールアドレス',
   },
-  auditMetaCountry: { fr: 'Pays', en: 'Country', ja: '国' },
   auditMetaCultureStatus: {
     fr: 'Statut culture',
     en: 'Box status',
@@ -429,8 +413,6 @@ export const auditHistory = {
   auditMetaDate: { fr: 'Date', en: 'Date', ja: '日付' },
   auditMetaDateFrom: { fr: 'Début', en: 'Start', ja: '開始' },
   auditMetaDateTo: { fr: 'Fin', en: 'End', ja: '終了' },
-  auditMetaEmail: { fr: 'Email', en: 'Email', ja: 'メールアドレス' },
-  auditMetaEntryDate: { fr: 'Date d’entrée', en: 'Entry date', ja: '登録日' },
   auditMetaEphyrae: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ' },
   auditMetaFile: { fr: 'Fichier', en: 'File', ja: 'ファイル' },
   auditMetaFilters: { fr: 'Filtres', en: 'Filters', ja: 'フィルター' },
@@ -504,12 +486,6 @@ export const auditHistory = {
     en: 'Manager status',
     ja: '責任者の登録状態',
   },
-  auditMetaRole: { fr: 'Rôle', en: 'Role', ja: '役職' },
-  auditMetaSalinity: {
-    fr: 'Salinité (PSU)',
-    en: 'Salinity (PSU)',
-    ja: '塩分（PSU）',
-  },
   auditMetaSource: { fr: 'Source', en: 'Source', ja: 'ソース' },
   auditMetaSourceGlobalCode: {
     fr: 'Code source',
@@ -521,14 +497,12 @@ export const auditHistory = {
     en: 'Source institution',
     ja: '元の機関',
   },
-  auditMetaSpecies: { fr: 'Espèce', en: 'Species', ja: '種' },
   auditMetaStatus: { fr: 'Statut', en: 'Status', ja: 'ステータス' },
   auditMetaStopReason: {
     fr: 'Raison d’arrêt',
     en: 'Stop reason',
     ja: '無効化の理由',
   },
-  auditMetaStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
   auditMetaStrobilae: { fr: 'Strobiles', en: 'Strobilae', ja: 'ストロビラ' },
   auditMetaSubcultureEventId: {
     fr: 'Identifiant repiquage',
@@ -539,11 +513,6 @@ export const auditHistory = {
     fr: 'Structure destinataire',
     en: 'Target organization',
     ja: '移動先の機関',
-  },
-  auditMetaTargetTemperature: {
-    fr: 'Température consigne',
-    en: 'Target temperature',
-    ja: '水温設定値',
   },
   auditMetaThermalZoneId: {
     fr: 'Identifiant emplacement',
@@ -581,7 +550,6 @@ export const auditHistory = {
     ja: '容器一覧',
   },
   auditObjectMeasurement: { fr: 'Relevé', en: 'Record', ja: '測定記録' },
-  auditObjectMeasurements: { fr: 'Relevés', en: 'Records', ja: '測定記録' },
   auditObjectOrganization: { fr: 'Structure', en: 'Institution' },
   auditObjectProbe: { fr: 'Sonde', en: 'Probe', ja: 'センサー' },
   auditObjectSpecies: { fr: 'Espèce', en: 'Species', ja: '種' },
@@ -764,7 +732,6 @@ export const auditHistory = {
     ja: '技術スタッフ',
   },
   auditValueManual: { fr: 'Saisie manuelle', en: 'Manual entry', ja: '手入力' },
-  auditValueMeasurements: { fr: 'Relevés', en: 'Records', ja: '測定記録' },
   auditValueMedium: { fr: 'Moyen', en: 'Medium', ja: '普通' },
   auditValueNo: { fr: 'Non', en: 'No', ja: 'いいえ' },
   auditValueNotSpecified: {
@@ -797,7 +764,6 @@ export const auditHistory = {
     en: 'No action recorded.',
     ja: '記録された操作はありません。',
   },
-  profileActionsRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   profileActionsTitle: {
     fr: 'Mes actions',
     en: 'My actions',

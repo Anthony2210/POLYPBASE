@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  analyzeRetirements,
+  readRetirements,
+} from './i18n-key-retirements.mjs';
+import {
   frontendDirectory,
   isInventoryPath,
   parseSections,
@@ -48,9 +52,12 @@ function isApprovedJapaneseRevision(key, before, after, status) {
 }
 
 /** Compare values, not source layout or metadata alone, with the reviewed baseline. */
-export function validatedChanges(previous, current) {
-  const errors = [];
+export function validatedChanges(previous, current, batch) {
+  const { allowed, errors } = batch
+    ? analyzeRetirements(previous, current, batch)
+    : { allowed: new Set(), errors: [] };
   for (const [key, before] of previous.entries) {
+    if (allowed.has(key)) continue;
     const after = current.entries.get(key);
     for (const [language, record] of Object.entries(before.statuses)) {
       if (record.status !== 'validated') continue;
@@ -80,29 +87,35 @@ export function validatedChanges(previous, current) {
   return errors;
 }
 
+function git(directory, ...args) {
+  return execFileSync('git', ['--no-pager', ...args], {
+    cwd: directory,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
 export function readMergeBase(directory = frontendDirectory) {
-  function git(...args) {
-    return execFileSync('git', ['--no-pager', ...args], {
-      cwd: directory,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-  }
   let base;
   try {
-    base = git('merge-base', 'HEAD', 'origin/main').trim();
+    base = git(directory, 'merge-base', 'HEAD', 'origin/main').trim();
   } catch (error) {
     throw new Error(
       'Could not resolve the merge base of HEAD and origin/main; fetch origin/main and its history before running the delta check.',
       { cause: error },
     );
   }
+  return { base, inventory: readRevision(base, directory) };
+}
+
+export function readRevision(revision, directory = frontendDirectory) {
   const filenames = git(
+    directory,
     'ls-tree',
     '-r',
     '-z',
     '--name-only',
-    base,
+    revision,
     '--',
     sectionsDirectory,
     statusDirectory,
@@ -110,13 +123,13 @@ export function readMergeBase(directory = frontendDirectory) {
     .split('\0')
     .filter(isInventoryPath);
   const files = new Map(
-    filenames.map((path) => [path, git('show', `${base}:./${path}`)]),
+    filenames.map((path) => [
+      path,
+      git(directory, 'show', `${revision}:./${path}`),
+    ]),
   );
   // The initial sections migration has no sidecar approvals on its legacy base.
-  return {
-    base,
-    inventory: files.size ? parseSections(files) : { entries: new Map() },
-  };
+  return files.size ? parseSections(files) : { entries: new Map() };
 }
 
 if (
@@ -132,7 +145,7 @@ if (
       console.warn(`Warning: ${warning}`);
     if (args.length) {
       const { base, inventory: previous } = readMergeBase();
-      const errors = validatedChanges(previous, inventory);
+      const errors = validatedChanges(previous, inventory, readRetirements());
       if (errors.length) throw new Error(errors.join('\n'));
       console.log(`Checked validated changes against merge base ${base}.`);
     }

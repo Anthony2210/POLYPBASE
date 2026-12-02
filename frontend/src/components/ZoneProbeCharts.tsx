@@ -363,7 +363,7 @@ export function ZoneProbeChart({
         <div
           className="zone-probe-chart-range"
           role="group"
-          aria-label={t('probePeriod')}
+          aria-label={t('commonDisplayedPeriod')}
           aria-describedby={exactPeriodId}
         >
           {RELATIVE_PERIOD_HOURS.map((hours) => {
@@ -504,7 +504,7 @@ export function ZoneProbeChart({
             type="button"
             onClick={readings.retry}
           >
-            {t('probeRetry')}
+            {t('commonRetry')}
           </button>
         </div>
       ) : null}

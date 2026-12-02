@@ -28,16 +28,6 @@ export const boxLifecycle = {
     en: 'Assign location',
     ja: '設置場所を割り当て',
   },
-  boxLifecycleAssignTitle: {
-    fr: 'Attribuer un emplacement',
-    en: 'Assign a location',
-    ja: '設置場所を割り当て',
-  },
-  boxLifecycleChooseLocation: {
-    fr: 'Choisir un emplacement',
-    en: 'Choose a location',
-    ja: '設置場所を選択',
-  },
   boxLifecycleDeactivateSubmit: {
     fr: 'Confirmer la désactivation',
     en: 'Confirm deactivation',
@@ -63,10 +53,6 @@ export const boxLifecycle = {
     en: 'Keep without a location',
     ja: '設置場所を設定せずに続行',
   },
-  boxLifecycleLastKnownLocation: {
-    fr: 'Dernier emplacement connu',
-    en: 'Last known location',
-  },
   boxLifecycleLastLocationUnavailable: {
     fr: 'Cet ancien emplacement n’est plus disponible.',
     en: 'This previous location is no longer available.',
@@ -91,11 +77,6 @@ export const boxLifecycle = {
     fr: 'Information utile sur ce nouvel emplacement',
     en: 'Useful information about this new location',
     ja: '新しい設置場所に関する補足情報',
-  },
-  boxLifecycleQualifySubmit: {
-    fr: 'Confirmer la qualification',
-    en: 'Confirm qualification',
-    ja: '状態の設定を確定',
   },
   boxLifecycleQualifyTitle: {
     fr: 'Qualifier la boîte',

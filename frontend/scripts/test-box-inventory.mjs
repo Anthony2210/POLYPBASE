@@ -356,7 +356,7 @@ test('zone stock follows current state while inventory counts and dates follow o
     );
     assert.equal(
       rowText(rowCell(inventory, 'box-inventory-cell box-inventory-dates')),
-      `boxInventoryCreatedOn2024-01-01boxInventoryLastMeasurement${measurement.measured_on}`,
+      `createdOn2024-01-01commonLatestRecord${measurement.measured_on}`,
     );
     const suggestions = rowNodes(
       inventory,
@@ -431,7 +431,7 @@ test('child initialization supplies only current polyps, never a reading date or
     );
     assert.equal(
       rowText(rowCell(inventory, 'box-inventory-cell box-inventory-dates')),
-      'boxInventoryCreatedOn2024-01-01boxInventoryLastMeasurementboxInventoryNoData',
+      'createdOn2024-01-01commonLatestRecordboxInventoryNoData',
     );
     assert.equal(
       rowNodes(

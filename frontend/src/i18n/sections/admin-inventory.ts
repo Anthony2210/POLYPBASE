@@ -20,11 +20,6 @@ export const adminInventory = {
     en: 'All years',
     ja: '全期間',
   },
-  boxInventoryAssignLocation: {
-    fr: 'Attribuer un emplacement',
-    en: 'Assign a location',
-    ja: '設置場所を割り当て',
-  },
   boxInventoryBatchActiveTitle: {
     fr: 'Qualifier les boîtes actives',
     en: 'Qualify boxes as active',
@@ -49,11 +44,6 @@ export const adminInventory = {
     fr: 'Fermer le rapport',
     en: 'Close report',
     ja: 'レポートを閉じる',
-  },
-  boxInventoryBatchConfirm: {
-    fr: 'Confirmer la qualification',
-    en: 'Confirm qualification',
-    ja: '状態の設定を確定',
   },
   boxInventoryBatchFailed: { fr: 'échecs', en: 'failed', ja: '失敗' },
   boxInventoryBatchFailedBoxes: {
@@ -142,9 +132,7 @@ export const adminInventory = {
     en: 'Without a location',
     ja: '設置場所なし',
   },
-  boxInventoryBox: { fr: 'Boîte', en: 'Box', ja: '容器' },
   boxInventoryBoxes: { fr: 'boîtes', en: 'boxes', ja: '容器' },
-  boxInventoryCreatedOn: { fr: 'Créée le', en: 'Created on', ja: '作成日' },
   boxInventoryCreationYear: {
     fr: 'Année de création',
     en: 'Year created',
@@ -176,21 +164,6 @@ export const adminInventory = {
     en: 'Finish selection',
     ja: '選択モードを終了',
   },
-  boxInventoryLastKnownLocation: {
-    fr: 'Dernier emplacement connu',
-    en: 'Last known location',
-  },
-  boxInventoryLastMeasurement: {
-    fr: 'Dernier relevé',
-    en: 'Latest record',
-    ja: '最新の測定記録',
-  },
-  boxInventoryLatestCounts: {
-    fr: 'Dernier relevé',
-    en: 'Latest record',
-    ja: '最新の測定記録',
-  },
-  boxInventoryLocation: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   boxInventoryLocationAll: {
     fr: 'Tous les emplacements',
     en: 'All locations',
@@ -230,7 +203,6 @@ export const adminInventory = {
     en: 'To review',
     ja: '確認対象',
   },
-  boxInventorySearch: { fr: 'Rechercher', en: 'Search', ja: '検索' },
   boxInventorySearchPlaceholder: {
     fr: 'Code ou espèce',
     en: 'Code or species',
@@ -247,18 +219,10 @@ export const adminInventory = {
     ja: '無効に設定',
   },
   boxInventoryStatus: { fr: 'Statut', en: 'Status', ja: 'ステータス' },
-  boxInventoryStatusActive: { fr: 'Actives', en: 'Active', ja: '有効' },
-  boxInventoryStatusAll: { fr: 'Toutes', en: 'All', ja: 'すべて' },
-  boxInventoryStatusInactive: { fr: 'Inactives', en: 'Inactive', ja: '無効' },
   boxInventoryStatusPending: {
     fr: 'À vérifier',
     en: 'Pending',
     ja: '確認待ち',
-  },
-  boxInventorySuggestionAge: {
-    fr: 'Dernier relevé',
-    en: 'Latest record',
-    ja: '最新の測定記録',
   },
   boxInventorySuggestionAgeValue: {
     fr: 'il y a {count} {unit}',
@@ -287,15 +251,5 @@ export const adminInventory = {
   boxInventorySuspectedInactive: {
     fr: 'Suspectées inactives',
     en: 'Suspected inactive',
-  },
-  boxInventoryTitle: {
-    fr: 'Inventaire des boîtes',
-    en: 'Box inventory',
-    ja: '容器一覧',
-  },
-  boxInventoryWithoutLocation: {
-    fr: 'Sans emplacement',
-    en: 'No location',
-    ja: '場所未設定',
   },
 };

@@ -183,7 +183,7 @@ function LinkedAuditContent({
           type="button"
           onClick={() => setRetry((current) => current + 1)}
         >
-          {t('profileActionsRetry')}
+          {t('commonRetry')}
         </button>
       </div>
     );

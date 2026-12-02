@@ -327,11 +327,10 @@ test('every historical string exists in French and English without a middle dot'
     'historicalTemperatureFailed',
     'historicalTemperatureLoading',
     'historicalTemperaturePeriod',
-    'historicalTemperatureRetry',
     'historicalTemperatureWeek',
   ]);
   assert.deepEqual(catalogKeys(english), keys);
-  for (const key of keys) {
+  for (const key of [...keys, 'commonTryAgain']) {
     for (const catalog of [french, english])
       assert.doesNotMatch(catalog[key], /·/, key);
   }
@@ -678,8 +677,12 @@ test('coincident weekly and daily anchors sort deterministically by display date
 
 test('status shows loading and failure with retry inside the chart feedback area', () => {
   const source = read('../src/components/HistoricalTemperatureStatus.tsx');
-  for (const key of ['Loading', 'Failed', 'Retry'])
-    assert.match(source, new RegExp(`historicalTemperature${key}`));
+  for (const key of [
+    'historicalTemperatureLoading',
+    'historicalTemperatureFailed',
+    'commonTryAgain',
+  ])
+    assert.match(source, new RegExp(key));
   assert.match(source, /role="alert"/);
   assert.match(source, /onClick=\{retry\}/);
   assert.match(source, /bio-trend-series-status/);

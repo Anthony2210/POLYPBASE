@@ -66,13 +66,13 @@ type BoxInsightsLabels = {
   historyYearFilter: string;
   historyEnteredBy: string;
   historyHideComment: string;
-  historyObservation: string;
+  recordObservation: string;
   historyReadComment: string;
   historyShowMore: string;
   historyDate: string;
   lineageEmptyGraph: string;
   lineageLoading: string;
-  lineageRetry: string;
+  retryLineage: string;
   lineageTab: string;
   measurementHistory: string;
   measurementsTab: string;
@@ -259,7 +259,7 @@ export default function BoxInsights({
             <div className="lineage-inline-status is-error">
               <p>{graphError}</p>
               <button type="button" onClick={onLoadLineageGraph}>
-                {labels.lineageRetry}
+                {labels.retryLineage}
               </button>
             </div>
           ) : null}
@@ -851,7 +851,7 @@ function MeasurementHistoryList({
         <span role="columnheader">{labels.ephyraeFull}</span>
         <span role="columnheader">PSU</span>
         <span role="columnheader">{labels.historyEnteredBy}</span>
-        <span role="columnheader">{labels.historyObservation}</span>
+        <span role="columnheader">{labels.recordObservation}</span>
       </div>
 
       {!entries.length ? (
@@ -937,7 +937,7 @@ function MeasurementHistoryList({
               </span>
             </div>
             <div className="measurement-history-note" role="cell">
-              <small aria-hidden="true">{labels.historyObservation}</small>
+              <small aria-hidden="true">{labels.recordObservation}</small>
               {event ? (
                 <dl className="measurement-history-operation-details">
                   {entry.kind === 'subculture' ? (

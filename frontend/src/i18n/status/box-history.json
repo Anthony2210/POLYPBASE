@@ -29,12 +29,6 @@
       "source_sha256": "307deb8815e1911a924433d5088c1afe5c2e610cb83843b509aa48e7913ba304"
     }
   },
-  "historyBlocked": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "43645bfc3bda62f45de1f6cdd88d34f0bba7f1358dd34e40d85a9d740b8fdd78"
-    }
-  },
   "historyCandidate": {
     "en": {
       "status": "ai",
@@ -45,18 +39,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "41f23500f861312d1a8a148492d6eceec71cb3e8fe76d2e9ea771217469e6a92"
-    }
-  },
-  "historyEvidence": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "ff545ea105c2d5087885cd418f04f53c626237a68482a78d2e51aed711101ef9"
-    }
-  },
-  "historyEvidenceUnresolved": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "5a9369822e2205fea5c884a3648000ecd1c7721098bfa6cc4bcfa34dd068a1da"
     }
   },
   "historyFailed": {
@@ -113,12 +95,6 @@
       "source_sha256": "d55e8fa4ec3c286d95f9f79b328a6a0c305970b9c1318f6555a6c7ae73d6a33c"
     }
   },
-  "historyPartial": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "8cb4cd2b7b8eb2386737377aa38728f4378000bfe44890894d40d384c3e1c87d"
-    }
-  },
   "historyPotentialAfterRecord": {
     "en": {
       "status": "ai",
@@ -141,12 +117,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "bfb550bac71ed7ac93ca00979d9a8746c2d88ae3afa8b9487f6ac199200fb3ab"
-    }
-  },
-  "historyProposedWeek": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "70a1f1d047fbc6005a2c7c4171f30ee4723f67bbe952d838c65c6c362bc6e758"
     }
   },
   "historyReactivation": {
@@ -297,12 +267,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "b2c3540397ae498b7b57dbf98ccbf3ee19c5b431cd7be8126f8c7cfdbb68e537"
-    }
-  },
-  "historyReviewRequired": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "42743a6bc080dc22279a46d124727512efefc48b36f115555a525b7dc00b4f4f"
     }
   },
   "historyStartingLocation": {

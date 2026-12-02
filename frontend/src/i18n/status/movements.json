@@ -1,16 +1,4 @@
 {
-  "confirmMoveAction": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "96d83ee0e0803450a896f62e53866f2c2701a6360139aca6f4a40e0fda0041f1",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "confirmMoveMessage": {
     "en": {
       "status": "validated",
@@ -71,18 +59,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "moveAction": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "96d83ee0e0803450a896f62e53866f2c2701a6360139aca6f4a40e0fda0041f1",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "moveDialogCurrent": {
     "en": {
       "status": "validated",
@@ -92,17 +68,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "97b0560280ed60a5a1eaa1bc45492543c8a986ad5a25b468c427eb83c3e88191",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "moveDialogCurrentZone": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "cf8c8078d8db95505b5fb5c7ffc5d06ca57e590803572283eb30578bcdf8d1ea",
       "reviewer": "japanese-reviewer"
     }
   },

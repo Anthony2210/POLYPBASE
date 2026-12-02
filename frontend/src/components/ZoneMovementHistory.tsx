@@ -416,7 +416,7 @@ export function ZoneRecentMovements({
         <div className="zone-movement-state" role="status">
           <p>{getErrorMessage(error, t('auditValueUnavailable'))}</p>
           <button className="secondary-button" type="button" onClick={retry}>
-            {t('zoneMovementRetry')}
+            {t('commonTryAgain')}
           </button>
         </div>
       ) : summary ? (
@@ -566,7 +566,7 @@ export default function ZoneMovementHistoryPage({
               type="button"
               onClick={history.retry}
             >
-              {t('zoneMovementRetry')}
+              {t('commonTryAgain')}
             </button>
           </div>
         ) : response?.results.length ? (

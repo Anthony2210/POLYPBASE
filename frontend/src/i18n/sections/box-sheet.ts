@@ -23,12 +23,6 @@ export const boxSheet = {
   },
   boxSalinityShort: { fr: 'Sal. boîte', en: 'Box sal.', ja: '容器内の塩分' },
   boxSheet: { fr: 'Fiche de la boîte', en: 'Box details', ja: '容器情報' },
-  cancelEdit: { fr: 'Annuler', en: 'Cancel', ja: 'キャンセル' },
-  chartDisplayedPeriod: {
-    fr: 'Période affichée',
-    en: 'Displayed period',
-    ja: '表示期間',
-  },
   chartEmpty: {
     fr: 'Aucun relevé sur cette période.',
     en: 'No records in this period.',
@@ -66,11 +60,6 @@ export const boxSheet = {
     ja: '測定値の推移',
   },
   chartTotalPeriod: { fr: 'Période totale', en: 'Entire period', ja: '全期間' },
-  confirmDetailCurrentLocation: {
-    fr: 'Emplacement actuel',
-    en: 'Current location',
-    ja: '現在の設置場所',
-  },
   confirmDetailTargetLocation: {
     fr: 'Nouvel emplacement',
     en: 'New location',
@@ -81,7 +70,6 @@ export const boxSheet = {
     en: 'Modify this record',
     ja: 'この測定記録を修正',
   },
-  createdOn: { fr: 'Créée le', en: 'Created on', ja: '作成日' },
   firstMeasurementOn: {
     fr: 'Premier relevé',
     en: 'First record',
@@ -101,18 +89,12 @@ export const boxSheet = {
     fr: 'Mesuré pour la période :',
     en: 'Measured for the period:',
   },
-  historicalTemperatureRetry: {
-    fr: 'Réessayer',
-    en: 'Try again',
-    ja: '再試行',
-  },
   historicalTemperatureWeek: { fr: 'Semaine', en: 'Week', ja: '週' },
   historyAllYears: { fr: 'Toutes les années', en: 'All years', ja: '全期間' },
   historyButton: { fr: 'Voir détails', en: 'View details', ja: '詳細を見る' },
   historyDate: { fr: 'Date', en: 'Date', ja: '日付' },
   historyEnteredBy: { fr: 'Saisi par', en: 'Entered by', ja: '入力者' },
   historyHideComment: { fr: 'Réduire', en: 'Show less', ja: '折りたたむ' },
-  historyObservation: { fr: 'Observation', en: 'Observation', ja: '観察記録' },
   historyReadComment: {
     fr: 'Lire la suite',
     en: 'Read more',
@@ -128,7 +110,6 @@ export const boxSheet = {
     en: '{visible} of {total} records shown',
     ja: '{total}件中{visible}件を表示',
   },
-  historyYear: { fr: 'Date', en: 'Date', ja: '日付' },
   historyYearFilter: { fr: 'Année', en: 'Year', ja: '年' },
   holdToSave: {
     fr: 'Maintenir pour enregistrer',
@@ -155,7 +136,6 @@ export const boxSheet = {
     en: 'Loading lineage...',
     ja: '系譜を読み込み中…',
   },
-  lineageRetry: { fr: 'Recharger', en: 'Reload', ja: '再読み込み' },
   measurementCountsInvalid: {
     fr: 'Les comptages doivent être des entiers de 0 à 2147483647.',
     en: 'Counts must be integers from 0 to 2147483647.',
@@ -202,7 +182,6 @@ export const boxSheet = {
     en: 'No record day',
     ja: '記録日なし',
   },
-  observation: { fr: 'Observation', en: 'Observation', ja: '観察記録' },
   observationPlaceholder: {
     fr: 'Note rapide pour le laboratoire',
     en: 'Quick lab note',

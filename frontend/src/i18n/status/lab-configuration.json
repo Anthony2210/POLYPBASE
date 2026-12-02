@@ -1,16 +1,4 @@
 {
-  "adminEnvironmentCapacityCount": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b06c261d0786a13e01f1cacc6dc2ca0bfdfbf6e40ec7b52940bdaa84404198a8",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "56c4674ae3c499c22217f57648152e21c4ed39b0cdc88a1546df8ca9f676e6c3",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "adminEnvironmentNoProbe": {
     "en": {
       "status": "validated",
@@ -20,18 +8,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "dbbd9ec03ed0b14afa8c0d03bb3caa6cb1a6c9de2d326754a99052b74f1abcb3",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminEnvironmentNoZoneResults": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "c7e1c741e81ad188fc2efd7a9d280fc243cc683c2c6a92f1600026f82b4c744d",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "cf4646cc1da411d0f54867310b88ae0bba161b5b0a1e059f121cd3cf1aac323c",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -56,54 +32,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "bdbb0b378326641f2b107b00d1a7ff48df7838b1cba9963feb3730b794941c52",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminEnvironmentSearchPlaceholder": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "67f70bd846a6febb6df22358577e482aa8333d9eff50dcb44f377b5f36d929c6",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "82e47717fee03a9c2cc98b9a3fd45cd4c20eb4f6adc20d1e0e0d52d15be5da6d",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminEnvironmentSettingsPanel": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "4ed117e09c53c08acb70f70d7652db0cc3ed1022d5522af186876c736dce3a35",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "74a883a037bc227f91891ab654a753d3a99f31ab06ae5b5d2b6e594a692b41f8",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminEnvironmentZonePanel": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "0a521abd47fc58b5d9b9e6a8c6d58335c9737699bdce03a95b5103e0ece02554",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9a234df4269ae19523bf1a1cae73cbcc70fdf5734c051c078dfd0f2068930766",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminEnvironmentZonesCount": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "d23ee95012c46097bb8cd43779178fedf65240da9004ec1c362d1ae970ad513b",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9d0826e11761935fecd22eeede510b069390752165a816442c1891a162aeb5ec",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -290,18 +218,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "d9f4f5ecca12601b8bd64c0216ff2e69d97ee093ff1ea8c9c8839bb502ec5a11",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "adminZoneNoOrganization": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "f493c0ae26da51d1db9d5ce5467f6d04460a41006439b8dea9b5050112530c80",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "df9ad5c1093ad47e48299f468d996a28f9cf8be114719d806313a816c9cf829a",
       "reviewer": "japanese-reviewer"
     }
   },

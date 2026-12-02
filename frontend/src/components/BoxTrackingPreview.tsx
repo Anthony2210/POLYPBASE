@@ -65,7 +65,7 @@ const TrackingChart = lazy(async () => {
             ephyraeFull: t('ephyraeFull'),
             missingReading: t('chartMissingReading'),
             historyEnteredBy: t('historyEnteredBy'),
-            historyObservation: t('historyObservation'),
+            recordObservation: t('observation'),
             salinityFull: t('salinityFull'),
           }}
         />
@@ -310,7 +310,7 @@ function BoxTrackingPreviewContent({
           type="button"
           onClick={() => setAttempt((current) => current + 1)}
         >
-          {t('lineageRetry')}
+          {t('reloadAction')}
         </button>
       </div>
     );

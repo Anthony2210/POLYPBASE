@@ -82,7 +82,7 @@ const labels = {
   qrLabelResourceUnavailable: 'Resource unavailable',
   qrLabelImagePreparationFailed: 'Image unavailable',
   qrLabelPreparationFailed: 'Preparation failed',
-  qrLabelRetry: 'Retry',
+  retryLabels: 'Retry',
   qrLabelStrainNameTooLong: '{code}: too long',
   qrLabelStrainNameTooLongBatch: '{code}: batch too long',
 };

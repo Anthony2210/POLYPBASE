@@ -57,18 +57,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "profileEmail": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "969ccbd3cf6300ecd5c880459d81ae9027df7517563184a1b8b15282db230621",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "969ccbd3cf6300ecd5c880459d81ae9027df7517563184a1b8b15282db230621",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "profileFullAccess": {
     "en": {
       "status": "validated",

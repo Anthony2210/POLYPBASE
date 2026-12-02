@@ -194,7 +194,7 @@ export default function OverviewView({
   }, [focusFilter, normalizedQuery, sortOrder, speciesFilter, zoneFilter]);
 
   if (isLoading) {
-    return <PageLoader variant="overview" label={t('overviewTitle')} />;
+    return <PageLoader variant="overview" label={t('overview')} />;
   }
 
   return (
@@ -306,7 +306,7 @@ export default function OverviewView({
         </header>
         <div className="overview-filter-fields">
           <label>
-            <span>{t('overviewSearch')}</span>
+            <span>{t('commonBoxSearch')}</span>
             <input
               type="search"
               placeholder={t('overviewSearchPlaceholder')}
@@ -315,7 +315,7 @@ export default function OverviewView({
             />
           </label>
           <label>
-            <span>{t('speciesLabel')}</span>
+            <span>{t('commonSpecies')}</span>
             <select
               value={speciesFilter}
               onChange={(event) => setSpeciesFilter(event.target.value)}
@@ -363,7 +363,7 @@ export default function OverviewView({
                   <div
                     className="overview-reading-age"
                     role="group"
-                    aria-label={`${entry.daysSince == null ? t('weeklyNoRecentReading') : t('weeklyLastReading')} ${entry.daysSince ?? ''}`.trim()}
+                    aria-label={`${entry.daysSince == null ? t('weeklyNoRecentReading') : t('commonLatestRecord')} ${entry.daysSince ?? ''}`.trim()}
                   >
                     <strong>
                       {entry.daysSince == null
@@ -699,7 +699,7 @@ function OverviewMiniChart({
           polyps: t('polypCountLabel'),
           salinity: 'PSU',
           temperature: t('temperature'),
-          dailyTemperature: t('dailyTemperatureAggregate'),
+          dailyTemperature: t('temperature'),
           temperatureLocale: language,
           temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
           temperatureMultipleSources: t('temperatureMultipleSources'),

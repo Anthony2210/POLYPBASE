@@ -282,7 +282,7 @@ export default function SpeciesStrainsAdminSection({
   }
 
   if (list.status === 'loading')
-    return <PageLoader variant="admin" label={t('speciesCatalogTitle')} />;
+    return <PageLoader variant="admin" label={t('commonSpeciesCatalog')} />;
 
   return (
     <section
@@ -291,7 +291,7 @@ export default function SpeciesStrainsAdminSection({
       aria-labelledby="species-admin-title"
     >
       <header className="box-inventory-heading species-admin-heading">
-        <h2 id="species-admin-title">{t('speciesCatalogTitle')}</h2>
+        <h2 id="species-admin-title">{t('commonSpeciesCatalog')}</h2>
         {list.status === 'ready' ? (
           <div className="species-admin-actions">
             {/* Rereads POLYPBASE data only: it never queries WoRMS or changes an identification. */}
@@ -339,7 +339,7 @@ export default function SpeciesStrainsAdminSection({
             type="button"
             onClick={() => setListVersion((value) => value + 1)}
           >
-            {t('taxonomyRetry')}
+            {t('commonRetry')}
           </button>
         </div>
       ) : null}
@@ -398,14 +398,14 @@ export default function SpeciesStrainsAdminSection({
                 type="button"
                 onClick={onRetryBoxCollection}
               >
-                {t('boxCollectionRetry')}
+                {t('commonTryAgain')}
               </button>
             </div>
           ) : null}
           {matches.length > 0 ? (
             <div className="box-inventory-list species-catalog-list">
               <div className="species-list-header" aria-hidden="true">
-                <span>{t('speciesLabel')}</span>
+                <span>{t('commonSpecies')}</span>
                 <span className="is-numeric">{t('speciesDetailStrains')}</span>
                 <span className="is-numeric">
                   {t('speciesStrainActiveBoxes')}
@@ -521,7 +521,7 @@ function SpeciesRow({
           <strong>{date(summary?.firstMeasurementOn)}</strong>
         </span>
         <span>
-          <small>{t('boxInventoryLastMeasurement')}</small>
+          <small>{t('commonLatestRecord')}</small>
           <strong>{date(summary?.lastMeasurementOn)}</strong>
         </span>
       </div>
@@ -663,7 +663,7 @@ function SpeciesDetail({
     if (!onCreateBox || !created.is_box_usable) return;
     const title = strainTitle(
       { ...created, name: recordedStrainName(created, language) },
-      t('createBoxStrainLabel'),
+      t('commonStrain'),
     );
     void confirmAction({
       title: t('strainOfferBoxTitle'),
@@ -718,7 +718,7 @@ function SpeciesDetail({
               type="button"
               onClick={() => setVersion((value) => value + 1)}
             >
-              {t('taxonomyRetry')}
+              {t('commonRetry')}
             </button>
           ) : null}
         </div>
@@ -2089,7 +2089,7 @@ function StrainCreateDialog({
                     type="button"
                     onClick={() => setLocationsVersion((value) => value + 1)}
                   >
-                    {t('taxonomyRetry')}
+                    {t('commonRetry')}
                   </button>
                 </div>
               ) : null}
@@ -2099,7 +2099,7 @@ function StrainCreateDialog({
                 disabled={isBusy || !isLocationsReady}
               >
                 <label className="strain-location-field strain-country-field">
-                  <span>{t('adminCountry')}</span>
+                  <span>{t('commonCountry')}</span>
                   <select
                     ref={initialFocusRef}
                     value={country}

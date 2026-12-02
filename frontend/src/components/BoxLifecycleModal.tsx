@@ -154,10 +154,10 @@ export default function BoxLifecycleModal({
     qualify: 'boxLifecycleQualifyTitle',
     deactivate: 'boxLifecycleDeactivateTitle',
     reactivate: 'boxLifecycleReactivateTitle',
-    assign: 'boxLifecycleAssignTitle',
+    assign: 'commonAssignLocation',
   }[action] as Parameters<Translator>[0];
   const submitKey = {
-    qualify: 'boxLifecycleQualifySubmit',
+    qualify: 'commonConfirmQualification',
     deactivate: 'boxLifecycleDeactivateSubmit',
     reactivate: 'boxLifecycleReactivateSubmit',
     assign: 'boxLifecycleAssignSubmit',
@@ -249,7 +249,7 @@ export default function BoxLifecycleModal({
                 {action === 'reactivate' && lastLocation ? (
                   <div className="box-lifecycle-last-location">
                     <span>
-                      <small>{t('boxLifecycleLastKnownLocation')}</small>
+                      <small>{t('commonLastKnownLocation')}</small>
                       <strong>{lastLocation.thermal_zone.name}</strong>
                     </span>
                     {reusableLastZone ? (
@@ -286,7 +286,7 @@ export default function BoxLifecycleModal({
                     <option value="">
                       {t(
                         needsRequiredZone
-                          ? 'boxLifecycleChooseLocation'
+                          ? 'commonChooseLocation'
                           : 'boxLifecycleKeepWithoutLocation',
                       )}
                     </option>
@@ -363,7 +363,7 @@ export default function BoxLifecycleModal({
                 disabled={isBusy}
                 onClick={close}
               >
-                {t('confirmCancel')}
+                {t('cancel')}
               </button>
               <button
                 className={

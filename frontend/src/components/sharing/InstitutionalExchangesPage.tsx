@@ -96,7 +96,7 @@ function ReadError({
     <div className="box-inventory-empty" role="alert">
       <p>{t(key)}</p>
       <button className="secondary-button" type="button" onClick={retry}>
-        {t('lineageRetry')}
+        {t('reloadAction')}
       </button>
     </div>
   );
@@ -121,7 +121,9 @@ export function DonationSection({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const outgoing = direction === 'outgoing';
-  const counterpart = t(outgoing ? 'donationDestination' : 'donationSource');
+  const counterpart = t(
+    outgoing ? 'commonDestinationInstitution' : 'donationSource',
+  );
   const rows =
     state.status === 'ready'
       ? filterDonations(state.data.results, direction, query, type, status)
@@ -155,7 +157,7 @@ export function DonationSection({
       ) : null}
       <div className="box-inventory-filters exchange-filters">
         <label className="box-inventory-search">
-          <span>{t('boxInventorySearch')}</span>
+          <span>{t('commonBoxSearch')}</span>
           <span className="box-inventory-search-control">
             <Search size={17} aria-hidden="true" />
             <input
@@ -209,7 +211,7 @@ export function DonationSection({
         aria-busy={state.status === 'loading'}
       >
         <div className="box-inventory-table-head" aria-hidden="true">
-          <span>{t('boxInventoryBox')}</span>
+          <span>{t('commonBox')}</span>
           <span>{counterpart}</span>
           <span>{t('donationType')}</span>
           <span>{t('donationDate')}</span>
@@ -231,7 +233,7 @@ export function DonationSection({
             >
               <div
                 className="box-inventory-cell box-inventory-identity"
-                data-label={t('boxInventoryBox')}
+                data-label={t('commonBox')}
               >
                 {outgoing && 'id' in row.box ? (
                   <BoxTrackingPreview
@@ -385,7 +387,7 @@ export function DonationDetailDialog({
                   <dd>{row.proposal_id}</dd>
                 </div>
                 <div>
-                  <dt>{t('boxInventoryBox')}</dt>
+                  <dt>{t('commonBox')}</dt>
                   <dd>
                     <strong>{row.box.global_code}</strong>{' '}
                     <em>{row.box.species_scientific_name}</em>
@@ -398,7 +400,7 @@ export function DonationDetailDialog({
                   </dd>
                 </div>
                 <div>
-                  <dt>{t('donationDestination')}</dt>
+                  <dt>{t('commonDestinationInstitution')}</dt>
                   <dd>
                     <bdi>{row.destination_institution.name}</bdi>
                   </dd>

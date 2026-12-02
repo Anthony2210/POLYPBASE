@@ -36,9 +36,6 @@ export const labResearch = {
     en: 'Clear search',
     ja: '検索をクリア',
   },
-  searchFilterActive: { fr: 'Actives', en: 'Active', ja: '有効' },
-  searchFilterAll: { fr: 'Toutes', en: 'All', ja: 'すべて' },
-  searchFilterInactive: { fr: 'Inactives', en: 'Inactive', ja: '無効' },
   searchFilterStatus: {
     fr: 'Statut des boîtes',
     en: 'Box status',
@@ -71,11 +68,6 @@ export const labResearch = {
   weeklyDays: { fr: 'jours', en: 'days', ja: '日間' },
   weeklyDueNow: { fr: 'à relever', en: 'to record', ja: '未記録' },
   weeklyDueSoon: { fr: 'bientôt', en: 'soon', ja: 'まもなく' },
-  weeklyLastReading: {
-    fr: 'Dernier relevé',
-    en: 'Latest record',
-    ja: '最新の測定記録',
-  },
   weeklyMeasurementReadOnly: {
     fr: 'Ce relevé est disponible en lecture seule.',
     en: 'This record is read-only.',
