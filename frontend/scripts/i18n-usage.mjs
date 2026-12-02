@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import ts from 'typescript';
+import { readRetirements } from './i18n-key-retirements.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
 import { retainedPr2Copy } from './pr2-retained-copy.mjs';
 import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
@@ -258,9 +259,17 @@ export function collectUsage(sources, keys) {
   return { references, files: files.sort() };
 }
 
-export function analyzeUsage(catalogs, sources, exceptions = usageExceptions) {
+export function analyzeUsage(
+  catalogs,
+  sources,
+  exceptions = usageExceptions,
+  retiredKeys = [],
+) {
   const keys = new Set([...catalogs.fr, ...catalogs.en]);
-  const { references, files } = collectUsage(sources, keys);
+  const { references, files } = collectUsage(
+    sources,
+    new Set([...keys, ...retiredKeys]),
+  );
   const orphans = [...keys].filter((key) => !references.has(key)).sort();
   const errors = [];
   if (!files.length)
@@ -273,6 +282,14 @@ export function analyzeUsage(catalogs, sources, exceptions = usageExceptions) {
         errors.push(
           `${language}.${key}: missing catalog key; restore FR/EN parity.`,
         );
+    }
+  }
+  for (const key of retiredKeys) {
+    if (references.has(key)) {
+      errors.push(
+        `${key}: retired key still referenced at ${references.get(key)[0]}.`,
+      );
+      references.delete(key);
     }
   }
   for (const [key, reason] of Object.entries(exceptions)) {
@@ -322,5 +339,9 @@ export function checkRepository(directory = frontendDirectory) {
     }
   }
   walk('src');
-  return { ...analyzeUsage(catalogs, sources), catalogs };
+  const retiredKeys = Object.keys(readRetirements(directory).keys);
+  return {
+    ...analyzeUsage(catalogs, sources, usageExceptions, retiredKeys),
+    catalogs,
+  };
 }

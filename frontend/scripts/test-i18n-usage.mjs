@@ -253,16 +253,25 @@ test('repository traversal includes unmounted components but not catalogs or tes
     writeFileSync(join(sections, 'index.ts'), `throw new Error('Not read');`);
     writeFileSync(
       join(directory, 'src', 'components', 'Unmounted.tsx'),
-      "t('live');",
+      "t('live'); t('retired');",
     );
     writeFileSync(
       join(directory, 'src', 'components', 'Unmounted.test.tsx'),
       "t('testOnly');",
     );
+    writeFileSync(
+      join(directory, 'src', 'i18n', 'key-retirements.json'),
+      JSON.stringify({
+        version: 1,
+        keys: { retired: 'live' },
+        removalFingerprints: {},
+      }),
+    );
     const result = checkRepository(directory);
     assert.deepEqual(result.files, ['src/components/Unmounted.tsx']);
-    assert.equal(result.errors.length, 1);
-    assert.match(result.errors[0], /^testOnly: no exact literal/);
+    assert.equal(result.errors.length, 2);
+    assert.match(result.errors[0], /^retired: retired key still referenced/);
+    assert.match(result.errors[1], /^testOnly: no exact literal/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
