@@ -785,7 +785,9 @@ function SpeciesDetail({
             {boxCount !== null ? (
               <li>
                 {boxCount}{' '}
-                {t(boxCount === 1 ? 'speciesDetailBox' : 'commonBoxCountPlural')}
+                {t(
+                  boxCount === 1 ? 'speciesDetailBox' : 'commonBoxCountPlural',
+                )}
               </li>
             ) : null}
 
