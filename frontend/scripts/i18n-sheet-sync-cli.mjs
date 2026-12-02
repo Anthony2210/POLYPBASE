@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ import {
   readSheetSnapshot,
 } from './i18n-sheet-sync.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
+import { readRetirements } from './i18n-key-retirements.mjs';
 import {
   buildCatalogTabs,
   readSheetSectionMetadata,
@@ -112,33 +113,9 @@ async function exportCommand(args) {
   return 0;
 }
 
-function readRetiredKeys(directory) {
-  let content;
-  try {
-    content = readFileSync(
-      resolve(directory, 'src/i18n/key-retirements.json'),
-      'utf8',
-    );
-  } catch (error) {
-    if (error.code === 'ENOENT') return {};
-    throw error;
-  }
-  const { version, keys } = JSON.parse(content);
-  const isKey = (key) =>
-    typeof key === 'string' && /^[A-Za-z][A-Za-z0-9_]*$/.test(key);
-  if (
-    version !== 1 ||
-    !keys ||
-    typeof keys !== 'object' ||
-    Array.isArray(keys) ||
-    Object.entries(keys).some(([key, target]) => !isKey(key) || !isKey(target))
-  )
-    throw new Error('Invalid i18n key retirement mapping');
-  return keys;
-}
-
 async function importCommand(args) {
   const inventory = readSections(args.frontend);
+  const { keys: retiredKeys } = readRetirements(args.frontend);
   let values;
   let source;
   if (args.from) {
@@ -169,7 +146,7 @@ async function importCommand(args) {
   const { plans, refused, skipped } = planImport(
     values,
     inventory,
-    readRetiredKeys(args.frontend),
+    retiredKeys,
   );
   if (args.prSummary) {
     // CI is public: never publish text, remarks, or sheet-provided identifiers.

@@ -595,6 +595,49 @@ test('CLI import reports keys moved by the dedupe mapping rather than unknown', 
   );
 });
 
+test('CLI import reports moved and removed keys from the repository retirement map', () => {
+  withTemporaryCopy((copy) => {
+    const snapshot = join(copy, 'retired-keys.json');
+    writeFileSync(
+      snapshot,
+      JSON.stringify([
+        SHEET_HEADER,
+        ['audit-history', 'adminAuditTitle', 'en'],
+        ['locations-thermal', 'adminCreateZone', 'en'],
+      ]),
+    );
+    // With no --frontend override the CLI uses the actual repository map.
+    const output = runCli(['import', '--from', snapshot]);
+    assert.match(
+      output,
+      /SKIPPED audit-history adminAuditTitle en: moved to commonInstitutionActions/,
+    );
+    assert.match(
+      output,
+      /SKIPPED locations-thermal adminCreateZone en: key was retired without a replacement/,
+    );
+  });
+});
+
+test('CLI import fails when the retirement map is missing', () => {
+  withTemporaryCopy((copy) => {
+    rmSync(join(copy, 'src/i18n/key-retirements.json'));
+    assert.throws(
+      () =>
+        runCli([
+          'import',
+          '--from',
+          fixture('import-tab-clean.json'),
+          '--frontend',
+          copy,
+        ]),
+      (error) =>
+        error.status === 1 &&
+        /ENOENT.+key-retirements\.json/.test(error.stderr),
+    );
+  });
+});
+
 test('automated import writes a summary with only key and language, without logging reviewer input', () => {
   withTemporaryCopy((copy) => {
     const summary = join(copy, 'summary.json');
