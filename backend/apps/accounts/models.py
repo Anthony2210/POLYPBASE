@@ -33,10 +33,7 @@ class OrganizationMembership(models.Model):
                 name="unique_user_organization_membership",
             ),
             models.CheckConstraint(
-                condition=(
-                    models.Q(is_responsable=False)
-                    | models.Q(role="admin")
-                ),
+                condition=(models.Q(is_responsable=False) | models.Q(role="admin")),
                 name="responsable_requires_admin_role",
             ),
         ]
@@ -45,7 +42,9 @@ class OrganizationMembership(models.Model):
         super().clean()
         if self.is_responsable and self.role != self.Role.ADMIN:
             raise ValidationError(
-                {"is_responsable": "An institution Responsable must have the admin role."}
+                {
+                    "is_responsable": "An institution Responsable must have the admin role."
+                }
             )
 
     def __str__(self):
@@ -114,6 +113,12 @@ class AuthenticationThrottle(models.Model):
     scope = models.CharField(max_length=40)
     key_hash = models.CharField(max_length=64)
     event_count = models.PositiveIntegerField(default=0)
+    # Consecutive blocks on this key; drives the escalating block duration.
+    # db_default keeps old workers' INSERTs valid between migrate and deploy.
+    block_count = models.PositiveIntegerField(default=0, db_default=0)
+    # In-flight admission reservations; only committed failures count as
+    # events. Same db_default rule: old workers' INSERTs omit this column.
+    reserved_count = models.PositiveIntegerField(default=0, db_default=0)
     window_started_at = models.DateTimeField()
     blocked_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

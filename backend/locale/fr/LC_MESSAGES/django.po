@@ -345,3 +345,7 @@ msgstr "L'application limite l'accès par compte, rôle et organisation. En prod
 
 msgid "A probe with measurements cannot change thermal zone. Use link_iminilide_probe --replace to preserve its history."
 msgstr "Une sonde ayant des mesures ne peut pas changer de zone thermique. Utilisez link_iminilide_probe --replace pour préserver son historique."
+
+#: apps/accounts/api_views.py
+msgid "Trop de tentatives. Réessayez plus tard."
+msgstr "Trop de tentatives. Réessayez plus tard."

@@ -3,6 +3,7 @@
 Test modules are deliberately excluded from the checker's production inventory.
 Calls use the translation module and table-driven msgids, not source markers.
 """
+
 from datetime import date
 
 from django.test import SimpleTestCase
@@ -57,7 +58,10 @@ class BackendI18nTests(SimpleTestCase):
             with translation.override(language):
                 for msgid, english in IDENTITIES.items():
                     with self.subTest(language=language, msgid=msgid):
-                        self.assertEqual(translation.gettext(msgid), msgid if language == "fr" else english)
+                        self.assertEqual(
+                            translation.gettext(msgid),
+                            msgid if language == "fr" else english,
+                        )
                 for msgid in PRIVACY_IDENTITIES:
                     with self.subTest(language=language, msgid=msgid):
                         value = translation.gettext(msgid)
@@ -70,28 +74,45 @@ class BackendI18nTests(SimpleTestCase):
     def test_approved_translations(self):
         cases = {
             "À vérifier": {"en": "Pending"},
-            "Duplicate measurement evidence is read-only.": {"en": "Duplicate record evidence is read-only."},
+            "Duplicate measurement evidence is read-only.": {
+                "en": "Duplicate record evidence is read-only."
+            },
             "Only an active box can be subcultured.": {
                 "fr": "Seule une boîte active peut être repiquée.",
                 "en": "Only an active box can be transplanted.",
             },
+            "Trop de tentatives. Réessayez plus tard.": {
+                "en": "Too many attempts. Please try again later.",
+            },
         }
         for msgid, values in cases.items():
             for language, expected in values.items():
-                with self.subTest(language=language, msgid=msgid), translation.override(language):
+                with (
+                    self.subTest(language=language, msgid=msgid),
+                    translation.override(language),
+                ):
                     self.assertEqual(translation.gettext(msgid), expected)
 
     def test_only_explicit_permission_messages_have_administrator_instruction(self):
         for language in ("fr", "en"):
-            invitation = ("Merci de contacter un administrateur." if language == "fr"
-                          else "Please contact your administrator.")
+            invitation = (
+                "Merci de contacter un administrateur."
+                if language == "fr"
+                else "Please contact your administrator."
+            )
             with translation.override(language):
                 for msgid, values in PERMISSIONS.items():
                     with self.subTest(language=language, msgid=msgid):
                         self.assertEqual(translation.gettext(msgid), values[language])
-                        self.assertEqual(translation.gettext(msgid).count(invitation), 1)
-                for msgid in (*DATE_MESSAGES, "Only an active box can be subcultured.",
-                              "The parent polyp count is unknown.", "A nonnegative integer is required."):
+                        self.assertEqual(
+                            translation.gettext(msgid).count(invitation), 1
+                        )
+                for msgid in (
+                    *DATE_MESSAGES,
+                    "Only an active box can be subcultured.",
+                    "The parent polyp count is unknown.",
+                    "A nonnegative integer is required.",
+                ):
                     with self.subTest(language=language, validation=msgid):
                         self.assertNotIn(invitation, translation.gettext(msgid))
 
@@ -103,12 +124,24 @@ class BackendI18nTests(SimpleTestCase):
                 # Direct validate isolates the project's translated checks from
                 # DRF's own DateField messages; no model queries are performed.
                 cases = (
-                    ({"start": "2026-1-01", "end": "2026-01-02"},
-                     {"start": date(2026, 1, 1), "end": date(2026, 1, 2)}, "start", DATE_MESSAGES[0]),
-                    ({"start": "2026-01-02", "end": "2026-01-01"},
-                     {"start": date(2026, 1, 2), "end": date(2026, 1, 1)}, "end", DATE_MESSAGES[1]),
-                    ({"start": "2026-01-01", "end": "2027-01-02"},
-                     {"start": date(2026, 1, 1), "end": date(2027, 1, 2)}, "end", DATE_MESSAGES[2]),
+                    (
+                        {"start": "2026-1-01", "end": "2026-01-02"},
+                        {"start": date(2026, 1, 1), "end": date(2026, 1, 2)},
+                        "start",
+                        DATE_MESSAGES[0],
+                    ),
+                    (
+                        {"start": "2026-01-02", "end": "2026-01-01"},
+                        {"start": date(2026, 1, 2), "end": date(2026, 1, 1)},
+                        "end",
+                        DATE_MESSAGES[1],
+                    ),
+                    (
+                        {"start": "2026-01-01", "end": "2027-01-02"},
+                        {"start": date(2026, 1, 1), "end": date(2027, 1, 2)},
+                        "end",
+                        DATE_MESSAGES[2],
+                    ),
                 )
                 for data, attrs, field, expected in cases:
                     with self.subTest(language=language, expected=expected):
@@ -117,7 +150,8 @@ class BackendI18nTests(SimpleTestCase):
                             serializer.validate(attrs)
                         self.assertEqual(str(caught.exception.detail[field]), expected)
                 serializer = BoxTemperatureHistoryQuerySerializer(
-                    data={"start": "2026-01-01", "end": "2026-01-01"})
+                    data={"start": "2026-01-01", "end": "2026-01-01"}
+                )
                 self.assertTrue(serializer.is_valid(), serializer.errors)
                 self.assertEqual(serializer.validated_data["start"], date(2026, 1, 1))
 
@@ -127,4 +161,6 @@ class BackendI18nTests(SimpleTestCase):
         for language in ("fr", "en"):
             with translation.override(language):
                 self.assertEqual(translation.gettext("0"), "0")
-                self.assertEqual(serializers.IntegerField(min_value=0).run_validation(0), 0)
+                self.assertEqual(
+                    serializers.IntegerField(min_value=0).run_validation(0), 0
+                )

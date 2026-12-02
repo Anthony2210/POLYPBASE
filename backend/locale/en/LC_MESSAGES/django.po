@@ -408,3 +408,7 @@ msgstr "Duplicate record evidence cannot be deleted."
 #: apps/cultures/box_codes.py apps/cultures/models.py
 msgid "This code is reserved by a historical culture identity."
 msgstr "This code is reserved by a historical box identity."
+
+#: apps/accounts/api_views.py
+msgid "Trop de tentatives. Réessayez plus tard."
+msgstr "Too many attempts. Please try again later."

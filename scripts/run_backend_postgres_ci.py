@@ -27,6 +27,25 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health_command",
     "apps.cultures.test_data_health_history",
 )
+ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
+ACCOUNTS_REQUIRED = {
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_failed_logins_admit_only_up_to_the_limit",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_resets_queue_only_up_to_the_limit",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_successful_logins_do_not_consume_the_shared_ip_budget",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_logins_run_at_most_limit_password_checks",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_concurrent_mixed_burst_respects_the_budget_on_one_key",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_mixed_logins_block_on_failures_only",
+    "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
+    "test_blocked_ip_concurrent_distinct_identifiers_create_no_rows",
+    "apps.accounts.test_postgres_concurrency.IntermediateMigrationCompatibilityTests."
+    "test_old_code_inserts_succeed_after_0009_and_at_head",
+}
 PERIOD_TEMPERATURE_LABELS = ("apps.cultures.test_record_period_temperature",)
 SPECIES_REQUIRED = {
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",
@@ -316,6 +335,13 @@ def run(service, evidence_dir):
                     DATA_HEALTH_LABELS,
                     template=template,
                     suffix="data_health",
+                )
+                test_suite(
+                    service,
+                    ACCOUNTS_LABELS,
+                    template=template,
+                    suffix="accounts",
+                    required=ACCOUNTS_REQUIRED,
                 )
                 test_suite(
                     service,
