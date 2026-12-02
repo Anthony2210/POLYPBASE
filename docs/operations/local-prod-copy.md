@@ -29,6 +29,43 @@ live personal data: the restore script anonymizes it immediately.
   second production.
 - The app on the copy uses the console email backend and DEBUG settings from
   `backend/.env`; no email leaves the machine.
+- Never open a tunnel or a port forward to the production PostgreSQL server
+  (SSH `-L`, a VPN mapping, a container or IDE port forward, or any similar
+  tool) from the PC. The guards below are designed to catch a forgotten
+  one, but the rule is not to create one in the first place.
+
+## Threat model
+
+Product decision: these tools protect against **misconfiguration on the
+product owner's PC**, not against a malicious actor. Typical cases are a
+forgotten tunnel or port forward that makes a loopback port reach another
+server, a `backend/.env` pointing at the wrong port, a container instead of
+the local cluster, or a cluster swapped while a restore runs. Every guard
+fails closed in those cases.
+
+They do **not** protect against someone who already controls the PC: such
+a person can edit the scripts, the marker file, the process table view or
+the PostgreSQL configuration, and could reach production by other means
+anyway. Defending against that is out of scope.
+
+Accepted risks, documented and deliberately not mitigated in code:
+
+- **PID reuse**: the local proof trusts that a running local `postgres`
+  process with the pid named in `postmaster.pid` is that postmaster. A pid
+  reused by another `postgres` process, with the backend's parent link and
+  the start time also matching, would be an extreme coincidence.
+- **A forged `postmaster.pid`**: someone able to write a fake lock file in
+  the data directory can mislead the local proof. That requires control of
+  the PC, which is out of scope.
+- **A physical clone of the cluster**: copying the local data directory
+  (which holds the marker comment and the system identifier) to another
+  machine, together with the marker file, would make that clone pass the
+  marker check there. The local proof still requires the clone to run on
+  the machine doing the check.
+- **A username already equal to its generated fake**: an account whose
+  real username is already `user-<its own pk>` keeps that value, and its
+  account audit references stay mapped to it. The value carries no
+  personal information beyond what the fake carries.
 
 ## 1. Fetch the dump from the VM
 
@@ -78,9 +115,10 @@ this PC (see below) and refuses otherwise. It then generates a random
 marker, saves it, together with the cluster's system identifier, in a
 git-ignored file at a fixed path outside the repository
 (`%USERPROFILE%\.polypbase\prodcopy-server-marker`; there is no override),
-and restricts the file to your user account. If restricting the file fails,
-the file is deleted and nothing is marked. Last, it sets the marker as a
-comment on the `postgres` database. The marker value is never printed. If
+and restricts the file to your user account. Last, it sets the marker as a
+comment on the `postgres` database. Once the file has been created, any
+failure (writing it, restricting it, setting the comment, or an
+interruption) deletes the file again and nothing is marked. The marker value is never printed. If
 the cluster is ever rebuilt, delete the file and re-run the setup to rotate
 the marker.
 
@@ -97,8 +135,10 @@ The setup runs the first two too.
 2. **Local proof**, from facts the server reports about itself (data
    directory, port, postmaster start time, and the pid of the backend
    process serving this connection), checked on this PC:
-   - the server sees the connection arrive on a loopback address or a Unix
-     socket, so a container port forward is refused;
+   - the server sees the connection come from a loopback client address
+     (`inet_client_addr()`), or from a Unix socket, so a container port
+     forward, where the client appears as the container gateway, is
+     refused;
    - the data directory exists on this PC and contains a `postmaster.pid`
      that names the same directory, the same port and the same start time
      (within a minute);
@@ -119,8 +159,10 @@ The setup runs the first two too.
 4. The existing guards still apply: loopback host, `_prodcopy` database
    name for the anonymize command, and DEBUG on.
 
-All refusals happen before any DROP, CREATE, `pg_restore`, migrate or
-anonymization statement. They fail closed when something cannot be checked,
+The restore script runs this whole check before the confirmation prompt
+and again right before each destructive step (see below), so a server
+change during the run is caught. All refusals happen before the step they
+guard. They fail closed when something cannot be checked,
 for example a role that may not read `data_directory` or an unreadable
 `postmaster.pid`, and never print the marker.
 
@@ -144,16 +186,20 @@ The script:
    (masked input, never printed);
 4. runs `manage.py prodcopy_server check` with `POSTGRES_DB=postgres` for
    that process only, which proves the server is local and carries the
-   marker (see above), before the confirmation prompt and before any
-   destructive statement;
-5. drops and recreates `polypbase_prodcopy`, only after you type the exact
-   database name;
-6. runs `pg_restore --no-owner --no-privileges --exit-on-error` into it;
-7. runs `manage.py migrate` (the checkout may be ahead of production) and then
+   marker (see above), before the confirmation prompt;
+5. after you type the exact database name, runs the same full check again
+   right before **each** destructive step, and stops at the first failure
+   without running any later step: before `dropdb`, before `createdb`,
+   before `pg_restore`, before `migrate` and before `anonymize_prod_copy`.
+   The server behind the configured port may change while you read the
+   prompt or while a long restore runs;
+6. drops and recreates `polypbase_prodcopy`;
+7. runs `pg_restore --no-owner --no-privileges --exit-on-error` into it;
+8. runs `manage.py migrate` (the checkout may be ahead of production) and then
    the `anonymize_prod_copy` command, both with `POSTGRES_DB` overridden to
    `polypbase_prodcopy` for those processes only (the command re-runs the
    whole server proof itself);
-8. offers to create a local superuser, since every restored password is
+9. offers to create a local superuser, since every restored password is
    unusable after anonymization.
 
 The script never prints row contents and never writes the dump anywhere. A
@@ -218,8 +264,11 @@ inventoried column, including `AuditLog.object_id` on account rows, and the
 deleted tables. Each cell must be empty (or `NULL`) or hold exactly the value
 the command generates for that field and row: `user-<pk>` for that user's
 username, `Copy-<pk>` for that user's last name, the unusable password hash
-generated in this run, a fake username of an existing user for an account
-audit reference, and so on. A value only shaped like a fake (`Prod` in a
+generated in this run, and so on. Account audit references
+(`AuditLog.object_id` on account rows) are checked against the exact
+mapping taken before any write: a row holding user A's username must end
+as `user-<A's pk>`, and any other row must be cleared, so an entry of user
+A remapped to user B's fake is refused. A value only shaped like a fake (`Prod` in a
 notes field, another row's `Copy-<pk>`, a restored `!...` password hash) is
 a retention. Any retention makes the command refuse to commit, so the
 transaction rolls back. The check reports counts only and never prints
@@ -285,7 +334,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `DataExport.file_name` | Cleared |
 | `Alert.message` | Cleared |
 | `AuditLog.description`, `.metadata`, `.original_values` | Cleared |
-| `AuditLog.object_id` (`account` rows) | Remapped to the fake username, cleared when unresolvable |
+| `AuditLog.object_id` (`account` rows) | Remapped to the fake username of the user whose username it held, cleared otherwise (including fake-shaped values that matched no username) |
 
 ### Kept intact, and why
 
