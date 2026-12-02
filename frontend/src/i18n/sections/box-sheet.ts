@@ -110,7 +110,6 @@ export const boxSheet = {
     en: '{visible} of {total} records shown',
     ja: '{total}件中{visible}件を表示',
   },
-  historyYear: { fr: 'Date', en: 'Date', ja: '日付' },
   historyYearFilter: { fr: 'Année', en: 'Year', ja: '年' },
   holdToSave: {
     fr: 'Maintenir pour enregistrer',

@@ -188,5 +188,4 @@ export const transfers = {
     en: 'Transfer between organizations',
     ja: '機関間の移動',
   },
-  boxStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
 };

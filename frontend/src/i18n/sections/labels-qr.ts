@@ -46,7 +46,6 @@ export const labelsQr = {
     en: 'Remove {count} results for {species}',
     ja: '{species}の{count}件の結果を選択から外す',
   },
-  qrLabelDownload: { fr: 'Télécharger', en: 'Download', ja: 'ダウンロード' },
   qrLabelExpandAll: {
     fr: 'Tout déplier',
     en: 'Expand all',
@@ -126,11 +125,6 @@ export const labelsQr = {
     fr: 'étiquette sélectionnée',
     en: 'label selected',
     ja: 'ラベルを選択中',
-  },
-  qrLabelSelectionCount: {
-    fr: 'étiquette(s) sélectionnée(s)',
-    en: 'selected label(s)',
-    ja: '選択中のラベル',
   },
   qrLabelSpeciesCount: {
     fr: '{count} boîtes',

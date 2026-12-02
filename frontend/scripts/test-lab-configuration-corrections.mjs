@@ -523,10 +523,8 @@ test('reference salinity wording is used in the table and both editors, in both 
     renderEditRow({ language: 'en' }),
     /aria-label="Reference salinity \(PSU\)"/,
   );
-  // Shared and observed-salinity labels elsewhere are untouched.
-  assert.equal(fr.adminZoneSalinity, 'Salinité (PSU)');
-  assert.equal(fr.zoneSalinityShort, 'Sal. armoire');
-  assert.equal(en.adminZoneSalinity, 'Salinity (PSU)');
+  assert.equal(fr.commonSalinityPsu, 'Salinité (PSU)');
+  assert.equal(en.commonSalinityPsu, 'Salinity (PSU)');
 });
 
 // -- Deletion ------------------------------------------------------------------------

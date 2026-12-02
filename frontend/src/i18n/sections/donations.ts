@@ -95,7 +95,6 @@ export const donations = {
     fr: 'Référence de la proposition',
     en: 'Proposal reference',
   },
-  donationRefresh: { fr: 'Actualiser', en: 'Refresh' },
   donationSearch: {
     fr: 'Boîte, espèce ou institution',
     en: 'Box, species or institution',
@@ -118,10 +117,6 @@ export const donations = {
   donationType: { fr: 'Type', en: 'Type' },
   donationTypeDon: { fr: 'Don', en: 'Donation' },
   exchangePreviewBox: { fr: 'Boîte concernée', en: 'Box' },
-  exchangePreviewBoxPlaceholder: {
-    fr: 'Saisir un code de boîte',
-    en: 'Enter a box code',
-  },
   exchangePreviewEmail: {
     fr: 'Partage de données figé par mail',
     en: 'Frozen data sharing by email',
@@ -130,17 +125,9 @@ export const donations = {
     fr: 'Partage de données figé via POLYPBASE',
     en: 'Frozen data sharing via POLYPBASE',
   },
-  exchangePreviewInstitutionPlaceholder: {
-    fr: 'Saisir un nom d’institution',
-    en: 'Enter an institution name',
-  },
   exchangePreviewLive: {
     fr: 'Partage de données actualisé via POLYPBASE',
     en: 'Live data sharing via POLYPBASE',
-  },
-  exchangePreviewNotice: {
-    fr: 'Aperçu du formulaire. Aucun envoi ne sera effectué.',
-    en: 'Form preview. Nothing will be sent.',
   },
   exchangePreviewTitle: { fr: 'Nouvel envoi', en: 'New shipment' },
   exchangePreviewType: { fr: 'Type d’échange', en: 'Exchange type' },

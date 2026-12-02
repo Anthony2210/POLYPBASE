@@ -125,18 +125,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "qrLabelDownload": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "cdaaab442d264a762bb851c201719259549e3d0fe2caceacbb6d44464975c6d0",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "d6eafe82359100423c93c5ce53c352c1b51ca1e699215fcec3f5c5dd9bf12d24",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "qrLabelExpandAll": {
     "en": {
       "status": "ai",
@@ -318,18 +306,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "8b8dcce5b2a5db8e043b0c6d089c03861127b138ffdd7e6cdc7e78c94499a506",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "qrLabelSelectionCount": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "51c924240d061198ca93a084bd8098b4bbfa9f61d9b64a1f84b27a9b52b3d80e",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "a486a6a979c222e43d81bd3f6f306af18be0a1188ae0d350c7d44a06ecbc6436",
       "reviewer": "japanese-reviewer"
     }
   },

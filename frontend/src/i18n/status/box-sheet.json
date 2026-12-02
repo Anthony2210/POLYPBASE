@@ -371,18 +371,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "historyYear": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "historyYearFilter": {
     "en": {
       "status": "validated",

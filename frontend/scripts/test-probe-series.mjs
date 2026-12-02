@@ -1371,13 +1371,12 @@ for (const [language, prefix, options, names] of [
         (node) => node.props.type === 'datetime-local' && node.props.value,
       ),
     );
+    const [rangeForm] = view.find((node) => node.type === 'form');
     assert.ok(
-      !view.text().includes(view.copy.probeTimeZone.replace('{zone}', zone)),
-      'No time zone sentence in the editor',
+      !view.text(rangeForm).includes(zone),
+      'No time zone text in the editor',
     );
-    view
-      .find((node) => node.type === 'form')[0]
-      .props.onSubmit({ preventDefault() {} });
+    rangeForm.props.onSubmit({ preventDefault() {} });
     view.render('ZoneProbeChart');
     assert.equal(selectedPeriod(view), 'custom');
     const button = rangeButton(view);
@@ -1426,20 +1425,10 @@ test('obsolete arrows, modal and provenance copy are gone from the page', () => 
   const view = zoneCharts({
     state: { data: payload, isLoading: false },
   }).render('ZoneProbeChart');
-  const text = view.text();
   assert.equal(
     view.find((node) => node.props.className === 'chart-periods').length,
     0,
   );
-  for (const key of [
-    'probePeriod_90d',
-    'probeWindowPrevious',
-    'probeWindowNext',
-    'probeAggregateCoverage',
-    'probeReadingsAction',
-  ]) {
-    assert.ok(!text.includes(view.copy[key]), key);
-  }
   for (const source of [
     'ZoneProbeCharts.tsx',
     'ProbeSeriesChart.tsx',
@@ -1596,12 +1585,7 @@ test('a condensed window labels aggregates in the legend, without explanatory no
       .text()
       .includes(view.copy.probeLatestInterval.replace('{minutes}', '15')),
   );
-  assert.ok(
-    !view
-      .text()
-      .includes(view.copy.probeCondensedNotice.replace('{minutes}', '15')),
-  );
-  assert.ok(!view.text().includes(view.copy.probePartialCoverage));
+
   assert.equal(
     view.find((node) => node.props.className === 'zone-probe-chart-note')
       .length,
@@ -1614,7 +1598,11 @@ test('a partial preview of a selected period shows no coverage sentence', () => 
     state: { data: { ...payload, coverage_complete: false }, isLoading: false },
   }).render('ZoneProbeChart');
   choose(view, '168');
-  assert.ok(!view.text().includes(view.copy.probeCoveragePreview));
+  assert.equal(
+    view.find((node) => node.props.className === 'zone-probe-chart-note')
+      .length,
+    0,
+  );
 });
 
 test('date range editing validates, applies and returns to the rolling window', () => {
@@ -1742,7 +1730,7 @@ for (const [name, catalog] of [
   test(`${name}: new chart copy exists, keeps placeholders and avoids the middle dot`, () => {
     for (const [key, placeholder] of [
       ['probeRangeEdit', '{range}'],
-      ['probeCondensedNotice', '{minutes}'],
+
       ['probeSeriesToggle', '{probe}'],
     ]) {
       assert.ok(catalog[key].includes(placeholder), key);

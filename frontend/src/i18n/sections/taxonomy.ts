@@ -1,24 +1,4 @@
 export const taxonomy = {
-  quickStrainBackToStrain: {
-    fr: 'Revenir à la souche',
-    en: 'Back to strain',
-    ja: '系統の入力に戻る',
-  },
-  quickStrainCreateAndUse: {
-    fr: 'Créer et utiliser cette souche',
-    en: 'Create and use this strain',
-    ja: 'この系統を登録して使用',
-  },
-  quickStrainNewSpecies: {
-    fr: 'L’espèce n’existe pas encore',
-    en: 'The species does not exist yet',
-    ja: 'この種はまだ登録されていません',
-  },
-  quickStrainTitle: {
-    fr: 'Ajouter une souche au référentiel',
-    en: 'Add a strain to references',
-    ja: '共通参照データに系統を追加',
-  },
   speciesCatalogActionForbidden: {
     fr: 'Ce compte ne peut pas modifier les espèces. Merci de contacter un administrateur.',
     en: 'This account cannot modify species. Please contact your administrator.',

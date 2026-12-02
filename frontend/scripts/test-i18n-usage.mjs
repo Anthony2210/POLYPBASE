@@ -12,6 +12,7 @@ import {
   usageExceptions,
 } from './i18n-usage.mjs';
 
+import { readRetirements } from './i18n-key-retirements.mjs';
 import { sha256 } from './i18n-sections.mjs';
 import { retainedPr2Copy } from './pr2-retained-copy.mjs';
 import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
@@ -277,142 +278,39 @@ test('repository traversal includes unmounted components but not catalogs or tes
   }
 });
 
-test('B45 donation placeholder retention expires after removal or reuse', () => {
-  const retained = [
-    'exchangePreviewBoxPlaceholder',
-    'exchangePreviewInstitutionPlaceholder',
-  ];
-  const exceptions = Object.fromEntries(
-    retained.map((key) => [key, usageExceptions[key]]),
-  );
-  const result = analyze(
-    [...retained, 'exchangePreviewUnreviewed'],
-    'export {};',
-    exceptions,
-  );
-  assert.equal(result.errors.length, 1);
-  assert.match(
-    result.errors[0],
-    /^exchangePreviewUnreviewed: no exact literal/,
-  );
-  for (const key of retained) {
-    assert.match(exceptions[key], /^B45 form preview:.*registered FR\/EN key/);
-    assert.match(
-      analyze([], 'export {};', { [key]: exceptions[key] }).errors.join('\n'),
-      /stale exception: key is absent/,
-    );
-    assert.match(
-      analyze([key], `t('${key}')`, { [key]: exceptions[key] }).errors.join(
-        '\n',
-      ),
-      /stale exception: source reference/,
-    );
+test('batch retirements have no catalog entries or live retention exceptions', () => {
+  const result = checkRepository();
+  for (const [key, destination] of Object.entries(readRetirements().keys)) {
+    assert.equal(Object.hasOwn(usageExceptions, key), false, key);
+    assert.equal(result.catalogs.fr.has(key), false, key);
+    assert.equal(result.catalogs.en.has(key), false, key);
+    if (destination !== 'removed')
+      assert.ok(result.catalogs.fr.has(destination), key);
   }
 });
 
-test('thermal retention is exact and does not exempt other unused temperature keys', () => {
-  const retained = [
-    'temperatureGap',
-    'temperatureMeasurement',
-    'temperatureMissing',
-  ];
-  for (const key of ['temperatureAverage', 'temperatureControl']) {
+test('deferred copy still needs exact retention exceptions', () => {
+  for (const key of [
+    'adminTransferText',
+    'manualTemperatureForbidden',
+    'temperatureAverage',
+    'temperatureControl',
+  ]) {
+    const reason = usageExceptions[key];
+    assert.ok(reason, key);
     assert.match(
-      usageExceptions[key],
-      /Retain the validated English and Japanese translations/,
+      analyze([key], 'export {};', {}).errors[0],
+      /no exact literal/,
     );
-    assert.match(
-      analyze([key], `t('${key}')`, usageExceptions).errors.join('\n'),
-      /stale exception: source reference/,
-    );
-  }
-  const result = analyze(
-    [...retained, 'temperatureUnreviewed'],
-    'export {};',
-    Object.fromEntries(retained.map((key) => [key, usageExceptions[key]])),
-  );
-  assert.equal(result.errors.length, 1);
-  assert.match(result.errors[0], /^temperatureUnreviewed: no exact literal/);
-  for (const key of retained) {
-    assert.match(
-      usageExceptions[key],
-      /cbc513f.*explicit i18n removal decision/,
-    );
-    assert.match(
-      analyze([key], `t('${key}')`, {
-        [key]: usageExceptions[key],
-      }).errors.join('\n'),
-      /stale exception/,
-    );
-    assert.match(
-      analyze([], 'export {};', { [key]: usageExceptions[key] }).errors.join(
-        '\n',
-      ),
-      /stale exception/,
+    assert.deepEqual(
+      analyze([key], 'export {};', { [key]: reason }).errors,
+      [],
     );
   }
-});
-
-test('four-hour monitoring retains only the superseded daily and latest-reading labels', () => {
-  const retained = [
-    'temperatureDailyGap',
-    'temperatureDailyMean',
-    'temperatureDailyPeriod',
-    'temperatureRecentMean',
-    'temperatureRecentPeriod',
-  ];
-  const exceptions = Object.fromEntries(
-    retained.map((key) => [key, usageExceptions[key]]),
-  );
-  const result = analyze(
-    [...retained, 'temperatureUnreviewed'],
-    'export {};',
-    exceptions,
-  );
-  assert.equal(result.errors.length, 1);
-  assert.match(result.errors[0], /^temperatureUnreviewed: no exact literal/);
-  for (const key of retained) {
-    assert.match(exceptions[key], /Four-hour monitoring.*Japanese provenance/);
-    assert.match(
-      analyze([key], `t('${key}')`, { [key]: exceptions[key] }).errors.join(
-        '\n',
-      ),
-      /stale exception/,
-    );
-    assert.match(
-      analyze([], 'export {};', { [key]: exceptions[key] }).errors.join('\n'),
-      /stale exception/,
-    );
-  }
-});
-
-test('partial-history retention is exact and expires when the key is used or removed', () => {
-  const exceptions = { historyPartial: usageExceptions.historyPartial };
-  assert.match(
-    exceptions.historyPartial,
-    /Historical movements \(5b1299b\).*undated-source notice and Japanese review provenance.*explicit i18n removal batch/,
-  );
-  const result = analyze(
-    ['historyPartial', 'historyUnreviewed'],
-    'export {};',
-    exceptions,
-  );
-  assert.equal(result.errors.length, 1);
-  assert.match(result.errors[0], /^historyUnreviewed: no exact literal/);
-  assert.match(
-    analyze(['historyPartial'], "t('historyPartial')", exceptions).errors.join(
-      '\n',
-    ),
-    /stale exception/,
-  );
-  assert.match(
-    analyze([], 'export {};', exceptions).errors.join('\n'),
-    /stale exception/,
-  );
 });
 
 test('Species retention is exact, justified and expires when a consumer returns', () => {
-  assert.equal(Object.keys(retainedSpeciesCopy).length, 64);
+  assert.equal(Object.keys(retainedSpeciesCopy).length, 33);
   for (const key of [
     'taxonomyCreateSpeciesFirst',
     'taxonomyGoToSharedReferences',
@@ -462,7 +360,6 @@ test('real source has no unreviewed orphans or stale exceptions', () => {
   const csvKeys = [...result.catalogs.fr].filter((key) =>
     key.startsWith('csv'),
   );
-  assert.ok(csvKeys.length >= 132, 'Preserve the 132 baseline CSV keys.');
   for (const key of csvKeys) {
     assert.ok(
       result.references.has(key) || Object.hasOwn(retainedPr2Copy, key),

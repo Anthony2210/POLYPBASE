@@ -10,118 +10,23 @@ import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
 export const usageExceptions = Object.freeze({
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
-  exchangePreviewNotice:
-    'B45 form preview (2026-11-18): modal notice explicitly removed at user request; retain the registered FR/EN key pending a dedicated i18n removal batch.',
-  exchangePreviewBoxPlaceholder:
-    'B45 form preview: the functional donation form replaced the free-text box field with a scoped picker. Retain this registered FR/EN key pending a dedicated i18n removal batch.',
-  exchangePreviewInstitutionPlaceholder:
-    'B45 form preview: the functional donation form replaced the free-text institution field with the authorized directory select. Retain this registered FR/EN key pending a dedicated i18n removal batch.',
-  donationRefresh:
-    'B44 institutional exchanges (2026-11-18): refresh button explicitly removed at user request; retain this exact FR/EN key registered during integration pending a dedicated i18n removal batch.',
   auditSummaryAlertResolved:
     'B03/B06 preservation decision: retain the legacy alert summary; current audit rendering uses auditDescriptionAlertResolved.',
   adminTransferText:
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:
     'B02 deferred legacy temperature refusal with no source usage; B03/B06 explicitly preserve it pending permission-copy review.',
-
-  ...Object.fromEntries(
-    ['historyYear', 'qrLabelDownload', 'qrLabelSelectionCount'].map((key) => [
-      key,
-      'Labels/QR and records-history UX fixes (2026-11-27): the QR dialog download button and the "(s)" selection count were removed, and the history date column moved from historyYear to historyDate. Validated EN/JA records block catalog deletion in check-i18n-sections --delta, so retain these keys pending an explicit i18n removal batch.',
-    ]),
-  ),
-
   ...Object.fromEntries(
     [
-      'adminEnvironmentCapacityCount',
       'adminEnvironmentNoProbe',
-      'adminEnvironmentNoZoneResults',
       'adminEnvironmentProbePanel',
       'adminEnvironmentProbesCount',
-      'adminEnvironmentSearchPlaceholder',
-      'adminEnvironmentSettingsPanel',
-      'adminEnvironmentZonePanel',
-      'adminEnvironmentZonesCount',
       'adminProbeNoZone',
-      'adminZoneNoOrganization',
       'adminZoneProbes',
       'adminZonesProbesTitle',
     ].map((key) => [
       key,
-      'Former disabled Administration environment workspace, replaced by Laboratory configuration (2026-11-04); retained until an explicit i18n removal batch decides its keys, including probe labels for the deferred probe phase.',
-    ]),
-  ),
-
-  ...Object.fromEntries(
-    [
-      'historyBlocked',
-      'historyEvidence',
-      'historyEvidenceUnresolved',
-      'historyProposedWeek',
-      'historyReviewRequired',
-    ].map((key) => [
-      key,
-      'Tracking cleanup (2026-11-06): explicitly removed from the movement UI; retain the historical catalogs and Japanese review provenance rather than expanding this frontend patch into an i18n deletion batch.',
-    ]),
-  ),
-
-  ...Object.fromEntries(
-    [
-      'probeAggregateAverage',
-      'probeAggregateCoverage',
-      'probeChartKeyboardDescription',
-      'probeMeasurementCount',
-      'probeNoCollectedProbe',
-      'probePeriod_90d',
-      'probeRawReading',
-      'probeReadingsAction',
-      'probeResetZoom',
-      'probeWindowNext',
-      'probeWindowPrevious',
-    ].map((key) => [
-      key,
-      'Zone thermal charts (2026-11-09): the probe modal, period pills and navigation arrows were replaced by one on-page chart; retain the catalogs and Japanese provenance pending an explicit i18n removal batch.',
-    ]),
-  ),
-
-  ...Object.fromEntries(
-    [
-      'temperatureNoRecent',
-      'probeSilentBadge',
-      'probeSilentDescription',
-      'probeSilentNoReadingDescription',
-    ].map((key) => [
-      key,
-      'Thermal chart simplification (2026-11-10): explicitly removed from the location thermal control; the last reading time keeps old readings distinct from no reading. Retain the catalogs and Japanese provenance pending an explicit i18n removal batch.',
-    ]),
-  ),
-
-  ...Object.fromEntries(
-    [
-      'probeCondensedNotice',
-      'probeCoveragePreview',
-      'probePartialCoverage',
-      'probeTimeZone',
-    ].map((key) => [
-      key,
-      'Location chart simplification (2026-11-11): explicitly removed from the location page at user request; exact bounds and time zone stay in the period control accessible name and title. Retain the catalogs and Japanese provenance pending an explicit i18n removal batch.',
-    ]),
-  ),
-
-  historyPartial:
-    'Historical movements (5b1299b): BoxHistoryStatus now reports loading and errors only; retain the undated-source notice and Japanese review provenance pending an explicit i18n removal batch.',
-
-  ...Object.fromEntries(
-    [
-      'temperatureDailyGap',
-      'temperatureDailyMean',
-      'temperatureDailyPeriod',
-      'temperatureRecentMean',
-      'temperatureRecentPeriod',
-    ].map((key) => [
-      key,
-      'Four-hour monitoring (2026-11-17): the location panel now uses a fixed-window chart and period metrics, not daily statistics or a latest-reading summary. Retain reviewed catalogs and Japanese provenance; translation deletion is outside this change.',
+      'Legacy Administration probe copy; retain pending the deferred probe phase.',
     ]),
   ),
   ...Object.fromEntries(
@@ -130,16 +35,6 @@ export const usageExceptions = Object.freeze({
       'Location chart rework: the thermal summary was removed. Retain the validated English and Japanese translations.',
     ]),
   ),
-  temperatureGap:
-    'B13 thermal-control relabel (cbc513f) superseded it with temperatureDailyGap; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
-  temperatureMeasurement:
-    'B13 thermal-control relabel (cbc513f) superseded it with temperatureRecentMean; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
-  temperatureMissing:
-    'B13 thermal-control relabel (cbc513f) superseded it with temperatureNoRecent and the daily period line; retained with JA validated by the Japanese reviewer (manifest REUSED) pending an explicit i18n removal decision.',
-  zoneMovementHistoricalTotals:
-    'Location history update (2026-11-12): historical entry/exit totals are no longer shown on the chart; retain historical catalog and Japanese review provenance pending an explicit i18n removal batch.',
-  zoneSalinityShort:
-    'Box header cleanup (2026-11-30): the Sal. armoire zone salinity pill was removed from the box sheet header at product request; the zone page still shows the salinity. Validated EN/JA records block catalog deletion in check-i18n-sections --delta, so retain this key pending an explicit i18n removal batch.',
 });
 
 export function isUsageSource(filename) {
