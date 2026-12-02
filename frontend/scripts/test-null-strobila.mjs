@@ -8,7 +8,10 @@ import ts from 'typescript';
 function loadModuleWithRequire(relativePath, requireMap) {
   const source = readFileSync(new URL(relativePath, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
   });
   const exports = {};
   const require = (specifier) => {
@@ -20,24 +23,36 @@ function loadModuleWithRequire(relativePath, requireMap) {
 }
 
 const dateFormat = loadModuleWithRequire('../src/utils/dateFormat.ts', {});
-const audit = loadModuleWithRequire('../src/utils/auditPresentation.ts', { './dateFormat': dateFormat, './userIdentity': loadModuleWithRequire('../src/utils/userIdentity.ts', {}) });
+const audit = loadModuleWithRequire('../src/utils/auditPresentation.ts', {
+  './dateFormat': dateFormat,
+  './userIdentity': loadModuleWithRequire('../src/utils/userIdentity.ts', {}),
+});
 const t = (key) => key;
 
 test('the API type admits null strobilae, distinct from a measured zero', () => {
-  const types = readFileSync(new URL('../src/types.ts', import.meta.url), 'utf8');
+  const types = readFileSync(
+    new URL('../src/types.ts', import.meta.url),
+    'utf8',
+  );
   assert.match(types, /strobila_count: number \| null;/);
 });
 
 test('audit values show an unmeasured strobila count differently from zero', () => {
   assert.equal(audit.formatAuditMetadataValue(null, t), '-');
   assert.equal(audit.formatAuditMetadataValue(0, t), '0');
-  assert.notEqual(audit.formatAuditMetadataValue(null, t), audit.formatAuditMetadataValue(0, t));
+  assert.notEqual(
+    audit.formatAuditMetadataValue(null, t),
+    audit.formatAuditMetadataValue(0, t),
+  );
   assert.equal(audit.formatAuditChange({ avant: null, apres: 0 }, t), '- -> 0');
 });
 
 function hasStrobilaReference(path, source) {
   if (path === 'utils/boxSharing.ts') {
-    source = source.replace(/'observation\.strobila_count':\s*'shareStrobilae'(?=\s*[,}])/, '');
+    source = source.replace(
+      /'observation\.strobila_count':\s*'shareStrobilae'(?=\s*[,}])/,
+      '',
+    );
   }
   return /strobila_count|strobiles/.test(source);
 }
@@ -48,11 +63,21 @@ test('sharing labels are metadata but numerical strobila readers remain detectab
   assert.equal(hasStrobilaReference(path, label), false);
   assert.equal(hasStrobilaReference('other.ts', label), true);
   for (const expression of [
-    'Number(row.strobila_count)', '+row.strobila_count', 'row.strobila_count ?? 0',
-    'row.strobila_count || 0', 'Number(row.strobiles)',
+    'Number(row.strobila_count)',
+    '+row.strobila_count',
+    'row.strobila_count ?? 0',
+    'row.strobila_count || 0',
+    'Number(row.strobiles)',
   ]) {
-    assert.equal(hasStrobilaReference(path, `${label}
-const count = ${expression};`), true, expression);
+    assert.equal(
+      hasStrobilaReference(
+        path,
+        `${label}
+const count = ${expression};`,
+      ),
+      true,
+      expression,
+    );
   }
 });
 
@@ -61,14 +86,26 @@ test('no unreviewed numerical strobila references exist outside the typed API an
   const offenders = [];
   const walk = (directory) => {
     for (const name of readdirSync(directory)) {
-      const path = new URL(`${name}${statSync(new URL(`${directory.href}${name}`)).isDirectory() ? '/' : ''}`, directory);
+      const path = new URL(
+        `${name}${statSync(new URL(`${directory.href}${name}`)).isDirectory() ? '/' : ''}`,
+        directory,
+      );
       if (statSync(path).isDirectory()) walk(path);
-      else if (/\.(ts|tsx)$/.test(name) && hasStrobilaReference(path.pathname.split('/src/')[1], readFileSync(path, 'utf8'))) {
+      else if (
+        /\.(ts|tsx)$/.test(name) &&
+        hasStrobilaReference(
+          path.pathname.split('/src/')[1],
+          readFileSync(path, 'utf8'),
+        )
+      ) {
         offenders.push(path.pathname.split('/src/')[1]);
       }
     }
   };
   walk(root);
   // Sharing metadata labels name the field without coercing its scientific value.
-  assert.deepEqual(offenders.sort(), ['types.ts', 'utils/auditPresentation.ts']);
+  assert.deepEqual(offenders.sort(), [
+    'types.ts',
+    'utils/auditPresentation.ts',
+  ]);
 });

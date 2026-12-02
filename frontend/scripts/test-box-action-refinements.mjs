@@ -87,6 +87,8 @@ function render({
     isTabletLayout: !desktop && !phone,
     canWriteLabData: write,
     canShowStatusButton: status,
+    canEditPlannedWeekday: false,
+    plannedWeekdayValue: catalogues[language].noPlannedWeekday,
     isBoxActive: active,
     isChangingBoxStatus: busy,
     box: {
@@ -272,11 +274,9 @@ for (const language of ['fr', 'en']) {
           )
           .map((node) => [node.props.label, node.props.value]);
       };
-      const labels = [
-        'zoneSalinityShort',
-        'boxSalinityShort',
-        'temperatureShort',
-      ].map((key) => catalogues[language][key]);
+      const labels = ['boxSalinityShort', 'temperatureShort'].map(
+        (key) => catalogues[language][key],
+      );
       const expected = (values) =>
         labels.map((label, index) => [label, values[index]]);
       assert.deepEqual(
@@ -287,11 +287,11 @@ for (const language of ['fr', 'en']) {
           },
           boxSalinity: 0,
         }),
-        expected(['0.0', '0.0', '0.0°C']),
+        expected(['0.0', '0.0°C']),
       );
       assert.deepEqual(
         summaryValues({ boxSalinity: null }),
-        expected(['-', '-', '-']),
+        expected(['-', '-']),
       );
       assert.deepEqual(
         summaryValues({
@@ -300,7 +300,7 @@ for (const language of ['fr', 'en']) {
             latest_temperature: { average_temperature_c: null },
           },
         }),
-        expected(['-', '-', '-']),
+        expected(['-', '-']),
       );
       assert.deepEqual(
         summaryValues({
@@ -310,7 +310,7 @@ for (const language of ['fr', 'en']) {
           },
           boxSalinity: '30.00',
         }),
-        expected(['31.3', '30.0', '-2.3°C']),
+        expected(['30.0', '-2.3°C']),
       );
     });
   }
@@ -397,10 +397,10 @@ test('Box tablet actions retain 64px minimum targets and one row without changin
   );
   assert.match(
     tablet,
-    /\.box-tablet-actions \{ display: flex; gap: var\(--space-2\); \}/,
+    /\.box-tablet-actions \{\s*display: flex;\s*gap: var\(--space-2\);\s*\}/,
   );
   const tabletQrWidth = Number(
-    tablet.match(/\.is-tablet \.box-hero-qr \{ width: (\d+)px/)?.[1],
+    tablet.match(/\.is-tablet \.box-hero-qr \{\s*width: (\d+)px/)?.[1],
   );
   const desktopQrWidth = Number(
     qrCss.match(/\.qr-label--trigger \{[^}]*width: (\d+)px/)?.[1],
@@ -416,7 +416,7 @@ test('Box tablet actions retain 64px minimum targets and one row without changin
   assert.match(tablet, /--qr-label-padding: 4px/);
   assert.match(
     tablet,
-    /\.is-tablet \.box-subculture-glyph \{ transform: rotate\(90deg\); \}/,
+    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
   );
   assert.match(
     tablet,
@@ -424,10 +424,10 @@ test('Box tablet actions retain 64px minimum targets and one row without changin
   );
   assert.match(
     tablet,
-    /\.is-tablet \.box-code-line h2 \{ overflow-wrap: anywhere; white-space: normal; \}/,
+    /\.is-tablet \.box-code-line h2 \{\s*overflow-wrap: anywhere;\s*white-space: normal;\s*\}/,
   );
   assert.match(
     phone,
-    /\.is-phone \.box-header-tools \{ align-self: start; justify-self: end; \}/,
+    /\.is-phone \.box-header-tools \{\s*align-self: start;\s*justify-self: end;\s*\}/,
   );
 });

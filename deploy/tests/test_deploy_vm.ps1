@@ -226,4 +226,56 @@ Assert-True (-not $gateText.Contains("'check'") -and -not $gateText.Contains('ma
 Assert-True (([regex]::Matches($source, "'Django test suite'")).Count -eq 1) 'Test step must exist once.'
 Assert-True (-not $source.Contains('ReviewedMigrationApproval')) 'Obsolete migration approval parameter remains.'
 
+# Migration broker client: opt-in, CI-verified, read-only plan available, and
+# strictly before (never inside) the deploy path. The transport stays faked.
+$migrationParameter = $ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Migration' }
+Assert-True ($null -ne $migrationParameter) 'Migration parameter missing.'
+$validateSet = @($migrationParameter.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' })
+Assert-True ($validateSet.Count -eq 1) 'Migration must be a ValidateSet.'
+$allowed = @($validateSet[0].PositionalArguments | ForEach-Object { $_.Value })
+Assert-True ((($allowed | Sort-Object) -join ',') -ceq 'Apply,Plan') 'Migration accepts only Plan and Apply.'
+
+$guardStart = $source.IndexOf('if ($Migration -and -not $UseVerifiedGitHubCi) {')
+$guardEnd = $source.IndexOf('if ([string]::IsNullOrWhiteSpace($Repository))', $guardStart)
+$guard = [scriptblock]::Create($source.Substring($guardStart, $guardEnd - $guardStart))
+foreach ($case in @(
+    @{ Migration = 'Apply'; UseVerifiedGitHubCi = $false; PreflightOnly = $false; Refused = $true },
+    @{ Migration = 'Plan'; UseVerifiedGitHubCi = $false; PreflightOnly = $false; Refused = $true },
+    @{ Migration = 'Plan'; UseVerifiedGitHubCi = $true; PreflightOnly = $true; Refused = $true },
+    @{ Migration = 'Apply'; UseVerifiedGitHubCi = $true; PreflightOnly = $false; Refused = $false },
+    @{ Migration = ''; UseVerifiedGitHubCi = $false; PreflightOnly = $false; Refused = $false }
+)) {
+    $Migration = $case.Migration
+    $UseVerifiedGitHubCi = $case.UseVerifiedGitHubCi
+    $PreflightOnly = $case.PreflightOnly
+    $refused = $false
+    try { & $guard } catch { $refused = $true }
+    Assert-True ($refused -eq $case.Refused) "Migration guard mismatch for $($case | ConvertTo-Json -Compress)."
+}
+
+$clientStart = $source.IndexOf('    if ($Migration) {', $guardEnd)
+$uploadStep = $source.IndexOf("    Write-Step 'Upload verified deployment executor'")
+$preflightReturn = $source.IndexOf('    if ($PreflightOnly) {', $guardEnd)
+Assert-True ($preflightReturn -lt $clientStart -and $clientStart -lt $uploadStep) 'Migration client must sit after preflight and before any deploy step.'
+$client = [scriptblock]::Create($source.Substring($clientStart, $uploadStep - $clientStart))
+function Invoke-NativeCommand {
+    param([string]$Label, [string]$FilePath, [string[]]$Arguments, [switch]$Capture)
+    $script:MigrationCalls += ,$Arguments
+}
+foreach ($mode in @('Plan', 'Apply')) {
+    $script:MigrationCalls = @()
+    $Migration = $mode
+    & $client | Out-Null
+    Assert-True ($script:MigrationCalls.Count -eq 1) "Exactly one remote call expected for $mode."
+    $call = $script:MigrationCalls[0]
+    $expected = "sudo -n /usr/local/libexec/polypbase-migration-broker $($mode.ToLowerInvariant()) $targetCommit"
+    Assert-True ($call[-1] -ceq $expected) "Unexpected broker command for ${mode}: $($call[-1])"
+    Assert-True ($call[0] -ceq '-batch' -and $call[1] -ceq '-hostkey') 'Plink safeguards changed for the broker.'
+}
+$clientText = $source.Substring($clientStart, $uploadStep - $clientStart)
+foreach ($forbidden in @('pscp', 'systemctl', 'deploy_release', 'polypbase_migrator', 'PASSWORD')) {
+    Assert-True (-not $clientText.Contains($forbidden)) "Migration client must not use $forbidden."
+}
+Write-Host 'MIGRATION_CLIENT_OK'
+
 Write-Host 'POWERSHELL_TESTS_OK'

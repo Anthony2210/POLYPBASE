@@ -654,6 +654,7 @@ function OverviewMiniChart({
           polypCount: point.polyp_count,
           ephyraeCount: point.ephyrae_count,
           salinity: point.salinity_psu,
+          periodTemperature: point.period_temperature,
           environmentLocations:
             point.environment_locations === undefined &&
             point.environment_source_box != null
@@ -683,7 +684,6 @@ function OverviewMiniChart({
         selectionScope={box.id}
         labels={{
           chartTitle: t('overviewChartTitle'),
-          closeDetail: t('close'),
           empty: t(
             !earliestDate && !orderedMeasurements.length
               ? 'overviewNoHistoryEver'
@@ -701,6 +701,7 @@ function OverviewMiniChart({
           temperature: t('temperature'),
           dailyTemperature: t('dailyTemperatureAggregate'),
           temperatureLocale: language,
+          temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
           temperatureMultipleSources: t('temperatureMultipleSources'),
           temperatureCombinedSources: t('temperatureCombinedSources'),
           temperatureHistoricalSource: t('temperatureHistoricalSource'),
@@ -709,8 +710,6 @@ function OverviewMiniChart({
           historicalPeriod: t('historicalTemperaturePeriod'),
           sourceLocation: t('recordedOriginalLocation'),
           temperatureOutsideScale: t('temperatureOutsideScale'),
-          selectedReading:
-            language === 'fr' ? 'Relevé sélectionné' : 'Selected reading',
         }}
       />
     </div>

@@ -4,7 +4,9 @@ import { TABLET_LAYOUT_QUERY } from './useIsTabletLayout';
 
 export function useRecentBoxLimit() {
   // Portrait tablets use the phone search layout, but keep the tablet recent count.
-  const [limit, setLimit] = useState(() => window.matchMedia(TABLET_LAYOUT_QUERY).matches ? 6 : 5);
+  const [limit, setLimit] = useState(() =>
+    window.matchMedia(TABLET_LAYOUT_QUERY).matches ? 6 : 5,
+  );
 
   useEffect(() => {
     const media = window.matchMedia(TABLET_LAYOUT_QUERY);

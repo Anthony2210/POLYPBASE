@@ -20,13 +20,14 @@ import {
 } from '../utils/userIdentity';
 import {
   chartBiologicalValues,
-  dismissPinnedChartDetail,
+  formatPeriodTemperature,
   resolveChartDetail,
   watchChartTooltip,
-  selectedVisibleReading,
   splitMeasurementsOnGaps,
   toggleChartSeries,
+  type FormattedPeriodTemperature,
 } from '../utils/chartBiology';
+import type { RecordPeriodTemperature } from '../types';
 import {
   findChartLocationAtDate,
   findSourceChartLocationAtDate,
@@ -45,6 +46,8 @@ export type TrendMeasurement = {
   user_identity?: ReadableUserIdentity | null;
   note?: string | null;
   environmentLocations?: readonly ChartLocation[] | null;
+  // Server-computed period temperature of the record; null without data.
+  periodTemperature?: RecordPeriodTemperature | null;
   // Explicit Box-creation initial measurement (server origin), never inferred from its date.
   isInitial?: boolean;
 };
@@ -119,7 +122,6 @@ export type TrendEvent = {
 
 type TrendLabels = {
   chartTitle: string;
-  closeDetail?: string;
   empty: string;
   ephyrae: string;
   enteredBy?: string;
@@ -141,14 +143,14 @@ type TrendLabels = {
 
   dailyTemperature?: string;
   temperatureLocale?: string;
+  // Temperature of the period between the previous record and this record.
+  temperatureSincePreviousRecord?: string;
   temperatureMultipleSources?: string;
   temperatureCombinedSources?: string;
   temperatureHistoricalSource?: string;
   historicalTemperature?: string;
   historicalWeek?: string;
   historicalPeriod?: string;
-  selectReading?: string;
-  selectedReading?: string;
   subculture?: string;
 };
 
@@ -176,6 +178,8 @@ type DetailLine = {
     | 'temperature';
   label: string;
   value: string;
+  // Parenthesized min–max range shown at a smaller size after the value.
+  range?: string | null;
 };
 
 type LocationBand = {
@@ -416,9 +420,9 @@ export default function BiologicalTrendChart({
   temperatures?: TrendTemperature[];
   temperatureStatus?: ReactNode;
 }) {
-  const [pinnedDetail, setPinnedDetail] = useState<ActiveDetail | null>(null);
   const [hoveredDetail, setHoveredDetail] = useState<ActiveDetail | null>(null);
   const [focusedDetail, setFocusedDetail] = useState<ActiveDetail | null>(null);
+  const [pointerIsTouch, setPointerIsTouch] = useState(false);
   const chartId = useId();
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -502,69 +506,53 @@ export default function BiologicalTrendChart({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new box scope resets interaction state even though the reset does not read the scope.
   useEffect(() => {
-    setPinnedDetail(null);
     setHoveredDetail(null);
     setFocusedDetail(null);
+    setPointerIsTouch(false);
     setVisibleSeries({ polyps: true, ephyrae: true });
     setTemperatureVisible(true);
   }, [selectionScope]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Reconcile the pin and clear transient details on window changes, not on reading refreshes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Clear transient details on window changes, not on reading refreshes.
   useEffect(() => {
-    setPinnedDetail((current) =>
-      current &&
-      ((current.id.startsWith('temperature-') &&
-        temperatures.some(
-          (point) =>
-            temperaturePointId(point) === current.id &&
-            isTemperatureInRange(point, startDate, endDate),
-        )) ||
-        [...measurements, ...polypStates].some(
-          (measurement) =>
-            getTrendPointId(measurement) === current.id &&
-            measurement.date >= startDate &&
-            measurement.date <= endDate,
-        ))
-        ? current
-        : null,
-    );
     setHoveredDetail(null);
     setFocusedDetail(null);
   }, [startDate, endDate]);
 
-  function toggleDetail(detail: ActiveDetail) {
-    setPinnedDetail((current) => (current?.id === detail.id ? null : detail));
+  // A touch-shown tooltip hides on any scroll outside its own panel; a mouse
+  // hover keeps following its point. Compat mouse events already hide it on a
+  // tap elsewhere, and the plot background click below closes the remaining case.
+  useEffect(() => {
+    if (!pointerIsTouch) return undefined;
+    const canvas = canvasRef.current;
+    const view = canvas?.ownerDocument?.defaultView;
+    if (!view) return undefined;
+    const hideOnScroll = (event: Event) => {
+      if (event.target === tooltipRef.current) return;
+      setHoveredDetail(null);
+    };
+    view.addEventListener('scroll', hideOnScroll, {
+      capture: true,
+      passive: true,
+    });
+    return () => view.removeEventListener('scroll', hideOnScroll, true);
+  }, [pointerIsTouch]);
+
+  function clearDetailTransients() {
+    setHoveredDetail(null);
+    setFocusedDetail(null);
   }
 
-  function dismissPinnedDetail(event: KeyboardEvent<SVGGElement>) {
-    const result = dismissPinnedChartDetail(event.key, pinnedDetail);
-    if (!result.handled) return false;
-    event.preventDefault();
-    setPinnedDetail(result.pinned);
-    return true;
+  function handleDetailKey(event: KeyboardEvent<SVGGElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      clearDetailTransients();
+    }
   }
 
-  function handleDetailKey(
-    event: KeyboardEvent<SVGGElement>,
-    detail: ActiveDetail,
-  ) {
-    if (dismissPinnedDetail(event)) return;
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    toggleDetail(detail);
-  }
-
-  function stopAndToggle(event: MouseEvent<SVGGElement>, detail: ActiveDetail) {
+  function stopBackgroundDismiss(event: MouseEvent<SVGGElement>) {
+    // Keep a tap on a control from dismissing the detail it just revealed.
     event.stopPropagation();
-    toggleDetail(detail);
-  }
-
-  function selectMeasurement(
-    event: MouseEvent<SVGGElement>,
-    detail: ActiveDetail,
-  ) {
-    event.stopPropagation();
-    setPinnedDetail(detail);
   }
 
   const {
@@ -622,31 +610,6 @@ export default function BiologicalTrendChart({
       };
       return { event, x, detail, isDerived, eventTitle };
     });
-  const eventsByX = new Map<number, ActiveDetail[]>();
-  for (const { x, detail } of eventDetails) {
-    const group = eventsByX.get(x) ?? [];
-    group.push(detail);
-    eventsByX.set(x, group);
-  }
-  function selectEvent(
-    clickEvent: MouseEvent<SVGGElement>,
-    x: number,
-    detail: ActiveDetail,
-  ) {
-    const group = eventsByX.get(x);
-    if (!group || group.length === 1) {
-      stopAndToggle(clickEvent, detail);
-      return;
-    }
-    clickEvent.stopPropagation();
-    const index = group.findIndex((item) => item.id === pinnedDetail?.id);
-    const next = group[(index + 1) % group.length];
-    // Keep DOM focus and its exact accessible name aligned with the cycled detail.
-    eventMarkerRefs.current.get(next.id)?.focus();
-    setFocusedDetail(next);
-    setHoveredDetail(next);
-    setPinnedDetail(next);
-  }
   // Every marker stays its own SVG control; only the first label at a shared position is drawn.
   const labelledEventIds = new Set<string>();
   const labelledX = new Set<number>();
@@ -664,6 +627,8 @@ export default function BiologicalTrendChart({
     width - padding.right,
     layout.responsive,
   );
+  // The chain covers every loaded record, including those outside the window:
+  // a plotted record's previous record can sit before the visible range.
   const plottedReadingDetails = visiblePoints.map((measurement) => {
     const x = xPosition(measurement.date);
     const topY = Math.min(
@@ -681,7 +646,18 @@ export default function BiologicalTrendChart({
         'kind' in measurement
           ? `${measurement.title} - ${formatDisplayDate(measurement.date)}`
           : formatDisplayDate(measurement.date),
-      lines: buildMeasurementDetailLines(measurement, labels, locations),
+      lines: buildMeasurementDetailLines(
+        measurement,
+        labels,
+        locations,
+        undefined,
+        'kind' in measurement
+          ? undefined
+          : formatPeriodTemperature(
+              measurement.periodTemperature,
+              labels.temperatureLocale,
+            ),
+      ),
     };
     return { detail, measurement, x };
   });
@@ -704,10 +680,10 @@ export default function BiologicalTrendChart({
       max != null &&
       Number.isFinite(min) &&
       Number.isFinite(max)
-        ? ` (${dailyTemperatureFormat.format(Math.min(min, max))} – ${dailyTemperatureFormat.format(Math.max(min, max))} °C)`
-        : '';
+        ? `(${dailyTemperatureFormat.format(Math.min(min, max))} – ${dailyTemperatureFormat.format(Math.max(min, max))} °C)`
+        : null;
     const temperatureValue = daily
-      ? `${dailyTemperatureFormat.format(point.average_temperature_c)} °C${temperatureRange}`
+      ? `${dailyTemperatureFormat.format(point.average_temperature_c)} °C`
       : (point.week?.valueText ?? String(point.average_temperature_c));
     const detail: ActiveDetail = {
       id: temperaturePointId(point),
@@ -722,6 +698,7 @@ export default function BiologicalTrendChart({
           kind: 'temperature',
           label: daily ? (temperatureLabel ?? '') : `${temperatureLabel} (°C)`,
           value: temperatureValue,
+          range: temperatureRange,
         },
         ...(point.week
           ? [
@@ -742,23 +719,13 @@ export default function BiologicalTrendChart({
               },
             ]
           : []),
-        ...(point.zone_name != null
-          ? [
-              {
-                kind: 'location' as const,
-                label: labels.location,
-                value: point.zone_name,
-              },
-            ]
-          : []),
       ],
     };
     const accessibleLabel = [
       detail.title,
-      `${temperatureLabel}: ${temperatureValue}${daily ? '' : ' °C'}`,
-      point.zone_name != null
-        ? `${labels.location}: ${point.zone_name}`
-        : undefined,
+      `${temperatureLabel}: ${temperatureValue}${
+        daily ? (temperatureRange ? ` ${temperatureRange}` : '') : ' °C'
+      }`,
       outsideScale ? labels.temperatureOutsideScale : undefined,
     ]
       .filter(Boolean)
@@ -771,6 +738,7 @@ export default function BiologicalTrendChart({
       outsideScale,
       accessibleLabel,
       temperatureValue,
+      temperatureRange,
     };
   });
   // Share only the presentation of one daily and one historical point at the
@@ -873,22 +841,6 @@ export default function BiologicalTrendChart({
   const overlappingTemperatures = temperatureDetails.filter(
     ({ x, y }) => (temperatureCountByPosition.get(`${x}:${y}`) ?? 0) > 1,
   );
-  const selectedDetail = selectedVisibleReading(
-    plottedReadingDetails.map(({ detail }) => detail),
-    pinnedDetail?.id ?? null,
-  );
-  const selectedReading =
-    plottedReadingDetails.find(
-      ({ detail }) => detail.id === selectedDetail?.id,
-    ) ?? null;
-  const pinnedVisibleDetail = pinnedDetail?.id.startsWith('temperature-')
-    ? (temperatureDetails.find(({ detail }) => detail.id === pinnedDetail.id)
-        ?.detail ?? null)
-    : pinnedDetail &&
-        (pinnedDetail.id.startsWith('measurement-') ||
-          pinnedDetail.id.startsWith('biological-'))
-      ? selectedDetail
-      : pinnedDetail;
   const liveDetail = (detail: ActiveDetail | null) =>
     detail == null
       ? null
@@ -898,33 +850,30 @@ export default function BiologicalTrendChart({
           ...(temperatureEnabled ? temperatureDetails : []),
         ].find((item) => item.detail.id === detail.id)?.detail ?? null);
   const visibleDetail = resolveChartDetail(
-    liveDetail(pinnedVisibleDetail),
     liveDetail(focusedDetail),
     liveDetail(hoveredDetail),
   );
-  const selectedTemperature = temperatureEnabled
-    ? temperatureDetails.find(
-        ({ detail }) => detail.id === pinnedVisibleDetail?.id,
-      )
-    : null;
-  const selectionX = selectedTemperature?.x ?? selectedReading?.x;
+  // A touch-revealed tooltip must accept pointer events so its content can be
+  // read and scrolled; a mouse hover stays a non-interactive overlay.
+  const tooltipInteractive =
+    pointerIsTouch &&
+    visibleDetail != null &&
+    visibleDetail.id === hoveredDetail?.id;
   const hasTemperatureOverflow = temperatureDetails.some(
     ({ outsideScale }) => outsideScale,
   );
   function handleMeasurementKey(
     event: KeyboardEvent<SVGGElement>,
-    detail: ActiveDetail,
     measurementIndex: number,
     series: 'measurement' | 'temperature' = 'measurement',
   ) {
     const details =
       series === 'temperature' ? temperatureDetails : plottedReadingDetails;
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === 'Escape') {
       event.preventDefault();
-      setPinnedDetail(detail);
+      clearDetailTransients();
       return;
     }
-    if (dismissPinnedDetail(event)) return;
 
     const targetIndex =
       event.key === 'ArrowLeft'
@@ -964,7 +913,7 @@ export default function BiologicalTrendChart({
       className={`bio-trend${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
     >
       <div ref={canvasRef} className="bio-trend-canvas">
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: This is the plot background's pointer dismissal; focusable marks handle Escape and pinned details have a close button. */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: This is the plot background's pointer dismissal; focusable marks handle Escape and details follow hover and focus. */}
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}
         <svg
           ref={svgRef}
@@ -972,7 +921,17 @@ export default function BiologicalTrendChart({
           viewBox={`0 0 ${width} ${countHeight}`}
           role="group"
           aria-label={labels.chartTitle}
-          onClick={() => setPinnedDetail(null)}
+          onPointerDown={(pointerEvent) => {
+            // Touch tooltips stay interactive and are dismissed by a scroll or a tap elsewhere.
+            setPointerIsTouch(
+              pointerEvent.pointerType === 'touch' ||
+                pointerEvent.pointerType === 'pen',
+            );
+          }}
+          onClick={() => {
+            setHoveredDetail(null);
+            setPointerIsTouch(false);
+          }}
         >
           <defs>
             <clipPath id={`${chartId}-temperature-plot`}>
@@ -1051,16 +1010,6 @@ export default function BiologicalTrendChart({
             y2={countHeight - padding.bottom}
           />
 
-          {selectionX != null ? (
-            <line
-              className="bio-trend-selection-guide"
-              x1={selectionX}
-              x2={selectionX}
-              y1={plotTop}
-              y2={countHeight - padding.bottom}
-            />
-          ) : null}
-
           {visibleSeries.polyps &&
             polypSegments.map((segment) => (
               <path
@@ -1134,21 +1083,23 @@ export default function BiologicalTrendChart({
                 // biome-ignore lint/a11y/useSemanticElements: HTML buttons cannot wrap these keyboard-operable SVG plot marks.
                 <g
                   key={getTrendPointId(measurement)}
-                  className={`bio-trend-measurement${'kind' in measurement ? ' is-subculture' : ''}${selectedReading?.detail.id === detail.id ? ' is-selected' : ''}`}
+                  className={`bio-trend-measurement${'kind' in measurement ? ' is-subculture' : ''}`}
                   data-measurement-index={measurementIndex}
                   role="button"
                   tabIndex={0}
-                  aria-pressed={selectedReading?.detail.id === detail.id}
-                  aria-label={`${detail.title}, ${detail.lines.map((item) => `${item.label}: ${item.value}`).join(', ')}`}
-                  onClick={(clickEvent) =>
-                    selectMeasurement(clickEvent, detail)
-                  }
+                  aria-label={`${detail.title}, ${detail.lines
+                    .map(
+                      (item) =>
+                        `${item.label}: ${item.value}${item.range ? ` ${item.range}` : ''}`,
+                    )
+                    .join(', ')}`}
+                  onClick={(clickEvent) => stopBackgroundDismiss(clickEvent)}
                   onMouseEnter={() => setHoveredDetail(detail)}
                   onMouseLeave={() => setHoveredDetail(null)}
                   onFocus={() => setFocusedDetail(detail)}
                   onBlur={() => setFocusedDetail(null)}
                   onKeyDown={(keyEvent) =>
-                    handleMeasurementKey(keyEvent, detail, measurementIndex)
+                    handleMeasurementKey(keyEvent, measurementIndex)
                   }
                 >
                   {visibleSeries.polyps && 'kind' in measurement ? (
@@ -1221,32 +1172,11 @@ export default function BiologicalTrendChart({
                 tabIndex={0}
                 aria-label={detail.accessibleTitle ?? detail.title}
                 transform={`translate(${x} ${padding.top})`}
-                onPointerDown={(pointerEvent) => {
-                  // Do not let the topmost sibling steal focus and reset the cycle before click.
-                  if ((eventsByX.get(x)?.length ?? 0) > 1)
-                    pointerEvent.preventDefault();
-                }}
-                onClick={(clickEvent) => selectEvent(clickEvent, x, detail)}
-                onKeyDown={(keyEvent) => {
-                  if (keyEvent.key === 'Escape') {
-                    keyEvent.preventDefault();
-                    setPinnedDetail(null);
-                    setHoveredDetail(null);
-                    setFocusedDetail(null);
-                  } else handleDetailKey(keyEvent, detail);
-                }}
-                onMouseEnter={() =>
-                  setHoveredDetail(
-                    eventsByX
-                      .get(x)
-                      ?.find((item) => item.id === pinnedDetail?.id) ?? detail,
-                  )
-                }
+                onClick={(clickEvent) => stopBackgroundDismiss(clickEvent)}
+                onKeyDown={(keyEvent) => handleDetailKey(keyEvent)}
+                onMouseEnter={() => setHoveredDetail(detail)}
                 onMouseLeave={() => setHoveredDetail(null)}
-                onFocus={() => {
-                  setPinnedDetail(null);
-                  setFocusedDetail(detail);
-                }}
+                onFocus={() => setFocusedDetail(detail)}
                 onBlur={() => setFocusedDetail(null)}
               >
                 <line
@@ -1314,11 +1244,10 @@ export default function BiologicalTrendChart({
                 // biome-ignore lint/a11y/useSemanticElements: This SVG control keeps the reading, hit area, and keyboard focus together.
                 <g
                   key={detail.id}
-                  className={`bio-trend-temperature-point${selectedTemperature?.detail.id === detail.id ? ' is-selected' : ''}`}
+                  className="bio-trend-temperature-point"
                   role="button"
                   tabIndex={0}
                   data-temperature-index={index}
-                  aria-pressed={selectedTemperature?.detail.id === detail.id}
                   aria-describedby={
                     visibleDetail?.id === detail.id
                       ? `${chartId}-event-detail`
@@ -1329,9 +1258,9 @@ export default function BiologicalTrendChart({
                   onMouseLeave={() => setHoveredDetail(null)}
                   onFocus={() => setFocusedDetail(detail)}
                   onBlur={() => setFocusedDetail(null)}
-                  onClick={(event) => selectMeasurement(event, detail)}
+                  onClick={(event) => stopBackgroundDismiss(event)}
                   onKeyDown={(event) =>
-                    handleMeasurementKey(event, detail, index, 'temperature')
+                    handleMeasurementKey(event, index, 'temperature')
                   }
                 >
                   {observations.map(
@@ -1444,38 +1373,12 @@ export default function BiologicalTrendChart({
         <div
           id={`${chartId}-event-detail`}
           ref={tooltipRef}
-          className={`bio-trend-tooltip${pinnedVisibleDetail?.id === visibleDetail.id ? ' is-pinned' : ''}`}
+          className={`bio-trend-tooltip${tooltipInteractive ? ' is-pinned' : ''}`}
           role="group"
           aria-label={visibleDetail.accessibleTitle ?? visibleDetail.title}
         >
           <div className="bio-trend-tooltip-heading">
             <strong>{visibleDetail.title}</strong>
-            {pinnedVisibleDetail?.id === visibleDetail.id ? (
-              <button
-                type="button"
-                aria-label={labels.closeDetail}
-                onClick={() => {
-                  setPinnedDetail(null);
-                  const series = selectedTemperature
-                    ? 'temperature'
-                    : 'measurement';
-                  const index = selectedTemperature
-                    ? temperatureDetails.indexOf(selectedTemperature)
-                    : selectedReading
-                      ? plottedReadingDetails.indexOf(selectedReading)
-                      : -1;
-                  if (index >= 0) {
-                    svgRef.current
-                      ?.querySelector<SVGGElement>(
-                        `[data-${series}-index="${index}"]`,
-                      )
-                      ?.focus();
-                  }
-                }}
-              >
-                ×
-              </button>
-            ) : null}
           </div>
           {visibleDetail.id.startsWith('measurement-') ||
           visibleDetail.id.startsWith('biological-') ? (
@@ -1486,12 +1389,21 @@ export default function BiologicalTrendChart({
                     (item) =>
                       item.kind === 'polyps' ||
                       item.kind === 'ephyrae' ||
-                      item.kind === 'salinity',
+                      item.kind === 'salinity' ||
+                      item.kind === 'temperature',
                   )
                   .map((item) => (
                     <span key={item.kind} className={`is-${item.kind}`}>
                       <small>{item.label}</small>
-                      <strong>{item.value}</strong>
+                      <strong>
+                        {item.value}
+                        {item.range ? (
+                          <small className="chart-temperature-range">
+                            {' '}
+                            {item.range}
+                          </small>
+                        ) : null}
+                      </strong>
                     </span>
                   ))}
               </div>
@@ -1544,7 +1456,15 @@ export default function BiologicalTrendChart({
                   .map((item) => (
                     <span key={item.kind} className="is-temperature">
                       <small>{item.label}</small>
-                      <strong>{item.value}</strong>
+                      <strong>
+                        {item.value}
+                        {item.range ? (
+                          <small className="chart-temperature-range">
+                            {' '}
+                            {item.range}
+                          </small>
+                        ) : null}
+                      </strong>
                     </span>
                   ))}
               </div>
@@ -1611,7 +1531,6 @@ export default function BiologicalTrendChart({
               setTemperatureVisible((current) => !current);
               const keepOtherSeries = (current: ActiveDetail | null) =>
                 current?.id.startsWith('temperature-') ? null : current;
-              setPinnedDetail(keepOtherSeries);
               setHoveredDetail(keepOtherSeries);
               setFocusedDetail(keepOtherSeries);
             }}
@@ -1642,33 +1561,47 @@ export default function BiologicalTrendChart({
           aria-label={labels.temperature}
         >
           {overlappingTemperatures.map(
-            ({ detail, point, accessibleLabel, temperatureValue }) => (
+            ({
+              detail,
+              point,
+              accessibleLabel,
+              temperatureValue,
+              temperatureRange,
+            }) => (
               <button
                 key={detail.id}
                 type="button"
                 className="bio-trend-event-choice is-temperature"
-                aria-pressed={selectedTemperature?.detail.id === detail.id}
                 aria-label={
                   isDailyTemperature(point) ? accessibleLabel : undefined
                 }
-                onClick={() => setPinnedDetail(detail)}
+                onClick={() => setHoveredDetail(detail)}
                 onFocus={() => setFocusedDetail(detail)}
                 onBlur={() => setFocusedDetail(null)}
                 onMouseEnter={() => setHoveredDetail(detail)}
                 onMouseLeave={() => setHoveredDetail(null)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
-                    setPinnedDetail(null);
-                    setFocusedDetail(null);
-                    setHoveredDetail(null);
+                    event.preventDefault();
+                    clearDetailTransients();
                   }
                 }}
               >
                 <span>
                   {detail.title} —{' '}
-                  {isDailyTemperature(point)
-                    ? temperatureValue
-                    : `${temperatureValue} °C`}
+                  {isDailyTemperature(point) ? (
+                    <>
+                      {temperatureValue}
+                      {temperatureRange ? (
+                        <small className="chart-temperature-range">
+                          {' '}
+                          {temperatureRange}
+                        </small>
+                      ) : null}
+                    </>
+                  ) : (
+                    `${temperatureValue} °C`
+                  )}
                 </span>
                 <small>
                   {point.week ? labels.historicalTemperature : point.zone_name}
@@ -1687,6 +1620,7 @@ function buildMeasurementDetailLines(
   labels: TrendLabels,
   locations: TrendLocation[],
   knownLocationName?: string,
+  periodTemperature?: FormattedPeriodTemperature | null,
 ): DetailLine[] {
   const sourceLocations =
     'kind' in measurement ? null : measurement.environmentLocations;
@@ -1709,6 +1643,16 @@ function buildMeasurementDetailLines(
           })),
         ]
       : chartBiologicalValues(measurement, labels);
+
+  // The period temperature belongs to the record, never to a transplant event.
+  if (periodTemperature && labels.temperatureSincePreviousRecord) {
+    lines.push({
+      kind: 'temperature',
+      label: labels.temperatureSincePreviousRecord,
+      value: periodTemperature.value,
+      range: periodTemperature.range,
+    });
+  }
 
   if (locationName) {
     lines.push({

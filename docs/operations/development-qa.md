@@ -329,10 +329,24 @@ Before making a requested commit, verify that every file is in scope and no loca
 
 - `dev.ps1` (no mode) starts the backend dev server (Django on `http://127.0.0.1:8000`) and the frontend dev server (Vite on `http://127.0.0.1:5173`, restricted to localhost). Stop both with Ctrl+C. The backend uses its usual local settings.
 - `dev.ps1 test` runs the tests related to the files changed versus the merge base with `origin/main`, using the same selection as CI (`scripts/ci_changes.py`): frontend tests (`npm run test:all`) when frontend files changed, backend tests for the changed apps (or both shards via `scripts/run_backend_test_shard.py` for configuration-level changes), unit tests for changed `scripts/test_*.py` files, and `deploy/tests` for deployment script changes. The PostgreSQL CI suite is not run here; it needs the disposable instance described above.
-- `dev.ps1 check` runs a subset of the CI checks, on the changed files and commits versus `origin/main`: commit headlines (`scripts/check_commit_messages.py`), ruff and Biome on the changed files (`scripts/check_changed_quality.py`), `tsc` (`npm run typecheck`, when frontend files changed), and the docs check (`scripts/check_docs.py`). It does not run the other CI checks: `gen_api_doc.py --check` and `sync_agent_skills.py --check`, the CSS check and the production build (`check:css`, `vite build`), the lazy-chunk and inline-script build checks, the frontend and backend test suites, or the CI unit tests of the check scripts themselves. The PR title cannot be checked locally — it only exists once the PR is opened — so only commit headlines are checked here; CI checks the PR title on `pull_request` events.
+- `dev.ps1 check` runs a subset of the CI checks, on the changed files and commits versus `origin/main`: commit headlines (`scripts/check_commit_messages.py`), the changed-lines lint and format gate (`scripts/check_changed_quality.py`, see below), `tsc` (`npm run typecheck`, when frontend files changed), and the docs check (`scripts/check_docs.py`). It does not run the other CI checks: `gen_api_doc.py --check` and `sync_agent_skills.py --check`, the CSS check and the production build (`check:css`, `vite build`), the lazy-chunk and inline-script build checks, the frontend and backend test suites, or the CI unit tests of the check scripts themselves. The PR title cannot be checked locally — it only exists once the PR is opened — so only commit headlines are checked here; CI checks the PR title on `pull_request` events.
 - `dev.ps1 check -Fast` runs only the fast part: commit headlines plus changed-file quality.
 
 Each failed check names the check and how to fix it.
+
+### Changed-lines lint gate
+
+`scripts/check_changed_quality.py` (CI's `changed-quality` job, and `dev.ps1 check`/`check -Fast` through the pre-push hook) separates formatting from linting:
+
+- **Formatting is whole-file.** `ruff format --check` and Biome's formatter run over every changed file, so format drift anywhere in a touched file fails the gate, even on lines the change did not touch. The tree is formatted, so this stays cheap and keeps it that way.
+- **Lint fails only on changed lines.** `ruff check` and Biome lint report their diagnostics as JSON, and a diagnostic fails the gate only when the line it points at is one the pull request really added or modified. Diagnostics on untouched lines of a touched file are pre-existing lint debt: the summary reports them as a warning with a count, and they never fail the gate.
+
+The changed lines come from the pull request's diff (merge base of the PR base and HEAD, to HEAD, `git diff -U0`), with two special cases:
+
+- Every line of a new file counts as changed; new files are never filtered.
+- Commits listed in `.git-blame-ignore-revs` are mechanical: lines changed only by such a commit do not count. When one of them is in the PR's commit range, the gate re-examines the added lines with `git blame --ignore-revs-file` and keeps only the lines a real PR commit touched. The list is read from the base commit only (`git show <base>:.git-blame-ignore-revs`), never from the PR head, and entries must be full 40-character SHAs, so a PR cannot exclude its own commits and adding an entry needs its own reviewed PR. If the file is absent at the base, or an entry is not a full SHA or does not resolve, nothing is excluded and every added line counts.
+
+Tool output that is not readable JSON, diagnostics that name a file outside the checked batch, or diagnostics the tool did not print fail the gate instead of letting it pass partially.
 
 ### Line endings on Windows checkouts
 
@@ -354,6 +368,17 @@ The end-to-end test `scripts/test_dev_ps1.py` proves that a commit with an inval
 ```powershell
 uv run --frozen python -B -m unittest discover -s scripts -p test_dev_ps1.py
 ```
+
+## Updating a branch after the frontend format commit
+
+The whole frontend was formatted once with Biome (`frontend/biome.json`). Its commit is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone so `git blame` skips it.
+
+A branch started before that commit conflicts wherever it changed a reformatted file. Merge `origin/main`; never rebase:
+
+1. `git fetch origin`, then merge `main` as it was just before the format commit, resolving any real conflicts as usual: `git merge <format-sha>^`, where `<format-sha>` is the SHA in `.git-blame-ignore-revs`.
+2. `git merge origin/main`. For each conflicted frontend file, take your own branch's version (`git checkout --ours -- <file>`), then from `frontend/` run `npx biome format --write <file>` with the repo config and `git add` it. Taking your side is only safe when the format commit is the sole change `main` made to that file since step 1: if `git log --oneline HEAD..MERGE_HEAD -- <file>` lists any other commit, resolve that file by hand.
+3. Format the other frontend files your branch changes too (`git diff --name-only origin/main...HEAD -- frontend`): a cleanly merged hunk can keep the old layout, and the CI changed-file gate checks whole files.
+4. Run the tests (`npm run test:all` and `npm run typecheck` from `frontend/`, or `scripts/dev.ps1 test`), then commit the merge.
 
 ## Migrations and existing data
 

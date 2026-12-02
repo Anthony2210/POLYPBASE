@@ -5,9 +5,15 @@ import vm from 'node:vm';
 
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/utils/confirmActionResolver.ts', import.meta.url), 'utf8');
+const source = readFileSync(
+  new URL('../src/utils/confirmActionResolver.ts', import.meta.url),
+  'utf8',
+);
 const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
 });
 const exports = {};
 vm.runInNewContext(outputText, { exports });
@@ -15,7 +21,10 @@ vm.runInNewContext(outputText, { exports });
 test('a first confirmation request is accepted and stays pending', () => {
   const resolver = exports.createPendingResolver();
   const values = [];
-  assert.equal(resolver.request((value) => values.push(value)), true);
+  assert.equal(
+    resolver.request((value) => values.push(value)),
+    true,
+  );
   assert.equal(resolver.isPending(), true);
   assert.deepEqual(values, []);
 });
@@ -24,8 +33,14 @@ test('a second request is declined without orphaning the first resolver', () => 
   const resolver = exports.createPendingResolver();
   const first = [];
   const second = [];
-  assert.equal(resolver.request((value) => first.push(value)), true);
-  assert.equal(resolver.request((value) => second.push(value)), false);
+  assert.equal(
+    resolver.request((value) => first.push(value)),
+    true,
+  );
+  assert.equal(
+    resolver.request((value) => second.push(value)),
+    false,
+  );
   assert.equal(resolver.settle(true), true);
   assert.deepEqual(first, [true]);
   assert.deepEqual(second, []);
@@ -45,13 +60,19 @@ test('a new confirmation can be requested after the previous one settles', () =>
   const resolver = exports.createPendingResolver();
   resolver.request(() => {});
   resolver.settle(true);
-  assert.equal(resolver.request(() => {}), true);
+  assert.equal(
+    resolver.request(() => {}),
+    true,
+  );
 });
 
 test('a confirmation still pending when its owner unmounts resolves as cancelled', () => {
   const resolver = exports.createPendingResolver();
   const values = [];
-  assert.equal(resolver.request((value) => values.push(value)), true);
+  assert.equal(
+    resolver.request((value) => values.push(value)),
+    true,
+  );
   // The hook settles its own resolver in its unmount cleanup.
   assert.equal(resolver.settle(false), true);
   assert.deepEqual(values, [false]);
@@ -63,7 +84,10 @@ test('a later confirmation opens and resolves normally after an unmount cancella
   resolver.request(() => {});
   resolver.settle(false);
   const values = [];
-  assert.equal(resolver.request((value) => values.push(value)), true);
+  assert.equal(
+    resolver.request((value) => values.push(value)),
+    true,
+  );
   assert.equal(resolver.isPending(), true);
   assert.equal(resolver.settle(true), true);
   assert.deepEqual(values, [true]);

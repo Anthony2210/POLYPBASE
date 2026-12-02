@@ -150,7 +150,7 @@ test('zone page contains box-detail grid areas without implicit page columns', (
     assert.match(
       boxStylesSource,
       new RegExp(
-        `\\.box-page-grid > \\.${selector} \\{ grid-area: ${area}; \\}`,
+        `\\.box-page-grid > \\.${selector} \\{\\s*grid-area: ${area};\\s*\\}`,
       ),
     );
     assert.doesNotMatch(
@@ -281,7 +281,7 @@ test('salinity uses server capability for correction versus a new reading', () =
   );
   assert.match(
     appSource,
-    /apiPost<ThermalZone>\(`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
+    /apiPost<ThermalZone>\(\s*`\/api\/thermal-zones\/\$\{zoneId\}\/salinity\/`/,
   );
   assert.match(detailSource, /salinity_edit_window_expired/);
   assert.match(

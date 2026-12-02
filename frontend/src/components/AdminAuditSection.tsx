@@ -106,10 +106,12 @@ export default function AdminAuditSection({
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
-  const [state, setState] = useState<AdminAuditState<AdminAuditLogEntry>>(
-    () => createAdminAuditState(activeOrganizationId),
+  const [state, setState] = useState<AdminAuditState<AdminAuditLogEntry>>(() =>
+    createAdminAuditState(activeOrganizationId),
   );
-  const [familyOptions, setFamilyOptions] = useState<AdminAuditFamilyOption[] | null>(null);
+  const [familyOptions, setFamilyOptions] = useState<
+    AdminAuditFamilyOption[] | null
+  >(null);
   const [familyFilter, setFamilyFilter] = useState<AuditFamily | ''>('');
   const [dateFilter, setDateFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -140,23 +142,30 @@ export default function AdminAuditSection({
       });
 
       try {
-        const response = await apiGet<AdminAuditLogResponse>(`/api/accounts/audit-log/?${query}`);
+        const response = await apiGet<AdminAuditLogResponse>(
+          `/api/accounts/audit-log/?${query}`,
+        );
         if (!isActive || requestGeneration.current !== generation) return;
-        setState((current) => applyAdminAuditOutcome(current, {
-          kind: 'initial-page',
-          organizationId: activeOrganizationId,
-          page: response,
-        }));
+        setState((current) =>
+          applyAdminAuditOutcome(current, {
+            kind: 'initial-page',
+            organizationId: activeOrganizationId,
+            page: response,
+          }),
+        );
         setFamilyOptions(response.family_options ?? []);
       } catch (requestError) {
         if (!isActive || requestGeneration.current !== generation) return;
-        setState((current) => applyAdminAuditOutcome(current, {
-          kind: 'initial-error',
-          organizationId: activeOrganizationId,
-          message: getErrorMessage(requestError),
-        }));
+        setState((current) =>
+          applyAdminAuditOutcome(current, {
+            kind: 'initial-error',
+            organizationId: activeOrganizationId,
+            message: getErrorMessage(requestError),
+          }),
+        );
       } finally {
-        if (isActive && requestGeneration.current === generation) setIsLoading(false);
+        if (isActive && requestGeneration.current === generation)
+          setIsLoading(false);
       }
     }
 
@@ -182,20 +191,26 @@ export default function AdminAuditSection({
 
     try {
       setIsLoadingMore(true);
-      const response = await apiGet<AdminAuditLogResponse>(`/api/accounts/audit-log/?${query}`);
+      const response = await apiGet<AdminAuditLogResponse>(
+        `/api/accounts/audit-log/?${query}`,
+      );
       if (requestGeneration.current !== generation) return;
-      setState((current) => applyAdminAuditOutcome(current, {
-        kind: 'load-more-page',
-        organizationId: activeOrganizationId,
-        page: response,
-      }));
+      setState((current) =>
+        applyAdminAuditOutcome(current, {
+          kind: 'load-more-page',
+          organizationId: activeOrganizationId,
+          page: response,
+        }),
+      );
     } catch (requestError) {
       if (requestGeneration.current !== generation) return;
-      setState((current) => applyAdminAuditOutcome(current, {
-        kind: 'load-more-error',
-        organizationId: activeOrganizationId,
-        message: getErrorMessage(requestError),
-      }));
+      setState((current) =>
+        applyAdminAuditOutcome(current, {
+          kind: 'load-more-error',
+          organizationId: activeOrganizationId,
+          message: getErrorMessage(requestError),
+        }),
+      );
     } finally {
       if (requestGeneration.current === generation) setIsLoadingMore(false);
     }
@@ -205,8 +220,13 @@ export default function AdminAuditSection({
     () => groupAuditEntriesByDay(state.entries, (entry) => entry.effective_at),
     [state.entries],
   );
-  const counts = new Map(familyOptions?.map((option) => [option.key, option.count]) ?? []);
-  const allCount = familyOptions?.reduce((total, option) => total + option.count, 0);
+  const counts = new Map(
+    familyOptions?.map((option) => [option.key, option.count]) ?? [],
+  );
+  const allCount = familyOptions?.reduce(
+    (total, option) => total + option.count,
+    0,
+  );
 
   function selectFamily(family: AuditFamily | '') {
     if (family === familyFilter) return;
@@ -215,7 +235,10 @@ export default function AdminAuditSection({
   }
 
   return (
-    <section className="admin-section admin-audit-section admin-audit-page" id="admin-history">
+    <section
+      className="admin-section admin-audit-section admin-audit-page"
+      id="admin-history"
+    >
       <header className="box-inventory-heading">
         <div>
           <h2>{t('adminAuditTitle')}</h2>
@@ -223,7 +246,11 @@ export default function AdminAuditSection({
       </header>
 
       <div className="admin-audit-filter-bar">
-        <div className="admin-audit-family-filters" role="group" aria-label={t('adminAuditFilterFamily')}>
+        <div
+          className="admin-audit-family-filters"
+          role="group"
+          aria-label={t('adminAuditFilterFamily')}
+        >
           <FamilyFilterButton
             count={allCount}
             isSelected={familyFilter === ''}
@@ -285,7 +312,9 @@ export default function AdminAuditSection({
         {!isLoading && state.hasMore ? (
           <div className="admin-audit-pagination">
             {state.loadMoreError ? (
-              <p className="admin-audit-pagination-error" role="alert">{state.loadMoreError}</p>
+              <p className="admin-audit-pagination-error" role="alert">
+                {state.loadMoreError}
+              </p>
             ) : null}
             <button
               className="admin-audit-load-more"
@@ -338,8 +367,12 @@ function AdminAuditRow({
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
-  const hasInlineBoxSummary = Boolean(entry.box_reference && getAuditBoxSummaryParts(entry, t));
-  const hasSubcultureSummary = hasAuditSubcultureSummary(entry.business_details);
+  const hasInlineBoxSummary = Boolean(
+    entry.box_reference && getAuditBoxSummaryParts(entry, t),
+  );
+  const hasSubcultureSummary = hasAuditSubcultureSummary(
+    entry.business_details,
+  );
   const targetLabel = getAuditTargetLabel(entry, t);
 
   return (
@@ -348,7 +381,10 @@ function AdminAuditRow({
         <time className="admin-audit-time" dateTime={entry.effective_at}>
           {formatAuditTime(entry.effective_at)}
         </time>
-        <strong className="admin-audit-author">{formatReadableUserIdentity(entry.user_identity) || t('historicalUser')}</strong>
+        <strong className="admin-audit-author">
+          {formatReadableUserIdentity(entry.user_identity) ||
+            t('historicalUser')}
+        </strong>
         <div className="admin-audit-main">
           <AuditPrimarySummary
             boxReference={entry.box_reference}
@@ -358,7 +394,8 @@ function AdminAuditRow({
             onOpenBox={onOpenBox}
             t={t}
           />
-          {hasInlineBoxSummary || hasSubcultureSummary ? null : entry.box_reference ? (
+          {hasInlineBoxSummary ||
+          hasSubcultureSummary ? null : entry.box_reference ? (
             <div className="admin-audit-target">
               <BoxTrackingPreview
                 boxId={entry.box_reference.id}
@@ -370,9 +407,16 @@ function AdminAuditRow({
               />
             </div>
           ) : targetLabel && !hasAuditManualEnvironmentTarget(entry) ? (
-            <div className="admin-audit-target"><span>{targetLabel}</span></div>
+            <div className="admin-audit-target">
+              <span>{targetLabel}</span>
+            </div>
           ) : null}
-          <AuditInlineBusinessSummary entry={entry} description={entry.description} details={entry.business_details} t={t} />
+          <AuditInlineBusinessSummary
+            entry={entry}
+            description={entry.description}
+            details={entry.business_details}
+            t={t}
+          />
           <AuditContextSummary
             context={entry.context}
             hidePrimaryResource={hasInlineBoxSummary || hasSubcultureSummary}

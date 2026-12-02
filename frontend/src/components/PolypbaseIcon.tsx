@@ -103,7 +103,9 @@ const iconPaths = {
       <path d="M3 12h5M3 7v5" />
     </>
   ),
-  logout: <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />,
+  logout: (
+    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+  ),
   probe: (
     <>
       <path d="M12 4v11M10 15h4v3a2 2 0 01-4 0v-3z" />
@@ -169,11 +171,30 @@ const iconPaths = {
 export type PolypbaseIconName = keyof typeof iconPaths;
 
 const genericIconNames = new Set<PolypbaseIconName>([
-  'chevron-left', 'chevron-right', 'chevron-up', 'chevron-down',
-  'chevrons-left', 'chevrons-right', 'close', 'plus', 'minus',
-  'search', 'reset-filter', 'check', 'info', 'download', 'print',
-  'edit', 'delete', 'archive', 'restore', 'logout', 'overview', 'export-data',
-  'settings', 'user',
+  'chevron-left',
+  'chevron-right',
+  'chevron-up',
+  'chevron-down',
+  'chevrons-left',
+  'chevrons-right',
+  'close',
+  'plus',
+  'minus',
+  'search',
+  'reset-filter',
+  'check',
+  'info',
+  'download',
+  'print',
+  'edit',
+  'delete',
+  'archive',
+  'restore',
+  'logout',
+  'overview',
+  'export-data',
+  'settings',
+  'user',
 ]);
 
 type PolypbaseIconProps = Omit<SVGProps<SVGSVGElement>, 'children'> & {
@@ -190,7 +211,9 @@ export default function PolypbaseIcon({
   ...props
 }: PolypbaseIconProps) {
   const iconClass = genericIconNames.has(name) ? 'polypbase-icon--ui' : '';
-  const classes = ['polypbase-icon', iconClass, className].filter(Boolean).join(' ');
+  const classes = ['polypbase-icon', iconClass, className]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <svg

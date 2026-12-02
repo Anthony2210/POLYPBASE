@@ -1783,7 +1783,9 @@ const chart = load('components/BiologicalTrendChart.tsx', {
   'd3-shape': shapes,
   '../utils/userIdentity': load('utils/userIdentity.ts'),
   '../utils/dateFormat': load('utils/dateFormat.ts'),
-  '../utils/chartBiology': load('utils/chartBiology.ts'),
+  '../utils/chartBiology': load('utils/chartBiology.ts', {
+    './environmentFormat': load('utils/environmentFormat.ts'),
+  }),
   '../utils/chartLocations': load('utils/chartLocations.ts'),
   '../utils/environmentFormat': load('utils/environmentFormat.ts'),
 });

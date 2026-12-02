@@ -1,0 +1,28 @@
+[Unit]
+Description=Polypbase iMinilide probe freshness check
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=polypbase
+Group=polypbase
+WorkingDirectory=/srv/polypbase/app/backend
+EnvironmentFile=/srv/polypbase/app/backend/.env
+Environment=PYTHONUNBUFFERED=1
+# Read-only check: exits 1 while one or more active collected probes have had
+# no new reading for longer than PROBE_FRESHNESS_THRESHOLD_MINUTES, which shows
+# the unit as failed locally; the admin email itself is throttled to one per
+# hour. No OnFailure= is attached, so a stale probe never triggers another alert.
+ExecStart=/srv/polypbase/app/.venv/bin/python manage.py check_probe_freshness
+TimeoutStartSec=5min
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+UMask=0077
+# Shares the throttle marker directory with polypbase-alert@.service:
+# PrivateTmp wipes /tmp after every activation, so it cannot hold them.
+StateDirectory=polypbase-ops-alerts
+StateDirectoryMode=0700

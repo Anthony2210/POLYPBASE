@@ -15,7 +15,11 @@ import type {
 } from '../types';
 import ModalPortal from './ModalPortal';
 
-export type BoxLifecycleAction = 'qualify' | 'deactivate' | 'reactivate' | 'assign';
+export type BoxLifecycleAction =
+  | 'qualify'
+  | 'deactivate'
+  | 'reactivate'
+  | 'assign';
 
 export type BoxLifecycleSubmission =
   | { action: 'qualify'; payload: BoxQualifyPayload }
@@ -52,38 +56,59 @@ export default function BoxLifecycleModal({
   t: Translator;
   zones: ThermalZone[];
 }) {
-  const { dialogRef, initialFocusRef, isBusy, close, submit } = useMutationDialog<HTMLButtonElement>(isSaving, onClose);
-  const [targetStatus, setTargetStatus] = useState<'active' | 'inactive'>(initialTargetStatus);
+  const { dialogRef, initialFocusRef, isBusy, close, submit } =
+    useMutationDialog<HTMLButtonElement>(isSaving, onClose);
+  const [targetStatus, setTargetStatus] = useState<'active' | 'inactive'>(
+    initialTargetStatus,
+  );
   const [zoneId, setZoneId] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
   const [notes, setNotes] = useState('');
   const availableZones = useMemo(
-    () => zones.filter((zone) => zone.is_active).sort((first, second) => (
-      first.name.localeCompare(second.name, 'fr', { numeric: true, sensitivity: 'base' })
-    )),
+    () =>
+      zones
+        .filter((zone) => zone.is_active)
+        .sort((first, second) =>
+          first.name.localeCompare(second.name, 'fr', {
+            numeric: true,
+            sensitivity: 'base',
+          }),
+        ),
     [zones],
   );
-  const lastLocation = useMemo(() => (
-    box.last_location
-    ?? [...(box.locations ?? [])].sort((first, second) => (
-      second.starts_at.localeCompare(first.starts_at)
-    ))[0]
-    ?? null
-  ), [box.last_location, box.locations]);
-  const reusableLastZone = action === 'reactivate' && lastLocation
-    ? availableZones.find((zone) => zone.id === lastLocation.thermal_zone.id) ?? null
-    : null;
+  const lastLocation = useMemo(
+    () =>
+      box.last_location ??
+      [...(box.locations ?? [])].sort((first, second) =>
+        second.starts_at.localeCompare(first.starts_at),
+      )[0] ??
+      null,
+    [box.last_location, box.locations],
+  );
+  const reusableLastZone =
+    action === 'reactivate' && lastLocation
+      ? (availableZones.find(
+          (zone) => zone.id === lastLocation.thermal_zone.id,
+        ) ?? null)
+      : null;
   const isQualification = action === 'qualify';
   const qualifyingAsActive = isQualification && targetStatus === 'active';
   const needsRequiredZone = action === 'reactivate' || action === 'assign';
-  const showsZoneChoice = needsRequiredZone || (qualifyingAsActive && box.thermal_zone == null);
-  const showsReason = action === 'deactivate' || (isQualification && targetStatus === 'inactive');
-  const activeWithoutLocation = qualifyingAsActive && box.thermal_zone == null && zoneId == null;
-  const canSubmit = !isBusy
-    && (!needsRequiredZone || zoneId != null)
-    && (action !== 'deactivate' || Boolean(reason.trim()))
-    && (!isQualification || targetStatus === 'active' || Boolean(reason.trim()) || reasonMissing);
+  const showsZoneChoice =
+    needsRequiredZone || (qualifyingAsActive && box.thermal_zone == null);
+  const showsReason =
+    action === 'deactivate' || (isQualification && targetStatus === 'inactive');
+  const activeWithoutLocation =
+    qualifyingAsActive && box.thermal_zone == null && zoneId == null;
+  const canSubmit =
+    !isBusy &&
+    (!needsRequiredZone || zoneId != null) &&
+    (action !== 'deactivate' || Boolean(reason.trim())) &&
+    (!isQualification ||
+      targetStatus === 'active' ||
+      Boolean(reason.trim()) ||
+      reasonMissing);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,16 +120,17 @@ export default function BoxLifecycleModal({
     if (action === 'qualify') {
       await onSubmit({
         action,
-        payload: targetStatus === 'active'
-          ? {
-              target_status: 'active',
-              thermal_zone_id: box.thermal_zone == null ? zoneId : undefined,
-            }
-          : {
-              target_status: 'inactive',
-              reason: reasonMissing ? '' : reason.trim(),
-              reason_missing_from_history: reasonMissing,
-            },
+        payload:
+          targetStatus === 'active'
+            ? {
+                target_status: 'active',
+                thermal_zone_id: box.thermal_zone == null ? zoneId : undefined,
+              }
+            : {
+                target_status: 'inactive',
+                reason: reasonMissing ? '' : reason.trim(),
+                reason_missing_from_history: reasonMissing,
+              },
       });
       return;
     }
@@ -139,7 +165,11 @@ export default function BoxLifecycleModal({
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop box-lifecycle-backdrop" role="presentation" onMouseDown={close}>
+      <div
+        className="modal-backdrop box-lifecycle-backdrop"
+        role="presentation"
+        onMouseDown={close}
+      >
         <section
           ref={dialogRef}
           tabIndex={-1}
@@ -152,10 +182,16 @@ export default function BoxLifecycleModal({
         >
           <header className="box-lifecycle-heading">
             <div>
-
               <h2 id="box-lifecycle-title">{t(titleKey)}</h2>
             </div>
-            <button ref={initialFocusRef} type="button" aria-label={t('close')} title={t('close')} disabled={isBusy} onClick={close}>
+            <button
+              ref={initialFocusRef}
+              type="button"
+              aria-label={t('close')}
+              title={t('close')}
+              disabled={isBusy}
+              onClick={close}
+            >
               <X aria-hidden="true" size={19} />
             </button>
           </header>
@@ -172,7 +208,9 @@ export default function BoxLifecycleModal({
             {isQualification ? (
               <fieldset className="box-lifecycle-status-choice">
                 <legend>{t('boxLifecycleTargetStatus')}</legend>
-                <label className={targetStatus === 'active' ? 'is-selected' : ''}>
+                <label
+                  className={targetStatus === 'active' ? 'is-selected' : ''}
+                >
                   <input
                     type="radio"
                     name="target-status"
@@ -187,7 +225,9 @@ export default function BoxLifecycleModal({
                   />
                   <span>{t('boxLifecycleStatusActive')}</span>
                 </label>
-                <label className={targetStatus === 'inactive' ? 'is-selected' : ''}>
+                <label
+                  className={targetStatus === 'inactive' ? 'is-selected' : ''}
+                >
                   <input
                     type="radio"
                     name="target-status"
@@ -213,7 +253,11 @@ export default function BoxLifecycleModal({
                       <strong>{lastLocation.thermal_zone.name}</strong>
                     </span>
                     {reusableLastZone ? (
-                      <button type="button" disabled={isBusy} onClick={() => setZoneId(reusableLastZone.id)}>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setZoneId(reusableLastZone.id)}
+                      >
                         {t('boxLifecycleReuseLastLocation')}
                       </button>
                     ) : (
@@ -223,19 +267,33 @@ export default function BoxLifecycleModal({
                 ) : null}
                 <label className="box-lifecycle-field">
                   <span>
-                    {t(needsRequiredZone ? 'boxLifecycleNewLocationRequired' : 'boxLifecycleLocationOptional')}
+                    {t(
+                      needsRequiredZone
+                        ? 'boxLifecycleNewLocationRequired'
+                        : 'boxLifecycleLocationOptional',
+                    )}
                   </span>
                   <select
                     value={zoneId ?? ''}
                     disabled={isBusy}
                     required={needsRequiredZone}
-                    onChange={(event) => setZoneId(event.target.value ? Number(event.target.value) : null)}
+                    onChange={(event) =>
+                      setZoneId(
+                        event.target.value ? Number(event.target.value) : null,
+                      )
+                    }
                   >
                     <option value="">
-                      {t(needsRequiredZone ? 'boxLifecycleChooseLocation' : 'boxLifecycleKeepWithoutLocation')}
+                      {t(
+                        needsRequiredZone
+                          ? 'boxLifecycleChooseLocation'
+                          : 'boxLifecycleKeepWithoutLocation',
+                      )}
                     </option>
                     {availableZones.map((zone) => (
-                      <option key={zone.id} value={zone.id}>{zone.name}</option>
+                      <option key={zone.id} value={zone.id}>
+                        {zone.name}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -281,7 +339,7 @@ export default function BoxLifecycleModal({
               </label>
             ) : null}
 
-            {(action === 'reactivate' || action === 'assign') ? (
+            {action === 'reactivate' || action === 'assign' ? (
               <label className="box-lifecycle-field">
                 <span>{t('boxLifecycleNotes')}</span>
                 <textarea
@@ -294,14 +352,25 @@ export default function BoxLifecycleModal({
               </label>
             ) : null}
 
-            {error ? <p className="inline-error box-lifecycle-error">{error}</p> : null}
+            {error ? (
+              <p className="inline-error box-lifecycle-error">{error}</p>
+            ) : null}
 
             <footer className="box-lifecycle-actions">
-              <button className="secondary-button" type="button" disabled={isBusy} onClick={close}>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={isBusy}
+                onClick={close}
+              >
                 {t('confirmCancel')}
               </button>
               <button
-                className={action === 'deactivate' ? 'primary-button is-danger' : 'primary-button'}
+                className={
+                  action === 'deactivate'
+                    ? 'primary-button is-danger'
+                    : 'primary-button'
+                }
                 type="submit"
                 disabled={!canSubmit}
               >

@@ -65,7 +65,9 @@ const trendChart = loadModule('../src/components/BiologicalTrendChart.tsx', {
   'd3-shape': shapes,
   '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),
   '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
-  '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts'),
+  '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
+    './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
+  }),
   '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
   '../utils/environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
 });
@@ -2061,7 +2063,9 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       'd3-shape': shapes,
       '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),
       '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
-      '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts'),
+      '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
+        './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
+      }),
       '../utils/chartLocations': chartLocations,
       '../utils/environmentFormat': loadModule(
         '../src/utils/environmentFormat.ts',
@@ -2087,24 +2091,23 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       node.props.onFocus();
       const detail = details.at(-1);
       assert.equal(detail.date, expected.date);
+      const value = `${new Intl.NumberFormat(
+        view.chart.labels.temperatureLocale,
+        {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        },
+      ).format(expected.average_temperature_c)} °C`;
       assert.ok(
         detail.lines.some(
-          (line) =>
-            line.kind === 'temperature' &&
-            line.value ===
-              `${new Intl.NumberFormat(view.chart.labels.temperatureLocale, {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              }).format(expected.average_temperature_c)} °C`,
+          (line) => line.kind === 'temperature' && line.value === value,
         ),
       );
       assert.ok(
-        detail.lines.some(
-          (line) =>
-            line.kind === 'location' && line.value === expected.zone_name,
-        ),
+        detail.lines.every((line) => line.kind !== 'location'),
+        'The temperature detail carries no location line',
       );
-      assert.ok(node.props['aria-label'].includes(expected.zone_name));
+      assert.ok(node.props['aria-label'].includes(value));
     });
     const markerCenters = points.map((point) => {
       const markers = jsxNodes(
@@ -2349,6 +2352,9 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
     './ChartWindowControls': { default() {} },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
+    '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
+      './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
+    }),
   }).default;
   const today = new Date();
   const date = [
@@ -3242,7 +3248,7 @@ test('shared primitives sr-only contract is global and remains accessible at eve
   const indexCss = readFileSync(indexUrl, 'utf8');
   assert.match(
     indexCss,
-    /@import '\.\/components\/primitives\.css' layer\(components\)/,
+    /@import ["']\.\/components\/primitives\.css["'] layer\(components\)/,
   );
   const occurrences = [];
   for (const match of indexCss.matchAll(/@import\s+['"]([^'"]+)['"]/g)) {

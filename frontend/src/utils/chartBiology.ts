@@ -1,3 +1,6 @@
+import { createOneDecimalFormatter } from './environmentFormat';
+import type { RecordPeriodTemperature } from '../types';
+
 export type ChartReading = {
   id: number | string;
   date: string;
@@ -9,18 +12,45 @@ export type ChartSeries = { polyps: boolean; ephyrae: boolean };
 export type ChartDetailAnchor = { x: number; y: number };
 export type ChartDetailSize = { width: number; height: number };
 
+/**
+ * Detail to show when several can be active: keyboard focus first, then hover.
+ */
 export function resolveChartDetail<T>(
-  pinned: T | null,
   focused: T | null,
   hovered: T | null,
 ): T | null {
-  return pinned ?? focused ?? hovered;
+  return focused ?? hovered;
 }
 
-export function dismissPinnedChartDetail<T>(key: string, pinned: T | null) {
-  return key === 'Escape'
-    ? { handled: true, pinned: null }
-    : { handled: false, pinned };
+/** One record's period temperature, formatted with the shared one-decimal formatter. */
+export type FormattedPeriodTemperature = {
+  value: string;
+  // Min–max bounds; null when at least one bound stays unknown.
+  range: string | null;
+};
+
+/**
+ * Format the server-computed period temperature of a record for the tooltip.
+ * The server reports exact decimal text; missing data is null, never zero.
+ */
+export function formatPeriodTemperature(
+  period: RecordPeriodTemperature | null | undefined,
+  locale?: string,
+): FormattedPeriodTemperature | null {
+  if (!period) return null;
+  const formatter = createOneDecimalFormatter(locale);
+  const mean = Number(period.mean_c);
+  const minimum = period.min_c == null ? null : Number(period.min_c);
+  const maximum = period.max_c == null ? null : Number(period.max_c);
+  if (!Number.isFinite(mean)) return null;
+  const range =
+    minimum != null &&
+    maximum != null &&
+    Number.isFinite(minimum) &&
+    Number.isFinite(maximum)
+      ? `(${formatter.format(Math.min(minimum, maximum))} – ${formatter.format(Math.max(minimum, maximum))} °C)`
+      : null;
+  return { value: `${formatter.format(mean)} °C`, range };
 }
 
 export function placeChartDetail(
@@ -245,15 +275,6 @@ export function toggleChartSeries(
   if (current[series] && !current[series === 'polyps' ? 'ephyrae' : 'polyps'])
     return current;
   return { ...current, [series]: !current[series] };
-}
-
-export function selectedVisibleReading<T extends { id: number | string }>(
-  measurements: T[],
-  selectedId: number | string | null,
-): T | null {
-  return (
-    measurements.find((measurement) => measurement.id === selectedId) ?? null
-  );
 }
 
 function calendarDaysBetween(first: string, second: string): number {

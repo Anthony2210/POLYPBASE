@@ -449,12 +449,14 @@ for (const language of ['fr', 'en']) {
             thermal_zone_id: 2,
             allocated_polyps: 0,
             copy_origin: true,
+            copy_planned_weekday: true,
             notes: '',
           },
           {
             thermal_zone_id: 2,
             allocated_polyps: null,
             copy_origin: true,
+            copy_planned_weekday: true,
             notes: '',
           },
         ],
@@ -529,6 +531,7 @@ test('known zero submits an explicit zero with the exact backend payload', async
           thermal_zone_id: 2,
           allocated_polyps: 0,
           copy_origin: true,
+          copy_planned_weekday: true,
           notes: '',
         },
       ],
@@ -648,8 +651,20 @@ test('all children remain expanded, allocations are ordered and the optional glo
   await h.submit();
   h.flush();
   assert.deepEqual(payloads[0].children, [
-    { thermal_zone_id: 2, allocated_polyps: 1, copy_origin: true, notes: '' },
-    { thermal_zone_id: 3, allocated_polyps: 2, copy_origin: true, notes: '' },
+    {
+      thermal_zone_id: 2,
+      allocated_polyps: 1,
+      copy_origin: true,
+      copy_planned_weekday: true,
+      notes: '',
+    },
+    {
+      thermal_zone_id: 3,
+      allocated_polyps: 2,
+      copy_origin: true,
+      copy_planned_weekday: true,
+      notes: '',
+    },
   ]);
   assert.equal(payloads[0].reason, '');
   assert.equal(payloads[0].notes, 'Global note');
@@ -926,12 +941,14 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
   );
   assert.match(
     css,
-    /\.quantitative-subculture-row \+ \.quantitative-subculture-row \{[^}]*border-top: 1px solid var\(--color-line-soft\)/,
+    /\.quantitative-subculture-row\s+\+ \.quantitative-subculture-row \{[^}]*border-top: 1px solid var\(--color-line-soft\)/,
   );
   for (const area of ['zone', 'count'])
     assert.match(
       css,
-      new RegExp(`\\.quantitative-subculture-${area} \\{ grid-area: ${area};`),
+      new RegExp(
+        `\\.quantitative-subculture-${area} \\{\\s*grid-area: ${area};`,
+      ),
     );
   assert.doesNotMatch(
     css.match(/\.quantitative-subculture-row \{[^}]*\}/)[0],
@@ -951,7 +968,7 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
   );
   assert.match(
     css,
-    /\.quantitative-subculture :is\(input, select, textarea\) \{ font-size: 16px;/,
+    /\.quantitative-subculture :is\(input, select, textarea\) \{\s*font-size: 16px;/,
   );
   assert.doesNotMatch(
     css,
@@ -972,4 +989,70 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
       `Unscoped local selector: ${line}`,
     );
   }
+});
+
+for (const language of ['fr', 'en']) {
+  test(`${language}: planned-weekday inheritance checkbox is checked by default and sent as copy_planned_weekday`, async () => {
+    const payloads = [];
+    const h = harness({
+      language,
+      onSubmit: async (payload) => payloads.push(plain(payload)),
+    });
+    const checkbox = h.field('copy_planned_weekday');
+    assert.ok(
+      checkbox,
+      'the transplant dialog must render the copy_planned_weekday checkbox',
+    );
+    assert.equal(checkbox.props.type, 'checkbox');
+    assert.equal(checkbox.props.checked, true);
+    assert.equal(checkbox.props.disabled, false);
+    const label = checkbox.parent;
+    assert.equal(label.type, 'label');
+    assert.ok(
+      text(label).includes(
+        loadI18n().translations[language].subcultureCopyPlannedWeekday,
+      ),
+    );
+    h.change('children.0.allocated_polyps', '0');
+    h.add();
+    await h.submit();
+    h.flush();
+    assert.equal(payloads.length, 1);
+    assert.ok(payloads[0].children.length >= 2);
+    assert.ok(
+      payloads[0].children.every(
+        (child) => child.copy_planned_weekday === true,
+      ),
+      'every child inherits the flag by default',
+    );
+    h.unmount();
+  });
+
+  test(`${language}: unchecking the checkbox sends copy_planned_weekday false for every child`, async () => {
+    const payloads = [];
+    const h = harness({
+      language,
+      onSubmit: async (payload) => payloads.push(plain(payload)),
+    });
+    h.field('copy_planned_weekday').props.onChange({
+      target: { checked: false },
+    });
+    h.flush();
+    assert.equal(h.field('copy_planned_weekday').props.checked, false);
+    h.change('children.0.allocated_polyps', '0');
+    await h.submit();
+    h.flush();
+    assert.ok(
+      payloads[0].children.every(
+        (child) => child.copy_planned_weekday === false,
+      ),
+    );
+    h.unmount();
+  });
+}
+
+test('planned-weekday checkbox is frozen while the transplant is saving', () => {
+  const h = harness({ isSaving: true });
+  assert.equal(h.field('copy_planned_weekday').props.disabled, true);
+  h.unmount();
 });

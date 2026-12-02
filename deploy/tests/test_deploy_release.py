@@ -302,6 +302,7 @@ class PowerShellTests(unittest.TestCase):
                     "SERVICE_DIAGNOSTIC_VISIBLE",
                     "JOURNAL_DIAGNOSTIC_VISIBLE",
                     "PREFLIGHT_ARGUMENTS_OK",
+                    "MIGRATION_CLIENT_OK",
                     "POWERSHELL_TESTS_OK",
                 ):
                     self.assertIn(marker, output)

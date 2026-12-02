@@ -10,7 +10,10 @@ import './test-scan-handoff.mjs';
 function loadTypeScript(relativePath) {
   const source = readFileSync(new URL(relativePath, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
   });
   const exports = {};
   vm.runInNewContext(outputText, { exports });
@@ -18,19 +21,39 @@ function loadTypeScript(relativePath) {
 }
 
 const authRouting = loadTypeScript('../src/utils/authRouting.ts');
-const adminViewSource = readFileSync(new URL('../src/components/AdminView.tsx', import.meta.url), 'utf8');
-const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const adminViewSource = readFileSync(
+  new URL('../src/components/AdminView.tsx', import.meta.url),
+  'utf8',
+);
+const appSource = readFileSync(
+  new URL('../src/App.tsx', import.meta.url),
+  'utf8',
+);
 
 test('recognizes login and complete password-reset paths as public authentication routes', () => {
   assert.equal(authRouting.isPublicAuthPath('/login'), true);
-  assert.equal(authRouting.isPublicAuthPath('/reset-password/user-id/token-value'), true);
+  assert.equal(
+    authRouting.isPublicAuthPath('/reset-password/user-id/token-value'),
+    true,
+  );
   assert.equal(authRouting.isPublicAuthPath('/boites/42'), false);
 });
 
 test('rejects incomplete or unrelated password-reset paths', () => {
-  assert.equal(authRouting.getPasswordResetRoute('/reset-password/user-id'), null);
-  assert.equal(authRouting.getPasswordResetRoute('/reset-password/user-id/token-value/extra'), null);
-  assert.equal(authRouting.getPasswordResetRoute('/reset-password//token-value'), null);
+  assert.equal(
+    authRouting.getPasswordResetRoute('/reset-password/user-id'),
+    null,
+  );
+  assert.equal(
+    authRouting.getPasswordResetRoute(
+      '/reset-password/user-id/token-value/extra',
+    ),
+    null,
+  );
+  assert.equal(
+    authRouting.getPasswordResetRoute('/reset-password//token-value'),
+    null,
+  );
 });
 
 test('only an authentication response from the profile request redirects to login', () => {
@@ -48,7 +71,10 @@ test('offers sign-in for an expired session after bootstrap', () => {
 });
 
 test('Administration permissions and desktop-only guard remain in place', () => {
-  assert.match(adminViewSource, /if \(!profile \|\| !userHasAdminRole\(profile\)\) return null/);
+  assert.match(
+    adminViewSource,
+    /if \(!profile \|\| !userHasAdminRole\(profile\)\) return null/,
+  );
   assert.match(appSource, /activeTab === 'admin' && !isDesktopApp/);
   assert.match(appSource, /activeTab === 'admin' && isDesktopApp/);
 });

@@ -362,35 +362,35 @@ for (const kind of Object.keys(components)) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`qr ${language}: image-only screen preview stays separate from the physical print label`, () => {
+  test(`qr ${language}: rotated screen preview stays separate from the physical print label`, () => {
     const tree = render('qr', language);
     const body = one(tree, 'box-dialog-body');
-    const scan = one(tree, 'utility-qr-scan');
+    const preview = one(tree, 'qr-label-modal-preview');
     const physical = one(tree, 'utility-qr-physical');
-    const stage = one(tree, 'utility-qr-stage');
-    const frame = one(tree, 'utility-qr-frame');
-    assert.ok(nodes(stage).includes(scan), 'scan QR and label share the stage');
-    assert.ok(nodes(stage).includes(frame));
+    const frame = children(preview)[0];
+    assert.equal(frame.props.className, 'qr-label-print-frame');
     assert.equal(frame.props.role, 'img');
     assert.equal(
       frame.props['aria-label'],
       catalogues[language].qrLabelPhysicalPreview,
     );
     assert.equal(frame.props.style['--label-preview-ratio'], '41 / 28');
-    assert.ok(nodes(body).includes(scan));
+    assert.ok(nodes(body).includes(preview));
     assert.ok(nodes(body).includes(physical));
-    assert.equal(nodes(scan).includes(physical), false);
+    assert.equal(nodes(preview).includes(physical), false);
     assert.equal(physical.props['aria-hidden'], 'true');
-    const preview = children(scan)[0];
-    const label = children(physical)[0];
-    assert.equal(preview.type, QrLabel);
-    assert.equal(preview.props.variant, 'preview');
-    assert.equal(preview.props.showMetadata, false);
+    assert.equal(
+      nodes(tree).some((node) => node.props?.variant === 'preview'),
+      false,
+      'the standalone scan QR is gone; only the label variants remain',
+    );
+    const label = children(frame)[0];
+    const sheet = children(physical)[0];
     assert.equal(label.type, QrLabel);
     assert.equal(label.props.variant, 'label');
-    assert.equal(label.props.className, 'qr-label-print-sheet');
-    assert.deepEqual(preview.props.item, label.props.item);
-    assert.equal(preview.props.altLabel, catalogues[language].qrCode);
+    assert.equal(sheet.props.className, 'qr-label-print-sheet');
+    assert.deepEqual(label.props.item, sheet.props.item);
+    assert.equal(label.props.altLabel, catalogues[language].qrCode);
     assert.equal(
       nodes(one(tree, 'box-dialog-actions'))
         .filter((node) => node.type === 'button')
@@ -409,7 +409,12 @@ for (const language of ['fr', 'en']) {
     );
     assert.deepEqual(
       fields.map((field) => field.props.name),
-      ['children.0.thermal_zone_id', 'children.0.allocated_polyps', 'notes'],
+      [
+        'children.0.thermal_zone_id',
+        'children.0.allocated_polyps',
+        'copy_planned_weekday',
+        'notes',
+      ],
     );
     const allocationField = fields.find(
       (field) => field.props.name === 'children.0.allocated_polyps',
@@ -515,14 +520,16 @@ for (const language of ['fr', 'en']) {
 // The QR dialog evolves with label content; its behavior is tested above.
 // Preserve the independent lifecycle and move dialog baselines.
 // MoveBoxModal digest updated only for the shared Language type (fr/en/ja) and its date locale.
+// MoveBoxModal, BoxLifecycleModal and tablet.css digests updated only for the
+// whole-frontend Biome format commit (format-only, no code change).
 for (const [component, digest] of [
   [
     'MoveBoxModal',
-    'a12f4fd7a8fefd9d9cb78591a4dfe92cc6dfb9b95f0011b891c49d55ae6a003c',
+    '2d30642e83e26451b26e2e60b26e233c36ce49c1da3e990df679e334be13bbd4',
   ],
   [
     'BoxLifecycleModal',
-    'b7aae51037ba180a93838a9379f1868e9afbb08cb827fe2cb8a8b485d20ef4e8',
+    'b7aa845a2d1f2c9542f5cfaac5bb1c77c5e5052ffb97b37f2392c9cd3909a4c4',
   ],
 ]) {
   test(`${component}: frozen utility/deactivation implementation remains exactly preserved`, () => {
@@ -534,11 +541,11 @@ for (const [component, digest] of [
 for (const [path, digest] of [
   [
     'components/box-utility-dialogs.css',
-    '5882c47e62c5c7cb06cbef8d638e94df4b17bf5accfa528c545445a043b5563c',
+    '0c44ef52e7dd5ce6f89f913c8cd383bf423934fe31d477b4a61ef9f525533833',
   ],
   [
     'styles/responsive/tablet.css',
-    '469ffa202a35d8a1d14e7602bbe0862879d6a668b35179ce4f0d8e5ffe5bdd83',
+    'b3147f17f5c106d85b9471cbaab16313e5e5fbb5f697b72a821e79fdb9d28610',
   ],
 ]) {
   test(`${path}: approved utility/tablet styles remain exactly preserved`, () => {
@@ -602,7 +609,9 @@ function cssRules(source, media = []) {
                 part
                   .slice(colon + 1)
                   .trim()
-                  .replace(/\s+/g, ' '),
+                  .replace(/\s+/g, ' ')
+                  .replace(/\(\s+/g, '(')
+                  .replace(/\s+\)/g, ')'),
               ];
             }),
         ),
@@ -948,18 +957,6 @@ for (const viewport of [
         'wrap',
       );
     assert.equal(
-      rule('.utility-qr-scan', viewport, utilityRules).width,
-      viewport.height <= 600
-        ? viewport.width <= 479
-          ? 'min(100%, 160px)'
-          : 'min(100%, 144px)'
-        : viewport.width <= 639
-          ? 'min(100%, 192px)'
-          : compact
-            ? 'min(100%, 176px)'
-            : 'min(100%, 224px)',
-    );
-    assert.equal(
       rule('.utility-qr-physical', viewport, utilityRules).display,
       'none',
     );
@@ -1103,7 +1100,7 @@ test('shared geometry is imported and later page/responsive layers do not reinst
   );
   assert.match(
     index,
-    /@import '\.\/components\/lab-dialogs\.css' layer\(components\);/,
+    /@import ["']\.\/components\/lab-dialogs\.css["'] layer\(components\);/,
   );
   assert.equal(
     rule(

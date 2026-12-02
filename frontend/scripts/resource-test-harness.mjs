@@ -2,9 +2,15 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const code = ts.transpileModule(readFileSync(new URL('../src/api/client.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const code = ts.transpileModule(
+  readFileSync(new URL('../src/api/client.ts', import.meta.url), 'utf8'),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  },
+).outputText;
 
 export function resourceClient(globals = {}) {
   const storage = new Map([['polypbase.activeOrganizationId', '1']]);
@@ -18,6 +24,13 @@ export function resourceClient(globals = {}) {
       removeItem: (key) => storage.delete(key),
     },
   };
-  vm.runInNewContext(code, { exports, Headers, URL, AbortController, ...globals, window });
+  vm.runInNewContext(code, {
+    exports,
+    Headers,
+    URL,
+    AbortController,
+    ...globals,
+    window,
+  });
   return exports;
 }

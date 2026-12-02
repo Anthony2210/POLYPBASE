@@ -12,7 +12,6 @@ import {
 import { scaleLinear, scaleTime } from 'd3-scale';
 import { line } from 'd3-shape';
 
-import { createTranslator, resolveLanguage } from '../i18n';
 import { watchChartTooltip } from '../utils/chartBiology';
 import {
   createOneDecimalFormatter,
@@ -99,7 +98,6 @@ export default function ProbeSeriesChart({
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const closeTap = useRef<{ id: number; x: number; y: number } | null>(null);
   const clipId = useId();
   const [width, setWidth] = useState(0);
   const [cursorTime, setCursorTime] = useState<number | null>(null);
@@ -108,7 +106,6 @@ export default function ProbeSeriesChart({
   const [cursorMode, setCursorMode] = useState<'hover' | 'touch' | 'keyboard'>(
     'hover',
   );
-  const t = createTranslator(resolveLanguage(locale));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -355,53 +352,28 @@ export default function ProbeSeriesChart({
     }
   }
 
-  function closeDetail() {
-    closeTap.current = null;
-    setCursorTime(null);
-    svgRef.current?.focus({ preventScroll: true });
-  }
-
-  function startCloseTap(event: PointerEvent<HTMLButtonElement>) {
-    if (event.pointerType === 'touch' && event.isPrimary) {
-      closeTap.current = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-      };
-    }
-  }
-
-  function cancelCloseTap(event: PointerEvent<HTMLButtonElement>) {
-    if (closeTap.current?.id === event.pointerId) closeTap.current = null;
-  }
-
-  function trackCloseTap(event: PointerEvent<HTMLButtonElement>) {
-    const tap = closeTap.current;
-    if (
-      tap?.id === event.pointerId &&
-      Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >=
-        DRAG_THRESHOLD_PX
-    ) {
-      cancelCloseTap(event);
-    }
-  }
-
-  function finishCloseTap(event: PointerEvent<HTMLButtonElement>) {
-    trackCloseTap(event);
-    if (closeTap.current?.id !== event.pointerId) return;
-    cancelCloseTap(event);
-    const { left, top, right, bottom } =
-      event.currentTarget.getBoundingClientRect();
-    if (
-      event.clientX >= left &&
-      event.clientX < right &&
-      event.clientY >= top &&
-      event.clientY < bottom
-    ) {
-      // Chromium can suppress the click for the tap that stops a scroll fling.
-      closeDetail();
-    }
-  }
+  // A touch-shown tooltip has no pointer-leave: it hides on a scroll outside its
+  // own panel or on a tap anywhere outside the chart canvas.
+  useEffect(() => {
+    if (cursorMode !== 'touch') return undefined;
+    const canvas = canvasRef.current;
+    const view = canvas?.ownerDocument?.defaultView;
+    if (!canvas || !view) return undefined;
+    const hide = (event: Event) => {
+      if (event.target === tooltipRef.current) return;
+      setCursorTime(null);
+    };
+    const hideOnOutsidePointer = (event: globalThis.PointerEvent) => {
+      if (canvas.contains(event.target as Node)) return;
+      setCursorTime(null);
+    };
+    view.addEventListener('scroll', hide, { capture: true, passive: true });
+    view.addEventListener('pointerdown', hideOnOutsidePointer, true);
+    return () => {
+      view.removeEventListener('scroll', hide, true);
+      view.removeEventListener('pointerdown', hideOnOutsidePointer, true);
+    };
+  }, [cursorMode]);
 
   function handleKeyDown(event: KeyboardEvent<SVGSVGElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -495,6 +467,10 @@ export default function ProbeSeriesChart({
             dragOrigin.current === null
           )
             setCursorTime(null);
+        }}
+        onBlur={() => {
+          // Keyboard focus carries the visible detail: leaving the plot hides it.
+          if (cursorMode === 'keyboard') setCursorTime(null);
         }}
       >
         {axes.valueTicks.map((tick) => (
@@ -648,24 +624,6 @@ export default function ProbeSeriesChart({
         >
           <div className="probe-series-tooltip-heading">
             <small>{visibleHeading}</small>
-            {isInteractiveDetail ? (
-              <button
-                className="probe-series-tooltip-close"
-                type="button"
-                aria-label={t('close')}
-                onClick={closeDetail}
-                onPointerDown={startCloseTap}
-                onPointerMove={trackCloseTap}
-                onPointerUp={finishCloseTap}
-                onPointerCancel={cancelCloseTap}
-                onLostPointerCapture={cancelCloseTap}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') closeDetail();
-                }}
-              >
-                ×
-              </button>
-            ) : null}
           </div>
           {averageEntry ? (
             <span className="probe-series-average" style={averageStyle}>

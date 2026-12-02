@@ -66,11 +66,11 @@ test('zone movement history route carries an explicit direction filter', () => {
   );
   assert.match(
     appSource,
-    /new URLSearchParams\(window\.location\.search\)\.get\('direction'\)/,
+    /new URLSearchParams\(\s*window\.location\.search\s*\)\.get\(\s*'direction',?\s*\)/,
   );
   assert.match(
     appSource,
-    /onChangeDirection=\{\(direction\) => openZoneHistory/,
+    /onChangeDirection=\{\(direction\) =>\s*openZoneHistory/,
   );
 });
 
@@ -160,11 +160,11 @@ test('history and summary hide stale contexts before effects and clear data on f
   );
   assert.match(
     historySource,
-    /setState\(\{ requestKey, response: null, error: requestError, isLoading: false \}\)/,
+    /setState\(\{\s*requestKey,\s*response: null,\s*error: requestError,\s*isLoading: false,?\s*\}\)/,
   );
   assert.match(
     historySource,
-    /setState\(\{ requestKey, summary: null, error: requestError, isLoading: false \}\)/,
+    /setState\(\{\s*requestKey,\s*summary: null,\s*error: requestError,\s*isLoading: false,?\s*\}\)/,
   );
   assert.doesNotMatch(
     historySource,
@@ -197,7 +197,7 @@ test('pagination resets with context while recorded zero weeks remain chart data
   );
   assert.match(
     historySource,
-    /pagination\.contextKey !== contextKey\) setPagination\(\{ contextKey, offset: 0 \}\)/,
+    /pagination\.contextKey !== contextKey\)\s*setPagination\(\{ contextKey, offset: 0 \}\)/,
   );
   assert.match(historySource, /summary\.weeks\.length > 0/);
   assert.match(historySource, /week\.exit_count > 0 \? \(/);

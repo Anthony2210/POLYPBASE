@@ -1,0 +1,10 @@
+{
+  "repository_url": "https://github.com/OWNER/REPOSITORY.git",
+  "github_repository": "OWNER/REPOSITORY",
+  "uv": "/usr/local/bin/uv",
+  "database": {
+    "NAME": "polypbase",
+    "HOST": "/var/run/postgresql",
+    "PORT": "5433"
+  }
+}

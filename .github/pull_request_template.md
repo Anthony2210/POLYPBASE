@@ -19,6 +19,7 @@
 ## Risks
 
 <!-- Note behavior, authorization, performance, migration, or rollout risks as relevant. -->
+<!-- PRs with migrations: state "Migration path: ordinary" or "Migration path: exceptional" (criteria in docs/operations/deployment-operations.md). -->
 
 ## Not verified
 

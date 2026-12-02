@@ -174,7 +174,9 @@
   border-top: 1px solid var(--color-line-soft);
 }
 
-.profile-logout-row .profile-sign-out { width: 100%; }
+.profile-logout-row .profile-sign-out {
+  width: 100%;
+}
 
 @media (max-width: 759px) {
   .profile-identity-card {
@@ -191,15 +193,15 @@
     width: 100%;
   }
 
-
   .profile-organization-options {
     grid-template-columns: 1fr;
   }
 }
 
 /* Personal action history */
-.profile-actions { gap: var(--space-4); }
-
+.profile-actions {
+  gap: var(--space-4);
+}
 
 .profile-actions-stream,
 .profile-actions-day-group {
@@ -210,7 +212,9 @@
   gap: var(--space-5);
   font-family: var(--font-body);
 }
-.profile-actions-day-group { gap: var(--space-2); }
+.profile-actions-day-group {
+  gap: var(--space-2);
+}
 
 .profile-actions-list {
   display: grid;
@@ -234,7 +238,7 @@
 .profile-action-time {
   padding-top: 2px;
   color: var(--color-muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -248,7 +252,7 @@
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: .88rem;
+  font-size: 0.88rem;
   font-weight: 550;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -257,7 +261,7 @@
 .profile-action-target {
   min-width: 0;
   color: var(--color-muted);
-  font-size: .76rem;
+  font-size: 0.76rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -271,7 +275,7 @@
 .profile-actions-pagination-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: .8rem;
+  font-size: 0.8rem;
   text-align: center;
 }
 
@@ -289,11 +293,16 @@
 
 .profile-actions-load-more:disabled {
   cursor: default;
-  opacity: .7;
+  opacity: 0.7;
 }
 
-.profile-actions-load-more:hover:not(:disabled) { background: var(--color-primary-hover); }
-.profile-actions-load-more:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.profile-actions-load-more:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+.profile-actions-load-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 
 @media (max-width: 759px) {
   .profile-action-row {

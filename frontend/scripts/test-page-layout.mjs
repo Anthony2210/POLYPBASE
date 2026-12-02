@@ -564,7 +564,7 @@ test('Profile orders sections and places the full-width logout last', () => {
   );
   assert.match(
     profileCssSource,
-    /\.profile-logout-row \.profile-sign-out \{ width: 100%; \}/,
+    /\.profile-logout-row \.profile-sign-out \{\s*width: 100%;\s*\}/,
   );
   assert.match(
     profileViewSource,
@@ -631,9 +631,9 @@ test('smaller tablet weekly summary uses available width and overrides readonly 
   );
   const commentDeclarations = cssRules(compact)
     .filter((rule) =>
-      splitTopLevel(rule.selector).includes(
-        `${selector} .last-reading-comment`,
-      ),
+      splitTopLevel(rule.selector)
+        .map((part) => part.replace(/\s+/g, ' '))
+        .includes(`${selector} .last-reading-comment`),
     )
     .map((rule) => rule.declarations)
     .join('\n');
@@ -716,10 +716,10 @@ test('Box header adapts to available page width in the responsive layer', () => 
   assert.match(phoneMenu, /height:\s*48px/);
   const imports = readSource('src/styles/index.css');
   assert.ok(
-    imports.indexOf("'./responsive/tablet.css'") <
-      imports.indexOf("'./responsive/phone.css'"),
+    imports.search(/['"]\.\/responsive\/tablet\.css['"]/) <
+      imports.search(/['"]\.\/responsive\/phone\.css['"]/),
   );
-  assert.match(imports, /responsive\/tablet\.css'\s+layer\(responsive\)/);
+  assert.match(imports, /responsive\/tablet\.css['"]\s+layer\(responsive\)/);
 });
 
 test('compact Box header wraps identity and facts instead of clipping them', () => {
@@ -842,7 +842,7 @@ test('narrow Overview result headers keep identity and location controls in flow
   );
   assert.match(
     cssRule(overviewCss, '.overview-box-summary > header'),
-    /grid-template-columns:\s*minmax\(92px,\s*1fr\)\s+minmax\(150px,\s*1\.35fr\)\s+minmax\(92px,\s*1fr\)/,
+    /grid-template-columns:\s*minmax\(92px,\s*1fr\)\s+minmax\(150px,\s*1\.35fr\)\s+minmax\(\s*92px,\s*1fr\s*\)/,
   );
   assert.match(
     cssRule(overviewCss, '.overview-zone-button'),

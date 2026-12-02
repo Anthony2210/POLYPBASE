@@ -5,7 +5,9 @@ const apiProxyTarget = 'http://127.0.0.1:8000';
 
 export default defineConfig(({ command }) => ({
   define: {
-    __API_PROXY_ORIGIN__: JSON.stringify(command === 'serve' ? new URL(apiProxyTarget).origin : null),
+    __API_PROXY_ORIGIN__: JSON.stringify(
+      command === 'serve' ? new URL(apiProxyTarget).origin : null,
+    ),
   },
   plugins: [react()],
   server: {

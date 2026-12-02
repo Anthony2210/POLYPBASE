@@ -187,15 +187,14 @@ function renderLabelsSelection(selected, total) {
     noZone: 'Sans zone',
     pageTitle: 'Étiquettes',
     qrLabelAddResults: (count) =>
-      count === 1
-        ? `Ajouter le ${count} résultat`
-        : `Ajouter les ${count} résultats`,
+      count === 1 ? `Ajouter ${count} résultat` : `Ajouter ${count} résultats`,
     qrLabelAddResultsCompact: (count) => `Ajouter ${count}`,
     qrLabelClearSelection: 'Vider la liste',
     qrLabelCollapseAll: 'Tout replier',
     qrLabelExpandAll: 'Tout déplier',
     qrLabelNoEligibleBoxes: 'Aucune boîte',
     qrLabelNoMatches: 'Aucun résultat',
+    qrLabelNoResultsToAdd: 'Aucun résultat à ajouter',
     qrLabelRemove: 'Retirer',
     qrLabelPrintCount: (count) => `Imprimer ${count}`,
     qrLabelRemoveBox: (code) => `Retirer ${code}`,
@@ -762,13 +761,10 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(hover, /background:\s*var\(--color-surface-subtle\)/);
   assert.doesNotMatch(hover, /transform|translate|box-shadow|transition/);
+  assert.match(labelsViewSource, /aria-label=\{addResultsLabel\}/);
   assert.match(
     labelsViewSource,
-    /aria-label=\{labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)\}/,
-  );
-  assert.match(
-    labelsViewSource,
-    /labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)/,
+    /labelBoxesToAdd\.length\s*\?\s*labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)\s*:\s*labels\.qrLabelNoResultsToAdd/,
   );
   assert.match(
     css,
@@ -1138,13 +1134,10 @@ test('search and zone filters limit results and bulk add without clearing select
     labelsViewSource,
     /labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)/,
   );
+  assert.match(labelsViewSource, /aria-label=\{addResultsLabel\}/);
   assert.match(
     labelsViewSource,
-    /aria-label=\{labels\.qrLabelAddResults\(labelBoxesToAdd\.length\)\}/,
-  );
-  assert.match(
-    labelsViewSource,
-    /labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)/,
+    /labelBoxesToAdd\.length\s*\?\s*labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)\s*:\s*labels\.qrLabelNoResultsToAdd/,
   );
   const css = readFileSync(
     new URL('../src/styles/pages/exports-labels.css', import.meta.url),
@@ -1219,10 +1212,10 @@ test('Labels reuses Inventory box identity and keeps navigation distinct from se
   );
   assert.match(preview, /href=\{`\/boxes\/\$\{encodeURIComponent\(code\)\}`\}/);
   assert.match(preview, /onOpenBox\(boxId, code\)/);
-  assert.match(preview, /import\('\.\/BoxTrackingChart'\)/);
+  assert.match(preview, /import\(\s*'\.\/BoxTrackingChart',?\s*\)/);
   assert.match(
     inventory,
-    /<BoxTrackingPreview boxId=\{box\.id\} code=\{box\.global_code\}/,
+    /<BoxTrackingPreview\s+boxId=\{box\.id\}\s+code=\{box\.global_code\}/,
   );
   assert.match(
     labelsViewSource,
@@ -1283,21 +1276,22 @@ test('rendered Labels dock stays visible at zero with Print disabled', () => {
 
 test('bulk add counts only filtered boxes that are not selected yet', () => {
   const partial = renderLabelsSelection(1, 3);
-  assert.match(partial, /Ajouter les 2 résultats/);
-  assert.doesNotMatch(partial, /Ajouter les 3 résultats/);
+  assert.match(partial, /Ajouter 2 résultats/);
+  assert.doesNotMatch(partial, /Ajouter 3 résultats/);
   assert.match(
     partial,
-    /<button class="secondary-button label-add-results" type="button"(?! disabled)[^>]*aria-label="Ajouter les 2 résultats"/,
+    /<button class="secondary-button label-add-results" type="button"(?! disabled)[^>]*aria-label="Ajouter 2 résultats"/,
   );
   const all = renderLabelsSelection(3, 3);
-  assert.match(all, /aria-label="Ajouter les 0 résultats"/);
+  assert.doesNotMatch(all, /Ajouter 0 résultat/);
+  assert.match(all, /Aucun résultat à ajouter/);
   assert.match(
     all,
-    /<button class="secondary-button label-add-results" type="button" aria-label="Ajouter les 0 résultats" disabled=""/,
-    'Nothing left to add disables the bulk button',
+    /<button class="secondary-button label-add-results" type="button" aria-label="Aucun résultat à ajouter" disabled=""/,
+    'Nothing left to add disables the bulk button and explains itself',
   );
   const single = renderLabelsSelection(0, 1);
-  assert.match(single, /aria-label="Ajouter le 1 résultat"/);
+  assert.match(single, /aria-label="Ajouter 1 résultat"/);
 });
 
 test('species groups expose expand all and collapse all controls', () => {
