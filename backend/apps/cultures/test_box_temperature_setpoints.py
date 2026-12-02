@@ -2,12 +2,14 @@
 
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
-from django.db import connection
+
 from django.test import TestCase, override_settings
-from django.test.utils import CaptureQueriesContext
+
 from django.urls import reverse
+from django.utils import timezone as django_timezone
 
 from apps.accounts.models import OrganizationMembership
 from apps.measurements.models import (
@@ -20,6 +22,7 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .models import Box, BoxLocation, ThermalZone
+from .services import deactivate_box, reactivate_box
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -172,7 +175,7 @@ class BoxTemperatureSetpointTests(TestCase):
             previous = point
 
     def test_fill_covers_the_gap_between_history_and_first_probe_data(self):
-        self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
+        self.location(self.zone, "2026-01-01T12:00:00")
         # The historical series ends with ISO week 6 (2026-02-02 to 02-08).
         self.reading(date(2026, 1, 7), "15.0")
         self.reading(date(2026, 2, 4), "15.0")
@@ -202,7 +205,7 @@ class BoxTemperatureSetpointTests(TestCase):
         )
 
     def test_location_without_probe_data_keeps_its_setpoint_up_to_today(self):
-        self.location(self.zone, "2026-03-01T08:00:00", unknown=True)
+        self.location(self.zone, "2026-03-01T08:00:00")
         self.reading(date(2026, 2, 4), "15.0")
         response = self.get()
         points = response.json()["results"]
@@ -217,7 +220,7 @@ class BoxTemperatureSetpointTests(TestCase):
         )
 
     def test_probe_outage_after_probe_data_stays_a_gap(self):
-        self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
+        self.location(self.zone, "2026-01-01T12:00:00")
         self.reading(date(2026, 2, 4), "15.0")
         self.daily(self.zone, date(2026, 3, 1), computed_from_probes=True)
         self.daily(self.zone, date(2026, 3, 2), computed_from_probes=True)
@@ -230,7 +233,7 @@ class BoxTemperatureSetpointTests(TestCase):
         )
 
     def test_manual_entry_wins_over_the_setpoint_on_its_day(self):
-        self.location(self.zone, "2026-03-01T08:00:00", unknown=True)
+        self.location(self.zone, "2026-03-01T08:00:00")
         self.daily(self.zone, date(2026, 5, 10), computed_from_probes=False)
         points = self.get().json()["results"]
         self.assertTrue(points)
@@ -258,7 +261,7 @@ class BoxTemperatureSetpointTests(TestCase):
 
     def test_a_moved_box_uses_each_location_setpoint(self):
         self.location(self.zone, "2026-01-01T12:00:00", "2026-03-31T12:00:00")
-        self.location(self.warm_zone, "2026-04-01T12:00:00", unknown=True)
+        self.location(self.warm_zone, "2026-04-01T12:00:00")
         self.reading(date(2026, 2, 4), "15.0")
         points = self.get().json()["results"]
         cabinet = [point for point in points if point["zone_id"] == self.zone.pk]
@@ -282,7 +285,7 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual(points[0]["interval_start"], "2026-05-01")
         self.assertEqual(points[0]["interval_end"], "2026-05-01")
 
-    def test_unknown_end_reaches_today_and_a_known_end_bounded_by_period(self):
+    def test_unknown_end_is_bounded_by_the_next_start(self):
         # An unknown end is bounded by the next recorded start, like the bands.
         self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
         self.location(self.warm_zone, "2026-06-01T12:00:00", "2026-06-30T12:00:00")
@@ -292,6 +295,110 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual(cabinet[-1]["interval_end"], "2026-05-31")
         self.assertEqual(warm[0]["interval_start"], "2026-06-01")
         self.assertEqual(warm[-1]["interval_end"], "2026-06-30")
+
+    def test_final_unknown_end_uses_the_last_canonical_measurement(self):
+        self.location(self.zone, "2026-05-01T12:00:00", unknown=True)
+        BiologicalMeasurement.objects.create(
+            box=self.box, measured_on=date(2026, 5, 6), polyp_count=0, user=self.user
+        )
+        points = self.get().json()["results"]
+        self.assertEqual(points[0]["interval_start"], "2026-05-01")
+        self.assertEqual(points[-1]["interval_end"], "2026-05-06")
+        self.assert_contiguous(points)
+
+    def test_inactive_box_has_no_fill_for_its_final_location(self):
+        self.location(self.zone, "2026-05-01T12:00:00", unknown=True)
+        for deactivated_on in (None, date(2026, 6, 1)):
+            with self.subTest(deactivated_on=deactivated_on):
+                Box.objects.filter(pk=self.box.pk).update(
+                    status=Box.Status.INACTIVE, deactivated_on=deactivated_on
+                )
+                self.assertEqual(self.get().json()["results"], [])
+
+    def test_fill_for_earlier_locations_never_passes_deactivation(self):
+        self.location(self.zone, "2026-05-01T12:00:00", unknown=True)
+        self.location(self.warm_zone, "2026-06-01T12:00:00")
+        Box.objects.filter(pk=self.box.pk).update(
+            status=Box.Status.INACTIVE, deactivated_on=date(2026, 5, 20)
+        )
+        points = self.get().json()["results"]
+        self.assertEqual({point["zone_id"] for point in points}, {self.zone.pk})
+        self.assertEqual(points[-1]["interval_end"], "2026-05-20")
+
+    def test_reactivated_box_keeps_the_gap_between_occupancies(self):
+        self.location(self.zone, "2026-05-01T12:00:00")
+        self.box.thermal_zone = self.zone
+        self.box.save(update_fields=["thermal_zone"])
+        with patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 5, 6, 12, tzinfo=timezone.utc),
+        ):
+            deactivate_box(box=self.box, user=self.user, reason="Demo stop")
+        with patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 6, 1, 12, tzinfo=timezone.utc),
+        ):
+            reactivate_box(box=self.box, thermal_zone=self.warm_zone, user=self.user)
+        points = self.get().json()["results"]
+        self.assertEqual(
+            [
+                (point["interval_start"], point["interval_end"])
+                for point in points
+                if point["zone_id"] == self.zone.pk
+            ],
+            [("2026-05-01", "2026-05-03"), ("2026-05-04", "2026-05-06")],
+        )
+        resumed = [point for point in points if point["zone_id"] == self.warm_zone.pk]
+        self.assertEqual(resumed[0]["interval_start"], "2026-06-01")
+        self.assertEqual(resumed[-1]["interval_end"], "2026-10-15")
+
+    def test_box_arriving_during_a_probe_outage_gets_no_fill(self):
+        self.daily(self.zone, date(2026, 3, 1), computed_from_probes=True)
+        self.location(self.zone, "2026-04-01T12:00:00")
+        self.daily(self.zone, date(2026, 5, 1), computed_from_probes=True)
+        self.assertEqual(self.get().json()["results"], [])
+
+    def test_merged_identity_and_canonical_box_return_the_same_fill(self):
+        retired = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="SEP-TST-1.002",
+            box_number="002",
+            merged_into=self.box,
+            status=Box.Status.INACTIVE,
+        )
+        self.location(
+            self.zone, "2026-05-01T12:00:00", "2026-05-10T12:00:00", box=retired
+        )
+        self.location(self.zone, "2026-05-07T12:00:00", "2026-05-12T12:00:00")
+        points = self.get().json()["results"]
+        self.assertEqual(self.get(box=retired).json()["results"], points)
+        self.assertEqual(
+            [(point["interval_start"], point["interval_end"]) for point in points],
+            [
+                ("2026-05-01", "2026-05-03"),
+                ("2026-05-04", "2026-05-10"),
+                ("2026-05-11", "2026-05-12"),
+            ],
+        )
+
+    def test_dst_week_uses_the_daily_series_utc_day_boundaries(self):
+        paris = ZoneInfo("Europe/Paris")
+        with django_timezone.override(paris):
+            BoxLocation.objects.create(
+                box=self.box,
+                thermal_zone=self.zone,
+                starts_at=datetime(2026, 3, 23, 0, 30, tzinfo=paris),
+                ends_at=datetime(2026, 3, 30, 0, 30, tzinfo=paris),
+            )
+            points = self.get().json()["results"]
+        self.assertEqual(
+            [
+                (point["iso_week"], point["interval_start"], point["interval_end"])
+                for point in points
+            ],
+            [(12, "2026-03-22", "2026-03-22"), (13, "2026-03-23", "2026-03-29")],
+        )
 
     def test_no_occupancy_or_history_only_days_never_create_a_fill(self):
         self.assertEqual(self.get().json()["results"], [])
@@ -305,27 +412,26 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual(self.get().json()["results"], [])
         # A box of another institution is not found, not merely empty.
         self.assertEqual(self.get(box=self.other_box).status_code, 404)
-        self.assertIn(self.get(org=self.other).status_code, (400, 403, 404))
+        self.assertEqual(self.get(org=self.other).status_code, 403)
         self.client.logout()
         self.assertIn(self.get().status_code, (401, 403))
 
     def test_query_count_stays_bounded_when_history_grows(self):
         self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
-        self.location(self.warm_zone, "2026-04-01T12:00:00", unknown=True)
+        self.location(self.warm_zone, "2026-04-01T12:00:00")
         for index in range(3):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
         # A first request establishes the session outside the measurement.
         self.get()
-        with CaptureQueriesContext(connection) as queries:
+        with self.assertNumQueries(12):
             self.assertTrue(self.get().json()["results"])
-        small = len(queries)
         for index in range(3, 12):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
             self.daily(
-                self.zone,
+                self.warm_zone,
                 date(2026, 6, 1) + timedelta(days=index - 3),
                 computed_from_probes=index % 2 == 0,
             )
-        with CaptureQueriesContext(connection) as queries:
+        self.location(self.zero_zone, "2026-09-01T12:00:00")
+        with self.assertNumQueries(12):
             self.assertTrue(self.get().json()["results"])
-        self.assertEqual(len(queries), small)
