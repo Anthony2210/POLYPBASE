@@ -1,25 +1,4 @@
 export const taxonomy = {
-  adminTabSpecies: { fr: 'Espèces', en: 'Species' },
-  quickStrainBackToStrain: {
-    fr: 'Revenir à la souche',
-    en: 'Back to strain',
-    ja: '系統の入力に戻る',
-  },
-  quickStrainCreateAndUse: {
-    fr: 'Créer et utiliser cette souche',
-    en: 'Create and use this strain',
-    ja: 'この系統を登録して使用',
-  },
-  quickStrainNewSpecies: {
-    fr: 'L’espèce n’existe pas encore',
-    en: 'The species does not exist yet',
-    ja: 'この種はまだ登録されていません',
-  },
-  quickStrainTitle: {
-    fr: 'Ajouter une souche au référentiel',
-    en: 'Add a strain to references',
-    ja: '共通参照データに系統を追加',
-  },
   speciesCatalogActionForbidden: {
     fr: 'Ce compte ne peut pas modifier les espèces. Merci de contacter un administrateur.',
     en: 'This account cannot modify species. Please contact your administrator.',
@@ -54,7 +33,6 @@ export const taxonomy = {
   },
   speciesCatalogStrain: { fr: 'souche', en: 'strain' },
   speciesCatalogStrains: { fr: 'souches', en: 'strains' },
-  speciesCatalogTitle: { fr: 'Espèces', en: 'Species' },
   speciesCreateAboveSpeciesRank: {
     fr: 'Ce rang ne permet pas de vérifier une référence au niveau espèce.',
     en: 'This rank cannot verify a species-level reference.',
@@ -259,7 +237,6 @@ export const taxonomy = {
     ja: '生物情報の参照データを読み込めませんでした。',
   },
   taxonomyNameByLanguage: { fr: 'Nom', en: 'Name', ja: '名称' },
-  taxonomyRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   taxonomyScientificName: {
     fr: 'Nom scientifique',
     en: 'Scientific name',

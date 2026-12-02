@@ -241,7 +241,7 @@ export default function AdminAuditSection({
     >
       <header className="box-inventory-heading">
         <div>
-          <h2>{t('adminAuditTitle')}</h2>
+          <h2>{t('commonInstitutionActions')}</h2>
         </div>
       </header>
 
@@ -325,7 +325,7 @@ export default function AdminAuditSection({
               {isLoadingMore
                 ? t('loading')
                 : state.loadMoreError
-                  ? t('profileActionsRetry')
+                  ? t('commonRetry')
                   : t('adminAuditLoadMore')}
             </button>
           </div>

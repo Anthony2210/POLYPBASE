@@ -195,7 +195,7 @@ const chartLabels = (catalog) => ({
   empty: catalog.chartEmpty,
   polyps: catalog.polyps,
   ephyrae: catalog.ephyraeFull,
-  location: catalog.confirmDetailCurrentLocation,
+  location: catalog.commonCurrentLocation,
   missingReading: catalog.chartMissingReading,
   salinity: catalog.salinityFull,
   subculture: catalog.subcultureEvent,
@@ -761,16 +761,14 @@ for (const [language, catalog] of [
     );
     assert.equal(temperaturePoints.length, temperatures.length);
     assert.ok(
-      temperaturePoints[0].props['aria-label'].includes(
-        catalog.dailyTemperatureAggregate,
-      ),
+      temperaturePoints[0].props['aria-label'].includes(catalog.temperature),
     );
     temperaturePoints[0].props.onFocus();
     const tooltip = allNodes(harness.render(props)).find((node) =>
       node.props?.className?.startsWith('bio-trend-tooltip'),
     );
     const markup = renderToStaticMarkup(tooltip);
-    assert.ok(markup.includes(catalog.dailyTemperatureAggregate));
+    assert.ok(markup.includes(catalog.temperature));
     assert.doesNotMatch(
       markup,
       /CHO 15 C|JKA zone 2/,

@@ -4,8 +4,6 @@ export const labelsQr = {
     en: 'Code, species or strain',
     ja: 'コード、種、または系統',
   },
-  labels: { fr: 'Étiquettes', en: 'Labels', ja: 'ラベル' },
-  labelsTitle: { fr: 'Étiquettes', en: 'Labels', ja: 'ラベル' },
   print: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
   qrCode: { fr: 'QR code', en: 'QR code', ja: 'QRコード' },
   qrLabelAddResults: {
@@ -48,7 +46,6 @@ export const labelsQr = {
     en: 'Remove {count} results for {species}',
     ja: '{species}の{count}件の結果を選択から外す',
   },
-  qrLabelDownload: { fr: 'Télécharger', en: 'Download', ja: 'ダウンロード' },
   qrLabelExpandAll: {
     fr: 'Tout déplier',
     en: 'Expand all',
@@ -109,7 +106,6 @@ export const labelsQr = {
     en: 'The QR code could not be loaded by the browser. Try again.',
     ja: 'ブラウザーでQRコードを読み込めませんでした。もう一度お試しください。',
   },
-  qrLabelRetry: { fr: 'Réessayer', en: 'Try again', ja: '再試行' },
   qrLabelSearchTitle: {
     fr: 'Rechercher une boîte',
     en: 'Search a box',
@@ -129,11 +125,6 @@ export const labelsQr = {
     fr: 'étiquette sélectionnée',
     en: 'label selected',
     ja: 'ラベルを選択中',
-  },
-  qrLabelSelectionCount: {
-    fr: 'étiquette(s) sélectionnée(s)',
-    en: 'selected label(s)',
-    ja: '選択中のラベル',
   },
   qrLabelSpeciesCount: {
     fr: '{count} boîtes',

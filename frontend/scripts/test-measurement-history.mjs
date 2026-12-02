@@ -167,7 +167,7 @@ const labels = {
   historyDate: 'Date',
   historyEnteredBy: 'Entered by',
   historyHideComment: 'Hide comment',
-  historyObservation: 'Observation',
+  recordObservation: 'Observation',
   historyReadComment: 'Read comment',
   historyShowMore: 'Show more',
   measurementHistory: 'Measurement history',

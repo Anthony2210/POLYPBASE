@@ -390,7 +390,7 @@ const NEW_KEYS = [
   'manageNoInvitations',
   'manageErrorInvitationNotPending',
   'manageErrorInvitationStillValid',
-  'manageInvitationsRetry',
+  'commonRetry',
   'auditDescriptionInvitationResent',
   'auditDescriptionTeamVisibilityUpdated',
 ];
@@ -1018,7 +1018,7 @@ test('the panel drives bounded revalidation and the section offers an explicit r
   assert.doesNotMatch(panel, /setInterval\([^)]*onRevalidate/);
   const source = read('components/AdminView.tsx');
   assert.match(source, /onClick=\{\(\) => loadInvitations\(\)\}/);
-  assert.match(source, /t\('manageInvitationsRetry'\)/);
+  assert.match(source, /t\('commonRetry'\)/);
 });
 
 // ---- F8: accessible errors ----
@@ -1035,6 +1035,6 @@ test('invitation errors are announced as alerts, separate from success status', 
   );
   assert.equal(source.match(/invitation-error" role="alert"/g).length, 1);
   for (const language of ['fr', 'en']) {
-    assert.equal(typeof catalogues[language].manageInvitationsRetry, 'string');
+    assert.equal(typeof catalogues[language].commonRetry, 'string');
   }
 });

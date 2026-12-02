@@ -39,18 +39,6 @@
       "source_sha256": "1c23dc5447f5fc5ac92cd6a9d3d21bcc39070b8a588aeea09dd64a526575ff73"
     }
   },
-  "createBoxClose": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "711e5f2e198df1b61e6bece686ba026a4b06341e8d9590498d509cf943b2c115",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "createBoxConnectionPending": {
     "en": {
       "status": "ai",
@@ -81,18 +69,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "3b2c4efdb085d4ebad0b0cf950d06c1079935cbe2894cea1e6af2bca0e5edc6f"
-    }
-  },
-  "createBoxEnteredOn": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "1d055baa049600c571dfab48f3b62917ab3aa77aa612c7433ca7c74b30a9e0be",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "6f90e6fbe5e02aa31069f60ffbee286714a0032215710f0579a1597949600458",
-      "reviewer": "japanese-reviewer"
     }
   },
   "createBoxForbidden": {
@@ -209,26 +185,6 @@
       "source_sha256": "9227de1e85c7bdfac14e8725a7a608a831d7a317ddafc09960ecbe4f93588f85"
     }
   },
-  "createBoxRetry": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852"
-    }
-  },
-  "createBoxSelectZone": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "cb21b5f87866ac935aeb6eb025fc5a8477a68ba23c407cb1aabc81bebe181fe0"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "9c96b1df63e4c26565a5eca1023888c19958eb12e43ace20e8053d8454ae1dc7"
-    }
-  },
   "createBoxSelectedStrain": {
     "en": {
       "status": "ai",
@@ -245,32 +201,10 @@
       "source_sha256": "5e51972821a713354d3da8e4dea9f9c81f64db4c947d38065e5e9007d01c82fa"
     }
   },
-  "createBoxStrain": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "fcde25fd44fb1365d4386ba78ccd82a7131f24ed36852fe6a2010880cd9841d4",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "createBoxStrainFixed": {
     "en": {
       "status": "ai",
       "source_sha256": "fdc1d251734a2b15ef74edd6bb4aa9ac7edc6efc101c44ed06247c4fa1e0c80a"
-    }
-  },
-  "createBoxStrainLabel": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "fcde25fd44fb1365d4386ba78ccd82a7131f24ed36852fe6a2010880cd9841d4"
     }
   },
   "createBoxStrainNoMatch": {
@@ -322,18 +256,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "67e8272332b146b6179450849b54d299dee3861a93a0cc1cad12bb7c7cdd4879",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "createBoxZone": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "bd92a6db9ba87fc87f38eede26f9f31bf1b48bd287731966c696137844ef39f0",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
       "reviewer": "japanese-reviewer"
     }
   },

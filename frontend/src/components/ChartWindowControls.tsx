@@ -198,7 +198,7 @@ export default function ChartWindowControls({
       ) : null}
       <div className="chart-window-navigation">
         <div className="chart-window-range">
-          <small>{text.chartDisplayedPeriod}</small>
+          <small>{text.commonDisplayedPeriod}</small>
           <div className="chart-window-dates">
             {isFullChartHistory(range) ? (
               text.chartFullHistory
@@ -218,7 +218,7 @@ export default function ChartWindowControls({
         <div
           className="chart-scrubber"
           role="group"
-          aria-label={text.chartDisplayedPeriod}
+          aria-label={text.commonDisplayedPeriod}
         >
           <div
             ref={trackRef}

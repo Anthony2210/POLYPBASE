@@ -110,7 +110,7 @@ export default function MoveBoxModal({
                   <small>{box.species.scientific_name}</small>
                 </p>
                 <div className="move-current-zone">
-                  <span>{t('moveDialogCurrentZone')}</span>
+                  <span>{t('commonCurrentLocation')}</span>
                   <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
                 </div>
               </div>

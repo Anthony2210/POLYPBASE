@@ -104,7 +104,7 @@ export function ZonesView({
                         </strong>
                       </span>
                       <span className="zone-card-reading">
-                        <small>{t('zoneTarget')}</small>
+                        <small>{t('targetTemperature')}</small>
                         <strong>
                           {formatTemperature(
                             entry.targetTemperature ?? undefined,
@@ -414,7 +414,7 @@ function ZoneFunctionalSections({
                   {t(
                     editingSalinityId === null
                       ? 'zoneSalinityCreateTitle'
-                      : 'zoneSalinityEditTitle',
+                      : 'commonEditSalinityMeasurement',
                   )}
                 </h2>
                 <span>{formatDisplayDate(salinityDate)}</span>
@@ -422,7 +422,7 @@ function ZoneFunctionalSections({
               <div className="measurement-entry-grid zone-salinity-entry-grid">
                 <label className="measurement-date-field">
                   <span className="measurement-field-label">
-                    {t('manualSalinityDate')}
+                    {t('commonMeasurementDate')}
                   </span>
                   <input
                     type="date"
@@ -438,7 +438,7 @@ function ZoneFunctionalSections({
                 </label>
                 <label>
                   <span className="measurement-field-label">
-                    {t('manualSalinityValue')}
+                    {t('commonSalinityPsu')}
                   </span>
                   <input
                     type="number"
@@ -515,8 +515,8 @@ function ZoneFunctionalSections({
                 <button
                   className="icon-button measurement-summary-edit-button"
                   type="button"
-                  aria-label={t('zoneSalinityEditAction')}
-                  title={t('zoneSalinityEditAction')}
+                  aria-label={t('commonEditSalinityMeasurement')}
+                  title={t('commonEditSalinityMeasurement')}
                   onClick={() => openSalinityEditor('correct')}
                 >
                   <PolypbaseIcon name="edit" size={18} />
@@ -1032,7 +1032,7 @@ function TemperatureControlPanel({
         type="button"
         onClick={revalidateMonitoring}
       >
-        {t('probeRetry')}
+        {t('commonRetry')}
       </button>
     </div>
   ) : null;
@@ -1196,7 +1196,7 @@ function TemperatureEntryModal({
           <form className="zone-inline-editor" onSubmit={onSubmit}>
             <label>
               <span className="measurement-field-label">
-                {t('manualTemperatureDate')}
+                {t('commonMeasurementDate')}
               </span>
               <input
                 type="date"

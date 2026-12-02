@@ -58,7 +58,7 @@ const approved = {
     auditValuePendingReview: 'Needs review',
     adminZoneTypeCabinet: 'Rack',
     historicalTemperaturePeriod: 'Measured for the period:',
-    moveDialogCurrentZone: 'Current location',
+    commonCurrentLocation: 'Current location',
     loginIntro: 'Access your boxes and records.',
     recentAccess: 'Latest access',
     auditMetaResponsableStatus: 'Manager status',

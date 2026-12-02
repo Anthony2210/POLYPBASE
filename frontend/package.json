@@ -14,6 +14,7 @@
     "check:i18n-sections": "node scripts/check-i18n-sections.mjs",
     "check:i18n-usage": "node scripts/check-i18n-usage.mjs",
     "check:i18n-copy": "node scripts/check-i18n-copy.mjs",
+    "check:i18n-render-parity": "node scripts/check-i18n-render-parity.mjs",
     "i18n:find": "node scripts/i18n-find.mjs",
     "i18n:generate-index": "node scripts/generate-i18n-index.mjs",
     "i18n:sheet-sync": "node scripts/i18n-sheet-sync-cli.mjs",

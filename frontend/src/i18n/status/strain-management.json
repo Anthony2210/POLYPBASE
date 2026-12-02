@@ -251,12 +251,6 @@
       "source_sha256": "7ad1323ac03e7d6eb6d251b0ff2b764b77b5b9572427ceaa24fff7a13c20ec86"
     }
   },
-  "speciesStrainRecordedProvenance": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "62c8c6088fa491bf0d64f525046a53b6beb0a52c9f9cd1d315c0a7bcd6a9d5be"
-    }
-  },
   "speciesStrainRequestConflict": {
     "en": {
       "status": "ai",

@@ -405,7 +405,7 @@ export default function BoxInventoryAdminSection({
     >
       <header className="box-inventory-heading">
         <div>
-          <h2>{t('boxInventoryTitle')}</h2>
+          <h2>{t('commonBoxInventory')}</h2>
         </div>
         {response ? (
           <strong>
@@ -456,7 +456,7 @@ export default function BoxInventoryAdminSection({
 
       <div className="box-inventory-filters">
         <label className="box-inventory-search">
-          <span>{t('boxInventorySearch')}</span>
+          <span>{t('commonBoxSearch')}</span>
           <span className="box-inventory-search-control">
             <Search aria-hidden="true" size={17} />
             <input
@@ -478,23 +478,23 @@ export default function BoxInventoryAdminSection({
             value={statusFilter}
             onChange={(event) => updateStatusFilter(event.target.value)}
           >
-            <option value="">{t('boxInventoryStatusAll')}</option>
+            <option value="">{t('commonAllBoxStatuses')}</option>
             <option value="pending_review">
               {t('boxInventoryStatusPending')}
             </option>
-            <option value="active">{t('boxInventoryStatusActive')}</option>
-            <option value="inactive">{t('boxInventoryStatusInactive')}</option>
+            <option value="active">{t('commonActiveBoxFilter')}</option>
+            <option value="inactive">{t('commonInactiveBoxFilter')}</option>
           </select>
         </label>
 
         <label className="box-inventory-location-filter">
-          <span>{t('boxInventoryLocation')}</span>
+          <span>{t('zoneLabel')}</span>
           <select
             value={locationFilter}
             onChange={(event) => updateLocationFilter(event.target.value)}
           >
             <option value="">{t('boxInventoryLocationAll')}</option>
-            <option value="none">{t('boxInventoryWithoutLocation')}</option>
+            <option value="none">{t('noZone')}</option>
             {activeZones.map((zone) => (
               <option key={zone.id} value={zone.id}>
                 {zone.name}
@@ -723,10 +723,10 @@ export default function BoxInventoryAdminSection({
       >
         <div className="box-inventory-table-head" aria-hidden="true">
           {isSelectionMode ? <span /> : null}
-          <span>{t('boxInventoryBox')}</span>
-          <span>{t('boxInventoryLocation')}</span>
+          <span>{t('commonBox')}</span>
+          <span>{t('zoneLabel')}</span>
           <span>{t('boxInventoryDates')}</span>
-          <span>{t('boxInventoryLatestCounts')}</span>
+          <span>{t('commonLatestRecord')}</span>
           <span />
         </div>
 
@@ -798,7 +798,7 @@ export default function BoxInventoryAdminSection({
                 ) : null}
                 <div
                   className="box-inventory-cell box-inventory-identity"
-                  data-label={t('boxInventoryBox')}
+                  data-label={t('commonBox')}
                 >
                   <BoxTrackingPreview
                     boxId={box.id}
@@ -814,7 +814,7 @@ export default function BoxInventoryAdminSection({
                 </div>
                 <div
                   className="box-inventory-cell box-inventory-location"
-                  data-label={t('boxInventoryLocation')}
+                  data-label={t('zoneLabel')}
                 >
                   {currentZone ? (
                     <a
@@ -841,12 +841,12 @@ export default function BoxInventoryAdminSection({
                       disabled={isLoading}
                       onClick={() => openLifecycleAction('assign', box)}
                     >
-                      {t('boxInventoryAssignLocation')}
+                      {t('commonAssignLocation')}
                     </button>
                   ) : box.status === 'inactive' ? (
                     box.last_location ? (
                       <span className="box-inventory-last-location">
-                        <small>{t('boxInventoryLastKnownLocation')}</small>
+                        <small>{t('commonLastKnownLocation')}</small>
                         <strong>{box.last_location.thermal_zone.name}</strong>
                       </span>
                     ) : (
@@ -855,9 +855,7 @@ export default function BoxInventoryAdminSection({
                       </span>
                     )
                   ) : (
-                    <span className="is-muted">
-                      {t('boxInventoryWithoutLocation')}
-                    </span>
+                    <span className="is-muted">{t('noZone')}</span>
                   )}
                 </div>
                 <div
@@ -865,13 +863,13 @@ export default function BoxInventoryAdminSection({
                   data-label={t('boxInventoryDates')}
                 >
                   <span>
-                    <small>{t('boxInventoryCreatedOn')}</small>
+                    <small>{t('createdOn')}</small>
                     <strong>
                       {formatDisplayDate(box.inventory_created_on)}
                     </strong>
                   </span>
                   <span>
-                    <small>{t('boxInventoryLastMeasurement')}</small>
+                    <small>{t('commonLatestRecord')}</small>
                     <strong>
                       {measurement
                         ? formatDisplayDate(measurement.measured_on)
@@ -881,7 +879,7 @@ export default function BoxInventoryAdminSection({
                 </div>
                 <div
                   className="box-inventory-cell box-inventory-counts"
-                  data-label={t('boxInventoryLatestCounts')}
+                  data-label={t('commonLatestRecord')}
                 >
                   {measurement ? (
                     <>

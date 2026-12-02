@@ -40,7 +40,7 @@ export type BoxTrackingChartLabels = {
   chartTitle: string;
   historyButton?: string;
   historyEnteredBy: string;
-  historyObservation: string;
+  recordObservation: string;
   ephyraeFull: string;
   missingReading: string;
   polyps: string;
@@ -373,13 +373,11 @@ export default function BoxTrackingChart({
               movementAtBoundaryNote: createTranslator(language)(
                 'movementAtPeriodBoundaryNote',
               ),
-              observation: labels.historyObservation,
+              observation: labels.recordObservation,
               polyps: labels.polyps,
               salinity: labels.salinityFull,
               temperature: createTranslator(language)('temperature'),
-              dailyTemperature: createTranslator(language)(
-                'dailyTemperatureAggregate',
-              ),
+              dailyTemperature: createTranslator(language)('temperature'),
               temperatureLocale: language,
               temperatureSincePreviousRecord: createTranslator(language)(
                 'temperatureSincePreviousRecord',

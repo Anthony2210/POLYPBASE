@@ -18,7 +18,7 @@ const labels = {
   movement: t('movementEvent'),
   polyps: t('polyps'),
   temperature: t('temperature'),
-  dailyTemperature: t('dailyTemperatureAggregate'),
+  dailyTemperature: t('temperature'),
   temperatureLocale: 'fr',
   temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
 };

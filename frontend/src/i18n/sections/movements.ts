@@ -1,5 +1,4 @@
 export const movements = {
-  confirmMoveAction: { fr: 'Déplacer', en: 'Move', ja: '移動' },
   confirmMoveMessage: {
     fr: 'Le nouvel emplacement sera ajouté à l’historique de la boîte.',
     en: 'The new location will be added to the box history.',
@@ -25,13 +24,7 @@ export const movements = {
     en: 'Location period boundary derived from history. No move recorded at this instant.',
     ja: '履歴から推定された設置期間の切り替わりです。この時点の移動記録はありません。',
   },
-  moveAction: { fr: 'Déplacer', en: 'Move', ja: '移動' },
   moveDialogCurrent: { fr: 'actuel', en: 'current', ja: '現在' },
-  moveDialogCurrentZone: {
-    fr: 'Emplacement actuel',
-    en: 'Current location',
-    ja: '現在の設置場所',
-  },
   moveDialogNewZone: {
     fr: 'Nouvel emplacement',
     en: 'New location',

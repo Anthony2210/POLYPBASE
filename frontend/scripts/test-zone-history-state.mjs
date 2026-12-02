@@ -537,14 +537,13 @@ for (const kind of ['history', 'recent']) {
     view.render();
     assert.ok(view.html.includes(catalogs.fr.auditValueUnavailable));
     assert.doesNotMatch(view.html, /Impossible de joindre|Network failure/);
-    view.click(catalogs.fr.zoneMovementRetry);
+    view.click(catalogs.fr.commonTryAgain);
     view.commit();
     assert.equal(view.requests.length, 2);
     assert.equal(
       view.find(
         (node) =>
-          node.type === 'button' &&
-          text(node) === catalogs.fr.zoneMovementRetry,
+          node.type === 'button' && text(node) === catalogs.fr.commonTryAgain,
       ).length,
       0,
     );

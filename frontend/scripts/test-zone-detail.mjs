@@ -29,15 +29,15 @@ const detailSource = zonesSource.slice(
 const requiredKeys = [
   'cancel',
   'manualTemperatureAction',
-  'manualSalinityDate',
-  'manualSalinityValue',
+  'commonMeasurementDate',
+  'commonSalinityPsu',
   'manualSalinitySave',
   'zoneSalinityLatestTitle',
   'zoneSalinityNoReading',
   'zoneSalinityCreateAction',
-  'zoneSalinityEditAction',
+  'commonEditSalinityMeasurement',
   'zoneSalinityCreateTitle',
-  'zoneSalinityEditTitle',
+  'commonEditSalinityMeasurement',
   'zoneSalinityNotes',
 
   'zoneCapacityMissing',
@@ -201,7 +201,7 @@ test('salinity reuses the compact reading summary and progressive editor for cre
   assert.match(detailSource, /name="edit"/);
   assert.match(detailSource, /isEditingSalinity/);
   assert.match(detailSource, /zoneSalinityCreateTitle/);
-  assert.match(detailSource, /zoneSalinityEditTitle/);
+  assert.match(detailSource, /commonEditSalinityMeasurement/);
   assert.match(detailSource, /disabled=\{editingSalinityId !== null\}/);
   assert.match(detailSource, /onRecordManualSalinity/);
   assert.match(detailSource, /onUpdateManualSalinity/);
@@ -268,7 +268,10 @@ test('salinity uses server capability for correction versus a new reading', () =
     /setEditingSalinityId\(latestSalinity\?\.id \?\? null\)/,
   );
   assert.match(detailSource, /aria-label=\{t\('zoneSalinityCreateAction'\)\}/);
-  assert.match(detailSource, /aria-label=\{t\('zoneSalinityEditAction'\)\}/);
+  assert.match(
+    detailSource,
+    /aria-label=\{t\('commonEditSalinityMeasurement'\)\}/,
+  );
   assert.match(detailSource, /openSalinityEditor\('create'\)/);
   assert.match(detailSource, /openSalinityEditor\('correct'\)/);
   assert.match(

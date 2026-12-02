@@ -2887,7 +2887,7 @@ export default function App() {
           type="button"
           onClick={requestBoxCollectionRetry}
         >
-          {t('boxCollectionRetry')}
+          {t('commonTryAgain')}
         </button>
       </section>
     ) : null;
@@ -3681,11 +3681,11 @@ function getBrandOrganizationName(profile: UserProfile | null, t: TFunction) {
 
 function getTitle(tab: TabId, t: TFunction) {
   if (tab === 'pilotage') return t('pilotageTitle');
-  if (tab === 'overview') return t('overviewTitle');
+  if (tab === 'overview') return t('overview');
   if (tab === 'zones') return t('zonesTitle');
   if (tab === 'exports') return t('exportsTitle');
-  if (tab === 'labels') return t('labelsTitle');
-  if (tab === 'admin') return t('adminTitle');
+  if (tab === 'labels') return t('labels');
+  if (tab === 'admin') return t('admin');
   return t('profileTitle');
 }
 

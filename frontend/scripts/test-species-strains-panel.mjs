@@ -170,9 +170,9 @@ test('panel keeps every strain visible in numeric order', () => {
       .all('species-strain-heading')
       .map((node) => text(node.querySelector('.species-strain-name'))),
     [
-      'createBoxStrainLabel 1 (CAN-BRE-1)',
-      'createBoxStrainLabel 2 (CAN-BRE-2)',
-      'createBoxStrainLabel 10 (CAN-BRE-10)',
+      'commonStrain 1 (CAN-BRE-1)',
+      'commonStrain 2 (CAN-BRE-2)',
+      'commonStrain 10 (CAN-BRE-10)',
     ],
   );
   assert.equal(h.all('species-strain-body').length, 3);
@@ -257,7 +257,7 @@ test('header shows code and country; expanded facts keep recorded origin, includ
   }
   assert.equal(
     text(h.all('species-strain-provenance')[0]),
-    `${t('adminCountry')} : France , via ${t('strainAcquisitionFieldCollection')}`,
+    `${t('commonCountry')} : France , via ${t('strainAcquisitionFieldCollection')}`,
   );
   for (const value of [
     'Recorded English name',
@@ -276,7 +276,7 @@ test('absent optional metadata is not inferred; complete empty boxes stay zero',
   const h = mount();
   assert.match(
     text(h.all('species-strain-heading')[0]),
-    /adminCountry : speciesStrainNoProvenance/,
+    /commonCountry : speciesStrainNoProvenance/,
   );
   assert.equal(h.all('species-strain-facts').length, 0, 'no empty facts block');
   assert.equal(h.all('species-strain-boxes').length, 0);
@@ -409,7 +409,7 @@ for (const language of ['fr', 'en']) {
     );
     assert.equal(
       text(heading.querySelector('.species-strain-provenance')),
-      `${t('adminCountry')} : France , via ${t('strainAcquisitionDonation')}`,
+      `${t('commonCountry')} : France , via ${t('strainAcquisitionDonation')}`,
     );
     assert.equal(
       text(heading.querySelector('.primary-button')).trim(),
@@ -472,7 +472,7 @@ for (const language of ['fr', 'en']) {
         const provenance = text(h.all('species-strain-provenance')[0]).trim();
         assert.equal(
           provenance,
-          `${t('adminCountry')} : ${t('speciesStrainNoProvenance')}`,
+          `${t('commonCountry')} : ${t('speciesStrainNoProvenance')}`,
         );
         assert.ok(
           !provenance.includes('Brest'),
@@ -490,7 +490,7 @@ for (const language of ['fr', 'en']) {
               .all('species-strain-heading')[0]
               .querySelector('.species-strain-name'),
           ),
-          `${t('createBoxStrainLabel')} 1 (CAN-BRE-1)`,
+          `${t('commonStrain')} 1 (CAN-BRE-1)`,
         );
       }
     }
@@ -510,7 +510,7 @@ for (const language of ['fr', 'en']) {
       });
       assert.equal(
         text(h.all('species-strain-provenance')[0]),
-        `${t('adminCountry')} : ${t('speciesStrainNoProvenance')} , via ${t(key)}`,
+        `${t('commonCountry')} : ${t('speciesStrainNoProvenance')} , via ${t(key)}`,
       );
     }
   });
@@ -548,10 +548,10 @@ test('box rows use the Inventory layout: unlabeled menu column and no table', ()
     .filter((node) => node.type === 'span')
     .map(text);
   assert.deepEqual(headings, [
-    'boxInventoryBox',
-    'boxInventoryLocation',
+    'commonBox',
+    'zoneLabel',
     'boxInventoryDates',
-    'boxInventoryLatestCounts',
+    'commonLatestRecord',
     '',
   ]);
   assert.doesNotMatch(
@@ -613,7 +613,7 @@ test('dates and latest counts: real zero shown, missing data never becomes 0', (
   });
   const [zero, empty, counted] = rowsOf(h);
   const dates = text(cell(zero, 'box-inventory-dates'));
-  assert.match(dates, /boxInventoryCreatedOn\s*5 Jan 2024/);
+  assert.match(dates, /createdOn\s*5 Jan 2024/);
   assert.doesNotMatch(
     dates,
     /5 Jan 2026|Dec 2025|1 Nov 2026/,
@@ -624,14 +624,14 @@ test('dates and latest counts: real zero shown, missing data never becomes 0', (
     2,
     'one Dates cell with exactly two lines',
   );
-  assert.match(dates, /boxInventoryLastMeasurement\s*13 Nov 2026/);
+  assert.match(dates, /commonLatestRecord\s*13 Nov 2026/);
   assert.match(
     text(cell(zero, 'box-inventory-counts')),
     /^\s*0\s*polyps\s*0\s*ephyraeFull\s*$/,
   );
   assert.match(
     text(cell(empty, 'box-inventory-dates')),
-    /boxInventoryCreatedOn\s*boxInventoryNoData\s*boxInventoryLastMeasurement\s*boxInventoryNoData/,
+    /createdOn\s*boxInventoryNoData\s*commonLatestRecord\s*boxInventoryNoData/,
   );
   assert.equal(
     text(cell(empty, 'box-inventory-counts')).trim(),
@@ -643,7 +643,7 @@ test('dates and latest counts: real zero shown, missing data never becomes 0', (
   );
   assert.match(
     text(cell(counted, 'box-inventory-dates')),
-    /boxInventoryCreatedOn\s*1 Mar 2020/,
+    /createdOn\s*1 Mar 2020/,
   );
   assert.equal(h.env.requests.length, 0, 'no per-box request');
 });
@@ -690,10 +690,7 @@ test('location links to the zone in-app; inactive boxes keep their latest readin
     text(inactive.querySelector('.box-inventory-row-status')),
     'Inactive',
   );
-  assert.equal(
-    text(cell(inactive, 'box-inventory-location')),
-    'boxInventoryWithoutLocation',
-  );
+  assert.equal(text(cell(inactive, 'box-inventory-location')), 'noZone');
   assert.match(
     text(cell(inactive, 'box-inventory-counts')),
     /^\s*0\s*polyps\s*1\s*ephyraeFull\s*$/,
@@ -739,11 +736,11 @@ test('strain header groups title, code and country without duplicate facts', () 
   const toggles = () => h.all('species-strain-heading');
   assert.deepEqual(
     toggles().map((node) => text(node.querySelector('.species-strain-name'))),
-    ['Brest wild (CAN-BRE-1)', 'createBoxStrainLabel 2 (CAN-BRE-2)'],
+    ['Brest wild (CAN-BRE-1)', 'commonStrain 2 (CAN-BRE-2)'],
   );
   const summary = text(toggles()[0].querySelector('.species-strain-summary'));
-  assert.match(summary, /Brest wild \(CAN-BRE-1\).*adminCountry : France/);
-  assert.match(text(toggles()[1]), /adminCountry : speciesStrainNoProvenance/);
+  assert.match(summary, /Brest wild \(CAN-BRE-1\).*commonCountry : France/);
+  assert.match(text(toggles()[1]), /commonCountry : speciesStrainNoProvenance/);
   assert.doesNotMatch(
     text(toggles()[0]),
     /speciesDetailBox|speciesStrainActiveBoxes/,

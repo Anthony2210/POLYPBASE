@@ -4,11 +4,6 @@ export const locationsThermal = {
     en: 'Add probe',
     ja: 'センサーを追加',
   },
-  adminCreateZone: {
-    fr: 'Créer l’emplacement',
-    en: 'Create zone',
-    ja: '設置場所を登録',
-  },
   adminProbeCode: { fr: 'Code sonde', en: 'Probe code', ja: 'センサーコード' },
   adminProbeLocation: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   adminProbeType: {
@@ -22,65 +17,27 @@ export const locationsThermal = {
     ja: '紐づけ先の設置場所',
   },
   adminSaveZone: { fr: 'Enregistrer', en: 'Save', ja: '保存' },
-  adminTargetTemperature: {
-    fr: 'Température consigne',
-    en: 'Target temperature',
-    ja: '水温設定値',
-  },
-  adminZoneCapacity: { fr: 'Capacité', en: 'Capacity', ja: '収容上限' },
   adminZoneName: {
     fr: 'Nom de l’emplacement',
     en: 'Location name',
     ja: '設置場所名',
   },
-  adminZoneOrganization: {
-    fr: 'Structure',
-    en: 'Organization',
-    ja: '所属機関',
-  },
-  adminZoneSalinity: {
-    fr: 'Salinité (PSU)',
-    en: 'Salinity (PSU)',
-    ja: '塩分（PSU）',
-  },
-  adminZoneType: {
-    fr: 'Type d’emplacement',
-    en: 'Location type',
-    ja: '設置場所の種類',
-  },
   adminZoneTypeCabinet: { fr: 'Emplacement', en: 'Rack', ja: 'ラック' },
-  adminZoneTypeIncubator: {
-    fr: 'Étuve',
-    en: 'Incubator',
-    ja: 'インキュベーター',
-  },
-  dailyTemperatureAggregate: {
-    fr: 'Température',
-    en: 'Temperature',
-    ja: '水温',
-  },
   latestReadingDate: {
     fr: 'Dernière mesure',
     en: 'Latest record',
     ja: '最新の測定記録',
   },
-  manualSalinityDate: { fr: 'Date', en: 'Date', ja: '日付' },
   manualSalinitySave: {
     fr: 'Enregistrer la salinité',
     en: 'Save salinity',
     ja: '塩分を保存',
-  },
-  manualSalinityValue: {
-    fr: 'Salinité (PSU)',
-    en: 'Salinity (PSU)',
-    ja: '塩分（PSU）',
   },
   manualTemperatureAction: {
     fr: 'Saisir une température',
     en: 'Record a temperature',
     ja: '水温を記録',
   },
-  manualTemperatureDate: { fr: 'Date', en: 'Date', ja: '日付' },
   manualTemperatureForbidden: {
     fr: 'Ce compte ne peut pas saisir de température pour cet emplacement.',
     en: 'This account cannot record temperature for this location.',
@@ -115,8 +72,6 @@ export const locationsThermal = {
     en: 'Recorded salinity (PSU)',
     ja: '測定記録の塩分（PSU）',
   },
-  targetTemperature: { fr: 'Consigne', en: 'Target', ja: '設定値' },
-  temperature: { fr: 'Température', en: 'Temperature', ja: '水温' },
   temperatureAverage: { fr: 'Moyenne', en: 'Average', ja: '平均' },
   temperatureCombinedSources: {
     fr: 'via import historique et via Polypbase',
@@ -128,26 +83,10 @@ export const locationsThermal = {
     en: 'Thermal control',
     ja: '温度管理',
   },
-  temperatureDailyGap: {
-    fr: 'Écart moy. − consigne',
-    en: 'Gap: mean − target',
-  },
-  temperatureDailyMean: { fr: 'Moyenne journalière', en: 'Daily mean' },
-  temperatureDailyPeriod: {
-    fr: 'Statistiques du {date}',
-    en: 'Daily statistics for {date}',
-  },
-  temperatureGap: { fr: 'Écart', en: 'Gap', ja: '差' },
   temperatureHistoricalSource: {
     fr: 'via import historique',
     en: 'via historical import',
     ja: '過去データのインポート：',
-  },
-  temperatureMeasurement: { fr: 'Mesure', en: 'Measurement', ja: '測定値' },
-  temperatureMissing: {
-    fr: 'Aucune température relevée',
-    en: 'No temperature reading',
-    ja: '水温の測定記録はありません',
   },
   temperatureMultipleSources: {
     fr: 'Plusieurs sources :',
@@ -159,18 +98,9 @@ export const locationsThermal = {
     en: 'No temperature data for this period.',
     ja: 'この期間の水温データはありません。',
   },
-  temperatureNoRecent: {
-    fr: 'Aucune mesure récente',
-    en: 'No recent measurement',
-  },
   temperatureOutsideScale: {
     fr: 'Valeur hors de la plage habituelle 0–40 °C : échelle étendue.',
     en: 'Value outside the usual 0–40 °C range: expanded scale.',
-  },
-  temperatureRecentMean: { fr: 'Moyenne récente', en: 'Recent mean' },
-  temperatureRecentPeriod: {
-    fr: '{count} sonde(s) : {period}',
-    en: '{count} probe(s): {period}',
   },
   temperatureShort: { fr: 'Temp.', en: 'Temp.', ja: '水温' },
   temperatureSincePreviousRecord: {
@@ -178,16 +108,10 @@ export const locationsThermal = {
     en: 'Temperature since the previous record',
     ja: '前回の測定記録からの水温',
   },
-
   zoneAddProbeTitle: {
     fr: 'Nouvelle sonde',
     en: 'New probe',
     ja: '新しいセンサー',
-  },
-  zoneAddTitle: {
-    fr: 'Nouvel emplacement',
-    en: 'New location',
-    ja: '新しい設置場所',
   },
   zoneBoxesDirectoryAction: {
     fr: 'Voir toutes les boîtes',
@@ -214,13 +138,7 @@ export const locationsThermal = {
     en: 'In this location since',
     ja: 'この場所に設置した日',
   },
-  zoneEditTitle: {
-    fr: 'Paramètres de l’emplacement',
-    en: 'Location settings',
-    ja: '設置場所の設定',
-  },
   zoneFilterAll: { fr: 'Toutes', en: 'All', ja: 'すべて' },
-  zoneLabel: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   zoneMovementAllEntries: {
     fr: 'Voir toutes les entrées',
     en: 'View all entries',
@@ -271,10 +189,6 @@ export const locationsThermal = {
     fr: 'Sortie historique',
     en: 'Historical exit',
   },
-  zoneMovementHistoricalTotals: {
-    fr: 'Entrées historiques : {entries}. Sorties historiques : {exits}. Non placées sur le graphique, car leur semaine exacte n’est pas établie.',
-    en: 'Historical entries: {entries}. Historical exits: {exits}. Not placed on the chart because their exact week is not established.',
-  },
   zoneMovementHistoryTitle: {
     fr: 'Historique des entrées et sorties',
     en: 'Entry and exit history',
@@ -300,7 +214,6 @@ export const locationsThermal = {
     en: '{start}–{end} of {count}',
     ja: '全{count}件中、{start}～{end}件',
   },
-  zoneMovementRetry: { fr: 'Réessayer', en: 'Try again', ja: '再試行' },
   zoneMovementTo: { fr: 'Vers {zone}', en: 'To {zone}', ja: '{zone}へ' },
   zoneMovementWeekShort: { fr: 'S{week}', en: 'W{week}', ja: '{week}週' },
   zoneMovementWeekSummary: {
@@ -333,17 +246,9 @@ export const locationsThermal = {
     fr: 'Nouveau relevé de salinité',
     en: 'New salinity measurement',
   },
-  zoneSalinityEditAction: {
-    fr: 'Modifier le relevé de salinité',
-    en: 'Edit salinity measurement',
-  },
   zoneSalinityEditExpired: {
     fr: 'La période de correction est terminée. Ajoutez un nouveau relevé.',
     en: 'The correction window has closed. Add a new measurement.',
-  },
-  zoneSalinityEditTitle: {
-    fr: 'Modifier le relevé de salinité',
-    en: 'Edit salinity measurement',
   },
   zoneSalinityLatestTitle: {
     fr: 'Dernier relevé de salinité',
@@ -351,17 +256,11 @@ export const locationsThermal = {
   },
   zoneSalinityNoReading: { fr: 'Aucun relevé', en: 'No measurements' },
   zoneSalinityNotes: { fr: 'Commentaire', en: 'Comment', ja: 'コメント' },
-  zoneSalinityShort: {
-    fr: 'Sal. armoire',
-    en: 'Rack sal.',
-    ja: 'ラックの塩分',
-  },
   zoneSheet: {
     fr: 'Fiche emplacement thermique',
     en: 'Thermal zone sheet',
     ja: '温度管理設備の詳細',
   },
-  zoneTarget: { fr: 'Consigne', en: 'Target', ja: '設定値' },
   zones: { fr: 'Emplacements', en: 'Location', ja: '設置場所' },
   zonesTitle: {
     fr: 'Emplacements thermiques',

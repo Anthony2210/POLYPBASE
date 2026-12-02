@@ -171,7 +171,7 @@ const ACTION_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
 const OBJECT_TYPE_KEYS: Partial<Record<string, TranslationKey>> = {
   box: 'auditObjectBox',
   measurement: 'auditObjectMeasurement',
-  measurements: 'auditObjectMeasurements',
+  measurements: 'commonRecordsAuditLabel',
   thermal_zone: 'auditObjectThermalZone',
   organization: 'auditObjectOrganization',
   user: 'auditObjectUser',
@@ -200,12 +200,12 @@ const METADATA_KEY_KEYS: Partial<Record<string, TranslationKey>> = {
   code_global: 'auditMetaGlobalCode',
   date: 'auditMetaDate',
   date_deplacement: 'auditMetaMovementDate',
-  date_entree: 'auditMetaEntryDate',
-  email: 'auditMetaEmail',
+  date_entree: 'commonEntryDate',
+  email: 'profileEmail',
   email_contact: 'auditMetaContactEmail',
   emplacement: 'auditMetaLocation',
   ephyrules: 'auditMetaEphyrae',
-  espece: 'auditMetaSpecies',
+  espece: 'commonSpecies',
   file_name: 'auditMetaFile',
   filters: 'auditMetaFilters',
   from_thermal_zone_name: 'auditMetaPreviousZone',
@@ -221,24 +221,24 @@ const METADATA_KEY_KEYS: Partial<Record<string, TranslationKey>> = {
   notes: 'auditMetaNotes',
   nouvelle_zone: 'auditMetaNewZone',
   numero_boite: 'auditMetaBoxNumber',
-  pays: 'auditMetaCountry',
+  pays: 'commonCountry',
   polypes: 'auditMetaPolyps',
   position: 'auditMetaPosition',
   probe_id: 'auditMetaProbeId',
   raison_arret: 'auditMetaStopReason',
-  role: 'auditMetaRole',
-  salinite_psu: 'auditMetaSalinity',
+  role: 'commonMembershipRole',
+  salinite_psu: 'commonSalinityPsu',
   source: 'auditMetaSource',
   source_global_code: 'auditMetaSourceGlobalCode',
   source_organization: 'auditMetaSourceOrganization',
-  souche: 'auditMetaStrain',
+  souche: 'commonStrain',
   statut: 'auditMetaStatus',
   statut_culture: 'auditMetaCultureStatus',
   strobiles: 'auditMetaStrobilae',
   structure: 'auditMetaOrganization',
   subculture_event_id: 'auditMetaSubcultureEventId',
   temperature_c: 'auditMetaMeasuredTemperature',
-  temperature_consigne: 'auditMetaTargetTemperature',
+  temperature_consigne: 'commonTargetTemperature',
   thermal_zone_id: 'auditMetaThermalZoneId',
   to_organization: 'auditMetaTargetOrganization',
   date_from: 'auditMetaDateFrom',
@@ -266,7 +266,7 @@ const VALUE_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
   web_app: 'auditValueWebApp',
   qr_link: 'auditValueQrLink',
   csv: 'auditValueCsv',
-  measurements: 'auditValueMeasurements',
+  measurements: 'commonRecordsAuditLabel',
   box: 'auditValueBox',
   admin: 'auditValueAdmin',
   lab_technician: 'auditValueLabTechnician',
@@ -280,9 +280,8 @@ const VALUE_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
 const DESCRIPTION_EXACT_KEYS: Partial<Record<string, TranslationKey>> = {
   // Legacy measurement rows carry no date in the description. They are still
   // creations, so they must never fall back to the raw English sentence.
-  'Biological measurement recorded': 'auditDescriptionMeasurementCreatedLegacy',
-  'Demo biological measurement entry.':
-    'auditDescriptionMeasurementCreatedLegacy',
+  'Biological measurement recorded': 'commonBiologicalRecordSaved',
+  'Demo biological measurement entry.': 'commonBiologicalRecordSaved',
   // A subculture row without a usable parent code loses its trailing separator,
   // so it must still resolve to the translated subculture summary.
   'Subculture created from': 'auditSummarySubcultureCreated',
@@ -1057,7 +1056,7 @@ export function getAuditDescriptionLabel(
   if (description.startsWith('Biological measurement for ')) {
     return t(
       entry.action === 'entry'
-        ? 'auditDescriptionMeasurementCreated'
+        ? 'commonBiologicalRecordSaved'
         : 'auditDescriptionMeasurementCorrected',
     );
   }
