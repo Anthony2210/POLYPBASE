@@ -21,8 +21,10 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def clean(output):
-    """Strip ANSI color codes and collapse wrapping so assertions are stable."""
-    return re.sub(r"\s+", " ", ANSI.sub("", output))
+    """Strip ANSI codes and pwsh error-display wrap markers, then collapse
+    whitespace, so assertions are stable across runners."""
+    text = ANSI.sub("", output).replace("|", " ")
+    return re.sub(r"\s+", " ", text)
 
 
 FAKE_ENV = (

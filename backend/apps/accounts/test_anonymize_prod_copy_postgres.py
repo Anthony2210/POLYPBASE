@@ -57,7 +57,14 @@ def install_marker(test_case):
     """
     marker = MARKER_COMMENT_PREFIX + secrets.token_hex(32)
     with connection.cursor() as cursor:
-        cursor.execute("COMMENT ON DATABASE postgres IS %s", [marker])
+        # Dollar-quoted literal: the marker is a fixed prefix plus hex, so
+        # inlining is safe, and COMMENT ... IS does not take a bound parameter.
+        cursor.execute(f"COMMENT ON DATABASE postgres IS $m${marker}$m$")
+        cursor.execute(
+            "SELECT obj_description(d.oid, 'pg_database') FROM pg_database d"
+            " WHERE d.datname = 'postgres'"
+        )
+        assert cursor.fetchone()[0] == marker, "marker comment not visible"
     directory = Path(tempfile.mkdtemp(prefix="prodcopy-marker-"))
     test_case.addCleanup(shutil.rmtree, directory, True)
     marker_file = directory / "prodcopy-server-marker"
