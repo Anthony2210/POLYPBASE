@@ -193,7 +193,7 @@ function Assert-ProdCopyServerIdentity {
         [Parameter(Mandatory)][string]$User
     )
     $localMarker = Read-ProdCopyLocalMarker
-    $serverMarker = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT obj_description(d.oid, 'pg_database') FROM pg_database d WHERE d.datname = 'postgres'"
+    $serverMarker = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d WHERE d.datname = 'postgres'"
     $prodOwned = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = 'polypbase' AND r.rolname LIKE 'box1902\_%'"
     if ([int]$prodOwned -gt 0) {
         throw "Refusing to run: the connected server hosts the production 'polypbase' database owned by a box1902_* role, a sign of the production cluster. Nothing was changed."

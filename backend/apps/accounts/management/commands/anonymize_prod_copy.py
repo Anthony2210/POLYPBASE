@@ -158,7 +158,7 @@ def require_local_prodcopy_server():
     local_marker = load_local_marker()
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT obj_description(d.oid, 'pg_database') FROM pg_database d"
+            "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d"
             " WHERE d.datname = %s",
             [MARKER_DATABASE],
         )

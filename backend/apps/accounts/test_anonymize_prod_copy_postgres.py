@@ -61,7 +61,7 @@ def install_marker(test_case):
         # inlining is safe, and COMMENT ... IS does not take a bound parameter.
         cursor.execute(f"COMMENT ON DATABASE postgres IS $m${marker}$m$")
         cursor.execute(
-            "SELECT obj_description(d.oid, 'pg_database') FROM pg_database d"
+            "SELECT shobj_description(d.oid, 'pg_database') FROM pg_database d"
             " WHERE d.datname = 'postgres'"
         )
         assert cursor.fetchone()[0] == marker, "marker comment not visible"
