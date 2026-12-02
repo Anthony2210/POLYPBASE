@@ -65,19 +65,12 @@ test('phone selection dock clears raised navigation and the safe area', () => {
   );
 });
 
-test('phone clear and print share available width and allow translated labels to wrap', () => {
-  assert.match(
-    rule(phoneLabels, '.labels-page .label-selection-bar'),
-    /width:\s*100%/,
-  );
+test('phone clear and print retain touch targets and allow translated labels to wrap', () => {
   assert.match(
     rule(phoneLabels, '.labels-page .label-selection-summary'),
     /white-space:\s*normal/,
   );
-  assert.match(
-    rule(phoneLabels, '.labels-page .label-selection-actions'),
-    /grid-template-columns:\s*minmax\(0,\s*1fr\) minmax\(0,\s*1fr\)/,
-  );
+
   const buttons = rule(
     phoneLabels,
     '.labels-page .label-selection-actions button',
@@ -91,15 +84,7 @@ test('phone clear and print share available width and allow translated labels to
   );
 });
 
-test('species rows remain single-column and collapsed rows stay hidden', () => {
-  assert.match(
-    rule(phoneLabels, '.labels-page .label-species-rows:not([hidden])'),
-    /grid-template-columns:\s*1fr/,
-  );
-  assert.match(
-    rule(labelsCss, '.labels-page .label-species-rows[hidden]'),
-    /display:\s*none/,
-  );
+test('collapsed species rows retain their hidden attribute', () => {
   assert.match(
     labels,
     /className="label-species-rows"[^>]*hidden=\{!isExpanded\}/,

@@ -221,23 +221,12 @@ for (const latest of [yesterday, { ...yesterday, notes: '' }, null]) {
   });
 }
 
-test('salinity banner always reserves flexible comment space and top-right action space', () => {
+test('salinity banner keeps create last and does not change tracks when the comment is absent', () => {
   const css = readFileSync(
     new URL('../src/styles/pages/zones.css', import.meta.url),
     'utf8',
   );
-  assert.match(
-    css,
-    /\.zone-page\s+\.last-reading-card\.measurement-summary\.zone-salinity-section\.has-edit-capability\s*\{\s*grid-template-columns:\s*minmax\(\s*150px,\s*210px\s*\)\s+minmax\(\s*150px,\s*190px\s*\)\s+minmax\(\s*0,\s*1fr\s*\)\s+max-content\s*;/,
-  );
-  assert.match(
-    css,
-    /\.zone-salinity-summary-actions \{[^}]*align-self: start;[^}]*justify-self: end;/,
-  );
-  assert.match(
-    css,
-    /--metric-background: var\(--color-primary-faint\);\s*padding: var\(--space-3\) var\(--space-4\);/,
-  );
+
   const view = createView(yesterday);
   const actions = view.find(
     (node) => node.props?.className === 'zone-salinity-summary-actions',

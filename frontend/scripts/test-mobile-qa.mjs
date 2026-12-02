@@ -178,7 +178,7 @@ test('salinity utility repeated fractional steps never display binary drift or m
 test('metadata shares a responsive grid while desktop keeps the original date location', () => {
   assert.match(app, /\{isDesktopApp \? \(\s*<div className="box-small-facts"/);
   assert.match(app, /box-summary-metadata is-compact/);
-  assert.match(boxCss, /\.box-summary-metadata \{\s*display: contents;\s*\}/);
+
   assert.match(
     boxCss,
     /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/,

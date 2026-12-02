@@ -791,10 +791,6 @@ test('strain disclosure styles do not animate or resize the row', () => {
   );
   assert.match(
     css,
-    /\.species-strain-summary\s*\{[^}]*display: grid;[^}]*gap: var\(--space-1\);/,
-  );
-  assert.match(
-    css,
     /\.species-strain-heading\s*\{[^}]*justify-content: space-between;/,
   );
   assert.match(

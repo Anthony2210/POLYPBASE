@@ -51,6 +51,50 @@ async function openBoxAction(page, layout, action) {
   return dialog;
 }
 
+async function assertDialogScrolling(dialog) {
+  const result = await dialog.evaluate((shell) => {
+    const body = shell.querySelector('.box-dialog-body');
+    const footer = shell.querySelector('.box-dialog-actions');
+    const top = body.scrollTop;
+    const footerTop = footer.getBoundingClientRect().top;
+    const overflowing = body.scrollHeight > body.clientHeight + 1;
+    body.scrollTop = body.scrollHeight;
+    const scrolls = body.scrollTop !== top;
+    const footerStays = footer.getBoundingClientRect().top === footerTop;
+    body.scrollTop = top;
+    return {
+      shell: getComputedStyle(shell).overflowY,
+      body: getComputedStyle(body).overflowY,
+      footerStays,
+      canReachEnd: !overflowing || scrolls,
+      nestedScrollers: Array.from(body.querySelectorAll('*'))
+        .filter((el) => {
+          return (
+            el.scrollHeight > el.clientHeight + 1 &&
+            /^(auto|scroll)$/.test(getComputedStyle(el).overflowY) &&
+            !(
+              el instanceof HTMLTextAreaElement ||
+              el instanceof HTMLSelectElement ||
+              el instanceof HTMLInputElement
+            )
+          );
+        })
+        .map((el) => el.className),
+    };
+  });
+  if (
+    result.shell !== 'hidden' ||
+    result.body !== 'auto' ||
+    !result.footerStays ||
+    !result.canReachEnd ||
+    result.nestedScrollers.length
+  ) {
+    throw new Error(
+      `Unexpected dialog scroll behavior: ${JSON.stringify(result)}`,
+    );
+  }
+}
+
 async function captureBoxCases({ page, goBox, capture, layout }) {
   for (const action of ['move', 'subculture', 'deactivate', 'reactivate']) {
     await goBox(action === 'reactivate' ? pathForBox(inactiveBox) : undefined);
@@ -62,6 +106,8 @@ async function captureBoxCases({ page, goBox, capture, layout }) {
         .waitFor();
     }
     await capture(`box-${action}-dialog`);
+    if (action === 'move' || action === 'subculture')
+      await assertDialogScrolling(dialog);
   }
 
   await goBox();

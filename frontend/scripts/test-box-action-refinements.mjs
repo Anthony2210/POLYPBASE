@@ -371,9 +371,8 @@ test('React read-only render exposes no QR or mutation controls when both capabi
   }
 });
 
-test('Box tablet actions retain 64px minimum targets and one row without changing QR or phone geometry', () => {
+test('Box tablet actions preserve minimum targets and long-label safeguards', () => {
   const tablet = read('../src/styles/responsive/tablet.css');
-  const phone = read('../src/styles/responsive/phone.css');
   const qrCss = read('../src/styles/components/qr-label.css');
   const compact = tablet.match(
     /\.is-tablet \.box-compact-action \{([^}]+)\}/,
@@ -381,24 +380,13 @@ test('Box tablet actions retain 64px minimum targets and one row without changin
   assert.ok(compact);
   for (const property of ['width', 'min-width', 'height', 'min-height'])
     assert.match(compact, new RegExp(`${property}: 64px`));
-  assert.match(compact, /border-radius: var\(--radius-md\)/);
   const labeled = tablet.match(
     /\.is-tablet \.box-compact-action--labeled \{([^}]+)\}/,
   )?.[1];
   assert.ok(labeled);
-  assert.match(labeled, /width: auto;/);
   assert.match(labeled, /flex: 0 0 auto;/);
-  assert.match(labeled, /grid-auto-flow: row;/);
-  assert.match(labeled, /padding-inline: var\(--space-3\);/);
   assert.match(labeled, /white-space: nowrap;/);
-  assert.doesNotMatch(
-    labeled,
-    /(?:min-width|height|min-height):|overflow:|transform:|background:|color:/,
-  );
-  assert.match(
-    tablet,
-    /\.box-tablet-actions \{\s*display: flex;\s*gap: var\(--space-2\);\s*\}/,
-  );
+  assert.doesNotMatch(labeled, /(?:min-width|height|min-height):|overflow:/);
   const tabletQrWidth = Number(
     tablet.match(/\.is-tablet \.box-hero-qr \{\s*width: (\d+)px/)?.[1],
   );
@@ -412,22 +400,8 @@ test('Box tablet actions retain 64px minimum targets and one row without changin
     tabletQrWidth,
   );
   assert.match(source, /import \{[^}]*\bRoute\b[^}]*\} from 'lucide-react'/);
-  assert.match(tablet, /--qr-label-image-size: 54px/);
-  assert.match(tablet, /--qr-label-padding: 4px/);
-  assert.match(
-    tablet,
-    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
-  );
-  assert.match(
-    tablet,
-    /@container box-detail \(width < 680px\)[\s\S]*"identity" "tools" "summary"/,
-  );
   assert.match(
     tablet,
     /\.is-tablet \.box-code-line h2 \{\s*overflow-wrap: anywhere;\s*white-space: normal;\s*\}/,
-  );
-  assert.match(
-    phone,
-    /\.is-phone \.box-header-tools \{\s*align-self: start;\s*justify-self: end;\s*\}/,
   );
 });

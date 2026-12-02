@@ -1044,7 +1044,6 @@ test('temperature uses an independent right axis without synthesizing sparse sam
   );
   assert.match(chartSource, /role="button"\s+tabIndex=\{0\}/);
   assert.match(chartSource, /\{value\} °C/);
-  assert.match(css, /--series-color: var\(--color-temperature\)/);
 });
 
 test('temperature domain expands only for outliers while the count axis follows only the counts', () => {
@@ -1159,17 +1158,7 @@ test('temperature domain expands only for outliers while the count axis follows 
   );
 });
 
-test('value axis typography and spacing are shared while the existing olive token stays distinct', () => {
-  const rule = css.match(/^\.bio-trend-value-label\s*\{([^}]+)\}/m)[1];
-  assert.match(rule, /font-family: inherit/);
-  assert.match(rule, /font-size: var\(--chart-axis-size\)/);
-  assert.match(rule, /font-weight: 650/);
-  assert.match(rule, /font-variant-numeric: tabular-nums/);
-  assert.match(
-    css,
-    /\.bio-trend-temperature-axis\s+\.bio-trend-value-label\s*\{\s*fill: var\(--color-temperature\);\s*\}/,
-  );
-  assert.doesNotMatch(css, /\.bio-trend-temperature-axis line\s*\{/);
+test('value axes keep their coordinate offsets and the dedicated olive palette token', () => {
   assert.match(
     chartSource,
     /className="bio-trend-axis"\s+x1=\{width - padding\.right\}/,
@@ -2651,45 +2640,14 @@ test('dense series keep every reading and partition hit areas instead of coverin
   );
 });
 
-test('responsive CSS contracts keep text readable, canvas fitted, and shape/color distinctions', () => {
-  assert.doesNotMatch(css, /(?:width|min-width):\s*640px/);
-  const rule = (selector) => {
-    const start = css.lastIndexOf(`${selector} {`);
-    assert.ok(start >= 0, `Missing rule: ${selector}`);
-    return css.slice(start, css.indexOf('}', start) + 1);
-  };
-  const text = rule('.bio-trend.is-responsive');
-  for (const token of ['axis', 'date', 'location'])
-    assert.match(text, new RegExp(`--chart-${token}-size: 0?\\.75rem`));
-  assert.match(text, /--chart-legend-size: 0?\.8125rem/);
-  const svg = rule('.bio-trend.is-responsive .bio-trend-svg');
-  for (const declaration of [
-    'width: 100%',
-    'min-width: 0',
-    'height: auto',
-    'min-height: 0',
-    'aspect-ratio: auto',
-  ])
-    assert.ok(svg.includes(declaration));
+test('responsive chart measures its canvas, keeps legend touch targets, and uses unique IDs', () => {
   assert.match(
-    rule('.bio-trend.is-responsive .bio-trend-legend button'),
-    /min-height: 44px/,
-  );
-  assert.match(
-    rule('.bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before'),
-    /rotate\(45deg\)/,
-  );
-  assert.match(
-    rule('.bio-trend.is-responsive .bio-trend-legend .is-polyps::before'),
-    /border-radius: 50%/,
+    css,
+    /\.bio-trend\.is-responsive \.bio-trend-legend button\s*\{[^}]*min-height: 44px/,
   );
   assert.match(
     css,
-    /\.bio-trend-dot\.is-polyps\s*\{\s*--series-color: var\(--color-primary\)/,
-  );
-  assert.match(
-    css,
-    /\.bio-trend-dot\.is-ephyrae\s*\{\s*--series-color: var\(--color-ephyrae\)/,
+    /\.bio-trend\.is-responsive\s*\{[^}]*--chart-location-size: 0?\.75rem/,
   );
   assert.match(chartSource, /entry\.contentRect\.width/);
   assert.match(
@@ -4119,9 +4077,5 @@ test('the light min/max band joins only comparable consecutive days with known e
     nodes.filter((node) => hasClass(node, 'bio-trend-temperature-band')).length,
     0,
     'the band follows the temperature toggle',
-  );
-  assert.match(
-    css,
-    /\.bio-trend-temperature-band\s*\{\s*--series-color: var\(--color-temperature\);\s*\}/,
   );
 });

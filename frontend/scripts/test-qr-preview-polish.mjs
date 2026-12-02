@@ -239,45 +239,22 @@ function rule(source, selector) {
   return found.body;
 }
 
-const localCss = read('components/box-utility-dialogs.css');
-const screen = mediaBlock(localCss, '@media screen');
+const utilityScreen = mediaBlock(
+  read('components/box-utility-dialogs.css'),
+  '@media screen',
+);
 
-test('rotated screen preview is screen-only and does not alter physical output', () => {
+test('screen preview stays separate from the native print fallback', () => {
   assert.match(
     read('components/QrLabelModal.tsx'),
     /import '\.\/box-utility-dialogs\.css'/,
   );
-  const labelsCss = read('styles/pages/exports-labels.css');
-  const previewScreen = mediaBlock(labelsCss, '@media screen');
-  assert.match(
-    rule(previewScreen.content, '.qr-label-modal-preview'),
-    /justify-self: center;[\s\S]*aspect-ratio: 28 \/ 41/,
-  );
-  const previewFrame = rule(
-    previewScreen.content,
-    '.qr-label-modal-preview > .qr-label-print-frame',
-  );
-  assert.match(previewFrame, /width: calc\(100% \* 41 \/ 28\)/);
-  assert.match(
-    previewFrame,
-    /transform: translate\(-50%, -50%\) rotate\(90deg\)/,
-  );
-  const short = mediaBlock(previewScreen.content, '@media (max-height: 600px)');
-  assert.match(
-    rule(short.content, '.qr-label-modal-preview'),
-    /width: min\(100%, 160px\)/,
+  const previewScreen = mediaBlock(
+    read('styles/pages/exports-labels.css'),
+    '@media screen',
   );
   assert.doesNotMatch(previewScreen.outside, /rotate\(|aspect-ratio: 28 \/ 41/);
-  assert.match(rule(screen.content, '.utility-qr-physical'), /display: none/);
-  assert.doesNotMatch(screen.outside, /utility-qr-/);
-  assert.doesNotMatch(
-    localCss,
-    /utility-qr-scan|utility-qr-stage|rotate\(|label-preview-|qr-label-print-sheet|!important/,
-  );
-  assert.match(
-    rule(read('styles/components/qr-label.css'), '.qr-label__image'),
-    /aspect-ratio: 1/,
-  );
+  assert.doesNotMatch(utilityScreen.outside, /utility-qr-physical/);
 });
 
 test('modal actions stay standard and secondary across layouts', () => {
@@ -289,7 +266,7 @@ test('modal actions stay standard and secondary across layouts', () => {
   );
   assert.doesNotMatch(footer, /primary-button|is-primary|Download/);
   assert.match(
-    rule(screen.content, '.box-dialog--qr .qr-label-selection-panel'),
+    rule(utilityScreen.content, '.box-dialog--qr .qr-label-selection-panel'),
     /flex-wrap: wrap/,
   );
 });

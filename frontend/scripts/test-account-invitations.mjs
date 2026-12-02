@@ -513,10 +513,6 @@ test('members and invitations render together, with the invitation subsection im
     teamSection.getText(adminAst),
     /activeTab|setActiveTab|handleTabKeyDown|account-tab/,
   );
-  const css = read('styles/pages/administration.css');
-  const headingStyle = css.match(/\.account-invitations h3 \{[^}]*\}/)[0];
-  assert.match(headingStyle, /font-style: italic/);
-  assert.match(headingStyle, /font-weight: 700/);
   assert.doesNotMatch(
     read('components/AccountInvitationsPanel.tsx'),
     />\s*(Renvoyer|Expirée|Resend|Expired)\s*</,

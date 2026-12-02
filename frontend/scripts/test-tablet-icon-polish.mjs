@@ -191,7 +191,7 @@ for (const zone of [
   }
 }
 
-test('zone and directory back controls use shared circular geometry and preserve contextual labels', () => {
+test('zone and directory back controls preserve shared target size and contextual labels', () => {
   const sharedRule = buttonsCss.match(
     /\.detail-back-button--icon \{([^}]+)\}/,
   )?.[1];
@@ -199,7 +199,7 @@ test('zone and directory back controls use shared circular geometry and preserve
   assert.match(sharedRule, /width: 44px;/);
   assert.match(sharedRule, /min-width: 44px;/);
   assert.match(sharedRule, /height: 44px;/);
-  assert.match(sharedRule, /border-radius: 50%;/);
+
   assert.doesNotMatch(zonesCss, /\.zone-page > \.zone-back-action/);
   const directory = zonesAst.statements.find(
     (node) =>

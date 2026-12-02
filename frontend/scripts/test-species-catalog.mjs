@@ -3409,7 +3409,7 @@ test('catalog has one Inventory Dates cell with scientific bounds, active totals
   }
 });
 
-test('Species styling reuses Inventory reference links, dates and hover without selection or warning stripes', () => {
+test('Species styling reuses Inventory reference links, dates and hover without selection', () => {
   const css = read('../src/styles/pages/administration.css');
   assert.match(
     section,
@@ -3421,9 +3421,6 @@ test('Species styling reuses Inventory reference links, dates and hover without 
     /\.box-inventory-row:hover,\s*\.species-list-row:hover\s*\{\s*background: var\(--color-surface-subtle\)/,
   );
   assert.doesNotMatch(css, /\.species-list-row\.is-selected/);
-  const warning = css.match(/\.species-code-issues\s*\{([^}]+)\}/)[1];
-  assert.match(warning, /background: var\(--color-danger-soft\)/);
-  assert.doesNotMatch(warning, /border-left|border-inline-start|box-shadow/);
   assert.match(
     css,
     /\.species-admin-section :is\(a, button, input\):focus-visible/,

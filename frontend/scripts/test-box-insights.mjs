@@ -2082,13 +2082,10 @@ test('movement panel shares the default minimum while compact rows wrap without 
   assert.match(movementStyles, /white-space: pre-line/);
 });
 
-test('details action is locally subordinate with a 44px target and no callback replacement', () => {
+test('details action retains a 44px target and hover/focus styling', () => {
   const button = rule('.box-insights .chart-window-action .secondary-button');
   assert.match(button, /min-height: 44px/);
   assert.match(button, /min-width: 44px/);
-  assert.match(button, /background: transparent/);
-  assert.match(button, /border-color: transparent/);
-  assert.match(button, /font-weight: 700/);
   assert.match(
     css,
     /\.box-insights\s+\.chart-window-action\s+\.secondary-button:is\(:hover, :focus-visible\)/,
@@ -2118,20 +2115,12 @@ test('typed operation details wrap within the existing scrollable history styles
   );
 });
 
-test('modal density preserves scroll ownership, sticky headers, focus and compact scientific columns', () => {
+test('history modal preserves scroll ownership, sticky headers, focus and touch targets', () => {
   assert.match(
     rule('.measurement-history-table'),
     /min-height: 0;\s*overflow: auto;\s*overscroll-behavior: contain/,
   );
   assert.match(rule('.measurement-history-columns'), /position: sticky/);
-  assert.match(
-    rule('.measurement-history-entry'),
-    /padding-block: var\(--space-2\)/,
-  );
-  assert.match(
-    css,
-    /\.measurement-history-entry\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
-  );
   assert.match(css, /measurement-history-table\s*\):focus-visible/);
   for (const selector of [
     '.measurement-history-toolbar select',

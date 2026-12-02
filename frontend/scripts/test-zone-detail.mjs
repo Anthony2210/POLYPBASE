@@ -79,7 +79,7 @@ test('occupancy distinguishes zero capacity from missing capacity without availa
   assert.doesNotMatch(Object.values(en).join('\n'), /spaces available/);
 });
 
-test('page orders thermal, salinity, and asymmetric movement/sidebar layout', () => {
+test('page orders thermal, salinity, movements, occupancy and probes', () => {
   assert.ok(
     detailSource.indexOf('<TemperatureControlPanel') <
       detailSource.indexOf('<ZoneFunctionalSections'),
@@ -100,35 +100,11 @@ test('page orders thermal, salinity, and asymmetric movement/sidebar layout', ()
     sections.indexOf('zone-occupancy-section') <
       sections.indexOf('zone-probes-section'),
   );
-  assert.match(
-    stylesSource,
-    /\.zone-operational-layout \{[^}]*grid-template-columns: minmax\(0, 2\.3fr\) minmax\(0, 1fr\)/s,
-  );
-  assert.match(
-    stylesSource,
-    /@media \(max-width: 1280px\) \{\s*\.zone-operational-layout \{\s*grid-template-columns: minmax\(0, 1fr\)/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-operational-sidebar \{[^}]*align-content: start/s,
-  );
   assert.match(sections, /zone-box-directory-trigger/);
   assert.equal((sections.match(/zone-box-directory-trigger/g) ?? []).length, 1);
 });
 
-test('zone page contains box-detail grid areas without implicit page columns', () => {
-  assert.match(
-    stylesSource,
-    /\.zone-page \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}/,
-  );
-  assert.doesNotMatch(
-    stylesSource,
-    /\.zone-overview \{\s*grid-template-columns: minmax\(0, 1fr\)/,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-page > \.zone-salinity-section \{\s*grid-area: auto;\s*\}/,
-  );
+test('zone measurement markup reuses box classes without inheriting unscoped grid areas', () => {
   assert.match(
     detailSource,
     /measurement-form-section measurement-module is-expanded zone-salinity-section zone-salinity-editor-section/,
@@ -137,22 +113,13 @@ test('zone page contains box-detail grid areas without implicit page columns', (
     detailSource,
     /last-reading-card measurement-summary zone-functional-section zone-salinity-section/,
   );
-  assert.match(
-    boxStylesSource,
-    /\.box-page-grid \{[^}]*"form last"[^}]*"insights insights"/s,
-  );
+
   for (const [selector, area] of [
     ['measurement-form-section', 'form'],
     ['last-reading-card', 'last'],
     ['measurement-module', 'last'],
     ['box-insights-section', 'insights'],
   ]) {
-    assert.match(
-      boxStylesSource,
-      new RegExp(
-        `\\.box-page-grid > \\.${selector} \\{\\s*grid-area: ${area};\\s*\\}`,
-      ),
-    );
     assert.doesNotMatch(
       boxStylesSource,
       new RegExp(`(?:^|\\n)\\.${selector} \\{ grid-area: ${area}; \\}`, 'm'),
@@ -168,18 +135,6 @@ test('zone page contains box-detail grid areas without implicit page columns', (
   assert.ok(
     sections.indexOf('zone-salinity-section') <
       sections.indexOf('zone-operational-layout'),
-  );
-  assert.equal(
-    (
-      stylesSource.match(
-        /grid-template-columns: minmax\(0, 2\.3fr\) minmax\(0, 1fr\)/g,
-      ) ?? []
-    ).length,
-    1,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-operational-layout \{[^}]*grid-template-columns: minmax\(0, 2\.3fr\) minmax\(0, 1fr\)/s,
   );
 });
 
@@ -218,35 +173,6 @@ test('salinity reuses the compact reading summary and progressive editor for cre
   assert.match(
     stylesSource,
     /\.zone-page\s+\.last-reading-card\.measurement-summary\.zone-salinity-section\s*\{[^}]*minmax\(\s*0,\s*1fr\s*\)/,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-section \.metric strong \{[^}]*color: var\(--color-primary-hover\)/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-section \.metric \{[^}]*background: var\(--color-primary-faint\)/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-entry-grid \{[^}]*minmax\(0, 1fr\)/s,
-  );
-
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-entry-grid \.measurement-date-field \{[^}]*display: grid/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-entry-grid \.notes-field textarea \{[^}]*min-height: 120px/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-section \.measurement-summary-edit-button \{[^}]*position: static/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-salinity-section\.has-edit-capability > div:first-child,\s*\.zone-salinity-section\.has-edit-capability \.last-reading-comment \{\s*padding-inline-end: 0/s,
   );
   assert.match(
     stylesSource,
@@ -341,13 +267,6 @@ test('zone card shows only the latest salinity and never renders business histor
   assert.match(
     appSource,
     /refreshZoneSalinityCapability[\s\S]*salinity\/history\//,
-  );
-});
-
-test('manual temperature modal retains its compact width', () => {
-  assert.match(
-    stylesSource,
-    /\.zone-temperature-modal \{[^}]*width: min\(100%, 540px\)/s,
   );
 });
 

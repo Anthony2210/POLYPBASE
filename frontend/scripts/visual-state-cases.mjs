@@ -52,9 +52,44 @@ export async function capturePrintCases({ page, capture, capturePage, go }) {
     await popup
       .locator('html[data-print-ready="true"]')
       .waitFor({ state: 'attached' });
-    if ((await popup.locator('.label').count()) !== 2)
-      throw new Error('Expected two printable labels');
+    const stock = await popup.locator('.label').evaluateAll((labels) =>
+      labels.map((label) => {
+        const qr = label.querySelector('.label-qr img');
+        const band = label.querySelector('.label-main');
+        const { width, height } = label.getBoundingClientRect();
+        const qrBox = qr.getBoundingClientRect();
+        return {
+          width,
+          height,
+          qrWidth: qrBox.width,
+          qrHeight: qrBox.height,
+          decoded: qr.complete && qr.naturalWidth > 0,
+          separatesText: qrBox.right <= band.getBoundingClientRect().left,
+        };
+      }),
+    );
+    const near = (px, mm) => Math.abs(px - (mm * 96) / 25.4) < 0.1;
+    if (
+      stock.length !== 2 ||
+      stock.some(
+        ({ width, height, qrWidth, qrHeight, decoded, separatesText }) =>
+          !near(width, 41) ||
+          !near(height, 28) ||
+          !near(qrWidth, 25) ||
+          !near(qrHeight, 25) ||
+          !decoded ||
+          !separatesText,
+      )
+    )
+      throw new Error(
+        `Unexpected popup print geometry: ${JSON.stringify(stock)}`,
+      );
     await capturePage('label-sheet-print', popup);
+    const pdf = await popup.pdf({ preferCSSPageSize: true });
+    const pages = (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? [])
+      .length;
+    if (pages !== 2)
+      throw new Error(`Expected two physical PDF pages, got ${pages}`);
   } finally {
     await popup.close();
   }
