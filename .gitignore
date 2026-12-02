@@ -19,6 +19,10 @@ backend/default_*.sqlite3
 *.prodcopy.env
 backend/.env.prodcopy
 backend/.env.prod-copy
+# The one-time local prod-copy server marker lives outside the repository
+# by default; ignore it too if an override ever points inside the repo.
+.prodcopy-server-marker
+.polypbase/prodcopy-server-marker
 
 # Real Aquarium files and temporary prototypes stay outside Git.
 /data/

@@ -18,6 +18,7 @@ PS_SCRIPTS = (
     b"scripts/restore-prod-copy.ps1",
     b"scripts/test_pr_tools.ps1",
     b"scripts/test_dev_ps1.py",
+    b"scripts/test_restore_prod_copy.py",
 )
 
 
