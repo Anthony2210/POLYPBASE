@@ -171,12 +171,20 @@
     "en": {
       "status": "ai",
       "source_sha256": "78545d950b22e49eacc2a46b4d7298b1ab52a9e4c4d2bdc215fc3849dca0fafa"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2877044b50e73cc2f41c89c0f8ff19c47d22bae50ab32f4cb18570c203484065"
     }
   },
   "manageErrorActiveResponsableRequired": {
     "en": {
       "status": "ai",
       "source_sha256": "7057561497843af13f07b51000b76e4f1175a732ba326daacc377b68970cb573"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "642a67c3f4d0c15b2c3f2d40daf4a06e0b6e91d0cf527aa0366c27fe01073390"
     }
   },
   "manageErrorInvitationNotPending": {
@@ -219,6 +227,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "86332cb04db05e95605615b46cf30f7ee105a4008e56d7f5263f5ac005a9da45"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7ded3d88321588cf508491700f9e3ac33902a16a24d82b5e94e36ac676396665"
     }
   },
   "manageErrorResponsableProtected": {
@@ -237,6 +249,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "9efd8e43a4318b9c641f849619543438d6a3736018d4eba71b657eab03250292"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8fd2d510bea431bd442f851a4e79ac16bc94e38a507207f2a713816d84b191dd"
     }
   },
   "manageFieldFirstName": {

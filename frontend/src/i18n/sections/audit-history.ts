@@ -47,7 +47,11 @@ export const auditHistory = {
     en: 'Creation saved',
     ja: '作成を記録しました',
   },
-  auditActionDeletion: { fr: 'Suppression enregistrée', en: 'Deletion saved' },
+  auditActionDeletion: {
+    fr: 'Suppression enregistrée',
+    en: 'Deletion saved',
+    ja: '削除を記録',
+  },
   auditActionEntry: {
     fr: 'Nouvelle donnée enregistrée',
     en: 'New data recorded',
@@ -69,8 +73,16 @@ export const auditHistory = {
     en: 'Scan saved',
     ja: 'スキャンを記録しました',
   },
-  auditActionSubculture: { fr: 'Repiquage enregistré', en: 'Transplant saved' },
-  auditActionTransfer: { fr: 'Transfert préparé', en: 'Transfer prepared' },
+  auditActionSubculture: {
+    fr: 'Repiquage enregistré',
+    en: 'Transplant saved',
+    ja: '移植を記録',
+  },
+  auditActionTransfer: {
+    fr: 'Transfert préparé',
+    en: 'Transfer prepared',
+    ja: '移管を準備',
+  },
   auditActionUpdate: {
     fr: 'Modification enregistrée',
     en: 'Change saved',
@@ -276,6 +288,7 @@ export const auditHistory = {
   auditDescriptionZoneDeleted: {
     fr: 'Emplacement supprimé : {zone}',
     en: 'Location deleted: {zone}',
+    ja: '設置場所を削除しました：{zone}',
   },
   auditDescriptionZoneUpdated: {
     fr: 'Emplacement modifié : {zone}',
@@ -294,7 +307,11 @@ export const auditHistory = {
     ja: '設置場所とセンサー',
   },
   auditFamilyExports: { fr: 'Exports', en: 'Exports', ja: 'エクスポート' },
-  auditFamilyMeasurements: { fr: 'Mesures', en: 'Measurements' },
+  auditFamilyMeasurements: {
+    fr: 'Mesures',
+    en: 'Measurements',
+    ja: '測定記録と測定値',
+  },
   auditFamilyReferences: {
     fr: 'Référentiels',
     en: 'References',
@@ -443,8 +460,16 @@ export const auditHistory = {
     en: 'Records count',
     ja: '測定記録数',
   },
-  auditMetaMeasurementId: { fr: 'Identifiant relevé', en: 'Measurement id' },
-  auditMetaMembershipId: { fr: 'Identifiant accès', en: 'Access id' },
+  auditMetaMeasurementId: {
+    fr: 'Identifiant relevé',
+    en: 'Measurement id',
+    ja: '測定記録ID',
+  },
+  auditMetaMembershipId: {
+    fr: 'Identifiant accès',
+    en: 'Access id',
+    ja: 'アクセス権ID',
+  },
   auditMetaMovementDate: {
     fr: 'Date du déplacement',
     en: 'Movement date',
@@ -550,7 +575,7 @@ export const auditHistory = {
     ja: '容器一覧',
   },
   auditObjectMeasurement: { fr: 'Relevé', en: 'Record', ja: '測定記録' },
-  auditObjectOrganization: { fr: 'Structure', en: 'Institution' },
+  auditObjectOrganization: { fr: 'Structure', en: 'Institution', ja: '機関' },
   auditObjectProbe: { fr: 'Sonde', en: 'Probe', ja: 'センサー' },
   auditObjectSpecies: { fr: 'Espèce', en: 'Species', ja: '種' },
   auditObjectStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
@@ -665,6 +690,7 @@ export const auditHistory = {
   auditSummaryLocationDeleted: {
     fr: 'Emplacement supprimé',
     en: 'Location deleted',
+    ja: '設置場所を削除',
   },
   auditSummaryLocationUpdated: {
     fr: 'Emplacement modifié',
@@ -740,7 +766,11 @@ export const auditHistory = {
     ja: '未指定',
   },
   auditValueOther: { fr: 'Autre', en: 'Other', ja: 'その他' },
-  auditValuePendingReview: { fr: 'À vérifier', en: 'Needs review' },
+  auditValuePendingReview: {
+    fr: 'À vérifier',
+    en: 'Needs review',
+    ja: '要確認',
+  },
   auditValueQrLink: { fr: 'Lien QR', en: 'QR link', ja: 'QRリンク' },
   auditValueUnavailable: {
     fr: 'Information non disponible',

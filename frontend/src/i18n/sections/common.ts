@@ -40,6 +40,7 @@ export const common = {
   commonDestinationInstitution: {
     fr: 'Institution destinataire',
     en: 'Destination institution',
+    ja: '受け取り先の機関',
   },
   commonDisplayedPeriod: {
     fr: 'Période affichée',
@@ -49,6 +50,7 @@ export const common = {
   commonEditSalinityMeasurement: {
     fr: 'Modifier le relevé de salinité',
     en: 'Edit salinity measurement',
+    ja: '塩分の測定値を編集',
   },
   commonEntryDate: { fr: 'Date d’entrée', en: 'Entry date', ja: '登録日' },
   commonInactiveBoxFilter: { fr: 'Inactives', en: 'Inactive', ja: '無効' },
@@ -60,6 +62,7 @@ export const common = {
   commonLastKnownLocation: {
     fr: 'Dernier emplacement connu',
     en: 'Last known location',
+    ja: '最後に確認できた設置場所',
   },
   commonLatestRecord: {
     fr: 'Dernier relevé',
@@ -82,7 +85,7 @@ export const common = {
     ja: '塩分（PSU）',
   },
   commonSpecies: { fr: 'Espèce', en: 'Species', ja: '種' },
-  commonSpeciesCatalog: { fr: 'Espèces', en: 'Species' },
+  commonSpeciesCatalog: { fr: 'Espèces', en: 'Species', ja: '種一覧' },
   commonStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
   commonTargetTemperature: {
     fr: 'Température consigne',

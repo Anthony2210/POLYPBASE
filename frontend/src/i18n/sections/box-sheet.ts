@@ -88,6 +88,7 @@ export const boxSheet = {
   historicalTemperaturePeriod: {
     fr: 'Mesuré pour la période :',
     en: 'Measured for the period:',
+    ja: '測定対象期間：',
   },
   historicalTemperatureWeek: { fr: 'Semaine', en: 'Week', ja: '週' },
   historyAllYears: { fr: 'Toutes les années', en: 'All years', ja: '全期間' },
@@ -139,6 +140,7 @@ export const boxSheet = {
   measurementCountsInvalid: {
     fr: 'Les comptages doivent être des entiers de 0 à 2147483647.',
     en: 'Counts must be integers from 0 to 2147483647.',
+    ja: '個数は0～2147483647の整数で入力してください。',
   },
   measurementCountsRequired: {
     fr: 'Polypes et éphyrules sont obligatoires.',

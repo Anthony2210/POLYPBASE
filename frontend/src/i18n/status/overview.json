@@ -28,6 +28,10 @@
       "status": "validated",
       "source_sha256": "68cc62dbf17149ebc01e55d87fd7c8dd38ca510e1f5ed406b8503f46e5beb0bc",
       "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3b3a55998591aa303662390b117846fd54d4e3aa16f6cc285d24cda03e8b7a68"
     }
   },
   "overviewFilterAllSpecies": {

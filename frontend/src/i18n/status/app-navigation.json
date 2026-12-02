@@ -51,6 +51,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "a792c9daeeaec2b223582df9b52350d3f7d5fbb20956a3648f5dcad13f298fc0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8eff200b8f296c875e6133cd0618a8aa01fa74a8b3ea87c5308f49e00f859591"
     }
   },
   "adminPreviousPage": {
@@ -141,6 +145,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "7654427025dede22b6a09c2c733b8cd20d2f38d4b483862e82871e0b2c91eba7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b80b8857bc2baef836c4653ea6c93eab3dc30d985f402aa368f7920e9d501c63"
     }
   },
   "ephyrae": {
@@ -289,6 +297,10 @@
       "status": "validated",
       "source_sha256": "ca2f4e34970a595f8925c65e9e4e07634dba7e257469d1a06aaf8830eb34506f",
       "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6b32e772cc6c182a11a5f76f5dc0a45d42c1dd5b0b7ad581630bebca3d967a62"
     }
   },
   "organizationChoiceLoading": {
@@ -331,6 +343,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "41a99dd139587974efcbc6980051804f36e035da1b630ba091223941e0ce8e79"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "600eed305c746f58c6cf7d7e374dfb48dcb05b8430f56b77d7f340021a1668e9"
     }
   },
   "pageLoadErrorTitle": {
