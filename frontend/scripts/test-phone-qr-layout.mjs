@@ -175,7 +175,7 @@ test('scan state retains real camera checks, authorized-box resolution and clean
   assert.match(scanner, /decodeFromConstraints\(/);
   assert.match(
     scanner,
-    /getBoxIdFromQrValue\(scannedValue, boxesRef\.current\)/,
+    /getBoxIdFromQrValue\(\s*scannedValue,\s*boxesRef\.current,?\s*\)/,
   );
   assert.match(
     scanner,

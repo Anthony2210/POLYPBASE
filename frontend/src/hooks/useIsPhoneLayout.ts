@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-const PHONE_LAYOUT_QUERY = '(max-width: 759px), (max-width: 900px) and (orientation: portrait)';
+const PHONE_LAYOUT_QUERY =
+  '(max-width: 759px), (max-width: 900px) and (orientation: portrait)';
 
 function getIsPhoneLayout() {
   return window.matchMedia(PHONE_LAYOUT_QUERY).matches;

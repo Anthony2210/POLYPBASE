@@ -369,6 +369,17 @@ The end-to-end test `scripts/test_dev_ps1.py` proves that a commit with an inval
 uv run --frozen python -B -m unittest discover -s scripts -p test_dev_ps1.py
 ```
 
+## Updating a branch after the frontend format commit
+
+The whole frontend was formatted once with Biome (`frontend/biome.json`). Its commit is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone so `git blame` skips it.
+
+A branch started before that commit conflicts wherever it changed a reformatted file. Merge `origin/main`; never rebase:
+
+1. `git fetch origin`, then merge `main` as it was just before the format commit, resolving any real conflicts as usual: `git merge <format-sha>^`, where `<format-sha>` is the SHA in `.git-blame-ignore-revs`.
+2. `git merge origin/main`. For each conflicted frontend file, take your own branch's version (`git checkout --ours -- <file>`), then from `frontend/` run `npx biome format --write <file>` with the repo config and `git add` it. Taking your side is only safe when the format commit is the sole change `main` made to that file since step 1: if `git log --oneline HEAD..MERGE_HEAD -- <file>` lists any other commit, resolve that file by hand.
+3. Format the other frontend files your branch changes too (`git diff --name-only origin/main...HEAD -- frontend`): a cleanly merged hunk can keep the old layout, and the CI changed-file gate checks whole files.
+4. Run the tests (`npm run test:all` and `npm run typecheck` from `frontend/`, or `scripts/dev.ps1 test`), then commit the merge.
+
 ## Migrations and existing data
 
 Before adding a constraint to existing data, check in read-only mode whether the data meets the invariant. Never automatically correct scientific data to make a migration pass.

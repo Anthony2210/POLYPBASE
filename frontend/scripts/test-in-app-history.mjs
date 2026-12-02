@@ -4,22 +4,34 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/utils/inAppHistory.ts', import.meta.url), 'utf8');
+const source = readFileSync(
+  new URL('../src/utils/inAppHistory.ts', import.meta.url),
+  'utf8',
+);
 const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
 });
 const exports = {};
 vm.runInNewContext(outputText, { exports, URL });
 const { createInAppHistory } = exports;
 const markerKey = '__polypbaseInAppHistory';
 const context = (path, organization = 1) => ({ path, organization });
-const isAppPath = (path) => /^(?:\/(?:zones|overview|labels|exports|profile)?|\/boxes\/[^/]+|\/zones\/[1-9]\d*(?:\/(?:boxes|history))?)$/.test(new URL(path, 'https://test.invalid').pathname);
+const isAppPath = (path) =>
+  /^(?:\/(?:zones|overview|labels|exports|profile)?|\/boxes\/[^/]+|\/zones\/[1-9]\d*(?:\/(?:boxes|history))?)$/.test(
+    new URL(path, 'https://test.invalid').pathname,
+  );
 
 // Traversal is queued, like browser History: back() does not update location until
 // a later popstate. No network, storage, DOM, or browser history is touched.
 class FakeHistory {
   constructor(path = '/', state = null) {
-    this.entries = [{ path: 'https://external.invalid/', state: null }, { path, state }];
+    this.entries = [
+      { path: 'https://external.invalid/', state: null },
+      { path, state },
+    ];
     this.index = 1;
     this.backCalls = 0;
     this.pushCalls = 0;
@@ -27,8 +39,12 @@ class FakeHistory {
     this.queued = null;
     this.failWrite = false;
   }
-  get state() { return structuredClone(this.entries[this.index].state); }
-  get path() { return this.entries[this.index].path; }
+  get state() {
+    return structuredClone(this.entries[this.index].state);
+  }
+  get path() {
+    return this.entries[this.index].path;
+  }
   pushState(state, unused, path) {
     if (this.failWrite) throw new Error('write failed');
     this.pushCalls++;
@@ -41,7 +57,10 @@ class FakeHistory {
     this.replaceCalls++;
     this.entries[this.index] = { path, state: structuredClone(state) };
   }
-  back() { this.backCalls++; this.queued = this.index - 1; }
+  back() {
+    this.backCalls++;
+    this.queued = this.index - 1;
+  }
   flush(helper, organization = 1) {
     assert.notEqual(this.queued, null);
     this.index = this.queued;
@@ -54,9 +73,18 @@ class FakeHistory {
   }
 }
 
-function setup(path = '/', organization = 1, state = null, predicate = isAppPath) {
+function setup(
+  path = '/',
+  organization = 1,
+  state = null,
+  predicate = isAppPath,
+) {
   const history = new FakeHistory(path, state);
-  const helper = createInAppHistory(history, context(path, organization), predicate);
+  const helper = createInAppHistory(
+    history,
+    context(path, organization),
+    predicate,
+  );
   return { history, helper };
 }
 
@@ -73,16 +101,37 @@ test('decoded dot segments are rejected without writes or damage to trusted prov
   const { history, helper } = setup('/zones');
   helper.push(context('/boxes/SAFE'));
   const writes = [history.pushCalls, history.replaceCalls];
-  for (const path of ['/boxes/A%2F..%2FB', '/boxes/A%2F.%2FB', '/boxes/%2e%2e%2Flabels',
-    '/boxes/%2E%2flabels', '/boxes/A%2f%2E%2e%2FB', '/boxes/A%2F%2e%2fB',
-    '/boxes/A%2F.%2e%2fB', '/boxes/A%2F..', '/boxes/A%2F%2E',
-    '/boxes/A%2f..%2fB/?source=qr#reading', '/boxes/.%2e%2Flabels']) {
+  for (const path of [
+    '/boxes/A%2F..%2FB',
+    '/boxes/A%2F.%2FB',
+    '/boxes/%2e%2e%2Flabels',
+    '/boxes/%2E%2flabels',
+    '/boxes/A%2f%2E%2e%2FB',
+    '/boxes/A%2F%2e%2fB',
+    '/boxes/A%2F.%2e%2fB',
+    '/boxes/A%2F..',
+    '/boxes/A%2F%2E',
+    '/boxes/A%2f..%2fB/?source=qr#reading',
+    '/boxes/.%2e%2Flabels',
+  ]) {
     assert.throws(() => setup(path), /Unsafe in-app path/, path);
     assert.throws(() => helper.push(context(path)), /Unsafe in-app path/, path);
-    assert.throws(() => helper.replace(context(path)), /Unsafe in-app path/, path);
-    assert.throws(() => helper.reset(context(path)), /Unsafe in-app path/, path);
+    assert.throws(
+      () => helper.replace(context(path)),
+      /Unsafe in-app path/,
+      path,
+    );
+    assert.throws(
+      () => helper.reset(context(path)),
+      /Unsafe in-app path/,
+      path,
+    );
     assert.throws(() => helper.sync(context(path)), /Unsafe in-app path/, path);
-    assert.throws(() => helper.back(context(history.path), path), /Unsafe in-app path/, path);
+    assert.throws(
+      () => helper.back(context(history.path), path),
+      /Unsafe in-app path/,
+      path,
+    );
     assert.equal(history.path, '/boxes/SAFE');
     assert.deepEqual([history.pushCalls, history.replaceCalls], writes);
     assert.equal(history.backCalls, 0);
@@ -93,8 +142,16 @@ test('decoded dot segments are rejected without writes or damage to trusted prov
   assert.equal(history.path, '/zones');
 });
 
-for (const code of ['AUR-42', 'AUR 42', 'AUR /42', 'AUR/ZONE/42', 'AUR%2F42',
-  'AUR/..B/42', 'AUR/.../42', 'AUR%2F..%2FB']) {
+for (const code of [
+  'AUR-42',
+  'AUR 42',
+  'AUR /42',
+  'AUR/ZONE/42',
+  'AUR%2F42',
+  'AUR/..B/42',
+  'AUR/.../42',
+  'AUR%2F..%2FB',
+]) {
   const path = `/boxes/${encodeURIComponent(code)}`;
   test(`opaque box identifier preserves replace and traversal provenance: ${code}`, () => {
     const { history, helper } = setup('/zones');
@@ -113,7 +170,11 @@ for (const code of ['AUR-42', 'AUR 42', 'AUR /42', 'AUR/ZONE/42', 'AUR%2F42',
     const refreshed = createInAppHistory(history, context(path), isAppPath);
     assert.equal(refreshed.back(context(path), '/'), 'fallback');
     assert.equal(history.path, '/');
-    assert.equal(history.backCalls, 1, 'Reload must not trust the previous ledger');
+    assert.equal(
+      history.backCalls,
+      1,
+      'Reload must not trust the previous ledger',
+    );
   });
   test(`direct opaque box identifier has no trusted predecessor: ${code}`, () => {
     const { history, helper } = setup(path);
@@ -168,7 +229,11 @@ test('reload never trusts preexisting markers even from this module/session', ()
   const { history, helper } = setup('/zones');
   helper.push(context('/boxes/A'));
   const oldMarker = history.state[markerKey];
-  const refreshed = createInAppHistory(history, context(history.path), isAppPath);
+  const refreshed = createInAppHistory(
+    history,
+    context(history.path),
+    isAppPath,
+  );
   assert.notEqual(history.state[markerKey].session, oldMarker.session);
   assert.equal(refreshed.back(context(history.path), '/'), 'fallback');
   assert.equal(history.backCalls, 0);
@@ -176,7 +241,8 @@ test('reload never trusts preexisting markers even from this module/session', ()
 
 test('forged preexisting marker cannot establish a safe chain', () => {
   const { history, helper } = setup('/boxes/A', 1, {
-    [markerKey]: { session: 'stale', id: 123, previous: '/zones' }, other: 7,
+    [markerKey]: { session: 'stale', id: 123, previous: '/zones' },
+    other: 7,
   });
   assert.equal(history.state.other, 7);
   assert.equal(helper.back(context(history.path), '/'), 'fallback');
@@ -281,7 +347,8 @@ test('org mismatches automatically break the chain for push, replace, sync, and 
     const { history, helper } = setup('/zones');
     helper.push(context('/boxes/A'));
     if (action === 'back') helper.back(context(history.path, 2), '/zones');
-    else helper[action](context(action === 'sync' ? history.path : '/labels', 2));
+    else
+      helper[action](context(action === 'sync' ? history.path : '/labels', 2));
     assert.equal(helper.canGoBack(context(history.path, 2)), false);
     assert.equal(history.backCalls, 0);
   }
@@ -300,7 +367,12 @@ test('auth and explicit access redirects invalidate meaningful provenance', () =
 });
 
 test('unrecognized initial routes do not become trusted predecessors', () => {
-  for (const path of ['/unknown', '/login', '/reset-password/user/token', '/bac/42']) {
+  for (const path of [
+    '/unknown',
+    '/login',
+    '/reset-password/user/token',
+    '/bac/42',
+  ]) {
     const { history, helper } = setup(path);
     helper.push(context('/boxes/A'));
     assert.equal(helper.back(context(history.path), '/'), 'fallback');
@@ -310,7 +382,12 @@ test('unrecognized initial routes do not become trusted predecessors', () => {
 
 test('route eligibility is rechecked at back time (e.g. desktop Administration)', () => {
   let allowed = true;
-  const { history, helper } = setup('/profile', 1, null, path => isAppPath(path) && (path !== '/profile' || allowed));
+  const { history, helper } = setup(
+    '/profile',
+    1,
+    null,
+    (path) => isAppPath(path) && (path !== '/profile' || allowed),
+  );
   helper.push(context('/boxes/A'));
   allowed = false;
   assert.equal(helper.back(context(history.path), '/'), 'fallback');
@@ -342,17 +419,44 @@ test('unowned writes cannot silently establish push/replace provenance', () => {
 
 test('rejects external, noncanonical, malformed and unrecognized destinations', () => {
   const { history, helper } = setup('/zones');
-  for (const path of ['https://external.invalid', '//external.invalid', '/\\external', '/zones/../labels',
-    '/%2fexternal', '/%5cexternal', '/boxes/%zz', '/labels\n', '/boxes%2FAUR', '/boxes/A%2FB/extra',
-    '/boxes/A%2FB//', '/zones/3%2Fhistory', '/administration%2Fteam', '/unknown/A%2FB',
-    '/boxes/A/../B', '/boxes/%2e%2e', '/boxes/%2e%2e/labels', '/boxes/A%2F42%zz',
-    '/boxes/A%2F42%5C', '/boxes/A%2F42%00', '/boxes/A%2F42%0a', '/boxes/A%2F42%7f']) {
+  for (const path of [
+    'https://external.invalid',
+    '//external.invalid',
+    '/\\external',
+    '/zones/../labels',
+    '/%2fexternal',
+    '/%5cexternal',
+    '/boxes/%zz',
+    '/labels\n',
+    '/boxes%2FAUR',
+    '/boxes/A%2FB/extra',
+    '/boxes/A%2FB//',
+    '/zones/3%2Fhistory',
+    '/administration%2Fteam',
+    '/unknown/A%2FB',
+    '/boxes/A/../B',
+    '/boxes/%2e%2e',
+    '/boxes/%2e%2e/labels',
+    '/boxes/A%2F42%zz',
+    '/boxes/A%2F42%5C',
+    '/boxes/A%2F42%00',
+    '/boxes/A%2F42%0a',
+    '/boxes/A%2F42%7f',
+  ]) {
     const writes = [history.pushCalls, history.replaceCalls];
     assert.throws(() => helper.push(context(path)), undefined, path);
     assert.throws(() => helper.replace(context(path)), undefined, path);
-    assert.throws(() => helper.back(context(history.path), path), undefined, path);
+    assert.throws(
+      () => helper.back(context(history.path), path),
+      undefined,
+      path,
+    );
     assert.throws(() => helper.reset(context(path)), undefined, path);
-    assert.deepEqual([history.pushCalls, history.replaceCalls], writes, 'Rejected paths must not write history');
+    assert.deepEqual(
+      [history.pushCalls, history.replaceCalls],
+      writes,
+      'Rejected paths must not write history',
+    );
   }
   assert.throws(() => helper.push(context('/unknown')));
   assert.throws(() => helper.back(context(history.path), '/unknown'));

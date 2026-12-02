@@ -7,12 +7,23 @@ function source(path) {
 }
 
 test('no legacy surface advertises or sends direct Strain creation', () => {
-  assert.equal(existsSync(new URL('../src/components/QuickStrainCreator.tsx', import.meta.url)), false);
+  assert.equal(
+    existsSync(
+      new URL('../src/components/QuickStrainCreator.tsx', import.meta.url),
+    ),
+    false,
+  );
 });
 
 test('organization switching remounts the New Box form and Species workspace', () => {
   const pilotage = source('../src/components/PilotageView.tsx');
   const admin = source('../src/components/AdminView.tsx');
-  assert.match(pilotage, /<CreateBoxPanel\s+key=\{`\$\{profile\?\.id \?\? 'none'\}:\$\{activeOrganizationId \?\? 'none'\}`\}/);
-  assert.match(admin, /<SpeciesStrainsAdminSection\s+key=\{activeOrganizationId\}/);
+  assert.match(
+    pilotage,
+    /<CreateBoxPanel\s+key=\{`\$\{profile\?\.id \?\? 'none'\}:\$\{activeOrganizationId \?\? 'none'\}`\}/,
+  );
+  assert.match(
+    admin,
+    /<SpeciesStrainsAdminSection\s+key=\{activeOrganizationId\}/,
+  );
 });

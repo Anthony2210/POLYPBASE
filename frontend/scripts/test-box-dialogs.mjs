@@ -520,14 +520,16 @@ for (const language of ['fr', 'en']) {
 // The QR dialog evolves with label content; its behavior is tested above.
 // Preserve the independent lifecycle and move dialog baselines.
 // MoveBoxModal digest updated only for the shared Language type (fr/en/ja) and its date locale.
+// MoveBoxModal, BoxLifecycleModal and tablet.css digests updated only for the
+// whole-frontend Biome format commit (format-only, no code change).
 for (const [component, digest] of [
   [
     'MoveBoxModal',
-    'a12f4fd7a8fefd9d9cb78591a4dfe92cc6dfb9b95f0011b891c49d55ae6a003c',
+    '2d30642e83e26451b26e2e60b26e233c36ce49c1da3e990df679e334be13bbd4',
   ],
   [
     'BoxLifecycleModal',
-    'b7aae51037ba180a93838a9379f1868e9afbb08cb827fe2cb8a8b485d20ef4e8',
+    'b7aa845a2d1f2c9542f5cfaac5bb1c77c5e5052ffb97b37f2392c9cd3909a4c4',
   ],
 ]) {
   test(`${component}: frozen utility/deactivation implementation remains exactly preserved`, () => {
@@ -543,7 +545,7 @@ for (const [path, digest] of [
   ],
   [
     'styles/responsive/tablet.css',
-    '469ffa202a35d8a1d14e7602bbe0862879d6a668b35179ce4f0d8e5ffe5bdd83',
+    'b3147f17f5c106d85b9471cbaab16313e5e5fbb5f697b72a821e79fdb9d28610',
   ],
 ]) {
   test(`${path}: approved utility/tablet styles remain exactly preserved`, () => {
@@ -607,7 +609,9 @@ function cssRules(source, media = []) {
                 part
                   .slice(colon + 1)
                   .trim()
-                  .replace(/\s+/g, ' '),
+                  .replace(/\s+/g, ' ')
+                  .replace(/\(\s+/g, '(')
+                  .replace(/\s+\)/g, ')'),
               ];
             }),
         ),
@@ -1096,7 +1100,7 @@ test('shared geometry is imported and later page/responsive layers do not reinst
   );
   assert.match(
     index,
-    /@import '\.\/components\/lab-dialogs\.css' layer\(components\);/,
+    /@import ["']\.\/components\/lab-dialogs\.css["'] layer\(components\);/,
   );
   assert.equal(
     rule(

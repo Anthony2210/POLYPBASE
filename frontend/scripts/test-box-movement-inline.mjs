@@ -1427,11 +1427,11 @@ test('movement route inherits measurement typography and wraps complete names wi
   );
   assert.match(
     css,
-    /@media \(min-width: 1181px\)\s*\{\s*\.box-page \.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\.is-empty\)\s*\{[^}]*minmax\(0, 1\.8fr\)/,
+    /@media \(min-width: 1181px\)\s*\{\s*\.box-page\s+\.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\s*\.is-empty\s*\)\s*\{[^}]*minmax\(0, 1\.8fr\)/,
   );
   assert.match(
     css,
-    /@media \(max-width: 1180px\)\s*\{\s*\.box-page \.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\.is-empty\)\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/,
+    /@media \(max-width: 1180px\)\s*\{\s*\.box-page\s+\.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\s*\.is-empty\s*\)\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/,
   );
   const disclosureRules = [
     ...css.matchAll(/([^{}]*movement-zone[^{}]*)\{([^{}]*)\}/g),

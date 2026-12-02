@@ -492,15 +492,15 @@ test('the workspace uses only institutional contracts and the server-side WoRMS 
   assert.match(utilSource, /can_create_strain: boolean/);
   assert.match(
     utilSource,
-    /strain_creation_issue: 'species_code_missing' \| 'species_code_unusable' \| 'species_code_inconsistent' \| null/,
+    /strain_creation_issue:\s*\|?\s*'species_code_missing'\s*\|\s*'species_code_unusable'\s*\|\s*'species_code_inconsistent'\s*\|\s*null/,
   );
   assert.match(
     utilSource,
-    /InstitutionSpeciesDetail = InstitutionSpecies & SpeciesActionReadiness/,
+    /InstitutionSpeciesDetail = InstitutionSpecies &\s*SpeciesActionReadiness/,
   );
   assert.match(
     utilSource,
-    /HistoricalSpeciesDetail = Omit<HistoricalSpecies, 'requires_historical_adoption'> & SpeciesActionReadiness/,
+    /HistoricalSpeciesDetail = Omit<\s*HistoricalSpecies,\s*'requires_historical_adoption',?\s*> &\s*SpeciesActionReadiness/,
   );
   // Closed (410) creation and first-code endpoints and legacy taxonomy writes are gone.
   assert.doesNotMatch(

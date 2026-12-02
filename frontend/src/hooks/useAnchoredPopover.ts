@@ -1,4 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 
 import { getAnchoredPopoverPlacement } from '../utils/anchoredPopoverPlacement';
 
@@ -12,7 +18,9 @@ export function useAnchoredPopover<T extends HTMLElement>(
   const id = useId();
   const anchorRef = useRef<T | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [position, setPosition] = useState<CSSProperties>({
+    visibility: 'hidden',
+  });
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -30,23 +38,33 @@ export function useAnchoredPopover<T extends HTMLElement>(
       const { width, height } = panel.getBoundingClientRect();
       // Keep using the full content height after maxHeight constrains the panel,
       // otherwise ResizeObserver can flip it back to the smaller side repeatedly.
-      const contentHeight = Math.max(height, panel.scrollHeight + panel.offsetHeight - panel.clientHeight);
+      const contentHeight = Math.max(
+        height,
+        panel.scrollHeight + panel.offsetHeight - panel.clientHeight,
+      );
       const placement = getAnchoredPopoverPlacement(
         rect,
         { width, height: contentHeight },
         { width: window.innerWidth, height: window.innerHeight },
         align,
       );
-      setPosition((current) => (
-        current.left === placement.left && current.top === placement.top
-        && current.maxHeight === placement.maxHeight && current.visibility === 'visible'
+      setPosition((current) =>
+        current.left === placement.left &&
+        current.top === placement.top &&
+        current.maxHeight === placement.maxHeight &&
+        current.visibility === 'visible'
           ? current
-          : { ...placement, visibility: 'visible' }
-      ));
+          : { ...placement, visibility: 'visible' },
+      );
     }
 
     function handleOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !anchor?.contains(event.target) && !panel?.contains(event.target)) onClose();
+      if (
+        event.target instanceof Node &&
+        !anchor?.contains(event.target) &&
+        !panel?.contains(event.target)
+      )
+        onClose();
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;

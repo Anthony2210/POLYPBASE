@@ -20,8 +20,18 @@ type PhoneActionItem = {
 export type PhoneNavigationItem = PhoneDestinationItem | PhoneActionItem;
 
 export const PHONE_NAVIGATION_ITEMS: readonly PhoneNavigationItem[] = [
-  { kind: 'destination', tab: 'overview', icon: 'overview', labelKey: 'overview' },
-  { kind: 'destination', tab: 'zones', icon: 'location', labelKey: 'phoneLocations' },
+  {
+    kind: 'destination',
+    tab: 'overview',
+    icon: 'overview',
+    labelKey: 'overview',
+  },
+  {
+    kind: 'destination',
+    tab: 'zones',
+    icon: 'location',
+    labelKey: 'phoneLocations',
+  },
   { kind: 'action', action: 'qr', icon: 'qr-scan', labelKey: 'phoneQrAction' },
   { kind: 'destination', tab: 'labels', icon: 'label-qr', labelKey: 'labels' },
   { kind: 'destination', tab: 'profile', icon: 'user', labelKey: 'profile' },

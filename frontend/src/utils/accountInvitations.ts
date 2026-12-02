@@ -6,7 +6,10 @@ export type InvitationView = {
 };
 
 /** Offset to add to the local clock to get server time, measured when a response arrived. */
-export function getServerClockOffset(serverTime: string, receivedAtMs: number): number {
+export function getServerClockOffset(
+  serverTime: string,
+  receivedAtMs: number,
+): number {
   const serverMs = Date.parse(serverTime);
   return Number.isNaN(serverMs) ? 0 : serverMs - receivedAtMs;
 }
@@ -36,8 +39,10 @@ export function needsExpiryRevalidation(
   invitation: Pick<AccountInvitation, 'status' | 'expires_at'>,
   serverNowMs: number,
 ): boolean {
-  return invitation.status === 'pending'
-    && getInvitationView(invitation, serverNowMs).status === 'expired';
+  return (
+    invitation.status === 'pending' &&
+    getInvitationView(invitation, serverNowMs).status === 'expired'
+  );
 }
 
 function pad(value: number): string {
@@ -59,7 +64,10 @@ export function getInvitationRowClassName(
   status: AccountInvitationStatus,
   tone: 'positive' | 'negative' | null,
 ): string {
-  const classes = ['invitation-row', status === 'expired' ? 'is-expired' : 'is-pending'];
+  const classes = [
+    'invitation-row',
+    status === 'expired' ? 'is-expired' : 'is-pending',
+  ];
   if (tone === 'positive') classes.push('is-updated-positive');
   else if (tone === 'negative') classes.push('is-updated-negative');
   return classes.join(' ');
@@ -172,7 +180,10 @@ export function createInvitationsStore({
   request: () => Promise<InvitationListResponse>;
   invalidateRequest: () => void;
   isActive: () => boolean;
-  onChange: (snapshot: InvitationsSnapshot, options: { keepError: boolean }) => void;
+  onChange: (
+    snapshot: InvitationsSnapshot,
+    options: { keepError: boolean },
+  ) => void;
   onError: (error: unknown) => void;
   now?: () => number;
 }) {
@@ -187,14 +198,22 @@ export function createInvitationsStore({
   return {
     getSnapshot: () => snapshot,
 
-    async load({ keepError = false }: { keepError?: boolean } = {}): Promise<boolean> {
+    async load({
+      keepError = false,
+    }: {
+      keepError?: boolean;
+    } = {}): Promise<boolean> {
       const generation = guard.begin();
       const isCurrent = () => isActive() && guard.isCurrent(generation);
       try {
         const response = await request();
         if (!isCurrent()) return false;
         publish(
-          { invitations: response.invitations, serverTime: response.server_time, receivedAtMs: now() },
+          {
+            invitations: response.invitations,
+            serverTime: response.server_time,
+            receivedAtMs: now(),
+          },
           keepError,
         );
         return true;

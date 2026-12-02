@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 
 import type { Language, Translator } from '../i18n';
-import type { AuditBoxReference, AuditBusinessDetails, AuditContext } from '../types';
+import type {
+  AuditBoxReference,
+  AuditBusinessDetails,
+  AuditContext,
+} from '../types';
 import {
   type AuditEntryLike,
   fillTemplate,
@@ -40,46 +44,54 @@ export function AuditPrimarySummary({
   t: Translator;
 }) {
   const dnaSummary = getDnaAuditSummary(entry, t);
-  const boxSummary = !dnaSummary && boxReference ? getAuditBoxSummaryParts(entry, t) : null;
+  const boxSummary =
+    !dnaSummary && boxReference ? getAuditBoxSummaryParts(entry, t) : null;
   const previousZone = getAuditPreviousZone(entry.business_details);
-  const subcultureDetails = entry.business_details?.type === 'subculture'
-    && hasAuditSubcultureSummary(entry.business_details)
-    ? entry.business_details
-    : null;
+  const subcultureDetails =
+    entry.business_details?.type === 'subculture' &&
+    hasAuditSubcultureSummary(entry.business_details)
+      ? entry.business_details
+      : null;
   return (
     <>
-    <p className={className}>
-      {subcultureDetails ? (
-        renderSubcultureSummary({
-          boxReference,
-          childCodes: getAuditSubcultureChildCodes(subcultureDetails),
-          allocations: getAuditSubcultureAllocations(subcultureDetails),
-          context: entry.context,
-          language,
-          onOpenBox,
-          parentCode: subcultureDetails.parent_global_code ?? '',
-          t,
-        })
-      ) : boxSummary && boxReference ? (
-        <>
-          {boxSummary[0]}
-          {onOpenBox ? (
-            <BoxTrackingPreview
-              boxId={boxReference.id}
-              code={boxReference.global_code}
-              speciesName={boxReference.species_scientific_name}
-              language={language}
-              onOpenBox={onOpenBox}
-              t={t}
-            />
-          ) : <span>{boxReference.global_code}</span>}
-          {boxSummary[1]}
-        </>
-      ) : getAuditBusinessSummary(entry, t)}
-    </p>
-    {previousZone ? (
-      <p className="audit-previous-location">{fillTemplate(t('auditPreviousLocation'), { location: previousZone })}</p>
-    ) : null}
+      <p className={className}>
+        {subcultureDetails ? (
+          renderSubcultureSummary({
+            boxReference,
+            childCodes: getAuditSubcultureChildCodes(subcultureDetails),
+            allocations: getAuditSubcultureAllocations(subcultureDetails),
+            context: entry.context,
+            language,
+            onOpenBox,
+            parentCode: subcultureDetails.parent_global_code ?? '',
+            t,
+          })
+        ) : boxSummary && boxReference ? (
+          <>
+            {boxSummary[0]}
+            {onOpenBox ? (
+              <BoxTrackingPreview
+                boxId={boxReference.id}
+                code={boxReference.global_code}
+                speciesName={boxReference.species_scientific_name}
+                language={language}
+                onOpenBox={onOpenBox}
+                t={t}
+              />
+            ) : (
+              <span>{boxReference.global_code}</span>
+            )}
+            {boxSummary[1]}
+          </>
+        ) : (
+          getAuditBusinessSummary(entry, t)
+        )}
+      </p>
+      {previousZone ? (
+        <p className="audit-previous-location">
+          {fillTemplate(t('auditPreviousLocation'), { location: previousZone })}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -109,9 +121,14 @@ function renderSubcultureSummary({
       : 'auditSummarySubcultureManyChildren',
   );
   const childrenByCode = new Map(
-    (context?.subculture?.children ?? []).map((child) => [child.global_code, child]),
+    (context?.subculture?.children ?? []).map((child) => [
+      child.global_code,
+      child,
+    ]),
   );
-  const allocationsByCode = new Map(allocations.map((allocation) => [allocation.code, allocation.count]));
+  const allocationsByCode = new Map(
+    allocations.map((allocation) => [allocation.code, allocation.count]),
+  );
   const segments = template.split(/(\{children\}|\{parent\})/g);
 
   return segments.map((segment, segmentIndex) => {
@@ -129,7 +146,12 @@ function renderSubcultureSummary({
               reference={reference}
               t={t}
             />
-            {allocated != null ? <small className="audit-child-allocation"> ({allocated} {t('polyps')})</small> : null}
+            {allocated != null ? (
+              <small className="audit-child-allocation">
+                {' '}
+                ({allocated} {t('polyps')})
+              </small>
+            ) : null}
           </span>
         );
       });
@@ -141,7 +163,9 @@ function renderSubcultureSummary({
           key="parent"
           language={language}
           onOpenBox={onOpenBox}
-          reference={boxReference?.global_code === parentCode ? boxReference : undefined}
+          reference={
+            boxReference?.global_code === parentCode ? boxReference : undefined
+          }
           t={t}
         />
       );
@@ -190,16 +214,28 @@ export function AuditInlineBusinessSummary({
   const dnaDetails = getDnaAuditDetails(entry, t);
   if (dnaDetails) {
     const { before, after, revoked } = dnaDetails;
-    return <p className="audit-inline-business-summary">
-      <span>{t('dnaEvidenceUrl')} </span>
-      <span className="sr-only">{t('auditPrevious')}: </span>
-      {before ? <DnaEvidenceLink url={before} /> : <span>{t('dnaMissing')}</span>}
-      <span className="audit-change-arrow" aria-hidden="true">→</span>
-      <span className="sr-only">{t('auditNew')}: </span>
-      {revoked
-        ? <span>{t('dnaAuditRevoked')}</span>
-        : after ? <DnaEvidenceLink url={after} /> : <span>{t('dnaMissing')}</span>}
-    </p>;
+    return (
+      <p className="audit-inline-business-summary">
+        <span>{t('dnaEvidenceUrl')} </span>
+        <span className="sr-only">{t('auditPrevious')}: </span>
+        {before ? (
+          <DnaEvidenceLink url={before} />
+        ) : (
+          <span>{t('dnaMissing')}</span>
+        )}
+        <span className="audit-change-arrow" aria-hidden="true">
+          →
+        </span>
+        <span className="sr-only">{t('auditNew')}: </span>
+        {revoked ? (
+          <span>{t('dnaAuditRevoked')}</span>
+        ) : after ? (
+          <DnaEvidenceLink url={after} />
+        ) : (
+          <span>{t('dnaMissing')}</span>
+        )}
+      </p>
+    );
   }
   const items = getAuditInlineBusinessItems(details, t, description, entry);
   if (!items.length) return null;
@@ -207,26 +243,51 @@ export function AuditInlineBusinessSummary({
     <p className="audit-inline-business-summary">
       {items.map((item, index) => (
         <span className="audit-inline-business-item" key={item.key}>
-          {index ? <span className="audit-inline-separator" aria-hidden="true">/</span> : null}
-          {item.showLabel === false ? null : <span className="audit-inline-label">{item.label} </span>}
+          {index ? (
+            <span className="audit-inline-separator" aria-hidden="true">
+              /
+            </span>
+          ) : null}
+          {item.showLabel === false ? null : (
+            <span className="audit-inline-label">{item.label} </span>
+          )}
           {item.before !== undefined && item.after !== undefined ? (
             <>
               <span className="sr-only">{t('auditPrevious')}: </span>
-              <span className={!item.isDelta
-                ? 'audit-inline-value' : 'audit-inline-value audit-inline-value-old'}>{item.before}</span>
-              <span className="audit-change-arrow" aria-hidden="true">→</span>
+              <span
+                className={
+                  !item.isDelta
+                    ? 'audit-inline-value'
+                    : 'audit-inline-value audit-inline-value-old'
+                }
+              >
+                {item.before}
+              </span>
+              <span className="audit-change-arrow" aria-hidden="true">
+                →
+              </span>
               <span className="sr-only">{t('auditNew')}: </span>
-              <span className={!item.isDelta
-                ? 'audit-inline-value' : 'audit-inline-value audit-inline-value-new'}>{item.after}</span>
+              <span
+                className={
+                  !item.isDelta
+                    ? 'audit-inline-value'
+                    : 'audit-inline-value audit-inline-value-new'
+                }
+              >
+                {item.after}
+              </span>
             </>
-          ) : <span className="audit-inline-value">{item.value}</span>}
-          {item.unit ? <span className="audit-inline-unit">{item.unit}</span> : null}
+          ) : (
+            <span className="audit-inline-value">{item.value}</span>
+          )}
+          {item.unit ? (
+            <span className="audit-inline-unit">{item.unit}</span>
+          ) : null}
         </span>
       ))}
     </p>
   );
 }
-
 
 export function AuditBusinessNote({
   details,
@@ -266,7 +327,11 @@ export function AuditContextSummary({
     return (
       <div className="audit-relation" data-relation="subculture">
         {!parentCode ? null : (
-          <p>{fillTemplate(t('auditRelationSubcultureFrom'), { code: parentCode })}</p>
+          <p>
+            {fillTemplate(t('auditRelationSubcultureFrom'), {
+              code: parentCode,
+            })}
+          </p>
         )}
         {children.length ? (
           <ul>
@@ -275,7 +340,9 @@ export function AuditContextSummary({
                 <span aria-hidden="true">↳</span>
                 <span>{child.global_code}</span>
                 {child.initial_polyp_count !== null ? (
-                  <small>{getAuditInitialPolypsLabel(child.initial_polyp_count, t)}</small>
+                  <small>
+                    {getAuditInitialPolypsLabel(child.initial_polyp_count, t)}
+                  </small>
                 ) : null}
               </li>
             ))}
@@ -286,12 +353,20 @@ export function AuditContextSummary({
   }
 
   if (context.transfer) {
-    const source = context.transfer.source_organization || t('auditRelationUnknownOrganization');
-    const destination = context.transfer.destination_organization || t('auditRelationUnknownOrganization');
+    const source =
+      context.transfer.source_organization ||
+      t('auditRelationUnknownOrganization');
+    const destination =
+      context.transfer.destination_organization ||
+      t('auditRelationUnknownOrganization');
     return (
       <div className="audit-relation" data-relation="transfer">
-        <p>{fillTemplate(t('auditRelationTransfer'), { source, destination })}</p>
-        {context.transfer.source_global_code ? <small>{context.transfer.source_global_code}</small> : null}
+        <p>
+          {fillTemplate(t('auditRelationTransfer'), { source, destination })}
+        </p>
+        {context.transfer.source_global_code ? (
+          <small>{context.transfer.source_global_code}</small>
+        ) : null}
       </div>
     );
   }

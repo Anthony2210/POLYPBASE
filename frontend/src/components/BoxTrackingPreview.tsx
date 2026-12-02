@@ -1,4 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -7,27 +15,73 @@ import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Language, Translator } from '../i18n';
 import type { BoxDetail } from '../types';
 import { getErrorMessage } from '../utils/errors';
-import { getBiologicalTimelineLabels, type BiologicalTimelineEntry } from '../utils/biologicalTimeline';
+import {
+  getBiologicalTimelineLabels,
+  type BiologicalTimelineEntry,
+} from '../utils/biologicalTimeline';
 import SkeletonRows from './SkeletonRows';
 
-type TrackingBoxDetail = BoxDetail & { biological_timeline?: readonly BiologicalTimelineEntry[] };
+type TrackingBoxDetail = BoxDetail & {
+  biological_timeline?: readonly BiologicalTimelineEntry[];
+};
 
 const TrackingChart = lazy(async () => {
-  const { default: BoxTrackingChart, buildLifecycleEvents } = await import('./BoxTrackingChart');
-  return { default: function PreviewChart({ detail, language, t }: { detail: TrackingBoxDetail; language: Language; t: Translator }) {
-    const events = useMemo(() => buildLifecycleEvents(detail.lineage, detail.movements, {
-      movementEvent: t('movementEvent'), subcultureEvent: t('subcultureEvent'),
-    }), [detail, t]);
-    return <BoxTrackingChart compact boxId={detail.id} historicalTemperatureRefreshKey={detail} biologicalTimeline={detail.biological_timeline} measurements={detail.biological_measurements} locations={detail.locations} events={events} language={language} labels={{
-      ...getBiologicalTimelineLabels(t),
-      chartTitle: t('chartTitle'), chartEmpty: t('chartEmpty'), polyps: t('polyps'),
-      ephyraeFull: t('ephyraeFull'), missingReading: t('chartMissingReading'),
-      historyEnteredBy: t('historyEnteredBy'), historyObservation: t('historyObservation'), salinityFull: t('salinityFull'),
-    }} />;
-  } };
+  const { default: BoxTrackingChart, buildLifecycleEvents } = await import(
+    './BoxTrackingChart'
+  );
+  return {
+    default: function PreviewChart({
+      detail,
+      language,
+      t,
+    }: {
+      detail: TrackingBoxDetail;
+      language: Language;
+      t: Translator;
+    }) {
+      const events = useMemo(
+        () =>
+          buildLifecycleEvents(detail.lineage, detail.movements, {
+            movementEvent: t('movementEvent'),
+            subcultureEvent: t('subcultureEvent'),
+          }),
+        [detail, t],
+      );
+      return (
+        <BoxTrackingChart
+          compact
+          boxId={detail.id}
+          historicalTemperatureRefreshKey={detail}
+          biologicalTimeline={detail.biological_timeline}
+          measurements={detail.biological_measurements}
+          locations={detail.locations}
+          events={events}
+          language={language}
+          labels={{
+            ...getBiologicalTimelineLabels(t),
+            chartTitle: t('chartTitle'),
+            chartEmpty: t('chartEmpty'),
+            polyps: t('polyps'),
+            ephyraeFull: t('ephyraeFull'),
+            missingReading: t('chartMissingReading'),
+            historyEnteredBy: t('historyEnteredBy'),
+            historyObservation: t('historyObservation'),
+            salinityFull: t('salinityFull'),
+          }}
+        />
+      );
+    },
+  };
 });
 
-export default function BoxTrackingPreview({ boxId, code, speciesName, language, onOpenBox, t }: {
+export default function BoxTrackingPreview({
+  boxId,
+  code,
+  speciesName,
+  language,
+  onOpenBox,
+  t,
+}: {
   boxId: number;
   code: string;
   speciesName?: string;
@@ -36,7 +90,9 @@ export default function BoxTrackingPreview({ boxId, code, speciesName, language,
   t: Translator;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [loadedSpeciesName, setLoadedSpeciesName] = useState<string | null>(null);
+  const [loadedSpeciesName, setLoadedSpeciesName] = useState<string | null>(
+    null,
+  );
   const openTimer = useRef<number>();
   const closeTimer = useRef<number>();
   const pointerInside = useRef(false);
@@ -45,16 +101,20 @@ export default function BoxTrackingPreview({ boxId, code, speciesName, language,
     window.clearTimeout(openTimer.current);
     window.clearTimeout(closeTimer.current);
   }, []);
-  const close = useCallback((restoreFocus = false) => {
-    clearTimers();
-    pointerInside.current = false;
-    setIsOpen(false);
-    if (restoreFocus) {
-      suppressFocus.current = true;
-      anchorRef.current?.focus({ preventScroll: true });
-    }
-  }, [clearTimers]);
-  const { anchorRef, panelRef, position, id } = useAnchoredPopover<HTMLAnchorElement>(isOpen, close);
+  const close = useCallback(
+    (restoreFocus = false) => {
+      clearTimers();
+      pointerInside.current = false;
+      setIsOpen(false);
+      if (restoreFocus) {
+        suppressFocus.current = true;
+        anchorRef.current?.focus({ preventScroll: true });
+      }
+    },
+    [clearTimers],
+  );
+  const { anchorRef, panelRef, position, id } =
+    useAnchoredPopover<HTMLAnchorElement>(isOpen, close);
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -67,7 +127,12 @@ export default function BoxTrackingPreview({ boxId, code, speciesName, language,
     window.clearTimeout(openTimer.current);
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
-      if (!pointerInside.current && !anchorRef.current?.contains(document.activeElement) && !panelRef.current?.contains(document.activeElement)) close();
+      if (
+        !pointerInside.current &&
+        !anchorRef.current?.contains(document.activeElement) &&
+        !panelRef.current?.contains(document.activeElement)
+      )
+        close();
     }, 220);
   }
 
@@ -80,71 +145,128 @@ export default function BoxTrackingPreview({ boxId, code, speciesName, language,
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? id : undefined}
-        onPointerEnter={(event) => { if (event.pointerType === 'mouse') enter(); }}
-        onPointerLeave={() => { pointerInside.current = false; scheduleClose(); }}
-        onFocus={() => { if (!suppressFocus.current) { clearTimers(); setIsOpen(true); } }}
-        onBlur={() => { suppressFocus.current = false; scheduleClose(); }}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') enter();
+        }}
+        onPointerLeave={() => {
+          pointerInside.current = false;
+          scheduleClose();
+        }}
+        onFocus={() => {
+          if (!suppressFocus.current) {
+            clearTimers();
+            setIsOpen(true);
+          }
+        }}
+        onBlur={() => {
+          suppressFocus.current = false;
+          scheduleClose();
+        }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault();
             setIsOpen(true);
-            window.requestAnimationFrame(() => panelRef.current?.querySelector<HTMLButtonElement>('button')?.focus());
+            window.requestAnimationFrame(() =>
+              panelRef.current
+                ?.querySelector<HTMLButtonElement>('button')
+                ?.focus(),
+            );
           }
           if (event.key === 'Tab' && !event.shiftKey && isOpen) {
             event.preventDefault();
-            panelRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+            panelRef.current
+              ?.querySelector<HTMLButtonElement>('button')
+              ?.focus();
           }
         }}
         onClick={(event) => {
           close();
-          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          if (
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
           event.preventDefault();
           onOpenBox(boxId, code);
         }}
-      >{code}</a>
-      {isOpen ? createPortal(
-        <div
-          className="anchored-popover box-tracking-preview"
-          ref={panelRef}
-          id={id}
-          role="dialog"
-          aria-labelledby={`${id}-title`}
-          style={position}
-          onClick={(event) => event.stopPropagation()}
-          onPointerEnter={() => { pointerInside.current = true; clearTimers(); }}
-          onPointerLeave={() => { pointerInside.current = false; scheduleClose(); }}
-          onFocusCapture={clearTimers}
-          onBlurCapture={scheduleClose}
-          onKeyDown={(event) => {
-            if (event.key !== 'Tab') return;
-            const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]') ?? []);
-            if ((event.shiftKey && event.target === items[0]) || (!event.shiftKey && event.target === items[items.length - 1])) {
-              close(true);
-              if (event.shiftKey) event.preventDefault();
-            }
-          }}
-        >
-          <header className="box-tracking-preview-heading">
-            <div>
-              <strong id={`${id}-title`}>{code}</strong>
-              {speciesName || loadedSpeciesName ? <span>{speciesName || loadedSpeciesName}</span> : null}
-            </div>
-            <button type="button" aria-label={t('close')} onClick={() => close(true)}><X size={17} aria-hidden="true" /></button>
-          </header>
-          <BoxTrackingPreviewContent
-            key={boxId}
-            boxId={boxId}
-            language={language}
-            onSpeciesLoaded={setLoadedSpeciesName}
-            t={t}
-          />
-        </div>, document.body,
-      ) : null}
+      >
+        {code}
+      </a>
+      {isOpen
+        ? createPortal(
+            <div
+              className="anchored-popover box-tracking-preview"
+              ref={panelRef}
+              id={id}
+              role="dialog"
+              aria-labelledby={`${id}-title`}
+              style={position}
+              onClick={(event) => event.stopPropagation()}
+              onPointerEnter={() => {
+                pointerInside.current = true;
+                clearTimers();
+              }}
+              onPointerLeave={() => {
+                pointerInside.current = false;
+                scheduleClose();
+              }}
+              onFocusCapture={clearTimers}
+              onBlurCapture={scheduleClose}
+              onKeyDown={(event) => {
+                if (event.key !== 'Tab') return;
+                const items = Array.from(
+                  panelRef.current?.querySelectorAll<HTMLElement>(
+                    'button:not(:disabled), [tabindex="0"]',
+                  ) ?? [],
+                );
+                if (
+                  (event.shiftKey && event.target === items[0]) ||
+                  (!event.shiftKey && event.target === items[items.length - 1])
+                ) {
+                  close(true);
+                  if (event.shiftKey) event.preventDefault();
+                }
+              }}
+            >
+              <header className="box-tracking-preview-heading">
+                <div>
+                  <strong id={`${id}-title`}>{code}</strong>
+                  {speciesName || loadedSpeciesName ? (
+                    <span>{speciesName || loadedSpeciesName}</span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  aria-label={t('close')}
+                  onClick={() => close(true)}
+                >
+                  <X size={17} aria-hidden="true" />
+                </button>
+              </header>
+              <BoxTrackingPreviewContent
+                key={boxId}
+                boxId={boxId}
+                language={language}
+                onSpeciesLoaded={setLoadedSpeciesName}
+                t={t}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
 
-function BoxTrackingPreviewContent({ boxId, language, onSpeciesLoaded, t }: {
+function BoxTrackingPreviewContent({
+  boxId,
+  language,
+  onSpeciesLoaded,
+  t,
+}: {
   boxId: number;
   language: Language;
   onSpeciesLoaded: (speciesName: string) => void;
@@ -157,19 +279,46 @@ function BoxTrackingPreviewContent({ boxId, language, onSpeciesLoaded, t }: {
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    void apiGet<TrackingBoxDetail>(`/api/boxes/${boxId}/`, { signal: controller.signal })
+    void apiGet<TrackingBoxDetail>(`/api/boxes/${boxId}/`, {
+      signal: controller.signal,
+    })
       .then((result) => {
         if (controller.signal.aborted) return;
         setDetail(result);
         onSpeciesLoaded(result.species.scientific_name);
       })
-      .catch((requestError) => { if (!controller.signal.aborted) setError(getErrorMessage(requestError)); });
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setError(getErrorMessage(requestError));
+      });
     return () => controller.abort();
   }, [attempt, boxId, onSpeciesLoaded]);
 
-  const loading = <div className="box-tracking-preview-state" role="status" aria-label={t('loading')}><SkeletonRows count={3} /></div>;
-  if (error) return <div className="box-tracking-preview-state" role="alert"><p>{error}</p><button type="button" onClick={() => setAttempt((current) => current + 1)}>{t('lineageRetry')}</button></div>;
+  const loading = (
+    <div
+      className="box-tracking-preview-state"
+      role="status"
+      aria-label={t('loading')}
+    >
+      <SkeletonRows count={3} />
+    </div>
+  );
+  if (error)
+    return (
+      <div className="box-tracking-preview-state" role="alert">
+        <p>{error}</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((current) => current + 1)}
+        >
+          {t('lineageRetry')}
+        </button>
+      </div>
+    );
   if (!detail) return loading;
   // Temperature sources are loaded by the chart, independently of biological history.
-  return <Suspense fallback={loading}><TrackingChart detail={detail} language={language} t={t} /></Suspense>;
+  return (
+    <Suspense fallback={loading}>
+      <TrackingChart detail={detail} language={language} t={t} />
+    </Suspense>
+  );
 }

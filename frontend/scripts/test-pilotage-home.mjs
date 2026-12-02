@@ -196,12 +196,13 @@ test('desktop and tablet create boxes from the shared page header and reused mod
     /className="create-box-modal"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/,
   );
   assert.equal(
-    (createBoxSource.match(/<form className="create-box-form"/g) ?? []).length,
+    (createBoxSource.match(/<form\s+className="create-box-form"/g) ?? [])
+      .length,
     1,
   );
   assert.match(
     createBoxSource,
-    /className="modal-close-button" type="button"[^>]*onClick=\{\(\) => setOpen\(false\)\}/,
+    /className="modal-close-button"\s+type="button"[^>]*onClick=\{\(\) => setOpen\(false\)\}/,
   );
   assert.match(createBoxSource, /onMouseDown=\{\(\) => setOpen\(false\)\}/);
   // The live identifier preview replaces the confirmation step; no strain is created from this form.
@@ -222,7 +223,7 @@ test('desktop and tablet create boxes from the shared page header and reused mod
 test('landscape tablet result rows retain room for every operational column', () => {
   assert.match(
     pilotageCss,
-    /\.pilotage-search-surface \.suggestion-row\s*\{\s*grid-template-columns:\s*minmax\(140px, 1\.1fr\) minmax\(150px, 1\.2fr\) minmax\(140px, 1fr\) minmax\(95px, \.7fr\) 20px;/,
+    /\.pilotage-search-surface \.suggestion-row\s*\{\s*grid-template-columns:\s*minmax\(140px, 1\.1fr\) minmax\(150px, 1\.2fr\) minmax\(\s*140px,\s*1fr\s*\) minmax\(95px, 0?\.7fr\) 20px;/,
   );
 });
 

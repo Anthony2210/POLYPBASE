@@ -466,7 +466,7 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   assert.doesNotMatch(appSource, /measurement-summary-action/);
   assert.match(
     css,
-    /grid-template-columns: minmax\(150px, \.75fr\) repeat\(2, minmax\(110px, \.45fr\)\) minmax\(220px, 1\.8fr\);/,
+    /grid-template-columns: minmax\(150px, 0?\.75fr\) repeat\(2, minmax\(110px, 0?\.45fr\)\) minmax\(\s*220px,\s*1\.8fr\s*\);/,
   );
   assert.match(
     css,
@@ -664,7 +664,7 @@ test('a pressed stepper is the only control marked active', () => {
   );
   assert.match(
     buttonSource,
-    /className=\{isPressed \? 'count-stepper-button is-pressed' : 'count-stepper-button'\}/,
+    /className=\{\s*isPressed \? 'count-stepper-button is-pressed' : 'count-stepper-button'\s*\}/,
   );
 
   // Release clears that same state, for that same button only.

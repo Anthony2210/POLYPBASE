@@ -612,7 +612,7 @@ test('popover closes through the anchored popover contract, never a close button
   // Re-clicking the badge toggles the popover; Escape and outside clicks are the hook's job.
   assert.match(
     source,
-    /onClick=\{\(\) => validation \|\| blocked \? setOpen\(!open\)/,
+    /onClick=\{\(\) => \(?validation \|\| blocked \? setOpen\(!open\)/,
   );
   assert.match(source, /const close = useCallback\(\(restoreFocus = false\)/);
 });

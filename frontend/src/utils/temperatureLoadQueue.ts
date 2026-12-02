@@ -2,12 +2,15 @@ type WaitingJob = { start: () => void };
 
 export function createTemperatureLoadQueue(limit = 2) {
   if (!Number.isInteger(limit) || limit < 1) {
-    throw new RangeError('Temperature load concurrency must be a positive integer.');
+    throw new RangeError(
+      'Temperature load concurrency must be a positive integer.',
+    );
   }
 
   let active = 0;
   const waiting: WaitingJob[] = [];
-  const abortError = () => new DOMException('Temperature load aborted.', 'AbortError');
+  const abortError = () =>
+    new DOMException('Temperature load aborted.', 'AbortError');
 
   function drain() {
     while (active < limit && waiting.length > 0) {
@@ -58,4 +61,6 @@ export function createTemperatureLoadQueue(limit = 2) {
   return { run };
 }
 
-export type TemperatureLoadQueue = ReturnType<typeof createTemperatureLoadQueue>;
+export type TemperatureLoadQueue = ReturnType<
+  typeof createTemperatureLoadQueue
+>;

@@ -1,4 +1,9 @@
-import { useCallback, useLayoutEffect, useState, type MutableRefObject } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 
@@ -31,10 +36,14 @@ export function RowActionMenu<TAction extends string>({
     setIsOpen(false);
     if (restoreFocus) anchorRef.current?.focus();
   }, []);
-  const { anchorRef, panelRef, position, id } = useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'end');
+  const { anchorRef, panelRef, position, id } =
+    useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'end');
 
   useLayoutEffect(() => {
-    if (isOpen && position.visibility === 'visible') panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    if (isOpen && position.visibility === 'visible')
+      panelRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+        ?.focus();
   }, [isOpen, panelRef, position.visibility]);
 
   return (
@@ -58,43 +67,76 @@ export function RowActionMenu<TAction extends string>({
             setIsOpen(true);
           }
         }}
-      ><MoreVertical size={18} aria-hidden="true" /></button>
-      {isOpen ? createPortal(
-        <div
-          className="anchored-popover row-action-menu"
-          id={id}
-          ref={panelRef}
-          role="menu"
-          aria-label={ariaLabel}
-          style={position}
-          onBlur={(event) => {
-            const target = event.relatedTarget as Node | null;
-            if (!event.currentTarget.contains(target) && !anchorRef.current?.contains(target)) close();
-          }}
-          onKeyDown={(event) => {
-            const items = Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
-            const index = items.indexOf(document.activeElement as HTMLButtonElement);
-            const next = items.length === 0 ? null : event.key === 'ArrowDown' ? (index + 1) % items.length
-              : event.key === 'ArrowUp' ? (index + items.length - 1) % items.length
-                : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : null;
-            if (next != null) {
-              event.preventDefault();
-              items[next]?.focus();
-            }
-            if (event.key === 'Tab') close(true);
-          }}
-        >
-          {actions.map((item) => (
-            <button className={item.danger ? 'is-danger' : undefined} key={item.action} type="button" role="menuitem" disabled={item.disabled} onClick={() => {
-              if (item.disabled) return;
-              // Keep focus on the trigger so a dialog opened by the action has a
-              // stable, still-connected control to restore focus to.
-              close(true);
-              onAction(item.action);
-            }}>{item.label}</button>
-          ))}
-        </div>, document.body,
-      ) : null}
+      >
+        <MoreVertical size={18} aria-hidden="true" />
+      </button>
+      {isOpen
+        ? createPortal(
+            <div
+              className="anchored-popover row-action-menu"
+              id={id}
+              ref={panelRef}
+              role="menu"
+              aria-label={ariaLabel}
+              style={position}
+              onBlur={(event) => {
+                const target = event.relatedTarget as Node | null;
+                if (
+                  !event.currentTarget.contains(target) &&
+                  !anchorRef.current?.contains(target)
+                )
+                  close();
+              }}
+              onKeyDown={(event) => {
+                const items = Array.from(
+                  panelRef.current?.querySelectorAll<HTMLButtonElement>(
+                    '[role="menuitem"]:not(:disabled)',
+                  ) ?? [],
+                );
+                const index = items.indexOf(
+                  document.activeElement as HTMLButtonElement,
+                );
+                const next =
+                  items.length === 0
+                    ? null
+                    : event.key === 'ArrowDown'
+                      ? (index + 1) % items.length
+                      : event.key === 'ArrowUp'
+                        ? (index + items.length - 1) % items.length
+                        : event.key === 'Home'
+                          ? 0
+                          : event.key === 'End'
+                            ? items.length - 1
+                            : null;
+                if (next != null) {
+                  event.preventDefault();
+                  items[next]?.focus();
+                }
+                if (event.key === 'Tab') close(true);
+              }}
+            >
+              {actions.map((item) => (
+                <button
+                  className={item.danger ? 'is-danger' : undefined}
+                  key={item.action}
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    // Keep focus on the trigger so a dialog opened by the action has a
+                    // stable, still-connected control to restore focus to.
+                    close(true);
+                    onAction(item.action);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

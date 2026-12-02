@@ -3,19 +3,38 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { ast, functionNode, source, deferred, tick, installAppRouting } from './app-operation-test-harness.mjs';
+import {
+  ast,
+  functionNode,
+  source,
+  deferred,
+  tick,
+  installAppRouting,
+} from './app-operation-test-harness.mjs';
 
 function harness(initialPath = '/zones', organization = 1) {
-  const entries = [{ path: 'https://external.invalid', state: null }, { path: initialPath, state: null }];
-  let index = 1, queued = null, backCalls = 0, pushCalls = 0;
+  const entries = [
+    { path: 'https://external.invalid', state: null },
+    { path: initialPath, state: null },
+  ];
+  let index = 1,
+    queued = null,
+    backCalls = 0,
+    pushCalls = 0;
   const location = {};
   function updateLocation() {
     const url = new URL(entries[index].path, 'https://polypbase.test');
-    Object.assign(location, { pathname: url.pathname, search: url.search, hash: url.hash });
+    Object.assign(location, {
+      pathname: url.pathname,
+      search: url.search,
+      hash: url.hash,
+    });
   }
   updateLocation();
   const history = {
-    get state() { return structuredClone(entries[index].state); },
+    get state() {
+      return structuredClone(entries[index].state);
+    },
     pushState(state, unused, path) {
       pushCalls++;
       entries.splice(index + 1);
@@ -27,90 +46,237 @@ function harness(initialPath = '/zones', organization = 1) {
       entries[index] = { path, state: structuredClone(state) };
       updateLocation();
     },
-    back() { backCalls++; queued = index - 1; },
+    back() {
+      backCalls++;
+      queued = index - 1;
+    },
   };
   const requests = [];
   const context = {
-    URL, URLSearchParams, exports: {},
+    URL,
+    URLSearchParams,
+    exports: {},
     window: { location, history },
 
-    inAppHistoryRef: { current: null }, navigationOrganizationRef: { current: organization },
+    inAppHistoryRef: { current: null },
+    navigationOrganizationRef: { current: organization },
     navigationPolicyRef: { current: { isDesktopApp: true, canUseAdmin: true } },
-    navigationGenerationRef: { current: 0 }, organizationRequestGenerationRef: { current: 0 },
-    openBoxRequestGenerationRef: { current: 0 }, activeOrganizationId: organization,
-    activeTab: 'zones', isBoxRoute: false, isZoneRoute: false, needsOrganizationChoice: false,
+    navigationGenerationRef: { current: 0 },
+    organizationRequestGenerationRef: { current: 0 },
+    openBoxRequestGenerationRef: { current: 0 },
+    activeOrganizationId: organization,
+    activeTab: 'zones',
+    isBoxRoute: false,
+    isZoneRoute: false,
+    needsOrganizationChoice: false,
     data: { boxes: [], boxDetails: {}, profile: { id: 1 } },
-    setRoute(value) { context.route = value; context.routeWrites++; }, routeWrites: 0,
-    setSearch() {}, setIsBoxLoading() {}, setIsLoading() {}, setNeedsOrganizationChoice() {},
-    setIsOrganizationMenuOpen() {}, setIsCreateBoxOpen() {}, setAdminBoxStrainId() {}, setRecentBoxIds() {}, setQrLabelSelection() {},
-    setMeasurementPrefill() {}, setExportOptionsRequested() {}, setRefreshRecovery() {},
-    setIsTabletScannerOpen() {}, setPasswordReset(value) { context.passwordReset = value; },
-    setIsLoginRoute(value) { context.isLoginRoute = value; }, setError(value) { context.error = value; },
+    setRoute(value) {
+      context.route = value;
+      context.routeWrites++;
+    },
+    routeWrites: 0,
+    setSearch() {},
+    setIsBoxLoading() {},
+    setIsLoading() {},
+    setNeedsOrganizationChoice() {},
+    setIsOrganizationMenuOpen() {},
+    setIsCreateBoxOpen() {},
+    setAdminBoxStrainId() {},
+    setRecentBoxIds() {},
+    setQrLabelSelection() {},
+    setMeasurementPrefill() {},
+    setExportOptionsRequested() {},
+    setRefreshRecovery() {},
+    setIsTabletScannerOpen() {},
+    setPasswordReset(value) {
+      context.passwordReset = value;
+    },
+    setIsLoginRoute(value) {
+      context.isLoginRoute = value;
+    },
+    setError(value) {
+      context.error = value;
+    },
     // Model React's async state commit: the navigation ref must update first.
-    setActiveOrganizationId(value) { context.queuedOrganization = value; },
-    setData(value) { context.data = typeof value === 'function' ? value(context.data) : value; },
-    setProfileActiveOrganization(profile, id) { return { ...profile, organizationId: id }; },
-    buildRecentBoxIds() { return []; },
-    fetchScopedData() { return Promise.resolve({ ...context.data, zoneRead: { isCurrent: () => true } }); },
+    setActiveOrganizationId(value) {
+      context.queuedOrganization = value;
+    },
+    setData(value) {
+      context.data = typeof value === 'function' ? value(context.data) : value;
+    },
+    setProfileActiveOrganization(profile, id) {
+      return { ...profile, organizationId: id };
+    },
+    buildRecentBoxIds() {
+      return [];
+    },
+    fetchScopedData() {
+      return Promise.resolve({
+        ...context.data,
+        zoneRead: { isCurrent: () => true },
+      });
+    },
     setActiveOrganizationContext() {},
-    apiPost() { return Promise.resolve(); },
-    apiGet(url) { const request = { ...deferred(), url }; requests.push(request); return request.promise; },
-    mergeBoxDetail(data, detail) { return { ...data, boxDetails: { ...data.boxDetails, [detail.id]: detail } }; },
-    getApplicationError(error) { return Promise.resolve(error); },
+    apiPost() {
+      return Promise.resolve();
+    },
+    apiGet(url) {
+      const request = { ...deferred(), url };
+      requests.push(request);
+      return request.promise;
+    },
+    mergeBoxDetail(data, detail) {
+      return {
+        ...data,
+        boxDetails: { ...data.boxDetails, [detail.id]: detail },
+      };
+    },
+    getApplicationError(error) {
+      return Promise.resolve(error);
+    },
   };
   vm.createContext(context);
   function evaluate(code) {
     const { outputText } = ts.transpileModule(code, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+      },
     });
     return vm.runInContext(outputText, context);
   }
   installAppRouting(context, evaluate, organization);
-  for (const name of ['getOperationRequests', 'openBox', 'chooseOrganization', 'handleAuthenticated', 'logoutCurrentUser']) {
+  for (const name of [
+    'getOperationRequests',
+    'openBox',
+    'chooseOrganization',
+    'handleAuthenticated',
+    'logoutCurrentUser',
+  ]) {
     evaluate(functionNode(name).getText(ast));
   }
   context.route = context.getCurrentRoute();
   context.getInAppHistory();
   return {
-    context, requests, evaluate, entries,
-    get path() { return entries[index].path; }, get backCalls() { return backCalls; }, get pushCalls() { return pushCalls; },
-    flush() { assert.notEqual(queued, null); index = queued; queued = null; updateLocation(); context.syncRoute(); },
-    travel(delta) { index += delta; updateLocation(); context.syncRoute(); },
+    context,
+    requests,
+    evaluate,
+    entries,
+    get path() {
+      return entries[index].path;
+    },
+    get backCalls() {
+      return backCalls;
+    },
+    get pushCalls() {
+      return pushCalls;
+    },
+    flush() {
+      assert.notEqual(queued, null);
+      index = queued;
+      queued = null;
+      updateLocation();
+      context.syncRoute();
+    },
+    travel(delta) {
+      index += delta;
+      updateLocation();
+      context.syncRoute();
+    },
     guard() {
       const app = functionNode('App');
-      const effect = app.body.statements.find(node => ts.isExpressionStatement(node)
-        && ts.isCallExpression(node.expression) && node.expression.expression.getText(ast) === 'useLayoutEffect'
-        && node.expression.arguments[0].getText(ast).includes("activeTab === 'admin'"));
+      const effect = app.body.statements.find(
+        (node) =>
+          ts.isExpressionStatement(node) &&
+          ts.isCallExpression(node.expression) &&
+          node.expression.expression.getText(ast) === 'useLayoutEffect' &&
+          node.expression.arguments[0]
+            .getText(ast)
+            .includes("activeTab === 'admin'"),
+      );
       assert.ok(effect);
       evaluate(`(${effect.expression.arguments[0].getText(ast)})()`);
     },
   };
 }
 
-const boxRoute = (code, boxId = null) => ({ tab: 'pilotage', boxCode: code, boxId });
+const boxRoute = (code, boxId = null) => ({
+  tab: 'pilotage',
+  boxCode: code,
+  boxId,
+});
 const decodedDotSegmentPaths = [
-  '/boxes/A%2F..%2FB', '/boxes/A%2F.%2FB', '/boxes/%2e%2e%2Flabels',
-  '/boxes/%2E%2flabels', '/boxes/A%2f%2E%2e%2FB', '/boxes/A%2F%2e%2fB',
-  '/boxes/A%2F.%2e%2fB', '/boxes/A%2F..', '/boxes/A%2F%2E',
-  '/boxes/A%2f..%2fB/?source=qr#reading', '/boxes/.%2e%2Flabels',
+  '/boxes/A%2F..%2FB',
+  '/boxes/A%2F.%2FB',
+  '/boxes/%2e%2e%2Flabels',
+  '/boxes/%2E%2flabels',
+  '/boxes/A%2f%2E%2e%2FB',
+  '/boxes/A%2F%2e%2fB',
+  '/boxes/A%2F.%2e%2fB',
+  '/boxes/A%2F..',
+  '/boxes/A%2F%2E',
+  '/boxes/A%2f..%2fB/?source=qr#reading',
+  '/boxes/.%2e%2Flabels',
 ];
 
 test('App classifier positively recognizes parser routes and respects access policy', () => {
   const h = harness();
   const classify = h.context.isRecognizedAppPath;
-  for (const path of ['/', '/zones', '/overview', '/labels', '/profile', '/exports', '/boxes/A%20B/',
-    '/boxes/A%2FB', '/boxes/AUR%20%2F42', '/boxes/AUR%20%2f42/?source=qr#reading',
-    '/zones/3/', '/zones/3/boxes', '/zones/3/history/?direction=departure#reading', '/bac/42/',
-    '/?scan_box=42', '/administration/', ...Object.values(h.context.ADMIN_SECTION_PATHS)]) {
+  for (const path of [
+    '/',
+    '/zones',
+    '/overview',
+    '/labels',
+    '/profile',
+    '/exports',
+    '/boxes/A%20B/',
+    '/boxes/A%2FB',
+    '/boxes/AUR%20%2F42',
+    '/boxes/AUR%20%2f42/?source=qr#reading',
+    '/zones/3/',
+    '/zones/3/boxes',
+    '/zones/3/history/?direction=departure#reading',
+    '/bac/42/',
+    '/?scan_box=42',
+    '/administration/',
+    ...Object.values(h.context.ADMIN_SECTION_PATHS),
+  ]) {
     assert.equal(classify(path, true, true), true, path);
   }
-  for (const path of ['/unknown', '/zones/abc', '/zones/0', '/zones/9007199254740992', '/boxes/',
-    '/boxes/A/extra', '/zones/3/extra', '/administration/unknown', '/login', '/reset-password/user/token',
-    '//external.invalid', '/\\external', 'https://external.invalid', '/zones/../labels', '/boxes/%zz',
-    '/boxes/%5Cexternal', '/%2fexternal', '/boxes%2FAUR', '/boxes/A%2FB/extra', '/boxes/A%2FB//',
-    '/zones/3%2Fhistory', '/administration%2Fteam', '/unknown/A%2FB', '/boxes/A/../B',
-    '/boxes/%2e%2e', '/boxes/%2e%2e/labels', '/boxes/A%2F42%zz', '/boxes/A%2F42%5C',
-    '/boxes/A%2F42%00', '/boxes/A%2F42%0a', '/boxes/A%2F42%7f', ...decodedDotSegmentPaths]) {
+  for (const path of [
+    '/unknown',
+    '/zones/abc',
+    '/zones/0',
+    '/zones/9007199254740992',
+    '/boxes/',
+    '/boxes/A/extra',
+    '/zones/3/extra',
+    '/administration/unknown',
+    '/login',
+    '/reset-password/user/token',
+    '//external.invalid',
+    '/\\external',
+    'https://external.invalid',
+    '/zones/../labels',
+    '/boxes/%zz',
+    '/boxes/%5Cexternal',
+    '/%2fexternal',
+    '/boxes%2FAUR',
+    '/boxes/A%2FB/extra',
+    '/boxes/A%2FB//',
+    '/zones/3%2Fhistory',
+    '/administration%2Fteam',
+    '/unknown/A%2FB',
+    '/boxes/A/../B',
+    '/boxes/%2e%2e',
+    '/boxes/%2e%2e/labels',
+    '/boxes/A%2F42%zz',
+    '/boxes/A%2F42%5C',
+    '/boxes/A%2F42%00',
+    '/boxes/A%2F42%0a',
+    '/boxes/A%2F42%7f',
+    ...decodedDotSegmentPaths,
+  ]) {
     assert.equal(classify(path, true, true), false, path);
   }
   assert.equal(classify('/administration/team', false, true), false);
@@ -124,7 +290,11 @@ test('actual replaceRoute rejects decoded dot segments without changing the rout
   const route = h.context.route;
   const writes = h.context.routeWrites;
   for (const path of decodedDotSegmentPaths) {
-    assert.throws(() => h.context.replaceRoute(boxRoute('UNSAFE'), path), /Unsafe in-app path/, path);
+    assert.throws(
+      () => h.context.replaceRoute(boxRoute('UNSAFE'), path),
+      /Unsafe in-app path/,
+      path,
+    );
     assert.equal(h.path, '/boxes/SAFE');
     assert.equal(h.context.route, route);
     assert.equal(h.context.routeWrites, writes);
@@ -135,22 +305,42 @@ test('actual replaceRoute rejects decoded dot segments without changing the rout
   assert.equal(h.path, '/labels');
 });
 
-for (const code of ['AUR-42', 'AUR 42', 'AUR /42', 'AUR/ZONE/42', 'AUR%2F42',
-  'AUR/..B/42', 'AUR/.../42', 'AUR%2F..%2FB']) {
+for (const code of [
+  'AUR-42',
+  'AUR 42',
+  'AUR /42',
+  'AUR/ZONE/42',
+  'AUR%2F42',
+  'AUR/..B/42',
+  'AUR/.../42',
+  'AUR%2F..%2FB',
+]) {
   const path = `/boxes/${encodeURIComponent(code)}`;
   test(`actual Box navigation keeps the opaque identifier and contextual Back: ${code}`, async () => {
     const previous = '/zones/3/history?direction=departure';
     const h = harness(previous);
     h.context.openBox(42, code);
-    assert.equal(h.path, previous, 'wait for authorized numeric identity resolution');
+    assert.equal(
+      h.path,
+      previous,
+      'wait for authorized numeric identity resolution',
+    );
     h.requests[0].resolve({ id: 42, global_code: code });
     await tick();
     assert.equal(h.path, path);
     assert.equal(h.context.route.boxCode, code);
     assert.equal(h.context.route.boxId, 42);
-    assert.equal(h.pushCalls, 1, 'Resolved navigation must add only one history entry');
+    assert.equal(
+      h.pushCalls,
+      1,
+      'Resolved navigation must add only one history entry',
+    );
     assert.equal(h.context.routeWrites, 1);
-    assert.equal(h.context.getCurrentRoute().boxCode, code, 'Parser decodes the identifier once, without splitting it');
+    assert.equal(
+      h.context.getCurrentRoute().boxCode,
+      code,
+      'Parser decodes the identifier once, without splitting it',
+    );
     h.context.closeBoxPage();
     h.flush();
     assert.equal(h.path, previous);
@@ -184,9 +374,16 @@ test('encoded slash Box identifier survives login without inheriting auth proven
 });
 
 test('invalid encoded route navigation resets rather than creating a trusted predecessor', () => {
-  for (const path of ['/boxes%2FAUR', '/boxes/A%2FB/extra', '/zones/3%2Fhistory',
-    '/boxes/A%2F42%5C', '/boxes/A%2F42%00', '/boxes/%2e%2e/labels', '//external.invalid',
-    ...decodedDotSegmentPaths]) {
+  for (const path of [
+    '/boxes%2FAUR',
+    '/boxes/A%2FB/extra',
+    '/zones/3%2Fhistory',
+    '/boxes/A%2F42%5C',
+    '/boxes/A%2F42%00',
+    '/boxes/%2e%2e/labels',
+    '//external.invalid',
+    ...decodedDotSegmentPaths,
+  ]) {
     const h = harness('/labels');
     h.context.navigateTo(boxRoute('SAFE'), '/boxes/SAFE');
     h.context.navigateTo(boxRoute('UNSAFE'), path);
@@ -195,7 +392,11 @@ test('invalid encoded route navigation resets rather than creating a trusted pre
     assert.equal(h.pushCalls, 1, 'Invalid destination must not push an entry');
     h.context.closeBoxPage();
     assert.equal(h.path, '/');
-    assert.equal(h.backCalls, 0, 'Invalid destination must break previous provenance');
+    assert.equal(
+      h.backCalls,
+      0,
+      'Invalid destination must break previous provenance',
+    );
   }
 });
 
@@ -219,7 +420,8 @@ test('same-path noop explicitly updates enriched route, pending push/replace do 
   h.context.navigateTo(boxRoute('A'), '/boxes/A');
   h.context.navigateTo(boxRoute('A', 42), '/boxes/A');
   assert.equal(h.context.route.boxId, 42);
-  const route = h.context.route, writes = h.context.routeWrites;
+  const route = h.context.route,
+    writes = h.context.routeWrites;
   h.context.closeBoxPage();
   h.context.navigateTo(boxRoute('B'), '/boxes/B');
   h.context.replaceRoute(boxRoute('C'), '/boxes/C');
@@ -244,7 +446,8 @@ test('Back invalidates an in-flight box request before popstate arrives', async 
 });
 
 for (const [path, close, fallback] of [
-  ['/boxes/A', 'closeBoxPage', '/'], ['/zones/3', 'closeZonePage', '/zones'],
+  ['/boxes/A', 'closeBoxPage', '/'],
+  ['/zones/3', 'closeZonePage', '/zones'],
   ['/zones/3/history?direction=departure', 'closeZoneSubview', '/zones/3'],
   ['/zones/3/boxes', 'closeZoneSubview', '/zones/3'],
 ]) {
@@ -322,10 +525,20 @@ test('bootstrap org changes break chains, same-org resolution preserves them', (
 });
 
 test('authentication return validates destinations and resets prior provenance', () => {
-  for (const next of ['/boxes/A', '/bac/42/', '/?scan_box=42', '/administration/team', '/unknown', '//external.invalid', '/\\external']) {
+  for (const next of [
+    '/boxes/A',
+    '/bac/42/',
+    '/?scan_box=42',
+    '/administration/team',
+    '/unknown',
+    '//external.invalid',
+    '/\\external',
+  ]) {
     const h = harness(`/login?next=${encodeURIComponent(next)}`);
     h.context.handleAuthenticated();
-    const expected = h.context.isRecognizedAppPath(next, true, true) ? next : '/';
+    const expected = h.context.isRecognizedAppPath(next, true, true)
+      ? next
+      : '/';
     assert.equal(h.path, expected);
     assert.equal(h.context.navigationOrganizationRef.current, null);
     h.context.updateNavigationOrganization(2);
@@ -350,10 +563,21 @@ test('logout resets pending traversal and never retains authenticated provenance
 test('tablet and unauthorized Administration guards reset rather than push a loop', () => {
   for (const isDesktopApp of [false, true]) {
     const h = harness('/labels');
-    h.context.navigateTo({ tab: 'admin', boxCode: null, boxId: null }, '/administration/team');
-    Object.assign(h.context, { activeTab: 'admin', isDesktopApp, canUseAdmin: false,
-      isLoading: false, availableTabs: ['pilotage', 'zones', 'labels'] });
-    h.context.navigationPolicyRef.current = { isDesktopApp, canUseAdmin: false };
+    h.context.navigateTo(
+      { tab: 'admin', boxCode: null, boxId: null },
+      '/administration/team',
+    );
+    Object.assign(h.context, {
+      activeTab: 'admin',
+      isDesktopApp,
+      canUseAdmin: false,
+      isLoading: false,
+      availableTabs: ['pilotage', 'zones', 'labels'],
+    });
+    h.context.navigationPolicyRef.current = {
+      isDesktopApp,
+      canUseAdmin: false,
+    };
     h.guard();
     assert.equal(h.path, '/');
     h.context.closeBoxPage();
@@ -363,29 +587,55 @@ test('tablet and unauthorized Administration guards reset rather than push a loo
 });
 
 test('all browser history writes use the helper and zone subview callbacks use contextual Back', () => {
-  assert.doesNotMatch(source, /window\.history\.(pushState|replaceState|back)\s*\(/);
-  assert.equal((source.match(/onBack=\{\(\) => closeZoneSubview\(route\.zoneId as number\)\}/g) ?? []).length, 2);
+  assert.doesNotMatch(
+    source,
+    /window\.history\.(pushState|replaceState|back)\s*\(/,
+  );
+  assert.equal(
+    (
+      source.match(
+        /onBack=\{\(\) => closeZoneSubview\(route\.zoneId as number\)\}/g,
+      ) ?? []
+    ).length,
+    2,
+  );
   const loadData = functionNode('loadData').getText(ast);
   assert.match(loadData, /resetNavigation\(loginPath, null\)/);
-  assert.match(loadData, /updateNavigationOrganization\(resolvedOrganizationId\)/);
-  assert.match(source, /resetNavigation\('\/login', null\);\s*setPasswordReset\(null\)/);
+  assert.match(
+    loadData,
+    /updateNavigationOrganization\(resolvedOrganizationId\)/,
+  );
+  assert.match(
+    source,
+    /resetNavigation\('\/login', null\);\s*setPasswordReset\(null\)/,
+  );
 });
 
 test('Species detail routes are desktop Administration paths with a strict identifier', () => {
   const h = harness();
   const classify = h.context.isRecognizedAppPath;
-  for (const path of ['/administration/species-strains/12', '/administration/species-strains/12/',
-    '/administration/species-strains/historical/7', '/administration/species-strains/historical/7/']) {
+  for (const path of [
+    '/administration/species-strains/12',
+    '/administration/species-strains/12/',
+    '/administration/species-strains/historical/7',
+    '/administration/species-strains/historical/7/',
+  ]) {
     assert.equal(classify(path, true, true), true, path);
     // Tablet or non-admin: never an Administration screen.
     assert.equal(classify(path, false, true), false, path);
     assert.equal(classify(path, true, false), false, path);
   }
-  for (const path of ['/administration/species-strains/0', '/administration/species-strains/-1',
-    '/administration/species-strains/abc', '/administration/species-strains/12/extra',
-    '/administration/species-strains/historical', '/administration/species-strains/historical/0',
-    '/administration/species-strains/other/7', '/administration/species-strains/9007199254740992',
-    '/administration/species-strains%2F12']) {
+  for (const path of [
+    '/administration/species-strains/0',
+    '/administration/species-strains/-1',
+    '/administration/species-strains/abc',
+    '/administration/species-strains/12/extra',
+    '/administration/species-strains/historical',
+    '/administration/species-strains/historical/0',
+    '/administration/species-strains/other/7',
+    '/administration/species-strains/9007199254740992',
+    '/administration/species-strains%2F12',
+  ]) {
     assert.equal(classify(path, true, true), false, path);
   }
   const route = (path) => {
@@ -393,13 +643,24 @@ test('Species detail routes are desktop Administration paths with a strict ident
     return JSON.parse(JSON.stringify(h.context.getCurrentRoute()));
   };
   assert.deepEqual(route('/administration/species-strains/12'), {
-    tab: 'admin', boxCode: null, boxId: null, adminSection: 'species', adminSpecies: { kind: 'profile', id: 12 },
+    tab: 'admin',
+    boxCode: null,
+    boxId: null,
+    adminSection: 'species',
+    adminSpecies: { kind: 'profile', id: 12 },
   });
   assert.deepEqual(route('/administration/species-strains/historical/7/'), {
-    tab: 'admin', boxCode: null, boxId: null, adminSection: 'species', adminSpecies: { kind: 'historical', id: 7 },
+    tab: 'admin',
+    boxCode: null,
+    boxId: null,
+    adminSection: 'species',
+    adminSpecies: { kind: 'historical', id: 7 },
   });
   assert.deepEqual(route('/administration/species-strains'), {
-    tab: 'admin', boxCode: null, boxId: null, adminSection: 'species',
+    tab: 'admin',
+    boxCode: null,
+    boxId: null,
+    adminSection: 'species',
   });
 });
 
@@ -411,7 +672,9 @@ test('retired Administration URLs are unrecognized and resolve to home', () => {
       assert.equal(context.isRecognizedAppPath(path, true, true), false, path);
       context.window.location.pathname = path;
       assert.deepEqual(JSON.parse(JSON.stringify(context.getCurrentRoute())), {
-        tab: 'pilotage', boxCode: null, boxId: null,
+        tab: 'pilotage',
+        boxCode: null,
+        boxId: null,
       });
     }
   }
@@ -420,14 +683,25 @@ test('retired Administration URLs are unrecognized and resolve to home', () => {
 test('Species detail opens as an in-app page and Back returns to the list', () => {
   const h = harness('/administration/species-strains');
   const app = functionNode('App');
-  h.context.adminSpeciesPath = (target) => (target.kind === 'historical'
-    ? `/administration/species-strains/historical/${target.id}` : `/administration/species-strains/${target.id}`);
+  h.context.adminSpeciesPath = (target) =>
+    target.kind === 'historical'
+      ? `/administration/species-strains/historical/${target.id}`
+      : `/administration/species-strains/${target.id}`;
   for (const name of ['openAdminSpecies', 'closeAdminSpecies']) {
-    h.evaluate(app.body.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name).getText(ast));
+    h.evaluate(
+      app.body.statements
+        .find(
+          (node) => ts.isFunctionDeclaration(node) && node.name?.text === name,
+        )
+        .getText(ast),
+    );
   }
   h.context.openAdminSpecies({ kind: 'profile', id: 12 });
   assert.equal(h.path, '/administration/species-strains/12');
-  assert.deepEqual(JSON.parse(JSON.stringify(h.context.route.adminSpecies)), { kind: 'profile', id: 12 });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.context.route.adminSpecies)), {
+    kind: 'profile',
+    id: 12,
+  });
   h.context.closeAdminSpecies();
   h.flush();
   assert.equal(h.path, '/administration/species-strains');

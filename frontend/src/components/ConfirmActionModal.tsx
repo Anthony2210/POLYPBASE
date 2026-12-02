@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { createPendingResolver } from '../utils/confirmActionResolver';
 import ModalPortal from './ModalPortal';
@@ -27,7 +33,8 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 export function useConfirmAction() {
-  const [pendingAction, setPendingAction] = useState<PendingConfirmAction | null>(null);
+  const [pendingAction, setPendingAction] =
+    useState<PendingConfirmAction | null>(null);
   const resolverRef = useRef(createPendingResolver<boolean>());
 
   // Settle a confirmation still owned by this hook instance when its owner
@@ -40,21 +47,25 @@ export function useConfirmAction() {
     };
   }, []);
 
-  const confirmAction = useCallback((options: ConfirmActionOptions) => new Promise<boolean>((resolve) => {
-    // Capture the opener before React updates the DOM: the originating control
-    // may be disabled or removed once the confirmation is open.
-    const active = document.activeElement;
-    if (!resolverRef.current.request(resolve)) {
-      // A confirmation is already unresolved; decline this one instead of
-      // orphaning the first resolver.
-      resolve(false);
-      return;
-    }
-    setPendingAction({
-      ...options,
-      returnFocus: active instanceof HTMLElement ? active : null,
-    });
-  }), []);
+  const confirmAction = useCallback(
+    (options: ConfirmActionOptions) =>
+      new Promise<boolean>((resolve) => {
+        // Capture the opener before React updates the DOM: the originating control
+        // may be disabled or removed once the confirmation is open.
+        const active = document.activeElement;
+        if (!resolverRef.current.request(resolve)) {
+          // A confirmation is already unresolved; decline this one instead of
+          // orphaning the first resolver.
+          resolve(false);
+          return;
+        }
+        setPendingAction({
+          ...options,
+          returnFocus: active instanceof HTMLElement ? active : null,
+        });
+      }),
+    [],
+  );
 
   const resolveAction = useCallback((confirmed: boolean) => {
     if (!resolverRef.current.settle(confirmed)) return;
@@ -82,14 +93,20 @@ function ConfirmActionModal({
   onConfirm: () => void;
 }) {
   const variant = action.variant ?? 'default';
-  const visibleDetails = (action.details ?? []).filter((detail) => detail.value !== null && detail.value !== undefined && detail.value !== '');
+  const visibleDetails = (action.details ?? []).filter(
+    (detail) =>
+      detail.value !== null &&
+      detail.value !== undefined &&
+      detail.value !== '',
+  );
   const dialogRef = useRef<HTMLElement>(null);
 
   // Move keyboard focus into the dialog as soon as it opens.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const firstFocusable = dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    const firstFocusable =
+      dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     (firstFocusable ?? dialog).focus();
   }, []);
 
@@ -103,7 +120,9 @@ function ConfirmActionModal({
 
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
       if (!focusable.length) return;
 
       const first = focusable[0];
@@ -135,50 +154,69 @@ function ConfirmActionModal({
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop confirm-action-backdrop" role="presentation" onMouseDown={onCancel}>
-      <section
-        ref={dialogRef}
-        tabIndex={-1}
-        className={`confirm-action-modal is-${variant}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-action-title"
-        onMouseDown={(event) => event.stopPropagation()}
+      <div
+        className="modal-backdrop confirm-action-backdrop"
+        role="presentation"
+        onMouseDown={onCancel}
       >
-        <header className="confirm-action-heading">
-          <span className="confirm-action-mark" aria-hidden="true">
-            !
-          </span>
-          <div>
-            <p>Confirmation</p>
-            <h2 id="confirm-action-title">{action.title}</h2>
-          </div>
-          <button className="modal-close-button" type="button" aria-label={action.cancelLabel} onClick={onCancel}>
-            x
-          </button>
-        </header>
+        <section
+          ref={dialogRef}
+          tabIndex={-1}
+          className={`confirm-action-modal is-${variant}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-action-title"
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <header className="confirm-action-heading">
+            <span className="confirm-action-mark" aria-hidden="true">
+              !
+            </span>
+            <div>
+              <p>Confirmation</p>
+              <h2 id="confirm-action-title">{action.title}</h2>
+            </div>
+            <button
+              className="modal-close-button"
+              type="button"
+              aria-label={action.cancelLabel}
+              onClick={onCancel}
+            >
+              x
+            </button>
+          </header>
 
-        {action.message ? <p className="confirm-action-message">{action.message}</p> : null}
+          {action.message ? (
+            <p className="confirm-action-message">{action.message}</p>
+          ) : null}
 
-        {visibleDetails.length ? (
-          <dl className="confirm-action-details">
-            {visibleDetails.map((detail) => (
-              <div key={detail.label}>
-                <dt>{detail.label}</dt>
-                <dd>{detail.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
+          {visibleDetails.length ? (
+            <dl className="confirm-action-details">
+              {visibleDetails.map((detail) => (
+                <div key={detail.label}>
+                  <dt>{detail.label}</dt>
+                  <dd>{detail.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
 
-        <footer className="confirm-action-footer">
-          <button className="confirm-action-cancel" type="button" onClick={onCancel}>
-            {action.cancelLabel}
-          </button>
-          <button className={`confirm-action-submit is-${variant}`} type="button" onClick={onConfirm}>
-            {action.confirmLabel}
-          </button>
-        </footer>
+          <footer className="confirm-action-footer">
+            <button
+              className="confirm-action-cancel"
+              type="button"
+              onClick={onCancel}
+            >
+              {action.cancelLabel}
+            </button>
+            <button
+              className={`confirm-action-submit is-${variant}`}
+              type="button"
+              onClick={onConfirm}
+            >
+              {action.confirmLabel}
+            </button>
+          </footer>
         </section>
       </div>
     </ModalPortal>

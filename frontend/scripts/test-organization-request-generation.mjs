@@ -3,8 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { appHarness, tick as operationTick,
-  createHistoryFixture, installAppRouting } from './app-operation-test-harness.mjs';
+import {
+  appHarness,
+  tick as operationTick,
+  createHistoryFixture,
+  installAppRouting,
+} from './app-operation-test-harness.mjs';
 import { createBoxHarness, text } from './create-box-harness.mjs';
 
 for (const gap of ['before submission', 'after mutation success']) {
@@ -12,15 +16,31 @@ for (const gap of ['before submission', 'after mutation success']) {
     const h = appHarness();
     const box = createBoxHarness({
       presentation: 'inline',
-      isOperationCurrent: () => h.context.organizationRequestGenerationRef.current === 0,
+      isOperationCurrent: () =>
+        h.context.organizationRequestGenerationRef.current === 0,
     });
     box.panel.click(box.panel.byClass('create-box-toggle'));
-    box.env.requests[0].resolve([{
-      id: 2, species: { id: 1, scientific_name: 'Aurelia' }, name: '', code: 'AUR-BOX-2', active_box_count: 0,
-      identity: { status: 'usable', prefix: 'AUR-BOX-2', species_code: 'AUR', origin_code: 'BOX', strain_number: '2', recorded_provenance_name: null },
-    }]);
+    box.env.requests[0].resolve([
+      {
+        id: 2,
+        species: { id: 1, scientific_name: 'Aurelia' },
+        name: '',
+        code: 'AUR-BOX-2',
+        active_box_count: 0,
+        identity: {
+          status: 'usable',
+          prefix: 'AUR-BOX-2',
+          species_code: 'AUR',
+          origin_code: 'BOX',
+          strain_number: '2',
+          recorded_provenance_name: null,
+        },
+      },
+    ]);
     await box.panel.settle();
-    box.panel.click(box.panel.nodes.find(node => node.props.role === 'option'));
+    box.panel.click(
+      box.panel.nodes.find((node) => node.props.role === 'option'),
+    );
     box.panel.change(box.panel.field('create-box-location-field'), '10');
     box.panel.change(box.panel.field('create-box-initial-polyps-field'), '5');
     if (gap === 'before submission') h.switchOrganization();
@@ -33,27 +53,44 @@ for (const gap of ['before submission', 'after mutation success']) {
     await pending;
     await box.panel.settle();
     assert.deepEqual(box.navigations, []);
-    assert.deepEqual(box.panel.nodes.filter(node => node.matches('.inline-error')).map(text), []);
+    assert.deepEqual(
+      box.panel.nodes.filter((node) => node.matches('.inline-error')).map(text),
+      [],
+    );
     assert.equal(box.mutations.length, gap === 'before submission' ? 0 : 1);
     box.unmount();
   });
 }
 
 const operationCases = [
-  ['createMeasurement', [7, {}]], ['updateMeasurement', [7, 8, {}]], ['createBox', [{}]],
-  ['createSubculture', [7, {}]], ['moveBox', [7, {}]], ['deactivateBox', [7, {}]],
-  ['reactivateBox', [7, {}]], ['qualifyBox', [7, {}]], ['assignBoxInitialLocation', [7, {}]],
-  ['qualifyBoxesBatch', [{}]], ['createThermalZone', [{}]], ['updateThermalZone', [7, {}]],
-  ['recordManualTemperature', [7, {}]], ['recordManualSalinity', [7, {}]],
+  ['createMeasurement', [7, {}]],
+  ['updateMeasurement', [7, 8, {}]],
+  ['createBox', [{}]],
+  ['createSubculture', [7, {}]],
+  ['moveBox', [7, {}]],
+  ['deactivateBox', [7, {}]],
+  ['reactivateBox', [7, {}]],
+  ['qualifyBox', [7, {}]],
+  ['assignBoxInitialLocation', [7, {}]],
+  ['qualifyBoxesBatch', [{}]],
+  ['createThermalZone', [{}]],
+  ['updateThermalZone', [7, {}]],
+  ['recordManualTemperature', [7, {}]],
+  ['recordManualSalinity', [7, {}]],
   ['updateManualSalinity', [7, 8, {}]],
-  ['refreshBoxAfterMeasurement', [7]], ['refreshZoneSalinityCapability', [7]], ['loadLineageGraph', [7]],
+  ['refreshBoxAfterMeasurement', [7]],
+  ['refreshZoneSalinityCapability', [7]],
+  ['loadLineageGraph', [7]],
 ];
 for (const [name, args] of operationCases) {
   test(`${name}: generation is checked again at the outer await continuation`, async () => {
     const h = appHarness();
     const previous = h.state.data;
     const pending = h.context[name](...args);
-    const rejected = assert.rejects(pending, h.context.ApiResourceCancelledError);
+    const rejected = assert.rejects(
+      pending,
+      h.context.ApiResourceCancelledError,
+    );
     h.requests[0].resolve({ id: 7 });
     await Promise.resolve();
     h.switchOrganization();
@@ -66,8 +103,15 @@ for (const [name, args] of operationCases) {
       const h = appHarness();
       const previous = h.state.data;
       let navigated = false;
-      const pending = h.context[name](...args).then(() => { navigated = true; });
-      const rejected = assert.rejects(pending, error => error instanceof h.context.ApiResourceCancelledError && error.status == null);
+      const pending = h.context[name](...args).then(() => {
+        navigated = true;
+      });
+      const rejected = assert.rejects(
+        pending,
+        (error) =>
+          error instanceof h.context.ApiResourceCancelledError &&
+          error.status == null,
+      );
       h.switchOrganization();
       if (outcome === 'success') h.requests[0].resolve({ id: 7 });
       else h.requests[0].reject({ status: 403 });
@@ -79,12 +123,18 @@ for (const [name, args] of operationCases) {
     });
   }
 }
-for (const [name, args] of [['createThermalZone', [{}]], ['updateThermalZone', [7, {}]],
-  ['assignBoxInitialLocation', [7, {}]]]) {
+for (const [name, args] of [
+  ['createThermalZone', [{}]],
+  ['updateThermalZone', [7, {}]],
+  ['assignBoxInitialLocation', [7, {}]],
+]) {
   test(`${name}: replacement during follow-up refresh prevents writes and any later request`, async () => {
     const h = appHarness();
     const pending = h.context[name](...args);
-    const rejected = assert.rejects(pending, h.context.ApiResourceCancelledError);
+    const rejected = assert.rejects(
+      pending,
+      h.context.ApiResourceCancelledError,
+    );
     h.requests[0].resolve({ id: 7 });
     for (let index = 0; index < 12; index += 1) await Promise.resolve();
     assert.equal(h.requests.length, 2);
@@ -111,17 +161,27 @@ test('queued mutation state update is rechecked when React applies it', async ()
 test('callbacks belonging to a replaced organization cannot start mutations', async () => {
   const h = appHarness();
   h.switchOrganization();
-  await assert.rejects(h.context.createBox({}), h.context.ApiResourceCancelledError);
+  await assert.rejects(
+    h.context.createBox({}),
+    h.context.ApiResourceCancelledError,
+  );
   assert.equal(h.requests.length, 0);
 });
 
 // Run the actual App request functions with controlled promises, without a DOM.
 const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-const ast = ts.createSourceFile('App.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const ast = ts.createSourceFile(
+  'App.tsx',
+  source,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TSX,
+);
 function findFunction(name) {
   let found;
   function visit(node) {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === name) found = node;
+    if (ts.isFunctionDeclaration(node) && node.name?.text === name)
+      found = node;
     ts.forEachChild(node, visit);
   }
   visit(ast);
@@ -131,23 +191,46 @@ function findFunction(name) {
 function deferred() {
   let resolve;
   let reject;
-  const promise = new Promise((accept, decline) => { resolve = accept; reject = decline; });
+  const promise = new Promise((accept, decline) => {
+    resolve = accept;
+    reject = decline;
+  });
   return { promise, resolve, reject };
 }
 function harness() {
   const browser = createHistoryFixture();
-  const organizations = [1, 2, 3].map((id) => ({ id, name: `Organization ${id}` }));
+  const organizations = [1, 2, 3].map((id) => ({
+    id,
+    name: `Organization ${id}`,
+  }));
   const state = {
     data: {
-      boxes: [], boxDetails: {}, zones: [], dashboard: null, overview: null, exportOptions: null,
+      boxes: [],
+      boxDetails: {},
+      zones: [],
+      dashboard: null,
+      overview: null,
+      exportOptions: null,
       profile: {
-        id: 42, email: 'lab@example.test', interface_language: 'fr',
-        organizations, active_organization: organizations[0],
-        memberships: organizations.map((organization) => ({ organization, role: 'admin' })),
+        id: 42,
+        email: 'lab@example.test',
+        interface_language: 'fr',
+        organizations,
+        active_organization: organizations[0],
+        memberships: organizations.map((organization) => ({
+          organization,
+          role: 'admin',
+        })),
       },
     },
-    organizationId: 1, recent: [], qrLabels: [], measurementPrefill: null,
-    exportOptionsRequested: false, search: '', loading: false, error: null,
+    organizationId: 1,
+    recent: [],
+    qrLabels: [],
+    measurementPrefill: null,
+    exportOptionsRequested: false,
+    search: '',
+    loading: false,
+    error: null,
   };
   const requests = [];
   const errors = [];
@@ -168,27 +251,66 @@ function harness() {
     openBoxRequestGenerationRef: { current: 0 },
     navigationGenerationRef: { current: 0 },
     window: { location: browser.location, history: browser.history },
-    setIsOrganizationMenuOpen() {}, setNeedsOrganizationChoice() {}, setIsCreateBoxOpen() {}, setAdminBoxStrainId() {},
-    setStoredInterfaceLanguage() {}, setIsLoginRoute() {},
-    setSearch(value) { state.search = value; },
-    setQrLabelSelection(value) { state.qrLabels = value; },
-    setMeasurementPrefill(value) { state.measurementPrefill = value; },
-    setRoute(route) { routes.push(route); },
-    setIsTabletScannerOpen() {}, setPasswordReset() {},
-    setIsBoxLoading(value) { state.boxLoading = value; },
-    setActiveOrganizationId(value) { state.organizationId = value; },
-    setActiveOrganizationContext(value) { state.contextId = value; },
-    setIsLoading(value) { state.loading = value; },
-    setError(value) { state.error = value; },
-    setRecentBoxIds(value) { state.recent = value; },
-    setData(value) { state.data = typeof value === 'function' ? value(state.data) : value; },
-    setExportOptionsRequested(value) { state.exportOptionsRequested = value; },
-    getSelectableOrganizations(profile) { return profile.organizations; },
-    getStoredActiveOrganizationId() { return 1; },
-    resolveActiveOrganizationId(_profile, id) { return id; },
-    shouldRedirectToLogin() { return false; },
+    setIsOrganizationMenuOpen() {},
+    setNeedsOrganizationChoice() {},
+    setIsCreateBoxOpen() {},
+    setAdminBoxStrainId() {},
+    setStoredInterfaceLanguage() {},
+    setIsLoginRoute() {},
+    setSearch(value) {
+      state.search = value;
+    },
+    setQrLabelSelection(value) {
+      state.qrLabels = value;
+    },
+    setMeasurementPrefill(value) {
+      state.measurementPrefill = value;
+    },
+    setRoute(route) {
+      routes.push(route);
+    },
+    setIsTabletScannerOpen() {},
+    setPasswordReset() {},
+    setIsBoxLoading(value) {
+      state.boxLoading = value;
+    },
+    setActiveOrganizationId(value) {
+      state.organizationId = value;
+    },
+    setActiveOrganizationContext(value) {
+      state.contextId = value;
+    },
+    setIsLoading(value) {
+      state.loading = value;
+    },
+    setError(value) {
+      state.error = value;
+    },
+    setRecentBoxIds(value) {
+      state.recent = value;
+    },
+    setData(value) {
+      state.data = typeof value === 'function' ? value(state.data) : value;
+    },
+    setExportOptionsRequested(value) {
+      state.exportOptionsRequested = value;
+    },
+    getSelectableOrganizations(profile) {
+      return profile.organizations;
+    },
+    getStoredActiveOrganizationId() {
+      return 1;
+    },
+    resolveActiveOrganizationId(_profile, id) {
+      return id;
+    },
+    shouldRedirectToLogin() {
+      return false;
+    },
     ApiError: class ApiError extends Error {},
-    mergeBoxDetail(current, detail) { return { ...current, boxDetails: { [detail.id]: detail } }; },
+    mergeBoxDetail(current, detail) {
+      return { ...current, boxDetails: { [detail.id]: detail } };
+    },
     apiGet(url) {
       const request = { ...deferred(), url, organizationId: state.contextId };
       requests.push(request);
@@ -203,12 +325,24 @@ function harness() {
   vm.createContext(context);
   function evaluate(code) {
     const { outputText } = ts.transpileModule(code, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.None,
+      },
     });
     return vm.runInContext(outputText, context);
   }
   installAppRouting(context, evaluate);
-  for (const name of ['getOperationRequests', 'fetchAllPages', 'readZoneCollection', 'getOrganizationById', 'setProfileActiveOrganization', 'fetchScopedData', 'chooseOrganization', 'openBox']) {
+  for (const name of [
+    'getOperationRequests',
+    'fetchAllPages',
+    'readZoneCollection',
+    'getOrganizationById',
+    'setProfileActiveOrganization',
+    'fetchScopedData',
+    'chooseOrganization',
+    'openBox',
+  ]) {
     evaluate(findFunction(name).getText(ast));
   }
   function beginEffect(name) {
@@ -216,28 +350,54 @@ function harness() {
     const statements = node.parent.statements;
     const index = statements.indexOf(node);
     // Keep the effect's real lifetime/generation declarations, not its early route return.
-    const prelude = statements.slice(0, index).filter(ts.isVariableStatement).map((item) => item.getText(ast)).join('\n');
-    return evaluate(`(() => { ${prelude}\n${node.getText(ast)}\nreturn ${name}; })()`);
+    const prelude = statements
+      .slice(0, index)
+      .filter(ts.isVariableStatement)
+      .map((item) => item.getText(ast))
+      .join('\n');
+    return evaluate(
+      `(() => { ${prelude}\n${node.getText(ast)}\nreturn ${name}; })()`,
+    );
   }
   function render() {
     context.data = state.data;
     context.activeOrganizationId = state.organizationId;
     context.exportOptionsRequested = state.exportOptionsRequested;
   }
-  return { state, requests, errors, routes, context, browser, beginEffect, render, choose: context.chooseOrganization, openBox: context.openBox };
+  return {
+    state,
+    requests,
+    errors,
+    routes,
+    context,
+    browser,
+    beginEffect,
+    render,
+    choose: context.chooseOrganization,
+    openBox: context.openBox,
+  };
 }
 async function tick() {
   for (let index = 0; index < 12; index += 1) await Promise.resolve();
 }
 function completeSelection(h, organizationId) {
-  const requests = h.requests.filter((request) => request.organizationId === organizationId);
+  const requests = h.requests.filter(
+    (request) => request.organizationId === organizationId,
+  );
   // Zones and dashboard only: the complete Box list is not part of the selection.
   assert.equal(requests.length, 2);
-  assert.ok(requests.every((request) => !request.url.startsWith('/api/boxes/')));
+  assert.ok(
+    requests.every((request) => !request.url.startsWith('/api/boxes/')),
+  );
   for (const request of requests) {
-    request.resolve(request.url === '/api/dashboard/'
-      ? { organizationId, recent_accesses: [{ metadata: { box_id: organizationId } }] }
-      : { results: [{ id: organizationId }] });
+    request.resolve(
+      request.url === '/api/dashboard/'
+        ? {
+            organizationId,
+            recent_accesses: [{ metadata: { box_id: organizationId } }],
+          }
+        : { results: [{ id: organizationId }] },
+    );
   }
 }
 
@@ -361,7 +521,8 @@ for (const outcome of ['success', 'failure']) {
     const newer = h.choose(3);
     const pendingData = h.state.data;
     h.context.setIsBoxLoading(true);
-    if (outcome === 'success') h.requests[0].resolve({ id: 12, global_code: 'OLD-12' });
+    if (outcome === 'success')
+      h.requests[0].resolve({ id: 12, global_code: 'OLD-12' });
     else h.requests[0].reject(new Error('old fallback'));
     await tick();
     assert.equal(h.state.data, pendingData);
@@ -378,18 +539,28 @@ function startSelection(h, organizationId, marker) {
   const promise = h.choose(organizationId);
   const requests = h.requests.slice(start);
   assert.equal(requests.length, 2);
-  assert.ok(requests.every((request) => request.organizationId === organizationId));
+  assert.ok(
+    requests.every((request) => request.organizationId === organizationId),
+  );
   h.render();
   return {
     promise,
     complete() {
       for (const request of requests) {
-        request.resolve(request.url === '/api/dashboard/'
-          ? { organizationId, marker, recent_accesses: [{ metadata: { box_id: marker } }] }
-          : { results: [{ id: marker }] });
+        request.resolve(
+          request.url === '/api/dashboard/'
+            ? {
+                organizationId,
+                marker,
+                recent_accesses: [{ metadata: { box_id: marker } }],
+              }
+            : { results: [{ id: marker }] },
+        );
       }
     },
-    fail() { requests[0].reject(new Error(`Organization ${organizationId} failed`)); },
+    fail() {
+      requests[0].reject(new Error(`Organization ${organizationId} failed`));
+    },
   };
 }
 function assertEmptyOrganizationData(h, organizationId) {
@@ -438,7 +609,10 @@ for (const language of ['fr', 'en']) {
     failedB.fail();
     await tick();
     assert.equal(h.errors.length, 1);
-    const error = { message: 'B could not load', requiresAuthentication: false };
+    const error = {
+      message: 'B could not load',
+      requiresAuthentication: false,
+    };
     h.errors[0].resolve(error);
     await failedB.promise;
     assertEmptyOrganizationData(h, 3);
@@ -448,7 +622,10 @@ for (const language of ['fr', 'en']) {
     assert.equal(h.state.data.profile.email, previousProfile.email);
     assert.equal(h.state.data.profile.interface_language, language);
     assert.equal(h.state.data.profile.memberships, previousProfile.memberships);
-    assert.equal(h.state.data.profile.organizations, previousProfile.organizations);
+    assert.equal(
+      h.state.data.profile.organizations,
+      previousProfile.organizations,
+    );
   });
 }
 
@@ -501,7 +678,10 @@ test('rapid A -> B -> A ignores B error recovery already pending before final A'
   assert.equal(h.errors.length, 1);
   const finalA = startSelection(h, 2, 202);
   const pendingData = h.state.data;
-  h.errors[0].resolve({ message: 'Late B error', requiresAuthentication: true });
+  h.errors[0].resolve({
+    message: 'Late B error',
+    requiresAuthentication: true,
+  });
   await middleB.promise;
   firstA.complete();
   await firstA.promise;

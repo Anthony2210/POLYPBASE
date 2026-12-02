@@ -5,7 +5,10 @@ export function isDnaEvidenceUrl(value: string): boolean {
   if (!trimmed || trimmed.length > 2000) return false;
   try {
     const url = new URL(trimmed);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname);
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      Boolean(url.hostname)
+    );
   } catch {
     return false;
   }

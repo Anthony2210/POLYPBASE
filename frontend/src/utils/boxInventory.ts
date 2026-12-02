@@ -30,7 +30,8 @@ export function buildBoxInventoryQuery(
   if (filters.location) params.set('location', filters.location);
   if (filters.search.trim()) params.set('q', filters.search.trim());
   if (filters.creationYear) params.set('creation_year', filters.creationYear);
-  if (filters.referenceDate) params.set('reference_date', filters.referenceDate);
+  if (filters.referenceDate)
+    params.set('reference_date', filters.referenceDate);
   if (filters.measurementFilter) {
     params.set('measurement_filter', filters.measurementFilter);
   }
@@ -40,14 +41,24 @@ export function buildBoxInventoryQuery(
   return params.toString();
 }
 
-export function getMeasurementAgeInMonths(measuredOn: string, referenceDate: string) {
+export function getMeasurementAgeInMonths(
+  measuredOn: string,
+  referenceDate: string,
+) {
   const measurement = parseDateParts(measuredOn);
   const reference = parseDateParts(referenceDate);
-  if (!measurement || !reference || compareDateParts(measurement, reference) > 0) {
+  if (
+    !measurement ||
+    !reference ||
+    compareDateParts(measurement, reference) > 0
+  ) {
     return null;
   }
 
-  let months = (reference.year - measurement.year) * 12 + reference.month - measurement.month;
+  let months =
+    (reference.year - measurement.year) * 12 +
+    reference.month -
+    measurement.month;
   if (reference.day < measurement.day) months -= 1;
   return Math.max(0, months);
 }
@@ -59,27 +70,40 @@ export function isMeasurementOlderThanThreshold(
 ) {
   const measurement = parseDateParts(measuredOn);
   const reference = parseDateParts(referenceDate);
-  if (!measurement || !reference || !Number.isInteger(ageMonths) || ageMonths < 1) {
+  if (
+    !measurement ||
+    !reference ||
+    !Number.isInteger(ageMonths) ||
+    ageMonths < 1
+  ) {
     return false;
   }
 
-  const targetMonthIndex = reference.year * 12 + reference.month - 1 - ageMonths;
+  const targetMonthIndex =
+    reference.year * 12 + reference.month - 1 - ageMonths;
   const cutoffYear = Math.floor(targetMonthIndex / 12);
   const cutoffMonth = targetMonthIndex - cutoffYear * 12 + 1;
-  const cutoffDay = Math.min(reference.day, daysInMonth(cutoffYear, cutoffMonth));
-  return compareDateParts(measurement, {
-    day: cutoffDay,
-    month: cutoffMonth,
-    year: cutoffYear,
-  }) < 0;
+  const cutoffDay = Math.min(
+    reference.day,
+    daysInMonth(cutoffYear, cutoffMonth),
+  );
+  return (
+    compareDateParts(measurement, {
+      day: cutoffDay,
+      month: cutoffMonth,
+      year: cutoffYear,
+    }) < 0
+  );
 }
 
 export function isZeroZeroMeasurement(
   measurement: { polyp_count: number; ephyrae_count: number } | null,
 ) {
-  return measurement !== null
-    && measurement.polyp_count === 0
-    && measurement.ephyrae_count === 0;
+  return (
+    measurement !== null &&
+    measurement.polyp_count === 0 &&
+    measurement.ephyrae_count === 0
+  );
 }
 
 export function getDeactivationSuggestionAge(
@@ -90,10 +114,14 @@ export function getDeactivationSuggestionAge(
   ageMonths: number,
 ) {
   if (
-    status !== 'pending_review'
-    || measurementFilter !== 'older_than'
-    || !measurement
-    || !isMeasurementOlderThanThreshold(measurement.measured_on, referenceDate, ageMonths)
+    status !== 'pending_review' ||
+    measurementFilter !== 'older_than' ||
+    !measurement ||
+    !isMeasurementOlderThanThreshold(
+      measurement.measured_on,
+      referenceDate,
+      ageMonths,
+    )
   ) {
     return null;
   }
@@ -119,7 +147,9 @@ function parseDateParts(value: string): DateParts | null {
 }
 
 function compareDateParts(left: DateParts, right: DateParts) {
-  return left.year - right.year || left.month - right.month || left.day - right.day;
+  return (
+    left.year - right.year || left.month - right.month || left.day - right.day
+  );
 }
 
 function daysInMonth(year: number, month: number) {
