@@ -293,7 +293,7 @@ export default function QrLabelModal({
                     disabled={isPreparing}
                     onClick={() => void handlePrint()}
                   >
-                    {labels.qrLabelRetry}
+                    {labels.retryLabels}
                   </button>
                 ) : null}
               </div>

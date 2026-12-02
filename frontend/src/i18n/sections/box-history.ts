@@ -16,20 +16,11 @@ export const boxHistory = {
     fr: 'Réalisé entre le relevé de la semaine {from} de {fromYear} et celui de la semaine {to} de {toYear}.',
     en: 'Carried out between the record from week {from} of {fromYear} and the record from week {to} of {toYear}.',
   },
-  historyBlocked: { fr: 'Bloqué', en: 'Blocked' },
   historyCandidate: {
     fr: 'Transition historique à vérifier',
     en: 'Historical transition to review',
   },
   historyDeactivation: { fr: 'Désactivation', en: 'Deactivation' },
-  historyEvidence: {
-    fr: 'Consulter les sources et les liens enregistrés',
-    en: 'View recorded sources and links',
-  },
-  historyEvidenceUnresolved: {
-    fr: 'Cette source ne prouve pas la date d’un déplacement physique.',
-    en: 'This source does not prove the date of a physical movement.',
-  },
   historyFailed: {
     fr: 'Historique unifié indisponible. Les relevés restent visibles, mais les événements du graphique sont incomplets. Réessayez le chargement.',
     en: 'Unified history unavailable. Records remain visible, but chart events are incomplete. Retry loading.',
@@ -66,10 +57,6 @@ export const boxHistory = {
     fr: 'Sans emplacement de destination',
     en: 'No destination location',
   },
-  historyPartial: {
-    fr: 'Certaines sources n’ont pas de date établie. Elles restent consultables dans l’historique, sans marqueur daté sur le graphique.',
-    en: 'Some sources have no established date. They remain available in the history, without a dated marker on the chart.',
-  },
   historyPotentialAfterRecord: {
     fr: 'Potentiellement réalisé après le relevé de la semaine {week} de {year} (d’après les données historiques).',
     en: 'Potentially carried out after the record from week {week} of {year} (based on historical data).',
@@ -83,10 +70,6 @@ export const boxHistory = {
     en: 'Movement timing not established (based on historical data).',
   },
   historyPrecision: { fr: 'Précision temporelle', en: 'Temporal precision' },
-  historyProposedWeek: {
-    fr: 'Attribution proposée : {week}. Semaine non confirmée.',
-    en: 'Proposed attribution: {week}. Week not confirmed.',
-  },
   historyReactivation: { fr: 'Réactivation', en: 'Reactivation' },
   historyReasonCoexist: {
     fr: 'Une reconstitution et un déplacement enregistré représentent la même transition.',
@@ -184,7 +167,6 @@ export const boxHistory = {
     fr: 'Réalisé via POLYPBASE',
     en: 'Carried out via POLYPBASE',
   },
-  historyReviewRequired: { fr: 'Examen requis', en: 'Review required' },
   historyStartingLocation: {
     fr: 'Emplacement de départ',
     en: 'Starting location',

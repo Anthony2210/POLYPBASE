@@ -83,12 +83,6 @@
       "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
     }
   },
-  "donationDestination": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "f99214a439d5bd534955dadb3e4f83121d099c5a3d6766849dd3b2660dde77f0"
-    }
-  },
   "donationDestinationUnavailable": {
     "en": {
       "status": "ai",
@@ -185,12 +179,6 @@
       "source_sha256": "bf38f4494f1949f2371bc482da2650950c8b47feda4bc23b41ab02988f0c33aa"
     }
   },
-  "donationRefresh": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "d7d646faaecb54e87491dc29758fc371643595097cbeae39ecfc6c3d87857ff9"
-    }
-  },
   "donationSearch": {
     "en": {
       "status": "ai",
@@ -251,12 +239,6 @@
       "source_sha256": "b91b879462972ce6e0738ccb7c3ce24d1b89321c2efacf151cda802467009a48"
     }
   },
-  "exchangePreviewBoxPlaceholder": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "19bfdf8feeadda76b14136ba959c176c06d3f81e37a55dea469c2092023324c5"
-    }
-  },
   "exchangePreviewEmail": {
     "en": {
       "status": "ai",
@@ -269,28 +251,10 @@
       "source_sha256": "4b953e0e4b8a0be120b2509ce03bba2ec56ff633a3bce6c47a51cd995dcc5291"
     }
   },
-  "exchangePreviewInstitution": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "f99214a439d5bd534955dadb3e4f83121d099c5a3d6766849dd3b2660dde77f0"
-    }
-  },
-  "exchangePreviewInstitutionPlaceholder": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "c6f842f018b76a1fd74b15aaa410e0bed8aed484699b2c660789f55ae2e29167"
-    }
-  },
   "exchangePreviewLive": {
     "en": {
       "status": "ai",
       "source_sha256": "fb32deb66958d36cb591de18db2a4ad7ff01843c61eb2f86a791351757e0b039"
-    }
-  },
-  "exchangePreviewNotice": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "c905306a42023e9c21ee128926b649c02d24ccab85d4e5879d75b2ecf550ff6f"
     }
   },
   "exchangePreviewTitle": {

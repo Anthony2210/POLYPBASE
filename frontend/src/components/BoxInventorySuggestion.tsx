@@ -118,7 +118,7 @@ export default function BoxInventorySuggestion({
               <strong>{t('boxInventorySuggestionWhy')}</strong>
               <dl>
                 <div>
-                  <dt>{t('boxInventorySuggestionAge')}</dt>
+                  <dt>{t('commonLatestRecord')}</dt>
                   <dd>{ageValue}</dd>
                 </div>
                 <div>

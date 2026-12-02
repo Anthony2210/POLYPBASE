@@ -124,7 +124,7 @@ const labelKeys = {
       'qrLabelPreparationFailed',
       'qrLabelStrainNameTooLong',
       'qrLabelStrainNameTooLongBatch',
-      'qrLabelRetry',
+      'commonTryAgain',
     ].map((key) => [key, key]),
   ),
 };
@@ -520,16 +520,15 @@ for (const language of ['fr', 'en']) {
 // The QR dialog evolves with label content; its behavior is tested above.
 // Preserve the independent lifecycle and move dialog baselines.
 // MoveBoxModal digest updated only for the shared Language type (fr/en/ja) and its date locale.
-// MoveBoxModal, BoxLifecycleModal and tablet.css digests updated only for the
-// whole-frontend Biome format commit (format-only, no code change).
+// Dialog digests also account for the exact shared i18n key substitutions.
 for (const [component, digest] of [
   [
     'MoveBoxModal',
-    '2d30642e83e26451b26e2e60b26e233c36ce49c1da3e990df679e334be13bbd4',
+    'cdeaf0bfd7b62cdc4baf1e393183f48862d0440eaff411e08c81a7c3b9810861',
   ],
   [
     'BoxLifecycleModal',
-    'b7aa845a2d1f2c9542f5cfaac5bb1c77c5e5052ffb97b37f2392c9cd3909a4c4',
+    '33bc0072c359469a367035220e5b5b5e5a4ab66a0327665fa6c65dd5bfeb7ab7',
   ],
 ]) {
   test(`${component}: frozen utility/deactivation implementation remains exactly preserved`, () => {

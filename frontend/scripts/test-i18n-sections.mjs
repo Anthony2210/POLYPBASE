@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { readMergeBase, validatedChanges } from './check-i18n-sections.mjs';
 import { findTranslations, formatTranslation } from './i18n-find.mjs';
+import { retirementFingerprint } from './i18n-key-retirements.mjs';
 import {
   parseSections,
   readSections,
@@ -462,6 +463,88 @@ test('removals are detected by key and language, permitting removal of unvalidat
   const ai = inventory(values, statuses(values, 'ai', 'ai'));
   assert.deepEqual(validatedChanges(ai, inventory(noJapanese)), []);
   assert.deepEqual(validatedChanges(ai, keyRemoved), []);
+});
+
+test('a common merge preserves each rendered value and inherits actual reviews', () => {
+  const base = inventory();
+  const batch = { keys: { coffee: 'commonCoffee' }, removalFingerprints: {} };
+  const target = (copy, review, slug = 'common') =>
+    parseSections(
+      section(slug, { commonCoffee: copy }, { commonCoffee: review }),
+    );
+  assert.deepEqual(
+    validatedChanges(base, target(values, statuses(values)), batch),
+    [],
+  );
+  assert.match(
+    validatedChanges(base, target(values, statuses(values, 'ai')), batch)[0],
+    /review evidence/,
+  );
+  assert.match(
+    validatedChanges(
+      base,
+      target(values, statuses(values), 'labels'),
+      batch,
+    )[0],
+    /rendered copy/,
+  );
+  const noJapanese = { fr: values.fr, en: values.en };
+  assert.match(
+    validatedChanges(
+      inventory(noJapanese),
+      target(values, statuses(values)),
+      batch,
+    )[0],
+    /rendered copy/,
+  );
+  assert.deepEqual(
+    validatedChanges(
+      inventory(noJapanese),
+      target(noJapanese, statuses(noJapanese)),
+      batch,
+    ),
+    [],
+  );
+  assert.match(
+    validatedChanges(
+      inventory(values, statuses(values, 'ai')),
+      target(values, statuses(values)),
+      batch,
+    )[0],
+    /review evidence/,
+  );
+});
+
+test('dead-key permission is exact and does not permit deleting just one language', () => {
+  const base = inventory();
+  const target = parseSections(section('labels', {}));
+  const batch = {
+    keys: { coffee: 'removed' },
+    removalFingerprints: {
+      coffee: retirementFingerprint(base.entries.get('coffee')),
+    },
+  };
+  assert.deepEqual(validatedChanges(base, target, batch), []);
+  assert.match(
+    validatedChanges(
+      inventory({ ...values, en: 'Another {x}' }),
+      target,
+      batch,
+    )[0],
+    /fingerprint/,
+  );
+  assert.match(
+    validatedChanges(
+      base,
+      inventory({ fr: values.fr, en: values.en }),
+      batch,
+    )[0],
+    /still in the catalog/,
+  );
+  assert.match(
+    validatedChanges(base, target)[0],
+    /validated value was removed/,
+  );
 });
 
 test('delta uses origin/main merge base, not origin/main tip or HEAD, and reads working tree values', () =>

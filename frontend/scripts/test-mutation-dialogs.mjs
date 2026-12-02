@@ -1568,7 +1568,7 @@ function operationalFixture(spec, overrides = {}) {
     spec.name === 'BoxLifecycleModal'
       ? modal.form.props.onSubmit(submitEvent())
       : modal.controls
-          .find((node) => text(node) === 'boxInventoryBatchConfirm')
+          .find((node) => text(node) === 'commonConfirmQualification')
           .props.onClick();
   if (spec.action === 'deactivate')
     change(
@@ -1594,7 +1594,7 @@ function operationalCloseButtons(modal) {
   return modal.controls.filter(
     (node) =>
       node.props['aria-label'] === 'close' ||
-      ['confirmCancel', 'boxInventoryBatchCloseReport'].includes(text(node)),
+      ['cancel', 'boxInventoryBatchCloseReport'].includes(text(node)),
   );
 }
 function assertOperationalContainment(h) {

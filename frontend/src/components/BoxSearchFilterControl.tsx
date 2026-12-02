@@ -16,9 +16,9 @@ export default function BoxSearchFilterControl({
     <SegmentedControl<BoxSearchFilter>
       label={t('searchFilterStatus')}
       options={[
-        { value: 'active', label: t('searchFilterActive') },
-        { value: 'inactive', label: t('searchFilterInactive') },
-        { value: 'all', label: t('searchFilterAll') },
+        { value: 'active', label: t('commonActiveBoxFilter') },
+        { value: 'inactive', label: t('commonInactiveBoxFilter') },
+        { value: 'all', label: t('commonAllBoxStatuses') },
       ]}
       value={value}
       onChange={onChange}

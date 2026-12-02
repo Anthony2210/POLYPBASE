@@ -9,9 +9,9 @@ export default function BoxSearchResultStatus({
 }) {
   switch (status) {
     case 'active':
-      return <span className="sr-only">{t('boxInventoryStatusActive')}</span>;
+      return <span className="sr-only">{t('commonActiveBoxFilter')}</span>;
     case 'inactive':
-      return <span className="sr-only">{t('boxInventoryStatusInactive')}</span>;
+      return <span className="sr-only">{t('commonInactiveBoxFilter')}</span>;
     case 'pending_review':
       return <span className="sr-only">{t('boxInventoryStatusPending')}</span>;
     default:

@@ -83,15 +83,19 @@ export type { EditableMeasurement } from '../types';
 
 const ADMIN_FLOW_ITEMS = [
   { key: 'accounts', panelId: 'admin-accounts', label: 'adminTabUsers' },
-  { key: 'inventory', panelId: 'admin-inventory', label: 'adminTabInventory' },
-  { key: 'species', panelId: 'admin-species', label: 'adminTabSpecies' },
+  { key: 'inventory', panelId: 'admin-inventory', label: 'commonBoxInventory' },
+  { key: 'species', panelId: 'admin-species', label: 'commonSpeciesCatalog' },
   {
     key: 'environment',
     panelId: 'admin-environment',
     label: 'adminTabLocations',
   },
   { key: 'transfers', panelId: 'admin-transfers', label: 'adminTabTransfers' },
-  { key: 'history', panelId: 'admin-history', label: 'adminTabHistory' },
+  {
+    key: 'history',
+    panelId: 'admin-history',
+    label: 'commonInstitutionActions',
+  },
 ] as const;
 
 export type AdminSectionKey = (typeof ADMIN_FLOW_ITEMS)[number]['key'];
@@ -422,7 +426,7 @@ function AccountManagementSection({
         ),
         details: [
           {
-            label: t('manageConfirmMember'),
+            label: t('commonMemberUser'),
             value: getMemberDisplayName(member),
           },
           { label: t('manageConfirmOrganization'), value: organizationName },
@@ -430,7 +434,7 @@ function AccountManagementSection({
         confirmLabel: t(
           isRelinquishing ? 'manageRelinquishResponsable' : 'manageDeactivate',
         ),
-        cancelLabel: t('confirmCancel'),
+        cancelLabel: t('cancel'),
         variant: 'danger',
       });
 
@@ -628,7 +632,7 @@ function AccountManagementSection({
                 />
               </label>
               <label>
-                {t('manageFieldEmail')}
+                {t('profileEmail')}
                 <input
                   required
                   type="email"
@@ -653,7 +657,7 @@ function AccountManagementSection({
                 ) : null}
               </label>
               <label className="member-role-choice">
-                {t('manageFieldRole')}
+                {t('commonMembershipRole')}
                 <select
                   value={role}
                   onChange={(event) =>
@@ -739,8 +743,8 @@ function AccountManagementSection({
           <table className="member-table">
             <thead>
               <tr>
-                <th scope="col">{t('manageColUser')}</th>
-                <th scope="col">{t('manageColRole')}</th>
+                <th scope="col">{t('commonMemberUser')}</th>
+                <th scope="col">{t('commonMembershipRole')}</th>
                 <th scope="col">{t('manageColLastLogin')}</th>
                 <th scope="col">{t('manageColStatus')}</th>
                 <th scope="col" className="member-action-heading" />
@@ -853,7 +857,7 @@ function AccountManagementSection({
               type="button"
               onClick={() => loadInvitations()}
             >
-              {t('manageInvitationsRetry')}
+              {t('commonRetry')}
             </button>
           </div>
         ) : null}
@@ -1001,7 +1005,7 @@ export default function AdminView({
   zones: ThermalZone[];
 }) {
   if (isLoading) {
-    return <PageLoader variant="admin" label={t('adminTitle')} />;
+    return <PageLoader variant="admin" label={t('admin')} />;
   }
 
   if (!profile || !userHasAdminRole(profile)) return null;

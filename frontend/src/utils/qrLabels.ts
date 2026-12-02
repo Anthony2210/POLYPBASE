@@ -124,7 +124,7 @@ export type QrLabelPreparationLabels = {
   qrLabelPreparationFailed: string;
   qrLabelStrainNameTooLong: string;
   qrLabelStrainNameTooLongBatch: string;
-  qrLabelRetry: string;
+  retryLabels: string;
 };
 
 export function getQrLabelPreparationMessage(

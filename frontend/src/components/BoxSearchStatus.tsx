@@ -15,7 +15,7 @@ export default function BoxSearchStatus({
       <section className="suggestion-panel" role="alert">
         <p className="muted compact-text">{t('boxCollectionLoadError')}</p>
         <button className="secondary-button" type="button" onClick={onRetry}>
-          {t('boxCollectionRetry')}
+          {t('commonTryAgain')}
         </button>
       </section>
     );

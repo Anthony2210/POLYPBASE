@@ -113,10 +113,6 @@ export const strainManagement = {
     en: 'Acquisition origin',
   },
   speciesStrainOriginUnknown: { fr: 'Origine inconnue', en: 'Unknown origin' },
-  speciesStrainRecordedProvenance: {
-    fr: 'Lieu de collecte : {name}',
-    en: 'Collection location: {name}',
-  },
   speciesStrainRequestConflict: {
     fr: 'Cette demande a déjà été envoyée avec d’autres informations. Fermez cette fenêtre pour créer une nouvelle souche.',
     en: 'This request was already sent with different details. Close this window to create a new strain.',

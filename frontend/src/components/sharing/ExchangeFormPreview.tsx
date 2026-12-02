@@ -71,7 +71,7 @@ function ChoiceStatus({
             )}
           </p>
           <button type="button" className="secondary-button" onClick={retry}>
-            {t('lineageRetry')}
+            {t('reloadAction')}
           </button>
         </div>
       ) : null}
@@ -374,7 +374,7 @@ export default function ExchangeFormPreview({
               </div>
               <div className="lab-location-field lab-location-field-wide">
                 <label htmlFor={`${id}-institution`}>
-                  {t('exchangePreviewInstitution')}
+                  {t('commonDestinationInstitution')}
                 </label>
                 <select
                   id={`${id}-institution`}
@@ -461,7 +461,7 @@ export default function ExchangeFormPreview({
               >
                 {t(
                   retry && !isBusy
-                    ? 'lineageRetry'
+                    ? 'reloadAction'
                     : validatedHash
                       ? 'donationSubmitProposal'
                       : 'donationCheckEligibility',

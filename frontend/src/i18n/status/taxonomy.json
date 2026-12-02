@@ -1,58 +1,4 @@
 {
-  "adminTabSpecies": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "351f78964783ba2476ed0378a5d19329cdac2befebc6007e403ec408a41b0798"
-    }
-  },
-  "quickStrainBackToStrain": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "9891a58a226abc9eae09fc729a6fc1247624a78034fa899a1806c295c43bac54",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "673453bf2325548d74533d01789b9c956b6b65dac0508cc9c3a2322ef52f9ea6",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "quickStrainCreateAndUse": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b659992de9515b2ddc09658b4847ed887c8b172f7daa53baacf5eb6d3143a51c",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "83dda1ea64ee9ba43b9bf95056e6a0eaa0b88556287a0054180b08a68eac0454",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "quickStrainNewSpecies": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "cf33f7da95e13351d7b7ea4348610233faa646736a0e56ae0ca6ec5a6ac21ead",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "c72550ca7b859755b13a32c54d958439bfb3a491f3bca6afcd04cb3e9b452bcf",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "quickStrainTitle": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "f3ba754c723fb7e43ecd0a4cc9ac7afa4588e241c801ea646a7fa82b9a6b36cd",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "e26defd67ba55c3a370ba8a94d03203f5a29067667b6f5285daed7b592ac6e0c",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "speciesCatalogActionForbidden": {
     "en": {
       "status": "ai",
@@ -129,12 +75,6 @@
     "en": {
       "status": "ai",
       "source_sha256": "a0d1cc6d6d80fc48582083d477bc694ab645949c95eb16648705ab618238c407"
-    }
-  },
-  "speciesCatalogTitle": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "351f78964783ba2476ed0378a5d19329cdac2befebc6007e403ec408a41b0798"
     }
   },
   "speciesCreateAboveSpeciesRank": {
@@ -590,18 +530,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "dcd1d5223f73b3a965c07e3ff5dbee3eedcfedb806686a05b9b3868a2c3d6d50",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "taxonomyRetry": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852",
       "reviewer": "japanese-reviewer"
     }
   },

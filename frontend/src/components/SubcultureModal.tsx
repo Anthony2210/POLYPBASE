@@ -297,7 +297,7 @@ export default function SubcultureModal({
                         ) : null}
                       </div>
                       <label className="quantitative-subculture-zone">
-                        {t('createBoxZone')}
+                        {t('zoneLabel')}
                         <select
                           name={`children.${index}.thermal_zone_id`}
                           disabled={isBusy}

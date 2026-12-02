@@ -316,6 +316,10 @@ test('delta lints only new or changed keys versus the origin/main merge base', (
       legacyLongLabel: longLabel,
     };
     write(baseline);
+    writeFileSync(
+      join(directory, 'src', 'i18n', 'key-retirements.json'),
+      JSON.stringify({ version: 1, keys: {}, removalFingerprints: {} }),
+    );
     const fork = commit('baseline');
 
     const mainCopy = { ...baseline, coffee: { ...values, en: 'Main {x}' } };

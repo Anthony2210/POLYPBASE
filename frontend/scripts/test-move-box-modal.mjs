@@ -246,7 +246,7 @@ function harness(overrides = {}) {
 
 const labelKeys = [
   'moveDialogTitle',
-  'moveDialogCurrentZone',
+  'commonCurrentLocation',
   'moveDialogNewZone',
   'moveDialogNote',
   'moveDialogNotePlaceholder',
@@ -417,7 +417,7 @@ for (const language of ['fr', 'en']) {
     assert.equal(current.parent, h.byClass('move-subject-panel'));
     assert.ok(current.parent.contains(identity));
     assert.equal(flow.contains(current), false);
-    assert.equal(text(current), `${h.t('moveDialogCurrentZone')}Current`);
+    assert.equal(text(current), `${h.t('commonCurrentLocation')}Current`);
     assert.equal(
       h.nodes.some(
         (node) =>

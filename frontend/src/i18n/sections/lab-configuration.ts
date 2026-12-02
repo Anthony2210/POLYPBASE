@@ -1,18 +1,8 @@
 export const labConfiguration = {
-  adminEnvironmentCapacityCount: {
-    fr: 'Capacité utilisée',
-    en: 'Used capacity',
-    ja: '現在の収容数',
-  },
   adminEnvironmentNoProbe: {
     fr: 'Aucune sonde',
     en: 'No probe',
     ja: 'センサーなし',
-  },
-  adminEnvironmentNoZoneResults: {
-    fr: 'Aucun emplacement ne correspond à la recherche.',
-    en: 'No location matches this search.',
-    ja: '該当する設置場所が見つかりません。',
   },
   adminEnvironmentProbePanel: {
     fr: 'Nouvelle sonde',
@@ -23,22 +13,6 @@ export const labConfiguration = {
     fr: 'Sondes associées',
     en: 'Linked probes',
     ja: '紐づけられたセンサー',
-  },
-  adminEnvironmentSearchPlaceholder: {
-    fr: 'Nom, structure ou température',
-    en: 'Name, organization or temperature',
-    ja: '名称、所属機関、または水温',
-  },
-  adminEnvironmentSettingsPanel: { fr: 'Réglages', en: 'Settings', ja: '設定' },
-  adminEnvironmentZonePanel: {
-    fr: 'Nouvel emplacement',
-    en: 'New location',
-    ja: '新しい設置場所',
-  },
-  adminEnvironmentZonesCount: {
-    fr: 'Emplacements actifs',
-    en: 'Active locations',
-    ja: '使用中の設置場所',
   },
   adminLabActiveBoxes: { fr: 'Boîtes actives', en: 'Active boxes' },
   adminLabAddLocation: { fr: 'Ajouter un emplacement', en: 'Add location' },
@@ -118,11 +92,6 @@ export const labConfiguration = {
     fr: 'Configuration du laboratoire',
     en: 'Laboratory configuration',
     ja: '飼育設備の設定',
-  },
-  adminZoneNoOrganization: {
-    fr: 'Aucune structure que vous administrez.',
-    en: 'You do not administer any institutions.',
-    ja: '管理している機関はありません。',
   },
   adminZoneProbes: { fr: 'Sondes', en: 'Probes', ja: 'センサー' },
   adminZonesProbesTitle: {

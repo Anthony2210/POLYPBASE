@@ -443,12 +443,9 @@ test('orphan candidates stay hidden while unresolved persisted receipts remain w
     assert.equal(h.rows().length, 1);
     assert.equal(h.html.includes(catalogs[language].historyCandidate), false);
     for (const key of [
-      'historyBlocked',
       'historyReasonSource',
       'historyReasonRecords',
       'historyReasonUnknown',
-      'historyEvidenceUnresolved',
-      'historyEvidence',
     ])
       assert.equal(h.html.includes(catalogs[language][key]), false, key);
     assert.ok(
@@ -575,18 +572,7 @@ test('standalone candidates and assessments do not add rows, provenance or a par
       h.html.includes(catalogs[language].historyAcceptedReconstruction),
       false,
     );
-    const proposal = catalogs[language].historyProposedWeek.replace(
-      '{week}',
-      catalogs[language].historyIsoWeek
-        .replace('{week}', '1')
-        .replace('{year}', '2026'),
-    );
-    assert.equal(
-      h
-        .find((node) => node.type === 'small')
-        .some((node) => text(node) === proposal),
-      false,
-    );
+
     for (const key of [
       'historyReasonRecordWeek',
       'historyReasonRecords',
@@ -1163,12 +1149,7 @@ test('recorded qualification and lifecycle rows keep exact dates while technical
         .find((node) => node.type === 'time')
         .every((node) => node.props.dateTime === events[0].occurred_at),
     );
-    for (const key of [
-      'movementKindQualification',
-      'historyLocationEvidence',
-      'historyEvidenceUnresolved',
-      'historyEvidence',
-    ])
+    for (const key of ['movementKindQualification', 'historyLocationEvidence'])
       assert.equal(h.html.includes(catalogs[language][key]), false, key);
     assert.ok(h.html.includes(catalogs[language].historyReactivation));
     assert.ok(

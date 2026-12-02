@@ -36,7 +36,7 @@ const historyKeys = [
   'zoneMovementWeekSummary',
   'zoneMovementFrom',
   'zoneMovementTo',
-  'zoneMovementRetry',
+  'commonTryAgain',
   'zoneMovementPagination',
   'zoneMovementRange',
   'zoneMovementPrevious',
@@ -183,10 +183,7 @@ test('loading and errors stay local with translated text and native retry contro
     historySource,
     /getErrorMessage\(history\.error, t\('auditValueUnavailable'\)\)/,
   );
-  assert.equal(
-    (historySource.match(/t\('zoneMovementRetry'\)/g) ?? []).length,
-    2,
-  );
+  assert.equal((historySource.match(/t\('commonTryAgain'\)/g) ?? []).length, 2);
   assert.equal((historySource.match(/t\('loading'\)/g) ?? []).length, 2);
 });
 

@@ -508,7 +508,7 @@ test('French and English rendered legends and tooltips omit the removed temperat
 test('French and English use the temperature label and retain expanded-axis details without connection legend wording', () => {
   for (const language of ['fr', 'en']) {
     const catalog = loadI18n().translations[language];
-    const keys = ['dailyTemperatureAggregate', 'temperatureOutsideScale'];
+    const keys = ['temperature', 'temperatureOutsideScale'];
     for (const key of [
       'temperatureComparableObservations',
       'temperatureUncertainTransition',
@@ -522,7 +522,7 @@ test('French and English use the temperature label and retain expanded-axis deta
       assert.doesNotMatch(catalog[key], /·/);
     }
     assert.equal(
-      catalog.dailyTemperatureAggregate,
+      catalog.temperature,
       language === 'fr' ? 'Température' : 'Temperature',
     );
     assert.doesNotMatch(
@@ -560,7 +560,7 @@ test('French and English use the temperature label and retain expanded-axis deta
         temperature: catalog.temperature,
         historicalWeek: catalog.historicalTemperatureWeek,
         historicalPeriod: catalog.historicalTemperaturePeriod,
-        dailyTemperature: catalog.dailyTemperatureAggregate,
+        dailyTemperature: catalog.temperature,
         temperatureOutsideScale: catalog.temperatureOutsideScale,
       },
     });
@@ -585,9 +585,7 @@ test('French and English use the temperature label and retain expanded-axis deta
     assert.ok(nodeText(nodes).includes(catalog.temperatureOutsideScale));
     temperatureControls(nodes)[0].props.onMouseEnter();
     nodes = view.render();
-    assert.ok(
-      nodeText(chartTooltip(nodes)).includes(catalog.dailyTemperatureAggregate),
-    );
+    assert.ok(nodeText(chartTooltip(nodes)).includes(catalog.temperature));
     assert.ok(
       nodeText(chartTooltip(nodes)).includes(catalog.temperatureOutsideScale),
     );
@@ -1761,7 +1759,7 @@ const temperatureLabels = (catalog) => ({
   ephyrae: catalog.ephyraeFull,
   location: 'Location',
   temperature: catalog.temperature,
-  dailyTemperature: catalog.dailyTemperatureAggregate,
+  dailyTemperature: catalog.temperature,
   historicalWeek: catalog.historicalTemperatureWeek,
   historicalPeriod: catalog.historicalTemperaturePeriod,
   temperatureMultipleSources: catalog.temperatureMultipleSources,
@@ -2168,9 +2166,7 @@ test('daily temperature and sorted complete bounds share one localized tooltip a
         labels: { ...temperatureLabels(catalog), temperatureLocale: language },
       });
       const [control] = temperatureControls(harness.render());
-      const label = isDaily
-        ? catalog.dailyTemperatureAggregate
-        : catalog.temperature;
+      const label = catalog.temperature;
       const accessibleValue = isDaily ? value : `${value} °C`;
       assert.ok(
         control.props['aria-label'].includes(`${label}: ${accessibleValue}`),

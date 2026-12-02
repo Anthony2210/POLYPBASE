@@ -90,7 +90,7 @@ const zones = [
 const localKeys = [
   'moveAction',
   'confirmMoveTitle',
-  'confirmMoveAction',
+  'moveAction',
   'moveForbidden',
   'moveLocationChanged',
   'movementEvent',

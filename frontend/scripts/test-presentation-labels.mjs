@@ -55,13 +55,13 @@ const expectedKeys = {
     'historyYearFilter',
     'historyEnteredBy',
     'historyHideComment',
-    'historyObservation',
+    'recordObservation',
     'historyReadComment',
     'historyShowMore',
     'historyDate',
     'lineageEmptyGraph',
     'lineageLoading',
-    'lineageRetry',
+    'retryLineage',
     'lineageTab',
     'measurementHistory',
     'measurementsTab',
@@ -122,7 +122,7 @@ const expectedKeys = {
     'qrLabelPreparationFailed',
     'qrLabelStrainNameTooLong',
     'qrLabelStrainNameTooLongBatch',
-    'qrLabelRetry',
+    'retryLabels',
     'qrLabelNoEligibleBoxes',
     'qrLabelNoMatches',
     'qrLabelNoResultsToAdd',
@@ -245,7 +245,7 @@ for (const language of ['fr', 'en']) {
         );
       }
     }
-    assert.equal(labels.pageTitle, c.labelsTitle);
+    assert.equal(labels.pageTitle, c.labels);
     assert.equal(labels.allZones, c.zoneFilterAll);
     assert.equal(labels.selectBox, c.boxInventoryBatchSelectBox);
     assert.equal(

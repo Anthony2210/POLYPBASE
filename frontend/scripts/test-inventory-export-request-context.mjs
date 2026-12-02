@@ -176,7 +176,7 @@ test('inventory A success -> filters B -> B failure removes old rows/actions and
   harness.flush();
   assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 1);
 
-  changeInventoryFilter(harness, 'boxInventoryLocation', '7');
+  changeInventoryFilter(harness, 'zoneLabel', '7');
   harness.render(false);
   assert.equal(rows(harness).length, 0, 'A must disappear before the B effect');
   assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 0);
@@ -298,9 +298,9 @@ test('inventory ignores superseded success, counter completion and failure', asy
   harness.requests[2].resolve({ count: 99 });
   await harness.settle();
   assert.match(rows(harness)[0].props['aria-label'], /BOX-2/);
-  changeInventoryFilter(harness, 'boxInventoryLocation', '7');
+  changeInventoryFilter(harness, 'zoneLabel', '7');
   harness.flush();
-  changeInventoryFilter(harness, 'boxInventoryLocation', '8');
+  changeInventoryFilter(harness, 'zoneLabel', '8');
   harness.flush();
   await resolveInventory(harness, 5, inventoryResponse([3]));
   harness.requests[4].reject(new harness.ApiError('Superseded failure'));

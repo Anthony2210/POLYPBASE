@@ -448,17 +448,5 @@
       "source_sha256": "91d75f682249fed75d1f4bab17a7771cc36514db49377e5b398858e53a202397",
       "reviewer": "japanese-reviewer"
     }
-  },
-  "boxStrain": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "fcde25fd44fb1365d4386ba78ccd82a7131f24ed36852fe6a2010880cd9841d4",
-      "reviewer": "japanese-reviewer"
-    }
   }
 }
