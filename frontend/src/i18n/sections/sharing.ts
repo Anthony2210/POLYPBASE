@@ -5,8 +5,13 @@ export const sharing = {
   shareBoxPages: {
     fr: 'Pages des résultats de recherche',
     en: 'Search result pages',
+    ja: '検索結果のページ切り替え',
   },
-  shareBoxSearchHint: { fr: 'Code de boîte', en: 'Box code' },
+  shareBoxSearchHint: {
+    fr: 'Code de boîte',
+    en: 'Box code',
+    ja: '容器コード',
+  },
   shareConfirmExpansion: {
     fr: 'La sélection divulgue des informations supplémentaires. Confirmer autorise explicitement cette extension.',
     en: 'The selection discloses additional information. Confirming explicitly authorizes this expansion.',
@@ -105,6 +110,7 @@ export const sharing = {
   shareFindBox: {
     fr: 'Rechercher une boîte de la structure active',
     en: 'Find a box in the active institution',
+    ja: '現在の機関で容器を検索',
   },
   shareInstitution: { fr: 'Structure propriétaire', en: 'Owning institution' },
   shareInstitutionId: {
@@ -115,10 +121,15 @@ export const sharing = {
     fr: 'Origine historique non classée',
     en: 'Unclassified historical origin',
   },
-  shareNext: { fr: 'Suivant', en: 'Next' },
+  shareNext: {
+    fr: 'Suivant',
+    en: 'Next',
+    ja: '次へ',
+  },
   shareNoBox: {
     fr: 'Aucune boîte accessible ne correspond à cette recherche. Vérifiez le code ou modifiez la recherche.',
     en: 'No accessible box matches this search. Check the code or change the search.',
+    ja: '条件に一致する閲覧可能な容器がありません。容器コードを確認するか、検索条件を変更してください。',
   },
   shareNull: { fr: 'Inconnu (NULL)', en: 'Unknown (NULL)' },
   shareObservationTime: { fr: 'Temps du relevé', en: 'Record time' },
@@ -133,10 +144,22 @@ export const sharing = {
     en: 'Observer not recorded',
   },
   shareOrigin: { fr: 'Origine du relevé', en: 'Record origin' },
-  shareOutgoing: { fr: 'Envois', en: 'Sending' },
+  shareOutgoing: {
+    fr: 'Envois',
+    en: 'Sending',
+    ja: '発送',
+  },
   sharePolyps: { fr: 'Polypes', en: 'Polyps' },
-  sharePrevious: { fr: 'Précédent', en: 'Previous' },
-  shareSearch: { fr: 'Rechercher', en: 'Search' },
+  sharePrevious: {
+    fr: 'Précédent',
+    en: 'Previous',
+    ja: '前へ',
+  },
+  shareSearch: {
+    fr: 'Rechercher',
+    en: 'Search',
+    ja: '検索',
+  },
   shareSpecies: {
     fr: 'Nom scientifique de l’espèce',
     en: 'Species scientific name',
