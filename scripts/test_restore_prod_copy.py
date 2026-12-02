@@ -6,6 +6,7 @@ client tool is required, so they work on a runner without PostgreSQL.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "restore-prod-copy.ps1"
 POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def clean(output):
+    """Strip ANSI color codes and collapse wrapping so assertions are stable."""
+    return re.sub(r"\s+", " ", ANSI.sub("", output))
+
 
 FAKE_ENV = (
     "POSTGRES_HOST=127.0.0.1\n"
@@ -82,11 +91,11 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
     def test_dumppath_required_without_init_switch(self):
         result = run_script([], self.base_env)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("DumpPath is required", result.stderr + result.stdout)
+        self.assertIn("DumpPath is required", clean(result.stderr + result.stdout))
 
     def test_refuses_before_any_destructive_step_when_marker_missing(self):
         result = run_script(["-DumpPath", str(self.dump)], self.base_env)
-        output = result.stderr + result.stdout
+        output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no local prod-copy server marker", output)
         # The confirmation prompt and dropdb are never reached.
@@ -95,7 +104,7 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
     def test_refuses_an_invalid_marker_file(self):
         self.marker_file.write_text("not-a-marker\n", encoding="utf-8")
         result = run_script(["-DumpPath", str(self.dump)], self.base_env)
-        output = result.stderr + result.stdout
+        output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not a valid prod-copy server marker", output)
         # The marker file content is never echoed back.
@@ -108,7 +117,7 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
             encoding="utf-8",
         )
         result = run_script(["-DumpPath", str(self.dump)], self.base_env)
-        output = result.stderr + result.stdout
+        output = clean(result.stderr + result.stdout)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not local", output)
         self.assertNotIn("Type the database name", output)

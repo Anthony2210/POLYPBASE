@@ -15,11 +15,11 @@ Safety rules enforced here:
   must provably be the dedicated local prod-copy cluster: it must carry
   exactly the random marker installed by the one-time -InitProdCopyServer
   setup (a comment on the cluster's admin database, mirrored in a
-  git-ignored file outside the repository) and must not host a database
-  owned by a box1902_* role (a production sign). A loopback port can be a
-  tunnel to a shared or production server, so host and database name alone
-  are not proof. The command fails closed when the identity cannot be
-  checked, and the marker value is never printed;
+  git-ignored file outside the repository) and must not host the production
+  'polypbase' database owned by a box1902_* role (a production sign). A
+  loopback port can be a tunnel to a shared or production server, so host
+  and database name alone are not proof. The command fails closed when the
+  identity cannot be checked, and the marker value is never printed;
 - the dump file must live outside the repository and is never copied or
   written anywhere;
 - the database is dropped and recreated only after the operator types its
@@ -194,9 +194,9 @@ function Assert-ProdCopyServerIdentity {
     )
     $localMarker = Read-ProdCopyLocalMarker
     $serverMarker = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT obj_description(d.oid, 'pg_database') FROM pg_database d WHERE d.datname = 'postgres'"
-    $prodOwned = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname LIKE 'box1902\_%'"
+    $prodOwned = Invoke-ProdCopyPsqlQuery -PsqlPath $PsqlPath -PgHost $PgHost -Port $Port -User $User -Sql "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = 'polypbase' AND r.rolname LIKE 'box1902\_%'"
     if ([int]$prodOwned -gt 0) {
-        throw "Refusing to run: the connected server hosts a database owned by a box1902_* role, a sign of the production cluster. Nothing was changed."
+        throw "Refusing to run: the connected server hosts the production 'polypbase' database owned by a box1902_* role, a sign of the production cluster. Nothing was changed."
     }
     if (-not $serverMarker) {
         throw "Refusing to run: the connected server carries no prod-copy marker comment on its admin database, so it is not the marked local cluster. Run the one-time setup on the local machine first. Nothing was changed."

@@ -97,10 +97,11 @@ MARKER_DATABASE = "postgres"
 MARKER_COMMENT_PREFIX = "polypbase-prodcopy-local:"
 MARKER_FILE_ENV = "PRODCOPY_SERVER_MARKER_FILE"
 MARKER_PATTERN = re.compile(rf"^{re.escape(MARKER_COMMENT_PREFIX)}[0-9a-f]{{64}}$")
-# A database owned by a box1902_* role is a production sign. Bare box1902_*
-# roles are not: the disposable CI cluster legitimately has them for
-# migration testing, but owns no database with them.
+# A "polypbase" database owned by a box1902_* role is the production cluster.
+# Bare box1902_* roles, or box1902-owned disposable databases, are not a sign:
+# the disposable CI cluster legitimately has both for migration testing.
 PRODUCTION_OWNER_PATTERN = "box1902\\_%"
+PRODUCTION_DATABASE = "polypbase"
 # Values shaped like the fakes this command writes are not personal content;
 # collecting them would only produce false positives on re-runs.
 FAKE_VALUE_PATTERN = re.compile(
@@ -147,7 +148,8 @@ def require_local_prodcopy_server():
     SECURITY: a loopback host and a ``_prodcopy`` database name do not prove
     the server is local; a local port can be a tunnel to a shared or
     production server. The connected server must carry exactly the local
-    marker comment and must not host a database owned by a ``box1902_*`` role.
+    marker comment and must not host the production database: a ``polypbase``
+    database owned by a ``box1902_*`` role is a production sign.
     On non-PostgreSQL vendors there is no server to prove; the name, host and
     DEBUG guards still apply.
     """
@@ -164,14 +166,15 @@ def require_local_prodcopy_server():
         server_marker = row[0] if row else None
         cursor.execute(
             "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba"
-            " WHERE r.rolname LIKE %s",
-            [PRODUCTION_OWNER_PATTERN],
+            " WHERE d.datname = %s AND r.rolname LIKE %s",
+            [PRODUCTION_DATABASE, PRODUCTION_OWNER_PATTERN],
         )
         production_owned = cursor.fetchone()[0]
     if production_owned:
         raise CommandError(
-            "Refusing to run: the connected server hosts a database owned by a"
-            " box1902_* role, a sign of the production cluster."
+            "Refusing to run: the connected server hosts the production"
+            " 'polypbase' database owned by a box1902_* role, a sign of the"
+            " production cluster."
         )
     if server_marker is None:
         raise CommandError(

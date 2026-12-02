@@ -378,11 +378,12 @@ class AnonymizeProdCopyPostgresTests(TestCase):
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL-only server identity check.")
 @override_settings(DEBUG=True)
 class AnonymizeProdCopyProdSignsTests(TransactionTestCase):
-    """A database owned by a box1902_* role is a production sign: refuse.
+    """A "polypbase" database owned by a box1902_* role is a production sign.
 
-    TransactionTestCase (autocommit) because ALTER DATABASE OWNER cannot run
-    inside the TestCase transaction; the CI runner recreates the disposable
-    test database from its template after this test.
+    TransactionTestCase (autocommit) because CREATE DATABASE cannot run inside
+    the TestCase transaction; the CI runner recreates the disposable test
+    database from its template after this test, and tearDown drops the probe
+    database, role and marker comment.
     """
 
     def setUp(self):
@@ -397,16 +398,11 @@ class AnonymizeProdCopyProdSignsTests(TransactionTestCase):
         )
         with connection.cursor() as cursor:
             cursor.execute("CREATE ROLE box1902_probe NOLOGIN")
-            cursor.execute(
-                "ALTER DATABASE %s OWNER TO box1902_probe"
-                % connection.settings_dict["NAME"]
-            )
+            cursor.execute("CREATE DATABASE polypbase OWNER box1902_probe")
 
     def tearDown(self):
         with connection.cursor() as cursor:
-            cursor.execute(
-                "ALTER DATABASE %s OWNER TO postgres" % connection.settings_dict["NAME"]
-            )
+            cursor.execute("DROP DATABASE IF EXISTS polypbase")
             cursor.execute("DROP ROLE IF EXISTS box1902_probe")
             cursor.execute("COMMENT ON DATABASE postgres IS NULL")
 

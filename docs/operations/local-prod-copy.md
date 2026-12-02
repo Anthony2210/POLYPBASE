@@ -80,10 +80,10 @@ unless the connected server provably is that cluster:
 - the marker file must exist and be valid (fail closed when it cannot be
   checked);
 - the connected server must carry exactly that marker comment;
-- the server must not host a database owned by a `box1902_*` role, a sign of
-  the production cluster (bare `box1902_*` roles are not a sign: the disposable
-  CI cluster legitimately has them for migration testing but owns no database
-  with them);
+- the server must not host the production `polypbase` database owned by a
+  `box1902_*` role, a sign of the production cluster (bare `box1902_*` roles,
+  or box1902-owned disposable databases, are not a sign: the disposable CI
+  cluster legitimately has both for migration testing);
 - plus the existing guards: loopback host, `_prodcopy` database name, DEBUG on.
 
 All refusals happen before any DROP, CREATE, `pg_restore`, migrate or
@@ -106,8 +106,8 @@ The script:
 2. requires the local server marker file and validates it before anything
    server-side (fail closed when missing or invalid);
 3. verifies the connected server carries exactly that marker and hosts no
-   `box1902_*`-owned database, before the confirmation prompt and before any
-   destructive statement;
+   production `polypbase` database owned by a `box1902_*` role, before the
+   confirmation prompt and before any destructive statement;
 4. verifies the dump exists, is nonempty, lives outside the repository, and
    that the PostgreSQL 18 client tools are available;
 5. asks for the local role password when `backend/.env` does not provide it
@@ -175,7 +175,8 @@ It refuses to run unless:
 - `DEBUG` is on;
 - on PostgreSQL, the connected server provably is the marked local cluster:
   the marker file exists and is valid, the server carries exactly that marker
-  comment, and the server hosts no database owned by a `box1902_*` role.
+  comment, and the server does not host the production `polypbase` database
+  owned by a `box1902_*` role.
   Identity cannot be checked on SQLite (no server); the name, host and DEBUG
   guards still apply there.
 
