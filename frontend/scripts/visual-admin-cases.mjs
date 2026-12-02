@@ -1,3 +1,65 @@
+async function verifyAuditFilters(page) {
+  const group = page.locator('.admin-audit-family-filters');
+  const buttons = group.getByRole('button');
+  const selected = group.locator('button[aria-pressed="true"]');
+  const available = group.locator('button[aria-pressed="false"]').first();
+  const height = await buttons.evaluateAll((controls) =>
+    controls.map((button) => {
+      const { whiteSpace, cursor, userSelect } = getComputedStyle(button);
+      if (
+        whiteSpace !== 'nowrap' ||
+        cursor !== 'pointer' ||
+        userSelect !== 'none'
+      )
+        return 0;
+      return button.getBoundingClientRect().height;
+    }),
+  );
+  if (
+    !height.length ||
+    height.some((value) => value < 36 || value !== height[0])
+  ) {
+    throw new Error(
+      `Audit family filter targets are not uniform: ${height.join(', ')}`,
+    );
+  }
+  const expectBackground = async (control, variable) => {
+    const matches = await control.evaluate((button, token) => {
+      const sample = document.createElement('span');
+      sample.style.backgroundColor = `var(${token})`;
+      sample.hidden = true;
+      button.append(sample);
+      const expected = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return getComputedStyle(button).backgroundColor === expected;
+    }, variable);
+    if (!matches)
+      throw new Error(`Audit family filter did not use ${variable}`);
+  };
+  await selected.hover();
+  await expectBackground(selected, '--color-primary-soft');
+  await available.hover();
+  await expectBackground(available, '--color-surface-subtle');
+  await page.mouse.down();
+  try {
+    await expectBackground(available, '--color-surface-info');
+  } finally {
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+  await available.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await available.and(page.locator(':focus-visible')).waitFor();
+  const outline = await available.evaluate((button) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(button);
+    return `${outlineStyle} ${outlineWidth}`;
+  });
+  if (outline !== 'solid 2px')
+    throw new Error(`Audit family focus outline: ${outline}`);
+  await expectBackground(available, '--color-surface-subtle');
+  await available.blur();
+}
+
 /** Capture Administration states for the authenticated Aquarium de Paris demo. */
 export async function captureAdminCases({ page, go, capture, width }) {
   if (width !== 1440 && width !== 1024) return;
@@ -129,4 +191,5 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await page.keyboard.press('Escape');
   await page.mouse.move(0, 0);
   await page.locator('.box-tracking-preview').waitFor({ state: 'hidden' });
+  await verifyAuditFilters(page);
 }

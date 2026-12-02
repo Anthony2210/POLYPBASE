@@ -133,19 +133,6 @@
   border-bottom: 0;
 }
 
-.box-inventory-batch-boxes li strong,
-.box-inventory-batch-result-list li strong {
-  color: var(--color-primary-hover);
-  font-size: 0.74rem;
-}
-
-.box-inventory-batch-boxes li span,
-.box-inventory-batch-result-list li span {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  text-align: right;
-}
-
 .box-inventory-batch-result-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -194,11 +181,6 @@
   );
 }
 
-.box-inventory-batch-result-list.is-failure li span {
-  max-width: 70%;
-  color: var(--color-danger);
-}
-
 .box-lifecycle-heading {
   display: flex;
   min-height: 72px;
@@ -238,11 +220,6 @@
   border: 1px solid var(--color-line);
   border-radius: 50%;
   cursor: pointer;
-}
-
-.box-lifecycle-heading > button:hover:not(:disabled) {
-  color: var(--color-primary-hover);
-  border-color: var(--color-primary);
 }
 
 .box-lifecycle-form {
@@ -449,6 +426,29 @@
 .box-lifecycle-heading button:disabled {
   opacity: 0.52;
   cursor: not-allowed;
+}
+
+.box-lifecycle-heading > button:hover:not(:disabled) {
+  color: var(--color-primary-hover);
+  border-color: var(--color-primary);
+}
+
+.box-inventory-batch-boxes li strong,
+.box-inventory-batch-result-list li strong {
+  color: var(--color-primary-hover);
+  font-size: 0.74rem;
+}
+
+.box-inventory-batch-boxes li span,
+.box-inventory-batch-result-list li span {
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+.box-inventory-batch-result-list.is-failure li span {
+  max-width: 70%;
+  color: var(--color-danger);
 }
 
 .modal-heading {

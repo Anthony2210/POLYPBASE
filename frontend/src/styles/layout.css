@@ -103,14 +103,6 @@
   object-fit: contain;
 }
 
-.brand-block .eyebrow {
-  margin: 0 0 2px;
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 750;
-  text-transform: uppercase;
-}
-
 .brand-block strong {
   display: block;
   overflow: hidden;
@@ -156,11 +148,6 @@
   transition:
     color var(--transition-fast),
     background var(--transition-fast);
-}
-
-.sidebar-toggle:hover {
-  color: var(--color-ink);
-  background: var(--color-line-soft);
 }
 
 .sidebar-toggle:focus-visible {
@@ -265,13 +252,6 @@
   color: var(--color-muted);
 }
 
-.organization-menu > button > span:last-child {
-  flex: 0 0 auto;
-  color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
 .organization-choice-panel {
   display: grid;
   width: min(680px, 100%);
@@ -319,11 +299,6 @@
   cursor: pointer;
 }
 
-.organization-choice-card:hover {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
 .organization-choice-card :is(strong, small) {
   display: block;
 }
@@ -337,10 +312,35 @@
   font-weight: 800;
 }
 
+.organization-menu > button > span:last-child {
+  flex: 0 0 auto;
+  color: var(--color-primary-hover);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
 .eyebrow {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.brand-block .eyebrow {
+  margin: 0 0 2px;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.sidebar-toggle:hover {
+  color: var(--color-ink);
+  background: var(--color-line-soft);
+}
+
+.organization-choice-card:hover {
+  background: var(--color-primary-faint);
+  border-color: var(--color-primary);
 }

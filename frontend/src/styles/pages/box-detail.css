@@ -194,23 +194,6 @@ button.dna-validation-badge {
   gap: var(--space-4);
 }
 
-.box-page-grid > .measurement-form-section {
-  grid-area: form;
-}
-.box-page-grid > .last-reading-card {
-  grid-area: last;
-}
-.box-page-grid > .box-insights-section {
-  grid-area: insights;
-}
-
-/* A separate full-width row keeps movement and measurement modules independent. */
-.box-page-grid
-  > .measurement-module:is(.latest-movement-banner, .latest-movement-editor) {
-  grid-area: movement;
-  grid-column: 1 / -1;
-}
-
 .box-page.is-read-only .box-page-grid {
   grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
 }
@@ -221,10 +204,6 @@ button.dna-validation-badge {
 
 .box-page-grid.has-measurement-module {
   grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
-}
-
-.box-page-grid > .measurement-module {
-  grid-area: last;
 }
 
 .last-reading-card {
@@ -244,14 +223,6 @@ button.dna-validation-badge {
   border-radius: var(--radius-md);
 }
 
-.box-page.is-read-only .last-reading-card {
-  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
-      220px,
-      1.4fr
-    );
-  align-items: center;
-}
-
 .last-reading-card h2 {
   margin-bottom: var(--space-1);
   font-size: 1rem;
@@ -261,6 +232,10 @@ button.dna-validation-badge {
 .last-reading-card .metric {
   min-height: 64px;
   padding: var(--space-3);
+}
+
+.movement-zone strong {
+  overflow-wrap: anywhere;
 }
 
 .last-reading-card .metric strong {
@@ -278,22 +253,12 @@ button.dna-validation-badge {
   align-items: center;
 }
 
-.last-reading-card.measurement-summary .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
-}
-
 .last-reading-comment-header {
   display: flex;
   min-width: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.measurement-summary.has-edit-capability .last-reading-comment {
-  padding-right: calc(44px + var(--space-2));
 }
 
 .measurement-summary-edit-button {
@@ -306,14 +271,20 @@ button.dna-validation-badge {
   color: var(--color-primary-hover);
 }
 
-.last-reading-comment-header .measurement-lock-note {
-  margin: 0;
-}
-
 .last-reading-comment {
   min-width: 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
+}
+
+.last-reading-card.measurement-summary .last-reading-comment {
+  padding: 0 0 0 var(--space-3);
+  border-top: 0;
+  border-left: 1px solid var(--color-line);
+}
+
+.measurement-summary.has-edit-capability .last-reading-comment {
+  padding-right: calc(44px + var(--space-2));
 }
 
 .box-page.is-read-only .last-reading-comment {
@@ -334,6 +305,37 @@ button.dna-validation-badge {
 .measurement-form-section,
 .box-insights-section {
   padding: var(--space-5);
+}
+
+.box-page-grid > .measurement-form-section {
+  grid-area: form;
+}
+
+.box-page-grid > .last-reading-card {
+  grid-area: last;
+}
+
+.box-page-grid > .box-insights-section {
+  grid-area: insights;
+}
+
+.box-page-grid > .measurement-module {
+  grid-area: last;
+}
+
+/* A separate full-width row keeps movement and measurement modules independent. */
+.box-page-grid
+  > .measurement-module:is(.latest-movement-banner, .latest-movement-editor) {
+  grid-area: movement;
+  grid-column: 1 / -1;
+}
+
+.box-page.is-read-only .last-reading-card {
+  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
+      220px,
+      1.4fr
+    );
+  align-items: center;
 }
 
 .measurement-form-section .fake-form {
@@ -368,6 +370,10 @@ button.dna-validation-badge {
   color: var(--color-muted);
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.last-reading-comment-header .measurement-lock-note {
+  margin: 0;
 }
 
 /* The current week already has its measurement and this account cannot change
@@ -586,10 +592,6 @@ button.dna-validation-badge {
 
 .movement-route-arrow {
   color: var(--color-muted);
-}
-
-.movement-zone strong {
-  overflow-wrap: anywhere;
 }
 
 @media (min-width: 1181px) {

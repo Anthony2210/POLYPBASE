@@ -3006,50 +3006,8 @@ test('administration header stacks the date filter below the family filters', ()
   }
 });
 
-test('family filter pills are ergonomic controls with uniform hit areas', () => {
-  const css = readSource('../src/styles/pages/administration.css');
+test('family filters expose an accessible group and selected state', () => {
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const filtersStart = css.indexOf('.admin-audit-family-filters {');
-  const filtersCss = css.slice(
-    filtersStart,
-    css.indexOf('.admin-audit-page-body {'),
-  );
-  const buttonCss = filtersCss.slice(
-    filtersCss.indexOf('.admin-audit-family-filters button {'),
-    filtersCss.indexOf('.admin-audit-family-filters button:is('),
-  );
-
-  // Uniform hit area that matches the other Administration controls.
-  assert.match(buttonCss, /min-height: 36px;/);
-  assert.match(buttonCss, /cursor: pointer;/);
-  assert.match(buttonCss, /user-select: none;/);
-
-  // A label or count never wraps inside a pill, so every pill keeps one height.
-  assert.match(buttonCss, /white-space: nowrap;/);
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters small \{[^}]*white-space: nowrap;/s,
-  );
-
-  // Keep the interaction states not covered by the resting audit frame.
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-surface-subtle\);/s,
-  );
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:active \{[^}]*background: var\(--color-surface-info\);/s,
-  );
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters\s+button\[aria-pressed=["']true["']\]:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-primary-soft\);/s,
-  );
-
-  // Keyboard and screen-reader affordances stay intact.
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:focus-visible,[^}]*outline: 2px solid var\(--color-primary\);/s,
-  );
   assert.match(
     sectionSource,
     /role="group"\s+aria-label=\{t\('adminAuditFilterFamily'\)\}/,

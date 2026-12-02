@@ -119,10 +119,6 @@
   cursor: pointer;
 }
 
-.dna-validation-actions button:is(:hover, :focus-visible) {
-  background: var(--color-danger-soft);
-}
-
 @media (prefers-reduced-motion: reduce) {
   /* Measured visibility must take effect before keyboard focus moves inside. */
   .dna-validation-popover,
@@ -173,16 +169,6 @@
   cursor: pointer;
 }
 
-.row-action-menu button:is(:hover, :focus-visible) {
-  background: var(--color-primary-faint);
-}
-.row-action-menu button.is-danger {
-  color: var(--color-danger-hover);
-}
-.row-action-menu button.is-danger:is(:hover, :focus-visible) {
-  background: var(--color-danger-soft);
-}
-
 .audit-linked-actions-popover {
   width: min(520px, calc(100vw - 24px));
   max-height: min(620px, calc(100dvh - 24px));
@@ -217,10 +203,6 @@
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.audit-linked-actions-heading button:hover {
-  background: var(--color-surface-info);
 }
 
 .audit-linked-actions-list {
@@ -298,13 +280,6 @@
   gap: 5px;
 }
 
-.box-inventory-suggestion-popover dl > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .box-inventory-suggestion-popover dt {
   color: var(--color-muted);
   font-size: 0.68rem;
@@ -370,8 +345,11 @@
   cursor: pointer;
 }
 
-.box-tracking-preview-heading button:hover {
-  background: var(--color-surface-info);
+.box-inventory-suggestion-popover dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .box-tracking-preview .measurement-chart {
@@ -414,4 +392,26 @@
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+
+.dna-validation-actions button:is(:hover, :focus-visible) {
+  background: var(--color-danger-soft);
+}
+
+.row-action-menu button:is(:hover, :focus-visible) {
+  background: var(--color-primary-faint);
+}
+.row-action-menu button.is-danger {
+  color: var(--color-danger-hover);
+}
+.row-action-menu button.is-danger:is(:hover, :focus-visible) {
+  background: var(--color-danger-soft);
+}
+
+.audit-linked-actions-heading button:hover {
+  background: var(--color-surface-info);
+}
+
+.box-tracking-preview-heading button:hover {
+  background: var(--color-surface-info);
 }

@@ -63,11 +63,6 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-.quantitative-subculture-summary dl > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-}
 .quantitative-subculture-summary dt {
   color: var(--color-ink-soft);
   font-size: 0.8rem;
@@ -127,6 +122,12 @@
 }
 .quantitative-subculture .quantitative-subculture-count {
   grid-area: count;
+}
+
+.quantitative-subculture-summary dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
 }
 
 .quantitative-subculture label {

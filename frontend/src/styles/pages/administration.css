@@ -92,10 +92,6 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-.admin-audit-load-more:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
 /* Accounts */
 .account-management {
   display: grid;
@@ -244,38 +240,6 @@ button.account-overview-card {
     color var(--transition-fast);
 }
 
-.admin-audit-family-filters button:is(:hover, :focus-visible) {
-  color: var(--color-ink);
-  border-color: var(--color-line-strong);
-  background: var(--color-surface-subtle);
-}
-
-.admin-audit-family-filters button:active {
-  background: var(--color-surface-info);
-}
-
-.admin-audit-family-filters button[aria-pressed="true"] {
-  color: var(--color-primary-hover);
-  font-weight: 700;
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary-soft);
-}
-
-/* The active pill keeps a distinct press feedback while remaining readable when
-   another pill is hovered. */
-.admin-audit-family-filters
-  button[aria-pressed="true"]:is(:hover, :focus-visible) {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-}
-
-.admin-audit-family-filters button:focus-visible,
-.admin-audit-date-filter input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .admin-audit-family-filters small {
   color: var(--color-muted);
   font-size: 0.66rem;
@@ -394,6 +358,10 @@ button.account-overview-card {
   justify-self: center;
 }
 
+.admin-audit-load-more:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
 @keyframes admin-panel-enter {
   from {
     opacity: 0;
@@ -459,18 +427,6 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-.admin-flow-step:hover,
-.admin-flow-step:focus-visible {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-}
-
-.admin-flow-step.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-left-color: var(--color-primary);
-}
-
 .admin-flow-panel {
   min-height: 650px;
   padding-bottom: var(--space-6);
@@ -510,10 +466,6 @@ button.account-overview-card {
   color: #fff;
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
-}
-
-.admin-primary-action:hover {
-  background: var(--color-primary-hover);
 }
 
 :where(.account-overview) {
@@ -589,10 +541,6 @@ button.account-overview-card {
   font-size: 1.05rem;
 }
 
-.admin-action-panel__header .icon-button {
-  border-radius: var(--radius-sm);
-}
-
 .admin-action-panel__body {
   min-width: 0;
   overflow-y: auto;
@@ -603,9 +551,6 @@ button.account-overview-card {
   padding: 0;
   background: transparent;
   border: 0;
-}
-.admin-action-panel .member-add-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .admin-action-panel :where(.member-add-form) > button[type="submit"] {
@@ -687,6 +632,26 @@ button.account-overview-card {
   border-left-width: 2px;
 }
 
+.admin-flow-step:hover,
+.admin-flow-step:focus-visible {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-faint);
+}
+
+.admin-flow-step.is-active {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+  border-left-color: var(--color-primary);
+}
+
+.admin-primary-action:hover {
+  background: var(--color-primary-hover);
+}
+
+.admin-action-panel__header .icon-button {
+  border-radius: var(--radius-sm);
+}
+
 .admin-flow-panel {
   min-height: 580px;
 }
@@ -761,15 +726,6 @@ button.account-overview-card {
   font-weight: 700;
 }
 
-button.account-overview-card:hover:not(.is-active) {
-  color: var(--color-primary-hover);
-}
-
-button.account-overview-card.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-}
-
 /* Active indicator: owned by the segment, edge to edge, with no gap or offset. */
 button.account-overview-card.is-active::after {
   position: absolute;
@@ -779,14 +735,6 @@ button.account-overview-card.is-active::after {
   height: 2px;
   background: var(--color-primary);
   content: "";
-}
-
-/* Inset focus ring: the container clips an outer shadow, so the outline is
-   drawn inside the segment. */
-button.account-overview-card:focus-visible {
-  box-shadow: none;
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 .member-table-shell {
@@ -849,10 +797,6 @@ button.account-overview-card:focus-visible {
   background: var(--color-surface-subtle);
 }
 
-.member-table tbody tr.is-inactive .member-identity {
-  opacity: 0.68;
-}
-
 /* Shared primary tint, so hover stays distinct from the inactive row background. */
 .member-table tbody tr:hover {
   background: var(--color-primary-faint);
@@ -871,6 +815,10 @@ button.account-overview-card:focus-visible {
 .member-identity {
   display: grid;
   gap: 1px;
+}
+
+.member-table tbody tr.is-inactive .member-identity {
+  opacity: 0.68;
 }
 
 .member-identity strong,
@@ -955,17 +903,6 @@ button.account-overview-card:focus-visible {
   width: 18%;
 }
 
-.lab-location-table .member-identity a {
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.lab-location-table .member-identity a:is(:hover, :focus-visible) strong {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-}
-
 .lab-location-number {
   color: var(--color-ink);
   font-size: 0.8rem;
@@ -1011,11 +948,6 @@ button.account-overview-card:focus-visible {
   font-size: 0.8rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-
-.lab-location-edit-cell .member-field-error {
-  display: block;
-  margin-top: var(--space-1);
 }
 
 .lab-location-row-actions {
@@ -1111,10 +1043,6 @@ button.account-overview-card:focus-visible {
   font-weight: 650;
 }
 
-.lab-location-delete-modal .confirm-action-footer button:disabled {
-  cursor: not-allowed;
-}
-
 .account-invitations {
   display: grid;
   gap: var(--space-4);
@@ -1143,12 +1071,6 @@ button.account-overview-card:focus-visible {
 
 .invitation-table tbody tr.invitation-row.is-expired td:first-child {
   box-shadow: inset 2px 0 0 var(--color-muted);
-}
-
-.invitation-row.is-expired .member-identity strong,
-.invitation-row.is-expired .member-identity small,
-.invitation-row.is-expired .member-role-value {
-  color: var(--color-muted);
 }
 
 .invitation-table tbody tr.invitation-row.is-updated-positive {
@@ -1257,6 +1179,10 @@ button.account-overview-card:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.admin-action-panel .member-add-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .member-role-choice {
   grid-column: 1 / -1;
 }
@@ -1276,43 +1202,15 @@ button.account-overview-card:focus-visible {
   gap: var(--space-3);
 }
 
-.admin-action-panel .member-add-grid label {
-  font-size: 0.72rem;
-}
-
-.admin-action-panel .member-add-grid :is(input, select) {
-  min-height: 40px;
-  font-size: 0.8rem;
-}
-
 .member-field-error {
   color: var(--color-danger);
   font-size: 0.68rem;
   font-weight: 650;
 }
 
-.admin-action-panel .member-add-form > button[type="submit"] {
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 780;
-  background: var(--color-primary);
-  border: 1px solid var(--color-primary);
-  cursor: pointer;
-}
-
-.admin-action-panel
-  .member-add-form
-  > button[type="submit"]:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-}
-
-.admin-action-panel .member-add-form > button[type="submit"]:disabled {
-  color: var(--color-muted);
-  background: var(--color-surface-subtle);
-  border-color: var(--color-line);
-  opacity: 1;
-  cursor: not-allowed;
+.lab-location-edit-cell .member-field-error {
+  display: block;
+  margin-top: var(--space-1);
 }
 
 @media (max-width: 1180px) {
@@ -1375,22 +1273,6 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-summary button + button {
-  border-right: 0;
-}
-.box-inventory-summary button.is-unlocated {
-  border-left-color: var(--color-primary);
-}
-.box-inventory-summary button:hover:not(:disabled) {
-  background: var(--color-surface-info);
-}
-.box-inventory-summary button.is-active {
-  background: var(--color-warning-soft);
-}
-.box-inventory-summary button.is-unlocated.is-active {
-  background: var(--color-primary-soft);
-}
-
 .box-inventory-summary strong {
   color: var(--color-ink);
   font-size: 1.05rem;
@@ -1408,13 +1290,6 @@ button.account-overview-card:focus-visible {
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.25;
-}
-
-.box-inventory-summary button.is-unavailable {
-  color: var(--color-muted);
-  background: var(--color-surface-subtle);
-  border-left-color: var(--color-line);
-  cursor: not-allowed;
 }
 
 .box-inventory-summary small {
@@ -1438,15 +1313,6 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-filters label {
   min-width: 0;
-}
-
-.box-inventory-filters label > span:first-child {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 650;
-  line-height: 1.2;
 }
 
 .box-inventory-filters :is(input, select) {
@@ -1487,11 +1353,6 @@ button.account-overview-card:focus-visible {
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.box-inventory-reset-slot button:hover {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
 }
 
 .box-inventory-qualification-aid {
@@ -1537,19 +1398,6 @@ button.account-overview-card:focus-visible {
   min-width: 0;
 }
 
-.box-inventory-qualification-controls
-  > label:not(.box-inventory-suggestion-switch)
-  > span:first-child {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 700;
-}
-
-.box-inventory-qualification-controls
-  > label:not(.box-inventory-suggestion-switch)
-  > input,
 .box-inventory-month-control input {
   width: 100%;
   height: 36px;
@@ -1605,10 +1453,6 @@ button.account-overview-card:focus-visible {
   background: var(--color-surface);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgb(20 45 55 / 20%);
-}
-
-.box-inventory-suggestion-switch input:checked + .box-inventory-switch-track {
-  background: var(--color-primary);
 }
 
 .box-inventory-suggestion-switch
@@ -1830,13 +1674,6 @@ button.account-overview-card:focus-visible {
 .box-inventory-row:last-child {
   border-bottom: 0;
 }
-.box-inventory-row:hover,
-.species-list-row:hover {
-  background: var(--color-surface-subtle);
-}
-.box-inventory-row.is-selected {
-  background: var(--color-primary-faint);
-}
 
 .box-inventory-suggestion {
   display: flex;
@@ -1878,10 +1715,6 @@ button.account-overview-card:focus-visible {
   cursor: help;
 }
 
-.box-inventory-suggestion-label button:is(:hover, [aria-expanded="true"]) {
-  background: var(--color-primary-soft);
-}
-
 .box-inventory-suggestion-action {
   display: inline-flex;
   min-height: 30px;
@@ -1897,11 +1730,6 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-suggestion-action:hover {
-  background: var(--color-surface-info);
-  border-color: var(--color-primary);
-}
-
 .box-inventory-row-status {
   position: absolute;
   top: 50%;
@@ -1915,13 +1743,6 @@ button.account-overview-card:focus-visible {
   white-space: nowrap;
   transform: translateY(-50%) rotate(180deg);
   pointer-events: none;
-}
-
-.box-inventory-row.is-warning .box-inventory-row-status {
-  color: var(--color-warning);
-}
-.box-inventory-row.is-dead .box-inventory-row-status {
-  color: var(--color-muted);
 }
 
 .box-inventory-cell {
@@ -1968,25 +1789,12 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.box-inventory-cell a:hover {
-  text-decoration: underline;
-}
-
-.box-inventory-section :is(a, button, input, select):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .box-inventory-species {
   color: var(--color-ink-soft);
   font-size: 0.72rem;
   font-style: italic;
   line-height: 1.25;
   overflow-wrap: anywhere;
-}
-
-.box-inventory-row.is-dead .box-inventory-identity a {
-  color: var(--color-muted);
 }
 
 .box-inventory-location a {
@@ -2013,10 +1821,6 @@ button.account-overview-card:focus-visible {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.box-inventory-assign:hover {
-  border-color: var(--color-primary);
 }
 
 .box-inventory-dates {
@@ -2053,20 +1857,11 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
 }
 
-.box-inventory-counts > span:not(.box-inventory-no-measurement) {
-  display: grid;
-  gap: 0;
-}
-
 .box-inventory-counts strong {
   color: var(--color-primary);
   font-size: 0.96rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
-}
-
-.box-inventory-counts > span:nth-child(2) strong {
-  color: var(--color-ephyrae);
 }
 
 .box-inventory-no-measurement {
@@ -2126,11 +1921,6 @@ button.account-overview-card:focus-visible {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.box-inventory-pagination button:disabled {
-  color: var(--color-line-strong);
-  cursor: not-allowed;
 }
 
 /* Donation lists reuse Inventory rows, Team headings and Laboratory dialogs. */
@@ -2288,11 +2078,7 @@ button.account-overview-card:focus-visible {
 .species-admin-notice p {
   margin: 0;
 }
-.species-admin-notice.is-error {
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
-  border-left-color: var(--color-danger);
-}
+
 .species-admin-notice .secondary-button {
   min-height: 36px;
 }
@@ -2310,12 +2096,13 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-admin-link:hover:not(:disabled) {
-  background: var(--color-primary-soft);
-}
 .species-admin-link:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.species-admin-link:hover:not(:disabled) {
+  background: var(--color-primary-soft);
 }
 
 /* Species identity, operational counts and the shared contextual menu. */
@@ -2345,6 +2132,31 @@ button.account-overview-card:focus-visible {
 .species-list-header > span {
   padding: 6px var(--space-2);
 }
+
+.box-inventory-counts > span:not(.box-inventory-no-measurement) {
+  display: grid;
+  gap: 0;
+}
+
+.box-inventory-filters label > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: 0.62rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
 .species-list-header .is-numeric {
   text-align: right;
 }
@@ -2354,6 +2166,29 @@ button.account-overview-card:focus-visible {
   color: var(--color-ink);
   text-decoration: none;
   border-bottom: 1px solid var(--color-line-soft);
+}
+
+.box-inventory-row:hover,
+.species-list-row:hover {
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row.is-selected {
+  background: var(--color-primary-faint);
+}
+
+.box-inventory-suggestion-action:hover {
+  background: var(--color-surface-info);
+  border-color: var(--color-primary);
+}
+
+.box-inventory-assign:hover {
+  border-color: var(--color-primary);
+}
+
+.species-admin-notice.is-error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-left-color: var(--color-danger);
 }
 
 .species-list-row:last-child {
@@ -2430,10 +2265,6 @@ button.account-overview-card:focus-visible {
   text-decoration: none;
 }
 
-.species-sheet-context a:hover {
-  text-decoration: underline;
-}
-
 .species-action-stack {
   min-width: 230px;
 }
@@ -2445,6 +2276,70 @@ button.account-overview-card:focus-visible {
   justify-content: center;
   gap: var(--space-2);
   white-space: nowrap;
+}
+
+.box-inventory-summary button + button {
+  border-right: 0;
+}
+
+.admin-audit-family-filters button:is(:hover, :focus-visible) {
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+  background: var(--color-surface-subtle);
+}
+
+.admin-audit-family-filters button:active {
+  background: var(--color-surface-info);
+}
+
+.admin-audit-family-filters button[aria-pressed="true"] {
+  color: var(--color-primary-hover);
+  font-weight: 700;
+  background: var(--color-primary-faint);
+  border-color: var(--color-primary-soft);
+}
+
+/* The active pill keeps a distinct press feedback while remaining readable when
+   another pill is hovered. */
+.admin-audit-family-filters
+  button[aria-pressed="true"]:is(:hover, :focus-visible) {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+button.account-overview-card.is-active {
+  color: var(--color-primary-hover);
+  background: var(--color-surface);
+}
+
+.box-inventory-summary button.is-unlocated {
+  border-left-color: var(--color-primary);
+}
+
+.box-inventory-summary button.is-active {
+  background: var(--color-warning-soft);
+}
+
+.box-inventory-summary button.is-unavailable {
+  color: var(--color-muted);
+  background: var(--color-surface-subtle);
+  border-left-color: var(--color-line);
+  cursor: not-allowed;
+}
+
+.box-inventory-reset-slot button:hover {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-suggestion-label button:is(:hover, [aria-expanded="true"]) {
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-pagination button:disabled {
+  color: var(--color-line-strong);
+  cursor: not-allowed;
 }
 
 .species-detail-code {
@@ -2467,6 +2362,28 @@ button.account-overview-card:focus-visible {
 .species-detail-message strong {
   color: var(--color-primary-hover);
   letter-spacing: 0.04em;
+}
+
+.box-inventory-counts > span:nth-child(2) strong {
+  color: var(--color-ephyrae);
+}
+
+.invitation-row.is-expired .member-identity strong,
+.invitation-row.is-expired .member-identity small,
+.invitation-row.is-expired .member-role-value {
+  color: var(--color-muted);
+}
+
+.lab-location-table .member-identity a:is(:hover, :focus-visible) strong {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.box-inventory-row.is-warning .box-inventory-row-status {
+  color: var(--color-warning);
+}
+.box-inventory-row.is-dead .box-inventory-row-status {
+  color: var(--color-muted);
 }
 
 .species-detail-empty {
@@ -2563,10 +2480,6 @@ button.account-overview-card:focus-visible {
   font-size: 0.92rem;
   font-weight: 700;
 }
-.species-strain-facts dd.is-muted {
-  color: var(--color-muted);
-  font-weight: 500;
-}
 
 .species-strain-notes {
   display: flex;
@@ -2611,27 +2524,12 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.species-code-issues a:hover {
-  text-decoration: underline;
-}
-
-.species-admin-section :is(a, button, input):focus-visible,
-.species-detail-page :is(a, button, input):focus-visible,
-.species-form-dialog :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 /* Search first; selection or manual entry reveals the final name and reference. */
 .species-form-dialog {
   --box-dialog-width: 620px;
 }
 .species-form-body {
   gap: var(--space-4);
-}
-
-.species-form-actions > .species-manual-action {
-  margin-inline-end: auto;
 }
 
 .species-search-results {
@@ -2659,18 +2557,26 @@ button.account-overview-card:focus-visible {
   font-weight: 650;
 }
 
+.admin-action-panel .member-add-grid label {
+  font-size: 0.72rem;
+}
+
+.admin-action-panel .member-add-grid :is(input, select) {
+  min-height: 40px;
+  font-size: 0.8rem;
+}
+
+.species-strain-facts dd.is-muted {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
 .species-search-input-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.species-form-dialog .species-search-input-wrap input {
-  min-height: 48px;
-
-  font-size: 1rem;
 }
 
 .species-search-hint {
@@ -2695,14 +2601,19 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-manual-action:hover:not(:disabled),
-.species-change-search:hover:not(:disabled) {
-  text-decoration: underline;
+.species-form-actions > .species-manual-action {
+  margin-inline-end: auto;
 }
+
 .species-manual-action:disabled,
 .species-change-search:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.species-manual-action:hover:not(:disabled),
+.species-change-search:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 .species-final-heading {
@@ -2779,8 +2690,30 @@ button.account-overview-card:focus-visible {
   text-decoration: none;
 }
 
+.lab-location-table .member-identity a {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.box-inventory-cell a:hover {
+  text-decoration: underline;
+}
+
+.species-sheet-context a:hover {
+  text-decoration: underline;
+}
+
+.species-code-issues a:hover {
+  text-decoration: underline;
+}
+
 .species-worms-reference a:hover {
   text-decoration: underline;
+}
+
+.box-inventory-row.is-dead .box-inventory-identity a {
+  color: var(--color-muted);
 }
 
 .species-worms-accepted {
@@ -2849,9 +2782,6 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-worms-result:hover:not(:disabled) {
-  background: var(--color-primary-faint);
-}
 .species-worms-result:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -2864,6 +2794,10 @@ button.account-overview-card:focus-visible {
 
 .species-worms-result:focus-visible {
   outline-offset: -2px;
+}
+
+.species-worms-result:hover:not(:disabled) {
+  background: var(--color-primary-faint);
 }
 
 .species-worms-result-name {
@@ -2977,6 +2911,94 @@ button.account-overview-card:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+
+.admin-audit-family-filters button:focus-visible,
+.admin-audit-date-filter input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Inset focus ring: the container clips an outer shadow, so the outline is
+   drawn inside the segment. */
+button.account-overview-card:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+button.account-overview-card:hover:not(.is-active) {
+  color: var(--color-primary-hover);
+}
+
+.lab-location-delete-modal .confirm-action-footer button:disabled {
+  cursor: not-allowed;
+}
+
+.admin-action-panel .member-add-form > button[type="submit"] {
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 780;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  cursor: pointer;
+}
+
+.admin-action-panel .member-add-form > button[type="submit"]:disabled {
+  color: var(--color-muted);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-line);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.admin-action-panel
+  .member-add-form
+  > button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.box-inventory-summary button:hover:not(:disabled) {
+  background: var(--color-surface-info);
+}
+
+.box-inventory-summary button.is-unlocated.is-active {
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-suggestion-switch input:checked + .box-inventory-switch-track {
+  background: var(--color-primary);
+}
+
+.box-inventory-section :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.species-admin-section :is(a, button, input):focus-visible,
+.species-detail-page :is(a, button, input):focus-visible,
+.species-form-dialog :is(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.species-form-dialog .species-search-input-wrap input {
+  min-height: 48px;
+
+  font-size: 1rem;
+}
+
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > input {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding-block: 4px;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
 .strain-field-error {
   color: var(--color-danger);
   font-size: 0.68rem;

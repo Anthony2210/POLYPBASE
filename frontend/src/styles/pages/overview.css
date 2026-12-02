@@ -68,23 +68,6 @@
   border-color: var(--status-color);
 }
 
-.overview-summary-actions button:hover {
-  background: var(--status-soft);
-}
-
-.overview-summary-actions button:focus-visible {
-  outline: 2px solid var(--status-color);
-  outline-offset: 2px;
-}
-
-.overview-summary-actions button.is-active {
-  color: var(--color-ink);
-  background: var(--status-soft);
-  border-color: var(--color-ink);
-  outline: 1px solid var(--color-ink);
-  outline-offset: -2px;
-}
-
 .overview-summary-actions :is(span, strong) {
   min-width: 0;
   color: inherit;
@@ -116,10 +99,6 @@
   font-size: 1.6rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.overview-summary-actions button.is-active strong {
-  color: var(--color-ink);
 }
 
 .overview-zone-progress,
@@ -271,14 +250,6 @@
   color: var(--color-ink);
 }
 
-:is(
-  .overview-summary-actions button,
-  .overview-zone-progress-card
-).is-active:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .overview-filters {
   container: overview-filters / inline-size;
   display: block;
@@ -375,6 +346,31 @@
   border: 0;
   border-radius: 5px;
   cursor: pointer;
+}
+
+.overview-summary-actions button:hover {
+  background: var(--status-soft);
+}
+
+.overview-summary-actions button:focus-visible {
+  outline: 2px solid var(--status-color);
+  outline-offset: 2px;
+}
+
+.overview-summary-actions button.is-active {
+  color: var(--color-ink);
+  background: var(--status-soft);
+  border-color: var(--color-ink);
+  outline: 1px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+:is(
+  .overview-summary-actions button,
+  .overview-zone-progress-card
+).is-active:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .overview-sort-buttons button.is-active {
@@ -523,6 +519,10 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   cursor: pointer;
+}
+
+.overview-summary-actions button.is-active strong {
+  color: var(--color-ink);
 }
 
 @container (max-width: 829px) {
