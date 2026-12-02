@@ -153,61 +153,89 @@ class ThrottleAdmissionConcurrencyTests(TransactionTestCase):
         AUTH_LOGIN_CLIENT_MAX_BLOCK_SECONDS=86400,
     )
     def test_concurrent_mixed_burst_respects_the_budget_on_one_key(self):
+        limit = 5
+        all_held = threading.Event()
+        release_held = threading.Event()
         in_flight = 0
         max_in_flight = 0
-        total_checks = 0
         checks_lock = threading.Lock()
         real_authenticate = api_views.authenticate
 
-        def counting_authenticate(*args, **kwargs):
-            nonlocal in_flight, max_in_flight, total_checks
+        def counting_authenticate(request, username=None, password=None, **kwargs):
+            nonlocal in_flight, max_in_flight
             with checks_lock:
                 in_flight += 1
-                total_checks += 1
                 max_in_flight = max(max_in_flight, in_flight)
+                if in_flight == limit - 1:
+                    all_held.set()
             try:
-                return real_authenticate(*args, **kwargs)
+                if password == "wrong-password":
+                    # Hold this wrong-password check in flight until the
+                    # correct login below has completed and released its
+                    # reservation on the same key.
+                    release_held.wait(WAIT)
+                return real_authenticate(
+                    request, username=username, password=password, **kwargs
+                )
             finally:
                 with checks_lock:
                     in_flight -= 1
 
-        # Ten requests on the SAME (client, account) key, half correct and
-        # half wrong passwords, all released by the barrier at once.
-        attempts = [
-            (self.user.email, password)
-            for password in ["secret"] * 5 + ["wrong-password"] * 5
-        ]
-
-        def make_attempt(email, password):
-            def attempt():
+        def attempt(password):
+            def run():
                 client = Client()
                 return client.post(
                     self.login_url,
-                    data={"email": email, "password": password},
+                    data={"email": self.user.email, "password": password},
                     REMOTE_ADDR=ATTACKER_IP,
                 )
 
-            return attempt
+            return run
 
         with patch("apps.accounts.api_views.authenticate", counting_authenticate):
-            responses = self._burst([make_attempt(*attempt) for attempt in attempts])
+            # 1) limit-1 wrong-password attempts on the same (client, account)
+            #    key are admitted and their password checks are held in flight.
+            held_futures = [
+                self.pool.submit(_in_thread(attempt("wrong-password")))
+                for _ in range(limit - 1)
+            ]
+            self.assertTrue(all_held.wait(WAIT))
+            # 2) A correct login completes while those checks are still held:
+            #    it must release only its own reservation, not zero the count.
+            response = Client().post(
+                self.login_url,
+                data={"email": self.user.email, "password": "secret"},
+                REMOTE_ADDR=ATTACKER_IP,
+            )
+            self.assertEqual(response.status_code, 200)
+            # 3) Extra attempts on the same key while the checks are held: the
+            #    budget still counts the held reservations, so exactly one more
+            #    fits and the rest are refused at admission with 429.
+            extra_futures = [
+                self.pool.submit(_in_thread(attempt("also-wrong")))
+                for _ in range(limit)
+            ]
+            extra_responses = [future.result(WAIT) for future in extra_futures]
+            extra_statuses = [r.status_code for r in extra_responses]
+            self.assertEqual(extra_statuses.count(400), 1)
+            self.assertEqual(extra_statuses.count(429), limit - 1)
+            self.assertLessEqual(max_in_flight, limit)
+            # 4) Let the held checks finish; they commit their failures.
+            release_held.set()
+            held_responses = [future.result(WAIT) for future in held_futures]
 
-        statuses = [response.status_code for response in responses]
-        self.assertTrue(set(statuses) <= {200, 400, 429})
-        # Password checks never exceed the limit at any instant: a success
-        # releases only its own reservation instead of zeroing reserved_count,
-        # so in-flight checks on the key stay within the budget.
-        self.assertGreater(max_in_flight, 0)
-        self.assertLessEqual(max_in_flight, 5)
-        # Every admitted request ran exactly one password check; requests
-        # refused at admission never did.
-        self.assertGreaterEqual(total_checks, statuses.count(200) + statuses.count(400))
-        self.assertLessEqual(total_checks, CONCURRENCY)
+        statuses = [r.status_code for r in held_responses] + extra_statuses + [200]
+        self.assertIn(200, statuses)
+        self.assertIn(400, statuses)
+        # Password checks never exceeded the limit at any instant.
+        self.assertLessEqual(max_in_flight, limit)
         throttle = AuthenticationThrottle.objects.get(scope="login_client_account")
-        # Once every request has finished, no reservation is left behind and
-        # the budget was never exceeded.
+        # Every request finished: no reservation is left behind.
         self.assertEqual(throttle.reserved_count, 0)
-        self.assertLessEqual(throttle.event_count + throttle.reserved_count, 5)
+        # event_count matches the committed failures (limit-1 held + 1 extra);
+        # the last one trips the block.
+        self.assertEqual(throttle.event_count, limit)
+        self.assertIsNotNone(throttle.blocked_until)
 
     @override_settings(
         AUTH_LOGIN_IP_MAX_FAILURES=5,
