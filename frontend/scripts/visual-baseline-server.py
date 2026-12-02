@@ -37,6 +37,7 @@ def main():
     from django.conf import settings
     from django.core.management import call_command
     from django.core.wsgi import get_wsgi_application
+    from django.db.models import DateField, DateTimeField
     from django.urls import re_path
     from django.views.static import serve
 
@@ -57,8 +58,21 @@ def main():
         asset = resource if is_asset else "index.html"
         return serve(request, asset, document_root=build)
 
+    real_date_pre_save = DateField.pre_save
+
+    def fixture_date_pre_save(field, instance, add):
+        # DateField(auto_now_add=True) uses datetime.date.today directly.
+        if not isinstance(field, DateTimeField) and (
+            field.auto_now or (field.auto_now_add and add)
+        ):
+            value = now.date()
+            setattr(instance, field.attname, value)
+            return value
+        return real_date_pre_save(field, instance, add)
+
     with (
         patch("django.utils.timezone.now", return_value=now),
+        patch.object(DateField, "pre_save", fixture_date_pre_save),
         make_server(
             "127.0.0.1", port, get_wsgi_application(), handler_class=QuietHandler
         ) as server,

@@ -353,8 +353,10 @@ locked dependencies at `b16af49`. Install those dependencies with `npm ci` and
 `uv sync --frozen`. The runner checks the archived source with TypeScript and
 records the source revision, dependency commit, lockfile SHA-256 digests, and
 runtime versions. It rejects a mismatched runtime and stores the adjusted
-reference separately; the original captures remain evidence of differences
-introduced by the upstream upgrade.
+reference separately. The current adjusted reference also freezes Django's
+`DateField(auto_now_add=True)` in the isolated server so Inventory creation
+labels cannot change at midnight. The original and initial adjusted captures
+remain evidence; neither is overwritten.
 
 ## Performance sweep with synthetic data
 

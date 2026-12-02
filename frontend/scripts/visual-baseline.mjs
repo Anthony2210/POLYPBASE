@@ -435,7 +435,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
   const compare = mode === 'compare' || mode === 'compare-extended';
   const reference = extended && (record || values.reference);
   const baselineName = values.adjusted
-    ? 'extended-adjusted-baseline'
+    ? 'extended-adjusted-fixed-date-baseline'
     : extended
       ? 'extended-baseline'
       : 'baseline';
@@ -456,6 +456,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
           'baseline',
           'extended-baseline',
           'extended-adjusted-baseline',
+          'extended-adjusted-fixed-date-baseline',
         ].includes(run))
     )
   ) {
@@ -516,6 +517,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
       chromium: browser.version(),
       node: process.version,
       platform: process.platform,
+      fixtureInstant: instant,
     };
     if (
       values.adjusted &&
