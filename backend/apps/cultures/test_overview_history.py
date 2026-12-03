@@ -14,7 +14,7 @@ from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-from .models import Box, BoxLocation, ThermalZone
+from .models import Box, BoxLocation, BoxMovement, ThermalZone
 from .serializers import BoxLocationSerializer
 
 
@@ -138,6 +138,49 @@ class OverviewHistoryTests(TestCase):
         )
         explicit_payload = self.get_overview(params={"months": 3})
         self.assertEqual(explicit_payload, payload)
+
+    def test_recorded_movements_are_scoped_and_windowed(self):
+        BiologicalMeasurement.objects.create(
+            box=self.box, measured_on=date(2026, 6, 1), polyp_count=0
+        )
+        older, recent, _future = [
+            BoxMovement.objects.create(
+                box=self.box,
+                to_thermal_zone=self.zone,
+                moved_at=datetime(2026, month, day, 9, tzinfo=timezone.utc),
+            )
+            for month, day in [(6, 2), (7, 3), (10, 4)]
+        ]
+        BoxMovement.objects.create(
+            box=self.foreign_box, to_thermal_zone=self.zone, moved_at=recent.moved_at
+        )
+        BoxLocation.objects.create(
+            box=self.box, thermal_zone=self.zone, starts_at=recent.moved_at
+        )
+
+        for params, expected in (
+            ({}, [recent]),
+            ({"history": "full"}, [older, recent]),
+        ):
+            with self.subTest(params=params):
+                rows = {
+                    row["id"]: row
+                    for row in self.get_overview(params=params)["results"]
+                }
+                points = rows[self.box.pk]["movements"]
+                self.assertEqual(
+                    [point["id"] for point in points], [move.pk for move in expected]
+                )
+                self.assertEqual(
+                    [datetime.fromisoformat(point["moved_at"]) for point in points],
+                    [move.moved_at for move in expected],
+                )
+                self.assertEqual(
+                    points[-1]["to_thermal_zone"],
+                    {"id": self.zone.pk, "name": self.zone.name},
+                )
+                self.assertEqual(rows[self.empty_box.pk]["movements"], [])
+                self.assertNotIn(self.foreign_box.pk, rows)
 
     def test_complete_scoped_location_succession_matches_detail_in_initial_window(self):
         previous_zone = ThermalZone.objects.create(
@@ -444,7 +487,7 @@ class OverviewHistoryTests(TestCase):
         self.get_overview(
             params=params
         )  # Initialize user preferences outside the budget.
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
 
@@ -465,7 +508,7 @@ class OverviewHistoryTests(TestCase):
                     polyp_count=week,
                 )
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             large = self.get_overview(params=params)
         self.assertEqual(len(large["results"]), 8)
         for box in large["results"][2:]:

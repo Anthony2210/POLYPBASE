@@ -34,7 +34,10 @@ import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
 import { useTemperatureSetpoints } from '../hooks/useTemperatureSetpoints';
 import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import { useBoxHistory, type BoxHistoryState } from '../hooks/useBoxHistory';
-import { projectBoxHistory } from '../utils/boxHistory';
+import {
+  projectBoxHistory,
+  recordedMovementChartEvent,
+} from '../utils/boxHistory';
 import BoxHistoryStatus from './BoxHistoryStatus';
 
 export type BoxTrackingChartLabels = {
@@ -510,17 +513,11 @@ export function buildLifecycleEvents(
   const events = new Map<string, LifecycleEvent>();
 
   movements.forEach((movement) => {
-    const date = movement.moved_at;
-    events.set(`move-${movement.id}`, {
-      id: `move-${movement.id}`,
-      date,
-      type: 'movement',
-      instant: movement.moved_at,
-      title: labels.movementEvent,
-      detail: movement.from_thermal_zone
-        ? `${movement.from_thermal_zone.name} -> ${movement.to_thermal_zone.name}`
-        : movement.to_thermal_zone.name,
-    });
+    const { kind, ...event } = recordedMovementChartEvent(
+      movement,
+      labels.movementEvent,
+    );
+    events.set(event.id, { ...event, type: kind });
   });
 
   lineage.parents.forEach((relation) => {

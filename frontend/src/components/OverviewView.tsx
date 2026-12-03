@@ -12,6 +12,7 @@ import {
   scopeOverviewTemperatures,
   type OverviewHistoryState,
 } from '../utils/overviewHistory';
+import { recordedMovementChartEvent } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader from './PageLoader';
@@ -538,6 +539,7 @@ function OverviewMiniChart({
       range: defaultWindow,
       measurements: box.measurements,
       locations: box.locations ?? [],
+      movements: box.movements ?? [],
       temperatures: scopeOverviewTemperatures(box),
       complete: box.history_complete === true,
       loading: false,
@@ -668,6 +670,9 @@ function OverviewMiniChart({
                 })) ?? null),
         }))}
         locations={locations}
+        events={history.movements.map((movement) =>
+          recordedMovementChartEvent(movement, t('movementEvent')),
+        )}
         temperatures={chartTemperatures}
         temperatureStatus={
           <>

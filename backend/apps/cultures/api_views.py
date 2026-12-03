@@ -771,6 +771,62 @@ class OverviewActiveBoxesAPIView(APIView):
                 }
             )
 
+        movements_by_box = defaultdict(list)
+        movement_start = (
+            min(
+                history_start_date,
+                min(earliest_measurement_by_box.values(), default=history_start_date),
+            )
+            if complete_history
+            else history_start_date
+        )
+        movements = (
+            BoxMovement.objects.filter(
+                box_id__in=box_ids,
+                moved_at__gte=timezone.make_aware(
+                    datetime.combine(movement_start, time.min), server_tz
+                ),
+                moved_at__lt=timezone.make_aware(
+                    datetime.combine(reference_date + timedelta(days=1), time.min),
+                    server_tz,
+                ),
+                to_thermal_zone__organization_id__in=organization_ids,
+            )
+            .filter(
+                Q(from_thermal_zone__isnull=True)
+                | Q(from_thermal_zone__organization_id__in=organization_ids)
+            )
+            .order_by("moved_at", "pk")
+            .values_list(
+                "box_id",
+                "pk",
+                "moved_at",
+                "from_thermal_zone_id",
+                "from_thermal_zone__name",
+                "to_thermal_zone_id",
+                "to_thermal_zone__name",
+            )
+        )
+        for (
+            box_id,
+            pk,
+            instant,
+            origin_id,
+            origin_name,
+            destination_id,
+            destination_name,
+        ) in movements:
+            movements_by_box[box_id].append(
+                {
+                    "id": pk,
+                    "moved_at": instant.isoformat(),
+                    "from_thermal_zone": {"id": origin_id, "name": origin_name}
+                    if origin_id is not None
+                    else None,
+                    "to_thermal_zone": {"id": destination_id, "name": destination_name},
+                }
+            )
+
         temperatures_by_zone = defaultdict(list)
         temperatures = (
             DailyTemperature.objects.filter(
@@ -842,6 +898,7 @@ class OverviewActiveBoxesAPIView(APIView):
                             box.id in app_tracked_box_ids,
                             earliest_measurement_by_box.get(box.id),
                         ),
+                        "movements": movements_by_box[box.id],
                         **per_box_status[box.id],
                     }
                     for box in boxes

@@ -2,6 +2,7 @@ import type {
   BiologicalMeasurement,
   BoxDetail,
   BoxLocation,
+  ChartBoxMovement,
   OverviewBox,
   OverviewMeasurementPoint,
   OverviewTemperaturePoint,
@@ -14,6 +15,7 @@ export type OverviewHistoryState = {
   range: OverviewRange;
   measurements: OverviewMeasurementPoint[];
   locations: BoxLocation[];
+  movements: ChartBoxMovement[];
   temperatures: OverviewTemperaturePoint[];
   complete: boolean;
   loading: boolean;
@@ -106,6 +108,7 @@ export function createOverviewHistory(
             detail.biological_measurements,
           ),
           locations: detail.locations,
+          movements: detail.movements ?? [],
           temperatures: detail.temperature_history ?? [],
           complete: true,
           loading: false,

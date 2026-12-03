@@ -1,9 +1,29 @@
 import type { Language, Translator } from '../i18n';
-import type { BoxLocation, ReadableUserIdentity } from '../types';
+import type {
+  BoxLocation,
+  ChartBoxMovement,
+  ReadableUserIdentity,
+} from '../types';
 import type {
   TrendEvent,
   TrendLocation,
 } from '../components/BiologicalTrendChart';
+
+export function recordedMovementChartEvent(
+  movement: ChartBoxMovement,
+  title: string,
+) {
+  return {
+    id: `move-${movement.id}`,
+    date: movement.moved_at,
+    instant: movement.moved_at,
+    kind: 'movement' as const,
+    title,
+    detail: movement.from_thermal_zone
+      ? `${movement.from_thermal_zone.name} -> ${movement.to_thermal_zone.name}`
+      : movement.to_thermal_zone.name,
+  } satisfies TrendEvent;
+}
 
 export type HistoryEvent = {
   id: string;

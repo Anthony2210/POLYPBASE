@@ -352,6 +352,7 @@ export type OverviewBox = {
     name: string;
   } | null;
   locations: BoxLocation[];
+  movements?: ChartBoxMovement[];
   measurements: OverviewMeasurementPoint[];
   temperatures: OverviewTemperaturePoint[];
 };
@@ -443,6 +444,11 @@ export type BoxMovement = {
   notes: string;
   user: string | null;
   user_identity: ReadableUserIdentity | null;
+};
+
+export type ChartBoxMovement = Pick<BoxMovement, 'id' | 'moved_at'> & {
+  from_thermal_zone: Pick<ThermalZoneSummary, 'id' | 'name'> | null;
+  to_thermal_zone: Pick<ThermalZoneSummary, 'id' | 'name'>;
 };
 
 export type LineageEvent = {

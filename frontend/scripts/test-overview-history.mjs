@@ -71,6 +71,7 @@ const trendChart = loadModule('../src/components/BiologicalTrendChart.tsx', {
   '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
   '../utils/environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
 });
+const boxHistory = loadModule('../src/utils/boxHistory.ts');
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
 const {
@@ -141,7 +142,14 @@ const detailTemperatures = [
     zone_name: 'Synthetic zone',
   },
 ];
+const olderMovement = {
+  id: 1,
+  moved_at: '2024-03-01T10:00:00Z',
+  from_thermal_zone: { id: 7, name: 'Synthetic origin' },
+  to_thermal_zone: { id: 1, name: 'Synthetic zone' },
+};
 const detail = {
+  movements: [olderMovement],
   id: 901,
   biological_measurements: [...measurements].reverse(),
   locations,
@@ -154,6 +162,7 @@ function initialState() {
       (point) => point.date >= recentRange.startDate,
     ),
     locations: [],
+    movements: [],
     temperatures: [{ date: '2026-10-03', average_temperature_c: 20 }],
     complete: false,
     loading: false,
@@ -495,6 +504,7 @@ test('recent-only initial data makes no GET; older selection commits complete Ap
     range: olderRange,
     measurements: expectedMeasurements,
     locations,
+    movements: [olderMovement],
     temperatures: detailTemperatures,
     complete: true,
     loading: false,
@@ -904,6 +914,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       BiologicalTrendChart,
       overviewDefaultRange,
       scopeOverviewTemperatures,
+      recordedMovementChartEvent: boxHistory.recordedMovementChartEvent,
       useTemperatureHistory,
       TemperatureHistoryStatus,
       useTemperatureChartActivation,
@@ -2330,6 +2341,7 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
         return { points: [], loading: false, failed: false, retry() {} };
       },
     },
+    '../utils/boxHistory': boxHistory,
     './TemperatureHistoryStatus': { default() {} },
     '../hooks/useHistoricalTemperatures': {
       useHistoricalTemperatures() {
