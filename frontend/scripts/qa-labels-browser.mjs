@@ -302,6 +302,12 @@ async function demoPage(
         )
       )
         return json({ count: 0, next: null, previous: null, results: [] });
+      if (
+        detailFixtures.some(
+          (box) => path === `/api/boxes/${box.id}/temperature-setpoints/`,
+        )
+      )
+        return json({ results: [] });
       const fixture = detailFixtures.find((box) =>
         [
           `/api/boxes/by-code/${box.global_code}/`,
