@@ -352,6 +352,7 @@ export type OverviewBox = {
     name: string;
   } | null;
   locations: BoxLocation[];
+  movements: BoxMovement[];
   measurements: OverviewMeasurementPoint[];
   temperatures: OverviewTemperaturePoint[];
 };

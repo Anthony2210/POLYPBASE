@@ -71,6 +71,7 @@ const trendChart = loadModule('../src/components/BiologicalTrendChart.tsx', {
   '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
   '../utils/environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
 });
+const { projectRecordedMovements } = loadModule('../src/utils/boxHistory.ts');
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
 const {
@@ -141,8 +142,13 @@ const detailTemperatures = [
     zone_name: 'Synthetic zone',
   },
 ];
+const detailMovements = [
+  { id: 84, kind: 'ordinary', moved_at: '2024-06-15T12:00:00Z' },
+  { id: 85, kind: 'unclassified', moved_at: '2026-09-10T12:00:00Z' },
+];
 const detail = {
   id: 901,
+  movements: detailMovements,
   biological_measurements: [...measurements].reverse(),
   locations,
   temperature_history: detailTemperatures,
@@ -154,6 +160,7 @@ function initialState() {
       (point) => point.date >= recentRange.startDate,
     ),
     locations: [],
+    movements: detailMovements.slice(1),
     temperatures: [{ date: '2026-10-03', average_temperature_c: 20 }],
     complete: false,
     loading: false,
@@ -495,6 +502,7 @@ test('recent-only initial data makes no GET; older selection commits complete Ap
     range: olderRange,
     measurements: expectedMeasurements,
     locations,
+    movements: detailMovements,
     temperatures: detailTemperatures,
     complete: true,
     loading: false,
@@ -672,6 +680,7 @@ for (const outcome of ['success', 'failure']) {
     await selection;
     assert.equal(history.state.measurements, history.initial.measurements);
     assert.equal(history.state.locations, history.initial.locations);
+    assert.equal(history.state.movements, history.initial.movements);
     assert.deepEqual(plain(history.state.range), recentRange);
     assert.equal(history.state.complete, false);
     assert.ok(!history.publications.some((state) => state.complete));
@@ -904,6 +913,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       BiologicalTrendChart,
       overviewDefaultRange,
       scopeOverviewTemperatures,
+      projectRecordedMovements,
       useTemperatureHistory,
       TemperatureHistoryStatus,
       useTemperatureChartActivation,
@@ -2325,6 +2335,7 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
       overviewDefaultRange,
       scopeOverviewTemperatures,
     },
+    '../utils/boxHistory': { projectRecordedMovements },
     '../hooks/useTemperatureHistory': {
       useTemperatureHistory() {
         return { points: [], loading: false, failed: false, retry() {} };
