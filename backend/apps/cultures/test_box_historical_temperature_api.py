@@ -19,10 +19,6 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .models import Box, BoxLocation, ThermalZone
-from .temperature_history import (
-    box_historical_temperature_queryset,
-    historical_temperature_history_points,
-)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -119,12 +115,6 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             {"start": start, "end": end, **params},
             HTTP_X_ORGANIZATION_ID=str((org or self.organization).pk),
         )
-
-    def display_points(self, box):
-        readings = box_historical_temperature_queryset(
-            box, start=date(2026, 1, 1), end=date(2026, 3, 31)
-        )
-        return historical_temperature_history_points(box, list(readings))
 
     def test_returns_week_points_without_inventing_a_day_and_keeps_zero_exact(self):
         self.reading(self.box, date(2026, 1, 7), "0")
@@ -236,7 +226,7 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             [point["thermal_zone_id"] for point in results],
             [zone_a.pk, zone_b.pk],
         )
-        origin, destination = self.display_points(self.box)
+        origin, destination = results
         self.assertEqual(origin["display_ends_at"], "2026-01-07T10:15:00+00:00")
         self.assertIsNone(origin.get("display_starts_at"))
         self.assertEqual(
@@ -249,7 +239,7 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         # Without recorded occupancy the zone stays unknown, never invented.
         other = self.get(box=self.second_box).json()["results"]
         self.assertEqual([point["thermal_zone_id"] for point in other], [None])
-        (unattributed,) = self.display_points(self.second_box)
+        (unattributed,) = other
         self.assertIsNone(unattributed.get("display_starts_at"))
         self.assertIsNone(unattributed.get("display_ends_at"))
 
@@ -267,9 +257,7 @@ class BoxHistoricalTemperatureAPITests(TestCase):
                 starts_at=datetime(2026, 1, day, hour, tzinfo=timezone.utc),
             )
         self.reading(self.box, date(2026, 1, 7), "16.50")
-        (attributed,) = self.get().json()["results"]
-        self.assertEqual(attributed["thermal_zone_id"], zones[2].pk)
-        (point,) = self.display_points(self.box)
+        (point,) = self.get().json()["results"]
         self.assertEqual(point["thermal_zone_id"], zones[2].pk)
         self.assertEqual(point["display_starts_at"], "2026-01-07T15:00:00+00:00")
         self.assertEqual(point["display_ends_at"], "2026-01-09T13:00:00+00:00")

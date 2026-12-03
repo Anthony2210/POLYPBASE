@@ -5,6 +5,8 @@ import { createTranslator } from '../i18n';
 import chartStyles from '../styles/components/biological-trend-chart.css?raw';
 
 import BiologicalTrendChart, {
+  type TrendEvent,
+  type TrendLocation,
   type TrendMeasurement,
   type TrendTemperature,
 } from './BiologicalTrendChart';
@@ -279,7 +281,279 @@ describe('BiologicalTrendChart tooltips', () => {
   });
 });
 
+const syntheticWeek = (
+  id: number | string,
+  date: string,
+  start: string,
+  end: string,
+  value: number,
+  zone_id: number,
+  bounds: NonNullable<
+    Pick<TrendTemperature, 'display_starts_at' | 'display_ends_at'>
+  > = {},
+): TrendTemperature => ({
+  date,
+  zone_id,
+  average_temperature_c: value,
+  ...bounds,
+  source_kind: typeof id === 'string' ? 'zone_setpoint' : 'historical_weekly',
+  week: { id, start, end, year: 2026, number: 2, valueText: String(value) },
+});
+
+function renderTemperatureCoverage(
+  temperatures: TrendTemperature[],
+  events: TrendEvent[] = [],
+  locations: TrendLocation[] = [],
+  startDate = '2026-01-05',
+  endDate = '2026-02-02',
+) {
+  const view = render(
+    <BiologicalTrendChart
+      {...{
+        startDate,
+        endDate,
+        labels,
+        temperatures,
+        measurements: [],
+        events,
+        locations,
+      }}
+    />,
+  );
+  return {
+    path:
+      view.container
+        .querySelector('.bio-trend-line.is-temperature')
+        ?.getAttribute('d') ?? '',
+    markerXs: Array.from(
+      view.container.querySelectorAll('g.bio-trend-event.is-movement'),
+      (marker) =>
+        Number(
+          marker.getAttribute('transform')?.match(/translate\(([0-9.-]+)/)?.[1],
+        ),
+    ),
+  };
+}
+
+function verticalSteps(path: string) {
+  return Array.from(path.matchAll(/H([0-9.]+)V([0-9.]+)/g), ([, x, y]) => ({
+    x: Number(x),
+    y: Number(y),
+  }));
+}
+
+function temperatureMarker(point: HTMLElement) {
+  const marker = point.querySelector('circle.bio-trend-temperature-marker');
+  return {
+    x: Number(marker?.getAttribute('cx')),
+    y: Number(marker?.getAttribute('cy')),
+  };
+}
+
 describe('BiologicalTrendChart temperature step line', () => {
+  it('uses the exact boundaries of several moves before the weekly anchor, including an equal-temperature move', () => {
+    const instants = [
+      '2026-01-07T08:00:00Z',
+      '2026-01-07T13:00:00Z',
+      '2026-01-07T20:00:00Z',
+    ];
+    const events = instants.map(
+      (instant, i): TrendEvent => ({
+        id: i,
+        kind: 'movement',
+        date: instant,
+        instant,
+        title: 'Synthetic transfer',
+      }),
+    );
+    const points = [
+      syntheticWeek(1, '2026-01-08', '2026-01-05', '2026-01-11', 12, 1, {
+        display_ends_at: instants[0],
+      }),
+      syntheticWeek('fill-2', '2026-01-07', '2026-01-07', '2026-01-07', 0, 2, {
+        display_starts_at: instants[0],
+        display_ends_at: instants[1],
+      }),
+      syntheticWeek('fill-3', '2026-01-07', '2026-01-07', '2026-01-07', 20, 3, {
+        display_starts_at: instants[1],
+        display_ends_at: instants[2],
+      }),
+      syntheticWeek('fill-4', '2026-01-09', '2026-01-07', '2026-01-11', 20, 4, {
+        display_starts_at: instants[2],
+      }),
+    ];
+    const { path, markerXs } = renderTemperatureCoverage(points, events);
+    expect(markerXs).toHaveLength(3);
+    expect(markerXs[0]).toBeLessThan(markerXs[1]);
+    expect(markerXs[1]).toBeLessThan(markerXs[2]);
+    const steps = verticalSteps(path);
+    expect(steps.map(({ x }) => x)).toEqual(markerXs.slice(0, 2));
+    expect(path).toContain(`H${markerXs[2]}H`);
+    expect(path).toMatch(/^M[\d.,]+(?:[HV][\d.]+)+$/);
+    const week = screen.getByRole('button', { name: /Semaine 2, 2026.*12/ });
+    expect(temperatureMarker(week).x).toBeLessThan(markerXs[0]);
+    fireEvent.mouseEnter(week);
+    expect(
+      within(tooltip() as HTMLElement).getByText(
+        '5 janv. 2026 - 11 janv. 2026',
+      ),
+    ).toBeTruthy();
+    expect(
+      temperatureMarker(
+        screen.getByRole('button', { name: /Semaine 2, 2026.*: 0 °C/ }),
+      ).y,
+    ).toBe(steps[0].y);
+  });
+
+  it('holds a manual override only for its day, resumes the same weekly value, then connects fill and probe days', () => {
+    const weekly = syntheticWeek(
+      1,
+      '2026-01-08',
+      '2026-01-05',
+      '2026-01-11',
+      12,
+      1,
+    );
+    const fill = syntheticWeek(
+      'fill',
+      '2026-01-13',
+      '2026-01-12',
+      '2026-01-14',
+      17,
+      1,
+    );
+    const daily = (
+      date: string,
+      average_temperature_c: number,
+      computed_from_probes: boolean,
+    ): TrendTemperature => ({
+      date,
+      average_temperature_c,
+      computed_from_probes,
+      zone_id: 1,
+    });
+    const { path } = renderTemperatureCoverage([
+      weekly,
+      fill,
+      daily('2026-01-08', 0, false),
+      daily('2026-01-15', 18, true),
+      daily('2026-01-16', 19, true),
+      daily('2026-01-19', 19, true),
+    ]);
+    // One supported run. The isolated probe after the outage remains a dot.
+    expect(path.match(/M/g)).toHaveLength(1);
+    const [manualStart, manualEnd, fillStart, probeStart, probeNext] =
+      verticalSteps(path);
+    expect(
+      temperatureMarker(
+        screen.getByRole('button', { name: /8 janv\. 2026, Température/ }),
+      ),
+    ).toEqual(manualStart);
+    const weeklyMarker = temperatureMarker(
+      screen.getByRole('button', { name: /Semaine 2, 2026.*12/ }),
+    );
+    expect(weeklyMarker.y).toBe(manualEnd.y);
+    expect(weeklyMarker.x).toBeLessThan(manualStart.x);
+    expect(manualEnd.x - manualStart.x).toBeCloseTo(probeNext.x - probeStart.x);
+    expect(fillStart.x).toBeGreaterThan(manualEnd.x);
+    expect(
+      screen
+        .getByRole('button', { name: /19 janv\. 2026, Température/ })
+        .querySelector('.is-isolated'),
+    ).not.toBeNull();
+  });
+
+  it('resumes weekly coverage after an overlapping probe day and does not choose between conflicting daily observations', () => {
+    const weekly = syntheticWeek(
+      1,
+      '2026-01-08',
+      '2026-01-05',
+      '2026-01-11',
+      12,
+      1,
+    );
+    const probe = {
+      date: '2026-01-07',
+      average_temperature_c: 20,
+      computed_from_probes: true,
+      zone_id: 1,
+    };
+    const conflict = { ...probe, date: '2026-01-09' };
+    const { path } = renderTemperatureCoverage([
+      weekly,
+      probe,
+      conflict,
+      { ...conflict, zone_id: 2, average_temperature_c: 22 },
+    ]);
+    const steps = verticalSteps(path);
+    expect(steps).toHaveLength(2);
+    expect(path.match(/M/g)).toHaveLength(2);
+    expect(
+      temperatureMarker(
+        screen.getByRole('button', { name: /7 janv\. 2026, Température/ }),
+      ),
+    ).toEqual(steps[0]);
+    const overlapping = screen.getAllByRole('button', {
+      name: /9 janv\. 2026, Température/,
+    });
+    const [a, b] = overlapping.map(temperatureMarker);
+    expect(a.x).toBe(b.x);
+    expect(a.y).not.toBe(b.y);
+    expect(
+      overlapping.every((point) => point.querySelector('.is-isolated') != null),
+    ).toBe(true);
+  });
+
+  it('breaks coverage at missing weeks and inactivity without extending a manual reading across a zoom boundary', () => {
+    const weekly = syntheticWeek(
+      1,
+      '2026-01-08',
+      '2026-01-05',
+      '2026-01-11',
+      12,
+      1,
+    );
+    const later = syntheticWeek(
+      2,
+      '2026-01-22',
+      '2026-01-19',
+      '2026-01-25',
+      20,
+      1,
+    );
+    const manual = {
+      date: '2026-01-08',
+      average_temperature_c: 0,
+      computed_from_probes: false,
+    };
+    const events: TrendEvent[] = [
+      {
+        id: 'stop',
+        kind: 'deactivation',
+        date: '2026-01-21',
+        instant: '2026-01-21T10:00:00Z',
+        title: 'Stopped',
+      },
+      {
+        id: 'start',
+        kind: 'reactivation',
+        date: '2026-01-23',
+        instant: '2026-01-23T10:00:00Z',
+        title: 'Resumed',
+      },
+    ];
+    const { path } = renderTemperatureCoverage(
+      [weekly, manual, later],
+      events,
+      [],
+      '2026-01-09',
+    );
+    expect(path.match(/M/g)).toHaveLength(3);
+    expect(path).not.toContain('V');
+    expect(
+      screen.queryByRole('button', { name: /8 janv\. 2026, Température/ }),
+    ).toBeNull();
+  });
   it('draws weekly and isolated daily readings as dots and keeps connected zero visible', () => {
     const { container } = render(
       <>
