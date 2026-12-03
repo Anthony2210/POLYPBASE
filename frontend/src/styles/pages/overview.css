@@ -77,9 +77,9 @@
   display: grid;
   align-content: center;
   gap: 8px;
-  font-size: 0.82rem;
-  font-weight: 750;
-  line-height: 1.15;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold-strong);
+  line-height: var(--line-height-heading);
 }
 
 .overview-summary-actions span::after {
@@ -97,7 +97,7 @@
 .overview-summary-actions strong {
   color: var(--status-color);
   font-size: 1.6rem;
-  line-height: 1;
+  line-height: var(--line-height-single);
   font-variant-numeric: tabular-nums;
 }
 
@@ -210,18 +210,18 @@
 .overview-zone-progress-copy > strong {
   overflow: hidden;
   color: var(--color-primary-hover);
-  font-size: 0.88rem;
-  font-weight: 800;
-  line-height: 1.15;
+  font-size: var(--font-size-ui-088);
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-heading);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .overview-zone-progress-copy > small {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
 }
 
 .overview-zone-progress-count {
@@ -235,15 +235,15 @@
 
 .overview-zone-progress-count strong {
   color: var(--status-color);
-  font-size: 1.25rem;
-  font-weight: 850;
-  line-height: 1;
+  font-size: var(--font-size-ui-125);
+  font-weight: var(--font-weight-heavy-strong);
+  line-height: var(--line-height-single);
 }
 
 .overview-zone-progress-count span {
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-heavy);
 }
 
 .overview-zone-progress-card.is-active :is(strong, small, em, span) {
@@ -278,26 +278,26 @@
 
 .overview-filters-header strong {
   color: var(--color-ink);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
 }
 
 .overview-filters-header span {
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .overview-filters-header span b {
   color: var(--color-primary-hover);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .overview-filters-header button {
   padding: 2px 0;
   color: var(--color-primary-hover);
-  font-size: 0.74rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-bold-strong);
   background: transparent;
   border: 0;
   border-bottom: 1px solid currentColor;
@@ -321,8 +321,8 @@
   min-width: 0;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .overview-sort-buttons {
@@ -340,8 +340,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-heavy);
   background: transparent;
   border: 0;
   border-radius: 5px;
@@ -445,16 +445,16 @@
   color: var(--color-primary-hover);
   font-size: 0.98rem;
   font-style: italic;
-  font-weight: 850;
-  line-height: 1.15;
+  font-weight: var(--font-weight-heavy-strong);
+  line-height: var(--line-height-heading);
   overflow-wrap: anywhere;
 }
 
 .overview-box-identity span,
 .overview-zone-label {
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.15;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-heading);
   overflow-wrap: anywhere;
 }
 
@@ -482,10 +482,10 @@
 
 .overview-reading-age strong {
   color: var(--color-on-solid);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
   font-style: normal;
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
   white-space: nowrap;
 }
 
@@ -496,8 +496,8 @@
   justify-self: end;
   overflow-wrap: anywhere;
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-line-soft);
   border-radius: var(--radius-xs);
@@ -514,7 +514,7 @@
   padding: 0 var(--space-5);
   justify-self: center;
   color: var(--color-primary-hover);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -567,17 +567,17 @@
   }
 
   .overview-box-identity strong {
-    font-size: 1rem;
+    font-size: var(--font-size-ui-100);
   }
   .overview-box-identity span,
   .overview-zone-label {
-    font-size: 0.78rem;
+    font-size: var(--font-size-ui-078);
   }
   .overview-reading-age strong {
-    font-size: 0.76rem;
+    font-size: var(--font-size-ui-076);
   }
   .overview-zone-button {
-    font-size: 0.8rem;
+    font-size: var(--font-size-ui-080);
   }
 }
 
@@ -612,13 +612,13 @@
   }
   .overview-summary-actions span {
     gap: 6px;
-    font-size: 0.72rem;
+    font-size: var(--font-size-ui-072);
   }
   .overview-summary-actions span::after {
     width: 22px;
   }
   .overview-summary-actions strong {
-    font-size: 1.35rem;
+    font-size: var(--font-size-ui-135);
   }
   .overview-zone-progress-list[data-layout] {
     grid-template-columns: minmax(0, 1fr);

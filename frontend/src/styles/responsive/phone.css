@@ -139,7 +139,7 @@
     padding: 0 5px;
     overflow: hidden;
     text-align: center;
-    font-size: 0.75rem;
+    font-size: var(--font-size-ui-075);
     text-overflow: ellipsis;
     white-space: nowrap;
     border-radius: var(--radius-pill);
@@ -192,7 +192,7 @@
   }
 
   .entity-header h2 {
-    font-size: 2rem;
+    font-size: var(--font-size-ui-200);
     white-space: normal;
   }
 

@@ -59,9 +59,9 @@
 .entity-header .box-page-label {
   margin-bottom: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-style: italic;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .entity-header h2 {
@@ -69,6 +69,6 @@
   overflow-wrap: anywhere;
   font-size: 2.5rem;
   font-style: italic;
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
 }

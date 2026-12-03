@@ -21,8 +21,8 @@
     border-radius: calc(var(--radius-sm) - 1px);
     background: transparent;
     color: var(--color-ink-soft);
-    font-size: 0.8rem;
-    font-weight: 650;
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
     white-space: nowrap;
     cursor: pointer;
   }
@@ -40,7 +40,7 @@
   .control button[aria-pressed="true"] {
     background: var(--color-primary-soft);
     color: var(--color-primary-hover);
-    font-weight: 800;
+    font-weight: var(--font-weight-heavy);
   }
 
   .control button:focus-visible {

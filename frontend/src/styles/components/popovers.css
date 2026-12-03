@@ -16,7 +16,7 @@
   width: min(320px, calc(100vw - 24px));
   gap: var(--space-3);
   padding: var(--space-3);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   overflow-wrap: anywhere;
 }
 
@@ -32,8 +32,8 @@
 .dna-validation-heading h3 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-body);
 }
 
 .dna-validation-facts {
@@ -50,8 +50,8 @@
 
 .dna-validation-facts dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 .dna-validation-facts dd {
@@ -61,8 +61,8 @@
   gap: var(--space-2);
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-bold);
 }
 
 .dna-validation-facts dd a {
@@ -110,8 +110,8 @@
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-danger-hover);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   text-align: left;
   background: transparent;
   border: 0;
@@ -160,8 +160,8 @@
   min-height: 36px;
   padding: 6px var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   text-align: left;
   background: transparent;
   border: 0;
@@ -187,8 +187,8 @@
 .audit-linked-actions-heading h3 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-body);
 }
 
 .audit-linked-actions-heading button {
@@ -225,18 +225,18 @@
 }
 .audit-linked-actions-list time {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-variant-numeric: tabular-nums;
 }
 .audit-linked-action-author {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 .audit-linked-action-summary {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold);
 }
 
 .audit-linked-actions-state {
@@ -246,7 +246,7 @@
   align-content: center;
   gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .audit-linked-actions-state p {
@@ -271,7 +271,7 @@
 .box-inventory-suggestion-popover > strong {
   display: block;
   color: var(--color-ink);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .box-inventory-suggestion-popover dl {
@@ -282,13 +282,13 @@
 
 .box-inventory-suggestion-popover dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
 }
 
 .box-inventory-suggestion-popover dd {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   text-align: right;
 }
@@ -297,8 +297,8 @@
   margin: var(--space-2) 0 0;
   padding-top: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
   border-top: 1px solid var(--color-line);
 }
 
@@ -327,7 +327,7 @@
 }
 .box-tracking-preview-heading span {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
   font-style: italic;
 }
 
@@ -380,7 +380,7 @@
   padding: var(--space-4);
   align-content: center;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .box-tracking-preview-state button {

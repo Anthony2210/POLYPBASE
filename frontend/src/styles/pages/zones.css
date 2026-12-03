@@ -121,11 +121,11 @@
 
 :is(.zone-card-reading, .zone-card-fact) small {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 
 .zone-card-reading strong {
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 
 .zone-card-reading.is-primary strong {
@@ -171,7 +171,7 @@
 }
 
 .zone-card-fact > strong {
-  font-size: 0.92rem;
+  font-size: var(--font-size-ui-092);
 }
 
 .zone-card-fact-heading {
@@ -226,8 +226,8 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--color-primary-hover);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-heavy);
   white-space: nowrap;
   background: var(--color-surface);
   border: 1px solid
@@ -246,8 +246,8 @@
   padding-inline: 6px;
   place-items: center;
   color: var(--color-on-solid);
-  font-size: 0.7rem;
-  line-height: 1;
+  font-size: var(--font-size-ui-070);
+  line-height: var(--line-height-single);
   background: var(--color-primary);
   border-radius: var(--radius-pill);
 }
@@ -294,8 +294,8 @@
 
 .zone-species-heading small {
   color: var(--color-primary-hover);
-  font-size: 0.68rem;
-  font-weight: 850;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-heavy-strong);
 }
 
 .zone-species-heading h2 {
@@ -310,7 +310,7 @@
 
 .zone-species-heading > div > span {
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .zone-species-heading p {
@@ -323,13 +323,13 @@
 
 .zone-species-heading p strong {
   color: var(--color-primary-hover);
-  font-size: 1.2rem;
+  font-size: var(--font-size-ui-120);
 }
 
 .zone-species-heading p span {
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
 }
 
 .zone-strain-list {
@@ -368,7 +368,7 @@
 .zone-strain-heading small {
   color: var(--color-muted);
   font-size: 0.67rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .zone-strain-heading strong {
@@ -380,8 +380,8 @@
 
 .zone-strain-heading > span {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -452,7 +452,7 @@
   align-items: baseline;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   white-space: nowrap;
 }
 
@@ -482,13 +482,13 @@
 .zone-directory-dates small {
   color: var(--color-muted);
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .zone-directory-dates :is(time, strong) {
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -600,7 +600,7 @@
 
 .zone-temperature-modal-heading h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
 }
 
 .zone-operational-layout {
@@ -625,7 +625,7 @@
 
 .zone-functional-section h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -636,13 +636,13 @@
 }
 
 .zone-section-reading strong {
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   font-variant-numeric: tabular-nums;
 }
 
 .zone-section-reading :is(time, span) {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-variant-numeric: tabular-nums;
 }
 
@@ -691,7 +691,7 @@
 
 .zone-salinity-section .metric strong {
   color: var(--color-primary-hover);
-  font-size: 1.35rem;
+  font-size: var(--font-size-ui-135);
   font-variant-numeric: tabular-nums;
 }
 
@@ -739,7 +739,7 @@
 
 .zone-probe-list span {
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .zone-probe-list p span::before {
@@ -757,7 +757,7 @@
 }
 
 .zone-recent-movements > h2 {
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -779,8 +779,8 @@
   justify-content: flex-end;
   gap: var(--space-2) var(--space-4);
   color: var(--color-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-bold);
 }
 
 .zone-movement-flow-legend span {
@@ -812,7 +812,7 @@
 .zone-movement-flow-week {
   fill: var(--color-muted);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -862,7 +862,7 @@
 
 .zone-recent-movement-column h3 {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
 }
 
 .zone-movement-list {
@@ -938,7 +938,7 @@
 .zone-movement-interval,
 .zone-movement-row time {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
 }
 
 .zone-movement-row time {
@@ -990,7 +990,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   border-top: 1px solid var(--color-line);
 }
 
@@ -1052,7 +1052,7 @@
   .zone-sheet-title h2 {
     overflow: hidden;
     max-width: calc(100vw - 106px);
-    font-size: 2rem;
+    font-size: var(--font-size-ui-200);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1169,7 +1169,7 @@
 
 @media (max-width: 420px) {
   .zone-inline-editor input {
-    font-size: 1rem;
+    font-size: var(--font-size-ui-100);
   }
 
   .zone-temperature-modal .zone-inline-editor {
@@ -1234,7 +1234,7 @@
 
 .zone-probe-chart-heading h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 
 .zone-probe-chart-title {
@@ -1274,8 +1274,8 @@
   gap: var(--space-2);
   color: var(--color-ink-soft);
   font: inherit;
-  font-size: 0.84rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-084);
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
@@ -1321,8 +1321,8 @@
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .zone-probe-range-form input {

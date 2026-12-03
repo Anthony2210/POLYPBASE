@@ -107,7 +107,7 @@
   display: block;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 0.92rem;
+  font-size: var(--font-size-ui-092);
   opacity: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -177,7 +177,7 @@
   color: var(--color-ink);
   background: var(--color-warning-soft);
   text-align: center;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .page-heading,
@@ -219,8 +219,8 @@
 .organization-menu-title {
   margin: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
   text-transform: uppercase;
 }
 
@@ -309,29 +309,29 @@
 
 .organization-choice-card > span:last-child {
   color: var(--color-primary-hover);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .organization-menu > button > span:last-child {
   flex: 0 0 auto;
   color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-heavy);
 }
 
 .eyebrow {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
 }
 
 .brand-block .eyebrow {
   margin: 0 0 2px;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold-strong);
   text-transform: uppercase;
 }
 

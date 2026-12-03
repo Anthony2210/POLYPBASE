@@ -323,8 +323,8 @@
     align-content: center;
     gap: var(--space-1);
     padding-inline: var(--space-3);
-    font-size: 0.82rem;
-    font-weight: 700;
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-bold);
     white-space: nowrap;
   }
 

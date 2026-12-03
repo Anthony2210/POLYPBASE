@@ -71,13 +71,13 @@
 
 .box-inventory-batch-metrics dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
   font-weight: 720;
 }
 
 .box-inventory-batch-metrics dd {
   margin: 3px 0 0;
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
   font-weight: 820;
 }
 
@@ -91,8 +91,8 @@
 .box-inventory-batch-history-note p {
   margin: 4px 0 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-body-relaxed);
 }
 
 .box-inventory-batch-boxes,
@@ -103,7 +103,7 @@
 .box-inventory-batch-boxes h3,
 .box-inventory-batch-result-list h3 {
   margin: 0 0 var(--space-2);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .box-inventory-batch-boxes ul,
@@ -164,12 +164,12 @@
 
 .box-inventory-batch-result-summary span {
   display: grid;
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-weight: 740;
 }
 
 .box-inventory-batch-result-summary strong {
-  font-size: 1.2rem;
+  font-size: var(--font-size-ui-120);
 }
 
 .box-inventory-batch-result-list.is-failure li {
@@ -199,12 +199,12 @@
   display: block;
   margin-bottom: 2px;
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-weight: 760;
 }
 
 .box-lifecycle-heading h2 {
-  font-size: 1.2rem;
+  font-size: var(--font-size-ui-120);
   font-style: italic;
 }
 
@@ -253,13 +253,13 @@
 .box-lifecycle-identity small,
 .box-lifecycle-identity em {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 .box-lifecycle-identity em {
   flex: 0 0 auto;
   font-style: normal;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .box-lifecycle-status-choice {
@@ -275,7 +275,7 @@
 .box-lifecycle-field > span {
   margin-bottom: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-weight: 760;
 }
 
@@ -290,7 +290,7 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
@@ -339,11 +339,11 @@
 
 .box-lifecycle-last-location small {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 .box-lifecycle-last-location strong {
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 .box-lifecycle-last-location button {
@@ -353,8 +353,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
   cursor: pointer;
 }
 
@@ -371,8 +371,8 @@
 
 .box-lifecycle-warning p {
   margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-080);
+  line-height: var(--line-height-body-relaxed);
 }
 
 .box-lifecycle-history-check {
@@ -401,8 +401,8 @@
 
 .box-lifecycle-history-check small {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-072);
+  line-height: var(--line-height-body);
 }
 
 .box-lifecycle-error {
@@ -436,13 +436,13 @@
 .box-inventory-batch-boxes li strong,
 .box-inventory-batch-result-list li strong {
   color: var(--color-primary-hover);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .box-inventory-batch-boxes li span,
 .box-inventory-batch-result-list li span {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   text-align: right;
 }
 
@@ -467,7 +467,7 @@
 }
 
 .modal-heading h2 {
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
   font-style: italic;
 }
 
@@ -513,7 +513,7 @@
 
 .tablet-scanner-modal-heading h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-ui-125);
   font-style: italic;
 }
 
@@ -525,7 +525,7 @@
 
 .modal-heading :is(p, span) {
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .confirm-action-backdrop {
@@ -559,15 +559,15 @@
 .confirm-action-heading p {
   margin-bottom: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
 }
 
 .confirm-action-heading h2 {
-  font-size: 1.35rem;
+  font-size: var(--font-size-ui-135);
   font-style: italic;
-  line-height: 1.1;
+  line-height: var(--line-height-heading-tight);
 }
 
 .confirm-action-mark {
@@ -576,7 +576,7 @@
   height: 44px;
   place-items: center;
   color: var(--color-primary-hover);
-  font-weight: 850;
+  font-weight: var(--font-weight-heavy-strong);
   background: var(--color-primary-soft);
   border-radius: var(--radius-md);
 }
@@ -595,7 +595,7 @@
   margin: 0;
   padding: var(--space-4) var(--space-5) 0;
   color: var(--color-muted);
-  line-height: 1.5;
+  line-height: var(--line-height-prose);
 }
 
 .confirm-action-details {
@@ -616,14 +616,14 @@
 .confirm-action-details dt {
   margin-bottom: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 
 .confirm-action-details dd {
   margin: 0;
   overflow-wrap: anywhere;
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .confirm-action-footer {

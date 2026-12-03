@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -1110,7 +1111,7 @@ test('only audited operational movements receive the POLYPBASE label without cha
 
 test('historical interval and exact date share typography and can wrap in the temporal column', () => {
   assert.match(
-    css,
+    resolveTypography(css),
     /\.movement-timeline time,\s*\.movement-timeline \.movement-interval\s*\{[^}]*font-size: 0?\.76rem;[^}]*line-height: 1\.5;[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/,
   );
 });

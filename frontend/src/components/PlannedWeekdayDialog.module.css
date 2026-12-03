@@ -6,21 +6,21 @@
   .help {
     margin: 0;
     color: var(--color-muted);
-    font-size: 0.86rem;
+    font-size: var(--font-size-ui-086);
   }
 
   .field {
     display: grid;
     min-width: 0;
     gap: var(--space-1);
-    font-size: 0.8rem;
-    font-weight: 650;
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
   }
 
   .field select {
     min-height: 44px;
-    font-size: 1rem;
-    font-weight: 650;
+    font-size: var(--font-size-ui-100);
+    font-weight: var(--font-weight-semibold-strong);
     border-color: var(--color-line-strong);
   }
 }

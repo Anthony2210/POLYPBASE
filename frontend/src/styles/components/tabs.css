@@ -13,7 +13,7 @@
   min-height: 34px;
   padding: 0 var(--space-4);
   color: var(--color-muted);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   border-radius: var(--radius-pill);

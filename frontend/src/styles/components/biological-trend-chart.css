@@ -52,7 +52,7 @@
   fill: var(--color-muted);
   font-family: inherit;
   font-size: var(--chart-axis-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
 }
 .bio-trend-temperature-axis .bio-trend-value-label {
@@ -214,7 +214,7 @@
   font-family: inherit;
   font-size: var(--chart-date-size);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .bio-trend-line {
@@ -386,7 +386,7 @@
   stroke-width: 2.4;
   paint-order: stroke fill;
   font-size: 0.52rem;
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   letter-spacing: 0;
   text-transform: uppercase;
 }
@@ -423,7 +423,7 @@
   fill: var(--color-muted);
   font-family: inherit;
   font-size: var(--chart-axis-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .bio-trend-label.is-end,
@@ -433,8 +433,8 @@
 
 .bio-trend-empty {
   fill: var(--color-ink-soft);
-  font-size: 0.74rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-bold-strong);
   text-anchor: middle;
 }
 
@@ -455,8 +455,8 @@
   overscroll-behavior: contain;
   visibility: hidden;
   color: var(--color-ink);
-  font-size: 0.8rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-080);
+  line-height: var(--line-height-body-relaxed);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   background: var(--color-surface);
@@ -467,8 +467,8 @@
 
 .bio-trend-tooltip small {
   color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-075);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .bio-trend-tooltip.is-pinned {
@@ -518,13 +518,13 @@
   color: var(--color-temperature);
 }
 .bio-trend-tooltip-values strong {
-  font-size: 1.2rem;
-  font-weight: 750;
-  line-height: 1.15;
+  font-size: var(--font-size-ui-120);
+  font-weight: var(--font-weight-bold-strong);
+  line-height: var(--line-height-heading);
 }
 .bio-trend-tooltip-values .is-salinity strong {
   color: var(--color-ink);
-  font-size: 0.9rem;
+  font-size: var(--font-size-ui-090);
 }
 .bio-trend-tooltip-values .is-temperature strong {
   white-space: nowrap;
@@ -557,7 +557,7 @@
   strong {
   min-width: 0;
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .bio-trend.is-compact {

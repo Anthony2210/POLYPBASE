@@ -69,8 +69,8 @@
 
 .search-field span {
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-bold);
 }
 
 .search-field input {
@@ -79,7 +79,7 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
-  font-size: 0.9rem;
+  font-size: var(--font-size-ui-090);
   font-weight: 620;
   transition:
     border-color var(--transition-fast),
@@ -95,7 +95,7 @@
   color: var(--color-ink-soft);
   font-family: var(--font-display);
   font-style: italic;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   opacity: 0.78;
 }
 
@@ -107,7 +107,7 @@
   display: grid;
   min-width: 0;
   gap: 6px;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 .search-field.is-control-deck label {
@@ -206,7 +206,7 @@
   background: transparent;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .recent-strip button:hover {
@@ -237,7 +237,7 @@
 .recent-box-meta {
   margin-top: 2px;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
 }
 
 .recent-strip strong,
@@ -271,7 +271,7 @@
 }
 
 .suggestion-panel .section-title h2 {
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .suggestion-list {
@@ -336,7 +336,7 @@
 .suggestion-reading strong,
 .suggestion-location strong {
   overflow: hidden;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -384,7 +384,7 @@
   }
 
   .recent-panel .section-title h2 {
-    font-size: 0.92rem;
+    font-size: var(--font-size-ui-092);
   }
 
   .pilotage-search-surface .suggestion-panel .section-title {
@@ -396,13 +396,13 @@
 
   .pilotage-search-surface .suggestion-panel .section-title h2 {
     color: var(--color-ink-soft);
-    font-size: 0.74rem;
-    font-weight: 750;
+    font-size: var(--font-size-ui-074);
+    font-weight: var(--font-weight-bold-strong);
   }
 
   .pilotage-search-surface .suggestion-panel .section-title span {
     font-variant-numeric: tabular-nums;
-    font-weight: 750;
+    font-weight: var(--font-weight-bold-strong);
   }
 
   .pilotage-search-surface
@@ -423,18 +423,18 @@
   .suggestion-identity strong {
     overflow-wrap: break-word;
     color: var(--color-primary-hover);
-    font-size: 0.86rem;
+    font-size: var(--font-size-ui-086);
     font-style: italic;
-    font-weight: 800;
-    line-height: 1.25;
+    font-weight: var(--font-weight-heavy);
+    line-height: var(--line-height-compact-relaxed);
   }
 
   .suggestion-context strong {
     overflow: hidden;
     color: var(--color-ink-soft);
-    font-size: 0.78rem;
+    font-size: var(--font-size-ui-078);
     font-style: italic;
-    font-weight: 650;
+    font-weight: var(--font-weight-semibold-strong);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -488,8 +488,8 @@
     overflow: visible;
     color: var(--color-primary-hover);
     font-style: italic;
-    font-weight: 800;
-    line-height: 1.25;
+    font-weight: var(--font-weight-heavy);
+    line-height: var(--line-height-compact-relaxed);
     overflow-wrap: anywhere;
     text-overflow: clip;
     white-space: normal;
@@ -497,7 +497,7 @@
 
   .recent-strip button > small {
     color: var(--color-muted);
-    font-size: 0.72rem;
+    font-size: var(--font-size-ui-072);
     font-style: italic;
   }
 
@@ -526,7 +526,7 @@
   background: transparent;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .create-box-toggle > span {
@@ -536,11 +536,11 @@
   place-items: center;
   color: var(--color-primary);
   background: transparent;
-  line-height: 1;
+  line-height: var(--line-height-single);
 }
 
 .create-box-toggle strong {
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .create-box-toggle:hover {
@@ -600,7 +600,7 @@
 }
 .create-box-form :is(label > span, legend) {
   color: var(--color-ink-soft);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 .create-box-form :is(input, select) {
   min-height: 40px;
@@ -616,7 +616,7 @@
   gap: 6px;
   margin: 0;
   padding: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   border: 0;
 }
 
@@ -636,7 +636,7 @@
 }
 
 .recent-panel .section-title span {
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .recent-box-meta span:first-child {
@@ -647,7 +647,7 @@
 }
 
 .suggestion-panel .section-title span {
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .create-box-locked-strain-legend svg {
@@ -706,8 +706,8 @@
   padding-inline: 44px 52px;
   border: 0;
   border-radius: 0;
-  font-size: 0.92rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-092);
+  font-weight: var(--font-weight-semibold-strong);
   box-shadow: none;
 }
 
@@ -733,8 +733,8 @@
   padding: 6px 12px;
   overflow-wrap: anywhere;
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line-soft);
 }
@@ -776,20 +776,20 @@
 }
 .strain-picker-option-main strong {
   overflow-wrap: anywhere;
-  font-size: 0.84rem;
+  font-size: var(--font-size-ui-084);
 }
 
 .strain-picker-option-main small {
   overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .recent-strip button > small {
   overflow: hidden;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -802,8 +802,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
@@ -812,7 +812,7 @@
   margin: 0;
   padding: 12px;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .created-box-identifier {
@@ -830,8 +830,8 @@
 .created-box-identifier-title {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-bold);
 }
 .created-box-identifier-value {
   margin: 0;
@@ -840,7 +840,7 @@
 .created-box-identifier-code {
   display: block;
   color: var(--color-ink);
-  font-size: 1.35rem;
+  font-size: var(--font-size-ui-135);
   font-weight: 760;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -880,14 +880,14 @@
   align-items: center;
   gap: 6px 8px;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .create-box-retry-now {
   padding: 0;
   color: var(--color-primary-hover);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   text-decoration: underline;
   background: none;
   border: 0;
@@ -1165,14 +1165,14 @@
     color: var(--color-on-solid);
     background: rgb(16 25 35 / 76%);
     border-radius: var(--radius-pill);
-    font-size: 0.72rem;
+    font-size: var(--font-size-ui-072);
     font-weight: 760;
   }
 
   .scanner-status {
     margin: 0;
     color: var(--color-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-ui-082);
     text-align: center;
   }
 
@@ -1228,7 +1228,7 @@
   }
   .tablet-lookup-tabs button {
     min-height: 44px;
-    font-size: 0.86rem;
+    font-size: var(--font-size-ui-086);
   }
   .tablet-scanner-panel {
     min-height: min(390px, calc(100svh - 285px));
@@ -1315,7 +1315,7 @@
     background: var(--color-surface);
     border-color: rgb(13 120 144 / 18%);
     border-radius: var(--radius-pill);
-    font-weight: 800;
+    font-weight: var(--font-weight-heavy);
   }
 
   .create-box-toggle > span {
@@ -1327,7 +1327,7 @@
   }
 
   .create-box-toggle strong {
-    font-size: 0.86rem;
+    font-size: var(--font-size-ui-086);
   }
 
   .create-box-panel:not(.is-modal):has(.create-box-form) {
@@ -1408,11 +1408,11 @@
   }
   .create-box-form :is(input, select) {
     min-height: var(--touch-target);
-    font-size: 16px;
+    font-size: var(--font-size-mobile-input);
   }
   .create-box-form textarea {
     min-height: 92px;
-    font-size: 16px;
+    font-size: var(--font-size-mobile-input);
   }
   .strain-picker-list {
     max-height: 45dvh;
@@ -1421,7 +1421,7 @@
     min-height: var(--touch-target);
   }
   .created-box-identifier-code {
-    font-size: 1.2rem;
+    font-size: var(--font-size-ui-120);
   }
 
   .create-box-form .create-box-actions {

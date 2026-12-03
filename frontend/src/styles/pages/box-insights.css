@@ -16,7 +16,7 @@
   min-width: 0;
   min-height: 44px;
   padding: var(--space-2);
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -31,7 +31,7 @@
 
 .insight-heading h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--font-size-ui-105);
   font-style: italic;
 }
 
@@ -40,7 +40,7 @@
   min-height: 38px;
   padding-inline: var(--space-3);
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
@@ -67,8 +67,8 @@
   min-height: 44px;
   padding-inline: var(--space-2);
   color: var(--color-primary-hover);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold);
   white-space: normal;
   overflow-wrap: anywhere;
   background: transparent;
@@ -130,8 +130,8 @@
 .movement-timeline .movement-interval {
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.5;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-prose);
   font-variant-numeric: tabular-nums;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -144,7 +144,7 @@
 }
 .movement-event {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 .movement-locations {
   display: flex;
@@ -152,8 +152,8 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-bold);
 }
 .movement-locations > span {
   min-width: 0;
@@ -162,16 +162,16 @@
 .movement-arrow,
 .movement-destination-label {
   color: var(--color-muted);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 .movement-timeline small {
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 .movement-timeline p {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   white-space: pre-line;
 }
 .movement-empty {
@@ -223,7 +223,7 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-warning-hover);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   text-align: center;
   background: var(--color-warning-soft);
   border: 1px solid color-mix(in srgb, var(--color-warning) 42%, transparent);
@@ -244,7 +244,7 @@
   min-height: 38px;
   padding-inline: var(--space-3);
   color: inherit;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
@@ -321,15 +321,15 @@
 .measurement-history-box-code {
   display: block;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
 }
 .measurement-history-heading h2 {
   margin: var(--space-1) 0 0;
-  font-size: 1.05rem;
+  font-size: var(--font-size-ui-105);
   font-style: normal;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 .measurement-history-heading .icon-button {
   flex: 0 0 auto;
@@ -354,8 +354,8 @@
 }
 .measurement-history-toolbar label > span {
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 .measurement-history-toolbar select {
   width: auto;
@@ -364,7 +364,7 @@
 /* biome-ignore lint/style/noDescendingSpecificity: count label follows the select in the toolbar */
 .measurement-history-toolbar > span {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-variant-numeric: tabular-nums;
 }
 
@@ -399,15 +399,15 @@
   min-height: 32px;
   padding-block: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line);
 }
 
 .measurement-history-entry {
   padding-block: var(--space-2);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   border-bottom: 1px solid var(--color-line-soft);
 }
 .measurement-history-entry:last-child {
@@ -423,7 +423,7 @@
 .measurement-history-date time,
 .measurement-history-value strong {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 .measurement-history-date time {
   white-space: nowrap;
@@ -432,14 +432,14 @@
   display: block;
   margin-block-start: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 .measurement-history-date .measurement-history-timestamp {
   display: block;
   margin-block-start: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 400;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-regular);
   white-space: normal;
 }
 .measurement-history-entry--operation {
@@ -453,7 +453,7 @@
 }
 .measurement-history-operation-details dt {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 .measurement-history-operation-details dd {
   margin: 0;
@@ -492,8 +492,8 @@
   min-height: 44px;
   padding: var(--space-1) 0;
   color: var(--color-primary);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -552,7 +552,7 @@
   .measurement-history-entry small {
     display: block;
     color: var(--color-muted);
-    font-size: 0.7rem;
+    font-size: var(--font-size-ui-070);
   }
   .measurement-history-date {
     grid-column: 1 / -1;
@@ -589,7 +589,7 @@
 
 @media (max-width: 639px) {
   .measurement-history-toolbar select {
-    font-size: 16px;
+    font-size: var(--font-size-mobile-input);
   }
 }
 

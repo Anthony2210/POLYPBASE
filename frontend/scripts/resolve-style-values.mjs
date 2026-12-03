@@ -14,6 +14,11 @@ const rootValues = new Map(
   ),
 );
 
+export const resolveTypography = (text) =>
+  resolveStyleValues(text, (name) =>
+    /^(?:--font-(?:size-|weight-)|--line-height-)/.test(name),
+  );
+
 export function resolveStyleValues(text, accepts) {
   return text.replace(/var\((--[\w-]+)\)/g, (original, name) => {
     if (!accepts(name)) return original;

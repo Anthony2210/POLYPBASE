@@ -85,7 +85,7 @@ button.account-overview-card {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
   color: var(--color-on-solid);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -130,7 +130,7 @@ button.account-overview-card {
 .member-password-flow span {
   margin-top: 2px;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .member-add-grid {
@@ -164,9 +164,9 @@ button.account-overview-card {
   padding: 0 var(--space-2);
   align-items: center;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-style: normal;
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -218,7 +218,7 @@ button.account-overview-card {
   min-width: 164px;
   min-height: 36px;
   padding: 0 var(--space-2);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .admin-audit-family-filters button {
@@ -228,9 +228,9 @@ button.account-overview-card {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  line-height: 1.2;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-compact);
   text-align: start;
   white-space: nowrap;
   background: var(--color-surface);
@@ -246,9 +246,9 @@ button.account-overview-card {
 
 .admin-audit-family-filters small {
   color: var(--color-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-ui-066);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
 
@@ -299,18 +299,18 @@ button.account-overview-card {
 .admin-audit-time {
   padding-top: 2px;
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: var(--line-height-body);
 }
 
 .admin-audit-author {
   min-width: 0;
   padding-top: 1px;
   color: var(--color-ink);
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
@@ -324,17 +324,17 @@ button.account-overview-card {
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-084);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
 .admin-audit-target {
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.74rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-074);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
@@ -355,7 +355,7 @@ button.account-overview-card {
 .admin-audit-pagination-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .admin-audit-load-more {
@@ -500,7 +500,7 @@ button.account-overview-card {
 :where(.account-overview-card) strong {
   display: inline;
   margin-right: var(--space-1);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 .member-last-login {
   min-width: 124px;
@@ -542,7 +542,7 @@ button.account-overview-card {
 
 .admin-action-panel__header h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--font-size-ui-105);
 }
 
 .admin-action-panel__body {
@@ -586,8 +586,8 @@ button.account-overview-card {
 
 .admin-nav-group-label {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .admin-workspace {
@@ -622,7 +622,7 @@ button.account-overview-card {
 
 .admin-nav-group:first-child .admin-nav-group-label {
   color: var(--color-ink);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .admin-flow-step {
@@ -630,9 +630,9 @@ button.account-overview-card {
   min-height: 42px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
   font-weight: 720;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
   border-left-width: 2px;
 }
 
@@ -672,9 +672,9 @@ button.account-overview-card {
 }
 
 .account-management-heading h2 {
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
-  line-height: 1.2;
+  line-height: var(--line-height-compact);
 }
 
 /* Account role filters render as one segmented control: the four segments are
@@ -719,15 +719,15 @@ button.account-overview-card {
 .account-overview-card strong {
   display: inline;
   margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.1;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-heading-tight);
 }
 
 .account-overview-card span {
   display: inline;
   margin: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 /* Active indicator: owned by the segment, edge to edge, with no gap or offset. */
@@ -759,7 +759,7 @@ button.account-overview-card.is-active::after {
   height: 38px;
   padding: 0 var(--space-3);
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 780;
   text-align: left;
   background: var(--color-surface-subtle);
@@ -834,34 +834,34 @@ button.account-overview-card.is-active::after {
 
 .member-identity strong {
   color: var(--color-ink);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 .member-identity small {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
 }
 
 .member-role-value {
   display: block;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .member-last-login {
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
   font-weight: 680;
 }
 
 .member-state {
   min-height: 0;
   padding: 0;
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -909,8 +909,8 @@ button.account-overview-card.is-active::after {
 
 .lab-location-number {
   color: var(--color-ink);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -949,8 +949,8 @@ button.account-overview-card.is-active::after {
 .lab-location-edit-cell input {
   min-height: 34px;
   padding: 0 var(--space-2);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -964,7 +964,7 @@ button.account-overview-card.is-active::after {
 .lab-location-row-actions button {
   min-height: 34px;
   padding-inline: var(--space-3);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 .lab-location-edit-feedback td .inline-error {
@@ -994,7 +994,7 @@ button.account-overview-card.is-active::after {
 
 .lab-location-modal-heading h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
 }
 
 .lab-location-form {
@@ -1026,7 +1026,7 @@ button.account-overview-card.is-active::after {
 
 /* Same value weight as Team form fields, whose inputs inherit it from their label. */
 .lab-location-field input {
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .lab-location-form-actions {
@@ -1039,12 +1039,12 @@ button.account-overview-card.is-active::after {
 
 .lab-location-delete-count.is-occupied {
   color: var(--color-ink);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .lab-location-delete-error {
   color: var(--color-danger);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .account-invitations {
@@ -1054,10 +1054,10 @@ button.account-overview-card.is-active::after {
 
 .account-invitations h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
 }
 
 /* Invitations follow the inventory row language: a state strip on the left,
@@ -1099,7 +1099,7 @@ button.account-overview-card.is-active::after {
 
 .invitation-validity {
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1108,8 +1108,8 @@ button.account-overview-card.is-active::after {
   min-height: 32px;
   padding: 0 var(--space-3);
   color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
@@ -1172,11 +1172,11 @@ button.account-overview-card.is-active::after {
 }
 
 .member-password-flow strong {
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
 }
 
 .member-password-flow span {
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 
 .member-add-grid {
@@ -1193,8 +1193,8 @@ button.account-overview-card.is-active::after {
 
 .member-role-choice small {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-medium);
   line-height: 1.35;
 }
 
@@ -1208,8 +1208,8 @@ button.account-overview-card.is-active::after {
 
 .member-field-error {
   color: var(--color-danger);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .lab-location-edit-cell .member-field-error {
@@ -1244,13 +1244,13 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-heading h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
 .box-inventory-heading > strong {
   color: var(--color-primary-hover);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
 }
 
 .box-inventory-summary {
@@ -1279,7 +1279,7 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-summary strong {
   color: var(--color-ink);
-  font-size: 1.05rem;
+  font-size: var(--font-size-ui-105);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1291,16 +1291,16 @@ button.account-overview-card.is-active::after {
 }
 
 .box-inventory-summary span {
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-summary small {
   flex: 0 0 auto;
   color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-filters {
@@ -1324,8 +1324,8 @@ button.account-overview-card.is-active::after {
   min-height: 36px;
   height: 36px;
   padding-block: 4px;
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-search-control {
@@ -1384,7 +1384,7 @@ button.account-overview-card.is-active::after {
 }
 
 .box-inventory-qualification-toggle strong {
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .box-inventory-qualification-controls {
@@ -1407,8 +1407,8 @@ button.account-overview-card.is-active::after {
   height: 36px;
   min-height: 36px;
   padding-block: 4px;
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-qualification-controls label.is-disabled {
@@ -1422,7 +1422,7 @@ button.account-overview-card.is-active::after {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   cursor: pointer;
 }
@@ -1476,7 +1476,7 @@ button.account-overview-card.is-active::after {
   min-height: 36px;
   padding: 0 var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -1500,8 +1500,8 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-month-control small {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 .box-inventory-feedback {
@@ -1525,7 +1525,7 @@ button.account-overview-card.is-active::after {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 760;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1548,14 +1548,14 @@ button.account-overview-card.is-active::after {
   align-items: baseline;
   gap: 5px;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
 .box-inventory-selection-count strong {
   color: var(--color-primary-hover);
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1612,7 +1612,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-last-location strong {
   overflow: hidden;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1646,8 +1646,8 @@ button.account-overview-card.is-active::after {
 .box-inventory-table-head {
   min-height: 32px;
   color: var(--color-muted);
-  font-size: 0.66rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-066);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line);
 }
@@ -1701,8 +1701,8 @@ button.account-overview-card.is-active::after {
   min-width: 0;
   align-items: center;
   gap: 4px;
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .box-inventory-suggestion-label button {
@@ -1726,8 +1726,8 @@ button.account-overview-card.is-active::after {
   align-items: center;
   gap: 6px;
   color: var(--color-primary-hover);
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
@@ -1740,8 +1740,8 @@ button.account-overview-card.is-active::after {
   left: 4px;
   color: var(--color-ink-soft);
   font-size: 0.56rem;
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
   text-transform: uppercase;
   writing-mode: vertical-rl;
   white-space: nowrap;
@@ -1778,10 +1778,10 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-identity a {
   color: var(--color-primary-hover);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
   font-style: italic;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   overflow-wrap: anywhere;
 }
 
@@ -1795,22 +1795,22 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-species {
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-style: italic;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
   overflow-wrap: anywhere;
 }
 
 .box-inventory-location a {
   color: var(--color-primary-hover);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 
 .box-inventory-location .is-muted {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-072);
+  line-height: var(--line-height-ui);
 }
 
 .box-inventory-assign {
@@ -1818,9 +1818,9 @@ button.account-overview-card.is-active::after {
   max-width: 100%;
   padding: 4px var(--space-2);
   color: var(--color-primary-hover);
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact-relaxed);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
@@ -1843,15 +1843,15 @@ button.account-overview-card.is-active::after {
 .box-inventory-dates small,
 .box-inventory-counts small {
   color: var(--color-muted);
-  font-size: 0.66rem;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-066);
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-dates strong {
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   text-align: right;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-counts {
@@ -1865,13 +1865,13 @@ button.account-overview-card.is-active::after {
   color: var(--color-primary);
   font-size: 0.96rem;
   font-variant-numeric: tabular-nums;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
 }
 
 .box-inventory-no-measurement {
   grid-column: 1 / -1;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
   font-style: italic;
 }
 
@@ -1895,7 +1895,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-empty p {
   margin: 4px 0 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .box-inventory-pagination {
@@ -1905,7 +1905,7 @@ button.account-overview-card.is-active::after {
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .box-inventory-pagination div {
@@ -1956,27 +1956,27 @@ button.account-overview-card.is-active::after {
 }
 .exchange-box-code {
   color: var(--color-ink);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
   font-style: italic;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   overflow-wrap: anywhere;
 }
 .exchange-institution,
 .exchange-type,
 .exchange-date {
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-ui);
 }
 .exchange-institution {
   color: var(--color-ink);
 }
 .exchange-status {
-  font-size: 0.76rem;
-  font-weight: 750;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold-strong);
+  line-height: var(--line-height-ui);
 }
 .exchange-facts {
   display: grid;
@@ -1990,23 +1990,23 @@ button.account-overview-card.is-active::after {
 .exchange-facts :is(dt, dd) {
   margin: 0;
   padding: var(--space-2) 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-082);
+  line-height: var(--line-height-body);
   border-bottom: 1px solid var(--color-line-soft);
 }
 .exchange-facts dt {
   padding-right: var(--space-3);
   color: var(--color-muted);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 .exchange-facts dd {
   color: var(--color-ink);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
   overflow-wrap: anywhere;
 }
 .exchange-facts em {
   color: var(--color-ink-soft);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 @container box-inventory (max-width: 650px) {
@@ -2073,7 +2073,7 @@ button.account-overview-card.is-active::after {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   background: var(--color-surface-info);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -2092,8 +2092,8 @@ button.account-overview-card.is-active::after {
   padding: 0 var(--space-2);
   flex: 0 0 auto;
   color: var(--color-primary-hover);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
@@ -2128,8 +2128,8 @@ button.account-overview-card.is-active::after {
 
 .species-list-header {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -2146,9 +2146,9 @@ button.account-overview-card.is-active::after {
   display: block;
   margin-bottom: 3px;
   color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 650;
-  line-height: 1.2;
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-compact);
 }
 
 .box-inventory-qualification-controls
@@ -2157,8 +2157,8 @@ button.account-overview-card.is-active::after {
   display: block;
   margin-bottom: 3px;
   color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-bold);
 }
 
 .species-list-header .is-numeric {
@@ -2208,7 +2208,7 @@ button.account-overview-card.is-active::after {
 .species-list-count {
   padding-inline: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -2231,7 +2231,7 @@ button.account-overview-card.is-active::after {
 }
 
 .species-sheet-hero h2 {
-  line-height: 1.1;
+  line-height: var(--line-height-heading-tight);
 }
 
 .species-sheet-code {
@@ -2239,7 +2239,7 @@ button.account-overview-card.is-active::after {
   color: var(--color-ink-soft);
   font-size: 0.62em;
   font-style: normal;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
@@ -2251,14 +2251,14 @@ button.account-overview-card.is-active::after {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
   list-style: none;
 }
 
 .species-sheet-context .is-muted {
   color: var(--color-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .species-sheet-context a {
@@ -2298,7 +2298,7 @@ button.account-overview-card.is-active::after {
 
 .admin-audit-family-filters button[aria-pressed="true"] {
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-primary-faint);
   border-color: var(--color-primary-soft);
 }
@@ -2348,8 +2348,8 @@ button.account-overview-card.is-active {
 
 .species-detail-code {
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
   letter-spacing: 0.04em;
 }
 
@@ -2357,7 +2357,7 @@ button.account-overview-card.is-active {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   background: var(--color-surface-subtle);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -2393,7 +2393,7 @@ button.account-overview-card.is-active {
 .species-detail-empty {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 /* Always-visible strain tables with plain subtitles, without card framing. */
@@ -2405,7 +2405,7 @@ button.account-overview-card.is-active {
 
 .species-strains-panel > h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -2437,7 +2437,7 @@ button.account-overview-card.is-active {
   flex: 0 0 auto;
   min-height: 36px;
   padding: var(--space-2) var(--space-3);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   white-space: nowrap;
 }
 
@@ -2449,12 +2449,12 @@ button.account-overview-card.is-active {
 }
 
 .species-strain-name {
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
 }
 
 .species-strain-provenance {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 .species-strain-body {
@@ -2476,13 +2476,13 @@ button.account-overview-card.is-active {
 }
 .species-strain-facts dt {
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-medium);
 }
 .species-strain-facts dd {
   margin: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-092);
+  font-weight: var(--font-weight-bold);
 }
 
 .species-strain-notes {
@@ -2491,7 +2491,7 @@ button.account-overview-card.is-active {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 /* Compact list of Species whose code needs review; each stays openable. */
@@ -2503,14 +2503,14 @@ button.account-overview-card.is-active {
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   color: var(--color-danger-hover);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   background: var(--color-danger-soft);
   border-radius: var(--radius-sm);
 }
 
 .species-code-issues p {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .species-code-issues ul {
@@ -2544,8 +2544,8 @@ button.account-overview-card.is-active {
 .species-search-results > h3 {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .species-search-field,
@@ -2557,22 +2557,22 @@ button.account-overview-card.is-active {
 .species-search-field > label,
 .species-name-field > label {
   color: var(--color-muted);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .admin-action-panel .member-add-grid label {
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .admin-action-panel .member-add-grid :is(input, select) {
   min-height: 40px;
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .species-strain-facts dd.is-muted {
   color: var(--color-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .species-search-input-wrap {
@@ -2586,8 +2586,8 @@ button.account-overview-card.is-active {
 .species-search-hint {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-body);
 }
 
 .species-manual-action,
@@ -2596,8 +2596,8 @@ button.account-overview-card.is-active {
   min-height: 32px;
   padding: var(--space-1) 0;
   color: var(--color-primary-hover);
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold);
   text-align: left;
   background: transparent;
   border: 0;
@@ -2631,7 +2631,7 @@ button.account-overview-card.is-active {
 
 .species-final-heading h3 {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
 }
 
 .species-name-row {
@@ -2646,7 +2646,7 @@ button.account-overview-card.is-active {
 
 .species-form-dialog .species-name-input {
   min-height: 44px;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -2672,7 +2672,7 @@ button.account-overview-card.is-active {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   background: var(--color-surface-subtle);
   border-radius: var(--radius-sm);
 }
@@ -2690,7 +2690,7 @@ button.account-overview-card.is-active {
   align-items: center;
   gap: 4px;
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 
@@ -2731,9 +2731,9 @@ button.account-overview-card.is-active {
 
 .species-worms-status {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-body);
 }
 
 .species-worms-status.is-accepted {
@@ -2742,7 +2742,7 @@ button.account-overview-card.is-active {
 
 .species-worms-authority {
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .species-worms-feedback:empty {
@@ -2752,7 +2752,7 @@ button.account-overview-card.is-active {
 .species-worms-note {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .species-worms-results {
@@ -2810,7 +2810,7 @@ button.account-overview-card.is-active {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -2826,15 +2826,15 @@ button.account-overview-card.is-active {
 
 .species-worms-result-accepted {
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .species-worms-recorded,
 .species-selection-label {
   grid-column: 2;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-semibold);
   text-align: right;
 }
 
@@ -2842,7 +2842,7 @@ button.account-overview-card.is-active {
   grid-row: 1 / span 2;
 }
 .species-selection-label {
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   text-align: start;
 }
 
@@ -2852,9 +2852,9 @@ button.account-overview-card.is-active {
 
 .species-worms-rank {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-body);
 }
 
 /* An adjusted name no longer matches the selected WoRMS record. */
@@ -2867,8 +2867,8 @@ button.account-overview-card.is-active {
   width: 100%;
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 /* Strain creation from a Species detail */
@@ -2878,7 +2878,7 @@ button.account-overview-card.is-active {
 .strain-create-species {
   margin: 2px 0 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 .strain-location-fieldset {
   display: grid;
@@ -2889,7 +2889,7 @@ button.account-overview-card.is-active {
 }
 .strain-location-fieldset legend {
   padding: 0;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 .strain-location-new {
   display: grid;
@@ -2909,7 +2909,7 @@ button.account-overview-card.is-active {
   display: grid;
   gap: 4px;
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 .strain-location-code-field input {
   text-transform: uppercase;
@@ -2940,7 +2940,7 @@ button.account-overview-card:hover:not(.is-active) {
 
 .admin-action-panel .member-add-form > button[type="submit"] {
   color: var(--color-on-solid);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   font-weight: 780;
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
@@ -2989,7 +2989,7 @@ button.account-overview-card:hover:not(.is-active) {
 .species-form-dialog .species-search-input-wrap input {
   min-height: 48px;
 
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 
 .box-inventory-qualification-controls
@@ -2999,14 +2999,14 @@ button.account-overview-card:hover:not(.is-active) {
   height: 36px;
   min-height: 36px;
   padding-block: 4px;
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .strain-field-error {
   color: var(--color-danger);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-semibold-strong);
 }
 /* Buttons and inputs use the species dialog focus rule; add the location select. */
 .strain-create-dialog select:focus-visible {

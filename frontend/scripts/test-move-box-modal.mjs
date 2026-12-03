@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -644,7 +645,7 @@ test('Move sends the exact date-free modal payload to the API only after confirm
 });
 
 test('local Move CSS gives phone fields 16px, visible focus and no nested history scroller', () => {
-  const css = read('components/box-utility-dialogs.css');
+  const css = resolveTypography(read('components/box-utility-dialogs.css'));
   assert.match(
     read('components/MoveBoxModal.tsx'),
     /import '\.\/box-utility-dialogs\.css'/,

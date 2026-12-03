@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -750,11 +751,13 @@ for (const viewport of [
     );
     if (viewport.width <= 639) {
       assert.equal(
-        rule(
-          '.quantitative-subculture :is(input, select, textarea)',
-          viewport,
-          quantitativeRules,
-        )['font-size'],
+        resolveTypography(
+          rule(
+            '.quantitative-subculture :is(input, select, textarea)',
+            viewport,
+            quantitativeRules,
+          )['font-size'],
+        ),
         '16px',
       );
       assert.equal(panel['flex-wrap'], 'wrap');

@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -2501,7 +2502,7 @@ test('linked action popover displays the authorized actor supplied by the payloa
     /\.audit-linked-action-author \{[^}]*color: var\(--color-muted\);[^}]*\}/s,
   );
   assert.match(
-    popoverCss,
+    resolveTypography(popoverCss),
     /\.audit-linked-action-author \{[^}]*font-size: 0?\.7rem;[^}]*\}/s,
   );
 });
@@ -3058,7 +3059,7 @@ test('journal authors keep semantic emphasis and shared box links keep their ide
   // The pinned Profile frame has no action rows.
   assert.match(auditBoxLinkCss, /color: var\(--color-primary-hover\);/);
   assert.match(auditBoxLinkCss, /font-style: italic;/);
-  assert.match(auditBoxLinkCss, /font-weight: 800;/);
+  assert.match(resolveTypography(auditBoxLinkCss), /font-weight: 800;/);
   assert.match(auditBoxLinkCss, /text-decoration-line: none;/);
 });
 
@@ -3082,7 +3083,7 @@ test('profile action titles and shared inline values reuse the Polypbase display
     /\.audit-inline-label \{\s*color: var\(--color-muted\);\s*\}/,
   );
   assert.match(
-    timelineCss,
+    resolveTypography(timelineCss),
     /\.audit-inline-value \{\s*color: var\(--color-ink\);\s*font-weight: 600;\s*\}/,
   );
   assert.match(timelineSource, /className="audit-inline-label"/);

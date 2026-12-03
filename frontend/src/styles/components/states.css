@@ -1,7 +1,7 @@
 .form-feedback {
   min-height: 20px;
   color: var(--color-primary-hover);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 :where(.chart-empty, .lineage-graph-status) {
@@ -465,7 +465,7 @@
   min-height: var(--control-height);
   padding: 0 var(--space-4);
   color: var(--color-on-solid);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-primary);
   border: 0;
   border-radius: var(--radius-sm);

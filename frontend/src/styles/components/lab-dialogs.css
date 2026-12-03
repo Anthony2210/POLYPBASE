@@ -17,14 +17,14 @@
 
 .subculture-heading p {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
 }
 
 .subculture-heading h2 {
   margin-top: 2px;
-  font-size: 1.25rem;
+  font-size: var(--font-size-ui-125);
   font-style: italic;
 }
 
@@ -53,7 +53,7 @@
   min-height: var(--control-height);
   padding: 0 var(--space-4);
   color: var(--color-ink-soft);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
@@ -140,17 +140,17 @@
 }
 .box-dialog .box-dialog-heading h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-ui-125);
   font-style: italic;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   overflow-wrap: anywhere;
 }
 
 .box-dialog .box-dialog-context {
   margin: 0 0 var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold);
   text-transform: none;
   overflow-wrap: anywhere;
 }

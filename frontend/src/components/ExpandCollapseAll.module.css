@@ -16,8 +16,8 @@
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--color-muted);
-    font-size: 0.76rem;
-    font-weight: 650;
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-semibold-strong);
     cursor: pointer;
   }
 

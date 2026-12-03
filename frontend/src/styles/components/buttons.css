@@ -46,7 +46,7 @@ button {
 ) {
   min-height: var(--control-height);
   padding-inline: var(--space-4);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -123,7 +123,7 @@ button {
 
 .tab.is-active {
   color: var(--color-nav-selected-ink);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-primary-soft);
 }
 
@@ -174,7 +174,7 @@ button {
   min-height: 36px;
   padding: 0;
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -204,7 +204,7 @@ button {
 .profile-sign-out {
   min-height: 44px;
   padding: 0 var(--space-4);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);

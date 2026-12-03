@@ -52,12 +52,12 @@
 .profile-meta-item {
   gap: 1px;
   color: var(--color-ink);
-  font-size: 0.84rem;
+  font-size: var(--font-size-ui-084);
 }
 
 .profile-meta-item small {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
   text-transform: uppercase;
 }
 
@@ -75,8 +75,8 @@
   max-width: 620px;
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-082);
+  line-height: var(--line-height-body-relaxed);
 }
 
 .profile-organization-context {
@@ -142,13 +142,13 @@
 .profile-organization-options small {
   margin-top: 2px;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .profile-organization-state {
   color: var(--color-primary-hover);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold-strong);
   text-transform: uppercase;
 }
 
@@ -157,12 +157,12 @@
   width: min(360px, 100%);
   gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 .profile-admin-action {
   min-height: 40px;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 /* Full-width session action at the bottom of the page, separated from the
@@ -233,7 +233,7 @@
 .profile-action-time {
   padding-top: 2px;
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
   font-variant-numeric: tabular-nums;
 }
 
@@ -247,17 +247,17 @@
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
   font-weight: 550;
-  line-height: 1.4;
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
 .profile-action-target {
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
@@ -270,7 +270,7 @@
 .profile-actions-pagination-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   text-align: center;
 }
 
@@ -279,7 +279,7 @@
   min-height: var(--control-height);
   padding: 0 var(--space-4);
   color: var(--color-on-solid);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);

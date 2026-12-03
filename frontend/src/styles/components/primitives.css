@@ -29,8 +29,8 @@
   --life-color: var(--color-muted);
   padding: 2px var(--space-2);
   color: var(--life-color);
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-heavy);
   background: color-mix(in srgb, var(--life-color) 12%, var(--color-surface));
   border: 1px solid
     color-mix(in srgb, var(--life-color) 28%, var(--color-surface));
@@ -99,13 +99,13 @@
 
 .section-title h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
 .section-title > span {
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .info-pill,
@@ -127,7 +127,7 @@
 :where(.info-pill, .metric) strong {
   margin-top: 2px;
   color: var(--color-ink);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 
 .info-pill.is-strong {
@@ -160,7 +160,7 @@
   padding: 0 var(--space-3);
   align-items: center;
   color: var(--color-primary-hover);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   text-decoration: none;
   background: var(--color-primary-faint);
   border: 1px solid var(--color-line);
@@ -175,13 +175,13 @@
 }
 
 .compact-text {
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 /* Secondary detail inside a chart tooltip value, such as a min–max temperature range. */
 .chart-temperature-range {
   font-size: var(--chart-tooltip-detail-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .empty-state {

@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -921,7 +922,7 @@ test('saving prop freezes the form and keyboard focus wraps inside the modal', (
 
 test('local stylesheet stays scoped and preserves scrolling, focus and multi-row layout', () => {
   const source = read('components/SubcultureModal.tsx');
-  const css = read('components/quantitative-subculture.css');
+  const css = resolveTypography(read('components/quantitative-subculture.css'));
   assert.match(source, /import '\.\/quantitative-subculture\.css'/);
   assert.match(source, /className="primary-button"/);
   assert.match(source, /className="secondary-button(?: [^"]+)?"/);
