@@ -39,10 +39,7 @@
     background: rgb(255 255 255 / 96%);
   }
 
-  .brand-switcher {
-    display: none;
-  }
-
+  .brand-switcher,
   .sidebar > .tabbar {
     display: none;
   }
@@ -59,7 +56,7 @@
       );
     align-items: end;
     justify-items: center;
-    gap: 0 4px;
+    gap: 0 var(--space-1);
   }
 
   /* No vertical padding: each slot's bottom edge rests on the safe-area
@@ -87,8 +84,8 @@
 
   .phone-nav-icon {
     display: grid;
-    width: 48px;
-    height: 48px;
+    width: var(--touch-target);
+    height: var(--touch-target);
     place-items: center;
     position: relative;
     border-radius: var(--radius-sm);
@@ -96,6 +93,15 @@
 
   .phone-nav-item.is-active {
     color: var(--color-primary-hover);
+  }
+
+  .phone-nav-qr .phone-nav-icon {
+    width: 56px;
+    height: 56px;
+    color: var(--color-primary-hover);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
   }
 
   .phone-nav-item.is-active .phone-nav-icon {
@@ -116,16 +122,7 @@
     width: var(--phone-qr-size);
     height: var(--phone-qr-size);
     transform: translateY(-12px);
-    border-radius: 50%;
-  }
-
-  .phone-nav-qr .phone-nav-icon {
-    width: 56px;
-    height: 56px;
-    color: var(--color-primary-hover);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-circle);
   }
 
   .phone-nav-qr:is(:hover, :focus-visible) .phone-nav-icon {
@@ -138,32 +135,24 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: 48px;
+    min-height: var(--touch-target);
     padding: 0 5px;
     overflow: hidden;
     text-align: center;
-    font-size: 0.75rem;
+    font-size: var(--font-size-ui-075);
     text-overflow: ellipsis;
     white-space: nowrap;
     border-radius: var(--radius-pill);
   }
 
-  .tab-icon {
-    display: none;
-  }
-
-  .sidebar-footer {
-    display: none;
-  }
-
-  .tab-labels,
-  .tab-admin,
-  .tab-exports {
+  .tab-icon,
+  .sidebar-footer,
+  .tab-labels {
     display: none;
   }
 
   .workspace {
-    padding: var(--space-4) 10px var(--phone-nav-clearance);
+    padding: var(--space-4) var(--space-2-5) var(--phone-nav-clearance);
   }
 
   .qr-search-backdrop {
@@ -190,71 +179,6 @@
     height: min(72vw, 36dvh, 320px);
   }
 
-  .admin-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  .admin-sidebar {
-    position: static;
-    padding: 0;
-    overflow-x: auto;
-  }
-
-  .admin-flow-nav {
-    display: flex;
-    min-width: max-content;
-  }
-
-  .admin-nav-group {
-    display: flex;
-  }
-
-  .admin-flow-step {
-    min-width: 124px;
-  }
-
-  .box-inventory-heading,
-  .box-inventory-pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .box-inventory-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .box-inventory-summary button {
-    min-height: 60px;
-  }
-
-  .box-inventory-row {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .box-inventory-row .box-inventory-cell:not(.box-inventory-selection-cell) {
-    grid-column: 2;
-    grid-row: auto;
-  }
-
-  .box-inventory-actions {
-    grid-column: 1;
-    justify-content: stretch;
-  }
-
-  .box-inventory-actions button {
-    flex: 1 1 100%;
-  }
-
-  .box-tracking-preview-facts {
-    grid-template-columns: 1fr;
-  }
-
-  .box-tracking-preview-facts > div + div {
-    border-top: 1px solid var(--color-line);
-    border-left: 0;
-  }
-
   .page-heading h1 {
     margin-bottom: var(--space-4);
     font-size: 1.7rem;
@@ -268,7 +192,7 @@
   }
 
   .entity-header h2 {
-    font-size: 2rem;
+    font-size: var(--font-size-ui-200);
     white-space: normal;
   }
 
@@ -282,10 +206,10 @@
     justify-self: end;
   }
   .is-phone .box-header-tools .row-action-menu-trigger {
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-    min-height: 48px;
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
   }
   .is-phone .box-code-line h2 {
     overflow-wrap: anywhere;
@@ -318,10 +242,6 @@
     display: block;
     overflow: visible;
     -webkit-line-clamp: unset;
-  }
-
-  .zone-page-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .zone-sheet-hero {

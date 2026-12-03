@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { run } from 'node:test';
+import { spec } from 'node:test/reporters';
+import { fileURLToPath } from 'node:url';
+
+const required = new Set([
+  'Labels includes all 201 active boxes across three pages, regardless of measurement',
+  'phone navigation moves a visible non-color current indicator',
+  'phone chart fits its viewport and distinguishes legend shapes without color',
+  'Labels expands and collapses every species group at once',
+  'QR label prints long Latin text in the 41 × 28 mm stock',
+  'batch print hands off two complete, escaped labels and produces two PDF pages',
+]);
+let summary;
+
+async function* observe(events) {
+  for await (const event of events) {
+    if (event.type === 'test:summary' && event.data.file === undefined) {
+      summary = event.data;
+    }
+    if (event.type === 'test:pass' && !event.data.skip && !event.data.todo) {
+      required.delete(event.data.name);
+    }
+    yield event;
+  }
+}
+
+const files = [
+  fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
+];
+for await (const line of run({ files }).compose(observe).compose(spec())) {
+  process.stdout.write(line);
+}
+
+assert.ok(summary?.success, 'Chromium regression suite did not pass');
+assert.equal(
+  summary.counts.skipped + summary.counts.todo,
+  0,
+  'No browser tests may be skipped',
+);
+assert.deepEqual(
+  [...required],
+  [],
+  'Required browser regressions must execute and pass',
+);

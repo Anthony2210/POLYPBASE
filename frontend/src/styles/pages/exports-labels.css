@@ -1,5 +1,5 @@
 /* Data export and printable labels share the same quiet, work-focused surfaces. */
-:where(.export-page, .labels-page, .label-page-stack) {
+:where(.export-page, .labels-page) {
   display: grid;
   gap: var(--space-4);
 }
@@ -13,18 +13,17 @@
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
 
-:where(.export-step-heading h2, .label-panel-heading h3) {
+:where(.export-step-heading h2) {
   margin: 0;
   color: var(--color-ink);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
-.export-step-heading :where(p, span),
-.label-print-page-heading {
+.export-step-heading :where(p, span) {
   color: var(--color-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-bold);
 }
 
 .export-step-heading p {
@@ -53,7 +52,7 @@
 .export-period-step .export-step-heading > span {
   align-self: center;
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .export-period {
@@ -82,8 +81,8 @@
   min-height: 42px;
   place-items: center;
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 :where(
@@ -96,19 +95,18 @@
   gap: var(--space-2);
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 
 .export-reset,
-.export-filter-actions button,
-.export-all-charts {
+.export-filter-actions button {
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.76rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .export-filter-list {
@@ -138,7 +136,7 @@
 .export-filter summary::after {
   content: "+";
   color: var(--color-primary);
-  font-size: 1.2rem;
+  font-size: var(--font-size-ui-120);
   text-align: center;
 }
 
@@ -147,14 +145,14 @@
 }
 
 .export-filter summary > strong {
-  font-size: 0.84rem;
+  font-size: var(--font-size-ui-084);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: summary span follows the summary strong rule */
 .export-filter summary > span {
   overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -170,7 +168,7 @@
   min-height: 28px;
   margin-bottom: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .export-box-search {
@@ -188,8 +186,8 @@
 .export-filter-limit {
   margin: var(--space-2) 0 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   text-align: right;
 }
 
@@ -205,32 +203,34 @@
   cursor: pointer;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: keep checkbox sizing after the export date-input rule without raising filter specificity */
+:where(.export-filter-options) input,
 .export-zone-scope input {
   width: 16px;
   height: 16px;
-  margin: 2px 0 0;
+  margin: var(--space-half) 0 0;
   accent-color: var(--color-primary);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: scope span follows the scope input rule */
 .export-zone-scope span {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: scope strong follows the scope span rule */
 .export-zone-scope strong {
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .export-zone-scope small {
   color: var(--color-muted);
-  font-size: 0.7rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-070);
+  line-height: var(--line-height-body);
 }
 
-:where(.export-filter-options > label, .admin-label-selector label) {
+:where(.export-filter-options > label) {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
   gap: var(--space-2);
@@ -242,28 +242,17 @@
   cursor: pointer;
 }
 
-:where(.export-filter-options > label, .admin-label-selector label):hover {
+:where(.export-filter-options > label):hover {
   border-color: var(--color-line-strong);
   background: var(--color-primary-faint);
 }
 
-:where(.export-filter-options > label, .admin-label-selector label):has(
-  input:checked
-) {
+:where(.export-filter-options > label):has(input:checked) {
   border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-line));
   background: var(--color-primary-soft);
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: shared input sizing follows the checked-state rule */
-:where(.export-filter-options, .admin-label-selector) input {
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  accent-color: var(--color-primary);
-}
-
-:where(.export-filter-options, .admin-label-selector)
-  :where(strong, small, em) {
+:where(.export-filter-options) :where(strong, small, em) {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -271,13 +260,13 @@
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: shared strong follows the shared input rule */
-:where(.export-filter-options, .admin-label-selector) strong {
-  font-size: 0.8rem;
+:where(.export-filter-options) strong {
+  font-size: var(--font-size-ui-080);
 }
 
-:where(.export-filter-options, .admin-label-selector) :where(small, em) {
+:where(.export-filter-options) :where(small, em) {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-style: normal;
 }
 
@@ -340,7 +329,7 @@
   align-items: center;
   width: 100%;
   min-height: 58px;
-  padding: 8px var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -374,21 +363,21 @@
 
 .export-preview-picker-trigger span > small {
   color: var(--color-muted);
-  font-size: 0.66rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-066);
+  font-weight: var(--font-weight-bold);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: trigger strong follows the trigger small */
 .export-preview-picker-trigger strong {
   color: var(--color-primary-hover);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
 }
 
 .export-preview-picker-trigger em {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-style: normal;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .export-preview-picker-panel {
@@ -413,8 +402,8 @@
   gap: var(--space-1);
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .export-preview-picker-search input {
@@ -422,26 +411,26 @@
   min-width: 0;
   min-height: 42px;
   background: var(--color-surface);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .export-preview-picker-summary {
   display: flex;
   align-items: baseline;
   align-self: end;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 42px;
   padding-inline: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: picker summary strong reuses the filter summary strong sizing */
 .export-preview-picker-summary strong {
   color: var(--color-primary-hover);
-  font-size: 0.84rem;
+  font-size: var(--font-size-ui-084);
 }
 
 .export-preview-picker-options {
@@ -489,13 +478,13 @@
 /* biome-ignore lint/style/noDescendingSpecificity: picker option strong reuses the summary strong sizing */
 .export-preview-picker-options strong {
   color: var(--color-primary-hover);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .export-preview-picker-options :where(span, small) {
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: picker option small reuses the trigger small styling */
@@ -508,8 +497,8 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   text-align: center;
 }
 
@@ -537,9 +526,9 @@
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-variant-numeric: tabular-nums;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .export-preview-picker-pagination button:hover:not(:disabled) {
@@ -551,7 +540,7 @@
 .export-preview-picker-pagination button[aria-current="page"] {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-solid);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: pagination disabled state follows its base button */
@@ -566,8 +555,8 @@
   width: 24px;
   place-items: center;
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .export-trend-panel {
@@ -595,7 +584,7 @@
 
 .export-trend-context > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   align-content: center;
   min-width: 0;
   padding: var(--space-3) var(--space-4);
@@ -607,8 +596,8 @@
 
 .export-trend-context dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 .export-trend-context dd {
@@ -616,16 +605,16 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   font-variant-numeric: tabular-nums;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .export-trend-context > div:last-child dd {
   color: var(--color-primary-hover);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
 }
 
 .export-trend-panel .bio-trend {
@@ -634,53 +623,12 @@
   border-radius: 0;
 }
 
-.export-trend-panel .bio-trend-heading {
-  min-height: 0;
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
-}
-
-.export-trend-panel .bio-trend-readout {
-  min-height: 68px;
-  border: 0;
-  border-radius: 0;
-}
-
-.export-trend-panel .bio-trend-readout-header {
-  border-left: 0;
-}
-
 .export-trend-panel .bio-trend-canvas {
   padding: var(--space-2) var(--space-5) 0;
 }
 
 .export-trend-panel .bio-trend-legend {
   padding: var(--space-1) var(--space-5) var(--space-4);
-}
-
-.export-trend-empty {
-  display: grid;
-  gap: var(--space-1);
-  min-height: 88px;
-  place-content: center;
-  padding: var(--space-4) var(--space-5);
-  border-top: 1px solid var(--color-line-soft);
-  background: var(--color-surface-subtle);
-  text-align: center;
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: trend empty strong follows the review strong */
-.export-trend-empty strong {
-  color: var(--color-ink);
-  font-size: 0.9rem;
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: trend empty span follows the review span */
-.export-trend-empty span {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 650;
 }
 
 .export-chart-state {
@@ -692,8 +640,8 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-subtle);
   color: var(--color-muted);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold);
   text-align: center;
 }
 
@@ -734,19 +682,18 @@
 .export-review-count span,
 .export-format {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: review button follows the review count rules */
-.export-review > button,
-.admin-print-labels-button {
+.export-review > button {
   min-height: 46px;
   padding-inline: var(--space-5);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   background: var(--color-primary);
-  color: white;
-  font-weight: 750;
+  color: var(--color-on-solid);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 /* Label selector shares the page frame. */
@@ -764,8 +711,8 @@
   min-width: 0;
   gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 .profile-label-toolbar :is(input, select) {
   width: 100%;
@@ -779,14 +726,6 @@
 }
 
 /* Single-label modal */
-.qr-label-modal-species {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.86rem;
-  font-style: italic;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 
 .qr-label-modal-status:empty {
   position: absolute;
@@ -820,13 +759,13 @@
 
 .qr-label-selection-panel > div:first-child strong {
   color: var(--color-primary-hover);
-  font-size: 0.9rem;
+  font-size: var(--font-size-ui-090);
 }
 
 .qr-label-selection-panel > div:first-child span {
   color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-075);
+  font-weight: var(--font-weight-bold);
 }
 
 :where(.qr-label-selection-actions, .qr-label-modal-actions) {
@@ -838,15 +777,15 @@
 
 :where(.qr-label-selection-actions, .qr-label-modal-actions) :where(button, a) {
   display: inline-grid;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-height-base);
+  min-height: var(--control-height-base);
   place-items: center;
   padding-inline: var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-primary);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   text-decoration: none;
 }
 
@@ -855,7 +794,7 @@
 .qr-label-selection-actions button:not(.is-secondary):not(.is-ghost) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-solid);
 }
 
 @media (max-width: 759px) {
@@ -996,7 +935,7 @@
   border-color: transparent;
   background: transparent;
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   white-space: nowrap;
 }
 
@@ -1066,8 +1005,8 @@
 /* biome-ignore lint/style/noDescendingSpecificity: selection summary strong follows the review count strong */
 .labels-page .label-selection-summary strong {
   color: var(--color-ink);
-  font-size: 0.84rem;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-084);
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .labels-page .label-selection-summary strong b {
@@ -1083,8 +1022,8 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-semibold-strong);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1118,7 +1057,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .labels-page .profile-label-selector {
@@ -1179,7 +1118,7 @@
 
 .labels-page .label-species-toggle {
   display: grid;
-  width: 44px;
+  width: var(--control-height-base);
   min-height: 52px;
   flex: 0 0 44px;
   place-items: center;
@@ -1218,15 +1157,15 @@
 .labels-page .label-species-heading-copy strong {
   font-size: 0.98rem;
   font-style: italic;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .labels-page .label-species-meta {
   display: grid;
   flex: 0 0 auto;
-  gap: 2px;
+  gap: var(--space-half);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   text-align: right;
 }
 
@@ -1237,7 +1176,7 @@
 .labels-page .label-species-meta small {
   color: var(--color-primary-hover);
   font-size: 0.69rem;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .labels-page .label-species-rows:not([hidden]) {
@@ -1278,8 +1217,8 @@
 
 .labels-page .label-box-toggle {
   display: grid;
-  width: 44px;
-  min-height: 48px;
+  width: var(--control-height-base);
+  min-height: var(--touch-target);
   flex: 0 0 44px;
   place-items: center;
   cursor: pointer;
@@ -1296,7 +1235,7 @@
 .labels-page .profile-label-selector .label-box-copy {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
   padding-block: var(--space-2);
 }
 
@@ -1308,7 +1247,7 @@
 
 .labels-page .profile-label-selector .label-box-copy .label-box-strain {
   color: var(--color-ink-soft);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 @media (max-width: 1119px) {
@@ -1324,6 +1263,24 @@
     flex-basis: 100%;
   }
 
+  .labels-page .label-selection-clear {
+    min-height: var(--touch-target);
+  }
+
+  .labels-page .profile-label-selector .label-box-row {
+    min-height: 44px;
+  }
+
+  .labels-page .label-box-toggle {
+    min-height: var(--control-height-base);
+    width: 40px;
+    flex-basis: 40px;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1023px),
+  (min-width: 760px) and (max-width: 1180px) and (pointer: coarse),
+  (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
   .labels-page .label-add-results-full {
     display: none;
   }
@@ -1332,20 +1289,9 @@
     display: inline;
   }
 
-  .labels-page .label-selection-clear {
-    min-height: var(--touch-target);
-  }
-
   .labels-page .profile-label-selector .label-box-row {
-    min-height: 44px;
     gap: var(--space-1);
     padding-inline: var(--space-1);
-  }
-
-  .labels-page .label-box-toggle {
-    min-height: 44px;
-    width: 40px;
-    flex-basis: 40px;
   }
 
   .labels-page .profile-label-selector .label-box-copy {
@@ -1374,14 +1320,6 @@
     justify-content: space-between;
   }
 
-  .labels-page .label-add-results-full {
-    display: none;
-  }
-
-  .labels-page .label-add-results-compact {
-    display: inline;
-  }
-
   .labels-page {
     --label-selection-clearance: calc(
       150px +
@@ -1397,7 +1335,7 @@
       var(--space-3)
     );
     left: 0;
-    padding-inline: 10px;
+    padding-inline: var(--space-2-5);
   }
 
   .labels-page .label-selection-bar {
@@ -1418,7 +1356,7 @@
   }
 
   .labels-page .label-selection-summary strong {
-    font-size: 0.78rem;
+    font-size: var(--font-size-ui-078);
   }
 
   .labels-page .label-selection-summary strong b {
@@ -1439,7 +1377,7 @@
     min-width: 0;
     min-height: var(--touch-target);
     padding: var(--space-1);
-    font-size: 0.72rem;
+    font-size: var(--font-size-ui-072);
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -1451,7 +1389,7 @@
     gap: var(--space-1);
     background: transparent;
     border-color: transparent;
-    font-size: 0.72rem;
+    font-size: var(--font-size-ui-072);
   }
 
   .labels-page .label-selection-print::before {
@@ -1498,17 +1436,10 @@
 
   .labels-page .profile-label-selector .label-box-row {
     min-height: 46px;
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
   }
 
   .labels-page .label-box-toggle {
     min-height: 46px;
-  }
-
-  .labels-page .profile-label-selector .label-box-copy {
-    gap: 0;
-    padding: 0;
   }
 
   .labels-page .profile-label-selector .label-box-copy a {

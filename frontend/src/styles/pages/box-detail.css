@@ -4,14 +4,6 @@
   gap: var(--space-4);
 }
 
-.box-page > .box-back-action {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  justify-self: start;
-  color: var(--color-primary-hover);
-}
-
 .entity-header--box {
   --entity-columns: minmax(300px, 1.25fr) 92px minmax(330px, 1fr)
     minmax(156px, auto);
@@ -101,7 +93,7 @@ button.dna-validation-badge {
 .box-species-name {
   margin: var(--space-2) 0 0;
   color: var(--color-muted);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -202,23 +194,6 @@ button.dna-validation-badge {
   gap: var(--space-4);
 }
 
-.box-page-grid > .measurement-form-section {
-  grid-area: form;
-}
-.box-page-grid > .last-reading-card {
-  grid-area: last;
-}
-.box-page-grid > .box-insights-section {
-  grid-area: insights;
-}
-
-/* A separate full-width row keeps movement and measurement modules independent. */
-.box-page-grid
-  > .measurement-module:is(.latest-movement-banner, .latest-movement-editor) {
-  grid-area: movement;
-  grid-column: 1 / -1;
-}
-
 .box-page.is-read-only .box-page-grid {
   grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
 }
@@ -229,10 +204,6 @@ button.dna-validation-badge {
 
 .box-page-grid.has-measurement-module {
   grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
-}
-
-.box-page-grid > .measurement-module {
-  grid-area: last;
 }
 
 .last-reading-card {
@@ -252,17 +223,9 @@ button.dna-validation-badge {
   border-radius: var(--radius-md);
 }
 
-.box-page.is-read-only .last-reading-card {
-  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
-      220px,
-      1.4fr
-    );
-  align-items: center;
-}
-
 .last-reading-card h2 {
   margin-bottom: var(--space-1);
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -271,8 +234,12 @@ button.dna-validation-badge {
   padding: var(--space-3);
 }
 
+.movement-zone strong {
+  overflow-wrap: anywhere;
+}
+
 .last-reading-card .metric strong {
-  font-size: 1.25rem;
+  font-size: var(--font-size-ui-125);
 }
 
 :is(
@@ -286,12 +253,6 @@ button.dna-validation-badge {
   align-items: center;
 }
 
-.last-reading-card.measurement-summary .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
-}
-
 .last-reading-comment-header {
   display: flex;
   min-width: 0;
@@ -300,28 +261,30 @@ button.dna-validation-badge {
   gap: var(--space-3);
 }
 
-.measurement-summary.has-edit-capability .last-reading-comment {
-  padding-right: calc(44px + var(--space-2));
-}
-
 .measurement-summary-edit-button {
   position: absolute;
   top: var(--space-4);
   right: var(--space-4);
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  height: var(--control-height-base);
   color: var(--color-primary-hover);
-}
-
-.last-reading-comment-header .measurement-lock-note {
-  margin: 0;
 }
 
 .last-reading-comment {
   min-width: 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line);
+}
+
+.last-reading-card.measurement-summary .last-reading-comment {
+  padding: 0 0 0 var(--space-3);
+  border-top: 0;
+  border-left: 1px solid var(--color-line);
+}
+
+.measurement-summary.has-edit-capability .last-reading-comment {
+  padding-right: calc(44px + var(--space-2));
 }
 
 .box-page.is-read-only .last-reading-comment {
@@ -342,6 +305,37 @@ button.dna-validation-badge {
 .measurement-form-section,
 .box-insights-section {
   padding: var(--space-5);
+}
+
+.box-page-grid > .measurement-form-section {
+  grid-area: form;
+}
+
+.box-page-grid > .last-reading-card {
+  grid-area: last;
+}
+
+.box-page-grid > .box-insights-section {
+  grid-area: insights;
+}
+
+.box-page-grid > .measurement-module {
+  grid-area: last;
+}
+
+/* A separate full-width row keeps movement and measurement modules independent. */
+.box-page-grid
+  > .measurement-module:is(.latest-movement-banner, .latest-movement-editor) {
+  grid-area: movement;
+  grid-column: 1 / -1;
+}
+
+.box-page.is-read-only .last-reading-card {
+  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
+      220px,
+      1.4fr
+    );
+  align-items: center;
 }
 
 .measurement-form-section .fake-form {
@@ -374,34 +368,17 @@ button.dna-validation-badge {
   max-width: 62ch;
   margin: var(--space-1) 0 0;
   color: var(--color-muted);
-  font-size: 0.75rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-075);
+  line-height: var(--line-height-body-relaxed);
+}
+
+.last-reading-comment-header .measurement-lock-note {
+  margin: 0;
 }
 
 /* The current week already has its measurement and this account cannot change
    it: the form slot shows the recorded values as a locked summary instead, so
    the week never looks open for a second entry. */
-.measurement-weekly-state {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  border-left: 3px solid var(--color-muted);
-}
-
-.measurement-weekly-state .section-title p {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-}
-
-.measurement-weekly-state .metric {
-  min-height: 64px;
-  padding: var(--space-3);
-}
-
-.measurement-weekly-state .metric strong {
-  font-size: 1.25rem;
-}
 
 .measurement-entry-grid {
   display: grid;
@@ -428,8 +405,8 @@ button.dna-validation-badge {
 
 .measurement-field-label {
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold);
 }
 
 /* Step buttons are square and share the numeric input's height, so each row
@@ -445,7 +422,7 @@ button.dna-validation-badge {
 
 :where(.count-stepper button, .quick-counts button) {
   color: var(--color-primary-hover);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-primary-faint);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
@@ -461,7 +438,7 @@ button.dna-validation-badge {
   display: grid;
   place-items: center;
   min-height: var(--control-height);
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
 }
 
 /* Hover feedback only where a pointer really hovers: on touch a sticky :hover
@@ -487,8 +464,8 @@ button.dna-validation-badge {
 
 .count-stepper input {
   text-align: center;
-  font-size: 1.05rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-105);
+  font-weight: var(--font-weight-bold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -543,7 +520,7 @@ button.dna-validation-badge {
   min-height: 52px;
   overflow: hidden;
   color: var(--color-danger-hover);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-danger-soft);
   border: 1px solid transparent;
   cursor: pointer;
@@ -578,34 +555,14 @@ button.dna-validation-badge {
 
 .measurement-cancel-button {
   width: 100%;
-  min-height: 44px;
-}
-
-.measurement-edit-actions {
-  display: flex;
-  min-height: 42px;
-  padding: var(--space-2) var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.measurement-edit-actions.is-editing {
-  background: var(--color-warning-soft);
-}
-.measurement-edit-hint {
-  color: var(--color-muted);
-  font-size: 0.78rem;
+  min-height: var(--control-height-base);
 }
 
 :where(.measurement-edit-button, .measurement-edit-cancel) {
   min-height: 34px;
   padding-inline: var(--space-3);
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
@@ -635,10 +592,6 @@ button.dna-validation-badge {
 
 .movement-route-arrow {
   color: var(--color-muted);
-}
-
-.movement-zone strong {
-  overflow-wrap: anywhere;
 }
 
 @media (min-width: 1181px) {
@@ -687,8 +640,8 @@ button.dna-validation-badge {
 .movement-kind-label {
   margin: var(--space-1) 0 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-078);
+  line-height: var(--line-height-body-relaxed);
 }
 
 .movement-banner-feedback {
@@ -710,13 +663,6 @@ button.dna-validation-badge {
   gap: var(--space-4);
 }
 
-.latest-movement-editor .movement-editor-context {
-  margin: var(--space-2) 0 0;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
 .latest-movement-editor input[readonly] {
   background: var(--color-surface-subtle);
   color: var(--color-muted);
@@ -724,8 +670,8 @@ button.dna-validation-badge {
 
 .latest-movement-editor .measurement-lock-note {
   margin: 0;
-  font-weight: 400;
-  line-height: 1.5;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-prose);
 }
 
 .movement-correction-fields > label,
@@ -755,8 +701,6 @@ button.dna-validation-badge {
 @media (min-width: 760px) and (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
   .entity-header--box {
-    --entity-columns: minmax(250px, 1.15fr) 76px minmax(260px, 0.95fr) 126px;
-    --entity-areas: "identity tools summary actions";
     gap: var(--space-3);
   }
   .box-sheet-identity {
@@ -900,11 +844,11 @@ button.dna-validation-badge {
   }
   :where(.count-stepper button, .quick-counts button) {
     min-height: 56px;
-    font-size: 1rem;
+    font-size: var(--font-size-ui-100);
   }
   .count-stepper input {
     min-height: 56px;
-    font-size: 1.35rem;
+    font-size: var(--font-size-ui-135);
   }
   .notes-field textarea {
     min-height: 80px;
@@ -912,9 +856,5 @@ button.dna-validation-badge {
   .measurement-save-button {
     min-height: 58px;
     border-radius: var(--radius-md);
-  }
-  .measurement-edit-actions {
-    align-items: stretch;
-    flex-direction: column;
   }
 }

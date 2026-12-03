@@ -6,8 +6,7 @@
   .sidebar,
   .page-heading,
   .text-button,
-  button:not(.print-keep),
-  .no-print {
+  button:not(.print-keep) {
     /* biome-ignore lint/complexity/noImportantStyles: Printer output must omit screen navigation and controls. */
     display: none !important;
   }

@@ -11,7 +11,11 @@
   align-items: stretch;
   gap: var(--space-5);
   overflow: hidden;
-  background: linear-gradient(108deg, #fff 0%, var(--color-primary-faint) 100%);
+  background: linear-gradient(
+    108deg,
+    var(--color-surface) 0%,
+    var(--color-primary-faint) 100%
+  );
   border: 1px solid var(--color-line);
   border-left: 4px solid var(--entity-accent);
   border-radius: var(--radius-md);
@@ -32,14 +36,11 @@
   min-width: 0;
 }
 
-.entity-header--box.is-status-alive,
-.entity-header--box.is-status-active {
+.entity-header--box.is-status-alive {
   --entity-accent: var(--color-success);
 }
 
-.entity-header--box.is-status-dead,
-.entity-header--box.is-status-inactive,
-.entity-header--box.is-status-archived {
+.entity-header--box.is-status-dead {
   --entity-accent: var(--color-danger);
 }
 
@@ -58,9 +59,9 @@
 .entity-header .box-page-label {
   margin-bottom: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-style: italic;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .entity-header h2 {
@@ -68,6 +69,6 @@
   overflow-wrap: anywhere;
   font-size: 2.5rem;
   font-style: italic;
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
 }

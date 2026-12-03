@@ -9,41 +9,13 @@
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-6);
 }
 
 .admin-flow-nav {
   position: sticky;
   top: var(--space-6);
-  display: grid;
   gap: 3px;
   padding: var(--space-2);
-}
-
-.admin-flow-step button,
-.environment-action-tabs button {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink-soft);
-  font-weight: 750;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-:where(.admin-flow-step, .environment-action-tabs) button:hover,
-:where(.admin-flow-step, .environment-action-tabs) button:focus-visible {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-}
-
-:where(.admin-flow-step, .environment-action-tabs)
-  button:is(.is-active, .active) {
-  color: #fff;
-  background: var(--color-primary);
 }
 
 .admin-flow-panel,
@@ -53,8 +25,6 @@
 
 :where(
   .account-management,
-  .admin-environment-section,
-  .admin-transfer-section,
   .admin-audit-page,
   .box-inventory-section,
   .species-admin-section,
@@ -64,43 +34,25 @@
 }
 
 /* Shared administration composition */
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero
-) {
+:where(.admin-section-heading) {
   margin-bottom: var(--space-5);
 }
 
-:where(
-    .admin-section-heading,
-    .admin-environment-topbar,
-    .transfer-admin-hero,
-    .environment-settings-heading,
-    .transfer-work-card-head
-  )
-  :is(h2, h3, p) {
+:where(.admin-section-heading) :is(h2, h3, p) {
   margin: 0;
 }
 
-:where(.admin-section-heading, .admin-environment-topbar) p {
+:where(.admin-section-heading) p {
   color: var(--color-muted);
 }
 
-:where(.account-overview, .admin-environment-summary, .transfer-admin-metrics) {
+:where(.account-overview) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span,
-  .account-visible-count,
-  .environment-visible-count,
-  .transfer-box-result-count
-) {
+:where(.account-overview-card) {
   min-width: 84px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
@@ -109,12 +61,7 @@
   border-radius: var(--radius-sm);
 }
 
-:where(
-    .account-overview-card,
-    .admin-environment-summary span,
-    .transfer-admin-metrics span
-  )
-  strong {
+:where(.account-overview-card) strong {
   display: block;
   color: var(--color-ink);
   font-size: 1.15rem;
@@ -125,42 +72,24 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-:where(
-  .member-add-form,
-  .environment-action-panel,
-  .environment-settings-panel,
-  .organization-create-panel,
-  .transfer-work-card
-) {
+:where(.member-add-form) {
   padding: var(--admin-panel-padding);
 }
 
-:where(.admin-transfer-form, .member-add-grid) :is(input, select, textarea) {
+:where(.member-add-grid) :is(input, select, textarea) {
   color: var(--color-ink);
   background: var(--color-surface);
 }
 
-:where(.admin-transfer-form) textarea {
-  min-height: 84px;
-}
-
-:where(.admin-transfer-form) button[type="submit"],
-.environment-zone-save,
 .admin-audit-load-more {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
-  color: #fff;
-  font-weight: 800;
+  color: var(--color-on-solid);
+  font-weight: var(--font-weight-heavy);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-:where(.admin-transfer-form) button[type="submit"]:hover,
-.environment-zone-save:hover,
-.admin-audit-load-more:hover:not(:disabled) {
-  background: var(--color-primary-hover);
 }
 
 /* Accounts */
@@ -176,7 +105,6 @@ button.account-overview-card {
 
 .account-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .account-overview-card {
@@ -186,13 +114,6 @@ button.account-overview-card {
 .member-add-form {
   display: grid;
   gap: var(--space-4);
-}
-
-.member-add-title {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 1rem;
-  font-weight: 800;
 }
 
 .member-password-flow {
@@ -207,9 +128,9 @@ button.account-overview-card {
 }
 
 .member-password-flow span {
-  margin-top: 2px;
+  margin-top: var(--space-half);
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .member-add-grid {
@@ -223,90 +144,6 @@ button.account-overview-card {
   min-width: 160px;
 }
 
-.account-list-toolbar,
-.environment-directory-toolbar {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) auto auto auto;
-  align-items: end;
-  gap: var(--space-3);
-  padding: var(--space-3);
-}
-
-:where(
-  .account-search-field,
-  .account-compact-filter,
-  .environment-search-field,
-  .transfer-box-search-field,
-  .admin-audit-filters label
-) {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
-}
-
-.account-status-filter,
-.environment-action-tabs {
-  display: flex;
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
-:where(.account-status-filter) button {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-:where(.account-status-filter) button:is(:hover, .is-active, .active) {
-  color: #fff;
-  background: var(--color-primary);
-}
-
-.account-visible-count,
-.environment-visible-count,
-.transfer-box-result-count {
-  align-self: center;
-  min-width: auto;
-  font-weight: 800;
-  text-align: center;
-}
-
-.member-card-list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.member-card {
-  --member-state-color: var(--color-success);
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--member-state-color);
-}
-
-.member-card.is-inactive {
-  --member-state-color: var(--color-muted);
-  opacity: 0.72;
-}
-
-.member-card-main,
-.member-card-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 .member-identity {
   min-width: 0;
 }
@@ -316,35 +153,20 @@ button.account-overview-card {
   display: block;
 }
 
-.member-identity strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.member-identity small,
 .member-last-login small {
   color: var(--color-muted);
 }
 
-.member-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .member-state,
-.probe-chip,
-.zone-occupancy,
-.environment-zone-type {
+.zone-occupancy {
   display: inline-flex;
   min-height: 28px;
   padding: 0 var(--space-2);
   align-items: center;
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-style: normal;
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -353,407 +175,16 @@ button.account-overview-card {
 .member-state.is-on {
   color: var(--color-success);
   background: var(--color-success-soft);
-  border-color: color-mix(in srgb, var(--color-success) 25%, white);
+  border-color: color-mix(
+    in srgb,
+    var(--color-success) 25%,
+    var(--color-surface)
+  );
 }
 
-.member-state.is-off,
-.probe-chip.is-inactive {
+.member-state.is-off {
   color: var(--color-danger-hover);
   background: var(--color-danger-soft);
-}
-
-.member-toggle,
-.admin-transfer-open-box {
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  color: var(--color-primary-hover);
-  font-weight: 750;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-/* Taxonomy */
-
-.transfer-selected-box-card dl,
-.transfer-import-preview dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dl > div {
-  min-width: 0;
-  padding: var(--space-2);
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) :is(dt, dd) {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dt {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 750;
-}
-
-:where(.transfer-selected-box-card, .transfer-import-preview) dd {
-  margin-top: 2px;
-  font-weight: 700;
-}
-
-/* Thermal locations and probes */
-.admin-environment-workspace,
-.transfer-admin-workspace {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.36fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.environment-action-panel,
-.organization-create-panel {
-  position: sticky;
-  top: var(--space-6);
-}
-
-.environment-action-tabs {
-  margin-bottom: var(--space-4);
-}
-
-.environment-action-tabs button {
-  text-align: center;
-}
-
-.environment-action-body,
-.environment-settings-panel,
-.environment-directory {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.environment-zone-grid {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.environment-zone-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.environment-zone-editor {
-  padding: var(--space-4);
-}
-
-.environment-zone-editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.environment-zone-editor-head :is(h3, p) {
-  margin: 0;
-}
-
-.zone-occupancy.is-warning {
-  color: #865a00;
-  background: var(--color-warning-soft);
-}
-
-.zone-occupancy.is-full {
-  color: var(--color-danger-hover);
-  background: var(--color-danger-soft);
-}
-
-.environment-zone-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-}
-
-.environment-zone-metrics > div {
-  padding: var(--space-2);
-  background: var(--color-primary-faint);
-  border-radius: var(--radius-sm);
-}
-
-.environment-zone-metrics :is(dt, dd) {
-  margin: 0;
-}
-
-.environment-zone-metrics dt {
-  color: var(--color-muted);
-  font-size: 0.7rem;
-}
-
-.environment-zone-metrics dd {
-  margin-top: 2px;
-  font-weight: 800;
-}
-
-.environment-probe-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  min-height: 28px;
-}
-
-.probe-chip.is-empty {
-  font-weight: 650;
-}
-
-.environment-zone-edit-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.zone-step-field {
-  display: grid;
-  grid-template-columns: 36px minmax(64px, 1fr) 36px;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.zone-step-field input {
-  padding: 0 var(--space-1);
-  text-align: center;
-  appearance: textfield;
-}
-
-.zone-step-field input::-webkit-inner-spin-button,
-.zone-step-field input::-webkit-outer-spin-button {
-  appearance: none;
-}
-
-.zone-step-field button {
-  width: 36px;
-  min-height: 36px;
-  color: var(--color-primary-hover);
-  font-size: 1.1rem;
-  font-weight: 800;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.environment-zone-save {
-  grid-column: 1 / -1;
-}
-
-/* Organizations */
-
-.organization-country {
-  padding: 3px var(--space-2);
-  color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 800;
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-pill);
-}
-
-/* Transfers */
-.transfer-admin-workspace {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.transfer-work-card {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-}
-
-.transfer-work-card-head {
-  position: relative;
-  justify-content: flex-start;
-  padding-left: var(--space-3);
-}
-
-.transfer-work-card-head::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  content: "";
-  background: var(--color-primary);
-  border-radius: var(--radius-pill);
-}
-
-.transfer-work-card-incoming .transfer-work-card-head::before {
-  background: var(--color-ink-soft);
-}
-
-.admin-transfer-form,
-.transfer-box-picker,
-.transfer-box-results {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.transfer-box-picker {
-  padding: var(--space-3);
-}
-
-.transfer-box-picker-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-2);
-}
-
-.transfer-box-results {
-  max-height: 420px;
-  padding-right: var(--space-1);
-  overflow: auto;
-}
-
-.transfer-box-group > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-  color: var(--color-ink-soft);
-}
-
-.transfer-box-group-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.transfer-box-option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.transfer-box-option:hover,
-.transfer-box-option.is-selected {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-.transfer-box-option :is(strong, small, em) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transfer-box-option small {
-  color: var(--color-muted);
-}
-
-.transfer-box-option > span {
-  display: grid;
-  gap: 2px;
-}
-
-.transfer-box-option em {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  padding: 3px var(--space-2);
-  color: var(--color-primary-hover);
-  font-size: 0.68rem;
-  font-style: normal;
-  font-weight: 800;
-  background: var(--color-primary-soft);
-  border-radius: var(--radius-pill);
-}
-
-.transfer-selected-box-card,
-.transfer-import-preview,
-.transfer-package {
-  padding: var(--space-3);
-  background: var(--color-primary-faint);
-}
-
-.transfer-selected-box-card > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.transfer-selected-box-card > div > span {
-  color: var(--color-muted);
-}
-.transfer-selected-box-card > div > em {
-  color: var(--color-ink-soft);
-}
-
-.transfer-package-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.transfer-import-title-row {
-  align-items: flex-start;
-}
-
-.transfer-csv-info-wrap {
-  position: relative;
-}
-
-.transfer-csv-info-button {
-  width: 36px;
-  min-height: 36px;
-  color: var(--color-primary-hover);
-  font-weight: 850;
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: help;
-}
-
-.transfer-csv-tooltip {
-  position: absolute;
-  z-index: 4;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  width: 220px;
-  padding: var(--space-3);
-  color: var(--color-surface);
-  font-size: 0.75rem;
-  background: var(--color-ink);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-float);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-4px);
-  transition:
-    opacity var(--transition-fast),
-    transform var(--transition-fast);
-}
-
-.transfer-csv-info-wrap:is(:hover, :focus-within) .transfer-csv-tooltip {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
-}
-
-.admin-transfer-open-box {
-  display: inline-flex;
-  width: max-content;
-  align-items: center;
-  text-decoration: none;
 }
 
 /* Audit history */
@@ -787,7 +218,7 @@ button.account-overview-card {
   min-width: 164px;
   min-height: 36px;
   padding: 0 var(--space-2);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .admin-audit-family-filters button {
@@ -797,9 +228,9 @@ button.account-overview-card {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  line-height: 1.2;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-compact);
   text-align: start;
   white-space: nowrap;
   background: var(--color-surface);
@@ -813,43 +244,11 @@ button.account-overview-card {
     color var(--transition-fast);
 }
 
-.admin-audit-family-filters button:is(:hover, :focus-visible) {
-  color: var(--color-ink);
-  border-color: var(--color-line-strong);
-  background: var(--color-surface-subtle);
-}
-
-.admin-audit-family-filters button:active {
-  background: var(--color-surface-info);
-}
-
-.admin-audit-family-filters button[aria-pressed="true"] {
-  color: var(--color-primary-hover);
-  font-weight: 700;
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary-soft);
-}
-
-/* The active pill keeps a distinct press feedback while remaining readable when
-   another pill is hovered. */
-.admin-audit-family-filters
-  button[aria-pressed="true"]:is(:hover, :focus-visible) {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-}
-
-.admin-audit-family-filters button:focus-visible,
-.admin-audit-date-filter input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .admin-audit-family-filters small {
   color: var(--color-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-ui-066);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
 
@@ -898,44 +297,44 @@ button.account-overview-card {
 }
 
 .admin-audit-time {
-  padding-top: 2px;
+  padding-top: var(--space-half);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: var(--line-height-body);
 }
 
 .admin-audit-author {
   min-width: 0;
   padding-top: 1px;
   color: var(--color-ink);
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
 .admin-audit-main {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .admin-audit-summary {
   margin: 0;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-084);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
 .admin-audit-target {
   min-width: 0;
   color: var(--color-muted);
-  font-size: 0.74rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-074);
+  line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
 
@@ -944,13 +343,6 @@ button.account-overview-card {
   align-items: center;
   justify-content: end;
   gap: var(--space-1);
-}
-
-.admin-audit-provenance {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  line-height: 1.45;
 }
 
 .admin-audit-pagination {
@@ -963,11 +355,15 @@ button.account-overview-card {
 .admin-audit-pagination-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .admin-audit-load-more {
   justify-self: center;
+}
+
+.admin-audit-load-more:hover:not(:disabled) {
+  background: var(--color-primary-hover);
 }
 
 @keyframes admin-panel-enter {
@@ -991,15 +387,6 @@ button.account-overview-card {
   .member-add-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .account-list-toolbar {
-    grid-template-columns: minmax(220px, 1fr) auto auto;
-  }
-  .account-visible-count {
-    display: none;
-  }
-  .environment-zone-grid {
-    grid-template-columns: 1fr;
-  }
   .admin-audit-row {
     grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto;
   }
@@ -1020,30 +407,9 @@ button.account-overview-card {
   border-right: 1px solid var(--color-line);
 }
 
-.admin-sidebar__heading {
-  display: flex;
-  min-height: 48px;
-  padding: 0 var(--space-2);
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-ink);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.admin-sidebar__heading > span {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-  border-radius: var(--radius-sm);
-}
-
 .admin-flow-nav {
   position: static;
-  display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   padding: 0;
   background: transparent;
   border: 0;
@@ -1055,11 +421,8 @@ button.account-overview-card {
   grid-template-columns: 22px minmax(0, 1fr);
   width: 100%;
   min-height: 46px;
-  padding: var(--space-2) var(--space-3);
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-ink-soft);
-  font-weight: 720;
   text-align: left;
   background: transparent;
   border: 0;
@@ -1068,37 +431,16 @@ button.account-overview-card {
   cursor: pointer;
 }
 
-.admin-flow-step:hover,
-.admin-flow-step:focus-visible {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-}
-
-.admin-flow-step.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-left-color: var(--color-primary);
-}
-
 .admin-flow-panel {
   min-height: 650px;
   padding-bottom: var(--space-6);
 }
 
-:where(
-  .account-management,
-  .admin-environment-section,
-  .admin-transfer-section,
-  .admin-audit-page
-) {
+:where(.account-management, .admin-audit-page) {
   gap: var(--space-4);
 }
 
-:where(
-  .admin-section-heading,
-  .admin-environment-topbar,
-  .transfer-admin-hero
-) {
+:where(.admin-section-heading) {
   min-height: 52px;
   margin-bottom: 0;
   padding-bottom: var(--space-3);
@@ -1106,28 +448,16 @@ button.account-overview-card {
   border-bottom: 1px solid var(--color-line);
 }
 
-:where(.admin-section-heading, .admin-environment-topbar, .transfer-admin-hero)
-  h2 {
+:where(.admin-section-heading) h2 {
   font-size: 1.18rem;
 }
 
-.admin-heading-actions,
-.admin-primary-action,
-.admin-secondary-action,
-.admin-mode-switch,
-.admin-mode-switch button {
+.admin-primary-action {
   display: flex;
   align-items: center;
 }
 
-.admin-heading-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.admin-primary-action,
-.admin-secondary-action {
+.admin-primary-action {
   min-height: 40px;
   padding: 0 var(--space-3);
   gap: var(--space-2);
@@ -1137,27 +467,12 @@ button.account-overview-card {
 }
 
 .admin-primary-action {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
 }
 
-.admin-primary-action:hover {
-  background: var(--color-primary-hover);
-}
-
-.admin-secondary-action {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-}
-
-.admin-secondary-action:hover {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-:where(.account-overview, .admin-environment-summary, .transfer-admin-metrics) {
+:where(.account-overview) {
   display: grid;
   width: 100%;
   margin: 0;
@@ -1167,19 +482,7 @@ button.account-overview-card {
   border-radius: var(--radius-sm);
 }
 
-.account-overview {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.admin-environment-summary,
-.transfer-admin-metrics {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-) {
+:where(.account-overview-card) {
   min-width: 0;
   min-height: 58px;
   padding: var(--space-2) var(--space-3);
@@ -1190,133 +493,17 @@ button.account-overview-card {
   border-radius: 0;
 }
 
-:where(
-  .account-overview-card,
-  .admin-environment-summary span,
-  .transfer-admin-metrics span
-):last-child {
+:where(.account-overview-card):last-child {
   border-right: 0;
 }
 
-:where(
-    .account-overview-card,
-    .admin-environment-summary span,
-    .transfer-admin-metrics span
-  )
-  strong {
+:where(.account-overview-card) strong {
   display: inline;
   margin-right: var(--space-1);
-  font-size: 1rem;
-}
-
-.account-list-toolbar,
-.environment-directory-toolbar,
-.admin-audit-filters {
-  padding: var(--space-3) 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 0;
-}
-
-.member-card-list {
-  gap: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.member-card {
-  border: 0;
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 0;
-}
-
-:where(.member-card):last-child {
-  border-bottom: 0;
-}
-
-.member-card {
-  min-height: 72px;
-  padding: var(--space-3);
-  border-left: 0;
-}
-
-.member-card.is-inactive {
-  background: var(--color-surface-subtle);
-  opacity: 1;
-}
-
-.member-card-controls {
-  gap: var(--space-3);
+  font-size: var(--font-size-ui-100);
 }
 .member-last-login {
   min-width: 124px;
-}
-
-.admin-environment-workspace,
-.transfer-admin-workspace {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.environment-settings-panel {
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-
-.environment-zone-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.environment-zone-editor {
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-}
-
-.environment-zone-metrics > div {
-  background: var(--color-surface-subtle);
-}
-
-.admin-mode-switch {
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.admin-mode-switch button {
-  min-height: 38px;
-  padding: 0 var(--space-3);
-  gap: var(--space-2);
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.admin-mode-switch button.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-}
-
-.transfer-work-card {
-  width: 100%;
-  padding: var(--space-4);
-  border-radius: var(--radius-sm);
-}
-
-.transfer-work-card-head {
-  padding: 0 0 var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.transfer-work-card-head::before {
-  content: none;
 }
 
 /* Shared side panel for occasional administration forms. */
@@ -1355,11 +542,7 @@ button.account-overview-card {
 
 .admin-action-panel__header h2 {
   margin: 0;
-  font-size: 1.05rem;
-}
-
-.admin-action-panel__header .icon-button {
-  border-radius: var(--radius-sm);
+  font-size: var(--font-size-ui-105);
 }
 
 .admin-action-panel__body {
@@ -1373,81 +556,11 @@ button.account-overview-card {
   background: transparent;
   border: 0;
 }
-.admin-action-panel .member-add-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
 .admin-action-panel :where(.member-add-form) > button[type="submit"] {
   display: flex;
   width: 100%;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.quick-reference-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-}
-
-.quick-reference-tabs button {
-  min-height: 38px;
-  color: var(--color-muted);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.quick-reference-tabs button.active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-}
-
-.quick-reference-form {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.quick-reference-form label {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 750;
-}
-
-.quick-reference-two-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.quick-reference-inline-action {
-  display: flex;
-  width: max-content;
-  min-height: 36px;
-  padding: 0;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-primary-hover);
-  font-weight: 750;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.quick-reference-submit {
-  display: flex;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
@@ -1463,9 +576,6 @@ button.account-overview-card {
   .admin-flow-step {
     padding-inline: var(--space-2);
   }
-  .environment-zone-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Administration shell and team directory */
@@ -1476,8 +586,8 @@ button.account-overview-card {
 
 .admin-nav-group-label {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .admin-workspace {
@@ -1501,7 +611,7 @@ button.account-overview-card {
 }
 
 .admin-nav-group {
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .admin-nav-group-label {
@@ -1512,7 +622,7 @@ button.account-overview-card {
 
 .admin-nav-group:first-child .admin-nav-group-label {
   color: var(--color-ink);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .admin-flow-step {
@@ -1520,10 +630,30 @@ button.account-overview-card {
   min-height: 42px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
   font-weight: 720;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
   border-left-width: 2px;
+}
+
+.admin-flow-step:hover,
+.admin-flow-step:focus-visible {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-faint);
+}
+
+.admin-flow-step.is-active {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+  border-left-color: var(--color-primary);
+}
+
+.admin-primary-action:hover {
+  background: var(--color-primary-hover);
+}
+
+.admin-action-panel__header .icon-button {
+  border-radius: var(--radius-sm);
 }
 
 .admin-flow-panel {
@@ -1538,13 +668,13 @@ button.account-overview-card {
 
 .account-management-heading > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .account-management-heading h2 {
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
-  line-height: 1.2;
+  line-height: var(--line-height-compact);
 }
 
 /* Account role filters render as one segmented control: the four segments are
@@ -1566,7 +696,7 @@ button.account-overview-card {
   border: 0;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   color: var(--color-ink-soft);
   text-align: left;
   transition:
@@ -1589,24 +719,15 @@ button.account-overview-card {
 .account-overview-card strong {
   display: inline;
   margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.1;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-heading-tight);
 }
 
 .account-overview-card span {
   display: inline;
   margin: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-button.account-overview-card:hover:not(.is-active) {
-  color: var(--color-primary-hover);
-}
-
-button.account-overview-card.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-surface);
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 /* Active indicator: owned by the segment, edge to edge, with no gap or offset. */
@@ -1618,14 +739,6 @@ button.account-overview-card.is-active::after {
   height: 2px;
   background: var(--color-primary);
   content: "";
-}
-
-/* Inset focus ring: the container clips an outer shadow, so the outline is
-   drawn inside the segment. */
-button.account-overview-card:focus-visible {
-  box-shadow: none;
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 .member-table-shell {
@@ -1646,7 +759,7 @@ button.account-overview-card:focus-visible {
   height: 38px;
   padding: 0 var(--space-3);
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 780;
   text-align: left;
   background: var(--color-surface-subtle);
@@ -1671,7 +784,7 @@ button.account-overview-card:focus-visible {
 
 .member-table td {
   min-height: 56px;
-  padding: 10px var(--space-3);
+  padding: var(--space-2-5) var(--space-3);
   vertical-align: middle;
   border-bottom: 1px solid var(--color-line-soft);
 }
@@ -1686,10 +799,6 @@ button.account-overview-card:focus-visible {
 
 .member-table tbody tr.is-inactive {
   background: var(--color-surface-subtle);
-}
-
-.member-table tbody tr.is-inactive .member-identity {
-  opacity: 0.68;
 }
 
 /* Shared primary tint, so hover stays distinct from the inactive row background. */
@@ -1712,6 +821,10 @@ button.account-overview-card:focus-visible {
   gap: 1px;
 }
 
+.member-table tbody tr.is-inactive .member-identity {
+  opacity: 0.68;
+}
+
 .member-identity strong,
 .member-identity small {
   overflow: hidden;
@@ -1721,34 +834,34 @@ button.account-overview-card:focus-visible {
 
 .member-identity strong {
   color: var(--color-ink);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 
 .member-identity small {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
 }
 
 .member-role-value {
   display: block;
   overflow: hidden;
   color: var(--color-ink);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .member-last-login {
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
   font-weight: 680;
 }
 
 .member-state {
   min-height: 0;
   padding: 0;
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -1794,21 +907,10 @@ button.account-overview-card:focus-visible {
   width: 18%;
 }
 
-.lab-location-table .member-identity a {
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.lab-location-table .member-identity a:is(:hover, :focus-visible) strong {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-}
-
 .lab-location-number {
   color: var(--color-ink);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1847,14 +949,9 @@ button.account-overview-card:focus-visible {
 .lab-location-edit-cell input {
   min-height: 34px;
   padding: 0 var(--space-2);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   font-variant-numeric: tabular-nums;
-}
-
-.lab-location-edit-cell .member-field-error {
-  display: block;
-  margin-top: var(--space-1);
 }
 
 .lab-location-row-actions {
@@ -1867,7 +964,7 @@ button.account-overview-card:focus-visible {
 .lab-location-row-actions button {
   min-height: 34px;
   padding-inline: var(--space-3);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 .lab-location-edit-feedback td .inline-error {
@@ -1897,7 +994,7 @@ button.account-overview-card:focus-visible {
 
 .lab-location-modal-heading h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--font-size-ui-110);
 }
 
 .lab-location-form {
@@ -1929,7 +1026,7 @@ button.account-overview-card:focus-visible {
 
 /* Same value weight as Team form fields, whose inputs inherit it from their label. */
 .lab-location-field input {
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .lab-location-form-actions {
@@ -1942,16 +1039,12 @@ button.account-overview-card:focus-visible {
 
 .lab-location-delete-count.is-occupied {
   color: var(--color-ink);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .lab-location-delete-error {
   color: var(--color-danger);
-  font-weight: 650;
-}
-
-.lab-location-delete-modal .confirm-action-footer button:disabled {
-  cursor: not-allowed;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .account-invitations {
@@ -1961,10 +1054,10 @@ button.account-overview-card:focus-visible {
 
 .account-invitations h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
 }
 
 /* Invitations follow the inventory row language: a state strip on the left,
@@ -1982,12 +1075,6 @@ button.account-overview-card:focus-visible {
 
 .invitation-table tbody tr.invitation-row.is-expired td:first-child {
   box-shadow: inset 2px 0 0 var(--color-muted);
-}
-
-.invitation-row.is-expired .member-identity strong,
-.invitation-row.is-expired .member-identity small,
-.invitation-row.is-expired .member-role-value {
-  color: var(--color-muted);
 }
 
 .invitation-table tbody tr.invitation-row.is-updated-positive {
@@ -2012,7 +1099,7 @@ button.account-overview-card:focus-visible {
 
 .invitation-validity {
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2021,8 +1108,8 @@ button.account-overview-card:focus-visible {
   min-height: 32px;
   padding: 0 var(--space-3);
   color: var(--color-primary-hover);
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
@@ -2054,7 +1141,7 @@ button.account-overview-card:focus-visible {
 
 .member-password-flow {
   max-width: none;
-  padding: 6px 0 6px var(--space-3);
+  padding: var(--space-1-5) 0 var(--space-1-5) var(--space-3);
   background: transparent;
   border-left: 2px solid var(--color-line-strong);
 }
@@ -2085,14 +1172,18 @@ button.account-overview-card:focus-visible {
 }
 
 .member-password-flow strong {
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
 }
 
 .member-password-flow span {
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 
 .member-add-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-action-panel .member-add-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -2102,8 +1193,8 @@ button.account-overview-card:focus-visible {
 
 .member-role-choice small {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-medium);
   line-height: 1.35;
 }
 
@@ -2115,43 +1206,15 @@ button.account-overview-card:focus-visible {
   gap: var(--space-3);
 }
 
-.admin-action-panel .member-add-grid label {
-  font-size: 0.72rem;
-}
-
-.admin-action-panel .member-add-grid :is(input, select) {
-  min-height: 40px;
-  font-size: 0.8rem;
-}
-
 .member-field-error {
   color: var(--color-danger);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
-.admin-action-panel .member-add-form > button[type="submit"] {
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 780;
-  background: var(--color-primary);
-  border: 1px solid var(--color-primary);
-  cursor: pointer;
-}
-
-.admin-action-panel
-  .member-add-form
-  > button[type="submit"]:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-}
-
-.admin-action-panel .member-add-form > button[type="submit"]:disabled {
-  color: var(--color-muted);
-  background: var(--color-surface-subtle);
-  border-color: var(--color-line);
-  opacity: 1;
-  cursor: not-allowed;
+.lab-location-edit-cell .member-field-error {
+  display: block;
+  margin-top: var(--space-1);
 }
 
 @media (max-width: 1180px) {
@@ -2181,13 +1244,13 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-heading h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
 .box-inventory-heading > strong {
   color: var(--color-primary-hover);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
 }
 
 .box-inventory-summary {
@@ -2214,25 +1277,9 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-summary button + button {
-  border-right: 0;
-}
-.box-inventory-summary button.is-unlocated {
-  border-left-color: var(--color-primary);
-}
-.box-inventory-summary button:hover:not(:disabled) {
-  background: var(--color-surface-info);
-}
-.box-inventory-summary button.is-active {
-  background: var(--color-warning-soft);
-}
-.box-inventory-summary button.is-unlocated.is-active {
-  background: var(--color-primary-soft);
-}
-
 .box-inventory-summary strong {
   color: var(--color-ink);
-  font-size: 1.05rem;
+  font-size: var(--font-size-ui-105);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2244,23 +1291,16 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-summary span {
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.box-inventory-summary button.is-unavailable {
-  color: var(--color-muted);
-  background: var(--color-surface-subtle);
-  border-left-color: var(--color-line);
-  cursor: not-allowed;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-summary small {
   flex: 0 0 auto;
   color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-filters {
@@ -2279,22 +1319,13 @@ button.account-overview-card:focus-visible {
   min-width: 0;
 }
 
-.box-inventory-filters label > span:first-child {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-
 .box-inventory-filters :is(input, select) {
   width: 100%;
   min-height: 36px;
   height: 36px;
-  padding-block: 4px;
-  font-size: 0.82rem;
-  font-weight: 650;
+  padding-block: var(--space-1);
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-search-control {
@@ -2328,11 +1359,6 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.box-inventory-reset-slot button:hover {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-}
-
 .box-inventory-qualification-aid {
   border-bottom: 1px solid var(--color-line);
 }
@@ -2341,7 +1367,7 @@ button.account-overview-card:focus-visible {
   display: flex;
   width: 100%;
   min-height: 38px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -2358,12 +1384,12 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-qualification-toggle strong {
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .box-inventory-qualification-controls {
   display: grid;
-  padding: 4px 0 var(--space-2);
+  padding: var(--space-1) 0 var(--space-2);
   grid-template-columns: minmax(230px, 1.3fr) minmax(116px, 0.55fr) minmax(
       152px,
       0.7fr
@@ -2376,26 +1402,13 @@ button.account-overview-card:focus-visible {
   min-width: 0;
 }
 
-.box-inventory-qualification-controls
-  > label:not(.box-inventory-suggestion-switch)
-  > span:first-child {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 700;
-}
-
-.box-inventory-qualification-controls
-  > label:not(.box-inventory-suggestion-switch)
-  > input,
 .box-inventory-month-control input {
   width: 100%;
   height: 36px;
   min-height: 36px;
-  padding-block: 4px;
-  font-size: 0.78rem;
-  font-weight: 650;
+  padding-block: var(--space-1);
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .box-inventory-qualification-controls label.is-disabled {
@@ -2409,7 +1422,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   cursor: pointer;
 }
@@ -2442,12 +1455,8 @@ button.account-overview-card:focus-visible {
   height: 14px;
   content: "";
   background: var(--color-surface);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   box-shadow: 0 1px 2px rgb(20 45 55 / 20%);
-}
-
-.box-inventory-suggestion-switch input:checked + .box-inventory-switch-track {
-  background: var(--color-primary);
 }
 
 .box-inventory-suggestion-switch
@@ -2467,7 +1476,7 @@ button.account-overview-card:focus-visible {
   min-height: 36px;
   padding: 0 var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -2491,8 +1500,8 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-month-control small {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 .box-inventory-feedback {
@@ -2516,7 +1525,7 @@ button.account-overview-card:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 760;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -2539,14 +1548,14 @@ button.account-overview-card:focus-visible {
   align-items: baseline;
   gap: 5px;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
 .box-inventory-selection-count strong {
   color: var(--color-primary-hover);
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2557,7 +1566,7 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-batch-actions .is-active-action {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-success);
   border: 1px solid var(--color-success);
 }
@@ -2592,7 +1601,7 @@ button.account-overview-card:focus-visible {
 .box-inventory-last-location {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .box-inventory-last-location small {
@@ -2603,7 +1612,7 @@ button.account-overview-card:focus-visible {
 .box-inventory-last-location strong {
   overflow: hidden;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2629,7 +1638,7 @@ button.account-overview-card:focus-visible {
 .box-inventory-row {
   display: grid;
   min-width: var(--inventory-min-width);
-  padding-inline: 16px 4px;
+  padding-inline: var(--space-4) var(--space-1);
   grid-template-columns: var(--inventory-columns);
   align-items: stretch;
 }
@@ -2637,8 +1646,8 @@ button.account-overview-card:focus-visible {
 .box-inventory-table-head {
   min-height: 32px;
   color: var(--color-muted);
-  font-size: 0.66rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-066);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line);
 }
@@ -2669,18 +1678,11 @@ button.account-overview-card:focus-visible {
 .box-inventory-row:last-child {
   border-bottom: 0;
 }
-.box-inventory-row:hover,
-.species-list-row:hover {
-  background: var(--color-surface-subtle);
-}
-.box-inventory-row.is-selected {
-  background: var(--color-primary-faint);
-}
 
 .box-inventory-suggestion {
   display: flex;
   min-height: 34px;
-  padding: 4px var(--space-2) 4px 48px;
+  padding: var(--space-1) var(--space-2) var(--space-1) 48px;
   grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
@@ -2698,9 +1700,9 @@ button.account-overview-card:focus-visible {
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
-  font-size: 0.68rem;
-  font-weight: 750;
+  gap: var(--space-1);
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 .box-inventory-suggestion-label button {
@@ -2713,12 +1715,8 @@ button.account-overview-card:focus-visible {
   color: var(--color-primary-hover);
   background: transparent;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   cursor: help;
-}
-
-.box-inventory-suggestion-label button:is(:hover, [aria-expanded="true"]) {
-  background: var(--color-primary-soft);
 }
 
 .box-inventory-suggestion-action {
@@ -2726,19 +1724,14 @@ button.account-overview-card:focus-visible {
   min-height: 30px;
   padding: 0 var(--space-2);
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   color: var(--color-primary-hover);
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.box-inventory-suggestion-action:hover {
-  background: var(--color-surface-info);
-  border-color: var(--color-primary);
 }
 
 .box-inventory-row-status {
@@ -2747,8 +1740,8 @@ button.account-overview-card:focus-visible {
   left: 4px;
   color: var(--color-ink-soft);
   font-size: 0.56rem;
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
   text-transform: uppercase;
   writing-mode: vertical-rl;
   white-space: nowrap;
@@ -2756,17 +1749,10 @@ button.account-overview-card:focus-visible {
   pointer-events: none;
 }
 
-.box-inventory-row.is-warning .box-inventory-row-status {
-  color: var(--color-warning);
-}
-.box-inventory-row.is-dead .box-inventory-row-status {
-  color: var(--color-muted);
-}
-
 .box-inventory-cell {
   display: flex;
   min-width: 0;
-  padding: 6px var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   align-items: center;
 }
 
@@ -2792,10 +1778,10 @@ button.account-overview-card:focus-visible {
 
 .box-inventory-identity a {
   color: var(--color-primary-hover);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
   font-style: italic;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   overflow-wrap: anywhere;
 }
 
@@ -2807,55 +1793,38 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.box-inventory-cell a:hover {
-  text-decoration: underline;
-}
-
-.box-inventory-section :is(a, button, input, select):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .box-inventory-species {
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   font-style: italic;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
   overflow-wrap: anywhere;
-}
-
-.box-inventory-row.is-dead .box-inventory-identity a {
-  color: var(--color-muted);
 }
 
 .box-inventory-location a {
   color: var(--color-primary-hover);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
 }
 
 .box-inventory-location .is-muted {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-072);
+  line-height: var(--line-height-ui);
 }
 
 .box-inventory-assign {
   min-height: 32px;
   max-width: 100%;
-  padding: 4px var(--space-2);
+  padding: var(--space-1) var(--space-2);
   color: var(--color-primary-hover);
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact-relaxed);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.box-inventory-assign:hover {
-  border-color: var(--color-primary);
 }
 
 .box-inventory-dates {
@@ -2868,21 +1837,21 @@ button.account-overview-card:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .box-inventory-dates small,
 .box-inventory-counts small {
   color: var(--color-muted);
-  font-size: 0.66rem;
-  line-height: 1.25;
+  font-size: var(--font-size-ui-066);
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-dates strong {
   color: var(--color-ink-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
   text-align: right;
-  line-height: 1.25;
+  line-height: var(--line-height-compact-relaxed);
 }
 
 .box-inventory-counts {
@@ -2892,26 +1861,17 @@ button.account-overview-card:focus-visible {
   gap: var(--space-2);
 }
 
-.box-inventory-counts > span:not(.box-inventory-no-measurement) {
-  display: grid;
-  gap: 0;
-}
-
 .box-inventory-counts strong {
   color: var(--color-primary);
   font-size: 0.96rem;
   font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-
-.box-inventory-counts > span:nth-child(2) strong {
-  color: var(--color-ephyrae);
+  line-height: var(--line-height-ui);
 }
 
 .box-inventory-no-measurement {
   grid-column: 1 / -1;
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
   font-style: italic;
 }
 
@@ -2933,9 +1893,9 @@ button.account-overview-card:focus-visible {
 }
 
 .box-inventory-empty p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .box-inventory-pagination {
@@ -2945,7 +1905,7 @@ button.account-overview-card:focus-visible {
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-ui-072);
 }
 
 .box-inventory-pagination div {
@@ -2965,11 +1925,6 @@ button.account-overview-card:focus-visible {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.box-inventory-pagination button:disabled {
-  color: var(--color-line-strong);
-  cursor: not-allowed;
 }
 
 /* Donation lists reuse Inventory rows, Team headings and Laboratory dialogs. */
@@ -3001,27 +1956,27 @@ button.account-overview-card:focus-visible {
 }
 .exchange-box-code {
   color: var(--color-ink);
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
   font-style: italic;
-  line-height: 1.3;
+  line-height: var(--line-height-ui);
   overflow-wrap: anywhere;
 }
 .exchange-institution,
 .exchange-type,
 .exchange-date {
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-ui);
 }
 .exchange-institution {
   color: var(--color-ink);
 }
 .exchange-status {
-  font-size: 0.76rem;
-  font-weight: 750;
-  line-height: 1.3;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold-strong);
+  line-height: var(--line-height-ui);
 }
 .exchange-facts {
   display: grid;
@@ -3035,23 +1990,23 @@ button.account-overview-card:focus-visible {
 .exchange-facts :is(dt, dd) {
   margin: 0;
   padding: var(--space-2) 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-082);
+  line-height: var(--line-height-body);
   border-bottom: 1px solid var(--color-line-soft);
 }
 .exchange-facts dt {
   padding-right: var(--space-3);
   color: var(--color-muted);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 .exchange-facts dd {
   color: var(--color-ink);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
   overflow-wrap: anywhere;
 }
 .exchange-facts em {
   color: var(--color-ink-soft);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 @container box-inventory (max-width: 650px) {
@@ -3118,7 +2073,7 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   background: var(--color-surface-info);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -3127,11 +2082,7 @@ button.account-overview-card:focus-visible {
 .species-admin-notice p {
   margin: 0;
 }
-.species-admin-notice.is-error {
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
-  border-left-color: var(--color-danger);
-}
+
 .species-admin-notice .secondary-button {
   min-height: 36px;
 }
@@ -3141,20 +2092,21 @@ button.account-overview-card:focus-visible {
   padding: 0 var(--space-2);
   flex: 0 0 auto;
   color: var(--color-primary-hover);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-.species-admin-link:hover:not(:disabled) {
-  background: var(--color-primary-soft);
-}
 .species-admin-link:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.species-admin-link:hover:not(:disabled) {
+  background: var(--color-primary-soft);
 }
 
 /* Species identity, operational counts and the shared contextual menu. */
@@ -3168,7 +2120,7 @@ button.account-overview-card:focus-visible {
 :where(.species-list-header, .species-list-row) {
   display: grid;
   min-width: 0;
-  padding-inline: 16px 4px;
+  padding-inline: var(--space-4) var(--space-1);
   grid-template-columns: minmax(180px, 1fr) 4.5rem 7rem minmax(208px, 248px) 36px;
   align-items: center;
   column-gap: var(--space-3);
@@ -3176,14 +2128,39 @@ button.account-overview-card:focus-visible {
 
 .species-list-header {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
   border-bottom: 1px solid var(--color-line);
 }
 
 .species-list-header > span {
-  padding: 6px var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
 }
+
+.box-inventory-counts > span:not(.box-inventory-no-measurement) {
+  display: grid;
+  gap: 0;
+}
+
+.box-inventory-filters label > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-compact);
+}
+
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-bold);
+}
+
 .species-list-header .is-numeric {
   text-align: right;
 }
@@ -3193,6 +2170,29 @@ button.account-overview-card:focus-visible {
   color: var(--color-ink);
   text-decoration: none;
   border-bottom: 1px solid var(--color-line-soft);
+}
+
+.box-inventory-row:hover,
+.species-list-row:hover {
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row.is-selected {
+  background: var(--color-primary-faint);
+}
+
+.box-inventory-suggestion-action:hover {
+  background: var(--color-surface-info);
+  border-color: var(--color-primary);
+}
+
+.box-inventory-assign:hover {
+  border-color: var(--color-primary);
+}
+
+.species-admin-notice.is-error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-left-color: var(--color-danger);
 }
 
 .species-list-row:last-child {
@@ -3205,29 +2205,11 @@ button.account-overview-card:focus-visible {
   outline-offset: 2px;
 }
 
-.species-list-code {
-  color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-}
-
 .species-list-count {
   padding-inline: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-:where(.species-list-worms, .species-list-kind) {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.species-list-kind {
   text-align: right;
 }
 
@@ -3249,7 +2231,7 @@ button.account-overview-card:focus-visible {
 }
 
 .species-sheet-hero h2 {
-  line-height: 1.1;
+  line-height: var(--line-height-heading-tight);
 }
 
 .species-sheet-code {
@@ -3257,7 +2239,7 @@ button.account-overview-card:focus-visible {
   color: var(--color-ink-soft);
   font-size: 0.62em;
   font-style: normal;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold-strong);
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
@@ -3269,26 +2251,22 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
   list-style: none;
 }
 
 .species-sheet-context .is-muted {
   color: var(--color-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .species-sheet-context a {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
   text-decoration: none;
-}
-
-.species-sheet-context a:hover {
-  text-decoration: underline;
 }
 
 .species-action-stack {
@@ -3304,56 +2282,82 @@ button.account-overview-card:focus-visible {
   white-space: nowrap;
 }
 
-.species-detail-facts {
-  display: flex;
-  margin: var(--space-2) 0 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  font-size: 0.78rem;
+.box-inventory-summary button + button {
+  border-right: 0;
 }
 
-.species-detail-facts > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+.admin-audit-family-filters button:is(:hover, :focus-visible) {
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+  background: var(--color-surface-subtle);
 }
-.species-detail-facts dt {
+
+.admin-audit-family-filters button:active {
+  background: var(--color-surface-info);
+}
+
+.admin-audit-family-filters button[aria-pressed="true"] {
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-bold);
+  background: var(--color-primary-faint);
+  border-color: var(--color-primary-soft);
+}
+
+/* The active pill keeps a distinct press feedback while remaining readable when
+   another pill is hovered. */
+.admin-audit-family-filters
+  button[aria-pressed="true"]:is(:hover, :focus-visible) {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+button.account-overview-card.is-active {
+  color: var(--color-primary-hover);
+  background: var(--color-surface);
+}
+
+.box-inventory-summary button.is-unlocated {
+  border-left-color: var(--color-primary);
+}
+
+.box-inventory-summary button.is-active {
+  background: var(--color-warning-soft);
+}
+
+.box-inventory-summary button.is-unavailable {
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
+  background: var(--color-surface-subtle);
+  border-left-color: var(--color-line);
+  cursor: not-allowed;
 }
-.species-detail-facts dd {
-  margin: 0;
+
+.box-inventory-reset-slot button:hover {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
 }
-.species-detail-facts .is-muted {
-  color: var(--color-muted);
+
+.box-inventory-suggestion-label button:is(:hover, [aria-expanded="true"]) {
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-pagination button:disabled {
+  color: var(--color-line-strong);
+  cursor: not-allowed;
 }
 
 .species-detail-code {
   color: var(--color-ink-soft);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
   letter-spacing: 0.04em;
 }
 
-.species-detail-facts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-primary-hover);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.species-detail-facts a:hover {
-  text-decoration: underline;
-}
-
-:where(.species-detail-message, .species-detail-note) {
+:where(.species-detail-message) {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   background: var(--color-surface-subtle);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -3363,14 +2367,33 @@ button.account-overview-card:focus-visible {
   color: var(--color-primary-hover);
   letter-spacing: 0.04em;
 }
-.species-detail-note {
-  border-left-color: var(--color-line-strong);
+
+.box-inventory-counts > span:nth-child(2) strong {
+  color: var(--color-ephyrae);
+}
+
+.invitation-row.is-expired .member-identity strong,
+.invitation-row.is-expired .member-identity small,
+.invitation-row.is-expired .member-role-value {
+  color: var(--color-muted);
+}
+
+.lab-location-table .member-identity a:is(:hover, :focus-visible) strong {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.box-inventory-row.is-warning .box-inventory-row-status {
+  color: var(--color-warning);
+}
+.box-inventory-row.is-dead .box-inventory-row-status {
+  color: var(--color-muted);
 }
 
 .species-detail-empty {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 /* Always-visible strain tables with plain subtitles, without card framing. */
@@ -3382,7 +2405,7 @@ button.account-overview-card:focus-visible {
 
 .species-strains-panel > h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -3414,7 +2437,7 @@ button.account-overview-card:focus-visible {
   flex: 0 0 auto;
   min-height: 36px;
   padding: var(--space-2) var(--space-3);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   white-space: nowrap;
 }
 
@@ -3426,12 +2449,12 @@ button.account-overview-card:focus-visible {
 }
 
 .species-strain-name {
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
 }
 
 .species-strain-provenance {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 .species-strain-body {
@@ -3449,21 +2472,17 @@ button.account-overview-card:focus-visible {
 
 .species-strain-facts > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .species-strain-facts dt {
   color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-medium);
 }
 .species-strain-facts dd {
   margin: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-}
-.species-strain-facts dd.is-muted {
-  color: var(--color-muted);
-  font-weight: 500;
+  font-size: var(--font-size-ui-092);
+  font-weight: var(--font-weight-bold);
 }
 
 .species-strain-notes {
@@ -3472,7 +2491,7 @@ button.account-overview-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
 }
 
 /* Compact list of Species whose code needs review; each stays openable. */
@@ -3484,14 +2503,14 @@ button.account-overview-card:focus-visible {
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   color: var(--color-danger-hover);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   background: var(--color-danger-soft);
   border-radius: var(--radius-sm);
 }
 
 .species-code-issues p {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .species-code-issues ul {
@@ -3509,27 +2528,12 @@ button.account-overview-card:focus-visible {
   text-underline-offset: 3px;
 }
 
-.species-code-issues a:hover {
-  text-decoration: underline;
-}
-
-.species-admin-section :is(a, button, input):focus-visible,
-.species-detail-page :is(a, button, input):focus-visible,
-.species-form-dialog :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 /* Search first; selection or manual entry reveals the final name and reference. */
 .species-form-dialog {
   --box-dialog-width: 620px;
 }
 .species-form-body {
   gap: var(--space-4);
-}
-
-.species-form-actions > .species-manual-action {
-  margin-inline-end: auto;
 }
 
 .species-search-results {
@@ -3540,8 +2544,8 @@ button.account-overview-card:focus-visible {
 .species-search-results > h3 {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 .species-search-field,
@@ -3553,8 +2557,22 @@ button.account-overview-card:focus-visible {
 .species-search-field > label,
 .species-name-field > label {
   color: var(--color-muted);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
+}
+
+.admin-action-panel .member-add-grid label {
+  font-size: var(--font-size-ui-072);
+}
+
+.admin-action-panel .member-add-grid :is(input, select) {
+  min-height: 40px;
+  font-size: var(--font-size-ui-080);
+}
+
+.species-strain-facts dd.is-muted {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-medium);
 }
 
 .species-search-input-wrap {
@@ -3565,17 +2583,11 @@ button.account-overview-card:focus-visible {
   min-width: 0;
 }
 
-.species-form-dialog .species-search-input-wrap input {
-  min-height: 48px;
-
-  font-size: 1rem;
-}
-
 .species-search-hint {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-076);
+  line-height: var(--line-height-body);
 }
 
 .species-manual-action,
@@ -3584,8 +2596,8 @@ button.account-overview-card:focus-visible {
   min-height: 32px;
   padding: var(--space-1) 0;
   color: var(--color-primary-hover);
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold);
   text-align: left;
   background: transparent;
   border: 0;
@@ -3593,14 +2605,19 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-manual-action:hover:not(:disabled),
-.species-change-search:hover:not(:disabled) {
-  text-decoration: underline;
+.species-form-actions > .species-manual-action {
+  margin-inline-end: auto;
 }
+
 .species-manual-action:disabled,
 .species-change-search:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.species-manual-action:hover:not(:disabled),
+.species-change-search:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 .species-final-heading {
@@ -3614,7 +2631,7 @@ button.account-overview-card:focus-visible {
 
 .species-final-heading h3 {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui-088);
 }
 
 .species-name-row {
@@ -3629,7 +2646,7 @@ button.account-overview-card:focus-visible {
 
 .species-form-dialog .species-name-input {
   min-height: 44px;
-  font-size: 1rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
 }
 
@@ -3642,7 +2659,7 @@ button.account-overview-card:focus-visible {
 
 .species-worms-button {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
@@ -3655,7 +2672,7 @@ button.account-overview-card:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   background: var(--color-surface-subtle);
   border-radius: var(--radius-sm);
 }
@@ -3671,14 +2688,36 @@ button.account-overview-card:focus-visible {
 .species-worms-reference a {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
+}
+
+.lab-location-table .member-identity a {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.box-inventory-cell a:hover {
+  text-decoration: underline;
+}
+
+.species-sheet-context a:hover {
+  text-decoration: underline;
+}
+
+.species-code-issues a:hover {
+  text-decoration: underline;
 }
 
 .species-worms-reference a:hover {
   text-decoration: underline;
+}
+
+.box-inventory-row.is-dead .box-inventory-identity a {
+  color: var(--color-muted);
 }
 
 .species-worms-accepted {
@@ -3692,9 +2731,9 @@ button.account-overview-card:focus-visible {
 
 .species-worms-status {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-body);
 }
 
 .species-worms-status.is-accepted {
@@ -3703,7 +2742,7 @@ button.account-overview-card:focus-visible {
 
 .species-worms-authority {
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .species-worms-feedback:empty {
@@ -3713,7 +2752,7 @@ button.account-overview-card:focus-visible {
 .species-worms-note {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .species-worms-results {
@@ -3738,7 +2777,7 @@ button.account-overview-card:focus-visible {
   padding: var(--space-2) var(--space-3);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px var(--space-3);
+  gap: var(--space-half) var(--space-3);
   color: var(--color-ink);
   text-align: left;
   background: transparent;
@@ -3747,9 +2786,6 @@ button.account-overview-card:focus-visible {
   cursor: pointer;
 }
 
-.species-worms-result:hover:not(:disabled) {
-  background: var(--color-primary-faint);
-}
 .species-worms-result:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -3764,13 +2800,17 @@ button.account-overview-card:focus-visible {
   outline-offset: -2px;
 }
 
+.species-worms-result:hover:not(:disabled) {
+  background: var(--color-primary-faint);
+}
+
 .species-worms-result-name {
   display: flex;
   min-width: 0;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -3786,15 +2826,15 @@ button.account-overview-card:focus-visible {
 
 .species-worms-result-accepted {
   color: var(--color-ink-soft);
-  font-size: 0.74rem;
+  font-size: var(--font-size-ui-074);
 }
 
 .species-worms-recorded,
 .species-selection-label {
   grid-column: 2;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-semibold);
   text-align: right;
 }
 
@@ -3802,8 +2842,7 @@ button.account-overview-card:focus-visible {
   grid-row: 1 / span 2;
 }
 .species-selection-label {
-  color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
   text-align: start;
 }
 
@@ -3813,9 +2852,9 @@ button.account-overview-card:focus-visible {
 
 .species-worms-rank {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-body);
 }
 
 /* An adjusted name no longer matches the selected WoRMS record. */
@@ -3828,8 +2867,8 @@ button.account-overview-card:focus-visible {
   width: 100%;
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 /* Strain creation from a Species detail */
@@ -3837,9 +2876,9 @@ button.account-overview-card:focus-visible {
   --box-dialog-width: 520px;
 }
 .strain-create-species {
-  margin: 2px 0 0;
+  margin: var(--space-half) 0 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 .strain-location-fieldset {
   display: grid;
@@ -3850,28 +2889,7 @@ button.account-overview-card:focus-visible {
 }
 .strain-location-fieldset legend {
   padding: 0;
-  font-weight: 650;
-}
-.strain-location-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.strain-location-mode {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.86rem;
-  overflow-wrap: normal;
-}
-.strain-location-mode input[type="radio"] {
-  width: 1rem;
-  height: 1rem;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  flex: 0 0 auto;
+  font-weight: var(--font-weight-semibold-strong);
 }
 .strain-location-new {
   display: grid;
@@ -3889,21 +2907,106 @@ button.account-overview-card:focus-visible {
 }
 .strain-location-field {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
 }
 .strain-location-code-field input {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+
+.admin-audit-family-filters button:focus-visible,
+.admin-audit-date-filter input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Inset focus ring: the container clips an outer shadow, so the outline is
+   drawn inside the segment. */
+button.account-overview-card:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+button.account-overview-card:hover:not(.is-active) {
+  color: var(--color-primary-hover);
+}
+
+.lab-location-delete-modal .confirm-action-footer button:disabled {
+  cursor: not-allowed;
+}
+
+.admin-action-panel .member-add-form > button[type="submit"] {
+  color: var(--color-on-solid);
+  font-size: var(--font-size-ui-082);
+  font-weight: 780;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  cursor: pointer;
+}
+
+.admin-action-panel .member-add-form > button[type="submit"]:disabled {
+  color: var(--color-muted);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-line);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.admin-action-panel
+  .member-add-form
+  > button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.box-inventory-summary button:hover:not(:disabled) {
+  background: var(--color-surface-info);
+}
+
+.box-inventory-summary button.is-unlocated.is-active {
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-suggestion-switch input:checked + .box-inventory-switch-track {
+  background: var(--color-primary);
+}
+
+.box-inventory-section :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.species-admin-section :is(a, button, input):focus-visible,
+.species-detail-page :is(a, button, input):focus-visible,
+.species-form-dialog :is(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.species-form-dialog .species-search-input-wrap input {
+  min-height: 48px;
+
+  font-size: var(--font-size-ui-100);
+}
+
+.box-inventory-qualification-controls
+  > label:not(.box-inventory-suggestion-switch)
+  > input {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding-block: var(--space-1);
+  font-size: var(--font-size-ui-078);
+  font-weight: var(--font-weight-semibold-strong);
+}
+
 .strain-field-error {
   color: var(--color-danger);
-  font-size: 0.68rem;
-  font-weight: 650;
-}
-.strain-code-preview {
-  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-semibold-strong);
 }
 /* Buttons and inputs use the species dialog focus rule; add the location select. */
 .strain-create-dialog select:focus-visible {
@@ -3911,463 +3014,7 @@ button.account-overview-card:focus-visible {
   outline-offset: 2px;
 }
 
-/* Species code-change preview: a read-only simulation opened from the Species
-   detail. One bounded panel, dense before/after rows, no decorative metrics. */
-.species-code-change-trigger[aria-expanded="true"] {
-  background: var(--color-primary-soft);
-}
-
-.code-change-panel {
-  display: grid;
-  min-width: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  gap: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-
-.code-change-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.code-change-heading h3 {
-  margin: 0;
-  font-size: 0.96rem;
-}
-
-.code-change-context {
-  display: flex;
-  margin: 2px 0 0;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.code-change-context em {
-  color: var(--color-ink-soft);
-  overflow-wrap: anywhere;
-}
-
-/* Always visible: a preview must never read as an applied change. */
-.code-change-simulation {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 650;
-  background: var(--color-surface-info);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-form {
-  display: grid;
-  grid-template-columns: auto auto 8.5rem auto minmax(0, 1fr);
-  align-items: end;
-  gap: var(--space-1) var(--space-3);
-}
-
-.code-change-field {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-.code-change-field-label {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-}
-
-:where(.code-change-current, .code-change-form input) {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.code-change-current {
-  color: var(--color-ink-soft);
-}
-
-.code-change-form input {
-  width: 100%;
-  padding: 0 var(--space-3);
-  color: var(--color-ink);
-  text-transform: uppercase;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-form input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-.code-change-arrow {
-  min-height: 40px;
-  align-content: center;
-  color: var(--color-muted);
-}
-.code-change-submit {
-  min-height: 40px;
-  white-space: nowrap;
-}
-.code-change-form > p {
-  grid-column: 1 / -1;
-}
-
-:where(.code-change-hint, .code-change-problem) {
-  margin: 0;
-  font-size: 0.74rem;
-}
-.code-change-hint {
-  color: var(--color-muted);
-}
-.code-change-problem {
-  color: var(--color-danger);
-  font-weight: 650;
-}
-.code-change-live:empty {
-  display: none;
-}
-
-.code-change-impact {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-4);
-}
-
-.code-change-verdict {
-  display: grid;
-  padding: var(--space-3);
-  gap: var(--space-2);
-  background: var(--color-surface-subtle);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
-.code-change-verdict.is-blocked {
-  background: var(--color-danger-soft);
-  border-left-color: var(--color-danger);
-}
-.code-change-verdict :is(h4, p) {
-  margin: 0;
-}
-.code-change-verdict h4 {
-  font-size: 0.95rem;
-}
-.code-change-verdict.is-blocked h4 {
-  color: var(--color-danger-hover);
-}
-.code-change-verdict-note {
-  color: var(--color-ink-soft);
-  font-size: 0.8rem;
-}
-.code-change-invariant {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-}
-
-.code-change-codes {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-}
-
-.code-change-codes-label {
-  margin-right: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.code-change-old {
-  color: var(--color-ink-soft);
-  font-weight: 600;
-}
-.code-change-new {
-  color: var(--color-primary-hover);
-}
-
-.code-change-facts {
-  display: flex;
-  margin: 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  font-size: 0.8rem;
-}
-
-.code-change-facts > div {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.code-change-facts dt {
-  color: var(--color-ink-soft);
-}
-.code-change-facts dd {
-  display: flex;
-  margin: 0;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.code-change-facts strong {
-  font-variant-numeric: tabular-nums;
-}
-.code-change-facts small {
-  color: var(--color-muted);
-  font-size: 0.72rem;
-}
-
-:where(.code-change-issues, .code-change-records) {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-:where(.code-change-issues, .code-change-records) h4 {
-  display: flex;
-  margin: 0;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: 0.88rem;
-}
-
-.code-change-issues h4 span {
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-issues ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--color-line);
-}
-
-.code-change-issues li {
-  display: grid;
-  padding: var(--space-2) var(--space-3);
-  gap: 2px;
-  font-size: 0.82rem;
-  border-bottom: 1px solid var(--color-line-soft);
-  border-left: 3px solid var(--color-warning);
-}
-
-.code-change-issues.is-blocker li {
-  border-left-color: var(--color-danger);
-}
-.code-change-issues li p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.code-change-issues li small {
-  color: var(--color-muted);
-  font-size: 0.74rem;
-}
-.code-change-issue-records {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px var(--space-2);
-}
-
-.code-change-issue-records code {
-  color: var(--color-ink-soft);
-  font-family: inherit;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.code-change-records-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
-.code-change-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.code-change-filters button {
-  display: inline-flex;
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 650;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.code-change-filters button:hover {
-  background: var(--color-primary-faint);
-}
-
-.code-change-filters button.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-}
-
-.code-change-filters button span {
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-table {
-  width: 100%;
-  font-size: 0.82rem;
-  border-collapse: collapse;
-  border-top: 1px solid var(--color-line);
-}
-
-.code-change-table :is(th, td) {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--color-line-soft);
-}
-
-.code-change-table thead th {
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.code-change-table tbody th {
-  font-weight: 600;
-}
-.code-change-table .is-numeric {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-table :is(.code-change-old, .code-change-proposed) {
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.code-change-proposed {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-/* Only the Species code segment differs from the current identifier. */
-.code-change-proposed strong {
-  color: var(--color-primary-hover);
-  font-weight: 800;
-}
-.code-change-proposed.is-blocked,
-.code-change-proposed.is-blocked strong {
-  color: var(--color-muted);
-}
-.code-change-kept {
-  color: var(--color-muted);
-}
-
-.code-change-strain small {
-  display: block;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 400;
-}
-
-.code-change-consequence {
-  border-left: 3px solid transparent;
-}
-.code-change-consequence strong {
-  display: block;
-  font-size: 0.78rem;
-}
-.code-change-consequence small {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  line-height: 1.3;
-}
-.code-change-consequence.is-rename strong {
-  color: var(--color-primary-hover);
-}
-.code-change-consequence.is-blocked {
-  border-left-color: var(--color-danger);
-}
-.code-change-consequence.is-blocked strong {
-  color: var(--color-danger-hover);
-}
-.code-change-consequence.is-unchanged strong {
-  color: var(--color-ink-soft);
-}
-
 .code-change-more {
   justify-self: start;
   min-height: 36px;
-}
-
-.code-change-history {
-  font-size: 0.8rem;
-}
-
-.code-change-history > summary {
-  width: fit-content;
-  color: var(--color-ink-soft);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.code-change-history p {
-  margin: var(--space-2) 0 0;
-  color: var(--color-ink-soft);
-}
-
-.code-change-dependencies {
-  display: grid;
-  max-width: 640px;
-  margin: var(--space-2) 0 0;
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.code-change-dependencies > div {
-  display: flex;
-  padding: var(--space-1) 0;
-  justify-content: space-between;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--color-line-soft);
-}
-
-.code-change-dependencies dt {
-  color: var(--color-ink-soft);
-}
-.code-change-dependencies dd {
-  margin: 0;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.code-change-panel :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }

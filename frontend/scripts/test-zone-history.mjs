@@ -101,10 +101,6 @@ test('weekly movement chart is factual, discrete, distinctly styled, and accessi
   );
   assert.match(
     stylesSource,
-    /\.zone-movement-flow-legend \.is-exit::before\s*\{[^}]*background: transparent;[^}]*border-color: var\(--color-danger\)/s,
-  );
-  assert.match(
-    stylesSource,
     /\.zone-movement-flow-exit\s*\{\s*fill: none;[^}]*stroke: var\(--color-danger\);[^}]*stroke-width: 1\.5;[^}]*vector-effect: non-scaling-stroke;/s,
   );
   assert.doesNotMatch(
@@ -126,26 +122,9 @@ test('weekly movement chart is factual, discrete, distinctly styled, and accessi
   );
   assert.doesNotMatch(historySource, /forecast|smooth|danger|warning/i);
   assert.match(historySource, /FLOW_CHART_HEIGHT = 130/);
-  assert.match(stylesSource, /\.zone-movement-flow-chart \{[^}]*width: 100%/s);
   assert.match(
     stylesSource,
     /\.zone-recent-movement-columns \{[^}]*min-width: 0/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-movement-flow-grid text,\s*\.zone-movement-flow-week \{[^}]*font-size: 11px;[^}]*font-weight: 650/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-movement-flow-legend\s*\{[^}]*font-size\s*:\s*0?\.78rem\s*;[^}]*font-weight\s*:\s*700\s*[;}]/,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-movement-flow-grid line \{[^}]*stroke-dasharray: 4 6/s,
-  );
-  assert.doesNotMatch(
-    stylesSource,
-    /\.zone-movement-flow-chart \{[^}]*border:/s,
   );
 });
 

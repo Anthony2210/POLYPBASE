@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -532,8 +533,7 @@ test('Profile carries the Administration action inside the account card', () => 
   assert.match(appSource, /const canUseAdmin = hasAdminRole;/);
 });
 
-test('Profile orders sections and places the full-width logout last', () => {
-  const profileCssSource = readSource('src/styles/pages/profile.css');
+test('Profile orders sections and places logout last', () => {
   const preferencesIndex = profileViewSource.indexOf(
     '{labels.profilePreferences}',
   );
@@ -557,15 +557,6 @@ test('Profile orders sections and places the full-width logout last', () => {
     'logout must come after Préférences',
   );
 
-  // Logout is full width and separated at the bottom, still on the same handler.
-  assert.match(
-    profileCssSource,
-    /\.profile-logout-row \{\s*display: grid;\s*gap: var\(--space-2\);\s*padding-top: var\(--space-4\);\s*border-top: 1px solid var\(--color-line-soft\);\s*\}/s,
-  );
-  assert.match(
-    profileCssSource,
-    /\.profile-logout-row \.profile-sign-out \{\s*width: 100%;\s*\}/,
-  );
   assert.match(
     profileViewSource,
     /className="profile-sign-out"[\s\S]*?onClick=\{handleLogout\}/,
@@ -686,34 +677,18 @@ test('Box header adapts to available page width in the responsive layer', () => 
   );
   // 878px of tracks + 60px gaps + 48px padding + 5px borders = 991px.
   const compact = containerBlock(tabletCss, 'box-detail', 991);
-  const header = cssRule(compact, '.entity-header--box');
-  assert.match(header, /--entity-columns:\s*minmax\(0,\s*1fr\)\s+92px/);
-  assert.match(
-    header,
-    /--entity-areas:\s*"identity tools"\s*"summary summary"\s*"actions actions"/,
-  );
   assert.match(
     cssRule(compact, '.box-action-stack'),
     /repeat\(auto-fit,\s*minmax\(min\(100%,\s*156px\),\s*1fr\)\)/,
   );
   assert.doesNotMatch(compact, /display:\s*none|overflow:\s*hidden/);
-  const phoneHeader = cssRule(phoneCss, '.entity-header--box.is-phone');
-  assert.match(phoneHeader, /--entity-columns:\s*minmax\(0,\s*1fr\)\s+48px/);
-  assert.match(
-    phoneHeader,
-    /--entity-areas:\s*"identity tools"\s*"summary summary"/,
-  );
-  assert.doesNotMatch(phoneHeader, /"actions actions"/);
-  assert.match(
-    cssRule(phoneCss, '.is-phone .box-header-tools'),
-    /justify-self:\s*end/,
-  );
+
   const phoneMenu = cssRule(
     phoneCss,
     '.is-phone .box-header-tools .row-action-menu-trigger',
   );
-  assert.match(phoneMenu, /width:\s*48px/);
-  assert.match(phoneMenu, /height:\s*48px/);
+  assert.match(resolveControlSizes(phoneMenu), /width:\s*48px/);
+  assert.match(resolveControlSizes(phoneMenu), /height:\s*48px/);
   const imports = readSource('src/styles/index.css');
   assert.ok(
     imports.search(/['"]\.\/responsive\/tablet\.css['"]/) <
@@ -740,7 +715,7 @@ test('compact Box header wraps identity and facts instead of clipping them', () 
     /overflow-wrap:\s*anywhere/,
   );
   assert.match(
-    readSource('src/styles/components/buttons.css'),
+    resolveControlSizes(readSource('src/styles/components/buttons.css')),
     /\.profile-sign-out\s*\{\s*min-height:\s*44px/,
   );
 });

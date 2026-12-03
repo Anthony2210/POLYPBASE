@@ -1,21 +1,14 @@
 label {
   color: var(--color-ink-soft);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold-strong);
 }
 
-:where(
-    .subculture-form,
-    .move-form,
-    .admin-transfer-form,
-    .member-add-grid,
-    .probe-create-form
-  )
-  label {
+:where(.move-form, .member-add-grid) label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold-strong);
 }
 
 input,
@@ -61,11 +54,11 @@ textarea:focus {
 }
 
 .inline-error {
-  color: #8f3028;
+  color: var(--color-feedback-error);
   background: var(--color-danger-soft);
 }
 
 .inline-success {
-  color: #17673f;
+  color: var(--color-feedback-success);
   background: var(--color-success-soft);
 }

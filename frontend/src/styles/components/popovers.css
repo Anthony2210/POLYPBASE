@@ -16,7 +16,7 @@
   width: min(320px, calc(100vw - 24px));
   gap: var(--space-3);
   padding: var(--space-3);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   overflow-wrap: anywhere;
 }
 
@@ -32,8 +32,8 @@
 .dna-validation-heading h3 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-body);
 }
 
 .dna-validation-facts {
@@ -45,13 +45,13 @@
 .dna-validation-facts > div {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .dna-validation-facts dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
 }
 
 .dna-validation-facts dd {
@@ -61,15 +61,15 @@
   gap: var(--space-2);
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-bold);
 }
 
 .dna-validation-facts dd a {
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
 }
 
@@ -107,20 +107,16 @@
 }
 
 .dna-validation-actions button {
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-2) var(--space-3);
   color: var(--color-danger-hover);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   text-align: left;
   background: transparent;
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.dna-validation-actions button:is(:hover, :focus-visible) {
-  background: var(--color-danger-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -162,25 +158,15 @@
 
 .row-action-menu button {
   min-height: 36px;
-  padding: 6px var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
   text-align: left;
   background: transparent;
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.row-action-menu button:is(:hover, :focus-visible) {
-  background: var(--color-primary-faint);
-}
-.row-action-menu button.is-danger {
-  color: var(--color-danger-hover);
-}
-.row-action-menu button.is-danger:is(:hover, :focus-visible) {
-  background: var(--color-danger-soft);
 }
 
 .audit-linked-actions-popover {
@@ -201,8 +187,8 @@
 .audit-linked-actions-heading h3 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: var(--font-size-ui-090);
+  line-height: var(--line-height-body);
 }
 
 .audit-linked-actions-heading button {
@@ -219,10 +205,6 @@
   cursor: pointer;
 }
 
-.audit-linked-actions-heading button:hover {
-  background: var(--color-surface-info);
-}
-
 .audit-linked-actions-list {
   display: grid;
   gap: 0;
@@ -234,7 +216,7 @@
 .audit-linked-actions-list li {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
   padding-block: var(--space-3);
 }
 
@@ -243,18 +225,18 @@
 }
 .audit-linked-actions-list time {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-variant-numeric: tabular-nums;
 }
 .audit-linked-action-author {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
 }
 .audit-linked-action-summary {
   margin: 0;
   color: var(--color-ink);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold);
 }
 
 .audit-linked-actions-state {
@@ -264,7 +246,7 @@
   align-content: center;
   gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .audit-linked-actions-state p {
@@ -289,7 +271,7 @@
 .box-inventory-suggestion-popover > strong {
   display: block;
   color: var(--color-ink);
-  font-size: 0.78rem;
+  font-size: var(--font-size-ui-078);
 }
 
 .box-inventory-suggestion-popover dl {
@@ -298,22 +280,15 @@
   gap: 5px;
 }
 
-.box-inventory-suggestion-popover dl > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .box-inventory-suggestion-popover dt {
   color: var(--color-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-ui-068);
 }
 
 .box-inventory-suggestion-popover dd {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.7rem;
+  font-size: var(--font-size-ui-070);
   font-weight: 720;
   text-align: right;
 }
@@ -322,8 +297,8 @@
   margin: var(--space-2) 0 0;
   padding-top: var(--space-2);
   color: var(--color-ink-soft);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-bold);
   border-top: 1px solid var(--color-line);
 }
 
@@ -352,7 +327,7 @@
 }
 .box-tracking-preview-heading span {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
   font-style: italic;
 }
 
@@ -370,36 +345,11 @@
   cursor: pointer;
 }
 
-.box-tracking-preview-heading button:hover {
-  background: var(--color-surface-info);
-}
-.box-tracking-preview-facts {
-  display: grid;
-  margin: var(--space-2) 0 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--color-line);
-}
-
-.box-tracking-preview-facts > div {
-  display: grid;
-  min-width: 0;
-  padding: var(--space-2);
-  gap: 2px;
-}
-
-.box-tracking-preview-facts > div + div {
-  border-left: 1px solid var(--color-line);
-}
-.box-tracking-preview-facts dt {
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  font-weight: 700;
-}
-.box-tracking-preview-facts dd {
-  margin: 0;
-  color: var(--color-ink-soft);
-  font-size: 0.7rem;
-  font-weight: 700;
+.box-inventory-suggestion-popover dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .box-tracking-preview .measurement-chart {
@@ -409,7 +359,7 @@
 .box-tracking-preview .chart-window-header {
   width: 100%;
   margin-inline: 0;
-  padding: var(--space-2) 10px;
+  padding: var(--space-2) var(--space-2-5);
 }
 .box-tracking-preview .chart-window-viewport,
 .box-tracking-preview .chart-window-content {
@@ -430,7 +380,7 @@
   padding: var(--space-4);
   align-content: center;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .box-tracking-preview-state button {
@@ -442,4 +392,26 @@
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+
+.dna-validation-actions button:is(:hover, :focus-visible) {
+  background: var(--color-danger-soft);
+}
+
+.row-action-menu button:is(:hover, :focus-visible) {
+  background: var(--color-primary-faint);
+}
+.row-action-menu button.is-danger {
+  color: var(--color-danger-hover);
+}
+.row-action-menu button.is-danger:is(:hover, :focus-visible) {
+  background: var(--color-danger-soft);
+}
+
+.audit-linked-actions-heading button:hover {
+  background: var(--color-surface-info);
+}
+
+.box-tracking-preview-heading button:hover {
+  background: var(--color-surface-info);
 }

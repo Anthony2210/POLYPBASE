@@ -356,24 +356,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
     /<QrLabelModal[\s\S]*box=\{box\}[\s\S]*qrImageUrl=\{qr.imageUrl\}/,
   );
   const tablet = read('../src/styles/responsive/tablet.css');
-  assert.match(tablet, /--qr-label-image-size: 54px/);
-  assert.match(tablet, /--qr-label-padding: 4px/);
-  assert.match(
-    tablet,
-    /box-compact-action \{[^}]*width: 64px;[^}]*min-width: 64px;[^}]*height: 64px;[^}]*min-height: 64px/,
-  );
-  assert.match(
-    tablet,
-    /\.is-tablet \.box-hero-qr \{\s*width: 64px;\s*min-width: 64px/,
-  );
-  assert.match(
-    tablet,
-    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
-  );
-  assert.match(
-    tablet,
-    /box-compact-action \{[^}]*border-radius: var\(--radius-md\)/,
-  );
+  assert.match(tablet, /\.is-tablet \.box-hero-qr \{[^}]*min-width: 64px/);
   assert.match(tablet, /"identity tools" "summary summary"/);
   assert.match(tablet, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(

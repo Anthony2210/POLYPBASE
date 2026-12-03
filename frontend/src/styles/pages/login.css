@@ -28,7 +28,7 @@
 .login-brand strong {
   font-size: 2.5rem;
   font-style: italic;
-  line-height: 1;
+  line-height: var(--line-height-single);
 }
 
 .login-form {
@@ -48,7 +48,7 @@
 
 .login-form h1 {
   margin-bottom: var(--space-2);
-  font-size: 2rem;
+  font-size: var(--font-size-ui-200);
 }
 
 .login-form header p {
@@ -69,19 +69,19 @@
 }
 
 .login-error {
-  color: #8f3028;
+  color: var(--color-feedback-error);
   background: var(--color-danger-soft);
 }
 
 .login-success {
-  color: #17673f;
+  color: var(--color-feedback-success);
   background: var(--color-success-soft);
 }
 
 .login-link {
   width: max-content;
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 
@@ -91,8 +91,8 @@
 
 .login-submit {
   min-height: var(--control-height);
-  color: #fff;
-  font-weight: 800;
+  color: var(--color-on-solid);
+  font-weight: var(--font-weight-heavy);
   background: var(--color-primary);
   border: 0;
   border-radius: var(--radius-sm);
@@ -116,7 +116,7 @@
     text-align: center;
   }
   .login-brand strong {
-    font-size: 2rem;
+    font-size: var(--font-size-ui-200);
   }
   .login-form {
     padding: var(--space-5);

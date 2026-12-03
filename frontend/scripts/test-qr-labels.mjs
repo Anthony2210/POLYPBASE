@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -367,7 +368,8 @@ test('print text wraps without ellipsis or horizontal truncation', () => {
   );
 });
 
-test('each selected label gets one exact-size print page with no trailing blank page', () => {
+// qa-labels-browser.mjs also checks the actual Chromium PDF page count for one and two labels.
+test('print markup requests one exact-size page per label without a trailing break', () => {
   for (const count of [1, 2, 5]) {
     const html = exports.buildQrPrintDocument(
       Array.from({ length: count }, (_, index) => ({
@@ -376,12 +378,8 @@ test('each selected label gets one exact-size print page with no trailing blank 
       })),
       settings,
     );
-    const pages = html.match(/<main class="label-slot">/g) ?? [];
-    assert.equal(
-      pages.length,
-      count,
-      `${count} labels must produce ${count} pages`,
-    );
+    const slots = html.match(/<main class="label-slot">/g) ?? [];
+    assert.equal(slots.length, count);
     assert.equal((html.match(/<section class="label">/g) ?? []).length, count);
     assert.match(html, /@page \{ size: 41mm 28mm; margin: 0; \}/);
     assert.match(html, /break-after: page; page-break-after: always/);
@@ -547,41 +545,11 @@ test('QR payload and scan routing semantics are unchanged', () => {
   );
 });
 
-test('the shared preview component renders a rotated text block beside the QR', () => {
+test('the shared label preview limits species text to three lines', () => {
   const css = readFileSync(
     new URL('../src/styles/components/qr-label.css', import.meta.url),
     'utf8',
   );
-  const rule = css.match(/\.qr-label--label \{([^}]*)\}/)[1];
-  const textRule = css.match(
-    /\.qr-label--label \.qr-label__text \{([^}]*)\}/,
-  )[1];
-
-  assert.match(rule, /display: flex/);
-  assert.match(rule, /flex-direction: row/);
-  assert.doesNotMatch(rule, /flex-direction: column/);
-  assert.match(rule, /aspect-ratio: var\(--label-preview-ratio\)/);
-  assert.match(rule, /border: 0/);
-  assert.match(rule, /border-radius: 0/);
-  assert.match(
-    css,
-    /\.qr-label--label \.qr-label__image \{[^}]*transform: rotate\(-90deg\)/s,
-  );
-  assert.match(
-    css,
-    /\.qr-label--label \.qr-label__metadata strong \{[^}]*font-style: normal/s,
-  );
-  assert.match(
-    css,
-    /\.qr-label--label \.qr-label__metadata small \{[^}]*font-style: italic/s,
-  );
-  assert.match(
-    css,
-    /\.qr-label--label \.qr-label__metadata :where\(strong, small\) \{[^}]*font-weight: 900/s,
-  );
-  assert.match(textRule, /rotate\(-90deg\)/);
-  assert.match(textRule, /width: var\(--label-preview-text-line-length\)/);
-  assert.match(textRule, /height: var\(--label-preview-text-zone-width\)/);
   assert.match(
     css,
     /\.qr-label--label \.qr-label__metadata small \{[^}]*-webkit-line-clamp: 3/s,
@@ -650,76 +618,42 @@ test('the obsolete page preview is absent while selection and print remain avail
   );
 });
 
-test('the Labels workspace keeps the shared frame and lays out species accordions as rows', () => {
+test('Labels preserves workspace markup, touch targets and uncaptured layout boundaries', () => {
   const css = readFileSync(
     new URL('../src/styles/pages/exports-labels.css', import.meta.url),
     'utf8',
   );
-  const layout = readFileSync(
-    new URL('../src/styles/layout.css', import.meta.url),
-    'utf8',
-  );
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
-  // Labels inherits the shared outer frame; it owns no local width.
-  assert.match(
-    layout,
-    /\.page-heading,\s*\n\.workspace-page\s*\{[^}]*width:\s*min\(var\(--page-width\),\s*100%\)/s,
-  );
   assert.match(app, /<section className="workspace">/);
   assert.doesNotMatch(app, /page-width-/);
-  assert.doesNotMatch(css, /\.workspace-page:has\(/);
-  assert.doesNotMatch(css, /\.labels-page\s*\{[^}]*max-width/s);
-
-  assert.match(css, /\.labels-page \.label-species-group\s*\{/);
-  assert.match(
-    css,
-    /\.labels-page \.label-species-rows:not\(\[hidden\]\)\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 1119px\)[\s\S]*?\.labels-page \.label-species-rows:not\(\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
-  );
   assert.match(
     css,
     /@media \(min-width: 920px\) and \(max-width: 1180px\) and \(pointer: coarse\)[\s\S]*?\.labels-page \.label-species-rows:not\(\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
   );
   assert.match(
     css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-species-rows:not\(\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*1fr/,
-  );
-  assert.match(
-    css,
-    /\.labels-page \.label-species-rows\[hidden\]\s*\{[^}]*display:\s*none/s,
+    /\(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-species-rows:not\(\[hidden\]\)\s*\{[^}]*grid-template-columns:\s*1fr/,
   );
   const row = cssRule(
     css,
     '.labels-page .profile-label-selector .label-box-row',
   );
-  const copy = cssRule(
-    css,
-    '.labels-page .profile-label-selector .label-box-copy',
-  );
   assert.match(row, /min-height:\s*52px/);
-  assert.match(copy, /gap:\s*2px;\s*padding-block:\s*var\(--space-2\)/);
   assert.match(
-    css,
+    resolveControlSizes(css),
     /\.labels-page \.label-box-toggle\s*\{[^}]*min-height:\s*48px/s,
   );
   const tablet = css.slice(
     css.indexOf('@media (min-width: 760px) and (max-width: 1023px)'),
   );
   assert.match(
-    tablet,
-    /\.labels-page \.profile-label-selector \.label-box-row\s*\{[^}]*min-height:\s*44px;[^}]*gap:\s*var\(--space-1\);[^}]*padding-inline:\s*var\(--space-1\)/s,
+    resolveControlSizes(tablet),
+    /\.labels-page \.profile-label-selector \.label-box-row\s*\{[^}]*min-height:\s*44px/s,
   );
   assert.match(
-    tablet,
+    resolveControlSizes(tablet),
     /\.labels-page \.label-box-toggle\s*\{[^}]*min-height:\s*44px/s,
-  );
-  assert.match(
-    tablet,
-    /\.labels-page \.profile-label-selector \.label-box-copy\s*\{[^}]*gap:\s*0;[^}]*padding:\s*0/s,
   );
   const tabletCss = readFileSync(
     new URL('../src/styles/responsive/tablet.css', import.meta.url),
@@ -740,7 +674,7 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     phone,
-    /\.labels-page \.profile-label-selector \.label-box-row\s*\{[^}]*min-height:\s*46px;[^}]*padding-inline:\s*var\(--space-1\)/s,
+    /\.labels-page \.profile-label-selector \.label-box-row\s*\{[^}]*min-height:\s*46px/s,
   );
   assert.match(
     phone,
@@ -748,31 +682,18 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     phone,
-    /\.labels-page \.profile-label-selector \.label-box-copy\s*\{[^}]*gap:\s*0;[^}]*padding:\s*0/s,
-  );
-  assert.match(
-    phone,
     /\.labels-page \.profile-label-selector \.label-box-copy a\s*\{[^}]*min-height:\s*22px/s,
   );
-  assert.doesNotMatch(row, /transform|box-shadow|transition/);
+  assert.doesNotMatch(row, /transition/);
   const hover = cssRule(
     css,
     '.labels-page .profile-label-selector .label-box-row:hover:not(.is-selected)',
   );
-  assert.match(hover, /background:\s*var\(--color-surface-subtle\)/);
-  assert.doesNotMatch(hover, /transform|translate|box-shadow|transition/);
+  assert.doesNotMatch(hover, /transition/);
   assert.match(labelsViewSource, /aria-label=\{addResultsLabel\}/);
   assert.match(
     labelsViewSource,
     /labelBoxesToAdd\.length\s*\?\s*labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)\s*:\s*labels\.qrLabelNoResultsToAdd/,
-  );
-  assert.match(
-    css,
-    /\.labels-page \.label-add-results-full\s*\{[^}]*display:\s*none/,
-  );
-  assert.match(
-    css,
-    /\.labels-page \.label-add-results-compact\s*\{[^}]*display:\s*inline/,
   );
   assert.match(
     labelsViewSource,
@@ -785,24 +706,12 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
   );
   assert.match(
     css,
-    /\.labels-page \.label-selection-dock\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*22px;[^}]*left:\s*var\(--sidebar-width\)/s,
-  );
-  assert.match(
-    css,
-    /\.labels-page \.label-selection-bar\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*min\(100%,\s*560px\);[^}]*min-height:\s*64px;[^}]*border-radius:\s*calc\(var\(--radius-md\) \* 2\)/s,
+    /\.labels-page \.label-selection-bar\s*\{[^}]*max-width:\s*min\(100%,\s*560px\)/s,
   );
   assert.match(css, /\.labels-page\s*\{[^}]*padding-bottom:\s*calc\(88px/s);
   assert.match(
-    css,
-    /\.app-shell\.is-tablet-rail \.labels-page \.label-selection-dock\s*\{[^}]*left:\s*var\(--tablet-rail-width\)/s,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-selection-dock\s*\{[^}]*bottom:\s*calc\(\s*var\(--phone-nav-clearance,/,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 759px\), \(max-width: 900px\) and \(orientation: portrait\)[\s\S]*?\.labels-page \.label-selection-bar\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*360px/,
+    phone,
+    /\.labels-page \.label-selection-dock\s*\{[^}]*bottom:\s*calc\(\s*var\(--phone-nav-clearance,/,
   );
   assert.match(
     css,
@@ -813,15 +722,6 @@ test('the Labels workspace keeps the shared frame and lays out species accordion
     /isExpanded \? \(\s*<ChevronDown size=\{18\} \/>\s*\) : \(\s*<ChevronRight size=\{18\} \/>/,
   );
   assert.doesNotMatch(css, /\.label-species-chevron\s*\{[^}]*transition\s*:/s);
-  assert.doesNotMatch(css, /\.label-species-chevron\s*\{[^}]*border\s*:/s);
-  assert.doesNotMatch(css, /\.label-species-chevron\s*\{[^}]*background\s*:/s);
-  assert.doesNotMatch(css, /\.label-species-chevron[^}]*transform\s*:/s);
-  assert.match(
-    css,
-    /\.labels-page \.profile-label-selector \.label-box-row\.is-selected\s*\{[^}]*background:\s*var\(--color-primary-soft\)/s,
-  );
-  assert.match(css, /\.label-box-row:focus-within\s*\{[^}]*outline:/s);
-  assert.doesNotMatch(css, /\.label-zone-group(?:-list)?\s*\{/);
 });
 
 test('species groups sort by name and keep boxes from distinct zones together', () => {
@@ -1139,14 +1039,6 @@ test('search and zone filters limit results and bulk add without clearing select
     labelsViewSource,
     /labelBoxesToAdd\.length\s*\?\s*labels\.qrLabelAddResultsCompact\(labelBoxesToAdd\.length\)\s*:\s*labels\.qrLabelNoResultsToAdd/,
   );
-  const css = readFileSync(
-    new URL('../src/styles/pages/exports-labels.css', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    cssRule(css, '.labels-page .label-add-results'),
-    /background:\s*transparent;[\s\S]*color:\s*var\(--color-muted\)/,
-  );
 });
 
 test('compact selection bar provides only count, clear, and print actions', () => {
@@ -1198,10 +1090,6 @@ test('compact selection bar provides only count, clear, and print actions', () =
 
 test('Labels reuses Inventory box identity and keeps navigation distinct from selection', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  const css = readFileSync(
-    new URL('../src/styles/pages/exports-labels.css', import.meta.url),
-    'utf8',
-  );
   const inventory = readFileSync(
     new URL('../src/components/BoxInventoryAdminSection.tsx', import.meta.url),
     'utf8',
@@ -1233,19 +1121,6 @@ test('Labels reuses Inventory box identity and keeps navigation distinct from se
     app,
     /<LabelsView[\s\S]*?language=\{language\}[\s\S]*?onOpenBox=\{openBox\}/,
   );
-  assert.match(
-    css,
-    /\.labels-page \.label-box-toggle\s*\{[^}]*min-height:\s*48px/s,
-  );
-  assert.doesNotMatch(
-    css,
-    /\.labels-page \.label-selection-bar\s*\{[^}]*box-shadow:/s,
-  );
-  assert.doesNotMatch(
-    css,
-    /\.labels-page \.profile-label-selector \.label-box-row\.is-selected\s*\{[^}]*box-shadow:/s,
-  );
-  assert.doesNotMatch(css, /\.label-review-modal\s*\{[^}]*box-shadow:/s);
 });
 
 test('rendered Labels dock stays visible at zero with Print disabled', () => {

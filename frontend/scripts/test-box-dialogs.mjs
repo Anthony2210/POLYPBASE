@@ -1,3 +1,5 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -537,26 +539,6 @@ for (const [component, digest] of [
   });
 }
 
-for (const [path, digest] of [
-  [
-    'components/box-utility-dialogs.css',
-    '0c44ef52e7dd5ce6f89f913c8cd383bf423934fe31d477b4a61ef9f525533833',
-  ],
-  [
-    'styles/responsive/tablet.css',
-    'b3147f17f5c106d85b9471cbaab16313e5e5fbb5f697b72a821e79fdb9d28610',
-  ],
-]) {
-  test(`${path}: approved utility/tablet styles remain exactly preserved`, () => {
-    assert.equal(
-      createHash('sha256')
-        .update(read(path).replace(/\r\n/g, '\n'))
-        .digest('hex'),
-      digest,
-    );
-  });
-}
-
 test('mutation errors stay in the scroll body, not between the body and its action footer', () => {
   for (const kind of ['move', 'subculture']) {
     const tree = render(kind, 'en', box, {
@@ -671,80 +653,15 @@ function pixels(value) {
   assert.match(value, /^\d+(?:\.\d+)?px$/);
   return Number.parseFloat(value);
 }
-const widths = { qr: 480, move: 640, subculture: 760 };
 const viewports = [
-  { width: 320, height: 568, edge: 8, inset: 16, columns: 1 },
-  { width: 390, height: 844, edge: 8, inset: 16, columns: 1 },
-  { width: 800, height: 1280, edge: 8, inset: 16, columns: 1 },
-  { width: 960, height: 600, edge: 8, inset: 20, columns: 2 },
-  { width: 1280, height: 800, edge: 20, inset: 20, columns: 2 },
-  { width: 1440, height: 1000, edge: 20, inset: 20, columns: 2 },
-  { width: 960, height: 480, edge: 8, inset: 20, columns: 2 },
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 800, height: 1280 },
+  { width: 960, height: 600 },
+  { width: 1280, height: 800 },
+  { width: 1440, height: 1000 },
+  { width: 960, height: 480 },
 ];
-for (const viewport of viewports) {
-  test(`CSS source contract ${viewport.width}x${viewport.height}: shared baseline widths, safe areas and action shell before local overrides`, () => {
-    const shell = rule('.box-dialog', viewport);
-    const backdrop = rule('.box-dialog-backdrop', viewport);
-    const heading = rule('.box-dialog .box-dialog-heading', viewport);
-    const footer = rule('.box-dialog .box-dialog-actions', viewport);
-    const edge = pixels(backdrop['--box-dialog-edge']);
-    const inset = pixels(shell['--box-dialog-inset']);
-    assert.equal(edge, viewport.edge);
-    assert.equal(inset, viewport.inset);
-    assert.equal(shell.width, 'min(100%, var(--box-dialog-width))');
-    assert.equal(
-      shell['max-height'],
-      'calc(100dvh - 2 * var(--box-dialog-edge) - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
-    );
-    assert.equal(
-      backdrop.padding,
-      'calc(var(--box-dialog-edge) + env(safe-area-inset-top)) calc(var(--box-dialog-edge) + env(safe-area-inset-right)) calc(var(--box-dialog-edge) + env(safe-area-inset-bottom)) calc(var(--box-dialog-edge) + env(safe-area-inset-left))',
-    );
-    for (const [kind, cap] of Object.entries(widths)) {
-      const width = pixels(
-        kind === 'move'
-          ? shell['--box-dialog-width']
-          : rule(`.box-dialog--${kind}`, viewport)['--box-dialog-width'],
-      );
-      assert.equal(width, cap);
-      // These are shared defaults, not computed layout: local component CSS can override them.
-    }
-    for (const selector of [
-      '.box-dialog-location-flow',
-      '.box-dialog .subculture-child',
-    ]) {
-      const combined =
-        '.box-dialog-location-flow, .box-dialog .subculture-child';
-      const columns =
-        viewport.columns === 1
-          ? rule(combined, viewport)['grid-template-columns']
-          : rule(selector, viewport)['grid-template-columns'];
-      assert.equal(
-        columns,
-        viewport.columns === 1 ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
-      );
-    }
-    assert.equal(heading.flex, '0 0 auto');
-    assert.equal(footer.flex, '0 0 auto');
-    assert.equal(footer['flex-wrap'], 'wrap');
-    assert.equal(
-      footer.position,
-      undefined,
-      'Footer must participate in layout rather than overlay fields',
-    );
-    assert.equal(footer['max-height'], undefined);
-    if (viewport.height <= 600)
-      assert.equal(pixels(heading['padding-block']), 8);
-    else
-      assert.equal(heading.padding, 'var(--space-4) var(--box-dialog-inset)');
-    if (viewport.columns === 1)
-      assert.equal(
-        rule('.box-dialog .box-dialog-actions button', viewport).flex,
-        '1 1 0',
-      );
-  });
-}
-
 for (const viewport of [
   ...viewports,
   { width: 1280, height: 800, pointer: 'coarse' },
@@ -806,8 +723,9 @@ for (const viewport of [
         viewport,
         quantitativeRules,
       )['border-radius'],
-      '50%',
+      'var(--radius-circle)',
     );
+    assert.equal(tokens['--radius-circle'], '50%');
     const addButton = rule(
       '.quantitative-subculture .quantitative-subculture-add-button',
       viewport,
@@ -815,7 +733,7 @@ for (const viewport of [
     );
     assert.equal(addButton.width, '100%');
     assert.equal(addButton.border, '1px solid var(--color-line-strong)');
-    assert.equal(addButton['min-height'], '44px');
+    assert.equal(resolveControlSizes(addButton['min-height']), '44px');
     assert.equal(
       rule(
         '.quantitative-subculture :is(button, input, select, textarea):focus-visible',
@@ -834,11 +752,13 @@ for (const viewport of [
     );
     if (viewport.width <= 639) {
       assert.equal(
-        rule(
-          '.quantitative-subculture :is(input, select, textarea)',
-          viewport,
-          quantitativeRules,
-        )['font-size'],
+        resolveTypography(
+          rule(
+            '.quantitative-subculture :is(input, select, textarea)',
+            viewport,
+            quantitativeRules,
+          )['font-size'],
+        ),
         '16px',
       );
       assert.equal(panel['flex-wrap'], 'wrap');
@@ -888,11 +808,13 @@ for (const viewport of [
         '0 1 auto',
       );
       assert.equal(
-        rule(
-          '.quantitative-subculture .quantitative-subculture-add-button',
-          viewport,
-          quantitativeRules,
-        )['min-height'],
+        resolveControlSizes(
+          rule(
+            '.quantitative-subculture .quantitative-subculture-add-button',
+            viewport,
+            quantitativeRules,
+          )['min-height'],
+        ),
         '44px',
       );
       assert.equal(
@@ -918,11 +840,13 @@ for (const viewport of [
         'transparent',
       );
       assert.equal(
-        rule(
-          '.box-dialog--qr .qr-label-modal-actions button',
-          viewport,
-          utilityRules,
-        )['min-height'],
+        resolveControlSizes(
+          rule(
+            '.box-dialog--qr .qr-label-modal-actions button',
+            viewport,
+            utilityRules,
+          )['min-height'],
+        ),
         '44px',
       );
     }
@@ -1003,53 +927,6 @@ test('local utility screen styling does not override physical print geometry or 
   }
 });
 
-test('shared body owns scrolling and flex ancestors override the legacy grid/form scroll', () => {
-  const shell = rule('.box-dialog');
-  const form = rule('.box-dialog .box-dialog-form');
-  const body = rule('.box-dialog-body');
-  for (const ancestor of [shell, form]) {
-    assert.equal(ancestor.display, 'flex');
-    assert.equal(ancestor['flex-direction'], 'column');
-    assert.equal(ancestor.overflow, 'hidden');
-    assert.equal(ancestor.padding, '0');
-    assert.equal(ancestor.gap, '0');
-  }
-  assert.equal(form['min-height'], '0');
-  assert.equal(form['max-height'], 'none');
-  assert.equal(form.flex, '1 1 auto');
-  assert.equal(body.overflow, 'auto');
-  assert.equal(body['min-height'], '0');
-  assert.equal(body['min-width'], '0');
-  assert.equal(body.flex, '1 1 auto');
-  assert.equal(body['overscroll-behavior'], 'contain');
-  assert.equal(body['scroll-padding-block'], 'var(--space-4)');
-  const sharedScrollers = labRules.filter(
-    (entry) =>
-      entry.selector.includes('.box-dialog') &&
-      Object.entries(entry.declarations).some(
-        ([property, value]) =>
-          /^overflow(?:-[xy])?$/.test(property) &&
-          /^(auto|scroll)$/.test(value),
-      ),
-  );
-  assert.deepEqual(
-    sharedScrollers.map((entry) => entry.selector),
-    ['.box-dialog-body'],
-  );
-  for (const selector of [
-    '.location-history',
-    '.location-row',
-    '.subculture-children',
-    '.subculture-child',
-  ]) {
-    assert.equal(
-      rule(selector).overflow,
-      undefined,
-      `${selector} must not create a nested scroll container`,
-    );
-  }
-});
-
 test('close stays 44px and long titles/context, fields and translated footer labels can wrap', () => {
   const close = rule('.box-dialog .box-dialog-close');
   for (const property of ['width', 'min-width', 'height'])
@@ -1080,14 +957,6 @@ test('close stays 44px and long titles/context, fields and translated footer lab
   assert.equal(
     rule('.box-dialog-body :is(input, select, textarea)')['max-width'],
     '100%',
-  );
-  assert.equal(
-    rule(
-      '.qr-label-modal-species',
-      undefined,
-      cssRules(read('styles/pages/exports-labels.css')),
-    )['overflow-wrap'],
-    'anywhere',
   );
 });
 

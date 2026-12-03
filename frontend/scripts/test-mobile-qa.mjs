@@ -1,3 +1,4 @@
+import { resolveStyleValues } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -178,7 +179,7 @@ test('salinity utility repeated fractional steps never display binary drift or m
 test('metadata shares a responsive grid while desktop keeps the original date location', () => {
   assert.match(app, /\{isDesktopApp \? \(\s*<div className="box-small-facts"/);
   assert.match(app, /box-summary-metadata is-compact/);
-  assert.match(boxCss, /\.box-summary-metadata \{\s*display: contents;\s*\}/);
+
   assert.match(
     boxCss,
     /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/,
@@ -199,12 +200,15 @@ test('phone scan uses a reserved larger button track and shared navigation clear
     /\.phone-nav-qr\s*\{[^}]*width: var\(--phone-qr-size\);[^}]*height: var\(--phone-qr-size\)/,
   );
   assert.match(
-    phoneCss,
+    resolveStyleValues(phoneCss, (name) => name === '--space-2-5'),
     /padding: var\(--space-4\) 10px var\(--phone-nav-clearance\)/,
   );
   const navCap = Number(phoneCss.match(/width: min\(100%, (\d+)px\)/)[1]);
   const scan = Number(phoneCss.match(/--phone-qr-size: (\d+)px/)[1]);
-  const gap = Number(phoneCss.match(/gap: 0 (\d+)px/)[1]);
+  const navSpacing = resolveStyleValues(phoneCss, (name) =>
+    name.startsWith('--space-'),
+  );
+  const gap = Number(navSpacing.match(/gap: 0 (\d+)px/)[1]);
   for (const width of [320, 360, 390, 430]) {
     const nav = Math.min(width - 16, navCap);
     const slot = (nav - scan - gap * 4) / 4;

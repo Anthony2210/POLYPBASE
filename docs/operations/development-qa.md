@@ -296,6 +296,80 @@ New component tests render the component instead of reading its source. They use
 
 For a substantial change, use a real browser to verify the affected device types, loading, empty, error, and zero states, and keyboard and touch interactions. Do not leave behind screenshots, servers, databases, or temporary QA settings.
 
+### Required Chromium regressions
+
+From `frontend/` with Node 22 and `npm ci` complete, run
+`npx playwright install --only-shell chromium`, then
+`node scripts/run-browser-regressions.mjs`. The suite uses synthetic API
+responses and does not start Django or use a database. It covers Labels
+selection and keyboard access, real Chromium PDFs, and non-color indicators
+for phone navigation and the chart legend. The `Frontend browser checks` job installs the
+Linux browser dependencies, runs in parallel with the other frontend checks,
+and reports verified execution to `ci-ok` when the frontend path filter selects
+it. The pixel baseline below is separate and runs on demand.
+
+### Pixel baseline with synthetic data
+
+Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`
+from `frontend/`) and run `npx playwright install chromium` from `frontend/`.
+With loopback port `18174` free, run from `frontend/`:
+
+```sh
+node scripts/visual-baseline.mjs record
+node scripts/visual-baseline.mjs compare unchanged-1
+node scripts/visual-baseline.mjs compare unchanged-2
+```
+
+Record before the change, then use a new comparison name after each commit.
+Keep the same machine, OS fonts, and Playwright Chromium version. Each run builds
+into a temporary directory, starts its own loopback Django server, and migrates
+and seeds a fresh in-memory SQLite database (`seed_demo_data --volume 2`). The
+browser and Django share a fixed date inside the seeded chart range. No existing
+server, database, or `.env` is needed. The fixed port also keeps QR images stable.
+
+The matrix uses 1440×1000 and 1024×800 desktop, 768×600 touch tablet, and 390×844
+phone viewports, all at device scale factor 1. Screenshots use the actual
+viewport to avoid compositor changes from beyond-viewport captures. The runner
+also scrolls to the box and probe charts for separate captures.
+Exports and Administration capture the redirect to Pilotage on touch layouts.
+No regions are masked. The runner compares exact pixel values, writes per-case
+counts to `report.json`, and writes a PNG to `diff/` for every changed case
+under `.local-docs/visual-baseline/`. A nonzero count fails the run; do
+not overwrite the reference to make a comparison pass. Do not commit the PNGs.
+
+For the extended CSS-cleanup matrix, use these commands instead (`git` and `tar`
+must be on `PATH`):
+
+```sh
+node scripts/visual-baseline.mjs record-extended
+node scripts/visual-baseline.mjs compare-extended unchanged-1 --reference
+node scripts/visual-baseline.mjs compare-extended unchanged-2 --reference
+node scripts/visual-baseline.mjs compare-extended cleanup-head --coverage
+```
+
+Recording and `--reference` comparisons build and seed from a temporary
+archive of `e3bbc19`, before any CSS cleanup. The runner checks the dependency
+lockfiles before reusing local dependencies. Other comparisons build the
+working checkout. The extended matrix includes native and popup print media,
+seeded dialogs, a forced collection failure and retry, empty/selected results,
+hover and keyboard focus, administration tabs, and phone/tablet navigation.
+`--coverage` also saves per-viewport Chromium rule-match ranges. These are
+positive evidence only: an unmatched rule can still be live in a different
+viewport, accessibility mode, locale, role, or interaction state.
+`--width` limits a comparison for diagnosis; it is not the full gate.
+
+For Part 1b, use the separate `--adjusted` reference and add `--adjusted` to
+both repeatability comparisons and the working-checkout comparison. This builds
+unchanged `e3bbc19` application and CSS sources with the locally installed,
+locked dependencies at `b16af49`. Install those dependencies with `npm ci` and
+`uv sync --frozen`. The runner checks the archived source with TypeScript and
+records the source revision, dependency commit, lockfile SHA-256 digests, and
+runtime versions. It rejects a mismatched runtime and stores the adjusted
+reference separately. The current adjusted reference also freezes Django's
+`DateField(auto_now_add=True)` in the isolated server so Inventory creation
+labels cannot change at midnight. The original and initial adjusted captures
+remain evidence; neither is overwritten.
+
 ## Performance sweep with synthetic data
 
 Prepare a **disposable** instance with no real `.env`, no server-side outbound network access, and an explicitly verified local database. Do not use the production copy described above. On this migrated database only, run `seed_demo_data --volume 150` with the instance's isolated settings (and `--allow-non-debug` only if needed). The volume represents additional boxes with fictional series; rerunning does not add duplicates. Enable `POLYPBASE_LOG_SLOW_API=1` in the Django process: the log warns above 500 ms and reports the count and cumulative duration of SQL queries, without logging SQL or parameters. Disable it after measuring.
@@ -395,6 +469,6 @@ Before adding a constraint to existing data, check in read-only mode whether the
 - Skipping PostgreSQL tests does not validate PostgreSQL locks, constraints, or migrations. The `backend-postgres` job in the [single workflow](../../.github/workflows/ci.yml) runs its targeted suites against a disposable PostgreSQL 18 service.
 - For a cross-cutting change, check permission denials, audit, and rollback. For measurements, cover zero, missing values, concurrency, and weekly conflicts.
 
-On PRs, `changes` selects frontend, backend, PostgreSQL, and deployment checks based on the diff. Documentation and the bundle are always checked. On every push to `main`, all jobs are selected without checking paths, even for a documentation change. In particular, deployment requires `Frontend checks` and `Backend checks` to succeed for the exact commit. Frontend and backend changes each run as two parallel jobs (frontend tests and build; the cultures shard and the remaining shard), so `ci-ok` waits for the slowest of them. SQLite discovery uses two processes per shard, and frontend test workers are capped at the four vCPUs of the GitHub-hosted runner. PostgreSQL regression tests remain isolated in a separate job. In `main` branch protection, require only `ci-ok`: jobs skipped by the filter are not failures.
+On PRs, `changes` selects frontend, backend, PostgreSQL, and deployment checks based on the diff. Documentation and the bundle are always checked. On every push to `main`, all jobs are selected without checking paths, even for a documentation change. In particular, deployment requires `Frontend checks` and `Backend checks` to succeed for the exact commit. Frontend tests, build, and Chromium regressions run in parallel, as do the cultures and remaining backend shards. `ci-ok` waits for all selected jobs. SQLite discovery uses two processes per shard, and frontend test workers are capped at the four vCPUs of the GitHub-hosted runner. PostgreSQL regression tests remain isolated in a separate job. In `main` branch protection, require only `ci-ok`: jobs skipped by the filter are not failures.
 
 See the separate [deployment procedure](deployment-operations.md); these checks do not authorize any action on the VM.

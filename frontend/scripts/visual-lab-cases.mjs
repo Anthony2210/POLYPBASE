@@ -1,0 +1,322 @@
+const boxIdentity = '.box-sheet-identity';
+const zoneIdentity = '.zone-sheet-title';
+const home = '.pilotage-flow';
+const volumeBox = 'DEMO-VOL-0001';
+const inactiveBox = 'CAN-1.001-LAB';
+const unmeasuredThisWeek = 'AAU-1.002-ATL';
+
+// The visual harness uses the French locale and the unmodified synthetic seed.
+const boxActions = {
+  move: ['Déplacer', '.move-trigger', '.move-modal'],
+  subculture: ['Repiquer', '.subculture-trigger', '.subculture-modal'],
+  deactivate: [
+    'Désactiver le suivi',
+    '.archive-box-trigger',
+    '.box-lifecycle-modal',
+  ],
+  reactivate: [
+    'Réactiver le suivi',
+    '.activate-box-trigger',
+    '.box-lifecycle-modal',
+  ],
+};
+
+const pathForBox = (code) => `/boxes/${encodeURIComponent(code)}`;
+
+async function frame(locator) {
+  await locator.waitFor();
+  await locator.evaluate((element) => {
+    element.scrollIntoView({ block: 'center', inline: 'nearest' });
+  });
+}
+
+async function openBoxAction(page, layout, action) {
+  const [name, desktopTrigger, dialogSelector] = boxActions[action];
+  if (layout === 'phone') {
+    await page.locator('.box-header-tools .row-action-menu-trigger').click();
+    await page
+      .locator('.row-action-menu[role="menu"]')
+      .getByRole('menuitem', { name, exact: true })
+      .click();
+  } else if (layout === 'tablet') {
+    await page
+      .locator('.box-tablet-actions')
+      .getByRole('button', { name, exact: true })
+      .click();
+  } else {
+    await page.locator(desktopTrigger).click();
+  }
+  const dialog = page.locator(dialogSelector);
+  await dialog.waitFor();
+  return dialog;
+}
+
+async function assertDialogScrolling(dialog) {
+  const result = await dialog.evaluate((shell) => {
+    const body = shell.querySelector('.box-dialog-body');
+    const footer = shell.querySelector('.box-dialog-actions');
+    const top = body.scrollTop;
+    const footerTop = footer.getBoundingClientRect().top;
+    const overflowing = body.scrollHeight > body.clientHeight + 1;
+    body.scrollTop = body.scrollHeight;
+    const scrolls = body.scrollTop !== top;
+    const footerStays = footer.getBoundingClientRect().top === footerTop;
+    body.scrollTop = top;
+    return {
+      shell: getComputedStyle(shell).overflowY,
+      body: getComputedStyle(body).overflowY,
+      footerStays,
+      canReachEnd: !overflowing || scrolls,
+      nestedScrollers: Array.from(body.querySelectorAll('*'))
+        .filter((el) => {
+          return (
+            el.scrollHeight > el.clientHeight + 1 &&
+            /^(auto|scroll)$/.test(getComputedStyle(el).overflowY) &&
+            !(
+              el instanceof HTMLTextAreaElement ||
+              el instanceof HTMLSelectElement ||
+              el instanceof HTMLInputElement
+            )
+          );
+        })
+        .map((el) => el.className),
+    };
+  });
+  if (
+    result.shell !== 'hidden' ||
+    result.body !== 'auto' ||
+    !result.footerStays ||
+    !result.canReachEnd ||
+    result.nestedScrollers.length
+  ) {
+    throw new Error(
+      `Unexpected dialog scroll behavior: ${JSON.stringify(result)}`,
+    );
+  }
+}
+
+async function captureBoxCases({ page, goBox, capture, layout }) {
+  for (const action of ['move', 'subculture', 'deactivate', 'reactivate']) {
+    await goBox(action === 'reactivate' ? pathForBox(inactiveBox) : undefined);
+    const dialog = await openBoxAction(page, layout, action);
+    if (action === 'subculture') {
+      await dialog
+        .locator('.quantitative-subculture-child-heading h4 span')
+        .filter({ hasText: /\w/u })
+        .waitFor();
+    }
+    await capture(`box-${action}-dialog`);
+    if (action === 'move' || action === 'subculture')
+      await assertDialogScrolling(dialog);
+  }
+
+  await goBox();
+  await page.locator('.box-planned-weekday-link').click();
+  await page.locator('[aria-labelledby="planned-weekday-title"]').waitFor();
+  await capture('box-planned-weekday-dialog');
+
+  await goBox();
+  await page.locator('.box-sheet-identity button.dna-validation-badge').click();
+  await page.locator('[aria-modal="true"][id$="-editor"]').waitFor();
+  await capture('box-dna-evidence-dialog');
+
+  await goBox();
+  await page
+    .locator('.measurement-chart .chart-window-action')
+    .getByRole('button', { name: 'Voir détails', exact: true })
+    .click();
+  await page
+    .locator('.measurement-history-modal .measurement-history-table')
+    .waitFor();
+  await capture('box-measurement-history-dialog');
+
+  // The pinned date falls in a seeded weekly record for the volume box, but
+  // not in one for AAU-1.002-ATL. Both editors are inline on every layout.
+  await goBox();
+  await page
+    .locator('.last-reading-card .measurement-summary-edit-button')
+    .click();
+  await frame(
+    page.locator(
+      '.measurement-form-section.is-expanded:has(#measurement-polyps)',
+    ),
+  );
+  await capture('box-measurement-edit');
+
+  await goBox(pathForBox(unmeasuredThisWeek));
+  await frame(
+    page.locator('.measurement-form-section:has(#measurement-polyps)'),
+  );
+  await capture('box-measurement-create');
+}
+
+async function captureZoneCases({
+  page,
+  go,
+  capture,
+  layout,
+  zoneId,
+  activate,
+}) {
+  const zonePath = `/zones/${zoneId}`;
+  for (const [mode, name] of [
+    ['create', 'Ajouter un relevé de salinité'],
+    ['edit', 'Modifier le relevé de salinité'],
+  ]) {
+    await go(zonePath, zoneIdentity);
+    await page
+      .locator('.zone-salinity-summary-actions')
+      .getByRole('button', { name, exact: true })
+      .click();
+    await page.mouse.move(0, 0);
+    await frame(page.locator('.zone-salinity-editor-section'));
+    await capture(`zone-salinity-${mode}`);
+  }
+
+  await go(zonePath, '.zone-probe-chart-section .probe-series-line');
+  await page.locator('.zone-probe-range-button').click();
+  await page.locator('.zone-probe-range-popover').waitFor();
+  await capture('zone-probe-range-dialog');
+
+  await go(zonePath, zoneIdentity);
+  await page.locator('.zone-box-directory-trigger').click();
+  const previewLink = page
+    .locator('.zone-box-directory-page')
+    .getByRole('link', { name: volumeBox, exact: true });
+  await previewLink.scrollIntoViewIfNeeded();
+  await previewLink.focus();
+  await page.locator('.box-tracking-preview .bio-trend-svg').waitFor();
+  await capture('zone-box-tracking-preview');
+
+  if (layout === 'desktop') {
+    await go('/zones', '.zone-overview-shell');
+  } else {
+    await go('/', home);
+    const locations =
+      layout === 'phone'
+        ? page.locator('.phone-bottom-nav').getByRole('button', {
+            name: 'Emplacements',
+            exact: true,
+          })
+        : page.locator('.is-tablet-rail .tabbar .tab-zones');
+    await activate(locations);
+    await page.locator('.zone-overview-shell').waitFor();
+  }
+  // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
+  await activate(
+    page.locator('.zone-card-body').filter({
+      has: page.getByText('Cabinet 10 C', { exact: true }),
+    }),
+  );
+  await page.locator('.zone-temperature-action').click();
+  await page.locator('.zone-temperature-modal').waitFor();
+  await capture('zone-temperature-dialog');
+}
+
+async function captureScannerCases({
+  page,
+  go,
+  capture,
+  layout,
+  activate,
+  boxPath,
+}) {
+  if (layout === 'desktop') return;
+
+  if (layout === 'phone') {
+    await go('/', home);
+    const inline = page.locator('.phone-lookup-panel');
+    await activate(inline.getByRole('tab', { name: 'QR code', exact: true }));
+    await inline.locator('.scanner-placeholder').waitFor();
+    await capture('phone-scanner-idle');
+  }
+
+  await go('/', home);
+  // Reject on this document only, before the auto-start scanner can request a
+  // device or surface a browser permission prompt. A full load removes the stub.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: async () => {
+        throw new DOMException('No camera in visual QA', 'NotAllowedError');
+      },
+    });
+  });
+  const phone = layout === 'phone';
+  await activate(
+    page.locator(
+      phone
+        ? '.phone-bottom-nav .phone-nav-qr'
+        : '.is-tablet-rail .tablet-qr-action',
+    ),
+  );
+  const scanner = page.locator(
+    phone ? '.qr-search-modal' : '.tablet-scanner-modal',
+  );
+  await scanner
+    .locator('.scanner-status')
+    .getByText('Impossible d’ouvrir la caméra.', { exact: true })
+    .waitFor();
+  await capture(phone ? 'phone-scanner-failure' : 'tablet-scanner-failure');
+
+  if (phone) {
+    await scanner.locator('input[type="search"]').fill(volumeBox);
+    const result = scanner.getByRole('option').filter({
+      has: page.getByText(volumeBox, { exact: true }),
+    });
+    await result.waitFor();
+    await capture('phone-scanner-search-result');
+    const boxUrl = new URL(boxPath, page.url()).href;
+    await activate(result);
+    await page.waitForURL(boxUrl);
+    await page.locator(boxIdentity).waitFor();
+    await scanner.waitFor({ state: 'hidden' });
+  }
+}
+
+/** Capture lab UI against the authenticated demo admin fixture without submitting drafts. */
+export async function captureLabCases({
+  page,
+  go,
+  capture,
+  width,
+  hasTouch,
+  boxPath,
+  zoneId,
+  waitForImage,
+}) {
+  await go('/', home);
+  const layout = (await page.locator('.phone-bottom-nav').isVisible())
+    ? 'phone'
+    : (await page.locator('.is-tablet-rail').isVisible())
+      ? 'tablet'
+      : 'desktop';
+  const activate = (locator) => (hasTouch ? locator.tap() : locator.click());
+  const goBox = async (path = boxPath) => {
+    await go(path, boxIdentity);
+    if (layout !== 'phone') await waitForImage(page, '.box-hero-qr img');
+  };
+
+  try {
+    const phone = layout === 'phone';
+    await activate(
+      page.locator(phone ? '.create-box-toggle' : '.pilotage-create-action'),
+    );
+    const form = page.locator('form.create-box-form');
+    await form.locator('.strain-picker input[role="combobox"]').waitFor();
+    await form
+      .locator(`.create-box-location-field option[value="${zoneId}"]`)
+      .waitFor({ state: 'attached' });
+    if (phone) await frame(form);
+    await capture(phone ? 'box-create-inline' : 'box-create-dialog');
+
+    await captureBoxCases({ page, goBox, capture, layout });
+    await captureZoneCases({ page, go, capture, layout, zoneId, activate });
+    await captureScannerCases({ page, go, capture, layout, activate, boxPath });
+    await go('/', home);
+  } catch (error) {
+    throw new Error(`Lab visual cases failed at ${width}px (${layout})`, {
+      cause: error,
+    });
+  }
+}

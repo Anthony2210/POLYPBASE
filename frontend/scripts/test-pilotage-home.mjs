@@ -11,6 +11,7 @@ import {
   tick,
 } from './app-operation-test-harness.mjs';
 import { pilotageHarness, searchBox } from './pilotage-test-harness.mjs';
+import { resolveStyleValues } from './resolve-style-values.mjs';
 
 const readSource = (relativePath) =>
   readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -309,7 +310,7 @@ test('Pilotage retains the shared page frame and the phone workflow branch', () 
     /\.create-box-panel:not\(\.is-modal\):has\(\.create-box-form\)\s*\{[^}]*position:\s*fixed/s,
   );
   assert.match(
-    pilotageCss,
+    resolveStyleValues(pilotageCss, (name) => name === '--radius-circle'),
     /\.create-box-toggle > span\s*\{[^}]*border-radius:\s*50%/s,
   );
 });

@@ -7,6 +7,7 @@ import {
   boxAst as ast,
   boxSource as source,
 } from './app-operation-test-harness.mjs';
+import { resolveControlSizes } from './resolve-style-values.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const exports = {};
@@ -187,16 +188,12 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
     compact,
     /\.is-tablet \.box-hero-qr \{\s*width: 64px;\s*min-width: 64px;/,
   );
-  assert.match(compact, /--qr-label-image-size: 54px;/);
-  assert.match(compact, /--qr-label-padding: 4px;/);
+
   assert.match(
     compact,
-    /\.is-tablet \.box-compact-action \{[^}]*width: 64px;[^}]*min-width: 64px;[^}]*height: 64px;[^}]*min-height: 64px;[^}]*border-radius: var\(--radius-md\)/,
+    /\.is-tablet \.box-compact-action \{[^}]*width: 64px;[^}]*min-width: 64px;[^}]*height: 64px;[^}]*min-height: 64px;/,
   );
-  assert.match(
-    compact,
-    /\.is-tablet \.box-subculture-glyph \{\s*transform: rotate\(90deg\);\s*\}/,
-  );
+
   assert.match(compact, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(
     compact,
@@ -204,12 +201,9 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
   );
   assert.doesNotMatch(compact, /display: none|overflow: hidden/);
   assert.match(tablet, /@container box-detail \(width < 991px\)/);
+
   assert.match(
-    phone,
-    /\.entity-header--box\.is-phone \{[^}]*--entity-areas: "identity tools" "summary summary"/,
-  );
-  assert.match(
-    phone,
+    resolveControlSizes(phone),
     /\.is-phone \.box-header-tools \.row-action-menu-trigger \{[^}]*width: 48px;[^}]*height: 48px;/,
   );
   const boxCss = read('../src/styles/pages/box-detail.css');

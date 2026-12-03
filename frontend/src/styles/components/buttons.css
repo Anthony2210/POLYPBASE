@@ -46,13 +46,13 @@ button {
 ) {
   min-height: var(--control-height);
   padding-inline: var(--space-4);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 :where(.primary-button, .confirm-action-submit) {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
 }
@@ -74,11 +74,9 @@ button {
 
 :where(
   .icon-button,
-  .modal-close,
   .modal-close-button,
   .modal-heading > button,
-  .subculture-heading > button,
-  .subculture-child-title > button
+  .subculture-heading > button
 ) {
   display: grid;
   width: 40px;
@@ -89,17 +87,15 @@ button {
   color: var(--color-muted);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   cursor: pointer;
 }
 
 :where(
   .icon-button,
-  .modal-close,
   .modal-close-button,
   .modal-heading > button,
-  .subculture-heading > button,
-  .subculture-child-title > button
+  .subculture-heading > button
 ):hover {
   color: var(--color-primary-hover);
   border-color: var(--color-primary);
@@ -108,7 +104,7 @@ button {
 .tab {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: 0 var(--space-3) 0 0;
   align-items: center;
   gap: var(--space-3);
@@ -126,8 +122,8 @@ button {
 }
 
 .tab.is-active {
-  color: #075d72;
-  font-weight: 750;
+  color: var(--color-nav-selected-ink);
+  font-weight: var(--font-weight-bold-strong);
   background: var(--color-primary-soft);
 }
 
@@ -140,8 +136,8 @@ button {
 .sidebar.is-collapsed .tab {
   position: relative;
   z-index: 0;
-  width: 44px;
-  min-height: 44px;
+  width: var(--control-height-base);
+  min-height: var(--control-height-base);
   align-self: center;
   padding: 0;
   justify-content: center;
@@ -178,7 +174,7 @@ button {
   min-height: 36px;
   padding: 0;
   color: var(--color-primary-hover);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -193,11 +189,11 @@ button {
 }
 
 .detail-back-button--icon {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  height: var(--control-height-base);
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   color: var(--color-primary-hover);
 }
 
@@ -206,9 +202,9 @@ button {
 .archive-box-trigger,
 .activate-box-trigger,
 .profile-sign-out {
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: 0 var(--space-4);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
@@ -226,18 +222,18 @@ button {
 .archive-box-trigger {
   color: var(--color-danger-hover);
   background: var(--color-danger-soft);
-  border-color: #ef9e8c;
+  border-color: var(--color-danger-control-line);
+}
+
+.profile-sign-out {
+  color: var(--color-danger-hover);
 }
 
 .archive-box-trigger:hover,
 .profile-sign-out:hover {
   color: var(--color-danger-hover);
-  background: #ffe5de;
+  background: var(--color-danger-control-hover);
   border-color: var(--color-danger);
-}
-
-.profile-sign-out {
-  color: var(--color-danger-hover);
 }
 
 button:disabled {

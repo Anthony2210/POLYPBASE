@@ -1,0 +1,93 @@
+"""Serve the visual QA build and a fresh synthetic SQLite database on loopback."""
+
+import io
+import mimetypes
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+from wsgiref.simple_server import WSGIRequestHandler, make_server
+
+
+class QuietHandler(WSGIRequestHandler):
+    def log_request(self, *args):
+        pass
+
+
+def deny_outbound(event, args):
+    if event == "socket.connect":
+        raise RuntimeError("Visual QA cannot make outbound connections")
+
+
+def main():
+    build, port, instant, backend = sys.argv[1:]
+    build = Path(build).resolve(strict=True)
+    port = int(port)
+    now = datetime.fromisoformat(instant)
+    sys.path.insert(0, str(Path(backend).resolve(strict=True)))
+    os.environ.update(
+        DJANGO_SETTINGS_MODULE="config.preflight_settings",
+        DJANGO_DEBUG="1",
+        PYTHON_DOTENV_DISABLED="1",
+        POLYPBASE_TEST_POSTGRES="0",
+    )
+    sys.addaudithook(deny_outbound)
+
+    from django.conf import settings
+    from django.core.management import call_command
+    from django.core.wsgi import get_wsgi_application
+    from django.db.models import DateField, DateTimeField
+    from django.urls import re_path
+    from django.views.static import serve
+
+    settings.PUBLIC_BASE_URL = f"http://127.0.0.1:{port}"
+    settings.EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+    settings.EMAIL_DELIVERY_ENABLED = False
+    assert settings.DATABASES == {
+        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
+    }
+    settings.ROOT_URLCONF = __name__
+    mimetypes.add_type("text/javascript", ".js")
+
+    def frontend(request, resource):
+        # Box codes can contain dots; only assets and root-level files are static.
+        is_asset = resource.startswith("assets/") or (
+            "/" not in resource and Path(resource).suffix
+        )
+        asset = resource if is_asset else "index.html"
+        return serve(request, asset, document_root=build)
+
+    real_date_pre_save = DateField.pre_save
+
+    def fixture_date_pre_save(field, instance, add):
+        # DateField(auto_now_add=True) uses datetime.date.today directly.
+        if not isinstance(field, DateTimeField) and (
+            field.auto_now or (field.auto_now_add and add)
+        ):
+            value = now.date()
+            setattr(instance, field.attname, value)
+            return value
+        return real_date_pre_save(field, instance, add)
+
+    with (
+        patch("django.utils.timezone.now", return_value=now),
+        patch.object(DateField, "pre_save", fixture_date_pre_save),
+        make_server(
+            "127.0.0.1", port, get_wsgi_application(), handler_class=QuietHandler
+        ) as server,
+    ):
+        from config.urls import urlpatterns as backend_urls
+
+        globals()["urlpatterns"] = [
+            *backend_urls,
+            re_path(r"^(?P<resource>.*)$", frontend),
+        ]
+        call_command("migrate", verbosity=0, interactive=False)
+        call_command("seed_demo_data", volume=2, stdout=io.StringIO())
+        print("visual QA ready", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -206,64 +206,6 @@
     --entity-areas: "identity";
   }
 
-  .zone-hero-summary {
-    padding-left: var(--space-3);
-    grid-template-columns: repeat(5, minmax(74px, 1fr));
-  }
-
-  .zone-page-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tab-admin,
-  .tab-exports {
-    display: none;
-  }
-
-  .admin-workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .admin-sidebar {
-    position: static;
-    padding: 0;
-    overflow-x: auto;
-  }
-
-  .admin-flow-nav {
-    display: flex;
-    min-width: max-content;
-    gap: var(--space-3);
-  }
-
-  .admin-nav-group {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .admin-nav-group-label {
-    max-width: 170px;
-  }
-
-  .admin-flow-step {
-    min-width: 132px;
-    min-height: 48px;
-    border-left: 0;
-    border-bottom: 2px solid transparent;
-  }
-
-  .admin-flow-step.is-active {
-    border-bottom-color: var(--color-primary);
-  }
-
-  .admin-flow-panel {
-    min-height: 0;
-  }
-
-  .box-inventory-actions button,
   .box-inventory-cell a {
     min-height: 44px;
   }
@@ -381,8 +323,8 @@
     align-content: center;
     gap: var(--space-1);
     padding-inline: var(--space-3);
-    font-size: 0.82rem;
-    font-weight: 700;
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-bold);
     white-space: nowrap;
   }
 
@@ -403,8 +345,6 @@
   @media (min-width: 760px) and (orientation: landscape), (min-width: 901px) {
     @container box-detail (width >= 680px) {
       .entity-header--box.is-tablet {
-        --entity-columns: minmax(0, 1fr) max-content;
-        --entity-areas: "identity tools" "summary summary";
         padding: var(--space-4);
         align-items: center;
         gap: var(--space-4);
@@ -415,13 +355,6 @@
       }
       .is-tablet .box-code-line h2 {
         overflow: visible;
-        white-space: normal;
-      }
-      .is-tablet .box-species-name {
-        overflow-wrap: anywhere;
-      }
-      .is-tablet .box-header-tools {
-        align-self: start;
       }
 
       .is-tablet .box-zone-summary {

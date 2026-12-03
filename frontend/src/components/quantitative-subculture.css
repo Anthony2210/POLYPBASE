@@ -14,11 +14,11 @@
 }
 
 .box-dialog.quantitative-subculture .box-dialog-heading h2 {
-  font-size: 1.2rem;
+  font-size: var(--font-size-ui-120);
   font-style: italic;
 }
 .quantitative-subculture .box-dialog-close {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 .quantitative-subculture .quantitative-subculture-parent {
   display: flex;
@@ -34,17 +34,17 @@
 .quantitative-subculture-parent > span {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .quantitative-subculture-parent strong {
   color: var(--color-primary-hover);
-  font-size: 1rem;
-  font-weight: 750;
+  font-size: var(--font-size-ui-100);
+  font-weight: var(--font-weight-bold-strong);
   font-style: italic;
 }
 .quantitative-subculture-parent small {
   color: var(--color-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-ui-076);
   font-style: italic;
 }
 
@@ -63,19 +63,14 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-.quantitative-subculture-summary dl > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-}
 .quantitative-subculture-summary dt {
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 .quantitative-subculture-summary dd {
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-090);
+  font-weight: var(--font-weight-semibold-strong);
   overflow-wrap: anywhere;
 }
 
@@ -113,14 +108,14 @@
 }
 .quantitative-subculture-child-heading h4 {
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-090);
+  font-weight: var(--font-weight-semibold-strong);
   overflow-wrap: anywhere;
 }
 .quantitative-subculture .quantitative-subculture-child-heading button {
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  min-height: var(--control-height-base);
 }
 .quantitative-subculture .quantitative-subculture-zone {
   grid-area: zone;
@@ -129,16 +124,22 @@
   grid-area: count;
 }
 
+.quantitative-subculture-summary dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
 .quantitative-subculture label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-ink-soft);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-semibold-strong);
 }
 .quantitative-subculture :is(input, select, textarea) {
   min-height: 44px;
-  font-size: 0.9rem;
+  font-size: var(--font-size-ui-090);
 }
 .quantitative-subculture textarea {
   min-height: 72px;
@@ -156,14 +157,14 @@
 .quantitative-subculture .quantitative-subculture-add-button {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-2) var(--space-3);
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   color: var(--color-primary-hover);
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-090);
+  font-weight: var(--font-weight-semibold-strong);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   white-space: normal;
@@ -174,8 +175,8 @@
   height: 24px;
   flex: 0 0 auto;
   place-items: center;
-  font-size: 1.2rem;
-  line-height: 1;
+  font-size: var(--font-size-ui-120);
+  line-height: var(--line-height-single);
 }
 .quantitative-subculture
   .quantitative-subculture-add-button:not(:disabled):hover {
@@ -195,7 +196,7 @@
 .quantitative-subculture .quantitative-subculture-help {
   margin: 0;
   color: var(--color-ink-soft);
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui-086);
 }
 .quantitative-subculture .inline-error {
   margin: 0;
@@ -206,7 +207,7 @@
 }
 .quantitative-subculture .box-dialog-actions button {
   flex: 0 1 auto;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding-inline: var(--space-3);
 }
 .quantitative-subculture :is(button, input, select, textarea):focus-visible {
@@ -242,7 +243,7 @@
     grid-template-areas: "identity" "zone" "count";
   }
   .quantitative-subculture :is(input, select, textarea) {
-    font-size: 16px;
+    font-size: var(--font-size-mobile-input);
   }
   .quantitative-subculture .quantitative-subculture-parent {
     flex-wrap: wrap;

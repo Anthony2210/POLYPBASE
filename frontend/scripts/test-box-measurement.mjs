@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -469,7 +470,7 @@ test('measurement summary and editor are mutually exclusive states of one anchor
     /grid-template-columns: minmax\(150px, 0?\.75fr\) repeat\(2, minmax\(110px, 0?\.45fr\)\) minmax\(\s*220px,\s*1\.8fr\s*\);/,
   );
   assert.match(
-    css,
+    resolveControlSizes(css),
     /\.measurement-summary-edit-button \{[^}]*position: absolute;[^}]*width: 44px;[^}]*height: 44px;/s,
   );
   assert.match(

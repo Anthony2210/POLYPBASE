@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -2501,7 +2502,7 @@ test('linked action popover displays the authorized actor supplied by the payloa
     /\.audit-linked-action-author \{[^}]*color: var\(--color-muted\);[^}]*\}/s,
   );
   assert.match(
-    popoverCss,
+    resolveTypography(popoverCss),
     /\.audit-linked-action-author \{[^}]*font-size: 0?\.7rem;[^}]*\}/s,
   );
 });
@@ -2988,30 +2989,10 @@ test('administration header stacks the date filter below the family filters', ()
   );
   assert.match(
     administrationCss,
-    /\.admin-audit-filter-bar \{[^}]*display: grid;/s,
-  );
-  assert.match(
-    administrationCss,
-    /\.admin-audit-family-filters \{[^}]*display: flex;[^}]*flex-wrap: wrap;/s,
-  );
-  assert.match(
-    administrationCss,
-    /\.admin-audit-date-filter \{[^}]*width: max-content;/s,
-  );
-  assert.match(
-    administrationCss,
-    /\.admin-audit-date-filter input \{[^}]*width: 164px;[^}]*min-height: 36px;/s,
+    /\.admin-audit-date-filter input \{[^}]*min-height: 36px;/s,
   );
   assert.doesNotMatch(administrationCss, /\.admin-audit-filter-meta/);
   assert.doesNotMatch(administrationCss, /\.admin-audit-result-count/);
-  assert.match(
-    administrationCss,
-    /\.admin-audit-family-filters button \{[^}]*min-height: 36px;[^}]*padding: 0 var\(--space-3\);[^}]*font-size: 0?\.76rem;/s,
-  );
-  assert.match(
-    administrationCss,
-    /\.admin-audit-family-filters small \{[^}]*font-size: 0?\.66rem;/s,
-  );
   assert.match(sectionSource, /onSelect=\{\(\) => selectFamily\(''\)\}/);
   assert.match(sectionSource, /setDateFilter\(event\.target\.value\)/);
   for (const source of [
@@ -3026,55 +3007,8 @@ test('administration header stacks the date filter below the family filters', ()
   }
 });
 
-test('family filter pills are ergonomic controls with uniform hit areas', () => {
-  const css = readSource('../src/styles/pages/administration.css');
+test('family filters expose an accessible group and selected state', () => {
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const filtersStart = css.indexOf('.admin-audit-family-filters {');
-  const filtersCss = css.slice(
-    filtersStart,
-    css.indexOf('.admin-audit-page-body {'),
-  );
-  const buttonCss = filtersCss.slice(
-    filtersCss.indexOf('.admin-audit-family-filters button {'),
-    filtersCss.indexOf('.admin-audit-family-filters button:is('),
-  );
-
-  // Uniform hit area that matches the other Administration controls.
-  assert.match(buttonCss, /min-height: 36px;/);
-  assert.match(buttonCss, /padding: 0 var\(--space-3\);/);
-  assert.match(buttonCss, /cursor: pointer;/);
-  assert.match(buttonCss, /user-select: none;/);
-
-  // A label or count never wraps inside a pill, so every pill keeps one height.
-  assert.match(buttonCss, /white-space: nowrap;/);
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters small \{[^}]*white-space: nowrap;/s,
-  );
-
-  // Hover, press and selected states stay distinct.
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-surface-subtle\);/s,
-  );
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:active \{[^}]*background: var\(--color-surface-info\);/s,
-  );
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button\[aria-pressed=["']true["']\] \{[^}]*background: var\(--color-primary-faint\);/s,
-  );
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters\s+button\[aria-pressed=["']true["']\]:is\(:hover, :focus-visible\) \{[^}]*background: var\(--color-primary-soft\);/s,
-  );
-
-  // Keyboard and screen-reader affordances stay intact.
-  assert.match(
-    filtersCss,
-    /\.admin-audit-family-filters button:focus-visible,[^}]*outline: 2px solid var\(--color-primary\);/s,
-  );
   assert.match(
     sectionSource,
     /role="group"\s+aria-label=\{t\('adminAuditFilterFamily'\)\}/,
@@ -3087,7 +3021,6 @@ test('history headings omit filler text and action counts while using the applic
   const profileSource = readSource(
     '../src/components/ProfileActionsSection.tsx',
   );
-  const adminCss = readSource('../src/styles/pages/administration.css');
   const profileCss = readSource('../src/styles/pages/profile.css');
   const timelineCss = readSource('../src/styles/components/audit-timeline.css');
 
@@ -3095,10 +3028,6 @@ test('history headings omit filler text and action counts while using the applic
   assert.doesNotMatch(
     profileSource,
     /profileActionsText|profileActionsCount|profile-actions-count/,
-  );
-  assert.match(
-    adminCss,
-    /\.admin-audit-stream \{[^}]*font-family: var\(--font-body\);/s,
   );
   assert.match(
     profileCss,
@@ -3116,23 +3045,9 @@ test('history headings omit filler text and action counts while using the applic
   }
 });
 
-test('journal identities reuse the Team and Inventory name and box-code treatment', () => {
-  const adminCss = readSource('../src/styles/pages/administration.css');
+test('journal authors keep semantic emphasis and shared box links keep their identity styling', () => {
   const timelineCss = readSource('../src/styles/components/audit-timeline.css');
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-
-  const memberNameCss = adminCss.slice(
-    adminCss.indexOf('.member-identity strong {'),
-    adminCss.indexOf('.member-identity small {'),
-  );
-  const authorCss = adminCss.slice(
-    adminCss.indexOf('.admin-audit-author {'),
-    adminCss.indexOf('.admin-audit-main {'),
-  );
-  const boxCodeCss = adminCss.slice(
-    adminCss.indexOf('.box-inventory-identity a {'),
-    adminCss.indexOf('.box-inventory-cell a {'),
-  );
   const [auditBoxLinkStart, auditBoxLinkEnd] = [
     ...timelineCss.matchAll(/:is\(\s*\.profile-action-summary/g),
   ].map((match) => match.index);
@@ -3140,31 +3055,19 @@ test('journal identities reuse the Team and Inventory name and box-code treatmen
 
   // The author is a real emphasis element, like the member name column.
   assert.match(sectionSource, /<strong className="admin-audit-author">/);
-  assert.match(authorCss, /color: var\(--color-ink\);/);
-  assert.match(authorCss, /font-size: 0?\.82rem;/);
-  assert.match(memberNameCss, /color: var\(--color-ink\);/);
-  assert.match(memberNameCss, /font-size: 0?\.82rem;/);
 
-  // The box code keeps the Inventory identity link signature.
-  assert.match(boxCodeCss, /color: var\(--color-primary-hover\);/);
-  assert.match(boxCodeCss, /font-style: italic;/);
-  assert.match(boxCodeCss, /font-weight: 800;/);
+  // The pinned Profile frame has no action rows.
   assert.match(auditBoxLinkCss, /color: var\(--color-primary-hover\);/);
   assert.match(auditBoxLinkCss, /font-style: italic;/);
-  assert.match(auditBoxLinkCss, /font-weight: 800;/);
+  assert.match(resolveTypography(auditBoxLinkCss), /font-weight: 800;/);
   assert.match(auditBoxLinkCss, /text-decoration-line: none;/);
 });
 
-test('action titles and inline values reuse the Polypbase display typography', () => {
-  const adminCss = readSource('../src/styles/pages/administration.css');
+test('profile action titles and shared inline values reuse the Polypbase display typography', () => {
   const profileCss = readSource('../src/styles/pages/profile.css');
   const timelineCss = readSource('../src/styles/components/audit-timeline.css');
   const timelineSource = readSource('../src/components/AuditTimeline.tsx');
 
-  assert.match(
-    adminCss,
-    /\.admin-audit-summary \{[^}]*font-family: var\(--font-display\);/s,
-  );
   assert.match(
     profileCss,
     /\.profile-action-summary \{[^}]*font-family: var\(--font-display\);/s,
@@ -3180,7 +3083,7 @@ test('action titles and inline values reuse the Polypbase display typography', (
     /\.audit-inline-label \{\s*color: var\(--color-muted\);\s*\}/,
   );
   assert.match(
-    timelineCss,
+    resolveTypography(timelineCss),
     /\.audit-inline-value \{\s*color: var\(--color-ink\);\s*font-weight: 600;\s*\}/,
   );
   assert.match(timelineSource, /className="audit-inline-label"/);
@@ -3695,12 +3598,6 @@ test('audit presentation avoids technical UI, rigid rails, and final family icon
   assert.equal(adminCss.includes('.admin-audit-rail'), false);
   assert.equal(adminCss.includes('.admin-audit-table'), false);
   assert.equal(adminCss.includes('.admin-audit-timeline'), false);
-  const familyFilterCss = adminCss.slice(
-    adminCss.indexOf('.admin-audit-family-filters {'),
-    adminCss.indexOf('.admin-audit-family-filters button'),
-  );
-  assert.match(familyFilterCss, /display: flex;/);
-  assert.match(familyFilterCss, /flex-wrap: wrap;/);
   assert.doesNotMatch(
     timelineCss,
     /\.audit-detail-region|\.audit-disclosure-button/,

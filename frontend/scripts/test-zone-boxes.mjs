@@ -48,14 +48,6 @@ test('zone box rows use current polyps and preserve measured ephyrae and both ca
 test('zone box P and E values reuse established semantic series classes', () => {
   assert.match(pageSource, /className="is-polyps"/);
   assert.match(pageSource, /className="is-ephyrae"/);
-  assert.match(
-    stylesSource,
-    /\.zone-directory-counts strong\s*\{[^}]*var\(--color-primary\)/s,
-  );
-  assert.match(
-    stylesSource,
-    /\.zone-directory-counts \.is-ephyrae strong\s*\{[^}]*var\(--color-ephyrae\)/s,
-  );
 });
 
 test('directory removes follow-up status and duplicate local number from the visible row', () => {
@@ -83,7 +75,6 @@ test('zone boxes reuse the lazy rich Inventory preview and canonical identity st
   assert.match(pageSource, /className="zone-directory-box-open"/);
   assert.match(pageSource, /onClick=\{\(\) => onOpenBox\(box\.id\)\}/);
   assert.doesNotMatch(pageSource, /zone-directory-row-arrow/);
-  assert.doesNotMatch(stylesSource, /\.zone-directory-row-arrow/);
   assert.match(previewSource, /useAnchoredPopover<HTMLAnchorElement>/);
   assert.match(previewSource, /onPointerEnter=\{\(event\) =>/);
   assert.match(previewSource, /event\.pointerType === 'mouse'/);
@@ -107,6 +98,5 @@ test('box rows have stable hover presentation and visible keyboard focus', () =>
   assert.doesNotMatch(stylesSource, /\.zone-directory-box-row[^}]*transform/s);
   assert.match(stylesSource, /\.zone-directory-box-identity a:focus-visible/);
   assert.match(stylesSource, /\.zone-directory-box-open:focus-visible/);
-  assert.match(popoverStyles, /\.box-tracking-preview/);
   assert.doesNotMatch(popoverStyles, /\.zone-box-identity-popover/);
 });

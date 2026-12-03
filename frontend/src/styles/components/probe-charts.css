@@ -51,11 +51,7 @@
   border-top-width: 3px;
 }
 
-.probe-series-frame {
-  position: relative;
-  min-width: 0;
-}
-
+.probe-series-frame,
 .probe-series-canvas {
   position: relative;
   min-width: 0;
@@ -85,8 +81,8 @@
 .probe-series-unit {
   fill: var(--color-muted);
   font-family: inherit;
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: var(--font-size-ui-068);
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -128,8 +124,8 @@
 .probe-series-target-key {
   fill: var(--color-ink-soft);
   font-family: inherit;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-070);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
   paint-order: stroke;
   stroke: var(--color-surface);
@@ -168,8 +164,8 @@
   overscroll-behavior: contain;
   visibility: hidden;
   pointer-events: none;
-  font-size: 0.8rem;
-  line-height: 1.45;
+  font-size: var(--font-size-ui-080);
+  line-height: var(--line-height-body-relaxed);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   background: var(--color-surface);
@@ -195,8 +191,8 @@
 
 .probe-series-tooltip-heading small {
   color: var(--color-ink-soft);
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: var(--font-size-ui-075);
+  font-weight: var(--font-weight-semibold-strong);
 }
 
 /* One aligned row per curve: name, value, then a muted detail. */
@@ -209,7 +205,7 @@
   grid-template-columns: var(--space-3) minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-2);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .probe-series-tooltip span i {
@@ -224,7 +220,7 @@
 
 .probe-series-tooltip span small {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-ui-075);
 }
 
 .probe-series-state {
@@ -234,13 +230,13 @@
   margin: 0;
   place-items: center;
   color: var(--color-muted);
-  font-size: 0.82rem;
+  font-size: var(--font-size-ui-082);
   pointer-events: none;
 }
 
 /* Keeps the message legible where it crosses the target line. */
 .probe-series-state span {
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   background: var(--color-surface);
 }
 
@@ -250,7 +246,7 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
 }
 
 .probe-series-status p {
@@ -296,7 +292,7 @@
 .probe-series-legend {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: var(--font-size-ui-080);
   font-variant-numeric: tabular-nums;
 }
 
@@ -309,13 +305,13 @@
 
 .probe-series-legend thead th {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold);
   border-top: 0;
 }
 
 .probe-series-legend tbody th {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .probe-series-legend button {
@@ -360,8 +356,8 @@
 /* biome-ignore lint/style/noDescendingSpecificity: Legend labels and tooltip detail cells are in separate subtrees. */
 .probe-series-name small {
   color: var(--color-muted);
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-medium);
 }
 
 /* The swatch repeats the curve's color; slots 9 and 10 add their marker. */

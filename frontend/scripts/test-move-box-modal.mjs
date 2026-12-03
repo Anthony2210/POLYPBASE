@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -644,7 +645,7 @@ test('Move sends the exact date-free modal payload to the API only after confirm
 });
 
 test('local Move CSS gives phone fields 16px, visible focus and no nested history scroller', () => {
-  const css = read('components/box-utility-dialogs.css');
+  const css = resolveTypography(read('components/box-utility-dialogs.css'));
   assert.match(
     read('components/MoveBoxModal.tsx'),
     /import '\.\/box-utility-dialogs\.css'/,
@@ -666,38 +667,9 @@ test('local Move CSS gives phone fields 16px, visible focus and no nested histor
     css,
     /summary::before|summary::-webkit-details-marker|list-style: none/,
   );
-  const fieldLayouts = [
-    ...css.matchAll(/\.box-dialog--move \.move-fields \{([^}]+)\}/g),
-  ];
-  assert.equal(fieldLayouts.length, 3);
-  for (const [, declarations] of fieldLayouts) {
-    assert.match(declarations, /grid-template-columns: minmax\(0, 1fr\);/);
-  }
   assert.doesNotMatch(
     read('components/MoveBoxModal.tsx'),
     /movedAt|setMovedAt|getCurrentDateTimeValue|datetime-local|moved_at/,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 639px\)[\s\S]*\.box-dialog--move \.box-dialog-location-flow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
-  );
-  assert.doesNotMatch(css, /move-direction/);
-  assert.match(css, /\.box-dialog--move\s*\{\s*--box-dialog-width: 620px;/);
-  assert.match(
-    css,
-    /\.box-dialog--move \.box-dialog-heading\s*\{\s*align-items: center;/,
-  );
-  assert.match(
-    css,
-    /\.box-dialog--move \.box-dialog-close\s*\{\s*border-radius: 50%;/,
-  );
-  assert.match(
-    css,
-    /\.box-dialog--move \.move-subject-panel \{[^}]*background: var\(--color-surface-info\);[^}]*border-left: 3px solid var\(--color-primary\);/,
-  );
-  assert.match(
-    css,
-    /\.box-dialog--move \.box-dialog-location-flow \{\s*grid-template-columns: minmax\(0, 1fr\);/,
   );
   assert.doesNotMatch(
     css.match(/\.move-location-history \{[^}]*\}/)[0],

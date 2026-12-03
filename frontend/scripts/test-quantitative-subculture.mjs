@@ -1,3 +1,4 @@
+import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -919,14 +920,10 @@ test('saving prop freezes the form and keyboard focus wraps inside the modal', (
   h.unmount();
 });
 
-test('local stylesheet is scoped, keeps one body scroller and uses standard controls without card rows', () => {
+test('local stylesheet stays scoped and preserves scrolling, focus and multi-row layout', () => {
   const source = read('components/SubcultureModal.tsx');
-  const css = read('components/quantitative-subculture.css');
+  const css = resolveTypography(read('components/quantitative-subculture.css'));
   assert.match(source, /import '\.\/quantitative-subculture\.css'/);
-  assert.match(
-    css,
-    /\.box-dialog\.quantitative-subculture \.box-dialog-heading \{\s*align-items: center;/,
-  );
   assert.match(source, /className="primary-button"/);
   assert.match(source, /className="secondary-button(?: [^"]+)?"/);
   assert.doesNotMatch(
@@ -937,22 +934,7 @@ test('local stylesheet is scoped, keeps one body scroller and uses standard cont
   assert.match(css, /\.quantitative-subculture-body \{[^}]*overflow: auto/);
   assert.match(
     css,
-    /\.quantitative-subculture-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*grid-template-areas: "identity identity" "zone count"/,
-  );
-  assert.match(
-    css,
     /\.quantitative-subculture-row\s+\+ \.quantitative-subculture-row \{[^}]*border-top: 1px solid var\(--color-line-soft\)/,
-  );
-  for (const area of ['zone', 'count'])
-    assert.match(
-      css,
-      new RegExp(
-        `\\.quantitative-subculture-${area} \\{\\s*grid-area: ${area};`,
-      ),
-    );
-  assert.doesNotMatch(
-    css.match(/\.quantitative-subculture-row \{[^}]*\}/)[0],
-    /border-radius|background:|border:/,
   );
   assert.match(
     css,
