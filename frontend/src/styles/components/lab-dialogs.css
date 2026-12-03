@@ -62,7 +62,7 @@
 
 .subculture-actions button.is-primary,
 .move-form .subculture-actions button.is-primary {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border-color: var(--color-primary);
 }

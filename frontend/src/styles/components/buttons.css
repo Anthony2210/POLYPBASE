@@ -52,7 +52,7 @@ button {
 }
 
 :where(.primary-button, .confirm-action-submit) {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
 }
@@ -87,7 +87,7 @@ button {
   color: var(--color-muted);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   cursor: pointer;
 }
 
@@ -122,7 +122,7 @@ button {
 }
 
 .tab.is-active {
-  color: #075d72;
+  color: var(--color-nav-selected-ink);
   font-weight: 750;
   background: var(--color-primary-soft);
 }
@@ -193,7 +193,7 @@ button {
   min-width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   color: var(--color-primary-hover);
 }
 
@@ -222,7 +222,7 @@ button {
 .archive-box-trigger {
   color: var(--color-danger-hover);
   background: var(--color-danger-soft);
-  border-color: #ef9e8c;
+  border-color: var(--color-danger-control-line);
 }
 
 .profile-sign-out {
@@ -232,7 +232,7 @@ button {
 .archive-box-trigger:hover,
 .profile-sign-out:hover {
   color: var(--color-danger-hover);
-  background: #ffe5de;
+  background: var(--color-danger-control-hover);
   border-color: var(--color-danger);
 }
 

@@ -400,7 +400,7 @@
   align-content: start;
   gap: 0;
   border-left: 5px solid var(--status-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .overview-mini-chart {
@@ -474,14 +474,14 @@
   padding: 0 10px;
   justify-self: start;
   place-items: center;
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--status-color);
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   font-variant-numeric: tabular-nums;
 }
 
 .overview-reading-age strong {
-  color: #fff;
+  color: var(--color-on-solid);
   font-size: 0.74rem;
   font-style: normal;
   font-weight: 800;

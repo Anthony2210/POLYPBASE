@@ -132,7 +132,7 @@
 
 .profile-organization-options button.is-active {
   background: var(--color-primary-faint);
-  box-shadow: inset 3px 0 0 var(--color-primary);
+  box-shadow: var(--shadow-selected-inset);
 }
 
 .profile-organization-options :where(strong, small) {
@@ -278,7 +278,7 @@
   justify-self: center;
   min-height: var(--control-height);
   padding: 0 var(--space-4);
-  color: #fff;
+  color: var(--color-on-solid);
   font-weight: 750;
   background: var(--color-primary);
   border: 1px solid var(--color-primary);

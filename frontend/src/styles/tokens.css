@@ -31,13 +31,23 @@
   --color-temperature: #657d4f;
   --color-ephyrae: #e9664d;
 
+  /* Shared foreground, status feedback, and control treatments. */
+  --color-on-solid: #fff;
+  --color-nav-selected-ink: #075d72;
+  --color-danger-control-line: #ef9e8c;
+  --color-danger-control-hover: #ffe5de;
+  --color-feedback-error: #8f3028;
+  --color-feedback-success: #17673f;
+
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-pill: 999px;
+  --radius-circle: 50%;
 
   --shadow-float: 0 18px 45px rgb(16 35 45 / 16%);
   --shadow-focus: 0 0 0 3px rgb(13 120 144 / 16%);
+  --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
   --space-1: 4px;
   --space-2: 8px;

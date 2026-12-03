@@ -540,7 +540,7 @@
 .export-preview-picker-pagination button[aria-current="page"] {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-solid);
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: pagination disabled state follows its base button */
@@ -692,7 +692,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-solid);
   font-weight: 750;
 }
 
@@ -794,7 +794,7 @@
 .qr-label-selection-actions button:not(.is-secondary):not(.is-ghost) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-solid);
 }
 
 @media (max-width: 759px) {

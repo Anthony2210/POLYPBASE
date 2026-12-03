@@ -218,7 +218,7 @@
   color: var(--color-muted);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   cursor: pointer;
 }
 
@@ -634,13 +634,13 @@
 }
 
 .confirm-action-submit.is-warning {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-warning);
   border-color: var(--color-warning);
 }
 
 .confirm-action-submit.is-danger {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-danger);
   border-color: var(--color-danger);
 }

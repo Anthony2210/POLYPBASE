@@ -69,12 +69,12 @@
 }
 
 .login-error {
-  color: #8f3028;
+  color: var(--color-feedback-error);
   background: var(--color-danger-soft);
 }
 
 .login-success {
-  color: #17673f;
+  color: var(--color-feedback-success);
   background: var(--color-success-soft);
 }
 
@@ -91,7 +91,7 @@
 
 .login-submit {
   min-height: var(--control-height);
-  color: #fff;
+  color: var(--color-on-solid);
   font-weight: 800;
   background: var(--color-primary);
   border: 0;

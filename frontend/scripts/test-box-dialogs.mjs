@@ -721,8 +721,9 @@ for (const viewport of [
         viewport,
         quantitativeRules,
       )['border-radius'],
-      '50%',
+      'var(--radius-circle)',
     );
+    assert.equal(tokens['--radius-circle'], '50%');
     const addButton = rule(
       '.quantitative-subculture .quantitative-subculture-add-button',
       viewport,

@@ -84,7 +84,7 @@ button.account-overview-card {
 .admin-audit-load-more {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
-  color: #fff;
+  color: var(--color-on-solid);
   font-weight: 800;
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
@@ -175,7 +175,11 @@ button.account-overview-card {
 .member-state.is-on {
   color: var(--color-success);
   background: var(--color-success-soft);
-  border-color: color-mix(in srgb, var(--color-success) 25%, white);
+  border-color: color-mix(
+    in srgb,
+    var(--color-success) 25%,
+    var(--color-surface)
+  );
 }
 
 .member-state.is-off {
@@ -463,7 +467,7 @@ button.account-overview-card {
 }
 
 .admin-primary-action {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
 }
@@ -1451,7 +1455,7 @@ button.account-overview-card.is-active::after {
   height: 14px;
   content: "";
   background: var(--color-surface);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   box-shadow: 0 1px 2px rgb(20 45 55 / 20%);
 }
 
@@ -1562,7 +1566,7 @@ button.account-overview-card.is-active::after {
 }
 
 .box-inventory-batch-actions .is-active-action {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-success);
   border: 1px solid var(--color-success);
 }
@@ -1711,7 +1715,7 @@ button.account-overview-card.is-active::after {
   color: var(--color-primary-hover);
   background: transparent;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   cursor: help;
 }
 
@@ -2935,7 +2939,7 @@ button.account-overview-card:hover:not(.is-active) {
 }
 
 .admin-action-panel .member-add-form > button[type="submit"] {
-  color: #fff;
+  color: var(--color-on-solid);
   font-size: 0.82rem;
   font-weight: 780;
   background: var(--color-primary);

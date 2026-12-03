@@ -464,7 +464,7 @@
 .error-boundary-card button {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
-  color: #fff;
+  color: var(--color-on-solid);
   font-weight: 800;
   background: var(--color-primary);
   border: 0;

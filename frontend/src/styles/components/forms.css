@@ -54,11 +54,11 @@ textarea:focus {
 }
 
 .inline-error {
-  color: #8f3028;
+  color: var(--color-feedback-error);
   background: var(--color-danger-soft);
 }
 
 .inline-success {
-  color: #17673f;
+  color: var(--color-feedback-success);
   background: var(--color-success-soft);
 }

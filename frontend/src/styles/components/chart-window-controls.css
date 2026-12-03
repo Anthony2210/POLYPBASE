@@ -89,7 +89,7 @@
   height: 4px;
   content: "";
   background: var(--color-line);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .chart-scrubber-window,

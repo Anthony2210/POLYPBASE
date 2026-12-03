@@ -21,6 +21,6 @@
 }
 
 .insight-tabs button.is-active {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
 }

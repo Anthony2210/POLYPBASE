@@ -31,8 +31,9 @@
   color: var(--life-color);
   font-size: 0.68rem;
   font-weight: 800;
-  background: color-mix(in srgb, var(--life-color) 12%, white);
-  border: 1px solid color-mix(in srgb, var(--life-color) 28%, white);
+  background: color-mix(in srgb, var(--life-color) 12%, var(--color-surface));
+  border: 1px solid
+    color-mix(in srgb, var(--life-color) 28%, var(--color-surface));
   border-radius: var(--radius-pill);
 }
 
@@ -168,7 +169,7 @@
 
 .pill.is-active,
 .login-notice a {
-  color: #fff;
+  color: var(--color-on-solid);
   background: var(--color-primary);
   border-color: var(--color-primary);
 }

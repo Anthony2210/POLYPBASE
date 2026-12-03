@@ -55,7 +55,7 @@
     font-style: italic;
   }
   .box-dialog--move .box-dialog-close {
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
   }
   .box-dialog--move .move-subject-panel {
     display: flex;
