@@ -27,12 +27,18 @@ import {
 import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
 import { useTemperatureChartActivation } from '../hooks/useTemperatureChartActivation';
 import { loadTemperatureHistory } from '../utils/temperatureHistory';
+import { useTemperatureSetpoints } from '../hooks/useTemperatureSetpoints';
+import {
+  loadTemperatureSetpoints,
+  setpointTrendTemperatures,
+} from '../utils/setpointTemperature';
 
 import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
 
 type OverviewTemperatureLoaders = {
   daily: typeof loadTemperatureHistory;
   historical: typeof loadHistoricalTemperatures;
+  setpoints: typeof loadTemperatureSetpoints;
 };
 
 type WeeklyStatus = 'due' | 'soon' | 'ok';
@@ -79,7 +85,7 @@ export default function OverviewView({
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(12);
   const temperatureLoaders = useMemo<OverviewTemperatureLoaders>(() => {
-    // Share two slots across all cards and both sources, not two slots per card.
+    // Share two slots across all cards and all temperature sources.
     const queue = createTemperatureLoadQueue(2);
     return {
       daily: (boxId, range, signal) =>
@@ -88,6 +94,8 @@ export default function OverviewView({
         queue.run(signal, () =>
           loadHistoricalTemperatures(boxId, range, signal),
         ),
+      setpoints: (boxId, signal) =>
+        queue.run(signal, () => loadTemperatureSetpoints(boxId, signal)),
     };
   }, []);
   const overviewBoxes = boxes ?? [];
@@ -593,16 +601,27 @@ function OverviewMiniChart({
     box,
     temperatureLoaders.historical,
   );
+  const setpointTemperatures = useTemperatureSetpoints(
+    temperatureBoxId,
+    box,
+    temperatureLoaders.setpoints,
+  );
   const chartTemperatures = useMemo(
     () => [
       ...temperatureHistory.points,
       ...weeklyTrendTemperatures(historicalTemperatures.points),
+      ...setpointTrendTemperatures(setpointTemperatures.points),
     ],
-    [temperatureHistory.points, historicalTemperatures.points],
+    [
+      temperatureHistory.points,
+      historicalTemperatures.points,
+      setpointTemperatures.points,
+    ],
   );
 
   const locations = history.locations.map((location) => ({
     id: location.id,
+    zoneId: location.thermal_zone.id,
     name: location.thermal_zone.name,
     startsAt: location.starts_at,
     endsAt: location.ends_at,

@@ -1787,6 +1787,7 @@ const chart = load('components/BiologicalTrendChart.tsx', {
     './environmentFormat': load('utils/environmentFormat.ts'),
   }),
   '../utils/chartLocations': load('utils/chartLocations.ts'),
+  '../utils/temperatureGeometry': load('utils/temperatureGeometry.ts'),
   '../utils/environmentFormat': load('utils/environmentFormat.ts'),
 });
 test('week intervals overlap and clip at a chart window without changing their evidence date', () => {

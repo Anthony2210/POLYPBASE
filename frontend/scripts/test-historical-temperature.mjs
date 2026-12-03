@@ -218,6 +218,9 @@ const chart = compile(chartSource, {
     './environmentFormat': compile(read('../src/utils/environmentFormat.ts')),
   }),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
+  '../utils/temperatureGeometry': compile(
+    read('../src/utils/temperatureGeometry.ts'),
+  ),
   '../utils/environmentFormat': compile(
     read('../src/utils/environmentFormat.ts'),
   ),
@@ -608,10 +611,8 @@ test('overlapping weekly intervals remain visible with midpoint anchors clamped 
       weekly,
     );
     assert.deepEqual(
-      plain(
-        geometry.plottedTemperatures.map((item) => [item.week.id, item.date]),
-      ),
-      expected,
+      plain(geometry.plottedTemperatures.map((item) => item.week.id)),
+      expected.map(([id]) => id),
     );
     for (const item of geometry.plottedTemperatures) {
       const original = weekly.find((source) => source.week.id === item.week.id);
@@ -620,20 +621,19 @@ test('overlapping weekly intervals remain visible with midpoint anchors clamped 
         plain(original.week),
         'Display clamping never rewrites evidence bounds or text',
       );
-      const x = geometry.xPosition(item.date);
+      assert.equal(
+        item.date,
+        original.date,
+        'Keep the original nominal date separate from its drawing anchor',
+      );
+      const anchor = geometry.resolvedTemperatureGeometry.anchors.get(item);
       assert.ok(
-        x >= geometry.padding.left &&
-          x <= geometry.width - geometry.padding.right,
+        anchor >= Date.parse(start) && anchor < Date.parse(end) + 86_400_000,
       );
     }
-    const connections = chart.buildTemperatureConnections(
-      geometry.plottedTemperatures,
-    );
-    assert.equal(connections.length, Math.max(0, expected.length - 1));
-    assert.ok(
-      [...connections].every((connection) => connection.stepDate == null),
-      'clamped week-only readings connect without a move step',
-    );
+    const spans = geometry.resolvedTemperatureGeometry?.spans ?? [];
+    assert.equal(spans.length, expected.length);
+    if (spans.length > 1) assert.equal(spans[0].end, spans[1].start);
   }
   assert.equal(JSON.stringify(weekly), snapshot);
 });

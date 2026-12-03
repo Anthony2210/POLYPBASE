@@ -932,6 +932,7 @@ export function projectBoxHistory(
     maskedLocationIds,
     locations: locations.map((location) => ({
       id: location.id,
+      zoneId: location.thermal_zone.id,
       name: location.thermal_zone.name,
       startsAt: location.starts_at,
       endsAt: location.ends_at,

@@ -187,6 +187,7 @@ function chartHarness() {
       './environmentFormat': utility('environmentFormat'),
     }),
     '../utils/chartLocations': utility('chartLocations'),
+    '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': utility('environmentFormat'),
   });
   return {

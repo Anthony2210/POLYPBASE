@@ -53,7 +53,8 @@ export function useTemperatureSetpoints(
   }, [boxId, contextSignal, load, scope]);
 
   // A result for another Box, projection, institution or attempt is never shown.
-  const current = result?.scope === scope ? result : null;
+  const current =
+    !contextSignal.aborted && result?.scope === scope ? result : null;
   return {
     points: current?.points ?? [],
     loading: boxId != null && !contextSignal.aborted && current == null,

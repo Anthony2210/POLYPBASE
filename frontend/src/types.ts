@@ -133,6 +133,7 @@ export type BoxTemperaturePoint = {
   average_temperature_c: number;
   min_temperature_c: number | null;
   max_temperature_c: number | null;
+  computed_from_probes?: boolean;
   zone_id: number;
   zone_name: string;
   // Recorded periods supporting this zone temperature; absent for ordinary boxes.
@@ -143,8 +144,14 @@ export type BoxTemperaturePoint = {
   }[];
 };
 
+// Half-open drawing bounds, never observation timestamps.
+export type TemperatureDisplayBounds = {
+  display_starts_at?: string;
+  display_ends_at?: string;
+};
+
 // Week-precision temperature; the interval is uncertainty, not an observation day.
-export type HistoricalTemperaturePoint = {
+export type HistoricalTemperaturePoint = TemperatureDisplayBounds & {
   id: number;
   key: string;
   source_kind: 'historical_weekly';
@@ -167,7 +174,7 @@ export type HistoricalTemperaturePoint = {
 };
 
 // Display-only zone setpoint week: never a measurement and never a reading id.
-export type BoxSetpointWeek = {
+export type BoxSetpointWeek = TemperatureDisplayBounds & {
   id: string;
   source_kind: 'zone_setpoint';
   temperature_c: string;

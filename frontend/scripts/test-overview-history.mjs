@@ -47,30 +47,39 @@ function loadModule(relativePath, dependencies = {}, globals = {}) {
 }
 // Only DOM-facing hooks are stubbed; geometry, JSX, utilities and D3 execute unchanged.
 const chartJsx = (type, props, key) => ({ type, props, key });
-const trendChart = loadModule('../src/components/BiologicalTrendChart.tsx', {
-  react: {
-    useState: (initial) => [initial, () => {}],
-    useMemo: (factory) => factory(),
-    useRef: (initial) => ({ current: initial }),
-    useId: () => 'synthetic-overview-chart',
-    useEffect() {},
-    useLayoutEffect() {},
-  },
-  'react/jsx-runtime': {
-    jsx: chartJsx,
-    jsxs: chartJsx,
-    Fragment: Symbol('Fragment'),
-  },
-  'd3-scale': scales,
-  'd3-shape': shapes,
-  '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),
-  '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
-  '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
-    './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
-  }),
-  '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
-  '../utils/environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
-});
+function loadTrendChart(reactOverrides = {}) {
+  return loadModule('../src/components/BiologicalTrendChart.tsx', {
+    react: {
+      useState: (initial) => [initial, () => {}],
+      useMemo: (factory) => factory(),
+      useRef: (initial) => ({ current: initial }),
+      useId: () => 'synthetic-overview-chart',
+      useEffect() {},
+      useLayoutEffect() {},
+      ...reactOverrides,
+    },
+    'react/jsx-runtime': {
+      jsx: chartJsx,
+      jsxs: chartJsx,
+      Fragment: Symbol('Fragment'),
+    },
+    'd3-scale': scales,
+    'd3-shape': shapes,
+    '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),
+    '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
+    '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
+      './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
+    }),
+    '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
+    '../utils/environmentFormat': loadModule(
+      '../src/utils/environmentFormat.ts',
+    ),
+    get '../utils/temperatureGeometry'() {
+      return loadModule('../src/utils/temperatureGeometry.ts');
+    },
+  });
+}
+const trendChart = loadTrendChart();
 const boxHistory = loadModule('../src/utils/boxHistory.ts');
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
@@ -746,26 +755,11 @@ function ChartWindowControls() {}
 function BiologicalTrendChart() {}
 
 function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
-  const viewSource = readFileSync(
-    new URL('../src/components/OverviewView.tsx', import.meta.url),
-    'utf8',
-  );
-  const viewAst = ts.createSourceFile(
-    'OverviewView.tsx',
-    viewSource,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const componentNode = viewAst.statements.find(
-    (node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === 'OverviewMiniChart',
-  );
-  assert.ok(componentNode, 'Missing actual OverviewMiniChart component');
   const slots = [];
   const requests = [];
   const temperatureRequests = [];
   const historicalRequests = [];
+  const setpointRequests = [];
   const selections = [];
   const observers = [];
   const element = { synthetic: 'mini-chart-root' };
@@ -835,20 +829,30 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     },
   };
   const temperatureClient = resourceClient({
-    fetch: (url, options) => {
-      const request = { ...deferred(), url, options, settled: false };
-      (url.includes('/historical-temperatures/')
-        ? historicalRequests
-        : temperatureRequests
-      ).push(request);
+    fetch: (url, fetchOptions) => {
+      const request = {
+        ...deferred(),
+        url,
+        options: fetchOptions,
+        settled: false,
+      };
+      const isSetpoint = url.includes('/temperature-setpoints/');
+      const requests = isSetpoint
+        ? setpointRequests
+        : url.includes('/historical-temperatures/')
+          ? historicalRequests
+          : temperatureRequests;
+      requests.push(request);
       const abort = () =>
         request.reject(
           new DOMException('Synthetic request aborted', 'AbortError'),
         );
-      options.signal.addEventListener('abort', abort, { once: true });
+      if (!(isSetpoint && options.ignoreSetpointAbort)) {
+        fetchOptions.signal.addEventListener('abort', abort, { once: true });
+      }
       return request.promise.finally(() => {
         request.settled = true;
-        options.signal.removeEventListener('abort', abort);
+        fetchOptions.signal.removeEventListener('abort', abort);
       });
     },
   });
@@ -878,7 +882,17 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       '../utils/historicalTemperature': historicalUtility,
     },
   );
-  const { weeklyTrendTemperatures } = historicalUtility;
+  const setpointUtility = loadModule('../src/utils/setpointTemperature.ts', {
+    '../api/client': temperatureClient,
+  });
+  const { useTemperatureSetpoints } = loadModule(
+    '../src/hooks/useTemperatureSetpoints.ts',
+    {
+      react: hooks,
+      '../api/client': temperatureClient,
+      '../utils/setpointTemperature': setpointUtility,
+    },
+  );
   const { useTemperatureChartActivation } = loadModule(
     '../src/hooks/useTemperatureChartActivation.ts',
     {
@@ -887,40 +901,23 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     },
     { IntersectionObserver: FakeIntersectionObserver },
   );
-  const queue = options.queue ?? createTemperatureLoadQueue(2);
-  const queued = (load) => (boxId, range, signal) =>
-    queue.run(signal, () => load(boxId, range, signal));
-  const temperatureLoaders = options.temperatureLoaders ?? {
-    daily: queued(temperatureUtility.loadTemperatureHistory),
-    historical: queued(historicalUtility.loadHistoricalTemperatures),
+  // Render the parent once to get its real card and shared loaders. Only the
+  // card uses the stateful hook runner below.
+  const overviewHooks = {
+    useState: (initial) => [initial, () => {}],
+    useMemo: (factory) => factory(),
+    useEffect() {},
   };
-
-  const jsx = (type, props, key) => ({ type, props, key });
-  const exports = {};
-  const { outputText } = ts.transpileModule(
-    `
-    import { useState, useMemo, useRef, useEffect } from 'react';
-    ${componentNode.getText(viewAst)}
-    export { OverviewMiniChart };
-  `,
-    { compilerOptions: { ...compilerOptions, jsx: ts.JsxEmit.ReactJSX } },
-  );
-  vm.runInNewContext(
-    outputText,
-    {
-      exports,
-      Date,
-      ChartWindowControls,
-      BiologicalTrendChart,
+  const overview = loadOverview({
+    react: Object.fromEntries(
+      Object.entries(hooks).map(([name, hook]) => [
+        name,
+        (...args) => (renderingCard ? hook : overviewHooks[name])(...args),
+      ]),
+    ),
+    '../utils/overviewHistory': {
       overviewDefaultRange,
       scopeOverviewTemperatures,
-      recordedMovementChartEvent: boxHistory.recordedMovementChartEvent,
-      useTemperatureHistory,
-      TemperatureHistoryStatus,
-      useTemperatureChartActivation,
-      useHistoricalTemperatures,
-      weeklyTrendTemperatures,
-      HistoricalTemperatureStatus,
       createOverviewHistory(...args) {
         const controller = createOverviewHistory(...args);
         return {
@@ -931,28 +928,42 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
           },
         };
       },
-      require(name) {
-        if (name === 'react') return hooks;
-        if (name === 'react/jsx-runtime')
-          return { jsx, jsxs: jsx, Fragment: Symbol('Fragment') };
-        assert.fail(`Unexpected component dependency: ${name}`);
-      },
     },
-    { filename: 'OverviewMiniChart.tsx' },
+    '../hooks/useTemperatureHistory': { useTemperatureHistory },
+    '../hooks/useHistoricalTemperatures': { useHistoricalTemperatures },
+    '../hooks/useTemperatureSetpoints': { useTemperatureSetpoints },
+    '../hooks/useTemperatureChartActivation': { useTemperatureChartActivation },
+    '../utils/temperatureHistory': temperatureUtility,
+    '../utils/historicalTemperature': historicalUtility,
+    '../utils/setpointTemperature': setpointUtility,
+    '../utils/temperatureLoadQueue': {
+      createTemperatureLoadQueue: options.queue
+        ? () => options.queue
+        : createTemperatureLoadQueue,
+    },
+  });
+  let renderingCard = false;
+  const [card] = jsxNodes(
+    overview({
+      boxes: [box],
+      isLoading: false,
+      language: 'en',
+      t,
+      loadHistory:
+        loadHistory ??
+        ((boxId) => {
+          const request = { ...deferred(), boxId };
+          requests.push(request);
+          return request.promise;
+        }),
+      onSelectBox() {},
+      onOpenZone() {},
+    }),
+    (node) => node.type?.name === 'OverviewMiniChart',
   );
-  const props = {
-    box,
-    language: 'en',
-    t,
-    temperatureLoaders,
-    loadHistory:
-      loadHistory ??
-      ((boxId) => {
-        const request = { ...deferred(), boxId };
-        requests.push(request);
-        return request.promise;
-      }),
-  };
+  assert.ok(card, 'Missing actual OverviewMiniChart component');
+  const props = { ...card.props };
+  renderingCard = true;
   function render() {
     if (!mounted) return;
     let iterations = 0;
@@ -961,7 +972,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       dirty = false;
       cursor = 0;
       effects = new Map();
-      tree = exports.OverviewMiniChart(props);
+      tree = card.type(props);
       assert.ok(tree.props.ref, 'Mini-chart root exposes the activation ref');
       tree.props.ref.current = element;
       for (const [index, { effect, deps }] of effects) {
@@ -993,6 +1004,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     requests,
     temperatureRequests,
     historicalRequests,
+    setpointRequests,
     selections,
     observers,
     find,
@@ -1265,6 +1277,13 @@ const weeklyOverviewTemperature = {
   interval_end: '2026-05-17',
   temperature_c: '0.00',
 };
+const setpointOverviewTemperature = {
+  ...weeklyOverviewTemperature,
+  id: 'synthetic-setpoint-20',
+  source_kind: 'zone_setpoint',
+  zone_id: 1,
+  zone_name: 'Synthetic zone',
+};
 const dailyOverviewTemperature = {
   date: '2026-05-14',
   average_temperature_c: 17,
@@ -1281,7 +1300,14 @@ function assertTemperatureRequest(request, boxId, range, historical = false) {
   assert.equal(url.searchParams.get('end'), range.endDate);
 }
 
-test('offscreen overview preserves biology without requesting either temperature source', async () => {
+function assertSetpointRequest(request, boxId, organization = '1') {
+  assert.ok(request, 'Expected a started setpoint request');
+  assert.equal(request.url, `/api/boxes/${boxId}/temperature-setpoints/`);
+  assert.equal(request.options.cache, 'no-store');
+  assert.equal(request.options.headers.get('X-Organization-Id'), organization);
+}
+
+test('offscreen overview preserves biology without requesting any temperature source', async () => {
   const recent = componentMeasurements.filter(
     (point) => point.measured_on >= serverRange.startDate,
   );
@@ -1292,6 +1318,7 @@ test('offscreen overview preserves biology without requesting either temperature
   try {
     assert.equal(view.temperatureRequests.length, 0);
     assert.equal(view.historicalRequests.length, 0);
+    assert.equal(view.setpointRequests.length, 0);
     assert.deepEqual(plain(view.chart.measurements), chartPoints(recent));
     assert.equal(
       view.requests.length,
@@ -1311,10 +1338,16 @@ test('offscreen overview preserves biology without requesting either temperature
     await view.flush();
     assert.equal(view.temperatureRequests.length, 0);
     assert.equal(view.historicalRequests.length, 0);
+    assert.equal(view.setpointRequests.length, 0);
     view.intersect();
     await view.flush();
     assert.equal(view.temperatureRequests.length, 1);
     assert.equal(view.historicalRequests.length, 1);
+    assert.equal(
+      view.setpointRequests.length,
+      0,
+      'Setpoints wait for a shared slot',
+    );
     const daily = view.temperatureRequests[0];
     const weekly = view.historicalRequests[0];
     view.intersect(false);
@@ -1333,19 +1366,30 @@ test('offscreen overview preserves biology without requesting either temperature
     await view.settleTemperature(view.historicalRequests.at(-1), [
       weeklyOverviewTemperature,
     ]);
+    assert.equal(view.setpointRequests.length, 1);
+    assertSetpointRequest(view.setpointRequests[0], box.id);
+    assert.equal(view.setpointRequests[0].options.signal.aborted, false);
+    await view.settleTemperature(view.setpointRequests[0], [
+      setpointOverviewTemperature,
+    ]);
     const counts = [
       view.temperatureRequests.length,
       view.historicalRequests.length,
+      view.setpointRequests.length,
     ];
     view.intersect();
     view.intersect(false);
     view.intersect();
     await view.flush();
     assert.deepEqual(
-      [view.temperatureRequests.length, view.historicalRequests.length],
+      [
+        view.temperatureRequests.length,
+        view.historicalRequests.length,
+        view.setpointRequests.length,
+      ],
       counts,
     );
-    assert.equal(view.chart.temperatures.length, 2);
+    assert.equal(view.chart.temperatures.length, 3);
   } finally {
     view.unmount();
   }
@@ -1389,6 +1433,11 @@ test('queued Box, institution and unmount changes remove obsolete jobs before lo
         0,
         'Old queued historical loader never starts',
       );
+      assert.equal(
+        view.setpointRequests.length,
+        0,
+        'Old queued setpoint loader never starts',
+      );
       if (change !== 'unmount') {
         view.intersect();
         await view.flush();
@@ -1408,7 +1457,16 @@ test('queued Box, institution and unmount changes remove obsolete jobs before lo
         await view.settleTemperature(view.historicalRequests[0], [
           weeklyOverviewTemperature,
         ]);
-        assert.equal(view.chart.temperatures.length, 2);
+        assert.equal(view.setpointRequests.length, 1);
+        assertSetpointRequest(
+          view.setpointRequests[0],
+          id,
+          change === 'organization' ? '2' : '1',
+        );
+        await view.settleTemperature(view.setpointRequests[0], [
+          setpointOverviewTemperature,
+        ]);
+        assert.equal(view.chart.temperatures.length, 3);
       }
     } finally {
       release.resolve();
@@ -1418,7 +1476,7 @@ test('queued Box, institution and unmount changes remove obsolete jobs before lo
   }
 });
 
-test('active Box and institution replacements abort both sources and wait for fresh visibility', async () => {
+test('active Box and institution replacements abort daily and historical loads and wait for fresh visibility', async () => {
   for (const change of ['box', 'organization']) {
     const box = {
       ...componentBox([], true),
@@ -1441,7 +1499,7 @@ test('active Box and institution replacements abort both sources and wait for fr
       assert.deepEqual(
         plain(view.chart.temperatures),
         [],
-        'Neither obsolete source can publish',
+        'Neither obsolete daily nor historical data can publish',
       );
       assert.equal(
         view.temperatureRequests.length,
@@ -1463,6 +1521,75 @@ test('active Box and institution replacements abort both sources and wait for fr
   }
 });
 
+for (const change of ['publication', 'box', 'organization', 'unmount']) {
+  test(`active Overview setpoints are cancelled on ${change}, even with a late response`, async () => {
+    const box = {
+      ...componentBox([], true),
+      earliest_biological_measurement_on: null,
+    };
+    const view = miniChartHarness(box, undefined, (key) => key, {
+      ignoreSetpointAbort: true,
+    });
+    try {
+      await view.settleTemperature(view.temperatureRequests[0], []);
+      await view.settleTemperature(view.historicalRequests[0], []);
+      const previous = view.setpointRequests[0];
+      assertSetpointRequest(previous, box.id);
+      view.intersect(false);
+      if (change === 'publication') view.updateBox({ ...box });
+      if (change === 'box') view.updateBox({ ...box, id: 903 });
+      if (change === 'organization') view.changeOrganization(2);
+      if (change === 'unmount') view.unmount();
+      assert.equal(previous.options.signal.aborted, true);
+      assert.equal(
+        previous.settled,
+        false,
+        'The transport can still respond after abort',
+      );
+      await view.settleTemperature(previous, [setpointOverviewTemperature]);
+      if (change === 'unmount') {
+        assert.equal(view.setpointRequests.length, 1);
+        return;
+      }
+      assert.deepEqual(
+        plain(view.chart.temperatures),
+        [],
+        'Stale setpoints cannot publish',
+      );
+      if (change !== 'publication') {
+        assert.equal(
+          view.setpointRequests.length,
+          1,
+          'Replacement must intersect again',
+        );
+        view.intersect();
+      }
+      await view.settleTemperature(view.temperatureRequests.at(-1), []);
+      await view.settleTemperature(view.historicalRequests.at(-1), []);
+      assert.equal(view.setpointRequests.length, 2);
+      const fresh = view.setpointRequests[1];
+      assertSetpointRequest(
+        fresh,
+        change === 'box' ? 903 : box.id,
+        change === 'organization' ? '2' : '1',
+      );
+      await view.settleTemperature(fresh, [
+        { ...setpointOverviewTemperature, temperature_c: '17.00' },
+      ]);
+      assert.deepEqual(
+        Array.from(
+          view.chart.temperatures,
+          (point) => point.average_temperature_c,
+        ),
+        [17],
+      );
+    } finally {
+      view.unmount();
+      await flushQueue();
+    }
+  });
+}
+
 test('shared overview queue limits multiple cards to two loads and fetches all multi-year chunks and pages', async () => {
   const queue = createTemperatureLoadQueue(2);
   const views = [902, 903, 904].map((id) =>
@@ -1483,15 +1610,17 @@ test('shared overview queue limits multiple cards to two loads and fetches all m
     for (let iteration = 0; iteration < 100; iteration += 1) {
       await Promise.all(views.map((view) => view.flush()));
       const all = views.flatMap((view) =>
-        [...view.temperatureRequests, ...view.historicalRequests].map(
-          (request) => ({ view, request }),
-        ),
+        [
+          ...view.temperatureRequests,
+          ...view.historicalRequests,
+          ...view.setpointRequests,
+        ].map((request) => ({ view, request })),
       );
       const pending = all.filter(({ request }) => !request.settled);
       peak = Math.max(peak, pending.length);
       assert.ok(
         pending.length <= 2,
-        'Daily and weekly loaders share the same two slots across cards',
+        'All three sources share the same two slots across cards',
       );
       const next = pending.find(({ request }) => !seen.has(request));
       if (!next) {
@@ -1506,6 +1635,11 @@ test('shared overview queue limits multiple cards to two loads and fetches all m
       }
       const { view, request } = next;
       seen.add(request);
+      if (view.setpointRequests.includes(request)) {
+        assertSetpointRequest(request, view.chart.selectionScope);
+        await view.settleTemperature(request, [setpointOverviewTemperature]);
+        continue;
+      }
       const url = new URL(request.url, 'https://test');
       const historical = url.pathname.includes('historical-temperatures');
       const offset = Number(url.searchParams.get('offset'));
@@ -1581,8 +1715,13 @@ test('shared overview queue limits multiple cards to two loads and fetches all m
       assert.equal(view.historicalStatus.loading, false);
       assert.equal(
         view.chart.temperatures.length,
-        chunks.length * 4,
-        'Every page of both sources reaches the chart',
+        chunks.length * 4 + 1,
+        'Every daily and historical page plus the setpoint coverage reaches the chart',
+      );
+      assert.equal(view.setpointRequests.length, 1);
+      assert.equal(
+        view.chart.temperatures.at(-1).week.id,
+        setpointOverviewTemperature.id,
       );
       assert.ok(
         view.chart.temperatures.some(
@@ -1612,13 +1751,21 @@ test('a failed source releases its shared slot and retry cannot strand another c
   try {
     assert.equal(second.temperatureRequests.length, 0);
     await first.rejectTemperature(first.historicalRequests[0]);
-    await second.flush();
     assert.equal(first.historicalStatus.failed, true);
+    assert.equal(
+      first.setpointRequests.length,
+      1,
+      'Rejected historical load frees a slot for setpoints',
+    );
+    await first.rejectTemperature(first.setpointRequests[0]);
+    await second.flush();
     assert.equal(
       second.temperatureRequests.length,
       1,
-      'Rejected historical load frees capacity',
+      'Rejected setpoint load frees a slot for the next card',
     );
+    assert.equal(first.temperatureStatus.failed, false);
+    assert.equal(first.find((node) => node.props.role === 'alert').length, 0);
     first.historicalStatus.retry();
     first.render();
     await first.settleTemperature(first.temperatureRequests[0], [
@@ -1627,6 +1774,9 @@ test('a failed source releases its shared slot and retry cannot strand another c
     await second.flush();
     assert.equal(second.historicalRequests.length, 1);
     await second.settleTemperature(second.temperatureRequests[0], []);
+    await second.settleTemperature(second.setpointRequests[0], [
+      setpointOverviewTemperature,
+    ]);
     await first.flush();
     assert.equal(
       first.historicalRequests.length,
@@ -1639,6 +1789,15 @@ test('a failed source releases its shared slot and retry cannot strand another c
     await second.settleTemperature(second.historicalRequests[0], []);
     assert.equal(first.historicalStatus.failed, false);
     assert.equal(first.chart.temperatures.length, 2);
+    assert.equal(
+      first.setpointRequests.length,
+      1,
+      'Historical retry does not retry setpoints',
+    );
+    assert.equal(
+      second.chart.temperatures[0].week.id,
+      setpointOverviewTemperature.id,
+    );
     assert.equal(second.temperatureStatus.loading, false);
     assert.equal(second.historicalStatus.loading, false);
   } finally {
@@ -1674,6 +1833,7 @@ test('overview combines daily and weekly temperatures without inventing a day or
       {
         date: '2026-05-14',
         average_temperature_c: 0,
+        source_kind: 'historical_weekly',
         week: {
           id: 701,
           year: 2026,
@@ -1729,6 +1889,97 @@ test('overview combines daily and weekly temperatures without inventing a day or
     );
   } finally {
     view.unmount();
+  }
+});
+
+test('Overview forwards projected setpoint bounds at a recorded movement without refetching on zoom', async () => {
+  const movedAt = '2026-05-14T12:00:00Z';
+  const movement = { ...olderMovement, kind: 'ordinary', moved_at: movedAt };
+  const view = miniChartHarness({
+    ...componentBox([], true),
+    earliest_biological_measurement_on: null,
+    movements: [movement],
+  });
+  try {
+    await view.settleTemperature(view.temperatureRequests[0], []);
+    await view.settleTemperature(view.historicalRequests[0], []);
+    assert.equal(view.setpointRequests.length, 1);
+    const request = view.setpointRequests[0];
+    assertSetpointRequest(request, view.chart.selectionScope);
+    view.select({ startDate: '2026-05-18', endDate: '2026-05-25' });
+    await view.flush();
+    assert.equal(
+      request.options.signal.aborted,
+      false,
+      'Zoom does not cancel in-flight setpoints',
+    );
+    const { from_thermal_zone: from, to_thermal_zone: to } = movement;
+    await view.settleTemperature(request, [
+      {
+        ...setpointOverviewTemperature,
+        zone_id: from.id,
+        zone_name: from.name,
+        interval_end: '2026-05-14',
+        display_starts_at: '2026-05-11T00:00:00Z',
+        display_ends_at: movedAt,
+      },
+      {
+        ...setpointOverviewTemperature,
+        id: 'synthetic-setpoint-after-movement',
+        temperature_c: '17.00',
+        zone_id: to.id,
+        zone_name: to.name,
+        interval_start: '2026-05-14',
+        display_starts_at: movedAt,
+        display_ends_at: '2026-05-18T00:00:00Z',
+      },
+    ]);
+    const outOfRange = trendChart.default(view.chart);
+    const isTemperaturePoint = (node) =>
+      node.props.className === 'bio-trend-temperature-point';
+    assert.equal(jsxNodes(outOfRange, isTemperaturePoint).length, 0);
+    view.select({ startDate: '2026-05-12', endDate: '2026-05-16' });
+    await view.flush();
+    const [before, after] = view.chart.temperatures;
+    const [event] = view.chart.events;
+    assert.equal(event.instant, movedAt);
+    assert.equal(before.display_ends_at, event.instant);
+    assert.equal(after.display_starts_at, event.instant);
+    assert.deepEqual(
+      [before, after].map((point) => [
+        point.source_kind,
+        point.zone_id,
+        point.average_temperature_c,
+      ]),
+      [
+        ['zone_setpoint', from.id, 0],
+        ['zone_setpoint', to.id, 17],
+      ],
+    );
+    const zoomed = trendChart.default(view.chart);
+    assert.equal(jsxNodes(zoomed, isTemperaturePoint).length, 2);
+    const [curve] = jsxNodes(
+      zoomed,
+      (node) => node.props.className === 'bio-trend-line is-temperature',
+    );
+    const [marker] = jsxNodes(zoomed, (node) =>
+      node.props.className?.startsWith('bio-trend-event is-movement'),
+    );
+    assert.equal(
+      Number(curve?.props.d.match(/H([0-9.]+)V/)?.[1]),
+      Number(marker?.props.transform.match(/translate\(([0-9.]+)/)?.[1]),
+    );
+    assert.ok(curve?.props.d.match(/^M[\d.,]+H[\d.]+V[\d.]+H[\d.]+$/));
+    assert.equal(
+      view.setpointRequests.length,
+      1,
+      'Zooming out and back reuses the same setpoint coverage',
+    );
+    assert.equal(view.requests.length, 0);
+    assert.deepEqual(plain(view.chart.measurements), []);
+  } finally {
+    view.unmount();
+    await flushQueue();
   }
 });
 
@@ -1823,6 +2074,8 @@ test('overview weekly requests follow selected range and box publication, cancel
   const view = miniChartHarness(box);
   try {
     const original = view.historicalRequests[0];
+    await view.settleTemperature(view.temperatureRequests[0], []);
+    await view.settleTemperature(view.setpointRequests[0], []);
     const selected = { startDate: '2026-05-12', endDate: '2026-05-15' };
     view.select(selected);
     await view.flush();
@@ -1946,6 +2199,7 @@ test('an Overview box without biology keeps temperature-only loading, inline fai
       0,
       'Temperature failures are not standalone alerts',
     );
+    await view.settleTemperature(view.setpointRequests[0], []);
     view.temperatureStatus.retry();
     view.render();
     await view.flush();
@@ -2059,28 +2313,9 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       'The server has scoped detail points per occupancy; never filter detail to current B',
     );
     const details = [];
-    const jsx = (type, props, key) => ({ type, props, key });
-    const chart = loadModule('../src/components/BiologicalTrendChart.tsx', {
-      react: {
-        useState: (initial) => [initial, (value) => details.push(value)],
-        useMemo: (factory) => factory(),
-        useRef: (current) => ({ current }),
-        useId: () => 'occupancy-chart',
-        useEffect() {},
-        useLayoutEffect() {},
-      },
-      'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
-      'd3-scale': scales,
-      'd3-shape': shapes,
-      '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),
-      '../utils/dateFormat': loadModule('../src/utils/dateFormat.ts'),
-      '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
-        './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
-      }),
-      '../utils/chartLocations': chartLocations,
-      '../utils/environmentFormat': loadModule(
-        '../src/utils/environmentFormat.ts',
-      ),
+    const chart = loadTrendChart({
+      useState: (initial) => [initial, (value) => details.push(value)],
+      useId: () => 'occupancy-chart',
     });
     const tree = chart.default({
       ...view.chart,
@@ -2321,9 +2556,9 @@ test('child current stock including zero does not invent overview history', () =
   }
 });
 
-test('overview freshness, weekly counters and sorting remain based on readings, not current stock', () => {
+function loadOverview(overrides = {}) {
   const jsx = (type, props, key) => ({ type, props, key });
-  const overview = loadModule('../src/components/OverviewView.tsx', {
+  return loadModule('../src/components/OverviewView.tsx', {
     react: {
       useMemo: (factory) => factory(),
       useState: (initial) => [initial, () => {}],
@@ -2342,7 +2577,7 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
       },
     },
     '../utils/boxHistory': boxHistory,
-    './TemperatureHistoryStatus': { default() {} },
+    './TemperatureHistoryStatus': { default: TemperatureHistoryStatus },
     '../hooks/useHistoricalTemperatures': {
       useHistoricalTemperatures() {
         return { points: [], loading: false, failed: false, retry() {} };
@@ -2353,21 +2588,28 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
       loadHistoricalTemperatures() {},
     },
     '../utils/temperatureHistory': { loadTemperatureHistory() {} },
+    '../hooks/useTemperatureSetpoints': {},
+    '../utils/setpointTemperature': {},
     '../utils/temperatureLoadQueue': { createTemperatureLoadQueue },
     '../hooks/useTemperatureChartActivation': {
       useTemperatureChartActivation() {
         return { ref: { current: null }, active: true };
       },
     },
-    './HistoricalTemperatureStatus': { default() {} },
-    './BiologicalTrendChart': { default() {} },
-    './ChartWindowControls': { default() {} },
+    './HistoricalTemperatureStatus': { default: HistoricalTemperatureStatus },
+    './BiologicalTrendChart': { default: BiologicalTrendChart },
+    './ChartWindowControls': { default: ChartWindowControls },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
     '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
       './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
     }),
+    ...overrides,
   }).default;
+}
+
+test('overview freshness, weekly counters and sorting remain based on readings, not current stock', () => {
+  const overview = loadOverview();
   const today = new Date();
   const date = [
     today.getFullYear(),
@@ -2424,9 +2666,10 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
     const sharedLoaders = cards[0].props.temperatureLoaders;
     assert.equal(typeof sharedLoaders?.daily, 'function');
     assert.equal(typeof sharedLoaders?.historical, 'function');
+    assert.equal(typeof sharedLoaders?.setpoints, 'function');
     assert.ok(
       cards.every((card) => card.props.temperatureLoaders === sharedLoaders),
-      'The actual view passes one stable loader pair to every card',
+      'The actual view passes one shared set of loaders to every card',
     );
     const articles = jsxNodes(tree, (node) => node.type === 'article');
     assert.deepEqual(
