@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -640,18 +641,18 @@ test('Labels preserves workspace markup, touch targets and uncaptured layout bou
   );
   assert.match(row, /min-height:\s*52px/);
   assert.match(
-    css,
+    resolveControlSizes(css),
     /\.labels-page \.label-box-toggle\s*\{[^}]*min-height:\s*48px/s,
   );
   const tablet = css.slice(
     css.indexOf('@media (min-width: 760px) and (max-width: 1023px)'),
   );
   assert.match(
-    tablet,
+    resolveControlSizes(tablet),
     /\.labels-page \.profile-label-selector \.label-box-row\s*\{[^}]*min-height:\s*44px/s,
   );
   assert.match(
-    tablet,
+    resolveControlSizes(tablet),
     /\.labels-page \.label-box-toggle\s*\{[^}]*min-height:\s*44px/s,
   );
   const tabletCss = readFileSync(

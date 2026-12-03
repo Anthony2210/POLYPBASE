@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -686,8 +687,8 @@ test('Box header adapts to available page width in the responsive layer', () => 
     phoneCss,
     '.is-phone .box-header-tools .row-action-menu-trigger',
   );
-  assert.match(phoneMenu, /width:\s*48px/);
-  assert.match(phoneMenu, /height:\s*48px/);
+  assert.match(resolveControlSizes(phoneMenu), /width:\s*48px/);
+  assert.match(resolveControlSizes(phoneMenu), /height:\s*48px/);
   const imports = readSource('src/styles/index.css');
   assert.ok(
     imports.search(/['"]\.\/responsive\/tablet\.css['"]/) <
@@ -714,7 +715,7 @@ test('compact Box header wraps identity and facts instead of clipping them', () 
     /overflow-wrap:\s*anywhere/,
   );
   assert.match(
-    readSource('src/styles/components/buttons.css'),
+    resolveControlSizes(readSource('src/styles/components/buttons.css')),
     /\.profile-sign-out\s*\{\s*min-height:\s*44px/,
   );
 });

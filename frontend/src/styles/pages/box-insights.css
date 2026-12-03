@@ -14,7 +14,7 @@
 
 .box-insights .insight-tabs button {
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-2);
   line-height: var(--line-height-ui);
   white-space: normal;
@@ -63,8 +63,8 @@
   min-width: 0;
 }
 .box-insights .chart-window-action .secondary-button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-height-base);
+  min-height: var(--control-height-base);
   padding-inline: var(--space-2);
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-082);
@@ -489,7 +489,7 @@
 }
 /* biome-ignore lint/style/noDescendingSpecificity: expand button follows the collapsed note text rule */
 .measurement-history-note button {
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-1) 0;
   color: var(--color-primary);
   font-size: var(--font-size-ui-076);
@@ -512,7 +512,7 @@
 }
 /* biome-ignore lint/style/noDescendingSpecificity: footer button refines the footer container rule */
 .measurement-history-footer button {
-  min-height: 44px;
+  min-height: var(--control-height-base);
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {

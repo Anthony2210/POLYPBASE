@@ -23,7 +23,7 @@
 }
 
 .subculture-heading h2 {
-  margin-top: 2px;
+  margin-top: var(--space-half);
   font-size: var(--font-size-ui-125);
   font-style: italic;
 }
@@ -156,9 +156,9 @@
 }
 
 .box-dialog .box-dialog-close {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  height: var(--control-height-base);
   padding: 0;
   flex: 0 0 auto;
   border-radius: var(--radius-sm);
@@ -226,8 +226,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .box-dialog-actions button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-height-base);
+  min-height: var(--control-height-base);
   padding-inline: var(--space-3);
   white-space: normal;
   overflow-wrap: anywhere;

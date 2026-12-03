@@ -84,7 +84,7 @@
 .qr-search-result span:first-child {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .qr-search-result :is(strong, small) {

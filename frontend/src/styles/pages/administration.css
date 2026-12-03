@@ -128,7 +128,7 @@ button.account-overview-card {
 }
 
 .member-password-flow span {
-  margin-top: 2px;
+  margin-top: var(--space-half);
   color: var(--color-muted);
   font-size: var(--font-size-ui-078);
 }
@@ -297,7 +297,7 @@ button.account-overview-card {
 }
 
 .admin-audit-time {
-  padding-top: 2px;
+  padding-top: var(--space-half);
   color: var(--color-muted);
   font-size: var(--font-size-ui-072);
   font-variant-numeric: tabular-nums;
@@ -317,7 +317,7 @@ button.account-overview-card {
 .admin-audit-main {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .admin-audit-summary {
@@ -409,7 +409,7 @@ button.account-overview-card {
 
 .admin-flow-nav {
   position: static;
-  gap: 2px;
+  gap: var(--space-half);
   padding: 0;
   background: transparent;
   border: 0;
@@ -560,7 +560,7 @@ button.account-overview-card {
 .admin-action-panel :where(.member-add-form) > button[type="submit"] {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
@@ -611,7 +611,7 @@ button.account-overview-card {
 }
 
 .admin-nav-group {
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .admin-nav-group-label {
@@ -668,7 +668,7 @@ button.account-overview-card {
 
 .account-management-heading > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .account-management-heading h2 {
@@ -696,7 +696,7 @@ button.account-overview-card {
   border: 0;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   color: var(--color-ink-soft);
   text-align: left;
   transition:
@@ -784,7 +784,7 @@ button.account-overview-card.is-active::after {
 
 .member-table td {
   min-height: 56px;
-  padding: 10px var(--space-3);
+  padding: var(--space-2-5) var(--space-3);
   vertical-align: middle;
   border-bottom: 1px solid var(--color-line-soft);
 }
@@ -1141,7 +1141,7 @@ button.account-overview-card.is-active::after {
 
 .member-password-flow {
   max-width: none;
-  padding: 6px 0 6px var(--space-3);
+  padding: var(--space-1-5) 0 var(--space-1-5) var(--space-3);
   background: transparent;
   border-left: 2px solid var(--color-line-strong);
 }
@@ -1323,7 +1323,7 @@ button.account-overview-card.is-active::after {
   width: 100%;
   min-height: 36px;
   height: 36px;
-  padding-block: 4px;
+  padding-block: var(--space-1);
   font-size: var(--font-size-ui-082);
   font-weight: var(--font-weight-semibold-strong);
 }
@@ -1367,7 +1367,7 @@ button.account-overview-card.is-active::after {
   display: flex;
   width: 100%;
   min-height: 38px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1389,7 +1389,7 @@ button.account-overview-card.is-active::after {
 
 .box-inventory-qualification-controls {
   display: grid;
-  padding: 4px 0 var(--space-2);
+  padding: var(--space-1) 0 var(--space-2);
   grid-template-columns: minmax(230px, 1.3fr) minmax(116px, 0.55fr) minmax(
       152px,
       0.7fr
@@ -1406,7 +1406,7 @@ button.account-overview-card.is-active::after {
   width: 100%;
   height: 36px;
   min-height: 36px;
-  padding-block: 4px;
+  padding-block: var(--space-1);
   font-size: var(--font-size-ui-078);
   font-weight: var(--font-weight-semibold-strong);
 }
@@ -1601,7 +1601,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-last-location {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .box-inventory-last-location small {
@@ -1638,7 +1638,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-row {
   display: grid;
   min-width: var(--inventory-min-width);
-  padding-inline: 16px 4px;
+  padding-inline: var(--space-4) var(--space-1);
   grid-template-columns: var(--inventory-columns);
   align-items: stretch;
 }
@@ -1682,7 +1682,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-suggestion {
   display: flex;
   min-height: 34px;
-  padding: 4px var(--space-2) 4px 48px;
+  padding: var(--space-1) var(--space-2) var(--space-1) 48px;
   grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
@@ -1700,7 +1700,7 @@ button.account-overview-card.is-active::after {
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--font-size-ui-068);
   font-weight: var(--font-weight-bold-strong);
 }
@@ -1724,7 +1724,7 @@ button.account-overview-card.is-active::after {
   min-height: 30px;
   padding: 0 var(--space-2);
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-068);
   font-weight: var(--font-weight-bold-strong);
@@ -1752,7 +1752,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-cell {
   display: flex;
   min-width: 0;
-  padding: 6px var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   align-items: center;
 }
 
@@ -1816,7 +1816,7 @@ button.account-overview-card.is-active::after {
 .box-inventory-assign {
   min-height: 32px;
   max-width: 100%;
-  padding: 4px var(--space-2);
+  padding: var(--space-1) var(--space-2);
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-070);
   font-weight: var(--font-weight-bold);
@@ -1837,7 +1837,7 @@ button.account-overview-card.is-active::after {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .box-inventory-dates small,
@@ -1893,7 +1893,7 @@ button.account-overview-card.is-active::after {
 }
 
 .box-inventory-empty p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-muted);
   font-size: var(--font-size-ui-078);
 }
@@ -2120,7 +2120,7 @@ button.account-overview-card.is-active::after {
 :where(.species-list-header, .species-list-row) {
   display: grid;
   min-width: 0;
-  padding-inline: 16px 4px;
+  padding-inline: var(--space-4) var(--space-1);
   grid-template-columns: minmax(180px, 1fr) 4.5rem 7rem minmax(208px, 248px) 36px;
   align-items: center;
   column-gap: var(--space-3);
@@ -2134,7 +2134,7 @@ button.account-overview-card.is-active::after {
 }
 
 .species-list-header > span {
-  padding: 6px var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
 }
 
 .box-inventory-counts > span:not(.box-inventory-no-measurement) {
@@ -2264,7 +2264,7 @@ button.account-overview-card.is-active::after {
 .species-sheet-context a {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
   text-decoration: none;
 }
@@ -2472,7 +2472,7 @@ button.account-overview-card.is-active {
 
 .species-strain-facts > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .species-strain-facts dt {
   color: var(--color-muted);
@@ -2659,7 +2659,7 @@ button.account-overview-card.is-active {
 
 .species-worms-button {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
@@ -2688,7 +2688,7 @@ button.account-overview-card.is-active {
 .species-worms-reference a {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
   font-weight: var(--font-weight-bold);
   text-decoration: none;
@@ -2777,7 +2777,7 @@ button.account-overview-card.is-active {
   padding: var(--space-2) var(--space-3);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px var(--space-3);
+  gap: var(--space-half) var(--space-3);
   color: var(--color-ink);
   text-align: left;
   background: transparent;
@@ -2876,7 +2876,7 @@ button.account-overview-card.is-active {
   --box-dialog-width: 520px;
 }
 .strain-create-species {
-  margin: 2px 0 0;
+  margin: var(--space-half) 0 0;
   color: var(--color-muted);
   font-size: var(--font-size-ui-080);
 }
@@ -2907,7 +2907,7 @@ button.account-overview-card.is-active {
 }
 .strain-location-field {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   font-size: var(--font-size-ui-082);
 }
@@ -2998,7 +2998,7 @@ button.account-overview-card:hover:not(.is-active) {
   width: 100%;
   height: 36px;
   min-height: 36px;
-  padding-block: 4px;
+  padding-block: var(--space-1);
   font-size: var(--font-size-ui-078);
   font-weight: var(--font-weight-semibold-strong);
 }

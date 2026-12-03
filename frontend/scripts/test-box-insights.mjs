@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const css = read('../src/styles/pages/box-insights.css');
+const css = resolveControlSizes(read('../src/styles/pages/box-insights.css'));
 function loadModule(path, imports = {}) {
   const exports = {};
   const { outputText } = ts.transpileModule(read(path), {

@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -1494,7 +1495,10 @@ test('source contracts: banner wiring stays independent of measurement editor an
     read('components/LatestMovementBanner.tsx'),
     /className="measurement-actions-row"/,
   );
-  assert.match(css, /\.measurement-cancel-button\s*\{[^}]*min-height:\s*44px/);
+  assert.match(
+    resolveControlSizes(css),
+    /\.measurement-cancel-button\s*\{[^}]*min-height:\s*44px/,
+  );
   assert.match(
     css,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.latest-movement-editor[^}]*animation:\s*none/,

@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -732,7 +733,7 @@ for (const viewport of [
     );
     assert.equal(addButton.width, '100%');
     assert.equal(addButton.border, '1px solid var(--color-line-strong)');
-    assert.equal(addButton['min-height'], '44px');
+    assert.equal(resolveControlSizes(addButton['min-height']), '44px');
     assert.equal(
       rule(
         '.quantitative-subculture :is(button, input, select, textarea):focus-visible',
@@ -807,11 +808,13 @@ for (const viewport of [
         '0 1 auto',
       );
       assert.equal(
-        rule(
-          '.quantitative-subculture .quantitative-subculture-add-button',
-          viewport,
-          quantitativeRules,
-        )['min-height'],
+        resolveControlSizes(
+          rule(
+            '.quantitative-subculture .quantitative-subculture-add-button',
+            viewport,
+            quantitativeRules,
+          )['min-height'],
+        ),
         '44px',
       );
       assert.equal(
@@ -837,11 +840,13 @@ for (const viewport of [
         'transparent',
       );
       assert.equal(
-        rule(
-          '.box-dialog--qr .qr-label-modal-actions button',
-          viewport,
-          utilityRules,
-        )['min-height'],
+        resolveControlSizes(
+          rule(
+            '.box-dialog--qr .qr-label-modal-actions button',
+            viewport,
+            utilityRules,
+          )['min-height'],
+        ),
         '44px',
       );
     }

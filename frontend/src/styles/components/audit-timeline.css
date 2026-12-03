@@ -59,7 +59,7 @@
   max-width: 100%;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px var(--space-1);
+  gap: var(--space-half) var(--space-1);
   margin: 0;
   color: var(--color-ink-soft);
   font-family: var(--font-display);
@@ -131,8 +131,8 @@
 
 .audit-relation ul {
   display: grid;
-  gap: 2px;
-  margin-top: 2px;
+  gap: var(--space-half);
+  margin-top: var(--space-half);
   padding: 0;
   list-style: none;
 }
@@ -154,7 +154,7 @@
 }
 .audit-relation[data-relation="transfer"] small {
   display: block;
-  margin-top: 2px;
+  margin-top: var(--space-half);
 }
 
 @media (max-width: 479px) {

@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import { resolveStyleValues } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -476,7 +477,10 @@ test('shared touch back style owns the circular 44px contract without changing U
   )?.[1];
   assert.ok(rule);
   for (const property of ['width', 'min-width', 'height'])
-    assert.match(rule, new RegExp(`(?:^|[;\\s])${property}: 44px;`));
+    assert.match(
+      resolveControlSizes(rule),
+      new RegExp(`(?:^|[;\\s])${property}: 44px;`),
+    );
   assert.match(
     resolveStyleValues(rule, (name) => name === '--radius-circle'),
     /border-radius: 50%;/,

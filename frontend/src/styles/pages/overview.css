@@ -37,13 +37,13 @@
 .overview-summary-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .overview-summary-actions button {
   display: grid;
   min-height: 72px;
-  padding: 13px var(--space-4) 12px 18px;
+  padding: 13px var(--space-4) var(--space-3) 18px;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
@@ -76,7 +76,7 @@
 .overview-summary-actions span {
   display: grid;
   align-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--font-size-ui-082);
   font-weight: var(--font-weight-bold-strong);
   line-height: var(--line-height-heading);
@@ -130,7 +130,7 @@
 .overview-zone-progress-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .overview-zone-progress-list[data-layout="1"] {
@@ -161,10 +161,10 @@
 .overview-zone-progress-card {
   display: grid;
   min-height: 78px;
-  padding: 12px var(--space-3) 10px 17px;
+  padding: var(--space-3) var(--space-3) var(--space-2-5) 17px;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px var(--space-3);
+  gap: var(--space-2) var(--space-3);
   color: var(--color-ink);
   text-align: left;
   background: linear-gradient(
@@ -200,7 +200,7 @@
 .overview-zone-progress-copy {
   display: grid;
   min-width: 0;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .overview-zone-progress-card :is(strong, small, em) {
@@ -260,7 +260,7 @@
   display: flex;
   flex-wrap: wrap;
   min-height: 42px;
-  padding: 8px var(--space-3);
+  padding: var(--space-2) var(--space-3);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -294,7 +294,7 @@
 }
 
 .overview-filters-header button {
-  padding: 2px 0;
+  padding: var(--space-half) 0;
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-074);
   font-weight: var(--font-weight-bold-strong);
@@ -330,7 +330,7 @@
   min-height: 42px;
   padding: 3px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--space-half);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
@@ -388,7 +388,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .overview-box-summary {
@@ -396,7 +396,7 @@
   position: relative;
   display: grid;
   min-width: 0;
-  padding: 0 14px 12px;
+  padding: 0 var(--space-3-5) var(--space-3);
   align-content: start;
   gap: 0;
   border-left: 5px solid var(--status-color);
@@ -423,7 +423,7 @@
       1fr
     );
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-line-soft);
 }
@@ -461,7 +461,7 @@
 .overview-zone-context {
   display: grid;
   min-width: 0;
-  padding-right: 12px;
+  padding-right: var(--space-3);
   justify-items: end;
   text-align: right;
 }
@@ -471,7 +471,7 @@
   width: max-content;
   min-width: 74px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   justify-self: start;
   place-items: center;
   color: var(--color-on-solid);
@@ -492,7 +492,7 @@
 .overview-zone-button {
   min-height: 28px;
   max-width: 100%;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   justify-self: end;
   overflow-wrap: anywhere;
   color: var(--color-ink-soft);
@@ -607,11 +607,11 @@
   }
   .overview-summary-actions button {
     min-height: 66px;
-    padding: 10px 11px 9px 12px;
+    padding: var(--space-2-5) 11px 9px var(--space-3);
     gap: var(--space-2);
   }
   .overview-summary-actions span {
-    gap: 6px;
+    gap: var(--space-1-5);
     font-size: var(--font-size-ui-072);
   }
   .overview-summary-actions span::after {

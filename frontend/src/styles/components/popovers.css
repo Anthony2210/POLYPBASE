@@ -45,7 +45,7 @@
 .dna-validation-facts > div {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .dna-validation-facts dt {
@@ -69,7 +69,7 @@
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--color-primary-hover);
 }
 
@@ -107,7 +107,7 @@
 }
 
 .dna-validation-actions button {
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-2) var(--space-3);
   color: var(--color-danger-hover);
   font-size: var(--font-size-ui-080);
@@ -158,7 +158,7 @@
 
 .row-action-menu button {
   min-height: 36px;
-  padding: 6px var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
   color: var(--color-ink-soft);
   font-size: var(--font-size-ui-080);
   font-weight: var(--font-weight-semibold-strong);
@@ -216,7 +216,7 @@
 .audit-linked-actions-list li {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
   padding-block: var(--space-3);
 }
 
@@ -359,7 +359,7 @@
 .box-tracking-preview .chart-window-header {
   width: 100%;
   margin-inline: 0;
-  padding: var(--space-2) 10px;
+  padding: var(--space-2) var(--space-2-5);
 }
 .box-tracking-preview .chart-window-viewport,
 .box-tracking-preview .chart-window-content {

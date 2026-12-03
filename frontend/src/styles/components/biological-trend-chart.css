@@ -14,7 +14,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
 }
 
 .bio-trend-legend :is(button, span) {
@@ -117,7 +117,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
 }
 
 .bio-trend-series-feedback span::before {
@@ -140,7 +140,7 @@
 
 .bio-trend-legend button {
   min-height: 30px;
-  padding: 5px 6px;
+  padding: 5px var(--space-1-5);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -165,7 +165,7 @@
 .bio-trend-tooltip > span {
   display: grid;
   min-width: 0;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .bio-trend-canvas {
@@ -563,7 +563,7 @@
 .bio-trend.is-compact {
   min-height: 270px;
   align-self: end;
-  gap: 2px;
+  gap: var(--space-half);
   --chart-axis-size: 0.6rem;
   --chart-date-size: 0.58rem;
   --chart-location-size: 0.59rem;
@@ -572,7 +572,7 @@
 }
 
 .bio-trend.is-compact .bio-trend-legend {
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .bio-trend.is-compact .bio-trend-legend :is(button, span) {
@@ -617,10 +617,10 @@
 }
 
 .bio-trend.is-responsive .bio-trend-legend {
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .bio-trend.is-responsive .bio-trend-legend button {
-  min-height: 44px;
+  min-height: var(--control-height-base);
 }
 .bio-trend.is-responsive .bio-trend-legend .is-polyps::before,
 .bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before {

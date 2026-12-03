@@ -34,7 +34,7 @@
 .quantitative-subculture-parent > span {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .quantitative-subculture-parent strong {
   color: var(--color-primary-hover);
@@ -113,9 +113,9 @@
   overflow-wrap: anywhere;
 }
 .quantitative-subculture .quantitative-subculture-child-heading button {
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  min-height: var(--control-height-base);
 }
 .quantitative-subculture .quantitative-subculture-zone {
   grid-area: zone;
@@ -157,7 +157,7 @@
 .quantitative-subculture .quantitative-subculture-add-button {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding: var(--space-2) var(--space-3);
   align-items: center;
   justify-content: center;
@@ -207,7 +207,7 @@
 }
 .quantitative-subculture .box-dialog-actions button {
   flex: 0 1 auto;
-  min-height: 44px;
+  min-height: var(--control-height-base);
   padding-inline: var(--space-3);
 }
 .quantitative-subculture :is(button, input, select, textarea):focus-visible {

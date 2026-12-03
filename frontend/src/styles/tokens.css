@@ -94,9 +94,13 @@
   --shadow-focus: 0 0 0 3px rgb(13 120 144 / 16%);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
+  --space-half: 2px;
   --space-1: 4px;
+  --space-1-5: 6px;
   --space-2: 8px;
+  --space-2-5: 10px;
   --space-3: 12px;
+  --space-3-5: 14px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
@@ -107,7 +111,9 @@
   --sidebar-collapsed-width: 68px;
   /* One outer page frame shared by every authenticated workspace page. */
   --page-width: 1480px;
-  --control-height: 44px;
+  /* Fixed controls use the base size even where the responsive height changes. */
+  --control-height-base: 44px;
+  --control-height: var(--control-height-base);
   --touch-target: 48px;
   --transition-fast: 150ms ease;
   --transition-page: 220ms ease;

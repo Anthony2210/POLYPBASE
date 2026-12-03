@@ -7,6 +7,7 @@ import {
   boxAst as ast,
   boxSource as source,
 } from './app-operation-test-harness.mjs';
+import { resolveControlSizes } from './resolve-style-values.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const exports = {};
@@ -202,7 +203,7 @@ test('tablet composition is non-desktop, container-bounded, and retains phone an
   assert.match(tablet, /@container box-detail \(width < 991px\)/);
 
   assert.match(
-    phone,
+    resolveControlSizes(phone),
     /\.is-phone \.box-header-tools \.row-action-menu-trigger \{[^}]*width: 48px;[^}]*height: 48px;/,
   );
   const boxCss = read('../src/styles/pages/box-detail.css');

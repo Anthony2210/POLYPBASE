@@ -69,7 +69,7 @@
   }
   .box-dialog--move .utility-dialog-identity {
     min-width: 0;
-    gap: 2px;
+    gap: var(--space-half);
   }
   .box-dialog--move .utility-dialog-identity strong {
     color: var(--color-primary-hover);
@@ -281,7 +281,7 @@
     }
     :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions button {
       flex: 0 1 auto;
-      min-height: 44px;
+      min-height: var(--control-height-base);
       padding-inline: var(--space-3);
     }
     .utility-dialog-identity {
@@ -317,7 +317,7 @@
       gap: var(--space-1);
     }
     .box-dialog--qr .qr-label-selection-actions button {
-      min-height: 44px;
+      min-height: var(--control-height-base);
       padding-inline: var(--space-2);
       background: transparent;
       border-color: transparent;
@@ -327,7 +327,7 @@
     }
     /* biome-ignore lint/style/noDescendingSpecificity: compact hover state follows the base button rule */
     .box-dialog--qr .qr-label-modal-actions button {
-      min-height: 44px;
+      min-height: var(--control-height-base);
       padding-inline: var(--space-2);
       font-size: var(--font-size-ui-086);
     }

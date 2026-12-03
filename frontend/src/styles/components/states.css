@@ -104,7 +104,7 @@
 }
 .loader-block.is-button {
   width: min(220px, 100%);
-  height: 44px;
+  height: var(--control-height-base);
 }
 .loader-block.is-metric {
   height: 72px;
@@ -210,7 +210,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .loader-overview-card {
   display: grid;
@@ -248,7 +248,7 @@
   height: 100px;
 }
 .loader-actions > .loader-block {
-  height: 44px;
+  height: var(--control-height-base);
 }
 .loader-box-body {
   display: grid;
@@ -348,7 +348,7 @@
 
 .loader-label-selection {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3-5);
   padding: 18px;
 }
 
@@ -357,14 +357,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: 14px;
+  padding-bottom: var(--space-3-5);
   border-bottom: 1px solid var(--color-line-soft);
 }
 
 .loader-label-heading > div:first-child {
   display: grid;
   min-width: 0;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .loader-label-heading .is-heading {
@@ -380,12 +380,12 @@
 }
 .loader-label-actions > .loader-block {
   width: 100%;
-  height: 44px;
+  height: var(--control-height-base);
 }
 .loader-label-controls {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(180px, 0.6fr);
-  gap: 12px;
+  gap: var(--space-3);
 }
 .loader-label-controls > .loader-block {
   height: 40px;
@@ -396,7 +396,7 @@
 }
 .loader-label-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .loader-label-grid > .loader-block {
   height: 50px;

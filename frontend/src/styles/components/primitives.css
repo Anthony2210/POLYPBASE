@@ -27,7 +27,7 @@
 
 .box-life-status {
   --life-color: var(--color-muted);
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   color: var(--life-color);
   font-size: var(--font-size-ui-068);
   font-weight: var(--font-weight-heavy);
@@ -125,7 +125,7 @@
 }
 
 :where(.info-pill, .metric) strong {
-  margin-top: 2px;
+  margin-top: var(--space-half);
   color: var(--color-ink);
   font-size: var(--font-size-ui-100);
 }

@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -196,9 +197,9 @@ test('zone and directory back controls preserve shared target size and contextua
     /\.detail-back-button--icon \{([^}]+)\}/,
   )?.[1];
   assert.ok(sharedRule);
-  assert.match(sharedRule, /width: 44px;/);
-  assert.match(sharedRule, /min-width: 44px;/);
-  assert.match(sharedRule, /height: 44px;/);
+  assert.match(resolveControlSizes(sharedRule), /width: 44px;/);
+  assert.match(resolveControlSizes(sharedRule), /min-width: 44px;/);
+  assert.match(resolveControlSizes(sharedRule), /height: 44px;/);
 
   assert.doesNotMatch(zonesCss, /\.zone-page > \.zone-back-action/);
   const directory = zonesAst.statements.find(

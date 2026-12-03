@@ -56,7 +56,7 @@
       );
     align-items: end;
     justify-items: center;
-    gap: 0 4px;
+    gap: 0 var(--space-1);
   }
 
   /* No vertical padding: each slot's bottom edge rests on the safe-area
@@ -84,8 +84,8 @@
 
   .phone-nav-icon {
     display: grid;
-    width: 48px;
-    height: 48px;
+    width: var(--touch-target);
+    height: var(--touch-target);
     place-items: center;
     position: relative;
     border-radius: var(--radius-sm);
@@ -135,7 +135,7 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: 48px;
+    min-height: var(--touch-target);
     padding: 0 5px;
     overflow: hidden;
     text-align: center;
@@ -152,7 +152,7 @@
   }
 
   .workspace {
-    padding: var(--space-4) 10px var(--phone-nav-clearance);
+    padding: var(--space-4) var(--space-2-5) var(--phone-nav-clearance);
   }
 
   .qr-search-backdrop {
@@ -206,10 +206,10 @@
     justify-self: end;
   }
   .is-phone .box-header-tools .row-action-menu-trigger {
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-    min-height: 48px;
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
   }
   .is-phone .box-code-line h2 {
     overflow-wrap: anywhere;

@@ -1,3 +1,4 @@
+import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -2642,7 +2643,7 @@ test('dense series keep every reading and partition hit areas instead of coverin
 
 test('responsive chart measures its canvas, keeps legend touch targets, and uses unique IDs', () => {
   assert.match(
-    css,
+    resolveControlSizes(css),
     /\.bio-trend\.is-responsive \.bio-trend-legend button\s*\{[^}]*min-height: 44px/,
   );
   assert.match(

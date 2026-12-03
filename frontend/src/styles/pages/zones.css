@@ -116,7 +116,7 @@
   display: grid;
   min-width: 0;
   align-content: center;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 :is(.zone-card-reading, .zone-card-fact) small {
@@ -243,7 +243,7 @@
   display: grid;
   min-width: 24px;
   height: 24px;
-  padding-inline: 6px;
+  padding-inline: var(--space-1-5);
   place-items: center;
   color: var(--color-on-solid);
   font-size: var(--font-size-ui-070);
@@ -362,7 +362,7 @@
 .zone-strain-heading > div {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .zone-strain-heading small {
@@ -468,7 +468,7 @@
 .zone-directory-dates {
   display: grid;
   justify-items: stretch;
-  gap: 2px;
+  gap: var(--space-half);
   white-space: nowrap;
 }
 
@@ -632,7 +632,7 @@
 .zone-section-reading {
   display: grid;
   justify-items: start;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .zone-section-reading strong {
@@ -1260,7 +1260,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   padding: 3px;
-  gap: 2px;
+  gap: var(--space-half);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);

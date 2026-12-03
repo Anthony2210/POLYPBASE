@@ -236,7 +236,7 @@
 
 /* Keeps the message legible where it crosses the target line. */
 .probe-series-state span {
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   background: var(--color-surface);
 }
 

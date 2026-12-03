@@ -19,6 +19,11 @@ export const resolveTypography = (text) =>
     /^(?:--font-(?:size-|weight-)|--line-height-)/.test(name),
   );
 
+export const resolveControlSizes = (text) =>
+  resolveStyleValues(text, (name) =>
+    ['--control-height-base', '--touch-target'].includes(name),
+  );
+
 export function resolveStyleValues(text, accepts) {
   return text.replace(/var\((--[\w-]+)\)/g, (original, name) => {
     if (!accepts(name)) return original;
