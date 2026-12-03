@@ -23,7 +23,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, ExtractYear, TruncWeek
+from django.db.models.functions import Coalesce, ExtractYear, TruncDate, TruncWeek
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -107,6 +107,7 @@ from .serializers import (
     BoxInventorySerializer,
     BoxLocationSerializer,
     BoxMoveCreateSerializer,
+    BoxMovementSerializer,
     BoxPlannedWeekdaySerializer,
     BoxQualifySerializer,
     BoxTemperatureHistoryQuerySerializer,
@@ -207,6 +208,18 @@ def _salinity_measurement_audit_values(measurement):
     }
 
 
+def _scoped_recorded_movements(organization_ids):
+    return (
+        BoxMovement.objects.filter(
+            Q(from_thermal_zone__isnull=True)
+            | Q(from_thermal_zone__organization_id__in=organization_ids),
+            to_thermal_zone__organization_id__in=organization_ids,
+        )
+        .select_related("from_thermal_zone", "to_thermal_zone", "user")
+        .order_by("-moved_at", "-pk")
+    )
+
+
 def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
     """Return boxes the user can access, with data needed by serializers."""
     organization_ids = organization_ids or get_authorized_organization_ids(user)
@@ -266,11 +279,7 @@ def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
             ),
             Prefetch(
                 "movements",
-                queryset=BoxMovement.objects.select_related(
-                    "from_thermal_zone",
-                    "to_thermal_zone",
-                    "user",
-                ).order_by("-moved_at"),
+                queryset=_scoped_recorded_movements(organization_ids),
             ),
             "tags",
         )
@@ -673,11 +682,10 @@ class DashboardAPIView(APIView):
 
 
 class OverviewActiveBoxesAPIView(APIView):
-    """Return active boxes with biological history and recent temperatures."""
+    """Return active boxes with biological history, recent temperatures and movements."""
 
     def get(self, request):
         months = self._get_months(request)
-        # Full history lifts the measurement cutoff only; temperatures keep the months window.
         complete_history = request.query_params.get("history") == "full"
         server_tz = timezone.get_default_timezone()
         with timezone.override(server_tz):
@@ -692,6 +700,27 @@ class OverviewActiveBoxesAPIView(APIView):
             .select_related("thermal_zone")
             .order_by("starts_at")
         )
+        # Local midnights include the entire boundary days, even on DST days.
+        movement_start = timezone.make_aware(
+            datetime.combine(history_start_date, time.min), server_tz
+        )
+        movement_end = timezone.make_aware(
+            datetime.combine(reference_date + timedelta(days=1), time.min), server_tz
+        )
+        recorded_movements = _scoped_recorded_movements(organization_ids).filter(
+            moved_at__lt=movement_end
+        )
+        movement_extent = Q(moved_at__gte=movement_start)
+        if complete_history:
+            # Older movements qualify only within their own box's chart history.
+            recorded_movements = recorded_movements.alias(
+                movement_day=TruncDate("moved_at", tzinfo=server_tz)
+            )
+            measured_by_movement_day = BiologicalMeasurement.objects.canonical().filter(
+                box_id=OuterRef("box_id"), measured_on__lte=OuterRef("movement_day")
+            )
+            movement_extent |= Q(Exists(measured_by_movement_day))
+        recorded_movements = recorded_movements.filter(movement_extent)
         boxes = list(
             Box.objects.filter(
                 organization_id__in=organization_ids,
@@ -713,6 +742,11 @@ class OverviewActiveBoxesAPIView(APIView):
                 *current_state_prefetches(),
                 Prefetch(
                     "locations", queryset=location_history, to_attr="overview_locations"
+                ),
+                Prefetch(
+                    "movements",
+                    queryset=recorded_movements,
+                    to_attr="overview_movements",
                 ),
             )
             .order_by("strain__species__scientific_name", "global_code")
@@ -891,6 +925,7 @@ class OverviewActiveBoxesAPIView(APIView):
                     box.overview_locations, many=True
                 ).data
             ],
+            "movements": BoxMovementSerializer(box.overview_movements, many=True).data,
             "current_polyp_state": resolve_current_polyp_state(box),
             "measurements": measurements,
             "temperatures": temperatures,
