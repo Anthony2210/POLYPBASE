@@ -204,6 +204,43 @@ jobs:
       - name: Check build for inline JavaScript
         run: python3 -B scripts/check_build_scripts.py dist
 
+  frontend-browser:
+    name: Frontend browser checks
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      verified: ${{ steps.browser.outputs.verified }}
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium headless shell
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run required Chromium regressions
+        id: browser
+        run: |
+          node scripts/run-browser-regressions.mjs
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+
   backend:
     name: Backend checks
     needs: changes
@@ -437,12 +474,12 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, frontend-build, backend, backend-rest, backend-postgres, deploy-scripts]
+    needs: [changes, changed-quality, documentation, frontend, frontend-build, frontend-browser, backend, backend-rest, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require successful or skipped dependencies
+      - name: Require successful selected checks
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
         run: |
@@ -456,5 +493,17 @@ jobs:
               result = job.get('result')
               print(f'{name}: {result}')
               failed |= result not in ('success', 'skipped')
-          raise SystemExit(int(failed or not jobs))
+          changes = jobs.get('changes', {})
+          frontend = changes.get('outputs', {}).get('frontend')
+          browser = jobs.get('frontend-browser', {})
+          if changes.get('result') != 'success' or frontend not in ('true', 'false'):
+              print('Frontend check selection is missing or invalid.')
+              failed = True
+          elif frontend == 'true' and (
+              browser.get('result') != 'success'
+              or browser.get('outputs', {}).get('verified') != 'true'
+          ):
+              print('Selected frontend browser regressions did not pass and verify execution.')
+              failed = True
+          raise SystemExit(int(failed))
           PY

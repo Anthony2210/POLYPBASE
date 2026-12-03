@@ -423,12 +423,151 @@ test('Labels expands and collapses every species group at once', async (t) => {
   assert.ok(await collapse.isEnabled());
   assert.ok(await expand.isDisabled());
   const heads = page.locator('.label-species-group h3 button');
-  assert.ok((await heads.count()) >= 1);
+  const rows = page.locator('.label-box-row');
+  await rows.first().waitFor();
   for (const head of await heads.all())
     assert.equal(await head.getAttribute('aria-expanded'), 'true');
+  const groupToggle = page
+    .locator('.label-species-group')
+    .first()
+    .locator('h3')
+    .getByRole('checkbox');
+  await groupToggle.focus();
+  await page.keyboard.press('Tab');
+  const row = rows.first();
+  assert.ok(
+    await row
+      .getByRole('checkbox')
+      .evaluate((input) => input === document.activeElement),
+    'Tab reaches the first populated row when expanded',
+  );
+  assert.ok(
+    await row.evaluate((element) => {
+      const outline = getComputedStyle(element);
+      return (
+        !['none', 'hidden'].includes(outline.outlineStyle) &&
+        Number.parseFloat(outline.outlineWidth) > 0 &&
+        !['transparent', 'rgba(0, 0, 0, 0)'].includes(outline.outlineColor)
+      );
+    }),
+    'The keyboard-focused row has a painted outline',
+  );
   await collapse.click();
   for (const head of await heads.all())
     assert.equal(await head.getAttribute('aria-expanded'), 'false');
+  assert.equal(await rows.filter({ visible: true }).count(), 0);
+  await groupToggle.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('.label-box-row :focus').count(), 0);
+});
+
+// Check the rendered marker, not just aria-current or an active color change.
+async function assertPhoneDestination(nav, name) {
+  const current = nav.getByRole('button', { name, exact: true });
+  await current.and(nav.locator('[aria-current="page"]')).waitFor();
+  assert.deepEqual(
+    await nav
+      .locator('[aria-current]')
+      .evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute('aria-label')),
+      ),
+    [name],
+  );
+  const markers = await nav.locator('.phone-nav-icon').evaluateAll((icons) =>
+    icons
+      .filter((icon) => {
+        const mark = getComputedStyle(icon, '::after');
+        const alpha = document.createElement('canvas').getContext('2d');
+        alpha.fillStyle = mark.backgroundColor;
+        alpha.fillRect(0, 0, 1, 1);
+        return (
+          icon.getClientRects().length > 0 &&
+          !['none', 'normal'].includes(mark.content) &&
+          mark.display !== 'none' &&
+          mark.visibility === 'visible' &&
+          Number(mark.opacity) > 0 &&
+          Number.parseFloat(mark.width) > 0 &&
+          Number.parseFloat(mark.height) > 0 &&
+          alpha.getImageData(0, 0, 1, 1).data[3] > 0
+        );
+      })
+      .map((icon) => icon.closest('button').getAttribute('aria-label')),
+  );
+  assert.deepEqual(
+    markers,
+    [name],
+    'Only the current destination has a painted non-color marker',
+  );
+}
+
+test('phone navigation moves a visible non-color current indicator', async (t) => {
+  const { page } = await openPicker(t, {
+    width: 390,
+    height: 844,
+    hasTouch: true,
+  });
+  const nav = page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .filter({ visible: true });
+  await assertPhoneDestination(nav, 'Labels');
+  await nav.getByRole('button', { name: 'Locations', exact: true }).tap();
+  await page.waitForURL(`${origin}/zones`);
+  await assertPhoneDestination(nav, 'Locations');
+});
+
+test('phone chart fits its viewport and distinguishes legend shapes without color', async (t) => {
+  const { page } = await demoPage(t, {
+    width: 390,
+    height: 844,
+    hasTouch: true,
+  });
+  await page.goto(`${origin}/boxes/${named.global_code}`);
+  const chart = page.locator('.bio-trend-svg').first();
+  await chart.waitFor();
+  assert.ok(
+    await chart.evaluate((svg) => {
+      const plot = svg.getBoundingClientRect();
+      const canvas = svg.parentElement.getBoundingClientRect();
+      return (
+        plot.width > 0 &&
+        plot.left >= canvas.left &&
+        plot.right <= canvas.right &&
+        plot.right <= document.documentElement.clientWidth
+      );
+    }),
+    'The rendered plot fits its container and the phone viewport',
+  );
+  const legend = page.locator('.bio-trend-legend').first();
+  for (const [name, expected] of [
+    ['Polyps', 'circle'],
+    ['Ephyrae', 'diamond'],
+  ]) {
+    const button = legend.getByRole('button', { name, exact: true });
+    await button.waitFor();
+    const shape = await button.evaluate((element) => {
+      const marker = getComputedStyle(element, '::before');
+      const width = Number.parseFloat(marker.width);
+      if (
+        ['normal', 'none'].includes(marker.content) ||
+        width <= 0 ||
+        width !== Number.parseFloat(marker.height)
+      )
+        return null;
+      if (marker.transform === 'none' && marker.borderRadius === '50%')
+        return 'circle';
+      const transform = new DOMMatrix(
+        marker.transform === 'none' ? undefined : marker.transform,
+      );
+      if (
+        marker.borderRadius === '0px' &&
+        Math.abs(transform.b) > 0.5 &&
+        Math.abs(transform.a) > 0.5
+      )
+        return 'diamond';
+      return null;
+    });
+    assert.equal(shape, expected, `${name} has a distinct legend shape`);
+  }
 });
 
 test('Labels shows the strain name on each box row', async (t) => {
@@ -447,9 +586,16 @@ async function openQrModal(t, box, options) {
   const title = options?.language === 'ja' ? 'QRコードラベル' : 'QR code label';
   await page.goto(`${origin}/boxes/${box.global_code}`);
   await interceptPrint(page);
-  await page
-    .getByRole('button', { name: `${title} ${box.global_code}`, exact: true })
-    .click();
+  if (options?.phoneMenu) {
+    await page
+      .getByRole('button', { name: `Actions ${box.global_code}`, exact: true })
+      .tap();
+    await page.getByRole('menuitem', { name: title, exact: true }).tap();
+  } else {
+    await page
+      .getByRole('button', { name: `${title} ${box.global_code}`, exact: true })
+      .click();
+  }
   const dialog = page.getByRole('dialog', { name: title });
   await dialog.waitFor();
   return { page, dialog };
@@ -581,10 +727,18 @@ test('batch print hands off two complete, escaped labels and produces two PDF pa
     ),
   );
   assert.equal(await popup.locator('.label-strain blue').count(), 0);
-  const pdf = await popup.pdf({ preferCSSPageSize: true });
+  const pageCount = async () => {
+    const pdf = await popup.pdf({ preferCSSPageSize: true });
+    return (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+  };
+  assert.equal(await pageCount(), 2, '41 × 28 mm stock has one page per label');
+  // Two slots could fit on this diagnostic sheet; only a forced break keeps
+  // them apart. The production stock size alone can hide a missing break.
+  await popup.addStyleTag({ content: '@page { size: 41mm 60mm; }' });
   assert.equal(
-    (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
+    await pageCount(),
     2,
+    'Batch printing forces a break between labels',
   );
 });
 
@@ -616,9 +770,21 @@ test('Labels refuses the whole batch and names the overflowing box', async (t) =
   );
 });
 
-for (const box of [named, longName, japanese, unnamed]) {
-  test(`QR modal shows the rotated 41 x 28 mm label on screen for ${box.global_code}`, async (t) => {
-    const { page, dialog } = await openQrModal(t, box);
+for (const [box, shortPhone] of [
+  [named, false],
+  [longName, false],
+  [japanese, false],
+  [unnamed, false],
+  [longName, true],
+]) {
+  test(`QR modal shows the rotated 41 x 28 mm label on screen for ${box.global_code}${shortPhone ? ' on a short phone' : ''}`, async (t) => {
+    const { page, dialog } = await openQrModal(
+      t,
+      box,
+      shortPhone
+        ? { width: 320, height: 568, hasTouch: true, phoneMenu: true }
+        : undefined,
+    );
     const frame = dialog.locator(
       '.qr-label-modal-preview .qr-label-print-frame',
     );
@@ -638,7 +804,18 @@ for (const box of [named, longName, japanese, unnamed]) {
       'the standalone scan QR is gone',
     );
     const label = frame.locator('.qr-label--label');
+    if (shortPhone) await label.scrollIntoViewIfNeeded();
     const rect = await label.boundingBox();
+    if (shortPhone) {
+      const viewport = page.viewportSize();
+      assert.ok(
+        rect.x >= 0 &&
+          rect.x + rect.width <= viewport.width &&
+          rect.y >= 0 &&
+          rect.y + rect.height <= viewport.height,
+        'The rotated preview can be brought fully into the short phone viewport',
+      );
+    }
     // Rotated for reading: the 41 mm edge stands vertical, the 28 mm edge horizontal.
     const proportions = rect.width / rect.height;
     assert.ok(
