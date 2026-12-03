@@ -1,13 +1,17 @@
 """Daily temperatures supported by a box's recorded occupancy."""
 
-from datetime import timedelta, timezone as datetime_timezone
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.db.models import Count, Exists, OuterRef, Q, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from apps.measurements.models import DailyTemperature, HistoricalTemperatureReading
-from apps.measurements.temperature_series import historical_temperature_point
+from apps.measurements.temperature_series import (
+    historical_temperature_point,
+    iso_week_bounds,
+)
 
 from .models import Box, BoxLocation
 
@@ -161,6 +165,7 @@ def has_merged_identity(box):
 
 def temperature_history_point(temperature, support_periods=None):
     point = temperature_history_point_values(temperature)
+    point["computed_from_probes"] = temperature.computed_from_probes
     if support_periods is not None:
         point["supported_by"] = [
             {
@@ -199,6 +204,16 @@ def temperature_history_point_values(temperature):
     }
 
 
+def confirmed_box_temperature_readings(box):
+    return HistoricalTemperatureReading.objects.filter(
+        biological_measurement__box_id=box.pk,
+        biological_measurement__duplicate_of__isnull=True,
+        biological_measurement__box__merged_into__isnull=True,
+        biological_measurement__box__organization_id=box.organization_id,
+        association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+    )
+
+
 def box_historical_temperature_queryset(box, start, end):
     """Week-precision readings whose ISO week overlaps the inclusive range.
 
@@ -207,12 +222,8 @@ def box_historical_temperature_queryset(box, start, end):
     """
     first_week = start - timedelta(days=start.weekday())
     return (
-        HistoricalTemperatureReading.objects.filter(
-            biological_measurement__box_id=box.pk,
-            biological_measurement__duplicate_of__isnull=True,
-            biological_measurement__box__merged_into__isnull=True,
-            biological_measurement__box__organization_id=box.organization_id,
-            association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+        confirmed_box_temperature_readings(box)
+        .filter(
             biological_measurement__week_start__gte=first_week,
             biological_measurement__week_start__lte=end,
         )
@@ -224,26 +235,98 @@ def box_historical_temperature_queryset(box, start, end):
     )
 
 
-def historical_reading_zone_ids(box, readings):
-    """Display-only zone occupied on each reading's measurement day.
+@dataclass(frozen=True)
+class TemperatureStay:
+    location: BoxLocation
+    next_start: datetime | None
 
-    The latest recorded start wins an overlapping conflict, like the chart's
-    location bands; a reading without recorded occupancy keeps ``None``.
-    """
-    periods = temperature_support_periods(box) if readings else []
-    if not periods:
-        return {}
-    zone_ids = {}
+    @property
+    def display_end(self):
+        # Ordinary moves close the origin and open the destination at moved_at.
+        # Succession also bounds an older open or overlapping location for display.
+        end = self.location.ends_at
+        if end is None or (self.next_start is not None and self.next_start < end):
+            return self.next_start
+        return end
+
+
+def temperature_stays(box):
+    """Load display stays for an already authorized box and its retired aliases."""
+    locations = list(
+        BoxLocation.objects.filter(
+            Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
+            box__organization_id=box.organization_id,
+            thermal_zone__organization_id=box.organization_id,
+        )
+        .select_related("thermal_zone")
+        .order_by("starts_at", "pk")
+    )
+    return [
+        TemperatureStay(
+            location,
+            locations[index + 1].starts_at if index + 1 < len(locations) else None,
+        )
+        for index, location in enumerate(locations)
+    ]
+
+
+def historical_reading_stay(day, stays):
+    """Keep the existing UTC-date attribution; the latest eligible start wins."""
+    for stay in reversed(stays):
+        location = stay.location
+        if _utc_day(location.starts_at) <= day and (
+            location.ends_at is None
+            or location.end_date_unknown
+            or day <= _utc_day(location.ends_at)
+        ):
+            return stay
+    return None
+
+
+def utc_midnight(day):
+    return datetime.combine(day, time.min, tzinfo=datetime_timezone.utc)
+
+
+def temperature_display_bounds(first_day, last_day, starts_at, ends_at):
+    """Return exact UTC overrides for an inclusive date interval's geometry."""
+    first = utc_midnight(first_day)
+    after_last = utc_midnight(last_day + timedelta(days=1))
+    display_start = max(first, min(starts_at, after_last))
+    display_end = (
+        min(after_last, max(ends_at, first)) if ends_at is not None else after_last
+    )
+    # An attributed historical reading can survive a conflicting location record
+    # even when none of its week is drawable. Keep the point, not the geometry.
+    display_start = min(display_start, display_end)
+    bounds = {}
+    if display_start != first or display_end == first:
+        bounds["display_starts_at"] = display_start.isoformat()
+    if display_end != after_last or display_start == after_last:
+        bounds["display_ends_at"] = display_end.isoformat()
+    return bounds
+
+
+def historical_temperature_history_points(box, readings):
+    """Project a page for an authorized box without changing the historical dates."""
+    stays = temperature_stays(box) if readings else []
+    points = []
     for reading in readings:
-        day = reading.biological_measurement.measured_on
-        zone_id = None
-        for period in periods:
-            if period["start"] <= day and (
-                period["open_ended"] or day <= period["last_proven_day"]
-            ):
-                zone_id = period["zone_id"]
-        zone_ids[reading.pk] = zone_id
-    return zone_ids
+        stay = historical_reading_stay(
+            reading.biological_measurement.measured_on, stays
+        )
+        point = historical_temperature_history_point(
+            reading, stay.location.thermal_zone_id if stay else None
+        )
+        if stay is not None:
+            point.update(
+                temperature_display_bounds(
+                    *iso_week_bounds(reading.iso_year, reading.iso_week),
+                    stay.location.starts_at,
+                    stay.display_end,
+                )
+            )
+        points.append(point)
+    return points
 
 
 def historical_temperature_history_point(reading, thermal_zone_id=None):

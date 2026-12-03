@@ -1,6 +1,6 @@
 """Confirmed week-precision temperatures are read through the active organization."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from django.contrib.auth import get_user_model
 from django.db import models
@@ -18,7 +18,11 @@ from apps.measurements.models import (
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-from .models import Box
+from .models import Box, BoxLocation, ThermalZone
+from .temperature_history import (
+    box_historical_temperature_queryset,
+    historical_temperature_history_points,
+)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -116,6 +120,12 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             HTTP_X_ORGANIZATION_ID=str((org or self.organization).pk),
         )
 
+    def display_points(self, box):
+        readings = box_historical_temperature_queryset(
+            box, start=date(2026, 1, 1), end=date(2026, 3, 31)
+        )
+        return historical_temperature_history_points(box, list(readings))
+
     def test_returns_week_points_without_inventing_a_day_and_keeps_zero_exact(self):
         self.reading(self.box, date(2026, 1, 7), "0")
         self.reading(self.box, date(2026, 1, 14), "15.250")
@@ -197,11 +207,6 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         self.assertEqual(len(queries), small)
 
     def test_each_reading_carries_the_zone_occupied_on_its_measurement_day(self):
-        from datetime import datetime
-
-        from django.utils.timezone import make_aware
-
-        from .models import BoxLocation, ThermalZone
 
         zone_a = ThermalZone.objects.create(
             organization=self.organization,
@@ -214,16 +219,16 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         BoxLocation.objects.create(
             box=self.box,
             thermal_zone=zone_a,
-            starts_at=make_aware(datetime(2026, 1, 1, 9)),
-            ends_at=make_aware(datetime(2026, 1, 12, 10)),
+            starts_at=datetime(2026, 1, 1, 9, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 1, 7, 10, 15, tzinfo=timezone.utc),
         )
         BoxLocation.objects.create(
             box=self.box,
             thermal_zone=zone_b,
-            starts_at=make_aware(datetime(2026, 1, 12, 10)),
+            starts_at=datetime(2026, 1, 7, 10, 15, tzinfo=timezone.utc),
             ends_at=None,
         )
-        self.reading(self.box, date(2026, 1, 7), "14")
+        self.reading(self.box, date(2026, 1, 6), "14")
         self.reading(self.box, date(2026, 1, 14), "16")
         self.reading(self.second_box, date(2026, 1, 7), "99")
         results = self.get().json()["results"]
@@ -231,6 +236,48 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             [point["thermal_zone_id"] for point in results],
             [zone_a.pk, zone_b.pk],
         )
+        origin, destination = self.display_points(self.box)
+        self.assertEqual(origin["display_ends_at"], "2026-01-07T10:15:00+00:00")
+        self.assertIsNone(origin.get("display_starts_at"))
+        self.assertEqual(
+            (origin["interval_start"], origin["interval_end"]),
+            ("2026-01-05", "2026-01-11"),
+        )
+        self.assertIsNone(origin["measured_at"])
+        self.assertIsNone(destination.get("display_starts_at"))
+        self.assertIsNone(destination.get("display_ends_at"))
         # Without recorded occupancy the zone stays unknown, never invented.
         other = self.get(box=self.second_box).json()["results"]
         self.assertEqual([point["thermal_zone_id"] for point in other], [None])
+        (unattributed,) = self.display_points(self.second_box)
+        self.assertIsNone(unattributed.get("display_starts_at"))
+        self.assertIsNone(unattributed.get("display_ends_at"))
+
+    def test_move_day_attribution_uses_the_latest_recorded_start(self):
+        zones = [
+            ThermalZone.objects.create(
+                organization=self.organization, name=f"Cabinet {i}"
+            )
+            for i in range(4)
+        ]
+        for zone, day, hour in zip(zones, (5, 7, 7, 9), (0, 10, 15, 13)):
+            BoxLocation.objects.create(
+                box=self.box,
+                thermal_zone=zone,
+                starts_at=datetime(2026, 1, day, hour, tzinfo=timezone.utc),
+            )
+        self.reading(self.box, date(2026, 1, 7), "16.50")
+        (attributed,) = self.get().json()["results"]
+        self.assertEqual(attributed["thermal_zone_id"], zones[2].pk)
+        (point,) = self.display_points(self.box)
+        self.assertEqual(point["thermal_zone_id"], zones[2].pk)
+        self.assertEqual(point["display_starts_at"], "2026-01-07T15:00:00+00:00")
+        self.assertEqual(point["display_ends_at"], "2026-01-09T13:00:00+00:00")
+        self.assertEqual(
+            (point["interval_start"], point["interval_end"]),
+            ("2026-01-05", "2026-01-11"),
+        )
+        self.assertEqual(point["temperature_c"], "16.50")
+        self.assertEqual(point["temporal_precision"], "iso_week")
+        self.assertIsNone(point["measured_on"])
+        self.assertIsNone(point["measured_at"])

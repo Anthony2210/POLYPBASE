@@ -85,6 +85,7 @@ class BoxTemperatureHistoryTests(TestCase):
         self.assertEqual([p["date"] for p in data["results"]], ["2024-01-02", "2024-01-03", "2024-01-04"])
         self.assertEqual(data["results"][0], {
             "date": "2024-01-02", "average_temperature_c": 0.0,
+            "computed_from_probes": False,
             "min_temperature_c": None, "max_temperature_c": 0.0,
             "zone_id": self.zone.pk, "zone_name": self.zone.name,
         })

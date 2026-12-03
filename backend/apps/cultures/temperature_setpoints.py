@@ -3,8 +3,8 @@
 Display only: no evidence row is written and no stored series changes. A
 period carries its location's current setpoint, never a measurement, and is
 marked ``zone_setpoint`` so it can never be mistaken for a reading elsewhere.
-Real data always wins: the fill starts after the box's last confirmed
-historical reading, stops before the zone's first-ever probe-derived day,
+Real data always wins: fill starts after the stay's last confirmed
+historical week, stops before the zone's first-ever probe-derived day,
 and never covers a day with a manual aggregate. A probe outage stays a gap
 regardless of when the box arrived.
 """
@@ -12,105 +12,88 @@ regardless of when the box arrived.
 from bisect import bisect_right
 from collections import defaultdict
 from datetime import timedelta
-from datetime import timezone as datetime_timezone
 
-from django.db.models import Min, Q
+from django.db.models import Min
 from django.utils import timezone
 
-from apps.measurements.models import (
-    BiologicalMeasurement,
-    DailyTemperature,
-    HistoricalTemperatureReading,
-)
+from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 from apps.measurements.temperature_series import iso_week_bounds
 
-from .models import Box, BoxLocation
+from .models import Box
+from .temperature_history import (
+    confirmed_box_temperature_readings,
+    historical_reading_stay,
+    temperature_display_bounds,
+    temperature_stays,
+    utc_midnight,
+)
 
 ONE_DAY = timedelta(days=1)
 
 
-def _utc_day(value):
-    """Keep the daily series' UTC day boundaries, never a local re-attribution."""
-    return value.astimezone(datetime_timezone.utc).date()
+def _last_covered_day(end):
+    return (end - timedelta(microseconds=1)).date()
 
 
-def _zone_day_ranges(box, today):
-    """Bound occupancy for display and coalesce overlapping same-zone days."""
-    locations = list(
-        BoxLocation.objects.filter(
-            Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
-            box__organization_id=box.organization_id,
-            thermal_zone__organization_id=box.organization_id,
-        )
-        .select_related("thermal_zone")
-        .order_by("starts_at", "pk")
-    )
+def _eligible_stays(box, stays, today):
+    """Apply day-based evidence limits without rounding known endpoints."""
     cutoff = min(today, box.deactivated_on) if box.deactivated_on else today
-    per_zone = defaultdict(list)
+    cutoff_end = utc_midnight(cutoff + ONE_DAY)
     measurement_days = None
-    for index, location in enumerate(locations):
-        next_location = locations[index + 1] if index + 1 < len(locations) else None
+    for stay in stays:
+        location = stay.location
         if (
-            next_location is None
+            stay.next_start is None
             and box.status == Box.Status.INACTIVE
             and location.ends_at is None
         ):
             continue
         if location.thermal_zone.target_temperature_c is None:
             continue
-        start = _utc_day(location.starts_at)
-        end = cutoff
-        if location.ends_at is not None:
-            end = min(end, _utc_day(location.ends_at))
-        if next_location is not None:
-            # Only the destination can contribute a setpoint on the move day.
-            end = min(end, _utc_day(next_location.starts_at) - ONE_DAY)
-        if end < start:
-            continue
+        start = location.starts_at
+        end = min(cutoff_end, stay.display_end or cutoff_end)
         if location.end_date_unknown:
-            # Batch once: measurements in later stays must not extend this one.
+            last_day = _last_covered_day(end)
+            if stay.next_start is not None:
+                # A date-only record on the next stay's start day cannot extend this one.
+                last_day = min(last_day, stay.next_start.date() - ONE_DAY)
+            if last_day < start.date():
+                continue
             if measurement_days is None:
                 measurement_days = list(
                     BiologicalMeasurement.objects.canonical()
                     .filter(
                         box_id=box.pk,
                         box__organization_id=box.organization_id,
-                        measured_on__range=(start, cutoff),
+                        measured_on__range=(start.date(), cutoff),
                     )
                     .order_by("measured_on")
                     .values_list("measured_on", flat=True)
                 )
-            index_after_end = bisect_right(measurement_days, end)
-            end = (
-                max(start, measurement_days[index_after_end - 1])
-                if index_after_end
-                else start
+            index = bisect_right(measurement_days, last_day)
+            proven_day = (
+                max(start.date(), measurement_days[index - 1])
+                if index
+                else start.date()
             )
-        per_zone[location.thermal_zone].append((start, end))
-
-    ranges = []
-    for zone, intervals in per_zone.items():
-        merged = []
-        for start, end in intervals:
-            if merged and start <= merged[-1][1] + ONE_DAY:
-                previous_start, previous_end = merged[-1]
-                merged[-1] = (previous_start, max(previous_end, end))
-            else:
-                merged.append((start, end))
-        ranges.extend((zone, start, end) for start, end in merged)
-    return ranges
+            end = min(end, utc_midnight(proven_day + ONE_DAY))
+        if start < end:
+            yield location, start, end
 
 
-def _confirmed_reading_bounds(box):
-    """ISO week bounds of the confirmed readings the chart itself plots."""
-    rows = HistoricalTemperatureReading.objects.filter(
-        biological_measurement__box_id=box.pk,
-        biological_measurement__duplicate_of__isnull=True,
-        biological_measurement__box__merged_into__isnull=True,
-        biological_measurement__box__organization_id=box.organization_id,
-        association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
-    ).values_list("iso_year", "iso_week")
-    return [iso_week_bounds(iso_year, iso_week) for iso_year, iso_week in rows]
+def _last_confirmed_weeks(box, stays):
+    """A confirmed week blocks fill only for its attributed recorded stay."""
+    rows = confirmed_box_temperature_readings(box).values_list(
+        "biological_measurement__measured_on", "iso_year", "iso_week"
+    )
+    last_weeks = {}
+    for day, iso_year, iso_week in rows:
+        stay = historical_reading_stay(day, stays)
+        if stay is not None:
+            _, week_end = iso_week_bounds(iso_year, iso_week)
+            key = stay.location.pk
+            last_weeks[key] = max(last_weeks.get(key, week_end), week_end)
+    return last_weeks
 
 
 def _first_probe_days(box, zone_ids):
@@ -135,8 +118,8 @@ def _manual_days(box, fill_ranges):
         thermal_zone__organization_id=box.organization_id,
         computed_from_probes=False,
         date__range=(
-            min(start for _, start, _ in fill_ranges),
-            max(end for _, _, end in fill_ranges),
+            fill_ranges[0][1].date(),
+            _last_covered_day(fill_ranges[-1][2]),
         ),
     ).values_list("thermal_zone_id", "date")
     for zone_id, day in rows:
@@ -162,7 +145,7 @@ def _day_runs(start, end, excluded):
     return runs
 
 
-def _setpoint_weeks(zone, run_start, run_end):
+def _setpoint_weeks(zone, run_start, run_end, starts_at, ends_at):
     """Clip each covered ISO week to the run; the week stays the anchor title."""
     temperature_text = str(zone.target_temperature_c)
     points = []
@@ -183,6 +166,9 @@ def _setpoint_weeks(zone, run_start, run_end):
                 "interval_end": interval_end.isoformat(),
                 "zone_id": zone.pk,
                 "zone_name": zone.name,
+                **temperature_display_bounds(
+                    interval_start, interval_end, starts_at, ends_at
+                ),
             }
         )
         week_start += timedelta(days=7)
@@ -195,33 +181,43 @@ def box_setpoint_weeks(box):
     Every query is scoped to the box's organization, like the daily series.
     A zone without a setpoint keeps no fill; ``0`` is a real value.
     """
-    ranges = _zone_day_ranges(box, timezone.localdate())
-    if not ranges:
+    stays = temperature_stays(box)
+    eligible = list(_eligible_stays(box, stays, timezone.localdate()))
+    if not eligible:
         return []
-    reading_bounds = _confirmed_reading_bounds(box)
-    first_probe_days = _first_probe_days(box, {zone.pk for zone, _, _ in ranges})
+    last_weeks = _last_confirmed_weeks(box, stays)
+    first_probe_days = _first_probe_days(
+        box, {location.thermal_zone_id for location, _, _ in eligible}
+    )
     fill_ranges = []
-    for zone, start, end in ranges:
-        # Use the last confirmed week of the entire occupancy, even when it
-        # falls after the zone started recording probe data.
-        covered_end = max(
-            (
-                week_end
-                for week_start, week_end in reading_bounds
-                if week_start <= end and week_end >= start
-            ),
-            default=None,
-        )
-        fill_start = start if covered_end is None else covered_end + ONE_DAY
+    for location, start, end in eligible:
+        zone = location.thermal_zone
+        covered_end = last_weeks.get(location.pk)
+        if covered_end is not None:
+            start = max(start, utc_midnight(covered_end + ONE_DAY))
         first_probe_day = first_probe_days.get(zone.pk)
-        fill_end = min(end, first_probe_day - ONE_DAY) if first_probe_day else end
-        if fill_start <= fill_end:
-            fill_ranges.append((zone, fill_start, fill_end))
+        if first_probe_day is not None:
+            end = min(end, utc_midnight(first_probe_day))
+        if start >= end:
+            continue
+        # Coalesce only after applying per-stay limits, and never across a gap.
+        if fill_ranges and fill_ranges[-1][0] == zone and fill_ranges[-1][2] == start:
+            fill_ranges[-1] = (zone, fill_ranges[-1][1], end)
+        else:
+            fill_ranges.append((zone, start, end))
     if not fill_ranges:
         return []
     manual_days = _manual_days(box, fill_ranges)
     points = []
+    point_ids = set()
     for zone, start, end in fill_ranges:
-        for run_start, run_end in _day_runs(start, end, manual_days[zone.pk]):
-            points.extend(_setpoint_weeks(zone, run_start, run_end))
-    return sorted(points, key=lambda point: (point["interval_start"], point["zone_id"]))
+        for run_start, run_end in _day_runs(
+            start.date(), _last_covered_day(end), manual_days[zone.pk]
+        ):
+            for point in _setpoint_weeks(zone, run_start, run_end, start, end):
+                if point["id"] in point_ids:
+                    # A same-day revisit can create two distinct points in one zone.
+                    point["id"] += f":{start.isoformat()}"
+                point_ids.add(point["id"])
+                points.append(point)
+    return points

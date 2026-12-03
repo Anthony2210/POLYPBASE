@@ -358,7 +358,9 @@ class BoxTemperatureSetpointTests(TestCase):
         )
         resumed = [point for point in points if point["zone_id"] == self.warm_zone.pk]
         self.assertEqual(resumed[0]["interval_start"], "2026-06-01")
+        self.assertEqual(resumed[0]["display_starts_at"], "2026-06-01T12:00:00+00:00")
         self.assertEqual(resumed[-1]["interval_end"], "2026-10-15")
+        self.assertEqual(points[1]["display_ends_at"], "2026-05-06T12:00:00+00:00")
 
     def test_reactivation_after_historical_qualification_keeps_stopped_gap(self):
         self.box.status = Box.Status.PENDING_REVIEW
@@ -392,7 +394,7 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual(original_points[-1]["interval_end"], "2026-05-06")
         self.assertEqual(resumed[0]["interval_start"], "2026-06-01")
 
-    def test_move_day_gets_only_the_destination_setpoint(self):
+    def test_move_day_splits_at_the_recorded_instant(self):
         move_box_to_thermal_zone(
             box=self.box,
             thermal_zone=self.zone,
@@ -408,15 +410,78 @@ class BoxTemperatureSetpointTests(TestCase):
             moved_at=datetime(2026, 6, 1, 12, tzinfo=timezone.utc),
         )
         points = self.get().json()["results"]
-        self.assert_contiguous(points)
+        origin, destination = [
+            point
+            for point in points
+            if point["interval_start"] <= "2026-06-01" <= point["interval_end"]
+        ]
+        self.assertEqual(origin["zone_id"], self.zone.pk)
+        self.assertEqual(destination["zone_id"], self.warm_zone.pk)
+        self.assertEqual(origin["display_ends_at"], "2026-06-01T12:00:00+00:00")
+        self.assertEqual(destination["display_starts_at"], origin["display_ends_at"])
+
+    def test_same_day_reading_blocks_only_the_latest_stay(self):
+        self.location(self.zone, "2026-01-05T00:00:00")
+        self.location(self.warm_zone, "2026-01-07T10:15:00")
+        self.location(self.zone, "2026-01-07T15:45:00")
+        self.reading(date(2026, 1, 7), "19.0")
+        points = self.get().json()["results"]
+        origin, intermediate, revisit = points[:3]
         self.assertEqual(
             [
-                point["zone_id"]
-                for point in points
-                if point["interval_start"] <= "2026-06-01" <= point["interval_end"]
+                (p["zone_id"], p["interval_start"], p["interval_end"])
+                for p in points[:3]
             ],
-            [self.warm_zone.pk],
+            [
+                (self.zone.pk, "2026-01-05", "2026-01-07"),
+                (self.warm_zone.pk, "2026-01-07", "2026-01-07"),
+                (self.zone.pk, "2026-01-12", "2026-01-18"),
+            ],
         )
+        self.assertIsNone(origin.get("display_starts_at"))
+        self.assertEqual(origin["display_ends_at"], "2026-01-07T10:15:00+00:00")
+        self.assertEqual(intermediate["display_starts_at"], origin["display_ends_at"])
+        self.assertEqual(intermediate["display_ends_at"], "2026-01-07T15:45:00+00:00")
+        self.assertIsNone(revisit.get("display_starts_at"))
+
+    def test_origin_week_does_not_block_destination_fill(self):
+        self.location(self.zone, "2026-01-05T00:00:00", "2026-01-07T10:15:00")
+        self.location(self.warm_zone, "2026-01-07T10:15:00")
+        self.reading(date(2026, 1, 6), "19.0")
+        first = self.get().json()["results"][0]
+        self.assertEqual(first["zone_id"], self.warm_zone.pk)
+        self.assertEqual(first["interval_start"], "2026-01-07")
+        self.assertEqual(first["display_starts_at"], "2026-01-07T10:15:00+00:00")
+
+    def test_manual_and_probe_days_block_partial_move_day_fill(self):
+        self.location(self.zone, "2026-01-05T00:00:00", "2026-01-07T10:15:00")
+        self.location(self.warm_zone, "2026-01-07T10:15:00")
+        self.daily(self.zone, date(2026, 1, 7), computed_from_probes=False)
+        self.daily(self.warm_zone, date(2026, 1, 7), computed_from_probes=True)
+        (point,) = self.get().json()["results"]
+        self.assertEqual(point["zone_id"], self.zone.pk)
+        self.assertEqual(point["interval_end"], "2026-01-06")
+        self.assertIsNone(point.get("display_ends_at"))
+
+    def test_same_day_revisit_keeps_distinct_setpoint_ids(self):
+        self.location(self.zone, "2026-01-07T08:00:00")
+        self.location(self.warm_zone, "2026-01-07T10:15:00")
+        self.location(self.zone, "2026-01-07T15:45:00")
+        first, middle, last = self.get().json()["results"][:3]
+        self.assertEqual(
+            [p["zone_id"] for p in (first, middle, last)],
+            [self.zone.pk, self.warm_zone.pk, self.zone.pk],
+        )
+        self.assertNotEqual(first["id"], last["id"])
+        self.assertEqual(first["display_ends_at"], middle["display_starts_at"])
+        self.assertEqual(middle["display_ends_at"], last["display_starts_at"])
+
+    def test_unattributed_week_does_not_block_fill_in_later_stay(self):
+        self.reading(date(2026, 1, 5), "19.0")
+        self.location(self.zone, "2026-01-07T08:00:00")
+        first = self.get().json()["results"][0]
+        self.assertEqual(first["interval_start"], "2026-01-07")
+        self.assertEqual(first["display_starts_at"], "2026-01-07T08:00:00+00:00")
 
     def test_inactive_box_keeps_fill_through_its_recorded_deactivation_day(self):
         move_box_to_thermal_zone(
