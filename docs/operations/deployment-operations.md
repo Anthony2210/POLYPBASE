@@ -909,6 +909,14 @@ directory's `migration.log` (or in the console if it survived), then run
 `-Migration Plan` for the same commit — read-only — to see what is still
 pending, and follow the `schema=unknown` steps above.
 
+Repeated Ctrl-C during the cleanup is ignored (further SIGINT/SIGTERM/SIGHUP
+are only noted), so the child is always stopped and reaped before the deploy
+lock is released. The backup is never interrupted: on Ctrl-C or a disconnect
+during the backup step the broker waits for the backup broker to finish within
+its one-hour timeout, then refuses before `migrate` and reports the backup path
+(or the backup failure); if that timeout expires the backup is stopped and the
+`MIGRATION_ERROR` says the dump may be incomplete.
+
 #### Release directories and retention
 
 `/var/lib/polypbase/migration-broker/releases/<timestamp>-<commit>/` keeps
