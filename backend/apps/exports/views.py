@@ -24,6 +24,7 @@ from apps.cultures.serializers import (
     BoxLocationSerializer,
     BoxMovementSerializer,
 )
+from apps.cultures.zone_visibility import visible_zone
 from apps.taxonomy.models import Species, Strain
 
 from .models import DataExport
@@ -102,7 +103,11 @@ class MeasurementExportOptionsAPIView(APIView):
                         "local_code": box.local_code,
                         "species_id": box.strain.species_id,
                         "strain_id": box.strain_id,
-                        "thermal_zone_id": box.thermal_zone_id,
+                        "thermal_zone_id": getattr(
+                            visible_zone(box.thermal_zone, box.organization_id),
+                            "id",
+                            None,
+                        ),
                         "organization_id": box.organization_id,
                     }
                     for box in boxes

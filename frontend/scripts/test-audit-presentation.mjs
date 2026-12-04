@@ -503,6 +503,19 @@ test('Responsable events render readable FR and EN wording', () => {
   }
 });
 
+test('a movement without a visible destination uses the generic translated summary', () => {
+  const entry = {
+    action: 'update',
+    description: 'Box moved',
+    business_details: {
+      type: 'box_movement',
+      moved_at: '2026-08-11T22:30:00Z',
+    },
+  };
+  assert.equal(audit.getAuditBusinessSummary(entry, tFr), 'Boîte déplacée');
+  assert.equal(audit.getAuditBusinessSummary(entry, tEn), 'Box moved');
+});
+
 test('box deactivation and reactivation are readable in both languages', () => {
   const deactivated = {
     action: 'update',

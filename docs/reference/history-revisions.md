@@ -19,6 +19,13 @@ the gap in the temperature history; do not fill it from a neighboring stay or
 draw a line across it. Redaction does not rewrite the recorded movements or
 location periods.
 
+Movement creation and correction audits retain the movement and its recorded
+instant, but omit foreign zone identities from new entries. The Administration
+and personal activity APIs mask existing audit descriptions and metadata on
+read, without changing stored rows. When a legacy zone label has no verifiable
+zone ID, it is withheld; the audit event and any recorded movement instant
+remain visible. An audit receipt does not create a new movement.
+
 ## Previewing a correction
 
 `GET /api/boxes/<box_id>/history/preview/?start=…&end=…` returns the initial state for two ISO8601 bounds with time zones. `POST` to the same route simulates a complete draft in a JSON body, with no query parameters. A session, CSRF, and an active Admin role in the explicitly selected institution are required. Missing, merged, or out-of-institution boxes are indistinguishable (`404`). The response is private and `no-store`. Neither superuser status alone nor a client-supplied identity confers authority.

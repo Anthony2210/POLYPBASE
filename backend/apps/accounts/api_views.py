@@ -54,6 +54,7 @@ from apps.audit.services import (
     serialize_business_details,
     serialize_personal_audit_log,
 )
+from apps.audit.zone_projection import project_audit_zone_visibility
 from apps.organizations.models import Organization
 
 from . import invitations
@@ -1378,6 +1379,7 @@ class PersonalAuditLogListAPIView(APIView):
             limit=limit,
             offset=offset,
         )
+        logs = project_audit_zone_visibility(logs, organization_id=organization.id)
         boxes_by_code = resolve_audit_box_references(
             logs,
             organization_id=organization.id,
@@ -1502,6 +1504,7 @@ class AdminAuditLogListAPIView(APIView):
             # for rows produced by the legacy mutable measurement-audit behavior.
             legacy_effective_order=True,
         )
+        logs = project_audit_zone_visibility(logs, organization_id=organization_ids[0])
         measurements_by_id = resolve_audit_measurements(
             logs,
             organization_id=organization_ids[0],
@@ -1745,6 +1748,7 @@ class AdminAuditLogLinkedAPIView(AdminAuditLogListAPIView):
             organization_id=organization_id,
         )
         related_action_count = max(len(logs) - 1, 0)
+        logs = project_audit_zone_visibility(logs, organization_id=organization_id)
         return Response(
             {
                 "results": [

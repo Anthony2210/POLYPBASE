@@ -41,6 +41,10 @@ Historical status review from `pending_review -> active` exceptionally allows a 
 
 The current location and the last historical location are distinct. Interfaces and exports must use the one that answers the question and must not present history as current state.
 
+Box lists, administration inventory, and subculture lineage children return a
+null current zone when it belongs to another institution. Inventory exposes only
+the latest location period in the box's own institution, if one exists.
+
 Under the #116 read contract, `BoxMovement.from_thermal_zone` and
 `BoxMovement.to_thermal_zone` are independently nullable in the response. For an
 authorized box, a foreign endpoint is returned as `null` without removing the
@@ -72,7 +76,7 @@ New movements reference the periods they wrote (`origin_location`, `destination_
 
 ## Correcting a movement
 
-`PATCH /api/boxes/<box_id>/movements/<id>/` (service `movement_corrections.correct_box_movement`) requires `expected_revision` and at least one of `notes`, `moved_at`, or `to_thermal_zone_id`. Active Admins and Technicians in the institution may correct movements, without a time limit or original-author restriction. The original ID, kind, and author are retained. Every correction increments `revision` and adds an `AuditLog` (`event: box_movement_correction`) with before and after values, affected periods, and any change to the current zone. No movement is created, deleted, or merged.
+`PATCH /api/boxes/<box_id>/movements/<id>/` (service `movement_corrections.correct_box_movement`) requires `expected_revision` and at least one of `notes`, `moved_at`, or `to_thermal_zone_id`. Active Admins and Technicians in the institution may correct movements, without a time limit or original-author restriction. The original ID, kind, and author are retained. Every correction increments `revision` and adds an `AuditLog` (`event: box_movement_correction`) with before and after values, affected periods, and any change to the current zone. No movement is created, deleted, or merged. The correction response and audit mask foreign zone identities. A masked response is not a request to clear the destination: an omitted destination leaves the stored zone unchanged, and an explicit `null` destination is invalid.
 
 - Notes: always correctable, including for `unclassified`. Only a proven copy in the destination period is updated to match.
 - Date: only for `ordinary` movements with consistent links, and only within the movement's original Europe/Paris ISO week (Monday 00:00 to Sunday 23:59:59, `400 movement_date_outside_week`; never another week, even if free). It must be strictly between the start of the origin period and the end of the destination period, never in the future, with no other movement or overlapping period. `iso_week_start` remains consistent.

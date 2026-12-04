@@ -20,6 +20,9 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_box_detail_organization_scoping",
+    "apps.cultures.test_zone_visibility_audit",
+    "apps.cultures.test_zone_visibility_projections",
+    "apps.exports.test_zone_visibility",
 )
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
 DATA_HEALTH_LABELS = (

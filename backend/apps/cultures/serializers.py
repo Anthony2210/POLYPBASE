@@ -325,11 +325,16 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
         return cache[obj.pk]
 
 
+class BoxThermalZoneSummarySerializer(ThermalZoneSummarySerializer):
+    def get_attribute(self, box):
+        return visible_zone(super().get_attribute(box), box.organization_id)
+
+
 class BoxListSerializer(serializers.ModelSerializer):
     organization = OrganizationSummarySerializer(read_only=True)
     species = SpeciesSummarySerializer(source="strain.species", read_only=True)
     strain = StrainSummarySerializer(read_only=True)
-    thermal_zone = ThermalZoneSummarySerializer(read_only=True)
+    thermal_zone = BoxThermalZoneSummarySerializer(read_only=True, allow_null=True)
     latest_measurement = serializers.SerializerMethodField()
     first_measurement_on = serializers.SerializerMethodField()
     last_measurement_on = serializers.SerializerMethodField()
@@ -469,7 +474,7 @@ class BoxListSerializer(serializers.ModelSerializer):
 
 class BoxInventorySerializer(serializers.ModelSerializer):
     species = serializers.SerializerMethodField()
-    thermal_zone = ThermalZoneSummarySerializer(read_only=True)
+    thermal_zone = BoxThermalZoneSummarySerializer(read_only=True, allow_null=True)
     inventory_created_on = serializers.SerializerMethodField()
     latest_measurement = serializers.SerializerMethodField()
     last_location = serializers.SerializerMethodField()
@@ -547,14 +552,20 @@ class BoxInventorySerializer(serializers.ModelSerializer):
             location = next(iter(locations), None)
         else:
             location = (
-                obj.locations.select_related("thermal_zone")
+                obj.locations.filter(thermal_zone__organization_id=obj.organization_id)
+                .select_related("thermal_zone")
                 .order_by(
                     "-starts_at",
                     "-id",
                 )
                 .first()
             )
-        return BoxLocationSerializer(location).data if location else None
+        if (
+            location is None
+            or visible_zone(location.thermal_zone, obj.organization_id) is None
+        ):
+            return None
+        return BoxLocationSerializer(location).data
 
 
 class BoxTemperatureHistoryQuerySerializer(serializers.Serializer):
