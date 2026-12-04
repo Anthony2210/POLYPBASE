@@ -133,9 +133,10 @@ def _close_current_locations(*, box, ended_at=None, end_date_unknown=False):
 
 
 def _status_values(box):
+    zone = visible_zone(box.thermal_zone, box.organization_id)
     return {
         "status": box.status,
-        "thermal_zone_id": box.thermal_zone_id,
+        "thermal_zone_id": zone.pk if zone is not None else None,
         "stop_reason": box.stop_reason,
         "stop_reason_missing_from_history": box.stop_reason_missing_from_history,
         "deactivated_on": box.deactivated_on.isoformat()
@@ -728,6 +729,7 @@ def move_box_to_thermal_zone(
     box.save(update_fields=["thermal_zone"])
     requested_box.thermal_zone = thermal_zone
 
+    audit_origin = visible_zone(from_thermal_zone, box.organization_id)
     AuditLog.objects.create(
         organization=box.organization,
         user=user,
@@ -743,16 +745,14 @@ def move_box_to_thermal_zone(
             ),
             "origin_location_id": movement.origin_location_id,
             "destination_location_id": movement.destination_location_id,
-            "from_thermal_zone_id": from_thermal_zone.id if from_thermal_zone else None,
-            "from_thermal_zone_name": from_thermal_zone.name
-            if from_thermal_zone
-            else None,
+            "from_thermal_zone_id": audit_origin.pk if audit_origin is not None else None,
+            "from_thermal_zone_name": audit_origin.name if audit_origin is not None else None,
             "to_thermal_zone_id": thermal_zone.id,
             "to_thermal_zone_name": thermal_zone.name,
             "moved_at": moved_at.isoformat(),
             "note": notes,
             "valeurs": {
-                "ancienne_zone": from_thermal_zone.name if from_thermal_zone else None,
+                "ancienne_zone": audit_origin.name if audit_origin is not None else None,
                 "nouvelle_zone": thermal_zone.name,
                 "date_deplacement": moved_at.isoformat(),
                 "note": notes,

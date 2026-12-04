@@ -17,6 +17,7 @@ from apps.accounts.identity import readable_user_identity_label, serialize_user_
 from apps.accounts.models import OrganizationMembership
 
 from .models import AuditLog
+from .zone_projection import is_box_move_receipt
 
 
 IMPACTFUL_AUDIT_ACTIONS = (
@@ -663,7 +664,11 @@ def serialize_business_details(log, *, measurement=None, subculture_children=Non
             filters=filters,
         )
 
-    if family == "boxes" and _is_box_movement(metadata):
+    if family == "boxes" and is_box_move_receipt(log):
+        values = _allowlisted_values(metadata.get("valeurs"), {"date_deplacement"})
+        moved_at = _safe_string(metadata.get("moved_at")) or _safe_string(
+            values.get("date_deplacement")
+        )
         # fmt: off
         # COMPAT: frontend/scripts/test-audit-presentation.mjs matches the
         # from_zone line verbatim; keep it on one line.
@@ -671,7 +676,7 @@ def serialize_business_details(log, *, measurement=None, subculture_children=Non
             "box_movement",
             from_zone=_safe_string(metadata.get("from_thermal_zone_name"), allow_empty=True),
             to_zone=_safe_string(metadata.get("to_thermal_zone_name")),
-            moved_at=_safe_string(metadata.get("moved_at")),
+            moved_at=moved_at,
             note=_safe_string(metadata.get("note"), allow_empty=True),
         )
         # fmt: on
@@ -773,7 +778,7 @@ def serialize_audit_context(log, *, measurement=None, subculture_children=None):
             "source_global_code": _safe_string(metadata.get("source_global_code")),
         }
 
-    if _is_box_movement(metadata):
+    if is_box_move_receipt(log):
         context["movement"] = {
             "from_zone": _safe_string(
                 metadata.get("from_thermal_zone_name"), allow_empty=True
@@ -963,13 +968,6 @@ def _compact_details(detail_type, **values):
 def _metadata(log):
     return log.metadata if isinstance(log.metadata, dict) else {}
 
-
-def _is_box_movement(metadata):
-    return (
-        "movement_id" in metadata
-        and "to_thermal_zone_name" in metadata
-        and isinstance(metadata.get("to_thermal_zone_name"), str)
-    )
 
 
 def _allowlisted_values(candidate, allowed_fields):

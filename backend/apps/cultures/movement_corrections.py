@@ -21,6 +21,7 @@ from apps.audit.models import AuditLog
 from .box_codes import lock_local_id_registry
 from .models import Box, BoxLocation, BoxMovement, ThermalZone
 from .services import BoxMovementWeekConflict, check_ordinary_movement_week
+from .zone_visibility import visible_zone
 
 # Kinds whose date is bounded by a lifecycle event (first placement,
 # qualification, reactivation) or whose provenance is unknown.
@@ -34,6 +35,7 @@ DESTINATION_CORRECTABLE_KINDS = {
     BoxMovement.Kind.REACTIVATION,
 }
 CORRECTABLE_FIELDS = ("moved_at", "to_thermal_zone", "notes")
+INVALID_DESTINATION = "The zone must be active and belong to the box organization."
 
 
 class BoxMovementWriteError(Exception):
@@ -115,29 +117,36 @@ def _validated_correction_data(*, data, box):
         data = data()
     serializer = BoxMovementCorrectionSerializer(data=data, context={"box": box})
     if not serializer.is_valid():
-        raise BoxMovementInvalid(serializer.errors)
+        errors = serializer.errors
+        if any(
+            error.code == "does_not_exist" for error in errors.get("to_thermal_zone_id", ())
+        ):
+            errors["to_thermal_zone_id"] = [INVALID_DESTINATION]
+        raise BoxMovementInvalid(errors)
     return serializer.validated_data
 
 
-def _zone_ref(zone):
+def _zone_ref(zone, organization_id):
+    zone = visible_zone(zone, organization_id)
     if zone is None:
         return None
     return {"id": zone.id, "name": zone.name}
 
 
-def _movement_values(movement):
+def _movement_values(movement, organization_id):
     return {
         "moved_at": movement.moved_at.isoformat(),
         "iso_week_start": movement.iso_week_start.isoformat() if movement.iso_week_start else None,
-        "from_thermal_zone": _zone_ref(movement.from_thermal_zone),
-        "to_thermal_zone": _zone_ref(movement.to_thermal_zone),
+        "from_thermal_zone": _zone_ref(movement.from_thermal_zone, organization_id),
+        "to_thermal_zone": _zone_ref(movement.to_thermal_zone, organization_id),
         "notes": movement.notes,
     }
 
 
-def _period_values(location):
+def _period_values(location, organization_id):
+    zone = visible_zone(location.thermal_zone, organization_id)
     return {
-        "thermal_zone_id": location.thermal_zone_id,
+        "thermal_zone_id": zone.pk if zone is not None else None,
         "starts_at": location.starts_at.isoformat(),
         "ends_at": location.ends_at.isoformat() if location.ends_at else None,
         "end_date_unknown": location.end_date_unknown,
@@ -345,7 +354,7 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
             ).first()
             if zone is None:
                 raise BoxMovementInvalid(
-                    {"to_thermal_zone_id": ["The zone must be active and belong to the box organization."]},
+                    {"to_thermal_zone_id": [INVALID_DESTINATION]},
                 )
             changes["to_thermal_zone"] = zone
         if "notes" in values and values["notes"] != movement.notes:
@@ -392,10 +401,12 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
 
         corrected_at = timezone.now()
         revision_before = movement.revision
-        movement_before = _movement_values(movement)
+        movement_before = _movement_values(movement, box.organization_id)
         periods = [location for location in (origin, destination) if location is not None]
-        periods_before = {location.pk: _period_values(location) for location in periods}
-        zone_before = box.thermal_zone
+        periods_before = {
+            location.pk: _period_values(location, box.organization_id) for location in periods
+        }
+        zone_before = box.thermal_zone if "to_thermal_zone" in changes else None
 
         movement_fields = {"revision"}
         if "moved_at" in changes:
@@ -423,10 +434,10 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
         movement.revision = revision_before + 1
         movement.save(update_fields=movement_fields)
 
-        movement_after = _movement_values(movement)
+        movement_after = _movement_values(movement, box.organization_id)
         period_changes = []
         for location in periods:
-            after = _period_values(location)
+            after = _period_values(location, box.organization_id)
             if after != periods_before[location.pk]:
                 period_changes.append({
                     "location_id": location.pk,
@@ -435,20 +446,26 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
                     "after": after,
                 })
         current_zone_change = (
-            {"before": _zone_ref(zone_before), "after": _zone_ref(box.thermal_zone)}
+            {
+                "before": _zone_ref(zone_before, box.organization_id),
+                "after": _zone_ref(box.thermal_zone, box.organization_id),
+            }
             if "to_thermal_zone" in changes
             else None
         )
+        origin_name = (movement_after["from_thermal_zone"] or {}).get("name")
+        destination_name = (movement_after["to_thermal_zone"] or {}).get("name")
+        previous_destination_name = (movement_before["to_thermal_zone"] or {}).get("name")
         legacy_values = {
-            "ancienne_zone": movement_after["from_thermal_zone"]["name"] if movement.from_thermal_zone else None,
-            "nouvelle_zone": movement_after["to_thermal_zone"]["name"],
-            "emplacement": movement_after["to_thermal_zone"]["name"],
+            "ancienne_zone": origin_name,
+            "nouvelle_zone": destination_name,
+            "emplacement": destination_name,
             "date_deplacement": movement_after["moved_at"],
             "note": movement_after["notes"],
         }
         legacy_before = {
-            "nouvelle_zone": movement_before["to_thermal_zone"]["name"],
-            "emplacement": movement_before["to_thermal_zone"]["name"],
+            "nouvelle_zone": previous_destination_name,
+            "emplacement": previous_destination_name,
             "date_deplacement": movement_before["moved_at"],
             "note": movement_before["notes"],
         }

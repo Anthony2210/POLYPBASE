@@ -282,6 +282,7 @@ const DESCRIPTION_EXACT_KEYS: Partial<Record<string, TranslationKey>> = {
   // creations, so they must never fall back to the raw English sentence.
   'Biological measurement recorded': 'commonBiologicalRecordSaved',
   'Demo biological measurement entry.': 'commonBiologicalRecordSaved',
+  'Box moved': 'auditSummaryBoxMoved',
   // A subculture row without a usable parent code loses its trailing separator,
   // so it must still resolve to the translated subculture summary.
   'Subculture created from': 'auditSummarySubcultureCreated',

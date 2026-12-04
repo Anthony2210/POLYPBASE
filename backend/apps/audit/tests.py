@@ -883,12 +883,17 @@ class BusinessAuditApiTests(TestCase):
             action=AuditLog.Action.TRANSFER,
             metadata={"to_organization": "Destination Lab"},
         )
+        origin_zone = ThermalZone.objects.create(
+            organization=self.organization, name="Cabinet 14"
+        )
         movement = self._log(
             metadata={
                 "movement_id": 10,
-                "from_thermal_zone_name": "Cabinet 14",
-                "to_thermal_zone_name": "Cabinet 15",
-            },
+                "from_thermal_zone_id": origin_zone.pk,
+                "from_thermal_zone_name": origin_zone.name,
+                "to_thermal_zone_id": self.zone.pk,
+                "to_thermal_zone_name": self.zone.name,
+            }
         )
         deactivation = self._log(
             metadata={
