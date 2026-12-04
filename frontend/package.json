@@ -39,7 +39,8 @@
     "test:layout": "node --test scripts/test-page-layout.mjs",
     "test:subculture": "node --test scripts/test-subculture.mjs",
     "build": "npm run check:css && tsc --noEmit && vite build",
-    "postbuild": "node scripts/check-built-box-search-css.mjs",
+    "postbuild": "node scripts/check-built-box-search-css.mjs && npm run check:release-styleguide",
+    "check:release-styleguide": "node scripts/check-release-styleguide.mjs",
     "preview": "vite preview",
     "perf:sweep": "node scripts/perf-sweep.mjs"
   },

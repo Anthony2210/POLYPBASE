@@ -46,4 +46,9 @@ Each entry records a decision and its scope. It does not prove deployment or aut
 
 | PR #82 review, November 30, 2026 | An active box without a location is always an anomaly in the nightly data health report, including right after a `pending_review -> active` change; it is reported, never exempted. | [Data health check](operations/data-health.md) |
 
+| Labo net foundation | Browser floor: Baseline 2024 as a fixed feature set, not a rolling Baseline target. Verify physical label printing separately. | [Frontend](reference/frontend.md#labo-net-foundation) |
+| Labo net foundation | Use system sans with OS Japanese fallbacks and tabular measurement figures. One density: airy between sections, compact inside rows, generous control targets. | [Frontend](reference/frontend.md#labo-net-foundation) |
+| Labo net foundation | Launch with light only. Dark proves the mechanism in `/styleguide` only. The styleguide is dev/QA-only, absent from release output and navigation, with no authenticated API calls and synthetic data only. | [Frontend](reference/frontend.md#theme-and-styleguide) |
+| Labo net foundation | Namespace semantic tokens `--ln-*`. Library components will use CSS Modules in `@layer components`, under `src/ui/<Name>/`. | [Frontend](reference/frontend.md#labo-net-foundation) |
+
 See [project status](STATUS.md) for open questions and the [archives](archive/README.md) for dated evidence.

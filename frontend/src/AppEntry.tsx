@@ -5,6 +5,10 @@ import PageLoader from './components/PageLoader';
 import { useIsDesktopApp } from './hooks/useIsDesktopApp';
 
 const App = lazy(() => import('./App'));
+const Styleguide =
+  import.meta.env.DEV || import.meta.env.MODE === 'labo-qa'
+    ? lazy(() => import('./styleguide/Styleguide'))
+    : null;
 // Administration stays desktop-only; the retired personal portal is not mounted.
 export default function AppEntry() {
   const [path, setPath] = useState(window.location.pathname);
@@ -23,6 +27,13 @@ export default function AppEntry() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
   if (blockedAdministration || retiredSharing) return null;
+  if (Styleguide && path === '/styleguide') {
+    return (
+      <Suspense fallback={null}>
+        <Styleguide />
+      </Suspense>
+    );
+  }
   const t = createTranslator(getStoredInterfaceLanguage() ?? 'fr');
   return (
     <Suspense

@@ -116,3 +116,25 @@ in `@layer components`, and use only `--ln-*` roles. Pages compose through the
 component's public props and layout wrappers; page CSS never targets library
 internals. Remove an old token only once nothing uses it. No existing screens
 or rules are migrated in the foundation.
+
+### Theme and styleguide
+
+Use [Baseline 2024](https://web.dev/baseline/2024) as the fixed feature ceiling
+for Labo net. This is a compatibility policy, not a change to the existing Vite
+build target. Physical label printing remains a separate verification step.
+
+From `frontend/`, run `npm run dev -- --host 127.0.0.1` and open
+<http://127.0.0.1:5173/styleguide>. Add `?theme=dark` for dark. No Django
+server or sign-in is needed. The route has no navigation link and no application
+API calls. Vite compiles the lazy import out of release builds; `npm run build`
+checks the output. The visual runner is the only supported QA build entry point
+(`labo-qa` is its compile-time Vite mode, not a release mode).
+
+The specimen root renders with `data-theme="labo-light"` or `data-theme="labo-dark"`
+on its first render and neither changes the document color scheme nor themes the
+workspace. A future preference should resolve an allow-listed persisted value
+before first paint (server-rendered theme attribute or an approved pre-paint
+bootstrap, with light as fallback); place the attribute on a common ancestor of
+both the mounted workspace and its portal host. React reads the resolved value
+rather than re-resolving it after mount. Portals inherit in the DOM, not from
+React ownership. Leave the print layer and the separate QR popup unchanged.
