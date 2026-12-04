@@ -60,7 +60,9 @@ function Invoke-RemoteCommand {
         # The broker's apply mode reads the operator's typed confirmation from
         # stdin, and plink -batch never reads stdin. The interactive form drops
         # -batch and adds -t for a remote pty; -hostkey still pins the host key
-        # (a mismatch aborts), so no prompt can appear.
+        # (a mismatch aborts). Without -batch plink can still prompt for a key
+        # passphrase or a password; the migration confirmation is a separate,
+        # later step that the broker refuses on anything else.
         [switch]$Interactive
     )
 
@@ -322,10 +324,12 @@ try {
         if ($brokerMode -eq 'apply') {
             # plink -batch never forwards stdin, so the typed confirmation could
             # not reach the broker from this script. Apply therefore runs without
-            # -batch (with -t for the remote pty): -hostkey still pins the host
-            # key, so nothing can prompt, and the operator types the confirmation
-            # at the MIGRATION_CONFIRM prompt, after the plan is printed. If this
-            # console has no stdin, the broker gets EOF and refuses (fail closed).
+            # -batch (with -t for the remote pty); -hostkey still pins the host
+            # key, so a mismatch aborts, and although plink may prompt for a key
+            # passphrase or password, the migration confirmation itself is a
+            # separate step: the operator types it at the MIGRATION_CONFIRM
+            # prompt, after the plan is printed. If this console has no stdin,
+            # the broker gets EOF and refuses (fail closed).
             Invoke-RemoteCommand -Label "Migration broker ($brokerMode)" -Command $migrationCommand -Interactive | Out-Null
         }
         else {
