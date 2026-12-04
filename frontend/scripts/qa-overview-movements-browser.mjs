@@ -283,8 +283,39 @@ async function openOverview(
           temperature_history: [],
         });
       }
-      if (path === '/api/boxes/901/temperature-setpoints/')
-        return json({ results: [] });
+      if (path === '/api/boxes/901/temperature-setpoints/') {
+        const localFill = (
+          zone,
+          intervalStart,
+          intervalEnd,
+          temperature,
+          bounds,
+        ) => ({
+          id: `synthetic-fill-${zone.id}`,
+          source_kind: 'zone_setpoint',
+          zone_id: zone.id,
+          zone_name: zone.name,
+          iso_year: 2026,
+          iso_week: 37,
+          interval_start: intervalStart,
+          interval_end: intervalEnd,
+          temperature_c: temperature,
+          ...bounds,
+        });
+        return json({
+          results:
+            redacted && orgId === alpha.id
+              ? [
+                  localFill(originZone, '2026-09-07', '2026-09-09', '0', {
+                    display_ends_at: morningMove.moved_at,
+                  }),
+                  localFill(destinationZone, '2026-09-09', '2026-09-13', '15', {
+                    display_starts_at: eveningMove.moved_at,
+                  }),
+                ]
+              : [],
+        });
+      }
       if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
         return json(emptyPage);
       return reject();
@@ -386,6 +417,24 @@ test('Overview desktop shows recorded moves and filters them with the range cont
 test('Overview keeps both cross-organization markers and only shows the visible endpoints', async (t) => {
   const { card } = await openOverview(t, { redacted: true });
   await expectMoves(card, 3);
+
+  const curve = plot(card).locator('path.bio-trend-line.is-temperature');
+  await curve.waitFor({ state: 'attached' });
+  const path = await curve.getAttribute('d');
+  const spans = [...path.matchAll(/M([\d.]+),[\d.]+H([\d.]+)/g)];
+  assert.equal(spans.length, 2);
+  assert.doesNotMatch(path, /[LV]/, 'The path must not bridge the masked stay');
+  const markerX = async (timestamp) =>
+    marker(card, timestamp).evaluate(
+      (node) => node.transform.baseVal.getItem(0).matrix.e,
+    );
+  assert.ok(
+    Math.abs(Number(spans[0][2]) - (await markerX('06:00:00'))) < 0.001,
+  );
+  assert.ok(
+    Math.abs(Number(spans[1][1]) - (await markerX('18:00:00'))) < 0.001,
+  );
+  assert.ok(Number(spans[0][2]) < Number(spans[1][1]));
 
   for (const [timestamp, visibleZone] of [
     ['06:00:00', originZone.name],

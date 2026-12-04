@@ -46,7 +46,11 @@ ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.IntermediateMigrationCompatibilityTests."
     "test_old_code_inserts_succeed_after_0009_and_at_head",
 }
-PERIOD_TEMPERATURE_LABELS = ("apps.cultures.test_record_period_temperature",)
+BOX_TEMPERATURE_LABELS = (
+    "apps.cultures.test_record_period_temperature",
+    "apps.cultures.test_box_historical_temperature_api",
+    "apps.cultures.test_box_temperature_setpoints",
+)
 SPECIES_REQUIRED = {
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",
     *(
@@ -415,7 +419,7 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    PERIOD_TEMPERATURE_LABELS,
+                    BOX_TEMPERATURE_LABELS,
                     template=template,
                     suffix="period_temperature",
                 )
