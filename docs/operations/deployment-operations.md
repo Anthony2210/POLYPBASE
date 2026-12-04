@@ -1214,9 +1214,10 @@ includes `/etc/letsencrypt/options-ssl-nginx.conf` and sets
 The repository template `deploy/nginx/polypbase.conf` is the source of truth
 for that file: its 443 block matches the live one directive for directive,
 plus the Host guard (`return 444` for any other host), and the template adds a
-`default_server` on 443 that rejects unknown names at the TLS handshake
-(`ssl_reject_handshake on;`, nginx >= 1.19.4) and a `default_server` on 80 that
-returns 444. Applying the template therefore changes nothing on the site
+`default_server` on 443 that rejects unknown SNI names at the TLS handshake
+(`ssl_reject_handshake on;`, nginx >= 1.19.4) and closes any other request on
+that socket without a response (`return 444;`), plus a `default_server` on 80
+that returns 444. Applying the template therefore changes nothing on the site
 except those guards.
 
 ### Applying the template on the VM
@@ -1265,8 +1266,12 @@ Run these steps on the VM, from the production checkout
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
    # Expected: 301 https://polypbase.org/
 
-   # Unknown Host with valid SNI: the connection is closed, curl reports 000.
-   curl -sk --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
+   # Unknown Host with valid SNI, forced to HTTP/1.1 so the override stays a
+   # real Host header: nginx routes each request by its Host header (the SNI
+   # name only selects the certificate), so an unknown Host matches no
+   # server_name and lands in the default_server on 443, which closes the
+   # connection; curl reports 000.
+   curl -sk --http1.1 --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
    # Expected: 000
 
    # No SNI (bare IP): the handshake itself is rejected, curl reports 000.

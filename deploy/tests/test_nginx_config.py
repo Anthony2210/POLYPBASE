@@ -197,7 +197,11 @@ class NginxConfigTests(unittest.TestCase):
         ]
         self.assertEqual(len(default_443), 1)
         self.assertIn("listen [::]:443 ssl default_server;", default_443[0])
+        self.assertIn("server_name _;", default_443[0])
         self.assertIn("ssl_reject_handshake on;", default_443[0])
+        # A valid SNI with an unknown Host header lands in this block too:
+        # close the connection without a response (no stock welcome page).
+        self.assertIn("return 444;", default_443[0])
 
         default_80 = [
             block
