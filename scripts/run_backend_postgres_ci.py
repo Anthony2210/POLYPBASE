@@ -26,6 +26,7 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health",
     "apps.cultures.test_data_health_command",
     "apps.cultures.test_data_health_history",
+    "apps.cultures.test_data_health_classification",
 )
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
 ACCOUNTS_REQUIRED = {
