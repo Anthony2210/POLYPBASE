@@ -4,9 +4,12 @@ import { createTranslator, getStoredInterfaceLanguage } from './i18n';
 import PageLoader from './components/PageLoader';
 import { useIsDesktopApp } from './hooks/useIsDesktopApp';
 
+// Non-Vite consumers, including the entry routing harness, default to off.
+declare const __LABO_STYLEGUIDE__: boolean;
+
 const App = lazy(() => import('./App'));
 const Styleguide =
-  import.meta.env.DEV || import.meta.env.MODE === 'labo-qa'
+  typeof __LABO_STYLEGUIDE__ !== 'undefined' && __LABO_STYLEGUIDE__
     ? lazy(() => import('./styleguide/Styleguide'))
     : null;
 // Administration stays desktop-only; the retired personal portal is not mounted.
