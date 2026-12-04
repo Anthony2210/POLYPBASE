@@ -81,3 +81,38 @@ A species already used by the institution offers the same actions with or withou
 ## CSS cascade
 
 `frontend/src/styles/index.css` defines the `tokens`, `base`, `layout`, `components`, `pages`, `responsive`, and `print` layers in that order. Put shared variables in `tokens.css`, reusable patterns in `components/`, and view-specific compositions in `pages/`. Device-specific adjustments belong in the `responsive` or `print` layers; do not create an unlayered stylesheet to override a component. Use the existing color, spacing, and text tokens before introducing a variant.
+
+## Labo net foundation
+
+The new [`--ln-*` roles](../../frontend/src/labo/) are scoped to a Labo net theme root.
+The palette defines canvas, panel and overlay surfaces; primary and secondary text;
+accent and on-accent text; divider, control border and focus; and alive, dead, warning,
+neutral, temperature, ephyrae and info foreground/surface pairs. Palette literals
+belong only in the theme. [`contrast.mjs`](../../frontend/src/labo/contrast.mjs)
+declares supported pairings: 4.5:1 for text, 3:1 for marks. Do not mix role pairs
+without adding a checked pairing. The foundation also defines a five-step type scale,
+leading, weights, spacing, corner radii, focus geometry, overlay elevation and
+workspace-local stacking roles. Use `--ln-numeric` for measurements and `--ln-target`
+for interactive targets (40 CSS px normally, 48 CSS px for a coarse primary pointer).
+Adapt layouts to available space, not device models.
+
+Map by intent, not by a mechanical rename. These are migration candidates, not aliases:
+
+| Existing token or use | Labo net role |
+|---|---|
+| `--color-page`, `--color-surface`, `--color-surface-subtle` | `--ln-surface-canvas`, `--ln-surface-panel` or `--ln-surface-overlay`, by layer of the UI |
+| `--color-ink`, `--color-ink-soft`, `--color-muted` | `--ln-text`, `--ln-text-secondary` |
+| `--color-line*` | `--ln-divider` for a separator; `--ln-control-border` for a control boundary |
+| `--color-primary`, `--color-on-solid` | `--ln-accent`, `--ln-on-accent` on an accent fill |
+| `--shadow-focus` | `--ln-focus` with `--ln-focus-width` and `--ln-focus-offset` |
+| `--color-success*`, `--color-danger*`, `--color-warning*` | `--ln-alive*`, `--ln-dead*`, `--ln-warning*` for their actual status meanings; not generic action or feedback aliases |
+| `--color-temperature`, `--color-ephyrae`, `--color-surface-info` | `--ln-temperature`, `--ln-ephyrae`, `--ln-info-surface` with `--ln-info` |
+| `--font-body`, `--font-display`, `--font-size-ui-*`, `--line-height-*`, `--font-weight-*` | `--ln-font`, `--ln-type-*`, `--ln-leading-*`, `--ln-weight-*` |
+| `--space-*`, `--radius-*`, `--shadow-float` | `--ln-space-*`, `--ln-radius-*`, `--ln-elevation-overlay` |
+| `--control-height*`, `--touch-target`, literal overlay z-index | `--ln-target*`, `--ln-z-*` |
+
+New library components live under `src/ui/<Name>/`, with co-located CSS Modules
+in `@layer components`, and use only `--ln-*` roles. Pages compose through the
+component's public props and layout wrappers; page CSS never targets library
+internals. Remove an old token only once nothing uses it. No existing screens
+or rules are migrated in the foundation.
