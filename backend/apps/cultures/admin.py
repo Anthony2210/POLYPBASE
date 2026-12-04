@@ -62,8 +62,15 @@ class BoxAdmin(admin.ModelAdmin):
         # The current location changes only through the movement services, and
         # the planned weekday only through its audited service, on both forms.
         # Box.save() also never writes it from a full save of a stale instance.
+        # Status and its stop fields change only through the lifecycle
+        # services, which close the location periods and write the audit; an
+        # inactive box keeps no current location.
         readonly_fields = tuple(super().get_readonly_fields(request, obj)) + (
             "planned_weekday",
+            "status",
+            "stop_reason",
+            "stop_reason_missing_from_history",
+            "deactivated_on",
         )
         return (
             readonly_fields + ("thermal_zone",) if obj is not None else readonly_fields
