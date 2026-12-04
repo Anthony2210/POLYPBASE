@@ -439,7 +439,7 @@ export type BoxMovement = {
   has_origin_link?: boolean;
   has_destination_link?: boolean;
   from_thermal_zone: ThermalZoneSummary | null;
-  to_thermal_zone: ThermalZoneSummary;
+  to_thermal_zone: ThermalZoneSummary | null;
   moved_at: string;
   notes: string;
   user: string | null;

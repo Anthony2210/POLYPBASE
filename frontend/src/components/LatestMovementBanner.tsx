@@ -60,7 +60,9 @@ export type LatestMovementBannerProps = {
 };
 
 type MovementDraft = {
-  movement: BoxMovement;
+  movement: BoxMovement & {
+    to_thermal_zone: NonNullable<BoxMovement['to_thermal_zone']>;
+  };
   capabilities: ReturnType<typeof movementCorrectionCapabilities>;
   time: string;
   destination: number;
@@ -163,11 +165,13 @@ function MovementBannerState({
   );
 
   function openEditor(target = movement) {
+    const destination = target?.to_thermal_zone;
     const targetCapabilities = target
       ? movementCorrectionCapabilities(displayedBox, target)
       : null;
     if (
       !target ||
+      !destination ||
       !targetCapabilities ||
       !canEdit ||
       !canCorrectMovement(targetCapabilities) ||
@@ -177,10 +181,10 @@ function MovementBannerState({
     )
       return;
     setDraft({
-      movement: { ...target },
+      movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
       time: toParisMovementInput(target.moved_at) ?? '',
-      destination: target.to_thermal_zone.id,
+      destination: destination.id,
       notes: target.notes,
     });
     setError(null);
@@ -550,7 +554,7 @@ function MovementBannerState({
           />
           <MovementZoneMetric
             label={t('movementDestination')}
-            value={movement.to_thermal_zone.name}
+            value={movement.to_thermal_zone?.name ?? t('historyNoDestination')}
           />
         </div>
         <div className="last-reading-comment">

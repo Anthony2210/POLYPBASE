@@ -102,7 +102,14 @@ const locations = [
   },
 ].map((location) => ({ ...location, end_date_unknown: false, notes: '' }));
 
-function overviewBox(isAlpha, partial) {
+function overviewBox(isAlpha, partial, redacted) {
+  const visibleMoves = (partial ? recentMoves : movements).map((movement) => {
+    if (!redacted) return movement;
+    if (movement === morningMove) return { ...movement, to_thermal_zone: null };
+    if (movement === eveningMove)
+      return { ...movement, from_thermal_zone: null };
+    return movement;
+  });
   return {
     // Reuse the box id across synthetic contexts to catch id-keyed client state.
     id: 901,
@@ -118,7 +125,7 @@ function overviewBox(isAlpha, partial) {
     },
     thermal_zone: isAlpha ? derivedZone : null,
     locations: isAlpha ? locations : [],
-    movements: isAlpha ? (partial ? recentMoves : movements) : [],
+    movements: isAlpha ? visibleMoves : [],
     measurements: partial ? measurements.slice(1) : measurements,
     temperatures: [],
   };
@@ -173,7 +180,10 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function openOverview(t, { tablet = false, partial = false } = {}) {
+async function openOverview(
+  t,
+  { tablet = false, partial = false, redacted = false } = {},
+) {
   const context = await browser.newContext({
     viewport: tablet
       ? { width: 960, height: 600 }
@@ -254,7 +264,7 @@ async function openOverview(t, { tablet = false, partial = false } = {}) {
           history_start_date: cutoff,
           history_end_date: today,
           complete_history: !partial,
-          results: [overviewBox(orgId === alpha.id, partial)],
+          results: [overviewBox(orgId === alpha.id, partial, redacted)],
         });
       }
       if (path === '/api/boxes/901/' && partial && orgId === alpha.id) {
@@ -369,6 +379,27 @@ test('Overview desktop shows recorded moves and filters them with the range cont
     0,
     'The recorded initial placement is not a chart marker',
   );
+});
+
+test('Overview keeps both cross-organization markers and only shows the visible endpoints', async (t) => {
+  const { card } = await openOverview(t, { redacted: true });
+  await expectMoves(card, 3);
+
+  for (const [timestamp, visibleZone] of [
+    ['06:00:00', originZone.name],
+    ['18:00:00', destinationZone.name],
+  ]) {
+    const control = marker(card, timestamp);
+    assert.equal(await control.count(), 1);
+    await control.press('Enter');
+    const tooltip = card.getByRole('group', { name: markerName(timestamp) });
+    await tooltip.getByText(visibleZone, { exact: true }).waitFor();
+    assert.doesNotMatch(await tooltip.textContent(), /Synthetic Transfer|→/);
+    assert.doesNotMatch(
+      await control.getAttribute('aria-label'),
+      /Synthetic Transfer/,
+    );
+  }
 });
 
 test('Overview touch tablet reveals a recorded move without an origin', async (t) => {

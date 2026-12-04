@@ -193,6 +193,7 @@ export function movementCorrectionCapabilities(
     'reactivation',
     'unclassified',
   ].includes(movement.kind ?? 'unclassified');
+  const destination = movement.to_thermal_zone;
   const destinationLinked = movement.has_destination_link === true;
   const openPeriods =
     'locations' in box
@@ -207,6 +208,8 @@ export function movementCorrectionCapabilities(
       notes &&
       movement.kind === 'ordinary' &&
       hasTimestamp(movement.moved_at) &&
+      destination !== null &&
+      movement.from_thermal_zone !== null &&
       destinationLinked &&
       movement.has_origin_link === true,
     destination:
@@ -216,7 +219,8 @@ export function movementCorrectionCapabilities(
       'movements' in box &&
       Number.isFinite(Date.parse(movement.moved_at)) &&
       box.status === 'active' &&
-      box.thermal_zone?.id === movement.to_thermal_zone.id &&
+      destination !== null &&
+      box.thermal_zone?.id === destination.id &&
       latestPersistedMovement(box)?.id === movement.id &&
       !box.movements.some(
         (other) =>

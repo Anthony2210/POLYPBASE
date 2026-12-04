@@ -490,6 +490,35 @@ for (const language of ['fr', 'en']) {
   }
 }
 
+test('a redacted destination keeps the latest movement visible but does not open a correction', () => {
+  const latest = movement({ to_thermal_zone: null });
+  const h = bannerHarness({
+    box: box({
+      movements: [
+        movement({ id: 11, moved_at: '2026-07-01T10:00:00Z' }),
+        latest,
+      ],
+    }),
+  });
+  assert.equal(
+    h.find((node) => node.type === 'time').props.dateTime,
+    latest.moved_at,
+  );
+  assert.ok(text(h.tree).includes(origin.name));
+  assert.ok(text(h.tree).includes(h.t('historyNoDestination')));
+  assert.ok(!text(h.tree).includes(destination.name));
+  assert.equal(h.button('movementCorrect'), undefined);
+});
+
+test('a redacted origin is never inferred in a destination correction', () => {
+  const latest = movement({ from_thermal_zone: null });
+  const h = bannerHarness({ box: box({ movements: [latest] }) });
+  h.click('movementCorrect');
+  assert.equal(h.field('origin').props.value, h.t('movementNoOrigin'));
+  assert.equal(h.field('date').props.readOnly, true);
+  assert.equal(h.field('destination').props.value, destination.id);
+});
+
 test('pencil opens a prefilled inline editor with immutable origin and scoped active destinations; cancel discards changes', () => {
   const h = bannerHarness();
   h.click('movementCorrect');
