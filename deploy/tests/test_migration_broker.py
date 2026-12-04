@@ -12,9 +12,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -209,7 +212,7 @@ class LockParentTests(unittest.TestCase):
                 )
             )
             run = stack.enter_context(
-                patch.object(broker.subprocess, "run", return_value=result)
+                patch.object(broker, "run_child", return_value=result)
             )
             self.assertFalse(broker.web_account_can_write(Path("/var/lib/polypbase")))
         self.assertEqual(
@@ -219,6 +222,7 @@ class LockParentTests(unittest.TestCase):
         kwargs = run.call_args.kwargs
         self.assertEqual((kwargs["user"], kwargs["group"]), (999, 999))
         self.assertEqual(kwargs["extra_groups"], [])
+        self.assertEqual(kwargs["timeout"], 30)
 
     def test_lock_path_is_root_owned_and_outside_the_web_tree(self):
         self.assertEqual(broker.LOCK_FILE.as_posix(), "/var/lib/polypbase/deploy.lock")
@@ -598,6 +602,80 @@ class CiTests(unittest.TestCase):
                 )
 
 
+class UvCacheTests(unittest.TestCase):
+    """The uv cache directory is part of the one-time install, checked early."""
+
+    def check(self, side_effect):
+        with patch.object(broker, "require_path", side_effect=side_effect) as guard:
+            try:
+                result = broker.require_uv_cache()
+            except broker.BrokerError as error:
+                return None, str(error), guard
+        return result, None, guard
+
+    @staticmethod
+    def info(mode):
+        return types.SimpleNamespace(st_mode=stat.S_IFDIR | mode, st_uid=0)
+
+    def test_root_owned_0700_cache_accepted(self):
+        result, error, guard = self.check(lambda path, **kwargs: self.info(0o700))
+        self.assertIsNone(error)
+        self.assertEqual(result.st_mode, stat.S_IFDIR | 0o700)
+        self.assertEqual(
+            [call.args[0] for call in guard.call_args_list],
+            [broker.UV_CACHE.parent, broker.UV_CACHE],
+        )
+        for call in guard.call_args_list:
+            self.assertEqual(call.kwargs, {"directory": True})
+
+    def test_missing_cache_names_the_path_and_the_install_command(self):
+        def missing(path, **kwargs):
+            if path == broker.UV_CACHE:
+                raise FileNotFoundError(path)
+            return self.info(0o700)
+
+        _, error, _ = self.check(missing)
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE), error)
+        self.assertIn(f"install -d -o root -g root -m 0700 {broker.UV_CACHE}", error)
+
+    def test_missing_parent_names_the_parent_and_its_install_command(self):
+        _, error, _ = self.check(FileNotFoundError(broker.UV_CACHE.parent))
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE.parent), error)
+        self.assertIn(
+            f"install -d -o root -g root -m 0700 {broker.UV_CACHE.parent}", error
+        )
+
+    def test_unsafe_cache_names_the_path_and_the_fix(self):
+        def unsafe(path, **kwargs):
+            raise broker.BrokerError(f"unsafe trusted path {path}")
+
+        _, error, _ = self.check(unsafe)
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE.parent), error)
+        self.assertIn("install -d -o root -g root -m 0700", error)
+
+    def test_wrong_mode_names_the_path_and_the_chmod_fix(self):
+        for mode in (0o755, 0o750, 0o777):
+            with self.subTest(parent_mode=oct(mode)):
+                _, error, _ = self.check(lambda path, **kwargs: self.info(mode))
+                self.assertIsNotNone(error)
+                self.assertIn(str(broker.UV_CACHE.parent), error)
+                self.assertIn("chmod 0700", error)
+                self.assertIn("chown root:root", error)
+        for mode in (0o755, 0o750, 0o777):
+            with self.subTest(cache_mode=oct(mode)):
+
+                def wrong_cache(path, **kwargs):
+                    return self.info(0o700 if path == broker.UV_CACHE.parent else mode)
+
+                _, error, _ = self.check(wrong_cache)
+                self.assertIsNotNone(error)
+                self.assertIn(str(broker.UV_CACHE), error)
+                self.assertIn("chmod 0700", error)
+
+
 class StageTests(unittest.TestCase):
     """Staging exports from the root-owned mirror and installs wheels only."""
 
@@ -616,13 +694,13 @@ class StageTests(unittest.TestCase):
         archive.wait.return_value = 0
 
         def popen(argv, **kwargs):
-            self.calls.append(("popen", argv, kwargs))
+            self.calls.append(("spawn", argv, kwargs))
             return archive
 
-        def run(argv, **kwargs):
-            self.calls.append(("run", argv, kwargs))
+        def run_child(command, **kwargs):
+            self.calls.append(("run", command, kwargs))
             source = self.release / "source"
-            if argv[0] == broker.TAR:
+            if command[0] == broker.TAR:
                 (source / "backend").mkdir()
                 if self.with_env_file:
                     (source / "backend/.env").write_text("fixture", encoding="utf-8")
@@ -631,8 +709,8 @@ class StageTests(unittest.TestCase):
                 (source / ".venv/bin/python").write_text("", encoding="utf-8")
             return types.SimpleNamespace(returncode=0)
 
-        stack.enter_context(patch.object(broker.subprocess, "Popen", side_effect=popen))
-        stack.enter_context(patch.object(broker.subprocess, "run", side_effect=run))
+        stack.enter_context(patch.object(broker, "spawn", side_effect=popen))
+        stack.enter_context(patch.object(broker, "run_child", side_effect=run_child))
 
     def test_exports_from_mirror_and_installs_locked_wheels(self):
         self.guard.reset_mock()
@@ -668,9 +746,15 @@ class StageTests(unittest.TestCase):
 
 
 class BackupTests(unittest.TestCase):
-    def take(self, stdout, returncode=0):
+    def take(self, stdout, returncode=0, waits=None, alive=False):
         backup = types.SimpleNamespace(pw_uid=1200, pw_gid=1200)
-        result = types.SimpleNamespace(returncode=returncode, stdout=stdout)
+        process = Mock()
+        process.stdout = io.StringIO(stdout)
+        if waits is None:
+            process.wait.return_value = returncode
+        else:
+            process.wait.side_effect = waits
+        process.poll.return_value = None if alive else returncode
         with ExitStack() as stack:
             stack.enter_context(
                 patch.dict(
@@ -679,21 +763,43 @@ class BackupTests(unittest.TestCase):
                 )
             )
             stack.enter_context(patch.object(broker, "require_path"))
-            run = stack.enter_context(
-                patch.object(broker.subprocess, "run", return_value=result)
+            spawn = stack.enter_context(
+                patch.object(broker, "spawn", return_value=process)
             )
-            path = broker.take_backup(TARGET, broker.Output())
-        self.assertEqual(run.call_args.args[0], [str(broker.BACKUP_BROKER), TARGET])
-        kwargs = run.call_args.kwargs
+            result = broker.take_backup(TARGET, broker.Output())
+        self.assertEqual(spawn.call_args.args[0], [str(broker.BACKUP_BROKER), TARGET])
+        kwargs = spawn.call_args.kwargs
         self.assertEqual(
             (kwargs["user"], kwargs["group"], kwargs["extra_groups"]), (1200, 1200, [])
         )
         self.assertEqual(kwargs["env"], broker.SAFE_ENV)
-        return path
+        # The backup child is protected: it is never signaled on an interrupt.
+        self.assertTrue(kwargs["protected"])
+        return result
 
     def test_backup_ok_path_returned(self):
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(self.take(f"BACKUP_OK {BACKUP}\n"), BACKUP)
+            path, interrupt = self.take(f"BACKUP_OK {BACKUP}\n")
+        self.assertEqual(path, BACKUP)
+        self.assertIsNone(interrupt)
+
+    def test_interrupt_during_backup_waits_and_returns_the_path(self):
+        interruption = broker.Interrupted("signal SIGINT")
+        with redirect_stdout(io.StringIO()):
+            path, interrupt = self.take(
+                f"BACKUP_OK {BACKUP}\n", waits=[interruption, 0]
+            )
+        self.assertEqual(path, BACKUP)
+        self.assertIs(interrupt, interruption)
+
+    def test_backup_timeout_reports_a_possible_incomplete_dump(self):
+        with redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(broker.BrokerError, "dump may be incomplete"):
+                self.take(
+                    "",
+                    waits=[subprocess.TimeoutExpired(cmd="backup", timeout=1)],
+                    alive=True,
+                )
 
     def test_backup_failures_refused(self):
         other = BACKUP.replace(TARGET[:8], "ffffffff")
@@ -716,6 +822,12 @@ class BackupTests(unittest.TestCase):
                 self.assertRaises(broker.BrokerError),
             ):
                 self.take(stdout, status)
+        # An interrupt while the backup fails still reports the backup failure.
+        with (
+            redirect_stdout(io.StringIO()),
+            self.assertRaisesRegex(broker.BrokerError, "BACKUP_OK"),
+        ):
+            self.take("", waits=[broker.Interrupted("signal SIGHUP"), 1])
 
 
 class ConfirmTests(unittest.TestCase):
@@ -766,9 +878,22 @@ class ConfirmTests(unittest.TestCase):
                     TARGET, broker.Output(), stream=io.StringIO(f"apply {TARGET[:8]}\n")
                 )
 
+    def test_eof_without_any_line_refused(self):
+        # A client with no usable stdin (for example plink -batch) gives the
+        # broker EOF: select reports readable, readline returns "".
+        stream = io.StringIO("")
+        with (
+            patch.object(broker.select, "select", return_value=([stream], [], [])),
+            redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaisesRegex(
+                broker.BrokerError, "confirmation did not match"
+            ):
+                broker.confirm(TARGET, broker.Output(), stream=stream)
 
-class FlowTests(unittest.TestCase):
-    """run() with every boundary recorded; asserts what never happens."""
+
+class FlowFixture(unittest.TestCase):
+    """run() with every boundary recorded; shared by the flow test classes."""
 
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -797,6 +922,7 @@ class FlowTests(unittest.TestCase):
             "require_path": None,
             "load_config": lambda: CONFIG,
             "isolated_accounts": lambda: (1100, 1100),
+            "require_uv_cache": None,
             "acquire_lock": lambda: 9,
             "update_mirror": None,
             "require_on_origin_main": None,
@@ -805,7 +931,7 @@ class FlowTests(unittest.TestCase):
             "require_database_identity": None,
             "migration_plan": lambda: self.plans.pop(0),
             "pending": lambda: self.pending.pop(0),
-            "take_backup": lambda: BACKUP,
+            "take_backup": lambda: (BACKUP, None),
         }
         for name, result in boundaries.items():
             stack.enter_context(
@@ -861,6 +987,29 @@ class FlowTests(unittest.TestCase):
     def applied(self):
         return [event for event in self.events if event.startswith("migrate ")]
 
+    def run_broker_raw(self, mode):
+        """Like run_broker, but returns the raised exception as the last item."""
+        shutil.rmtree(self.state_dir / "releases", ignore_errors=True)
+        state = broker.State(mode, TARGET)
+        output = broker.Output()
+        stdout, stderr = io.StringIO(), io.StringIO()
+        error = None
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            try:
+                broker.run(
+                    state,
+                    output,
+                    state_dir=self.state_dir,
+                    stdin=io.StringIO(self.typed),
+                )
+            except BaseException as caught:
+                error = caught
+        return state, output, stdout.getvalue(), stderr.getvalue(), error
+
+
+class FlowTests(FlowFixture):
+    """run() with every boundary recorded; asserts what never happens."""
+
     def test_apply_order(self):
         status, state, stdout, _ = self.run_broker("apply")
         self.assertEqual(status, 0)
@@ -871,6 +1020,7 @@ class FlowTests(unittest.TestCase):
             [
                 "load_config",
                 "isolated_accounts",
+                "require_uv_cache",
                 "acquire_lock",
                 "update_mirror",
                 "require_on_origin_main",
@@ -937,6 +1087,7 @@ class FlowTests(unittest.TestCase):
 
     def test_refusals_before_staging(self):
         for boundary, step in (
+            ("require_uv_cache", "uv cache"),
             ("acquire_lock", "lock"),
             ("require_on_origin_main", "origin/main"),
             ("require_verified_ci", "GitHub CI"),
@@ -1055,6 +1206,608 @@ class FlowTests(unittest.TestCase):
         broker.remove_staged_source(state)
         self.assertFalse((state.release / "source").exists())
         self.assertTrue((state.release / "migration.log").exists())
+
+
+class BrokenStream:
+    """A terminal whose fd is gone (SSH disconnect): every write fails."""
+
+    def write(self, text):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    def flush(self):
+        raise BrokenPipeError(32, "Broken pipe")
+
+
+class InterruptBeforeMigrateTests(FlowFixture):
+    """An interruption before migrate refuses cleanly and keeps the order."""
+
+    def report(self, state, output, error):
+        stream = io.StringIO()
+        with redirect_stderr(stream):
+            broker.report_failure(state, output, str(error))
+        if output.log is not None:
+            output.log.close()
+        return stream.getvalue()
+
+    def test_interrupt_during_confirmation_refuses_before_backup(self):
+        with patch.object(
+            broker, "confirm", side_effect=broker.Interrupted("signal SIGHUP")
+        ):
+            state, output, _, _, error = self.run_broker_raw("apply")
+        self.assertIsInstance(error, broker.Interrupted)
+        self.assertNotIn("take_backup", self.events)
+        self.assertEqual(self.applied(), [])
+        self.assertEqual(state.step, "confirmation")
+        self.assertEqual(state.schema, "unchanged")
+        self.assertIsNone(state.backup)
+        text = self.report(state, output, error)
+        self.assertIn("MIGRATION_ERROR step=confirmation schema=unchanged", text)
+        self.assertNotIn("MIGRATION_BACKUP", text)
+
+    def test_interrupt_after_backup_prints_the_backup_path(self):
+        with patch.object(
+            broker,
+            "migration_plan",
+            side_effect=[list(PLAN), broker.Interrupted("signal SIGTERM")],
+        ):
+            state, output, _, _, error = self.run_broker_raw("apply")
+        self.assertIsInstance(error, broker.Interrupted)
+        self.assertEqual(state.backup, BACKUP)
+        self.assertEqual(self.applied(), [])
+        self.assertEqual(state.schema, "unchanged")
+        text = self.report(state, output, "interrupted (signal SIGTERM)")
+        self.assertIn("MIGRATION_ERROR step=plan recheck schema=unchanged", text)
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", text)
+
+
+class OutputTerminalTests(unittest.TestCase):
+    def test_line_survives_a_dead_terminal_and_stays_in_the_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log_path = Path(directory) / "migration.log"
+            output = broker.Output()
+            with patch.object(broker.os, "O_NOFOLLOW", 0, create=True):
+                output.open_log(log_path)
+            with (
+                patch.object(sys, "stdout", BrokenStream()),
+                patch.object(sys, "stderr", BrokenStream()),
+                patch.object(broker, "silence_terminal") as silence,
+            ):
+                output.line("MIGRATION_ERROR step=apply schema=unknown", error=True)
+            silence.assert_called_once()
+            output.log.close()
+            log = log_path.read_text(encoding="utf-8")
+        self.assertIn("MIGRATION_ERROR step=apply schema=unknown", log)
+
+
+class MainInterruptTests(unittest.TestCase):
+    """main() turns an interruption into MIGRATION_ERROR and exit code 1."""
+
+    def run_main(self, error):
+        fake_stderr = io.StringIO()
+        fake_sys = types.SimpleNamespace(
+            flags=types.SimpleNamespace(isolated=True),
+            stdin=io.StringIO(""),
+            stdout=io.StringIO(),
+            stderr=fake_stderr,
+        )
+        cwd = os.getcwd()
+        umask = os.umask(0o077)
+        os.umask(umask)
+        try:
+            with (
+                patch.object(broker, "sys", fake_sys),
+                patch.object(broker.os, "geteuid", return_value=0, create=True),
+                patch.object(broker.os, "getuid", return_value=0, create=True),
+                patch.object(broker, "run", side_effect=error),
+                patch.dict(os.environ, {}, clear=True),
+            ):
+                status = broker.main(["apply", TARGET])
+        finally:
+            os.chdir(cwd)
+        return status, fake_stderr.getvalue()
+
+    def test_interrupt_exits_nonzero_and_reports(self):
+        for error in (broker.Interrupted("signal SIGTERM"), KeyboardInterrupt()):
+            with self.subTest(error=type(error).__name__):
+                status, report = self.run_main(error)
+                self.assertEqual(status, 1)
+                self.assertIn("MIGRATION_ERROR", report)
+                self.assertIn("interrupted", report)
+
+
+@unittest.skipUnless(os.name == "posix", "process groups need POSIX")
+class ShutdownTests(unittest.TestCase):
+    def test_shutdown_stops_children_before_releasing_the_lock(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "deploy.lock"
+            lock.write_bytes(b"")
+            descriptor = os.open(lock, os.O_RDONLY)
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            state = broker.State("apply", TARGET)
+            state.lock = descriptor
+            child = broker.spawn([sys.executable, "-c", "import time; time.sleep(60)"])
+            self.assertEqual(broker._live_children, [child])
+            order = []
+            real_stop = broker.stop_children
+
+            def stop_then_check_lock():
+                real_stop()
+                order.append("stopped")
+                other = os.open(lock, os.O_RDONLY)
+                try:
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    order.append("lock-released-too-early")
+                except OSError:
+                    order.append("lock-still-held")
+                finally:
+                    os.close(other)
+
+            with patch.object(
+                broker, "stop_children", side_effect=stop_then_check_lock
+            ):
+                broker.shutdown(state)
+            self.assertEqual(order, ["stopped", "lock-still-held"])
+            self.assertIsNotNone(child.poll())
+            self.assertEqual(broker._live_children, [])
+            self.assertIsNone(state.lock)
+            # Now the lock is free:
+            other = os.open(lock, os.O_RDONLY)
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.close(other)
+
+
+@unittest.skipUnless(os.name == "posix", "signals, process groups and flock need POSIX")
+class MigrateSignalTests(unittest.TestCase):
+    """A fake long-running migrate child, interrupted by a real signal."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.state_dir = Path(self.temporary.name)
+        self.lock = self.state_dir / "deploy.lock"
+        self.lock.write_bytes(b"")
+        self.processes = []
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(broker, "require_path"))
+        stack.enter_context(
+            patch.object(broker, "web_account_can_write", return_value=False)
+        )
+        stack.enter_context(patch.object(broker, "LOCK_OWNER_UID", os.getuid()))
+        stack.enter_context(patch.object(broker, "load_config", return_value=CONFIG))
+        stack.enter_context(
+            patch.object(
+                broker, "isolated_accounts", return_value=(os.getuid(), os.getgid())
+            )
+        )
+        stack.enter_context(patch.object(broker, "require_uv_cache"))
+        stack.enter_context(
+            patch.object(
+                broker.shutil,
+                "disk_usage",
+                return_value=types.SimpleNamespace(free=2 << 30),
+            )
+        )
+        stack.enter_context(patch.object(broker, "update_mirror"))
+        stack.enter_context(patch.object(broker, "require_on_origin_main"))
+        stack.enter_context(
+            patch.object(broker, "require_verified_ci", return_value=42)
+        )
+        source = self.state_dir / "source"
+        source.mkdir()
+        stack.enter_context(patch.object(broker, "stage_release", return_value=source))
+        stack.enter_context(patch.object(broker, "require_database_identity"))
+        stack.enter_context(
+            patch.object(broker, "migration_plan", return_value=list(PLAN))
+        )
+        self.pending_mock = stack.enter_context(
+            patch.object(broker, "pending", return_value=True)
+        )
+        self.backup_mock = stack.enter_context(
+            patch.object(broker, "take_backup", return_value=(BACKUP, None))
+        )
+        stack.enter_context(patch.object(broker, "confirm"))
+        self.previous = broker.install_signal_handlers()
+        self.addCleanup(broker.restore_signal_handlers, self.previous)
+
+    def fake_spawn(self, sig):
+        real_spawn = broker.spawn
+
+        def spawn_wrapper(command, **kwargs):
+            for key in ("user", "group", "extra_groups", "umask"):
+                kwargs.pop(key, None)
+            signal_on_wait = list(command[-2:]) == ["migrate", "--noinput"]
+            if signal_on_wait:
+                command = [sys.executable, "-c", "import time; time.sleep(60)"]
+            process = real_spawn(command, **kwargs)
+            self.processes.append(process)
+            if signal_on_wait:
+                real_wait = process.wait
+
+                def wait_then_signal(timeout=None):
+                    # The signal is delivered exactly while the broker waits
+                    # for the migrate child, like Ctrl-C through plink -t.
+                    os.kill(os.getpid(), sig)
+                    return real_wait(timeout=timeout)
+
+                process.wait = wait_then_signal
+            return process
+
+        return spawn_wrapper
+
+    def run_apply(self, sig, pending_results=None, broken_terminal=False):
+        if pending_results is not None:
+            self.pending_mock.side_effect = pending_results
+        shutil.rmtree(self.state_dir / "releases", ignore_errors=True)
+        stack = ExitStack()
+        stack.enter_context(
+            patch.object(broker, "spawn", side_effect=self.fake_spawn(sig))
+        )
+        if broken_terminal:
+            stack.enter_context(patch.object(sys, "stdout", BrokenStream()))
+            stack.enter_context(patch.object(sys, "stderr", BrokenStream()))
+            stack.enter_context(patch.object(broker, "silence_terminal"))
+        else:
+            stack.enter_context(redirect_stdout(io.StringIO()))
+            stack.enter_context(redirect_stderr(io.StringIO()))
+        with stack:
+            state = broker.State("apply", TARGET)
+            output = broker.Output()
+            error = None
+            try:
+                broker.run(state, output, state_dir=self.state_dir, lock_path=self.lock)
+            except broker.BrokerError as caught:
+                error = caught
+            if error is not None:
+                broker.report_failure(state, output, str(error))
+            log = ""
+            if state.release is not None:
+                log = (state.release / "migration.log").read_text(encoding="utf-8")
+            if output.log is not None:
+                output.log.close()
+        return state, error, log
+
+    def check_signal(
+        self,
+        sig,
+        pending_results=None,
+        expected_schema="unknown",
+        broken_terminal=False,
+    ):
+        import fcntl
+
+        state, error, log = self.run_apply(sig, pending_results, broken_terminal)
+        # The run refused with the interruption (main turns this into exit 1):
+        self.assertIsNotNone(error)
+        self.assertIn("interrupted during migrate", str(error))
+        self.assertIn(f"signal {signal.Signals(sig).name}", str(error))
+        # The child process group was stopped and reaped:
+        child = self.processes[-1]
+        self.assertIsNotNone(child.poll())
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(child.pid, 0)
+        self.assertEqual(broker._live_children, [])
+        # The read-only check refined the schema state:
+        self.assertEqual(state.schema, expected_schema)
+        self.assertEqual(state.backup, BACKUP)
+        self.backup_mock.assert_called_once()
+        # The deploy lock was still held after the child was reaped; it is
+        # released only when the lock descriptor is closed (in shutdown()).
+        other = os.open(self.lock, os.O_RDONLY)
+        try:
+            with self.assertRaises(OSError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            os.close(other)
+        os.close(state.lock)
+        state.lock = None
+        other = os.open(self.lock, os.O_RDONLY)
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(other, fcntl.LOCK_UN)
+        os.close(other)
+        # The report has the backup path and the schema state; the full
+        # outcome is in the release log even when the terminal is gone.
+        self.assertIn("MIGRATION_START", log)
+        self.assertIn(f"MIGRATION_ERROR step=apply schema={expected_schema}", log)
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", log)
+        self.assertIn("Nothing was restored automatically", log)
+
+    def test_sigint_during_migrate(self):
+        self.check_signal(signal.SIGINT)
+
+    def test_sigterm_during_migrate(self):
+        self.check_signal(signal.SIGTERM)
+
+    def test_sighup_during_migrate(self):
+        self.check_signal(signal.SIGHUP)
+
+    def test_interrupted_migrate_with_nothing_pending_reports_migrated(self):
+        self.check_signal(
+            signal.SIGINT, pending_results=[True, False], expected_schema="migrated"
+        )
+
+    def test_stdout_closed_during_migrate(self):
+        self.check_signal(signal.SIGINT, broken_terminal=True)
+
+
+@unittest.skipUnless(os.name == "posix", "signals, process groups and flock need POSIX")
+class RepeatedSignalTests(unittest.TestCase):
+    """A second real signal during stop_children() must not skip the cleanup."""
+
+    @staticmethod
+    def kill_leftover(child):
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            child.wait(timeout=5)
+        except Exception:
+            pass
+        broker.forget(child)
+
+    def test_second_signal_during_cleanup_still_reaps_before_lock_release(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "deploy.lock"
+            lock.write_bytes(b"")
+            descriptor = os.open(lock, os.O_RDONLY)
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # A child that ignores SIGTERM, so the cleanup needs the grace + SIGKILL.
+            child = broker.spawn(
+                [
+                    sys.executable,
+                    "-c",
+                    "import signal, time; "
+                    "signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)",
+                ]
+            )
+            self.addCleanup(self.kill_leftover, child)
+            previous = broker.install_signal_handlers()
+            self.addCleanup(broker.restore_signal_handlers, previous)
+            # A second real signal arrives while stop_children waits out the grace.
+            timer = threading.Timer(1.0, lambda: os.kill(os.getpid(), signal.SIGINT))
+            timer.start()
+            try:
+                broker.stop_children(grace=2)
+            except BaseException:
+                pass  # on the old code the second signal interrupts the cleanup
+            timer.join()
+            # The child must be reaped even though it ignored SIGTERM:
+            self.assertIsNotNone(child.poll())
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(child.pid, 0)
+            self.assertEqual(broker._live_children, [])
+            # The lock is released only after that, in shutdown():
+            state = broker.State("apply", TARGET)
+            state.lock = descriptor
+            other = os.open(lock, os.O_RDONLY)
+            try:
+                with self.assertRaises(OSError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(other)
+            broker.shutdown(state)
+            other = os.open(lock, os.O_RDONLY)
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(other, fcntl.LOCK_UN)
+            os.close(other)
+
+
+@unittest.skipUnless(os.name == "posix", "signals, process groups and flock need POSIX")
+class BackupInterruptTests(unittest.TestCase):
+    """An interrupt during the backup step never signals the backup child."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.state_dir = Path(self.temporary.name)
+        self.lock = self.state_dir / "deploy.lock"
+        self.lock.write_bytes(b"")
+        self.marker = self.state_dir / "signaled"
+        self.processes = []
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(broker, "require_path"))
+        stack.enter_context(
+            patch.dict(
+                sys.modules,
+                {
+                    "pwd": types.SimpleNamespace(
+                        getpwnam=lambda name: types.SimpleNamespace(
+                            pw_uid=1200, pw_gid=1200
+                        )
+                    )
+                },
+            )
+        )
+        stack.enter_context(
+            patch.object(broker, "web_account_can_write", return_value=False)
+        )
+        stack.enter_context(patch.object(broker, "LOCK_OWNER_UID", os.getuid()))
+        stack.enter_context(patch.object(broker, "load_config", return_value=CONFIG))
+        stack.enter_context(
+            patch.object(
+                broker, "isolated_accounts", return_value=(os.getuid(), os.getgid())
+            )
+        )
+        stack.enter_context(patch.object(broker, "require_uv_cache"))
+        stack.enter_context(
+            patch.object(
+                broker.shutil,
+                "disk_usage",
+                return_value=types.SimpleNamespace(free=2 << 30),
+            )
+        )
+        stack.enter_context(patch.object(broker, "update_mirror"))
+        stack.enter_context(patch.object(broker, "require_on_origin_main"))
+        stack.enter_context(
+            patch.object(broker, "require_verified_ci", return_value=42)
+        )
+        source = self.state_dir / "source"
+        source.mkdir()
+        stack.enter_context(patch.object(broker, "stage_release", return_value=source))
+        stack.enter_context(patch.object(broker, "require_database_identity"))
+        stack.enter_context(
+            patch.object(broker, "migration_plan", return_value=list(PLAN))
+        )
+        stack.enter_context(patch.object(broker, "pending", return_value=True))
+        stack.enter_context(patch.object(broker, "confirm"))
+        # Proves migrate never starts:
+        self.migrate_mock = stack.enter_context(patch.object(broker, "run_as_migrator"))
+        self.previous = broker.install_signal_handlers()
+        self.addCleanup(broker.restore_signal_handlers, self.previous)
+
+    def fake_spawn(self):
+        real_spawn = broker.spawn
+        marker = str(self.marker)
+        backup = str(broker.BACKUP_BROKER)
+        # A fake backup broker: records any SIGTERM, finishes after 1.5 s with
+        # the BACKUP_OK line.
+        child_script = (
+            "import signal, time;"
+            f"signal.signal(signal.SIGTERM, lambda *a: open({marker!r}, 'w').write('x'));"
+            "time.sleep(1.5);"
+            f"print('BACKUP_OK {BACKUP}');"
+        )
+
+        def spawn_wrapper(command, **kwargs):
+            for key in ("user", "group", "extra_groups", "umask"):
+                kwargs.pop(key, None)
+            signal_on_wait = command[0] == backup
+            if signal_on_wait:
+                command = [sys.executable, "-c", child_script]
+            process = real_spawn(command, **kwargs)
+            self.processes.append(process)
+            if signal_on_wait:
+                real_wait = process.wait
+                fired = {"done": False}
+
+                def wait_then_signal(timeout=None):
+                    # One real SIGINT, delivered exactly while the broker
+                    # waits for the backup child.
+                    if not fired["done"]:
+                        fired["done"] = True
+                        os.kill(os.getpid(), signal.SIGINT)
+                    return real_wait(timeout=timeout)
+
+                process.wait = wait_then_signal
+            return process
+
+        return spawn_wrapper
+
+    def test_interrupt_during_backup_does_not_signal_it_and_never_migrates(self):
+        import fcntl
+
+        shutil.rmtree(self.state_dir / "releases", ignore_errors=True)
+        with patch.object(broker, "spawn", side_effect=self.fake_spawn()):
+            state = broker.State("apply", TARGET)
+            output = broker.Output()
+            error = None
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                try:
+                    broker.run(
+                        state, output, state_dir=self.state_dir, lock_path=self.lock
+                    )
+                except (broker.Interrupted, broker.BrokerError) as caught:
+                    error = caught
+                if error is not None:
+                    broker.report_failure(state, output, str(error))
+            log = ""
+            if state.release is not None:
+                log = (state.release / "migration.log").read_text(encoding="utf-8")
+            if output.log is not None:
+                output.log.close()
+        # The run refused before migrate, reporting the backup path:
+        self.assertIsInstance(error, broker.Interrupted)
+        self.assertEqual(state.step, "backup")
+        self.assertEqual(state.backup, BACKUP)
+        self.migrate_mock.assert_not_called()
+        self.assertIn("MIGRATION_ERROR step=backup schema=unchanged", log)
+        self.assertIn(f"MIGRATION_BACKUP {BACKUP}", log)
+        # The backup child was never signaled, and was reaped after finishing:
+        self.assertFalse(self.marker.exists())
+        child = self.processes[-1]
+        self.assertIsNotNone(child.poll())
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(child.pid, 0)
+        # The lock was held until the child was reaped; closed only afterwards:
+        other = os.open(self.lock, os.O_RDONLY)
+        try:
+            with self.assertRaises(OSError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            os.close(other)
+        os.close(state.lock)
+
+
+@unittest.skipUnless(os.name == "posix", "signals, process groups and flock need POSIX")
+class SpawnSignalWindowTests(unittest.TestCase):
+    """A real signal inside the Popen-to-registration window must not untrack."""
+
+    def test_signal_between_popen_and_registration_keeps_the_child_tracked(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "deploy.lock"
+            lock.write_bytes(b"")
+            descriptor = os.open(lock, os.O_RDONLY)
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            state = broker.State("apply", TARGET)
+            state.lock = descriptor
+            previous = broker.install_signal_handlers()
+            self.addCleanup(broker.restore_signal_handlers, previous)
+            real_popen = subprocess.Popen
+            spawned = []
+
+            def hooked_popen(*args, **kwargs):
+                process = real_popen(*args, **kwargs)
+                spawned.append(process)
+                # A real signal inside the spawn window: after Popen returned,
+                # before spawn() registers the child.
+                os.kill(os.getpid(), signal.SIGINT)
+                return process
+
+            def kill_leftover():
+                for process in spawned:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+                    try:
+                        process.wait(timeout=5)
+                    except Exception:
+                        pass
+                    broker.forget(process)
+
+            self.addCleanup(kill_leftover)
+            with patch.object(broker.subprocess, "Popen", side_effect=hooked_popen):
+                with self.assertRaises(broker.Interrupted):
+                    broker.spawn([sys.executable, "-c", "import time; time.sleep(60)"])
+            # The child is tracked even though the interrupt was raised:
+            self.assertEqual(len(spawned), 1)
+            self.assertIn(spawned[0], broker._live_children)
+            # stop_children stops and reaps it:
+            broker.stop_children(grace=2)
+            self.assertIsNotNone(spawned[0].poll())
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(spawned[0].pid, 0)
+            self.assertEqual(broker._live_children, [])
+            # The lock was held the whole time; shutdown() releases it only now:
+            other = os.open(lock, os.O_RDONLY)
+            try:
+                with self.assertRaises(OSError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(other)
+            broker.shutdown(state)
+            other = os.open(lock, os.O_RDONLY)
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(other, fcntl.LOCK_UN)
+            os.close(other)
 
 
 class MigratorEnvironmentTests(unittest.TestCase):

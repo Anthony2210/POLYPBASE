@@ -759,6 +759,17 @@ deploy runner, restarts a service, or publishes anything. Between steps 1 and 2
 the running application keeps the previous code on the new schema, so only
 apply ordinary migrations; the broker prints the exceptional criteria in its prompt.
 
+`-Migration Apply` is interactive at exactly one point: after the plan is
+printed, the broker waits for the typed confirmation. For that one remote
+command `deploy_vm.ps1` runs plink without `-batch` and with `-t`, because plink
+in batch mode never forwards stdin; the host key stays pinned with `-hostkey`
+(a mismatch still aborts). Without `-batch`, plink can still prompt for a key
+passphrase or a password, but the migration confirmation is a separate, later
+step: it is typed at the `MIGRATION_CONFIRM` prompt in the same console, bound
+to the exact commit and the plan just shown. `-Migration Plan` stays fully
+non-interactive (`-batch`). If the console has no stdin, the broker receives
+EOF and refuses the confirmation: nothing is backed up or applied.
+
 Without the PowerShell client, the same broker runs over any SSH session as the
 operator account:
 
@@ -782,8 +793,11 @@ sudoers rule and accepts exactly `plan` or `apply` followed by a full lowercase
 code as root. In one invocation it:
 
 1. checks its own installation, `/etc/polypbase/migration-broker.json`, its state
-   directory, and that `polypbase_migrator` shares no UID or group with root or
-   `polypbase`;
+   directory, that the uv cache directory
+   `/var/cache/polypbase-migration-broker/uv` exists as `root:root 0700` (a
+   missing or wrong directory is refused before any other work, with a message
+   naming the path and the one-time install command), and that
+   `polypbase_migrator` shares no UID or group with root or `polypbase`;
 2. takes the [shared deploy lock](#shared-deploy-lock) without creating,
    truncating or following it, after checking that its directory is root-owned
    and not writable by the web account, then checks that the path still names
@@ -871,6 +885,37 @@ fix the cause and rerun. With `schema=unknown`:
    and authentication rules verified first, owners and ACLs preserved,
    `--exit-on-error`, then the runtime privileges checked. The service stays
    on the previous commit until the restore is verified.
+
+#### After an interruption or a disconnect
+
+An interruption — Ctrl-C forwarded by plink `-t`, SIGTERM, or an SSH disconnect
+(SIGHUP) — behaves like a failure, never like a silent exit. The broker stops
+the running child's whole process group (SIGTERM, a short grace, then SIGKILL)
+and reaps it, and keeps the deploy lock until that child is dead, so a deploy
+started right after cannot overlap the migration. If the interruption happened
+during `migrate`, the broker then runs `migrate --check` read-only when possible
+and ends with `MIGRATION_ERROR step=apply schema=<state> message=interrupted
+...` plus the `MIGRATION_BACKUP` path, exit code 1. `schema=unknown` means the
+check could not run or migrations are still pending; `schema=migrated` means
+the check found nothing pending. Nothing is restored automatically. An
+interruption before `migrate` starts (during the plan, the confirmation or the
+backup) refuses at that step with `schema=unchanged` and still prints
+`MIGRATION_BACKUP` when a backup was already taken; nothing was applied.
+
+If the terminal died, the console may show nothing: the same lines are in the
+release `migration.log`. So after an interruption or a disconnect: do not
+deploy yet; read `MIGRATION_ERROR` / `MIGRATION_BACKUP` in the release
+directory's `migration.log` (or in the console if it survived), then run
+`-Migration Plan` for the same commit — read-only — to see what is still
+pending, and follow the `schema=unknown` steps above.
+
+Repeated Ctrl-C during the cleanup is ignored (further SIGINT/SIGTERM/SIGHUP
+are only noted), so the child is always stopped and reaped before the deploy
+lock is released. The backup is never interrupted: on Ctrl-C or a disconnect
+during the backup step the broker waits for the backup broker to finish within
+its one-hour timeout, then refuses before `migrate` and reports the backup path
+(or the backup failure); if that timeout expires the backup is stopped and the
+`MIGRATION_ERROR` says the dump may be incomplete.
 
 #### Release directories and retention
 
@@ -967,13 +1012,21 @@ whether `box1902_migrator` is a member; if unsure, insert above it.
 2. If `/usr/local/bin/uv` is missing, install the official `uv` release binary,
    verified against its published SHA-256, as `root:root 0755`. Never use the
    web account's `uv`.
-3. Install the broker, its directories and its configuration:
+3. Install the broker, its directories and its configuration. When upgrading an
+   existing installation, keep the currently installed broker first so the
+   rollback can restore it (first installation: the file does not exist yet and
+   the copy is skipped):
 
    ```bash
+   if [ -f /usr/local/libexec/polypbase-migration-broker ]; then
+       cp -a /usr/local/libexec/polypbase-migration-broker \
+           /root/polypbase-broker-install/polypbase-migration-broker.before
+   fi
    install -o root -g root -m 0755 deploy/scripts/migration_broker.py \
        /usr/local/libexec/polypbase-migration-broker
    install -d -o root -g root -m 0755 /var/lib/polypbase/migration-broker
    install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker
+   install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker/uv
    install -o root -g root -m 0644 deploy/migration-broker/migration-broker.json.example \
        /etc/polypbase/migration-broker.json
    editor /etc/polypbase/migration-broker.json   # set OWNER/REPOSITORY, check uv and database
@@ -981,6 +1034,15 @@ whether `box1902_migrator` is a member; if unsure, insert above it.
 
    The file holds no secret. `HOST` must be the socket directory: the broker
    refuses a TCP host, which would need a password.
+
+   **Upgrading an installation from before this change:** if
+   `/var/cache/polypbase-migration-broker` already exists without the `uv`
+   subdirectory, create it once as root (the broker refuses to run until it
+   exists, and names this command in its error):
+
+   ```bash
+   install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker/uv
+   ```
 4. Install the sudoers rule for the SSH account that runs `deploy_vm.ps1`:
 
    ```bash
@@ -1048,7 +1110,16 @@ rm -f /etc/sudoers.d/polypbase-migration-broker && visudo -c
 cp -p /root/polypbase-broker-install/pg_hba.conf.before /etc/postgresql/18/main/pg_hba.conf
 cp -p /root/polypbase-broker-install/pg_ident.conf.before /etc/postgresql/18/main/pg_ident.conf
 pg_ctlcluster 18 main reload
-rm -f /usr/local/libexec/polypbase-migration-broker /etc/polypbase/migration-broker.json
+# Restore the previously installed broker when the installation kept a copy;
+# otherwise (first installation) remove it:
+if [ -f /root/polypbase-broker-install/polypbase-migration-broker.before ]; then
+    install -o root -g root -m 0755 \
+        /root/polypbase-broker-install/polypbase-migration-broker.before \
+        /usr/local/libexec/polypbase-migration-broker
+else
+    rm -f /usr/local/libexec/polypbase-migration-broker
+fi
+rm -f /etc/polypbase/migration-broker.json
 rm -rf /var/cache/polypbase-migration-broker
 ```
 
@@ -1191,9 +1262,10 @@ includes `/etc/letsencrypt/options-ssl-nginx.conf` and sets
 The repository template `deploy/nginx/polypbase.conf` is the source of truth
 for that file: its 443 block matches the live one directive for directive,
 plus the Host guard (`return 444` for any other host), and the template adds a
-`default_server` on 443 that rejects unknown names at the TLS handshake
-(`ssl_reject_handshake on;`, nginx >= 1.19.4) and a `default_server` on 80 that
-returns 444. Applying the template therefore changes nothing on the site
+`default_server` on 443 that rejects unknown SNI names at the TLS handshake
+(`ssl_reject_handshake on;`, nginx >= 1.19.4) and closes any other request on
+that socket without a response (`return 444;`), plus a `default_server` on 80
+that returns 444. Applying the template therefore changes nothing on the site
 except those guards.
 
 ### Applying the template on the VM
@@ -1242,8 +1314,12 @@ Run these steps on the VM, from the production checkout
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
    # Expected: 301 https://polypbase.org/
 
-   # Unknown Host with valid SNI: the connection is closed, curl reports 000.
-   curl -sk --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
+   # Unknown Host with valid SNI, forced to HTTP/1.1 so the override stays a
+   # real Host header: nginx routes each request by its Host header (the SNI
+   # name only selects the certificate), so an unknown Host matches no
+   # server_name and lands in the default_server on 443, which closes the
+   # connection; curl reports 000.
+   curl -sk --http1.1 --resolve polypbase.org:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' https://polypbase.org/
    # Expected: 000
 
    # No SNI (bare IP): the handshake itself is rejected, curl reports 000.
@@ -1289,9 +1365,12 @@ Nginx or the HTTPS settings.
 
 ## Remaining open items
 
-1. configure an SMTP server for invitations and forgotten passwords;
+1. done on 2026-12-03: the SMTP settings are configured (see
+   [Django configuration](#django-configuration)) and error emails were
+   received that day;
 2. regularly copy backups to storage outside the VM;
-3. incorporate domain corrections from the anomaly files later, once Anaïs and Étienne have responded.
+3. incorporate domain corrections from the anomaly files later, once the two
+   domain reviewers have responded.
 
 The uncorrected anomaly files do not block going live: the production database
 preserves the historical import exactly as performed. Future corrections must
