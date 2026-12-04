@@ -1317,9 +1317,12 @@ Nginx or the HTTPS settings.
 
 ## Remaining open items
 
-1. configure an SMTP server for invitations and forgotten passwords;
+1. done on 2026-12-03: the SMTP settings are configured (see
+   [Django configuration](#django-configuration)) and error emails were
+   received that day;
 2. regularly copy backups to storage outside the VM;
-3. incorporate domain corrections from the anomaly files later, once Anaïs and Étienne have responded.
+3. incorporate domain corrections from the anomaly files later, once the two
+   domain reviewers have responded.
 
 The uncorrected anomaly files do not block going live: the production database
 preserves the historical import exactly as performed. Future corrections must
