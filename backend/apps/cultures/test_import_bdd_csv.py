@@ -1,4 +1,4 @@
-"""Institution ownership checks for the normalized historical CSV import."""
+"""Institution ownership and location checks for the normalized historical CSV import."""
 
 from io import StringIO
 from pathlib import Path
@@ -8,12 +8,12 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from apps.cultures.models import Box
+from apps.cultures.models import Box, BoxLocation
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 
-class HistoricalStrainOwnershipImportTests(TestCase):
+class HistoricalImportTestBase(TestCase):
     def setUp(self):
         self.target = Organization.objects.create(name="Import target")
         self.other = Organization.objects.create(name="Import other")
@@ -22,7 +22,15 @@ class HistoricalStrainOwnershipImportTests(TestCase):
         )
 
     def import_csv(
-        self, directory, *, strain_rows, box_rows="", reset=False, dry_run=False
+        self,
+        directory,
+        *,
+        strain_rows,
+        box_rows="",
+        zone_rows="",
+        range_rows="",
+        reset=False,
+        dry_run=False,
     ):
         tables = {
             "espece.csv": (
@@ -33,24 +41,66 @@ class HistoricalStrainOwnershipImportTests(TestCase):
                 "id_souche,id_espece,code_souche,numero_souche_local,code_provenance\n"
                 + strain_rows
             ),
-            "zone_thermique.csv": "id_zone,nom_zone,temperature_cible\n",
-            "boite.csv": "id_boite,id_souche,code_local,numero_boite_local\n" + box_rows,
-            "range.csv": "id_boite,annee,semaine,id_zone\n",
+            "zone_thermique.csv": "id_zone,nom_zone,temperature_cible\n" + zone_rows,
+            "boite.csv": "id_boite,id_souche,code_local,numero_boite_local\n"
+            + box_rows,
+            "range.csv": "id_boite,annee,semaine,id_zone\n" + range_rows,
             "saisir_releve.csv": (
                 "id_boite,annee,semaine,nombre_polypes,nombre_ephyrules\n"
             ),
         }
         for filename, contents in tables.items():
             (Path(directory) / filename).write_text(contents, encoding="utf-8")
+        output = StringIO()
         call_command(
             "import_bdd_csv",
             path=directory,
             organization=self.target.name,
             reset_boxes=reset,
             dry_run=dry_run,
-            stdout=StringIO(),
+            stdout=output,
         )
+        return output.getvalue()
 
+
+class HistoricalLocationImportTests(HistoricalImportTestBase):
+    """Weekly range rows never become a zero-length location period."""
+
+    def test_two_zones_in_one_imported_week_write_no_period_for_that_box(self):
+        with TemporaryDirectory() as directory:
+            output = self.import_csv(
+                directory,
+                strain_rows="1,1,HIS-LAB-1,1,LAB\n",
+                box_rows=("1,1,ambiguous,001\n2,1,clean,002\n3,1,zero-length,003\n"),
+                zone_rows="1,Zone one,\n2,Zone two,\n",
+                range_rows=(
+                    "1,2025,9,1\n1,2025,10,1\n1,2025,10,2\n1,2025,11,2\n"
+                    "2,2025,9,1\n2,2025,10,2\n"
+                    # Zone two then zone one in week 10: before the fix, the
+                    # zone two stay got ends_at == starts_at.
+                    "3,2025,9,1\n3,2025,10,2\n3,2025,10,1\n3,2025,11,1\n"
+                ),
+            )
+        clean = Box.objects.get(global_code="HIS-LAB-1.002")
+        # The order of two zones within one week is unknown: no timestamp is
+        # invented, so the location history of these boxes is refused whole.
+        for code in ("HIS-LAB-1.001", "HIS-LAB-1.003"):
+            refused = Box.objects.get(global_code=code)
+            self.assertFalse(BoxLocation.objects.filter(box=refused).exists())
+            self.assertIsNone(refused.thermal_zone_id)
+            self.assertEqual(refused.status, Box.Status.PENDING_REVIEW)
+        self.assertIn("locations_refused_same_week_zones: 2", output)
+        self.assertIn("box 1 has several zones in week 2025-W10", output)
+        self.assertIn("box 3 has several zones in week 2025-W10", output)
+        self.assertNotIn("ambiguous", output)
+        # Other boxes are unaffected and every written period is positive.
+        self.assertEqual(BoxLocation.objects.filter(box=clean).count(), 2)
+        self.assertEqual(clean.thermal_zone.name, "Zone two")
+        for location in BoxLocation.objects.filter(ends_at__isnull=False):
+            self.assertGreater(location.ends_at, location.starts_at)
+
+
+class HistoricalStrainOwnershipImportTests(HistoricalImportTestBase):
     def test_new_strain_is_owned_and_target_owned_strain_can_be_updated(self):
         with TemporaryDirectory() as directory:
             self.import_csv(
