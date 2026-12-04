@@ -158,6 +158,36 @@ def require_path(path, *, directory=False, executable=False):
     return info
 
 
+def require_uv_cache(cache=UV_CACHE):
+    """Refuse a missing or wrong uv cache directory with the path and the fix.
+
+    The one-time root installation creates /var/cache/polypbase-migration-broker
+    and its uv/ subdirectory (root:root 0700). Without the subdirectory uv fails
+    late with an opaque error, so the cache is checked before any other work.
+    """
+    infos = {}
+    for path in (cache.parent, cache):
+        try:
+            infos[path] = require_path(path, directory=True)
+        except FileNotFoundError:
+            raise BrokerError(
+                f"{path} is missing; the one-time root installation creates it with: "
+                f"install -d -o root -g root -m 0700 {path}"
+            ) from None
+        except BrokerError as error:
+            raise BrokerError(
+                f"{path} is not a safe root-owned directory ({error}); "
+                f"recreate it with: install -d -o root -g root -m 0700 {path}"
+            ) from None
+    for path, info in infos.items():
+        if (info.st_mode & 0o777) != 0o700:
+            raise BrokerError(
+                f"{path} must be mode 0700 root:root; "
+                f"fix: chown root:root {path} && chmod 0700 {path}"
+            )
+    return infos[cache]
+
+
 def load_config(path=CONFIG):
     require_path(path)
     try:
@@ -699,6 +729,9 @@ def run(state, output, *, config_path=CONFIG, state_dir=STATE, stdin=None):
     config = load_config(config_path)
     require_path(state_dir, directory=True)
     identity = isolated_accounts()
+
+    state.step = "uv cache"
+    require_uv_cache()
     if shutil.disk_usage(state_dir).free < MIN_FREE_BYTES:
         raise BrokerError("less than 1 GiB is free for the staged release")
 

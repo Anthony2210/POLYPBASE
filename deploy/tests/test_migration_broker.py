@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -598,6 +599,80 @@ class CiTests(unittest.TestCase):
                 )
 
 
+class UvCacheTests(unittest.TestCase):
+    """The uv cache directory is part of the one-time install, checked early."""
+
+    def check(self, side_effect):
+        with patch.object(broker, "require_path", side_effect=side_effect) as guard:
+            try:
+                result = broker.require_uv_cache()
+            except broker.BrokerError as error:
+                return None, str(error), guard
+        return result, None, guard
+
+    @staticmethod
+    def info(mode):
+        return types.SimpleNamespace(st_mode=stat.S_IFDIR | mode, st_uid=0)
+
+    def test_root_owned_0700_cache_accepted(self):
+        result, error, guard = self.check(lambda path, **kwargs: self.info(0o700))
+        self.assertIsNone(error)
+        self.assertEqual(result.st_mode, stat.S_IFDIR | 0o700)
+        self.assertEqual(
+            [call.args[0] for call in guard.call_args_list],
+            [broker.UV_CACHE.parent, broker.UV_CACHE],
+        )
+        for call in guard.call_args_list:
+            self.assertEqual(call.kwargs, {"directory": True})
+
+    def test_missing_cache_names_the_path_and_the_install_command(self):
+        def missing(path, **kwargs):
+            if path == broker.UV_CACHE:
+                raise FileNotFoundError(path)
+            return self.info(0o700)
+
+        _, error, _ = self.check(missing)
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE), error)
+        self.assertIn(f"install -d -o root -g root -m 0700 {broker.UV_CACHE}", error)
+
+    def test_missing_parent_names_the_parent_and_its_install_command(self):
+        _, error, _ = self.check(FileNotFoundError(broker.UV_CACHE.parent))
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE.parent), error)
+        self.assertIn(
+            f"install -d -o root -g root -m 0700 {broker.UV_CACHE.parent}", error
+        )
+
+    def test_unsafe_cache_names_the_path_and_the_fix(self):
+        def unsafe(path, **kwargs):
+            raise broker.BrokerError(f"unsafe trusted path {path}")
+
+        _, error, _ = self.check(unsafe)
+        self.assertIsNotNone(error)
+        self.assertIn(str(broker.UV_CACHE.parent), error)
+        self.assertIn("install -d -o root -g root -m 0700", error)
+
+    def test_wrong_mode_names_the_path_and_the_chmod_fix(self):
+        for mode in (0o755, 0o750, 0o777):
+            with self.subTest(parent_mode=oct(mode)):
+                _, error, _ = self.check(lambda path, **kwargs: self.info(mode))
+                self.assertIsNotNone(error)
+                self.assertIn(str(broker.UV_CACHE.parent), error)
+                self.assertIn("chmod 0700", error)
+                self.assertIn("chown root:root", error)
+        for mode in (0o755, 0o750, 0o777):
+            with self.subTest(cache_mode=oct(mode)):
+
+                def wrong_cache(path, **kwargs):
+                    return self.info(0o700 if path == broker.UV_CACHE.parent else mode)
+
+                _, error, _ = self.check(wrong_cache)
+                self.assertIsNotNone(error)
+                self.assertIn(str(broker.UV_CACHE), error)
+                self.assertIn("chmod 0700", error)
+
+
 class StageTests(unittest.TestCase):
     """Staging exports from the root-owned mirror and installs wheels only."""
 
@@ -797,6 +872,7 @@ class FlowTests(unittest.TestCase):
             "require_path": None,
             "load_config": lambda: CONFIG,
             "isolated_accounts": lambda: (1100, 1100),
+            "require_uv_cache": None,
             "acquire_lock": lambda: 9,
             "update_mirror": None,
             "require_on_origin_main": None,
@@ -871,6 +947,7 @@ class FlowTests(unittest.TestCase):
             [
                 "load_config",
                 "isolated_accounts",
+                "require_uv_cache",
                 "acquire_lock",
                 "update_mirror",
                 "require_on_origin_main",
@@ -937,6 +1014,7 @@ class FlowTests(unittest.TestCase):
 
     def test_refusals_before_staging(self):
         for boundary, step in (
+            ("require_uv_cache", "uv cache"),
             ("acquire_lock", "lock"),
             ("require_on_origin_main", "origin/main"),
             ("require_verified_ci", "GitHub CI"),

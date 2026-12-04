@@ -782,8 +782,11 @@ sudoers rule and accepts exactly `plan` or `apply` followed by a full lowercase
 code as root. In one invocation it:
 
 1. checks its own installation, `/etc/polypbase/migration-broker.json`, its state
-   directory, and that `polypbase_migrator` shares no UID or group with root or
-   `polypbase`;
+   directory, that the uv cache directory
+   `/var/cache/polypbase-migration-broker/uv` exists as `root:root 0700` (a
+   missing or wrong directory is refused before any other work, with a message
+   naming the path and the one-time install command), and that
+   `polypbase_migrator` shares no UID or group with root or `polypbase`;
 2. takes the [shared deploy lock](#shared-deploy-lock) without creating,
    truncating or following it, after checking that its directory is root-owned
    and not writable by the web account, then checks that the path still names
@@ -974,6 +977,7 @@ whether `box1902_migrator` is a member; if unsure, insert above it.
        /usr/local/libexec/polypbase-migration-broker
    install -d -o root -g root -m 0755 /var/lib/polypbase/migration-broker
    install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker
+   install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker/uv
    install -o root -g root -m 0644 deploy/migration-broker/migration-broker.json.example \
        /etc/polypbase/migration-broker.json
    editor /etc/polypbase/migration-broker.json   # set OWNER/REPOSITORY, check uv and database
@@ -981,6 +985,15 @@ whether `box1902_migrator` is a member; if unsure, insert above it.
 
    The file holds no secret. `HOST` must be the socket directory: the broker
    refuses a TCP host, which would need a password.
+
+   **Upgrading an installation from before this change:** if
+   `/var/cache/polypbase-migration-broker` already exists without the `uv`
+   subdirectory, create it once as root (the broker refuses to run until it
+   exists, and names this command in its error):
+
+   ```bash
+   install -d -o root -g root -m 0700 /var/cache/polypbase-migration-broker/uv
+   ```
 4. Install the sudoers rule for the SSH account that runs `deploy_vm.ps1`:
 
    ```bash
