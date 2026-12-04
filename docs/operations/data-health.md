@@ -14,21 +14,72 @@ uv run python manage.py check_data_health --organization-id 3
 
 # Machine-readable report, at most 20 example ids per check
 uv run python manage.py check_data_health --json --examples 20
+
+# Category counts for triage (counts only, never values, names or notes)
+uv run python manage.py check_data_health --breakdown
+
+# Warn on record gaps from 12 missing weeks instead of the default 8
+uv run python manage.py check_data_health --record-gap-weeks 12
 ```
 
-Exit codes: `0` when every check is clean, `1` when any check fails, `2` on an
-internal error (including an unknown `--organization-id`).
+Exit codes: `0` when no error check fails (warnings do not count), `1` when any
+error check fails, `2` on an internal error (including an unknown
+`--organization-id`).
+
+## Severities
+
+Each check has a severity:
+
+- `error`: a broken invariant. A non-zero count fails the run (exit code `1`).
+- `warning`: printed and included in `--json`, but never changes the exit
+  code. Warnings cover the documented legacy movement set and plausibility
+  signals that are not invariants.
+
+**Legacy movements.** Migration `cultures.0013` stamped every movement written
+before kinds existed as `kind=unclassified`, and the movement service always
+writes an explicit kind, so `unclassified` identifies the legacy set. Their
+provenance is never inferred afterwards and no audit row is written for them
+after the fact, so the legacy part of each movement check is a warning:
+`unclassified_movements`, `legacy_movement_without_audit` (unclassified rows
+without an audit) and `legacy_weekly_movement_candidates` (weeks whose rows
+are all unclassified). A classified movement without an audit
+(`movement_without_audit`) and any week holding an ordinary movement
+(`weekly_movement_candidates`) stay errors.
 
 ## Output
 
 The text output prints one `FAIL <check>: count=N examples=...` line per failing
-check plus a one-line summary; a clean run prints only the `OK` summary line, so
-the output can be emailed directly. `--json` prints the full report:
-`schema_version`, `read_only`, `database_read_only_transaction`, `scope`, one
-entry per check (`name`, `ok`, `count`, `examples`, plus per-check extras such as
-`skipped_non_integer_values` on `audit_dangling_location_reference`) and a
-`summary` block. Each check reports a count and at most `--examples` (default 10)
-example **ids**, never names or free text.
+error check, one `WARN <check>: ...` line per non-zero warning check, and a
+one-line summary that adds `N warning(s)` when there are any; a clean run
+prints only the `OK` summary line, so the output can be emailed directly.
+`--json` prints the full report: `schema_version`, `read_only`,
+`database_read_only_transaction`, `scope`, one entry per check (`name`,
+`severity`, `ok`, `count`, `examples`, plus per-check extras such as
+`skipped_non_integer_values` on `audit_dangling_location_reference` and
+`min_missing_weeks` on `weekly_record_gap`) and a `summary` block (`checks`,
+`failing` error checks, `warnings`, and `status`: `FAILURES` when an error
+check fails, else `OK`). `ok` is `false` whenever the count is non-zero,
+warnings included. Each check reports a count and at most `--examples`
+(default 10) example **ids**, never names or free text.
+
+## Breakdown
+
+`--breakdown` adds category counts for triage: a `BREAKDOWN <family>.<dimension>:
+category=count, ...` line per dimension in text, and a `breakdown` object in
+`--json`. It reports counts only, never values, names or notes, and runs inside
+the same read-only snapshot as the checks, with the same institution scope.
+
+| Family | Dimensions |
+|---|---|
+| `non_positive_location_period` | `by_length` (`zero`, `negative`); `by_movement_link` (period linked to a movement as origin or destination, or not); `by_movement_at_start` (a movement of the box at the period start, or not); `by_start_month` |
+| `inactive_with_location` | `by_kind` (`pointer_only`, `open_period_only`, `pointer_and_open_period`) over inactive boxes; `open_period_by_start_month` |
+| `weekly_movement_candidates` | `by_week` (Paris ISO Monday) and `by_kind_mix` (`with_ordinary`, `unclassified_only`), over both weekly candidate checks |
+| `unclassified_movements` | `by_moved_at_month` |
+| `movement_without_audit` | `by_kind` (all kinds, unclassified included); `classified_by_moved_at_month` |
+| `measurement_null_vs_zero` | `null_strobila_by_origin`: every record with a `NULL` strobila count by origin; only `direct_entry` is an error |
+| `weekly_record_gap` | `by_missing_weeks`: active gaps in buckets `4-7`, `8-12`, `13-26`, `>26` missing weeks, independent of `--record-gap-weeks` |
+
+Months are `YYYY-MM` in the configured time zone (`Europe/Paris`).
 
 On an internal error (exit code 2) the text output is the single message
 `check_data_health internal error`; with `--json` the command prints
@@ -60,14 +111,18 @@ Where each layer is enforced and tested:
   error, and `run_data_health` reports `database_read_only_transaction: true`.
 
 All aggregations happen in SQL (grouping, `EXISTS` subqueries, one recursive
-CTE per graph, one uncorrelated anti-join for the audit reference); no check
-loops over a full table in Python, and example lists are bounded by `--examples`.
+CTE per graph, one uncorrelated anti-join for the audit reference, one `LAG`
+window for record gaps); no check loops over a full table in Python, no check
+issues one query per row, and example lists are bounded by `--examples`.
+`weekly_record_gap` loads only the gap rows from SQL, then the lifecycle
+transitions of those boxes in one query. `test_breakdown_writes_nothing`
+applies the same no-write assertion to a `--breakdown` run.
 
 ## Checks and their sources
 
 Every check comes from an existing command, a model constraint or `clean()`
 rule, `docs/DECISIONS.md`, or `docs/reference`; no new business rule was
-invented. Each check counts one documented unit (see the table), the same with
+invented. Warning checks are marked *(warning)* in the table. Each check counts one documented unit (see the table), the same with
 and without `--organization-id`. Institution-scoped checks accept
 `--organization-id`; the taxonomy checks run in both modes with the scope applied
 where the rows belong to an institution.
@@ -79,19 +134,22 @@ where the rows belong to an institution.
 | `multiple_open_periods` | boxes | more than one open `BoxLocation` per box | location diagnostic `MULTIPLE_OPEN_PERIODS` |
 | `overlapping_location_periods` | location periods | periods covering a common instant | location diagnostic `OVERLAPPING_PERIODS` |
 | `non_positive_location_period` | location periods | closed period ending at or before its start | `BoxLocation.clean`; location diagnostic `NON_POSITIVE_DURATION` |
-| `weekly_movement_candidates` | box-week groups (examples list the movement ids) | more than one ordinary/unclassified movement in one Europe/Paris ISO week | movement-week diagnostic; DECISIONS one ordinary movement per week; `unique_ordinary_box_movement_per_iso_week` |
-| `unclassified_movements` | movements | movements with unknown provenance | movement-week diagnostic `unclassified_movements` |
+| `weekly_movement_candidates` | box-week groups (examples list the movement ids) | more than one ordinary/unclassified movement in one Europe/Paris ISO week, at least one of them ordinary | movement-week diagnostic; DECISIONS one ordinary movement per week; `unique_ordinary_box_movement_per_iso_week` |
+| `legacy_weekly_movement_candidates` *(warning)* | box-week groups | the same, with every movement of the week unclassified (legacy) | as above; DECISIONS legacy movements are never reclassified |
+| `unclassified_movements` *(warning)* | movements | movements with unknown provenance (the legacy set) | movement-week diagnostic `unclassified_movements`; DECISIONS legacy movements |
 | `movement_week_key_mismatch` | movements | stored `iso_week_start` not the Paris Monday of `moved_at` | CHECK `box_movement_week_matches_moved_at`; movement-week diagnostic |
 | `movement_foreign_period_link` | movements | movement linked to another box's period | movement-week diagnostic `movement_period_mismatches` |
 | `movement_period_mismatch` | movements | linked period differs from the movement, or no unique exact period match | movement-week diagnostic; boxes-lifecycle period links |
 | `measurement_week_duplicates` | canonical measurement rows | more than one canonical record per box and ISO week | `check_biological_measurement_duplicates`; DECISIONS; `unique_biological_measurement_per_box_week` |
-| `measurement_null_vs_zero` | measurements | live-entry record with `NULL` strobila instead of a real `0` | zero invariant (measurements reference, `strobila_count` comment) |
+| `measurement_null_vs_zero` | measurements | `direct_entry` record with `NULL` strobila instead of a real `0`; the box creation bonus record (`origin=box_creation`) keeps `NULL` ("not observed") and is not checked | zero invariant (measurements reference, `strobila_count` comment); DECISIONS bonus strobila |
+| `weekly_record_gap` *(warning)* | gaps between two consecutive records | at least `--record-gap-weeks` (default 8) missing ISO weeks between consecutive canonical weekly records (bonus excluded) while the box was active for the whole gap; activity comes from the lifecycle audit transitions, as in weekly planning, never from the current status alone | DECISIONS record gap plausibility; [Overview weekly planning](../reference/overview.md#weekly-planning) |
 | `foreign_zone_reference` | referencing rows (labeled per relation) | zone references into another institution (`Box`, `BoxLocation`, `BoxMovement`, `HistoricalBoxMovement`) | movement-week diagnostic `foreign_zone_relations`; `HistoricalBoxMovement.clean` |
 | `foreign_strain_reference` | boxes | box referencing a strain owned by another institution | `taxonomy.scoping.eligible_strains` |
 | `measurement_foreign_reference` | measurements | environment source / `duplicate_of` / observer accounts crossing the institution boundary | `BiologicalMeasurement.clean` and `save()` validation |
 | `lineage_cycle` | cycle start nodes (per graph) | cycles in `BoxLineage` and `PortableLineageEdge` | transfer v2 protocol cycle rejection; `box_aliases` cycle rejection |
 | `merge_cycle` | boxes | cycles in the `merged_into` chain | `box_aliases.canonical_box_id` |
-| `movement_without_audit` | movements | movement with no same-institution audit referencing it | location diagnostic `MOVEMENT_WITHOUT_LINKED_AUDIT` |
+| `movement_without_audit` | movements | classified movement with no same-institution audit referencing it | location diagnostic `MOVEMENT_WITHOUT_LINKED_AUDIT` |
+| `legacy_movement_without_audit` *(warning)* | movements | unclassified (legacy) movement with no same-institution audit referencing it | as above; DECISIONS legacy movements |
 | `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND` |
 | `audit_dangling_location_reference` | audit entries (plus `skipped_non_integer_values`: malformed array entries skipped) | audit `closed_location_ids` / `legacy_closed_location_ids` referencing non-persisted periods | location diagnostic `AUDITED_LOCATION_NOT_FOUND` |
 | `box_global_code_duplicate` | boxes | duplicate `Box.global_code` | `unique` constraint; taxonomy diagnostic `BOX_GLOBAL_CODE_DUPLICATES` |
