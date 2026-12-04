@@ -1713,11 +1713,28 @@ test('lifecycle grouping and preview integration use one event per parent operat
         { event, box: { id: 3, global_code: 'SF.003' } },
       ],
     },
-    [],
+    [
+      {
+        id: 10,
+        moved_at: '2026-09-16T12:34:56Z',
+        from_thermal_zone: { id: 2, name: 'Visible origin' },
+        to_thermal_zone: null,
+      },
+      {
+        id: 11,
+        moved_at: '2026-09-16T18:34:56Z',
+        from_thermal_zone: null,
+        to_thermal_zone: { id: 3, name: 'Visible destination' },
+      },
+    ],
     { subcultureEvent: 'Subculture', movementEvent: 'Transfer' },
   );
-  assert.equal(events.length, 1);
+  assert.equal(events.length, 3);
   assert.equal(events[0].detail, 'SF.002, SF.003');
+  assert.equal(events[1].instant, '2026-09-16T12:34:56Z');
+  assert.equal(events[1].detail, 'Visible origin');
+  assert.equal(events[2].instant, '2026-09-16T18:34:56Z');
+  assert.equal(events[2].detail, 'Visible destination');
   const source = readFileSync(
     new URL('../src/components/BoxTrackingPreview.tsx', import.meta.url),
     'utf8',

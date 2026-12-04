@@ -27,6 +27,7 @@ from .temperature_history import (
     temperature_stays,
     utc_midnight,
 )
+from .zone_visibility import visible_zone
 
 ONE_DAY = timedelta(days=1)
 
@@ -42,13 +43,15 @@ def _eligible_stays(box, stays, today):
     measurement_days = None
     for stay in stays:
         location = stay.location
+        # The succession is already built: hidden stays still end their neighbor.
+        zone = visible_zone(location.thermal_zone, box.organization_id)
+        if zone is None or zone.target_temperature_c is None:
+            continue
         if (
             stay.next_start is None
             and box.status == Box.Status.INACTIVE
             and location.ends_at is None
         ):
-            continue
-        if location.thermal_zone.target_temperature_c is None:
             continue
         start = location.starts_at
         end = min(cutoff_end, stay.display_end or cutoff_end)

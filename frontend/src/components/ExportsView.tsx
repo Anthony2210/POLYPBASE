@@ -61,9 +61,10 @@ type PreviewBoxOption = {
   zone: string | null;
 };
 
+// Preview markers come from unified box history, not the trend response.
 type BoxTrendPreview = Pick<
   BoxDetail,
-  'id' | 'biological_measurements' | 'locations' | 'movements'
+  'id' | 'biological_measurements' | 'locations'
 >;
 
 type ExportEligibility = {

@@ -6,6 +6,19 @@ Neither the box detail API nor `GET /api/boxes/<box_id>/history/` exposes stored
 
 Historical reconstruction distinguishes the observation, its time precision, the source evidence, and the placement decision. An ISO week does not specify an instant. Inconsistent source evidence remains visible as a conflict rather than being silently moved. See the [historical movements appendix](annexes/historical-movements.md) for the evidence and attribution rules for the Aquarium de Paris work.
 
+The #116 follow-up applies the existing history convention to movement reads
+for a box the caller is authorized to see in the active institution: retain the
+recorded event and its timestamp, and return `null` separately for each foreign
+origin or destination. A visible endpoint remains visible even if the other
+one is withheld. The server must not expose a foreign zone's ID, name, code,
+setpoint, or probe data. Authorizing the box does not authorize its foreign zone
+references.
+
+A stay in a foreign zone contributes neither temperature nor setpoint. Preserve
+the gap in the temperature history; do not fill it from a neighboring stay or
+draw a line across it. Redaction does not rewrite the recorded movements or
+location periods.
+
 ## Previewing a correction
 
 `GET /api/boxes/<box_id>/history/preview/?start=…&end=…` returns the initial state for two ISO8601 bounds with time zones. `POST` to the same route simulates a complete draft in a JSON body, with no query parameters. A session, CSRF, and an active Admin role in the explicitly selected institution are required. Missing, merged, or out-of-institution boxes are indistinguishable (`404`). The response is private and `no-store`. Neither superuser status alone nor a client-supplied identity confers authority.

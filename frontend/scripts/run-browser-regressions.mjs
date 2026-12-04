@@ -10,6 +10,10 @@ const required = new Set([
   'Labels expands and collapses every species group at once',
   'QR label prints long Latin text in the 41 × 28 mm stock',
   'batch print hands off two complete, escaped labels and produces two PDF pages',
+  'Overview desktop shows recorded moves and filters them with the range control',
+  'Overview touch tablet reveals a recorded move without an origin',
+  'Overview movement controls follow the selected organization',
+  'Overview partial history restores older moves from box detail',
 ]);
 let summary;
 
@@ -27,6 +31,9 @@ async function* observe(events) {
 
 const files = [
   fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
+  fileURLToPath(
+    new URL('./qa-overview-movements-browser.mjs', import.meta.url),
+  ),
 ];
 for await (const line of run({ files }).compose(observe).compose(spec())) {
   process.stdout.write(line);

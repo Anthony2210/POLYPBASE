@@ -133,7 +133,7 @@ class BoxMeasurementTrendAPIView(APIView):
             Box.objects.filter(
                 organization_id__in=get_active_organization_ids(request),
                 merged_into__isnull=True,
-            ).only("id", "created_on"),
+            ).only("id", "created_on", "organization_id"),
             id=box_id,
         )
 
@@ -154,6 +154,7 @@ class BoxMeasurementTrendAPIView(APIView):
         locations = (
             box.locations.filter(
                 starts_at__date__lte=date_to,
+                thermal_zone__organization_id=box.organization_id,
             )
             .filter(
                 Q(ends_at__isnull=True, end_date_unknown=False)

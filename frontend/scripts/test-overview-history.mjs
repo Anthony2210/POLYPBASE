@@ -80,7 +80,7 @@ function loadTrendChart(reactOverrides = {}) {
   });
 }
 const trendChart = loadTrendChart();
-const boxHistory = loadModule('../src/utils/boxHistory.ts');
+const { projectRecordedMovements } = loadModule('../src/utils/boxHistory.ts');
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
 const {
@@ -151,15 +151,13 @@ const detailTemperatures = [
     zone_name: 'Synthetic zone',
   },
 ];
-const olderMovement = {
-  id: 1,
-  moved_at: '2024-03-01T10:00:00Z',
-  from_thermal_zone: { id: 7, name: 'Synthetic origin' },
-  to_thermal_zone: { id: 1, name: 'Synthetic zone' },
-};
+const detailMovements = [
+  { id: 84, kind: 'ordinary', moved_at: '2024-06-15T12:00:00Z' },
+  { id: 85, kind: 'unclassified', moved_at: '2026-09-10T12:00:00Z' },
+];
 const detail = {
-  movements: [olderMovement],
   id: 901,
+  movements: detailMovements,
   biological_measurements: [...measurements].reverse(),
   locations,
   temperature_history: detailTemperatures,
@@ -171,7 +169,7 @@ function initialState() {
       (point) => point.date >= recentRange.startDate,
     ),
     locations: [],
-    movements: [],
+    movements: detailMovements.slice(1),
     temperatures: [{ date: '2026-10-03', average_temperature_c: 20 }],
     complete: false,
     loading: false,
@@ -513,7 +511,7 @@ test('recent-only initial data makes no GET; older selection commits complete Ap
     range: olderRange,
     measurements: expectedMeasurements,
     locations,
-    movements: [olderMovement],
+    movements: detailMovements,
     temperatures: detailTemperatures,
     complete: true,
     loading: false,
@@ -691,6 +689,7 @@ for (const outcome of ['success', 'failure']) {
     await selection;
     assert.equal(history.state.measurements, history.initial.measurements);
     assert.equal(history.state.locations, history.initial.locations);
+    assert.equal(history.state.movements, history.initial.movements);
     assert.deepEqual(plain(history.state.range), recentRange);
     assert.equal(history.state.complete, false);
     assert.ok(!history.publications.some((state) => state.complete));
@@ -1894,7 +1893,13 @@ test('overview combines daily and weekly temperatures without inventing a day or
 
 test('Overview forwards projected setpoint bounds at a recorded movement without refetching on zoom', async () => {
   const movedAt = '2026-05-14T12:00:00Z';
-  const movement = { ...olderMovement, kind: 'ordinary', moved_at: movedAt };
+  const movement = {
+    id: 1,
+    kind: 'ordinary',
+    moved_at: movedAt,
+    from_thermal_zone: { id: 7, name: 'Synthetic origin' },
+    to_thermal_zone: { id: 1, name: 'Synthetic zone' },
+  };
   const view = miniChartHarness({
     ...componentBox([], true),
     earliest_biological_measurement_on: null,
@@ -2571,12 +2576,12 @@ function loadOverview(overrides = {}) {
       overviewDefaultRange,
       scopeOverviewTemperatures,
     },
+    '../utils/boxHistory': { projectRecordedMovements },
     '../hooks/useTemperatureHistory': {
       useTemperatureHistory() {
         return { points: [], loading: false, failed: false, retry() {} };
       },
     },
-    '../utils/boxHistory': boxHistory,
     './TemperatureHistoryStatus': { default: TemperatureHistoryStatus },
     '../hooks/useHistoricalTemperatures': {
       useHistoricalTemperatures() {

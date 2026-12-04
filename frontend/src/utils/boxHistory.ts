@@ -1,29 +1,9 @@
 import type { Language, Translator } from '../i18n';
-import type {
-  BoxLocation,
-  ChartBoxMovement,
-  ReadableUserIdentity,
-} from '../types';
+import type { BoxLocation, BoxMovement, ReadableUserIdentity } from '../types';
 import type {
   TrendEvent,
   TrendLocation,
 } from '../components/BiologicalTrendChart';
-
-export function recordedMovementChartEvent(
-  movement: ChartBoxMovement,
-  title: string,
-) {
-  return {
-    id: `move-${movement.id}`,
-    date: movement.moved_at,
-    instant: movement.moved_at,
-    kind: 'movement' as const,
-    title,
-    detail: movement.from_thermal_zone
-      ? `${movement.from_thermal_zone.name} -> ${movement.to_thermal_zone.name}`
-      : movement.to_thermal_zone.name,
-  } satisfies TrendEvent;
-}
 
 export type HistoryEvent = {
   id: string;
@@ -77,7 +57,7 @@ export function historyKindLabel(event: HistoryEvent, t: Translator): string {
 }
 
 export function historyLocationLabel(
-  event: HistoryEvent,
+  event: Pick<HistoryEvent, 'kind' | 'from_thermal_zone' | 'to_thermal_zone'>,
   t: Translator,
 ): string {
   if (event.kind === 'deactivation')
@@ -808,6 +788,64 @@ export function historyTimelineEntries(
   );
 }
 
+function exactHistoryChartEvent(
+  event: Pick<HistoryEvent, 'id' | 'from_thermal_zone' | 'to_thermal_zone'> & {
+    kind: 'ordinary' | 'unclassified' | 'deactivation' | 'reactivation';
+    occurred_at: string;
+  },
+  t: Translator,
+): TrendEvent {
+  const kind =
+    event.kind === 'ordinary' || event.kind === 'unclassified'
+      ? 'movement'
+      : event.kind;
+  return {
+    id: event.id,
+    date: localHistoryDay(event.occurred_at),
+    instant: event.occurred_at,
+    title: t(
+      kind === 'movement'
+        ? 'movementKindOrdinary'
+        : kind === 'reactivation'
+          ? 'historyReactivation'
+          : 'historyDeactivation',
+    ),
+    detail: historyLocationLabel(event, t),
+    kind,
+  };
+}
+
+/** Project only markers backed by recorded movement rows, without reconstructing history. */
+export function projectRecordedMovements(
+  movements: readonly BoxMovement[],
+  t: Translator,
+): TrendEvent[] {
+  const events = new Map<number, TrendEvent>();
+  for (const movement of movements) {
+    const kind = movement.kind ?? 'unclassified';
+    if (
+      (kind !== 'ordinary' &&
+        kind !== 'unclassified' &&
+        kind !== 'reactivation') ||
+      !Number.isFinite(zonedInstant(movement.moved_at))
+    )
+      continue;
+    events.set(
+      movement.id,
+      exactHistoryChartEvent(
+        {
+          ...movement,
+          kind,
+          id: `movement:${movement.id}`,
+          occurred_at: movement.moved_at,
+        },
+        t,
+      ),
+    );
+  }
+  return [...events.values()];
+}
+
 export function projectBoxHistory(
   events: readonly HistoryEvent[],
   locations: readonly BoxLocation[],
@@ -827,10 +865,10 @@ export function projectBoxHistory(
   for (const source of events) {
     if (pairs.has(source)) continue;
     const event = lifecyclePresentation(source, pairs);
-    const detail = historyLocationLabel(event, t);
-    const title = historyKindLabel(event, t);
     const interval = establishedHistoryWeek(event);
     if (interval) {
+      const detail = historyLocationLabel(event, t);
+      const title = historyKindLabel(event, t);
       // Thursday is only the visual centre of the ISO week, never an occurrence date.
       const midpoint = new Date(`${interval.start}T00:00:00Z`);
       midpoint.setUTCDate(midpoint.getUTCDate() + 3);
@@ -853,11 +891,14 @@ export function projectBoxHistory(
         ],
       });
     } else if (
-      (['ordinary', 'deactivation', 'reactivation'].includes(event.kind) ||
+      (event.kind === 'ordinary' ||
+        event.kind === 'deactivation' ||
+        event.kind === 'reactivation' ||
         (event.kind === 'unclassified' &&
           event.provenance === 'box_movement' &&
           Number.isSafeInteger(event.recorded_movement_id) &&
           event.recorded_movement_id! > 0)) &&
+      event.occurred_at !== null &&
       Number.isFinite(exactInstant(event))
     ) {
       if (
@@ -868,18 +909,12 @@ export function projectBoxHistory(
         if (recordedIds.has(event.recorded_movement_id)) continue;
         recordedIds.add(event.recorded_movement_id);
       }
-      chartEvents.push({
-        id: event.id,
-        date: localHistoryDay(event.occurred_at!),
-        instant: event.occurred_at!,
-        title: ['ordinary', 'unclassified'].includes(event.kind)
-          ? t('movementKindOrdinary')
-          : title,
-        detail,
-        kind: ['ordinary', 'unclassified'].includes(event.kind)
-          ? 'movement'
-          : (event.kind as 'deactivation' | 'reactivation'),
-      });
+      chartEvents.push(
+        exactHistoryChartEvent(
+          { ...event, kind: event.kind, occurred_at: event.occurred_at },
+          t,
+        ),
+      );
     }
   }
   const step = (transition: HistoricalTransition) => ({

@@ -196,6 +196,39 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             self.assertEqual(self.get().json()["count"], 9)
         self.assertEqual(len(queries), small)
 
+    def test_foreign_measurement_day_is_filtered_before_pagination(self):
+        local = ThermalZone.objects.create(organization=self.organization, name="Local")
+        foreign = ThermalZone.objects.create(organization=self.other, name="Foreign")
+        departure = datetime(2026, 1, 14, 12, tzinfo=timezone.utc)
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=local,
+            starts_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            ends_at=departure,
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=foreign,
+            starts_at=departure,
+            ends_at=datetime(2026, 1, 17, tzinfo=timezone.utc),
+        )
+        self.reading(self.box, date(2026, 1, 7), "0")
+        self.reading(self.box, date(2026, 1, 14), "25")
+        self.reading(self.box, date(2026, 1, 21), "14")  # No attributed stay.
+
+        self.get()
+        for offset, expected in enumerate([("0", local.pk), ("14", None)]):
+            with self.assertNumQueries(11):
+                page = self.get(limit=1, offset=offset).json()
+            self.assertEqual(page["count"], 2)
+            self.assertEqual(
+                [
+                    (point["temperature_c"], point["thermal_zone_id"])
+                    for point in page["results"]
+                ],
+                [expected],
+            )
+
     def test_each_reading_carries_the_zone_occupied_on_its_measurement_day(self):
 
         zone_a = ThermalZone.objects.create(

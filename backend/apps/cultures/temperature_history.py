@@ -3,8 +3,18 @@
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
-from django.db.models import Count, Exists, OuterRef, Q, Value
+from django.db.models import (
+    BigIntegerField,
+    Count,
+    Exists,
+    F,
+    OuterRef,
+    Q,
+    Subquery,
+    Value,
+)
 from django.db.models.functions import Coalesce, TruncDate
+from django.db.models.lookups import Exact
 from django.utils import timezone
 
 from apps.measurements.models import DailyTemperature, HistoricalTemperatureReading
@@ -14,6 +24,7 @@ from apps.measurements.temperature_series import (
 )
 
 from .models import Box, BoxLocation
+from .zone_visibility import visible_zone
 
 
 MAX_TEMPERATURE_RANGE_DAYS = 366
@@ -204,13 +215,51 @@ def temperature_history_point_values(temperature):
     }
 
 
+def historical_reading_has_foreign_stay():
+    """SQL predicate for a reading attributed to a foreign stay on its measurement day.
+
+    Resolve the latest covering stay before checking its organization, so an
+    overlapping local stay cannot hide a foreign destination. The ISO week
+    remains the reading's precision, not a basis for choosing a stay.
+    """
+    box_id = OuterRef("biological_measurement__box_id")
+    organization = "biological_measurement__box__organization_id"
+    day = OuterRef("biological_measurement__measured_on")
+    stay = (
+        BoxLocation.objects.filter(
+            Q(box_id=box_id) | Q(box__merged_into_id=box_id),
+            box__organization_id=OuterRef(organization),
+        )
+        .annotate(
+            start_day=TruncDate("starts_at", tzinfo=datetime_timezone.utc),
+            end_day=TruncDate("ends_at", tzinfo=datetime_timezone.utc),
+        )
+        .filter(start_day__lte=day)
+        .filter(Q(ends_at__isnull=True) | Q(end_day__gte=day))
+        .order_by("-starts_at", "-pk")
+    )
+    stay_organization = Coalesce(
+        Subquery(stay.values("thermal_zone__organization_id")[:1]),
+        F(organization),
+        output_field=BigIntegerField(),
+    )
+    return ~Exact(stay_organization, F(organization))
+
+
+def exclude_foreign_historical_readings(readings):
+    """Keep local or unattributed readings without loading stay data separately."""
+    return readings.filter(~historical_reading_has_foreign_stay())
+
+
 def confirmed_box_temperature_readings(box):
-    return HistoricalTemperatureReading.objects.filter(
-        biological_measurement__box_id=box.pk,
-        biological_measurement__duplicate_of__isnull=True,
-        biological_measurement__box__merged_into__isnull=True,
-        biological_measurement__box__organization_id=box.organization_id,
-        association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+    return exclude_foreign_historical_readings(
+        HistoricalTemperatureReading.objects.filter(
+            biological_measurement__box_id=box.pk,
+            biological_measurement__duplicate_of__isnull=True,
+            biological_measurement__box__merged_into__isnull=True,
+            biological_measurement__box__organization_id=box.organization_id,
+            association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+        )
     )
 
 
@@ -218,7 +267,7 @@ def box_historical_temperature_queryset(box, start, end):
     """Week-precision readings whose ISO week overlaps the inclusive range.
 
     Scope comes from the biological measurement's Box, never a client id.
-    Pending associations are excluded from the confirmed series.
+    Pending associations and readings attributed to foreign stays are excluded.
     """
     first_week = start - timedelta(days=start.weekday())
     return (
@@ -251,12 +300,14 @@ class TemperatureStay:
 
 
 def temperature_stays(box):
-    """Load display stays for an already authorized box and its retired aliases."""
+    """Load all stay boundaries for an authorized box and its retired aliases.
+
+    Callers must check zone visibility before using any stay as a value source.
+    """
     locations = list(
         BoxLocation.objects.filter(
             Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
             box__organization_id=box.organization_id,
-            thermal_zone__organization_id=box.organization_id,
         )
         .select_related("thermal_zone")
         .order_by("starts_at", "pk")
@@ -314,9 +365,15 @@ def historical_temperature_history_points(box, readings):
         stay = historical_reading_stay(
             reading.biological_measurement.measured_on, stays
         )
-        point = historical_temperature_history_point(
-            reading, stay.location.thermal_zone_id if stay else None
+        zone = (
+            visible_zone(stay.location.thermal_zone, box.organization_id)
+            if stay
+            else None
         )
+        # SQL applies this rule before pagination; never serialize a foreign point.
+        if stay is not None and zone is None:
+            continue
+        point = historical_temperature_history_point(reading, zone.pk if zone else None)
         if stay is not None:
             point.update(
                 temperature_display_bounds(

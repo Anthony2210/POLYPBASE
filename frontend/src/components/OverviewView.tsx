@@ -12,7 +12,7 @@ import {
   scopeOverviewTemperatures,
   type OverviewHistoryState,
 } from '../utils/overviewHistory';
-import { recordedMovementChartEvent } from '../utils/boxHistory';
+import { projectRecordedMovements } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader from './PageLoader';
@@ -619,6 +619,10 @@ function OverviewMiniChart({
     ],
   );
 
+  const events = useMemo(
+    () => projectRecordedMovements(history.movements, t),
+    [history.movements, t],
+  );
   const locations = history.locations.map((location) => ({
     id: location.id,
     zoneId: location.thermal_zone.id,
@@ -689,9 +693,7 @@ function OverviewMiniChart({
                 })) ?? null),
         }))}
         locations={locations}
-        events={history.movements.map((movement) =>
-          recordedMovementChartEvent(movement, t('movementEvent')),
-        )}
+        events={events}
         temperatures={chartTemperatures}
         temperatureStatus={
           <>

@@ -27,7 +27,10 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .models import Box, BoxLocation, ThermalZone
-from .record_period_temperature import annotate_record_period_temperatures
+from .record_period_temperature import (
+    annotate_record_period_temperatures,
+    page_record_period_payloads,
+)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -316,16 +319,13 @@ class RecordPeriodTemperatureTests(TestCase):
         self.assertEqual(self.detail_periods()["2026-11-20"], expected)
         self.assertEqual(self.overview_periods()["2026-11-20"], expected)
 
-    def test_weekly_only_period_keeps_exact_reading_text(self):
-        self.set_created_on(self.box, date(2026, 2, 20))
-        self.location(self.zone, "2026-02-20T00:00:00", "2026-04-01T00:00:00")
-        self.record(date(2026, 3, 2))
-        second = self.record(date(2026, 3, 16))
+    def weekly_reading(self, measurement, temperature):
+        iso = measurement.measured_on.isocalendar()
         weekly = HistoricalTemperatureReading.objects.create(
-            biological_measurement=second,
-            iso_year=2026,
-            iso_week=12,
-            temperature_c="16.30",
+            biological_measurement=measurement,
+            iso_year=iso.year,
+            iso_week=iso.week,
+            temperature_c=temperature,
         )
         # The PostgreSQL guards require source evidence for every reading.
         HistoricalTemperatureEvidence.objects.create(
@@ -335,17 +335,23 @@ class RecordPeriodTemperatureTests(TestCase):
             sheet="S",
             temperature_cell="C3",
             temperature_merged_range="C3:C4",
-            source_value="16.30",
+            source_value=temperature,
             source_box=self.box.global_code,
             polyp_cell="F3",
             polyp_value="10",
             ephyrae_cell="F4",
             ephyrae_value="0",
             week_cell="F1",
-            week_value="12",
-            source_iso_year=2026,
-            source_iso_week=12,
+            week_value=str(iso.week),
+            source_iso_year=iso.year,
+            source_iso_week=iso.week,
         )
+
+    def test_weekly_only_period_keeps_exact_reading_text(self):
+        self.set_created_on(self.box, date(2026, 2, 20))
+        self.location(self.zone, "2026-02-20T00:00:00", "2026-04-01T00:00:00")
+        self.record(date(2026, 3, 2))
+        self.weekly_reading(self.record(date(2026, 3, 16)), "16.30")
         periods = self.detail_periods()
         self.assertIsNone(periods["2026-03-02"])
         self.assertEqual(
@@ -364,6 +370,39 @@ class RecordPeriodTemperatureTests(TestCase):
         self.assertEqual(period["mean_c"], "15.00")
         self.assertIsNone(period["min_c"])
         self.assertIsNone(period["max_c"])
+
+    def test_foreign_weekly_readings_are_excluded_from_both_period_paths(self):
+        self.set_created_on(self.box, date(2026, 9, 20))
+        self.location(self.zone, "2026-09-20T00:00:00", "2026-10-01T12:00:00")
+        self.location(self.other_zone, "2026-10-01T12:00:00", "2026-10-15T12:00:00")
+        self.location(self.next_zone, "2026-10-15T12:00:00")
+        self.reading(self.other_zone, date(2026, 10, 7), Decimal("25.00"))
+        self.weekly_reading(self.record(date(2026, 9, 28)), "0")
+        self.weekly_reading(self.record(date(2026, 10, 5)), "25")
+        self.weekly_reading(self.record(date(2026, 10, 12)), "26")
+        self.weekly_reading(self.record(date(2026, 10, 19)), "17")
+        box = Box.objects.get(pk=self.box.pk)
+        measurements = list(box.biological_measurements.canonical())
+        days = [measurement.measured_on for measurement in measurements]
+        with self.assertNumQueries(2):
+            annotate_record_period_temperatures(box, measurements)
+        with self.assertNumQueries(3):
+            page = page_record_period_payloads(
+                [box],
+                {box.pk: days},
+                [self.organization.pk, self.other.pk],
+                today=self.today,
+            )[box.pk]
+        single = {
+            measurement.measured_on: measurement.period_temperature
+            for measurement in measurements
+            if measurement.period_temperature is not None
+        }
+        self.assertEqual(page, single)
+        self.assertEqual(
+            {day.isoformat(): payload["mean_c"] for day, payload in page.items()},
+            {"2026-09-28": "0", "2026-10-05": "0", "2026-10-19": "17"},
+        )
 
     def test_period_without_data_is_null_never_zero(self):
         self.record(date(2024, 1, 5))
