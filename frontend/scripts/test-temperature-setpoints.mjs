@@ -101,6 +101,7 @@ const chart = compile(read('../src/components/BiologicalTrendChart.tsx'), {
     './environmentFormat': environmentFormat,
   }),
   '../utils/chartLocations': utility('chartLocations'),
+  '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
 
@@ -483,5 +484,7 @@ test('a failed setpoint load never removes the measured series', () => {
   const props = trackingChart({ setpointPoints: [week], setpointFailed: true });
   assert.ok(props);
   assert.equal(props.temperatures.length, 2);
-  assert.ok(props.temperatures.every((point) => !point.source_kind));
+  assert.ok(
+    props.temperatures.every((point) => point.source_kind !== 'zone_setpoint'),
+  );
 });

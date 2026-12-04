@@ -27,7 +27,14 @@ import {
   toggleChartSeries,
   type FormattedPeriodTemperature,
 } from '../utils/chartBiology';
-import type { RecordPeriodTemperature } from '../types';
+import type {
+  RecordPeriodTemperature,
+  TemperatureDisplayBounds,
+} from '../types';
+import {
+  resolveTemperatureGeometry,
+  temperatureSpanPath,
+} from '../utils/temperatureGeometry';
 import {
   findChartLocationAtDate,
   findSourceChartLocationAtDate,
@@ -66,7 +73,7 @@ export type TrendPolypState = {
   note?: string | null;
 };
 
-export type TrendTemperature = {
+export type TrendTemperature = TemperatureDisplayBounds & {
   date: string;
   average_temperature_c: number;
   // Daily extremes of the same aggregate; null or absent when unknown, never zero.
@@ -74,7 +81,7 @@ export type TrendTemperature = {
   max_temperature_c?: number | null;
   zone_id?: number;
   zone_name?: string;
-  // Omitted by the current daily payload. Unrecognized sources remain uncertain.
+  computed_from_probes?: boolean;
   source_kind?: string;
   // Week-only observation: `date` positions the marker and is never displayed as a day.
   // `id` is a reading id or a server setpoint key; synthetic setpoint weeks never
@@ -609,6 +616,8 @@ export default function BiologicalTrendChart({
     xPosition,
     yCount,
     plottedTemperatures,
+    resolvedTemperatureGeometry,
+    xInstant,
     temperatureTicks,
     yTemperature,
   } = geometry;
@@ -699,7 +708,14 @@ export default function BiologicalTrendChart({
     [labels.temperatureLocale],
   );
   const rawTemperatureDetails = plottedTemperatures.map((point) => {
-    const x = xPosition(point.date);
+    const anchor = resolvedTemperatureGeometry?.anchors.get(point);
+    const x =
+      anchor == null
+        ? xPosition(point.date)
+        : Math.max(
+            padding.left,
+            Math.min(width - padding.right, xInstant(anchor)),
+          );
     const outsideScale = !isTemperatureInScale(point);
     const y = yTemperature(point.average_temperature_c);
     const daily = isDailyTemperature(point);
@@ -788,7 +804,11 @@ export default function BiologicalTrendChart({
   >();
   for (const item of rawTemperatureDetails) {
     const { point } = item;
-    if (!point.week && !isDailyTemperature(point)) continue;
+    if (
+      !point.week &&
+      (!isDailyTemperature(point) || point.computed_from_probes === false)
+    )
+      continue;
     const originalDate = point.week
       ? originalWeekDates.get(point.week.id)
       : point.date;
@@ -849,20 +869,35 @@ export default function BiologicalTrendChart({
       );
   }
   const temperatureConnections = buildTemperatureConnections(
-    temperatureVisible ? plottedTemperatures : [],
+    temperatureVisible && !resolvedTemperatureGeometry
+      ? plottedTemperatures
+      : [],
     temperatureSteps,
     locations,
     events,
   );
+  const spanPath =
+    temperatureVisible && resolvedTemperatureGeometry
+      ? temperatureSpanPath(
+          resolvedTemperatureGeometry.spans,
+          xInstant,
+          yTemperature,
+        )
+      : '';
   const temperatureBand = buildTemperatureBand(
-    temperatureConnections,
+    temperatureVisible && resolvedTemperatureGeometry
+      ? resolvedTemperatureGeometry.connections.filter(
+          ({ from, to }) =>
+            from.zone_id === to.zone_id && !from.week && !to.week,
+        )
+      : temperatureConnections,
     xPosition,
     yTemperature,
   );
   // A day joined to no neighbour keeps a small dot, as a single probe reading does.
-  const connectedTemperatures = new Set(
-    temperatureConnections.flatMap(({ from, to }) => [from, to]),
-  );
+  const connectedTemperatures =
+    resolvedTemperatureGeometry?.connected ??
+    new Set(temperatureConnections.flatMap(({ from, to }) => [from, to]));
   const temperatureCountByPosition = new Map<string, number>();
   for (const { x, y } of temperatureDetails) {
     const key = `${x}:${y}`;
@@ -1067,7 +1102,15 @@ export default function BiologicalTrendChart({
               d={temperatureBand}
             />
           ) : null}
+          {temperatureEnabled && spanPath ? (
+            <path
+              className="bio-trend-line is-temperature"
+              clipPath={`url(#${chartId}-temperature-plot)`}
+              d={spanPath}
+            />
+          ) : null}
           {temperatureEnabled &&
+            !resolvedTemperatureGeometry &&
             temperatureConnections.map((connection, index) => {
               const { from, to } = connection;
               // Server movement steps and zone-change steps rise at the same
@@ -1811,32 +1854,38 @@ export function buildGeometry(
   temperatureEnabled = true,
 ) {
   const { width, countHeight } = layout;
-  const plottedTemperatures = temperatures
-    .filter(
-      (point) =>
-        isTemperatureInRange(point, startDate, endDate) &&
-        typeof point.average_temperature_c === 'number' &&
-        Number.isFinite(point.average_temperature_c),
-    )
-    // Clip only the graphical anchor, never the week interval or source value.
-    .map((point) =>
-      point.week
-        ? {
-            ...point,
-            date:
-              point.date < startDate
-                ? startDate
-                : point.date > endDate
-                  ? endDate
-                  : point.date,
-          }
-        : point,
-    )
-    .sort(
-      (left, right) =>
-        left.date.localeCompare(right.date) ||
-        temperaturePointId(left).localeCompare(temperaturePointId(right)),
-    );
+  const visibleTemperatures = temperatures.filter(
+    (point) =>
+      isTemperatureInRange(point, startDate, endDate) &&
+      Number.isFinite(point.average_temperature_c),
+  );
+  const resolvedTemperatureGeometry = resolveTemperatureGeometry(
+    visibleTemperatures,
+    locations,
+    events,
+    startDate,
+    endDate,
+  );
+  const anchors = resolvedTemperatureGeometry?.anchors;
+  const plottedTemperatures = anchors
+    ? visibleTemperatures
+        .filter((point) => anchors.has(point))
+        .sort(
+          (left, right) =>
+            (anchors.get(left) ?? 0) - (anchors.get(right) ?? 0) ||
+            temperaturePointId(left).localeCompare(temperaturePointId(right)),
+        )
+    : visibleTemperatures
+        .map((point) =>
+          point.week
+            ? { ...point, date: clampChartDate(point.date, startDate, endDate) }
+            : point,
+        )
+        .sort(
+          (left, right) =>
+            left.date.localeCompare(right.date) ||
+            temperaturePointId(left).localeCompare(temperaturePointId(right)),
+        );
   const padding = layout.responsive
     ? { top: 8, right: 12, bottom: 34, left: 44 }
     : compact
@@ -1867,6 +1916,7 @@ export function buildGeometry(
     .domain([start, end])
     .range([padding.left, width - padding.right]);
   const xPosition = (date: string) => xScale(normalizeDate(date));
+  const xInstant = (time: number) => xScale(new Date(time));
   const measurementDates = [...measurements, ...polypStates]
     .map((measurement) => measurement.date)
     .sort();
@@ -1943,11 +1993,19 @@ export function buildGeometry(
   // Persisted movements sit at their own date; they are never snapped to a period boundary.
   const explicitEventPoints = plottedEvents.map((event) => ({
     event,
-    x: xPosition(
-      event.intervalEnd
-        ? clampChartDate(event.date, startText, endText)
-        : (event.instant ?? event.date),
-    ),
+    x: event.intervalEnd
+      ? xPosition(clampChartDate(event.date, startText, endText))
+      : resolvedTemperatureGeometry &&
+          event.kind === 'movement' &&
+          (event.instant ?? event.date).length > 10
+        ? Math.max(
+            padding.left,
+            Math.min(
+              width - padding.right,
+              xInstant(Date.parse(event.instant ?? event.date)),
+            ),
+          )
+        : xPosition(event.instant ?? event.date),
     coincidesWithBoundary:
       event.kind === 'movement' &&
       transitions.some((transition) =>
@@ -2014,6 +2072,8 @@ export function buildGeometry(
     plotTop,
     plottedMeasurements,
     plottedTemperatures,
+    resolvedTemperatureGeometry,
+    xInstant,
     temperatureLine,
     temperatureTicks,
     yTemperature,

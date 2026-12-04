@@ -218,7 +218,7 @@ class BoxHistoricalTemperatureAPITests(TestCase):
 
         self.get()
         for offset, expected in enumerate([("0", local.pk), ("14", None)]):
-            with self.assertNumQueries(13):
+            with self.assertNumQueries(11):
                 page = self.get(limit=1, offset=offset).json()
             self.assertEqual(page["count"], 2)
             self.assertEqual(
@@ -230,7 +230,6 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             )
 
     def test_each_reading_carries_the_zone_occupied_on_its_measurement_day(self):
-        from django.utils.timezone import make_aware
 
         zone_a = ThermalZone.objects.create(
             organization=self.organization,
@@ -243,16 +242,16 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         BoxLocation.objects.create(
             box=self.box,
             thermal_zone=zone_a,
-            starts_at=make_aware(datetime(2026, 1, 1, 9)),
-            ends_at=make_aware(datetime(2026, 1, 12, 10)),
+            starts_at=datetime(2026, 1, 1, 9, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 1, 7, 10, 15, tzinfo=timezone.utc),
         )
         BoxLocation.objects.create(
             box=self.box,
             thermal_zone=zone_b,
-            starts_at=make_aware(datetime(2026, 1, 12, 10)),
+            starts_at=datetime(2026, 1, 7, 10, 15, tzinfo=timezone.utc),
             ends_at=None,
         )
-        self.reading(self.box, date(2026, 1, 7), "14")
+        self.reading(self.box, date(2026, 1, 6), "14")
         self.reading(self.box, date(2026, 1, 14), "16")
         self.reading(self.second_box, date(2026, 1, 7), "99")
         results = self.get().json()["results"]
@@ -260,6 +259,78 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             [point["thermal_zone_id"] for point in results],
             [zone_a.pk, zone_b.pk],
         )
+        origin, destination = results
+        self.assertEqual(origin["display_ends_at"], "2026-01-07T10:15:00+00:00")
+        self.assertIsNone(origin.get("display_starts_at"))
+        self.assertEqual(
+            (origin["interval_start"], origin["interval_end"]),
+            ("2026-01-05", "2026-01-11"),
+        )
+        self.assertIsNone(origin["measured_at"])
+        self.assertIsNone(destination.get("display_starts_at"))
+        self.assertIsNone(destination.get("display_ends_at"))
         # Without recorded occupancy the zone stays unknown, never invented.
         other = self.get(box=self.second_box).json()["results"]
         self.assertEqual([point["thermal_zone_id"] for point in other], [None])
+        (unattributed,) = other
+        self.assertIsNone(unattributed.get("display_starts_at"))
+        self.assertIsNone(unattributed.get("display_ends_at"))
+
+    def test_local_week_stops_at_foreign_start_despite_open_local_stay(self):
+        local = ThermalZone.objects.create(organization=self.organization, name="Local")
+        foreign = ThermalZone.objects.create(organization=self.other, name="Foreign")
+        departure = datetime(2026, 1, 7, 9, tzinfo=timezone.utc)
+        arrival = datetime(2026, 1, 16, 15, tzinfo=timezone.utc)
+        for zone, start, end in (
+            (local, datetime(2026, 1, 1, tzinfo=timezone.utc), None),
+            (foreign, departure, arrival),
+            (local, arrival, None),
+        ):
+            BoxLocation.objects.create(
+                box=self.box, thermal_zone=zone, starts_at=start, ends_at=end
+            )
+        self.reading(self.box, date(2026, 1, 6), "0")
+        self.reading(self.box, date(2026, 1, 14), "25")
+        self.reading(self.box, date(2026, 1, 21), "14")
+
+        response = self.get().json()
+        self.assertEqual(response["count"], 2)
+        before, after = response["results"]
+        self.assertEqual(
+            [point["thermal_zone_id"] for point in (before, after)],
+            [local.pk, local.pk],
+        )
+        self.assertEqual(
+            [point["temperature_c"] for point in (before, after)], ["0", "14"]
+        )
+        self.assertEqual(before["display_ends_at"], departure.isoformat())
+        self.assertEqual(before["interval_end"], "2026-01-11")
+        self.assertIsNone(before["measured_at"])
+        self.assertIsNone(after.get("display_ends_at"))
+
+    def test_move_day_attribution_uses_the_latest_recorded_start(self):
+        zones = [
+            ThermalZone.objects.create(
+                organization=self.organization, name=f"Cabinet {i}"
+            )
+            for i in range(4)
+        ]
+        for zone, day, hour in zip(zones, (5, 7, 7, 9), (0, 10, 15, 13)):
+            BoxLocation.objects.create(
+                box=self.box,
+                thermal_zone=zone,
+                starts_at=datetime(2026, 1, day, hour, tzinfo=timezone.utc),
+            )
+        self.reading(self.box, date(2026, 1, 7), "16.50")
+        (point,) = self.get().json()["results"]
+        self.assertEqual(point["thermal_zone_id"], zones[2].pk)
+        self.assertEqual(point["display_starts_at"], "2026-01-07T15:00:00+00:00")
+        self.assertEqual(point["display_ends_at"], "2026-01-09T13:00:00+00:00")
+        self.assertEqual(
+            (point["interval_start"], point["interval_end"]),
+            ("2026-01-05", "2026-01-11"),
+        )
+        self.assertEqual(point["temperature_c"], "16.50")
+        self.assertEqual(point["temporal_precision"], "iso_week")
+        self.assertIsNone(point["measured_on"])
+        self.assertIsNone(point["measured_at"])

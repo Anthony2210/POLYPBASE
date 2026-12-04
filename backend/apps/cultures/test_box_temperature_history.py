@@ -115,6 +115,7 @@ class BoxTemperatureHistoryTests(TestCase):
             {
                 "date": "2024-01-02",
                 "average_temperature_c": 0.0,
+                "computed_from_probes": False,
                 "min_temperature_c": None,
                 "max_temperature_c": 0.0,
                 "zone_id": self.zone.pk,

@@ -30,6 +30,21 @@ Location periods and historical reconstructions are not movement markers. A box
 with no matching rows gets `[]`. Box detail remains the fallback for movement
 history outside the Overview window.
 
+
+## Temperature charts
+
+Overview and box detail use the same per-box daily, confirmed weekly, and
+eligible setpoint read APIs and chart geometry. Setpoints are display-only
+continuations of the temperature series, not a second series. They stop and
+start at the eligible occupancy boundaries, preserve probe outages, and yield
+to manual daily aggregates. See the [temperature chart contract](measurements-temperatures-probes.md#box-records-chart-product-decision-november-28-2026).
+
+Overview shares two request slots for all three temperature sources across
+viewport-activated charts. The daily and historical reads use the selected
+range and reuse completed coverage. The setpoint read runs once per box
+projection rather than per zoom, and a failure leaves the measured series
+available. Changing the institution or disposing a chart cancels its requests.
+
 ## Weekly planning
 
 Weeks run Monday through Sunday in Django's configured `TIME_ZONE`

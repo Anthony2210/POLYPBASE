@@ -55,6 +55,7 @@ const chart = compile(chartSource, {
     './environmentFormat': environmentFormat,
   }),
   '../utils/chartLocations': utility('chartLocations'),
+  '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
 const reading = (id, date, polypCount, ephyraeCount) => ({
@@ -192,6 +193,7 @@ function mountTrendChart(overrides = {}) {
       './environmentFormat': environmentFormat,
     }),
     '../utils/chartLocations': utility('chartLocations'),
+    '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': environmentFormat,
   }).default;
   return {
@@ -2381,6 +2383,7 @@ test('location changes use the shared movement translation in every chart entry 
         './environmentFormat': environmentFormat,
       }),
       '../utils/chartLocations': utility('chartLocations'),
+      '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default({
       startDate: '2026-01-01',
@@ -2852,6 +2855,7 @@ test('same-day events stay separate chart controls with exact details and no bad
         './environmentFormat': environmentFormat,
       }),
       '../utils/chartLocations': utility('chartLocations'),
+      '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default;
     const props = {

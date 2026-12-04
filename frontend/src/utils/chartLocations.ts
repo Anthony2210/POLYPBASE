@@ -1,5 +1,6 @@
 export type ChartLocation = {
   id: number | string;
+  zoneId?: number;
   name: string;
   startsAt: string;
   endsAt: string | null;

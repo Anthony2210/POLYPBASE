@@ -1,5 +1,5 @@
 import { apiGet } from '../api/client';
-import type { BoxSetpointWeek } from '../types';
+import type { BoxSetpointWeek, TemperatureDisplayBounds } from '../types';
 
 const DAY_MS = 86_400_000;
 
@@ -19,7 +19,7 @@ export async function loadTemperatureSetpoints(
 
 // Plot-ready weekly-shaped point carrying the zone setpoint. `date` only
 // positions the marker (middle of the clipped run) and is never a day.
-export type SetpointTrendTemperature = {
+export type SetpointTrendTemperature = TemperatureDisplayBounds & {
   date: string;
   average_temperature_c: number;
   source_kind: 'zone_setpoint';
@@ -64,6 +64,12 @@ export function toSetpointTrendTemperature(
     source_kind: 'zone_setpoint',
     zone_id: point.zone_id,
     zone_name: point.zone_name,
+    ...(point.display_starts_at
+      ? { display_starts_at: point.display_starts_at }
+      : {}),
+    ...(point.display_ends_at
+      ? { display_ends_at: point.display_ends_at }
+      : {}),
     week: {
       id: point.id,
       year: point.iso_year,

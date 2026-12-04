@@ -1,5 +1,9 @@
 import { apiGet } from '../api/client';
-import type { HistoricalTemperaturePoint, PaginatedResponse } from '../types';
+import type {
+  HistoricalTemperaturePoint,
+  PaginatedResponse,
+  TemperatureDisplayBounds,
+} from '../types';
 import {
   temperatureRangeChunks,
   type TemperatureRange,
@@ -10,9 +14,10 @@ const DAY_MS = 86_400_000;
 
 // Plot-ready weekly point. `date` only positions the marker (middle of the ISO week); it is
 // never shown as an observation day. The zone is the occupied one, for move steps only.
-export type WeeklyTrendTemperature = {
+export type WeeklyTrendTemperature = TemperatureDisplayBounds & {
   date: string;
   average_temperature_c: number;
+  source_kind: 'historical_weekly';
   zone_id?: number;
   zone_name?: undefined;
   week: {
@@ -87,7 +92,14 @@ export function toWeeklyTrendTemperature(
       .toISOString()
       .slice(0, 10),
     average_temperature_c: value,
+    source_kind: 'historical_weekly',
     zone_id: point.thermal_zone_id ?? undefined,
+    ...(point.display_starts_at
+      ? { display_starts_at: point.display_starts_at }
+      : {}),
+    ...(point.display_ends_at
+      ? { display_ends_at: point.display_ends_at }
+      : {}),
     week: {
       id: point.id,
       year: point.iso_year,
