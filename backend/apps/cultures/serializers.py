@@ -58,6 +58,7 @@ from .temperature_history import (
     temperature_history_point,
     temperature_support_periods,
 )
+from .zone_visibility import visible_zone
 
 # The historical import stamped existing boxes with its execution date rather
 # than their original creation date. The inventory uses their first measurement.
@@ -130,8 +131,8 @@ class BoxLocationSerializer(serializers.ModelSerializer):
 
 
 class BoxMovementSerializer(serializers.ModelSerializer):
-    from_thermal_zone = ThermalZoneSummarySerializer(read_only=True)
-    to_thermal_zone = ThermalZoneSummarySerializer(read_only=True)
+    from_thermal_zone = serializers.SerializerMethodField()
+    to_thermal_zone = serializers.SerializerMethodField()
     user = serializers.SerializerMethodField()
     user_identity = serializers.SerializerMethodField()
     has_origin_link = serializers.SerializerMethodField()
@@ -153,6 +154,16 @@ class BoxMovementSerializer(serializers.ModelSerializer):
             "has_origin_link",
             "has_destination_link",
         ]
+
+    def _zone_payload(self, movement, zone):
+        zone = visible_zone(zone, movement.box.organization_id)
+        return ThermalZoneSummarySerializer(zone).data if zone else None
+
+    def get_from_thermal_zone(self, obj):
+        return self._zone_payload(obj, obj.from_thermal_zone)
+
+    def get_to_thermal_zone(self, obj):
+        return self._zone_payload(obj, obj.to_thermal_zone)
 
     # Whether the movement recorded the periods it wrote; the ids stay private.
     def get_has_origin_link(self, obj):
@@ -600,6 +611,7 @@ class BoxDnaValidationRevokeSerializer(serializers.Serializer):
 
 
 class BoxDetailSerializer(BoxListSerializer):
+    thermal_zone = serializers.SerializerMethodField()
     dna_validation = serializers.SerializerMethodField()
     can_edit_dna_validation = serializers.SerializerMethodField()
 
@@ -626,8 +638,8 @@ class BoxDetailSerializer(BoxListSerializer):
     tags = IdentificationTagSerializer(many=True, read_only=True)
     temperature_history = serializers.SerializerMethodField()
     lineage = serializers.SerializerMethodField()
-    locations = BoxLocationSerializer(many=True, read_only=True)
-    movements = BoxMovementSerializer(many=True, read_only=True)
+    locations = serializers.SerializerMethodField()
+    movements = serializers.SerializerMethodField()
     biological_measurements = serializers.SerializerMethodField()
     duplicate_measurements = serializers.SerializerMethodField()
     identity_history = serializers.SerializerMethodField()
@@ -636,6 +648,24 @@ class BoxDetailSerializer(BoxListSerializer):
     qr_image_url = serializers.SerializerMethodField()
     can_create_measurement = serializers.SerializerMethodField()
     biological_timeline = serializers.SerializerMethodField()
+
+    def get_thermal_zone(self, obj):
+        zone = visible_zone(obj.thermal_zone, obj.organization_id)
+        return ThermalZoneSummarySerializer(zone).data if zone else None
+
+    def get_locations(self, obj):
+        locations = _prefetched_list(obj, "locations")
+        if locations is None:
+            locations = obj.locations.select_related("thermal_zone")
+        return _box_location_payload(obj, locations)
+
+    def get_movements(self, obj):
+        movements = _prefetched_list(obj, "movements")
+        if movements is None:
+            movements = obj.movements.select_related(
+                "from_thermal_zone", "to_thermal_zone", "user"
+            ).order_by("-moved_at", "-pk")
+        return BoxMovementSerializer(movements, many=True).data
 
     def _measurements_with_period_temperatures(self, obj):
         # Resolve the canonical records once per box: the measurements, the
@@ -690,9 +720,7 @@ class BoxDetailSerializer(BoxListSerializer):
                 "id": source.pk,
                 "global_code": source.previous_global_code,
                 "merged_into": obj.pk,
-                "locations": BoxLocationSerializer(
-                    source.locations.all(), many=True
-                ).data,
+                "locations": _box_location_payload(source, source.locations.all()),
             }
             for source in sources
         ]
@@ -1644,8 +1672,20 @@ def _prefetched_list(obj, related_name):
     return cache.get(related_name)
 
 
+def _box_location_payload(box, locations):
+    return BoxLocationSerializer(
+        [
+            period
+            for period in locations
+            if visible_zone(period.thermal_zone, box.organization_id)
+        ],
+        many=True,
+    ).data
+
+
 def _serialize_lineage_relation(lineage, related_box):
     event = lineage.subculture_event
+    zone = visible_zone(related_box.thermal_zone, related_box.organization_id)
     return {
         "id": lineage.id,
         "relationship_type": lineage.relationship_type,
@@ -1655,9 +1695,7 @@ def _serialize_lineage_relation(lineage, related_box):
             "local_code": related_box.local_code,
             "status": related_box.status,
             "species_name": related_box.strain.species.scientific_name,
-            "thermal_zone_name": (
-                related_box.thermal_zone.name if related_box.thermal_zone else None
-            ),
+            "thermal_zone_name": zone.name if zone else None,
         },
         "event": (
             {

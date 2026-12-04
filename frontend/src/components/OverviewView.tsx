@@ -12,6 +12,7 @@ import {
   scopeOverviewTemperatures,
   type OverviewHistoryState,
 } from '../utils/overviewHistory';
+import { projectRecordedMovements } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader from './PageLoader';
@@ -538,6 +539,7 @@ function OverviewMiniChart({
       range: defaultWindow,
       measurements: box.measurements,
       locations: box.locations ?? [],
+      movements: box.movements ?? [],
       temperatures: scopeOverviewTemperatures(box),
       complete: box.history_complete === true,
       loading: false,
@@ -599,6 +601,10 @@ function OverviewMiniChart({
     [temperatureHistory.points, historicalTemperatures.points],
   );
 
+  const events = useMemo(
+    () => projectRecordedMovements(history.movements, t),
+    [history.movements, t],
+  );
   const locations = history.locations.map((location) => ({
     id: location.id,
     name: location.thermal_zone.name,
@@ -668,6 +674,7 @@ function OverviewMiniChart({
                 })) ?? null),
         }))}
         locations={locations}
+        events={events}
         temperatures={chartTemperatures}
         temperatureStatus={
           <>

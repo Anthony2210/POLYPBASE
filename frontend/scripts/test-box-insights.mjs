@@ -286,6 +286,42 @@ for (const language of ['fr', 'en']) {
   });
 }
 
+test('movement history keeps a departure with a hidden destination at its recorded instant', () => {
+  const occurred_at = '2026-09-16T08:12:34Z';
+  const h = createInsights({
+    language: 'en',
+    labels: labelsFor('en'),
+    historyEvents: [
+      {
+        id: 'movement:1',
+        kind: 'ordinary',
+        temporal_precision: 'exact',
+        occurred_at,
+        from_thermal_zone: { id: 2, name: 'Visible origin' },
+        to_thermal_zone: null,
+        provenance: 'box_movement',
+        evidence: {},
+        reconciliation_status: 'recorded',
+        recorded_movement_id: 1,
+        can_correct: false,
+        notes: '',
+      },
+    ],
+  });
+  assert.equal(h.rows().length, 1);
+  assert.equal(
+    h.find((node) => node.type === 'time')[0].props.dateTime,
+    occurred_at,
+  );
+  const [route] = h.find(
+    (node) => node.props.className === 'movement-locations',
+  );
+  assert.equal(
+    text(route),
+    `Visible origin → ${catalogs.en.historyNoDestination}`,
+  );
+});
+
 test('unified history keeps persisted week precision, notes and correction gates but hides technical evidence', () => {
   const historical = {
     id: 'historical:1',

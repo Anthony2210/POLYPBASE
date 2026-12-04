@@ -517,9 +517,9 @@ export function buildLifecycleEvents(
       type: 'movement',
       instant: movement.moved_at,
       title: labels.movementEvent,
-      detail: movement.from_thermal_zone
-        ? `${movement.from_thermal_zone.name} -> ${movement.to_thermal_zone.name}`
-        : movement.to_thermal_zone.name,
+      detail: [movement.from_thermal_zone?.name, movement.to_thermal_zone?.name]
+        .filter(Boolean)
+        .join(' -> '),
     });
   });
 

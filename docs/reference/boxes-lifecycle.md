@@ -41,6 +41,13 @@ Historical status review from `pending_review -> active` exceptionally allows a 
 
 The current location and the last historical location are distinct. Interfaces and exports must use the one that answers the question and must not present history as current state.
 
+Under the #116 read contract, `BoxMovement.from_thermal_zone` and
+`BoxMovement.to_thermal_zone` are independently nullable in the response. For an
+authorized box, a foreign endpoint is returned as `null` without removing the
+movement or changing `moved_at`. A nullable destination in the response does not
+make the stored destination optional or change write validation. See
+[box history](history-revisions.md#reading-the-history) for the disclosure rules.
+
 ## Concurrent moves
 
 Moving a box is transactional. The service locks the box and its open periods, then updates the current pointer, period, movement, and audit consistently.
@@ -80,7 +87,7 @@ This product decision applies only to institution 1 and observations strictly be
 
 ## History display and inline correction
 
-The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. The “Dernier déplacement” banner in `BoxPage` selects the latest persisted event by date, then ID, displays origin → destination using full names, and turns into an inline editor. It does not open a modal. The save action is hidden if the normalized values have not changed; cancellation is available. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
+The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. The “Dernier déplacement” banner in `BoxPage` selects the latest persisted event by date, then ID, displays origin → destination using full names when both endpoints are visible, and turns into an inline editor without opening a modal. A redacted endpoint does not hide the recorded event or its timestamp. The save action is hidden if the normalized values have not changed; cancellation is available. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
 
 The editor uses Paris time and rejects a changed time that is ambiguous or nonexistent during a DST transition. An unchanged value retains the original instant. UTC chart details and filters based on browser-local days follow a separate contract; there is no decision to unify all time zones. The historical UTC/Paris marker issue was put on hold. It does not lead to any reclassification or historical correction.
 

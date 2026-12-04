@@ -20,6 +20,7 @@ from .historical_location_transitions import (
 from .historical_movements import PROVENANCE, _plan
 from .location_history_diagnostics import _read_only_snapshot
 from .models import MOVEMENT_WEEK_TIME_ZONE, BoxMovement, ThermalZone
+from .zone_visibility import visible_zone
 
 
 def box_history(*, box, user):
@@ -40,7 +41,11 @@ def _box_history(*, box, user):
     )
     periods = list(box.locations.order_by("starts_at", "pk"))
     by_period = {p.pk: p for p in periods if p.thermal_zone_id in zones}
-    movements = list(box.movements.select_related("user").order_by("moved_at", "pk"))
+    movements = list(
+        box.movements.select_related(
+            "from_thermal_zone", "to_thermal_zone", "user"
+        ).order_by("moved_at", "pk")
+    )
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
     audits = list(
@@ -116,6 +121,8 @@ def _box_history(*, box, user):
             movement.from_thermal_zone_id is None or origin_matches
         )
         year, week, _ = BoxMovement.week_start_for(movement.moved_at).isocalendar()
+        from_zone = visible_zone(movement.from_thermal_zone, organization_id)
+        to_zone = visible_zone(movement.to_thermal_zone, organization_id)
         events.append(
             event(
                 f"movement:{movement.pk}",
@@ -123,8 +130,8 @@ def _box_history(*, box, user):
                 occurred_at=movement.moved_at,
                 year=year,
                 week=week,
-                origin=movement.from_thermal_zone_id,
-                destination=movement.to_thermal_zone_id,
+                origin=from_zone.pk if from_zone else None,
+                destination=to_zone.pk if to_zone else None,
                 actor=movement.user,
                 provenance="box_movement",
                 evidence={

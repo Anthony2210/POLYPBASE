@@ -5,6 +5,31 @@ institution. Inactive and pending-review boxes are not in the result or counters
 The `months` and `history=full` options affect the existing chart data, not weekly
 planning. The current frontend does not consume the new planning fields yet.
 
+## Recorded movements
+
+Every result includes a `movements` array with the same item shape as box detail.
+It contains only recorded `BoxMovement` rows through `history_end_date`,
+inclusive in Django's configured time zone. In windowed mode the lower bound is
+`history_start_date`, set by `months` (1–12, default 3). With `history=full`,
+each box's movement window starts on the earlier of `history_start_date` and
+its first canonical measurement date. Boxes without a canonical measurement
+keep the recent window. `history_start_date` still reports the recent cutoff;
+the movement window does not change the temperature window. Rows are ordered
+newest first, with descending ID breaking timestamp ties. Same-day movements
+remain separate entries.
+
+Overview loads movements in one batch for its active boxes. The #116 follow-up
+keeps the recorded movement and its `moved_at` for an authorized box, even if
+one or both zones belong to another institution. The server returns each foreign
+endpoint as `null` independently, following the [box history convention](history-revisions.md#reading-the-history).
+The chart keeps the movement marker at the recorded time and shows only endpoints
+visible to the active institution. A foreign stay contributes neither temperature
+nor setpoint; the chart leaves a gap instead of connecting across it.
+
+Location periods and historical reconstructions are not movement markers. A box
+with no matching rows gets `[]`. Box detail remains the fallback for movement
+history outside the Overview window.
+
 ## Weekly planning
 
 Weeks run Monday through Sunday in Django's configured `TIME_ZONE`

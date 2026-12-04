@@ -639,7 +639,7 @@ test('exports successful current empty eligibility shows no-boxes text in the pr
   }
 });
 
-test('exports forwards selected calendar bounds and complete movement timestamps to the chart', async () => {
+test('exports preserves exact chart timestamps and shows only visible movement endpoints', async () => {
   const harness = exportsHarness();
   const dates = nodes(
     harness.tree,
@@ -659,10 +659,11 @@ test('exports forwards selected calendar bounds and complete movement timestamps
     id: 1,
     locations: [],
     movements: timestamps.map((moved_at, index) => ({
-      id: index + 1,
+      id: 101 + index,
+      kind: 'ordinary',
       moved_at,
-      from_thermal_zone: { name: 'A' },
-      to_thermal_zone: { name: 'B' },
+      from_thermal_zone: index === 0 ? { id: 1, name: 'A' } : null,
+      to_thermal_zone: index === 1 ? { id: 2, name: 'B' } : null,
     })),
     biological_measurements: [
       { id: 1, measured_on: '2026-10-03', polyp_count: 0, ephyrae_count: 0 },
@@ -677,8 +678,8 @@ test('exports forwards selected calendar bounds and complete movement timestamps
       kind: 'ordinary',
       temporal_precision: 'exact',
       occurred_at,
-      from_thermal_zone: { id: 1, name: 'A' },
-      to_thermal_zone: { id: 2, name: 'B' },
+      from_thermal_zone: index === 0 ? { id: 1, name: 'A' } : null,
+      to_thermal_zone: index === 1 ? { id: 2, name: 'B' } : null,
       recorded_movement_id: 101 + index,
       evidence: {},
       provenance: 'box_movement',
@@ -707,6 +708,10 @@ test('exports forwards selected calendar bounds and complete movement timestamps
   assert.deepEqual(
     Array.from(chart.props.events, (event) => event.id),
     ['movement:101', 'movement:102'],
+  );
+  assert.deepEqual(
+    Array.from(chart.props.events, (event) => event.detail),
+    ['A', 'B'],
   );
   assert.ok(
     chart.props.events.every((event) => event.kind === 'movement'),

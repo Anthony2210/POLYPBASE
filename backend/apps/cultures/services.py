@@ -24,6 +24,7 @@ from .models import (
     ThermalZone,
     new_box_global_identity,
 )
+from .zone_visibility import visible_zone
 
 LINEAGE_GRAPH_MAX_NODES = 250
 _EXPECTED_THERMAL_ZONE_UNSET = object()
@@ -670,7 +671,9 @@ def move_box_to_thermal_zone(
     ):
         raise StaleBoxLocationError(
             expected_thermal_zone_id=expected_thermal_zone_id,
-            current_thermal_zone=current_thermal_zone,
+            current_thermal_zone=visible_zone(
+                current_thermal_zone, box.organization_id
+            ),
         )
     if box.thermal_zone_id == thermal_zone.id:
         raise ValidationError("The box is already in this thermal zone.")
@@ -830,13 +833,14 @@ def build_lineage_graph(
 
 
 def _serialize_lineage_graph_box(box, *, is_root):
+    zone = visible_zone(box.thermal_zone, box.organization_id)
     return {
         "id": box.id,
         "global_code": box.global_code,
         "local_code": box.local_code,
         "status": box.status,
         "species_name": box.strain.species.scientific_name,
-        "thermal_zone_name": box.thermal_zone.name if box.thermal_zone else None,
+        "thermal_zone_name": zone.name if zone else None,
         "organization_name": box.organization.name,
         "is_root": is_root,
     }

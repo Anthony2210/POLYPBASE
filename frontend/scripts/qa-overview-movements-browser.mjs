@@ -1,0 +1,458 @@
+// From frontend/: node --test scripts/qa-overview-movements-browser.mjs
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
+const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
+const today = '2026-10-03';
+const cutoff = '2026-07-03';
+const earliest = '2026-01-03';
+const emptyPage = { count: 0, next: null, previous: null, results: [] };
+const startupTimeout = 15_000;
+
+function zone(id, name) {
+  return {
+    id,
+    name,
+    zone_type: 'stabilized',
+    target_temperature_c: null,
+    capacity: null,
+    is_active: true,
+  };
+}
+
+const oldZone = zone(1, 'Synthetic Intake');
+const originZone = zone(2, 'Synthetic Origin');
+const transferZone = zone(3, 'Synthetic Transfer');
+const destinationZone = zone(4, 'Synthetic Destination');
+const derivedZone = zone(5, 'Synthetic Location Only');
+
+function move(
+  id,
+  moved_at,
+  from_thermal_zone,
+  to_thermal_zone,
+  kind = 'ordinary',
+) {
+  return {
+    id,
+    kind,
+    revision: 1,
+    from_thermal_zone,
+    to_thermal_zone,
+    moved_at,
+    notes: '',
+    user: null,
+    user_identity: null,
+  };
+}
+
+const initialPlacement = move(
+  30,
+  '2026-01-04T09:00:00Z',
+  null,
+  originZone,
+  'initial_location',
+);
+const olderMove = move(
+  31,
+  '2026-03-04T10:00:00Z',
+  null,
+  oldZone,
+  'reactivation',
+);
+const morningMove = move(32, '2026-09-09T06:00:00Z', originZone, transferZone);
+const eveningMove = move(
+  33,
+  '2026-09-09T18:00:00Z',
+  transferZone,
+  destinationZone,
+  'unclassified',
+);
+const recentMoves = [eveningMove, morningMove];
+const movements = [...recentMoves, olderMove, initialPlacement];
+const measurements = [earliest, cutoff, '2026-09-01', '2026-10-01'].map(
+  (date, index) => ({
+    date,
+    polyp_count: index * 3,
+    ephyrae_count: 0,
+    salinity_psu: null,
+  }),
+);
+const locations = [
+  {
+    id: 51,
+    thermal_zone: oldZone,
+    starts_at: olderMove.moved_at,
+    ends_at: '2026-08-25T10:00:00Z',
+  },
+  {
+    id: 52,
+    thermal_zone: derivedZone,
+    starts_at: '2026-08-25T10:00:00Z',
+    ends_at: null,
+  },
+].map((location) => ({ ...location, end_date_unknown: false, notes: '' }));
+
+function overviewBox(isAlpha, partial, redacted) {
+  const visibleMoves = (partial ? recentMoves : movements).map((movement) => {
+    if (!redacted) return movement;
+    if (movement === morningMove) return { ...movement, to_thermal_zone: null };
+    if (movement === eveningMove)
+      return { ...movement, from_thermal_zone: null };
+    return movement;
+  });
+  return {
+    // Reuse the box id across synthetic contexts to catch id-keyed client state.
+    id: 901,
+    earliest_biological_measurement_on: earliest,
+    global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
+    species_name: 'Synthetic species',
+    strain_code: 'QA-STRAIN',
+    tracked_in_app: true,
+    current_polyp_state: {
+      polyp_count: 9,
+      revision: 'synthetic',
+      source: null,
+    },
+    thermal_zone: isAlpha ? derivedZone : null,
+    locations: isAlpha ? locations : [],
+    movements: isAlpha ? visibleMoves : [],
+    measurements: partial ? measurements.slice(1) : measurements,
+    temperatures: [],
+  };
+}
+
+let vite, server, cacheDir, evidenceDir, browser, origin;
+before(async () => {
+  cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-vite-'));
+  if (process.env.POLYPBASE_OVERVIEW_SCREENSHOTS === '1') {
+    evidenceDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-evidence-'));
+    console.log(`Overview screenshots: ${evidenceDir}`);
+  }
+  server = createHttpServer();
+  // Use neither the project's .env files nor its Vite API proxy.
+  vite = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)),
+    cacheDir,
+    configFile: false,
+    envDir: false,
+    plugins: [react()],
+    define: { __API_PROXY_ORIGIN__: 'null' },
+    server: {
+      middlewareMode: true,
+      host: '127.0.0.1',
+      ws: { server },
+      watch: null,
+    },
+  });
+  server.on('request', vite.middlewares);
+  await new Promise((resolve, reject) =>
+    server.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  origin = `http://127.0.0.1:${server.address().port}`;
+  // The org picker can be usable before Vite has transformed the lazy Overview route.
+  await vite.transformRequest('/src/components/OverviewView.tsx');
+  await vite.waitForRequestsIdle();
+  browser = await chromium.launch({
+    args: [
+      '--disable-background-networking',
+      '--proxy-server=http://127.0.0.1:1',
+    ],
+  });
+});
+
+after(async () => {
+  await browser?.close();
+  await vite?.close();
+  if (server?.listening)
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+});
+
+async function openOverview(
+  t,
+  { tablet = false, partial = false, redacted = false } = {},
+) {
+  const context = await browser.newContext({
+    viewport: tablet
+      ? { width: 960, height: 600 }
+      : { width: 1440, height: 1000 },
+    hasTouch: tablet,
+    locale: 'en-US',
+    timezoneId: 'Europe/Paris',
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+  const unexpected = [],
+    errors = [],
+    overviewRequests = [],
+    detailRequests = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(unexpected, [], 'Unexpected requests were blocked');
+    assert.deepEqual(errors, [], 'Browser errors');
+  });
+  await context.routeWebSocket('**/*', (route) => {
+    if (new URL(route.url()).origin === origin.replace(/^http:/, 'ws:'))
+      return route.connectToServer();
+    unexpected.push(`WebSocket ${route.url()}`);
+    return route.close();
+  });
+  await context.route('**/*', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const json = (data) => route.fulfill({ json: data });
+    const orgId = Number(request.headers()['x-organization-id']);
+    const reject = () => {
+      unexpected.push(
+        `${request.method()} ${request.url()} (organization ${orgId})`,
+      );
+      return route.abort();
+    };
+    if (url.origin !== origin || request.method() !== 'GET') return reject();
+    if (path === '/api/auth/session/') return json({ demo_mode: true });
+    if (path === '/api/profile/')
+      return json({
+        id: 1,
+        email: 'overview@example.test',
+        first_name: '',
+        last_name: '',
+        is_superuser: false,
+        interface_language: 'en',
+        active_organization: alpha,
+        organizations: [alpha, beta],
+        available_languages: [],
+        memberships: [alpha, beta].map((organization) => ({
+          organization,
+          role: 'lab_technician',
+          role_label: 'Technician',
+          is_responsable: false,
+        })),
+      });
+    if (path.startsWith('/api/')) {
+      if (orgId !== alpha.id && orgId !== beta.id) return reject();
+      if (path === '/api/dashboard/')
+        return json({ stats: {}, latest_entries: [], recent_accesses: [] });
+      if (path === '/api/thermal-zones/') return json(emptyPage);
+      if (path === '/api/overview/active-boxes/') {
+        if (
+          url.searchParams.get('months') !== '3' ||
+          url.searchParams.get('history') !== 'full'
+        )
+          return reject();
+        overviewRequests.push(orgId);
+        return json({
+          months: 3,
+          history_start_date: cutoff,
+          history_end_date: today,
+          complete_history: !partial,
+          results: [overviewBox(orgId === alpha.id, partial, redacted)],
+        });
+      }
+      if (path === '/api/boxes/901/' && partial && orgId === alpha.id) {
+        detailRequests.push(orgId);
+        return json({
+          id: 901,
+          biological_measurements: measurements.map(
+            ({ date, ...point }, index) => ({
+              id: index + 1,
+              measured_on: date,
+              ...point,
+            }),
+          ),
+          locations,
+          movements,
+          temperature_history: [],
+        });
+      }
+      if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
+        return json(emptyPage);
+      return reject();
+    }
+    if (/^\/(accounts|bac|boites)(\/|$)/.test(path)) return reject();
+    return route.continue();
+  });
+  await page.goto(`${origin}/overview`);
+  const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-901' });
+  try {
+    await Promise.all([
+      partial
+        ? page.waitForResponse(`${origin}/api/boxes/901/`, {
+            timeout: startupTimeout,
+          })
+        : undefined,
+      page
+        .getByRole('button', { name: /^Synthetic Alpha Lab/ })
+        .click({ timeout: startupTimeout }),
+    ]);
+    await plot(card).waitFor({ timeout: startupTimeout });
+  } catch (error) {
+    throw new Error(
+      `Overview startup did not complete (Overview requests for orgs: ${overviewRequests.join(', ') || 'none'}). Page: ${await page.locator('body').textContent()}`,
+      { cause: error },
+    );
+  }
+  return { page, card, overviewRequests, detailRequests };
+}
+
+const plot = (card) =>
+  card
+    .locator('svg')
+    .and(card.getByRole('group', { name: 'Record trend', exact: true }));
+const markers = (card) =>
+  plot(card).getByRole('button', { name: /^(Movement|Reactivation) - / });
+const markerName = (timestamp, label = 'Movement') =>
+  new RegExp(`^${label} - .*${timestamp} UTC$`);
+const marker = (card, timestamp, label) =>
+  plot(card).getByRole('button', { name: markerName(timestamp, label) });
+
+async function expectMoves(card, count) {
+  if (count > 0) await markers(card).first().waitFor();
+  assert.equal(
+    await markers(card).count(),
+    count,
+    'Visible recorded movement controls',
+  );
+}
+
+async function screenshot(card, name) {
+  if (evidenceDir)
+    await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
+}
+
+test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {
+  const { card } = await openOverview(t);
+  const start = card.getByRole('slider', { name: 'Start of displayed period' });
+  const initialStart = await start.getAttribute('aria-valuenow');
+  await screenshot(card, 'desktop-full-range');
+  for (let week = 0; week < 28; week += 1)
+    await start.press('Shift+ArrowRight');
+  assert.notEqual(await start.getAttribute('aria-valuenow'), initialStart);
+  await screenshot(card, 'desktop-narrowed-range');
+  await expectMoves(card, 2);
+  assert.equal(await marker(card, '10:00:00', 'Reactivation').count(), 0);
+  assert.equal(
+    await plot(card)
+      .getByRole('button', { name: /^Period change/ })
+      .count(),
+    0,
+  );
+
+  await marker(card, '06:00:00').press('Enter');
+  const morning = card.getByRole('group', { name: markerName('06:00:00') });
+  await morning
+    .getByText('Synthetic Origin → Synthetic Transfer', { exact: true })
+    .waitFor();
+  await marker(card, '18:00:00').press('Enter');
+  const evening = card.getByRole('group', { name: markerName('18:00:00') });
+  await evening
+    .getByText('Synthetic Transfer → Synthetic Destination', { exact: true })
+    .waitFor();
+  await screenshot(card, 'desktop-movement-detail');
+
+  await start.press('Home');
+  assert.equal(await start.getAttribute('aria-valuenow'), initialStart);
+  await marker(card, '10:00:00', 'Reactivation').waitFor();
+  await expectMoves(card, 3);
+  assert.equal(
+    await plot(card)
+      .getByRole('button', { name: /09:00:00 UTC$/ })
+      .count(),
+    0,
+    'The recorded initial placement is not a chart marker',
+  );
+});
+
+test('Overview keeps both cross-organization markers and only shows the visible endpoints', async (t) => {
+  const { card } = await openOverview(t, { redacted: true });
+  await expectMoves(card, 3);
+
+  for (const [timestamp, visibleZone] of [
+    ['06:00:00', originZone.name],
+    ['18:00:00', destinationZone.name],
+  ]) {
+    const control = marker(card, timestamp);
+    assert.equal(await control.count(), 1);
+    await control.press('Enter');
+    const tooltip = card.getByRole('group', { name: markerName(timestamp) });
+    await tooltip.getByText(visibleZone, { exact: true }).waitFor();
+    assert.doesNotMatch(await tooltip.textContent(), /Synthetic Transfer|→/);
+    assert.doesNotMatch(
+      await control.getAttribute('aria-label'),
+      /Synthetic Transfer/,
+    );
+  }
+});
+
+test('Overview touch tablet reveals a recorded move without an origin', async (t) => {
+  const { page, card } = await openOverview(t, { tablet: true });
+  assert.equal(
+    await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+    true,
+  );
+  await screenshot(card, 'tablet-full-range');
+  await expectMoves(card, 3);
+  await plot(card).scrollIntoViewIfNeeded();
+  const hitArea = marker(card, '10:00:00', 'Reactivation').locator(
+    '.bio-trend-event-hit-area',
+  );
+  const point = await hitArea.evaluate((line) => {
+    const y = (line.y1.baseVal.value + line.y2.baseVal.value) / 2;
+    const { x, y: screenY } = new DOMPoint(0, y).matrixTransform(
+      line.getScreenCTM(),
+    );
+    return { x, y: screenY };
+  });
+  await page.touchscreen.tap(point.x, point.y);
+  const tooltip = card.getByRole('group', {
+    name: markerName('10:00:00', 'Reactivation'),
+  });
+  await tooltip
+    .getByText('Entry into Synthetic Intake', { exact: true })
+    .waitFor();
+  await screenshot(card, 'tablet-movement-detail');
+});
+
+test('Overview movement controls follow the selected organization', async (t) => {
+  const { page, card, overviewRequests } = await openOverview(t);
+  await page
+    .getByRole('button', { name: /Polypbase Synthetic Alpha Lab/ })
+    .click();
+  await page.getByRole('menuitem', { name: /Synthetic Beta Lab/ }).click();
+  const betaCard = page.getByRole('article').filter({ hasText: 'QA-BETA-901' });
+  await plot(betaCard).waitFor();
+  assert.equal(await card.count(), 0);
+  await expectMoves(betaCard, 0);
+  await page
+    .getByRole('button', { name: /Polypbase Synthetic Beta Lab/ })
+    .click();
+  await page.getByRole('menuitem', { name: /Synthetic Alpha Lab/ }).click();
+  await plot(card).waitFor();
+  assert.deepEqual(overviewRequests, [alpha.id, beta.id, alpha.id]);
+  await expectMoves(card, 3);
+});
+
+test('Overview partial history restores older moves from box detail', async (t) => {
+  const { card, detailRequests } = await openOverview(t, { partial: true });
+  assert.deepEqual(detailRequests, [alpha.id]);
+  await marker(card, '10:00:00', 'Reactivation').waitFor();
+  await expectMoves(card, 3);
+});

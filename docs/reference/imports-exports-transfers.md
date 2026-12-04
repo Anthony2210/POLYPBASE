@@ -71,6 +71,11 @@ Key contracts:
 - `include_other_zones` also includes records made in other zones for boxes that contributed records in the selected zone.
 - Selection, generation, and audit remain tied to the active institution.
 
+The #116 follow-up does not change weekly CSV output or its rules above. For
+movement markers in the chart preview, use [unified box history](history-revisions.md#reading-the-history):
+keep the recorded time for an authorized box, show only visible endpoints, and
+leave a gap with no temperature or setpoint for a foreign stay.
+
 The `DataExport` model defines several formats. A model choice does not prove that a format has an endpoint or a UI workflow. Announce support only after checking current consumers.
 
 ## Transfers between institutions
@@ -112,3 +117,6 @@ Entry points: `backend/apps/cultures/management/commands/`, `backend/apps/export
 **Proposal.** In Administration > Envois et réceptions, a source Admin proposes donating an entire active box to another eligible institution. The preflight writes nothing. Sending requires confirmation of the history (`history_verified: true`, `history_sha256`) and a `request_id` for identical replay. The server revalidates identity, eligibility, and current history. The details shown to the recipient contain no records, source accounts, history fingerprint, or local box ID.
 
 **Limit.** The destination cannot accept the proposal or create a local representation. No ownership, stock, record, or movement is transferred. The source box remains operational. The source can cancel only through the API, with `expected_revision`. See the [routes](api.md) and the [separate sharing contract](organizations-permissions-sharing.md#external-read-only-sharing).
+
+Confidentiality for a future completed donation remains undecided. The #116
+movement read rule does not decide what a donation recipient may see.
