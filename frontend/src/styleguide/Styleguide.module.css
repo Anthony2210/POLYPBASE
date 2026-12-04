@@ -98,6 +98,7 @@
   .field {
     display: grid;
     gap: var(--ln-space-1);
+    color: var(--ln-text);
     font-size: var(--ln-type-label);
     font-weight: var(--ln-weight-semibold);
   }

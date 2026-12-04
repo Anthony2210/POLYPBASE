@@ -66,6 +66,17 @@ export async function captureStyleguide(root, output) {
             .waitFor();
           const count = guide.getByRole('textbox', { name: 'Recorded count' });
           assert.equal(await count.inputValue(), '0');
+          for (const label of await guide.locator('label').all()) {
+            assert.equal(
+              await label.evaluate(
+                (element) => getComputedStyle(element).color,
+              ),
+              await guide.evaluate(
+                (element) => getComputedStyle(element).color,
+              ),
+              `Measurement labels must use the themed text color in ${theme}`,
+            );
+          }
           assert.equal(
             await guide
               .getByRole('textbox', { name: 'No reading' })
