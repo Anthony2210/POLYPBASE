@@ -429,7 +429,9 @@ class OverviewHistoryTests(TestCase):
         )
         self.assertEqual(boxes[self.box.pk]["temperatures"], [])
 
-    def test_overview_movements_are_recorded_local_and_within_the_chart_window(self):
+    def test_recorded_movements_are_windowed_and_mask_foreign_endpoints_in_every_view(
+        self,
+    ):
         destination = ThermalZone.objects.create(
             organization=self.organization,
             name="Movement destination",
@@ -439,7 +441,9 @@ class OverviewHistoryTests(TestCase):
             organization=self.foreign_organization,
             name="Foreign movement zone",
             zone_type=ThermalZone.ZoneType.CABINET,
+            target_temperature_c="37.2",
         )
+        Box.objects.filter(pk=self.box.pk).update(thermal_zone=foreign_zone)
         start = datetime(2026, 7, 2, 22, tzinfo=timezone.utc)
         end = datetime(2026, 10, 3, 22, tzinfo=timezone.utc)
         tick = timedelta(microseconds=1)
@@ -477,18 +481,32 @@ class OverviewHistoryTests(TestCase):
             BoxMovement.objects.create(
                 box=self.box, moved_at=moved_at, to_thermal_zone=destination
             )
-        foreign_movement_ids = {
-            BoxMovement.objects.create(
-                box=self.box,
-                moved_at=start,
-                from_thermal_zone=source,
-                to_thermal_zone=target,
-            ).pk
-            for source, target in (
-                (foreign_zone, destination),
-                (destination, foreign_zone),
-            )
-        }
+        away_at = start + timedelta(days=14)
+        back_at = start + timedelta(days=28)
+        foreign_stay = BoxLocation.objects.create(
+            box=self.box, thermal_zone=foreign_zone, starts_at=away_at, ends_at=back_at
+        )
+        DailyTemperature.objects.create(
+            thermal_zone=foreign_zone,
+            date=away_at.date(),
+            average_temperature_c="38.29",
+        )
+        departure = BoxMovement.objects.create(
+            box=self.box,
+            moved_at=away_at,
+            from_thermal_zone=destination,
+            to_thermal_zone=foreign_zone,
+            destination_location=foreign_stay,
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        returning = BoxMovement.objects.create(
+            box=self.box,
+            moved_at=back_at,
+            from_thermal_zone=foreign_zone,
+            to_thermal_zone=destination,
+            origin_location=foreign_stay,
+            kind=BoxMovement.Kind.ORDINARY,
+        )
         BoxMovement.objects.create(
             box=self.foreign_box, moved_at=start, to_thermal_zone=foreign_zone
         )
@@ -515,17 +533,31 @@ class OverviewHistoryTests(TestCase):
             candidate_key="synthetic-overview-candidate",
             plan_fingerprint="synthetic-overview-plan",
         )
-        detail = self.client.get(
-            reverse("api_box_detail", args=[self.box.pk]),
-            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+        detail_url = reverse("api_box_detail", args=[self.box.pk])
+        self.client.get(detail_url, **headers)  # Initialize preferences.
+        with self.assertNumQueries(27):
+            detail = self.client.get(detail_url, **headers)
+        history = self.client.get(
+            reverse("api_box_history", args=[self.box.pk]), **headers
         )
-        self.assertEqual(detail.status_code, 200)
+        preview = self.client.get(
+            reverse("api_export_box_trend", args=[self.box.pk]),
+            {"date_from": "2026-07-03", "date_to": "2026-10-03"},
+            **headers,
+        )
+        for response in (detail, history, preview):
+            self.assertEqual(response.status_code, 200)
         detail_movements = {row["id"]: row for row in detail.json()["movements"]}
-        self.assertTrue({first.pk, same_day.pk, last.pk} <= detail_movements.keys())
-        self.assertFalse(foreign_movement_ids & detail_movements.keys())
+        preview_movements = {row["id"]: row for row in preview.json()["movements"]}
+        history_movements = {
+            row["recorded_movement_id"]: row
+            for row in history.json()["events"]
+            if row["provenance"] == "box_movement"
+        }
         for params, expected in (
-            ({}, [last, same_day, first]),
-            ({"history": "full"}, [last, same_day, first]),
+            ({}, [last, returning, departure, same_day, first]),
+            ({"history": "full"}, [last, returning, departure, same_day, first]),
             ({"months": 1, "history": "full"}, [last]),
         ):
             with self.subTest(params=params):
@@ -537,6 +569,41 @@ class OverviewHistoryTests(TestCase):
                     boxes[self.box.pk]["movements"],
                     [detail_movements[movement.pk] for movement in expected],
                 )
+                self.assertIsNone(boxes[self.box.pk]["thermal_zone"])
+                self.assertEqual(boxes[self.box.pk]["temperatures"], [])
+                self.assertNotIn(foreign_zone.name, str(overview))
+        for response in (detail, history, preview):
+            for private_value in (foreign_zone.name, "37.2", "38.29"):
+                self.assertNotContains(response, private_value)
+        self.assertIsNone(detail.json()["thermal_zone"])
+        for surface in (detail.json(), preview.json()):
+            self.assertNotIn(
+                foreign_stay.pk, {row["id"] for row in surface["locations"]}
+            )
+        for moves, date_field in (
+            (detail_movements, "moved_at"),
+            (preview_movements, "moved_at"),
+            (history_movements, "occurred_at"),
+        ):
+            for movement, source, target in (
+                (first, self.zone, destination),
+                (departure, destination, None),
+                (returning, None, destination),
+            ):
+                with self.subTest(surface=date_field, movement=movement.pk):
+                    row = moves[movement.pk]
+                    self.assertEqual(
+                        datetime.fromisoformat(row[date_field]), movement.moved_at
+                    )
+                    for field, local_zone in (
+                        ("from_thermal_zone", source),
+                        ("to_thermal_zone", target),
+                    ):
+                        if local_zone is None:
+                            self.assertIsNone(row[field])
+                        else:
+                            self.assertEqual(row[field]["id"], local_zone.pk)
+                            self.assertEqual(row[field]["name"], local_zone.name)
 
     def test_full_history_extends_movements_to_each_box_first_canonical_day(self):
         first_measurement = BiologicalMeasurement.objects.create(

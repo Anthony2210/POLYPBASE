@@ -187,6 +187,7 @@ from .services import (
     set_boxes_planned_weekday,
 )
 from .weekly_planning import overview_weekly_status, weekly_record_annotations
+from .zone_visibility import visible_zone
 
 
 def _thermal_zone_audit_values(zone):
@@ -208,16 +209,10 @@ def _salinity_measurement_audit_values(measurement):
     }
 
 
-def _scoped_recorded_movements(organization_ids):
-    return (
-        BoxMovement.objects.filter(
-            Q(from_thermal_zone__isnull=True)
-            | Q(from_thermal_zone__organization_id__in=organization_ids),
-            to_thermal_zone__organization_id__in=organization_ids,
-        )
-        .select_related("from_thermal_zone", "to_thermal_zone", "user")
-        .order_by("-moved_at", "-pk")
-    )
+def _recorded_movements():
+    return BoxMovement.objects.select_related(
+        "from_thermal_zone", "to_thermal_zone", "user"
+    ).order_by("-moved_at", "-pk")
 
 
 def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
@@ -279,7 +274,7 @@ def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
             ),
             Prefetch(
                 "movements",
-                queryset=_scoped_recorded_movements(organization_ids),
+                queryset=_recorded_movements(),
             ),
             "tags",
         )
@@ -707,9 +702,7 @@ class OverviewActiveBoxesAPIView(APIView):
         movement_end = timezone.make_aware(
             datetime.combine(reference_date + timedelta(days=1), time.min), server_tz
         )
-        recorded_movements = _scoped_recorded_movements(organization_ids).filter(
-            moved_at__lt=movement_end
-        )
+        recorded_movements = _recorded_movements().filter(moved_at__lt=movement_end)
         movement_extent = Q(moved_at__gte=movement_start)
         if complete_history:
             # Older movements qualify only within their own box's chart history.
@@ -734,6 +727,8 @@ class OverviewActiveBoxesAPIView(APIView):
                 "strain__code",
                 "strain__species__scientific_name",
                 "thermal_zone__name",
+                "thermal_zone__organization_id",
+                "organization_id",
                 "polyp_state_revision",
                 "planned_weekday",
                 "created_on",
@@ -752,7 +747,11 @@ class OverviewActiveBoxesAPIView(APIView):
             .order_by("strain__species__scientific_name", "global_code")
         )
         box_ids = [box.id for box in boxes]
-        zone_ids = {box.thermal_zone_id for box in boxes if box.thermal_zone_id}
+        zone_ids = {
+            box.thermal_zone_id
+            for box in boxes
+            if visible_zone(box.thermal_zone, box.organization_id) is not None
+        }
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}
@@ -809,6 +808,7 @@ class OverviewActiveBoxesAPIView(APIView):
         temperatures = (
             DailyTemperature.objects.filter(
                 thermal_zone_id__in=zone_ids,
+                thermal_zone__organization_id__in=organization_ids,
                 date__gte=history_start_date,
             )
             .order_by("thermal_zone_id", "date")
@@ -893,6 +893,7 @@ class OverviewActiveBoxesAPIView(APIView):
     def _box_payload(
         self, box, measurements, temperatures, tracked_in_app, earliest_measurement_on
     ):
+        zone = visible_zone(box.thermal_zone, box.organization_id)
         return {
             "id": box.id,
             "global_code": box.global_code,
@@ -907,10 +908,10 @@ class OverviewActiveBoxesAPIView(APIView):
             ),
             "thermal_zone": (
                 {
-                    "id": box.thermal_zone.id,
-                    "name": box.thermal_zone.name,
+                    "id": zone.id,
+                    "name": zone.name,
                 }
-                if box.thermal_zone
+                if zone
                 else None
             ),
             "locations": [
@@ -928,7 +929,7 @@ class OverviewActiveBoxesAPIView(APIView):
             "movements": BoxMovementSerializer(box.overview_movements, many=True).data,
             "current_polyp_state": resolve_current_polyp_state(box),
             "measurements": measurements,
-            "temperatures": temperatures,
+            "temperatures": temperatures if zone else [],
         }
 
 
