@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -11,7 +12,14 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .api_views import box_inventory_queryset_for_user, box_list_queryset_for_user
-from .models import Box, BoxLineage, BoxLocation, SubcultureEvent, ThermalZone
+from .models import (
+    Box,
+    BoxLineage,
+    BoxLocation,
+    BoxMovement,
+    SubcultureEvent,
+    ThermalZone,
+)
 from .serializers import (
     BoxInventorySerializer,
     BoxListSerializer,
@@ -114,6 +122,75 @@ class ZoneVisibilityProjectionTests(TestCase):
             BoxLocationSerializer(self.local_period).data,
         )
         self.assertIsNone(rows[self.unlocated.pk]["last_location"])
+
+    def test_both_foreign_endpoints_keep_the_instant_on_active_and_inactive_boxes(self):
+        other_zone = ThermalZone.objects.create(
+            organization=self.partner, name="Second partner cabinet"
+        )
+        instant = datetime.fromisoformat("2026-09-09T06:12:34+00:00")
+        movement = BoxMovement.objects.create(
+            box=self.foreign,
+            from_thermal_zone=self.foreign_zone,
+            to_thermal_zone=other_zone,
+            moved_at=instant,
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+
+        for status in (Box.Status.ACTIVE, Box.Status.INACTIVE):
+            with self.subTest(status=status):
+                Box.objects.filter(pk=self.foreign.pk).update(
+                    status=status,
+                    thermal_zone=other_zone if status == Box.Status.ACTIVE else None,
+                )
+                with patch(
+                    "apps.cultures.api_views.timezone.localdate",
+                    return_value=date(2026, 10, 3),
+                ):
+                    overview = client.get(
+                        reverse("api_overview_active_boxes"), **headers
+                    )
+                self.assertEqual(overview.status_code, 200)
+                boxes = {row["id"]: row for row in overview.json()["results"]}
+                rows = []
+                if status == Box.Status.ACTIVE:
+                    rows.append((boxes[self.foreign.pk]["movements"], "id", "moved_at"))
+                else:
+                    self.assertNotIn(self.foreign.pk, boxes)
+
+                for endpoint, key, id_field, instant_field in (
+                    ("api_box_detail", "movements", "id", "moved_at"),
+                    (
+                        "api_box_history",
+                        "events",
+                        "recorded_movement_id",
+                        "occurred_at",
+                    ),
+                    ("api_export_box_trend", "movements", "id", "moved_at"),
+                ):
+                    response = client.get(
+                        reverse(endpoint, args=[self.foreign.pk]),
+                        {"date_from": "2026-07-03", "date_to": "2026-10-03"}
+                        if endpoint == "api_export_box_trend"
+                        else {},
+                        **headers,
+                    )
+                    self.assertEqual(response.status_code, 200, response.data)
+                    rows.append((response.json()[key], id_field, instant_field))
+                for events, id_field, instant_field in rows:
+                    matches = [
+                        row for row in events if row.get(id_field) == movement.pk
+                    ]
+                    self.assertEqual(len(matches), 1)
+                    row = matches[0]
+                    self.assertEqual(row["kind"], "ordinary")
+                    self.assertEqual(
+                        datetime.fromisoformat(row[instant_field]), instant
+                    )
+                    self.assertIsNone(row["from_thermal_zone"])
+                    self.assertIsNone(row["to_thermal_zone"])
 
     def test_inventory_fallback_masks_foreign_periods(self):
         serializer = BoxInventorySerializer()

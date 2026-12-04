@@ -77,7 +77,15 @@ const eveningMove = move(
   destinationZone,
   'unclassified',
 );
-const recentMoves = [eveningMove, morningMove];
+const qualification = move(
+  34,
+  '2026-08-28T11:00:00Z',
+  null,
+  originZone,
+  'qualification',
+);
+const fullyMaskedMove = move(35, '2026-09-16T13:14:15Z', null, null);
+const recentMoves = [eveningMove, morningMove, qualification];
 const movements = [...recentMoves, olderMove, initialPlacement];
 const measurements = [earliest, cutoff, '2026-09-01', '2026-10-01'].map(
   (date, index) => ({
@@ -110,6 +118,7 @@ function overviewBox(isAlpha, partial, redacted) {
       return { ...movement, from_thermal_zone: null };
     return movement;
   });
+  if (redacted) visibleMoves.unshift(fullyMaskedMove);
   return {
     // Reuse the box id across synthetic contexts to catch id-keyed client state.
     id: 901,
@@ -379,11 +388,18 @@ test('Overview desktop shows recorded moves and filters them with the range cont
     0,
     'The recorded initial placement is not a chart marker',
   );
+  assert.equal(
+    await plot(card)
+      .getByRole('button', { name: /11:00:00 UTC$/ })
+      .count(),
+    0,
+    'The recorded qualification is not a chart marker',
+  );
 });
 
-test('Overview keeps both cross-organization markers and only shows the visible endpoints', async (t) => {
+test('Overview keeps cross-organization markers even when both endpoints are hidden', async (t) => {
   const { card } = await openOverview(t, { redacted: true });
-  await expectMoves(card, 3);
+  await expectMoves(card, 4);
 
   for (const [timestamp, visibleZone] of [
     ['06:00:00', originZone.name],
@@ -400,6 +416,11 @@ test('Overview keeps both cross-organization markers and only shows the visible 
       /Synthetic Transfer/,
     );
   }
+  const hidden = marker(card, '13:14:15');
+  await hidden.press('Enter');
+  const tooltip = card.getByRole('group', { name: markerName('13:14:15') });
+  await tooltip.waitFor();
+  assert.equal(await tooltip.textContent(), 'Movement');
 });
 
 test('Overview touch tablet reveals a recorded move without an origin', async (t) => {
