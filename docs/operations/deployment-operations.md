@@ -759,6 +759,16 @@ deploy runner, restarts a service, or publishes anything. Between steps 1 and 2
 the running application keeps the previous code on the new schema, so only
 apply ordinary migrations; the broker prints the exceptional criteria in its prompt.
 
+`-Migration Apply` is interactive at exactly one point: after the plan is
+printed, the broker waits for the typed confirmation. For that one remote
+command `deploy_vm.ps1` runs plink without `-batch` and with `-t`, because plink
+in batch mode never forwards stdin; the host key stays pinned with `-hostkey`
+(a mismatch still aborts), so nothing can prompt, and the confirmation is
+typed at the `MIGRATION_CONFIRM` prompt in the same console, bound to the exact
+commit and the plan just shown. `-Migration Plan` stays fully non-interactive
+(`-batch`). If the console has no stdin, the broker receives EOF and refuses
+the confirmation: nothing is backed up or applied.
+
 Without the PowerShell client, the same broker runs over any SSH session as the
 operator account:
 

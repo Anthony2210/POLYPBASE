@@ -56,11 +56,22 @@ function Invoke-RemoteCommand {
     param(
         [string]$Label,
         [string]$Command,
-        [switch]$Capture
+        [switch]$Capture,
+        # The broker's apply mode reads the operator's typed confirmation from
+        # stdin, and plink -batch never reads stdin. The interactive form drops
+        # -batch and adds -t for a remote pty; -hostkey still pins the host key
+        # (a mismatch aborts), so no prompt can appear.
+        [switch]$Interactive
     )
 
-    $arguments = @(
-        '-batch',
+    $arguments = @()
+    if ($Interactive) {
+        $arguments += '-t'
+    }
+    else {
+        $arguments += '-batch'
+    }
+    $arguments += @(
         '-hostkey', $HostKeyFingerprint,
         '-i', $script:ResolvedKeyPath,
         "$VmUser@$VmHost",
@@ -308,7 +319,19 @@ try {
         # the plan, and in Apply mode reads the typed confirmation from this console.
         $brokerMode = $Migration.ToLowerInvariant()
         $migrationCommand = "sudo -n /usr/local/libexec/polypbase-migration-broker $brokerMode $targetCommit"
-        Invoke-RemoteCommand -Label "Migration broker ($brokerMode)" -Command $migrationCommand | Out-Null
+        if ($brokerMode -eq 'apply') {
+            # plink -batch never forwards stdin, so the typed confirmation could
+            # not reach the broker from this script. Apply therefore runs without
+            # -batch (with -t for the remote pty): -hostkey still pins the host
+            # key, so nothing can prompt, and the operator types the confirmation
+            # at the MIGRATION_CONFIRM prompt, after the plan is printed. If this
+            # console has no stdin, the broker gets EOF and refuses (fail closed).
+            Invoke-RemoteCommand -Label "Migration broker ($brokerMode)" -Command $migrationCommand -Interactive | Out-Null
+        }
+        else {
+            # Plan mode stays fully non-interactive.
+            Invoke-RemoteCommand -Label "Migration broker ($brokerMode)" -Command $migrationCommand | Out-Null
+        }
         if ($brokerMode -eq 'apply') {
             Write-Host "`nBroker finished (MIGRATION_OK or MIGRATION_NOTHING_PENDING above). Now run the normal deploy for the same commit:" -ForegroundColor Green
             Write-Host '.\deploy\deploy_vm.ps1 -UseVerifiedGitHubCi'

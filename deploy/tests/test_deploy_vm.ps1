@@ -270,10 +270,18 @@ foreach ($mode in @('Plan', 'Apply')) {
     $call = $script:MigrationCalls[0]
     $expected = "sudo -n /usr/local/libexec/polypbase-migration-broker $($mode.ToLowerInvariant()) $targetCommit"
     Assert-True ($call[-1] -ceq $expected) "Unexpected broker command for ${mode}: $($call[-1])"
-    Assert-True ($call[0] -ceq '-batch' -and $call[1] -ceq '-hostkey') 'Plink safeguards changed for the broker.'
+    Assert-True ($call[1] -ceq '-hostkey') 'Plink host-key pinning changed for the broker.'
+    if ($mode -eq 'Plan') {
+        Assert-True ($call[0] -ceq '-batch') 'Plan mode must stay batch and non-interactive.'
+        Assert-True ($call -notcontains '-t') 'Plan mode must not allocate a pty.'
+    }
+    else {
+        Assert-True ($call[0] -ceq '-t') 'Apply mode needs -t so the typed confirmation reaches the broker.'
+        Assert-True ($call -notcontains '-batch') 'Apply mode must not use -batch, which never forwards stdin.'
+    }
 }
 $clientText = $source.Substring($clientStart, $uploadStep - $clientStart)
-foreach ($forbidden in @('pscp', 'systemctl', 'deploy_release', 'polypbase_migrator', 'PASSWORD')) {
+foreach ($forbidden in @('pscp', 'systemctl', 'deploy_release', 'polypbase_migrator', 'PASSWORD', 'Read-Host')) {
     Assert-True (-not $clientText.Contains($forbidden)) "Migration client must not use $forbidden."
 }
 Write-Host 'MIGRATION_CLIENT_OK'

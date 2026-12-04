@@ -841,6 +841,19 @@ class ConfirmTests(unittest.TestCase):
                     TARGET, broker.Output(), stream=io.StringIO(f"apply {TARGET[:8]}\n")
                 )
 
+    def test_eof_without_any_line_refused(self):
+        # A client with no usable stdin (for example plink -batch) gives the
+        # broker EOF: select reports readable, readline returns "".
+        stream = io.StringIO("")
+        with (
+            patch.object(broker.select, "select", return_value=([stream], [], [])),
+            redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaisesRegex(
+                broker.BrokerError, "confirmation did not match"
+            ):
+                broker.confirm(TARGET, broker.Output(), stream=stream)
+
 
 class FlowTests(unittest.TestCase):
     """run() with every boundary recorded; asserts what never happens."""
