@@ -20,10 +20,17 @@ an accidental write fails in the database. All aggregations are done in SQL;
 no check loops over a full table in Python. Each check reports a count and at
 most ``example_limit`` example ids, never names or free text, so the output can
 be emailed safely.
+
+Each check has a severity. An ``error`` check with a non-zero count fails the
+run (exit code 1). A ``warning`` check is reported the same way but never
+changes the exit code: it covers documented legacy rows that are never
+reclassified afterwards (movements of unknown provenance written before kinds
+existed) and plausibility signals that are not invariants.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone as dt_timezone
+from functools import partial
 
 from django.db import connection
 from django.db.models import Count, Exists, F, OuterRef, Q
@@ -35,6 +42,9 @@ from .models import Box, BoxLineage, BoxLocation, PortableLineageEdge
 SCHEMA_VERSION = 1
 
 DEFAULT_EXAMPLE_LIMIT = 10
+
+ERROR = "error"
+WARNING = "warning"
 
 _OPEN_PERIOD_FILTER = Q(
     locations__ends_at__isnull=True, locations__end_date_unknown=False
@@ -53,14 +63,25 @@ class CheckResult:
     # Optional per-check extras (for example a count of malformed values that
     # were skipped), merged into the JSON entry after the common keys.
     extra: dict = field(default_factory=dict)
+    # ERROR fails the run; WARNING is reported but never changes the exit code.
+    severity: str = ERROR
 
     @property
     def ok(self):
         return self.count == 0
 
+    @property
+    def failing(self):
+        return not self.ok and self.severity == ERROR
+
+    @property
+    def warning(self):
+        return not self.ok and self.severity == WARNING
+
     def to_dict(self):
         return {
             "name": self.name,
+            "severity": self.severity,
             "ok": self.ok,
             "count": self.count,
             "examples": list(self.examples),
@@ -68,16 +89,23 @@ class CheckResult:
         }
 
 
-def _finish(name, count, examples, extra=None):
+def _finish(name, count, examples, extra=None, severity=ERROR):
     return CheckResult(
-        name=name, count=count, examples=tuple(examples), extra=extra or {}
+        name=name,
+        count=count,
+        examples=tuple(examples),
+        extra=extra or {},
+        severity=severity,
     )
 
 
-def _ids(name, qs, example_limit):
+def _ids(name, qs, example_limit, severity=ERROR):
     """Count and example ids of a queryset of offending rows, bounded in SQL."""
     return _finish(
-        name, qs.count(), qs.order_by("pk").values_list("pk", flat=True)[:example_limit]
+        name,
+        qs.count(),
+        qs.order_by("pk").values_list("pk", flat=True)[:example_limit],
+        severity=severity,
     )
 
 
@@ -314,23 +342,50 @@ ENGINE_CHECKS = (
 )
 
 
-def run_data_health(*, organization_id=None, example_limit=DEFAULT_EXAMPLE_LIMIT):
+def run_data_health(
+    *,
+    organization_id=None,
+    example_limit=DEFAULT_EXAMPLE_LIMIT,
+    record_gap_weeks=None,
+    breakdown=False,
+):
     """Run every check in one read-only snapshot and return a JSON-safe report.
 
     ``organization_id=None`` checks all institutions; an explicit id scopes the
-    institution-dimensioned checks to that institution.
+    institution-dimensioned checks to that institution. ``record_gap_weeks``
+    is the warning threshold, in missing weeks, of ``weekly_record_gap``.
+    ``breakdown=True`` adds per-category counts (never values or names),
+    computed inside the same read-only snapshot.
     """
+    from apps.cultures.data_health_breakdown import data_health_breakdown
     from apps.cultures.data_health_history import HISTORY_CHECKS
+    from apps.cultures.data_health_plausibility import (
+        DEFAULT_RECORD_GAP_WEEKS,
+        check_weekly_record_gap,
+    )
     from apps.taxonomy.data_health import TAXONOMY_CHECKS
 
-    checks = ENGINE_CHECKS + HISTORY_CHECKS + TAXONOMY_CHECKS
+    if record_gap_weeks is None:
+        record_gap_weeks = DEFAULT_RECORD_GAP_WEEKS
+    checks = (
+        ENGINE_CHECKS
+        + HISTORY_CHECKS
+        + (partial(check_weekly_record_gap, min_missing_weeks=record_gap_weeks),)
+        + TAXONOMY_CHECKS
+    )
     with _read_only_snapshot() as database_read_only:
         results = [
             check(organization_id=organization_id, example_limit=example_limit)
             for check in checks
         ]
-    failing = [result for result in results if not result.ok]
-    return {
+        categories = (
+            data_health_breakdown(organization_id=organization_id)
+            if breakdown
+            else None
+        )
+    failing = [result for result in results if result.failing]
+    warnings = [result for result in results if result.warning]
+    report = {
         "schema_version": SCHEMA_VERSION,
         "read_only": True,
         "database_read_only_transaction": database_read_only,
@@ -339,6 +394,10 @@ def run_data_health(*, organization_id=None, example_limit=DEFAULT_EXAMPLE_LIMIT
         "summary": {
             "checks": len(results),
             "failing": len(failing),
+            "warnings": len(warnings),
             "status": "FAILURES" if failing else "OK",
         },
     }
+    if categories is not None:
+        report["breakdown"] = categories
+    return report

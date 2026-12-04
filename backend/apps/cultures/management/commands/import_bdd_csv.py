@@ -75,6 +75,7 @@ class Command(BaseCommand):
 
         self.dry_run = options["dry_run"]
         self.counts = defaultdict(int)
+        self.refusals = []
 
         try:
             with transaction.atomic():
@@ -209,9 +210,11 @@ class Command(BaseCommand):
                 "number": self._as_int(row.get("numero_souche_local")) or None,
                 "origin_code": (row.get("code_provenance") or "").strip()[:12],
             }
-            strain = Strain.objects.select_for_update().filter(
-                species=related_species, code=code
-            ).first()
+            strain = (
+                Strain.objects.select_for_update()
+                .filter(species=related_species, code=code)
+                .first()
+            )
             created = strain is None
             if created:
                 strain = Strain.objects.create(
@@ -348,6 +351,30 @@ class Command(BaseCommand):
                 continue
             entries.sort(key=lambda item: item[0])
 
+            # Two zones in one imported week have no known order: a stay would
+            # start or end at an invented instant, or get zero length. No
+            # timestamp is invented, so this box's location history is refused
+            # and reported.
+            zones_by_week = defaultdict(set)
+            for day, zone_csv_id in entries:
+                zones_by_week[day].add(zone_csv_id)
+            same_week = next(
+                (
+                    day
+                    for day, week_zones in zones_by_week.items()
+                    if len(week_zones) > 1
+                ),
+                None,
+            )
+            if same_week is not None:
+                year, week, _ = same_week.isocalendar()
+                self.counts["locations_refused_same_week_zones"] += 1
+                self.refusals.append(
+                    f"box {box_id} has several zones in week {year:04d}-W{week:02d}; "
+                    "no location written for this box."
+                )
+                continue
+
             stays = []  # (zone_csv_id, start_date)
             for day, zone_csv_id in entries:
                 if not stays or stays[-1][0] != zone_csv_id:
@@ -359,7 +386,9 @@ class Command(BaseCommand):
                 zone = zones.get(zone_csv_id)
                 if zone is None:
                     continue
-                ends_at = self._aware(stays[index + 1][1]) if index + 1 < len(stays) else None
+                ends_at = (
+                    self._aware(stays[index + 1][1]) if index + 1 < len(stays) else None
+                )
                 BoxLocation.objects.update_or_create(
                     box=box,
                     thermal_zone=zone,
@@ -402,10 +431,14 @@ class Command(BaseCommand):
                 row_number=row_number,
             )
             week_start = BiologicalMeasurement.week_start_for(measured_on)
-            existing = BiologicalMeasurement.objects.canonical().filter(
-                box=box,
-                week_start=week_start,
-            ).first()
+            existing = (
+                BiologicalMeasurement.objects.canonical()
+                .filter(
+                    box=box,
+                    week_start=week_start,
+                )
+                .first()
+            )
             if existing and existing.measured_on != measured_on:
                 raise CommandError(
                     "Historical import conflicts with an existing biological "
@@ -428,3 +461,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Import summary:"))
         for key in sorted(self.counts):
             self.stdout.write(f"  {key}: {self.counts[key]}")
+        for refusal in self.refusals:
+            self.stdout.write(self.style.WARNING(f"Refused: {refusal}"))

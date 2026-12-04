@@ -3,10 +3,26 @@
 Movement, measurement, cross-reference and audit checks, split from
 ``data_health`` to keep each module reviewable. Same rules: ORM reads only,
 SQL-side aggregation, bounded examples, sources documented per check.
+
+Legacy movements: migration 0013 stamped every movement written before kinds
+existed as ``unclassified``, and the movement service always writes an explicit
+kind, so ``kind=unclassified`` identifies that legacy set. Provenance is never
+inferred afterwards and no audit is written for it after the fact, so the
+legacy part of a movement check is reported as a warning; classified rows stay
+errors.
 """
 
 from django.db import connection
-from django.db.models import Count, Exists, F, OuterRef, Q, TextField, Value, Window
+from django.db.models import (
+    Count,
+    Exists,
+    F,
+    OuterRef,
+    Q,
+    TextField,
+    Value,
+    Window,
+)
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Concat, Coalesce
 
@@ -14,7 +30,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
-from .data_health import _boxes, _finish, _ids
+from .data_health import ERROR, WARNING, _boxes, _finish, _ids
 from .models import (
     BoxLocation,
     BoxMovement,
@@ -24,55 +40,92 @@ from .models import (
 
 WEEK_CANDIDATE_KINDS = (BoxMovement.Kind.ORDINARY, BoxMovement.Kind.UNCLASSIFIED)
 
-# Live-entry origins keep the default 0 for strobila_count; NULL is reserved for
-# historical sources that never measured strobilae (zero invariant).
-LIVE_MEASUREMENT_ORIGINS = (
-    BiologicalMeasurement.Origin.DIRECT_ENTRY,
-    BiologicalMeasurement.Origin.BOX_CREATION,
-)
+# Direct entry keeps the default 0 for strobila_count. NULL means "not
+# observed": historical sources, and the box creation bonus record, which
+# never observes strobilae (zero invariant; the bonus is never given a 0).
+STROBILA_REQUIRED_ORIGINS = (BiologicalMeasurement.Origin.DIRECT_ENTRY,)
 
 
-def check_weekly_movement_candidates(*, organization_id, example_limit):
-    """Paris ISO weeks holding more than one ordinary/unclassified movement.
+def weekly_candidate_groups(organization_id):
+    """Box and Paris week groups holding more than one candidate movement.
 
-    Source: movement_week_diagnostics.weekly_candidates, the decision "one
-    ordinary movement per ISO week in Europe/Paris" and the partial unique
-    constraint unique_ordinary_box_movement_per_iso_week (unclassified rows are
-    candidates because their provenance is unknown).
+    Each group carries ``classified``: its number of ordinary movements.
     """
     qs = BoxMovement.objects.filter(kind__in=WEEK_CANDIDATE_KINDS)
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
-    groups = list(
+    return (
         qs.annotate(week=ParisMovementWeekStart("moved_at"))
         .values("box_id", "week")
-        .annotate(rows=Count("pk"))
+        .annotate(
+            rows=Count("pk"),
+            classified=Count("pk", filter=~Q(kind=BoxMovement.Kind.UNCLASSIFIED)),
+        )
         .filter(rows__gt=1)
         .order_by("box_id", "week")
     )
-    examples = []
-    for group in groups[:example_limit]:
-        ids = list(
+
+
+def _weekly_candidates(name, groups, example_limit, severity):
+    groups = list(groups)
+    shown = groups[:example_limit]
+    # One query for the movement ids of every example group, not one per group.
+    ids_by_group = {}
+    if shown:
+        rows = (
             BoxMovement.objects.filter(
-                box_id=group["box_id"], kind__in=WEEK_CANDIDATE_KINDS
+                box_id__in={group["box_id"] for group in shown},
+                kind__in=WEEK_CANDIDATE_KINDS,
             )
             .annotate(week=ParisMovementWeekStart("moved_at"))
-            .filter(week=group["week"])
+            .filter(week__in={group["week"] for group in shown})
             .order_by("pk")
-            .values_list("pk", flat=True)[:example_limit]
+            .values_list("box_id", "week", "pk")
         )
-        examples.append(
-            {
-                "box_id": group["box_id"],
-                "week": group["week"].isoformat(),
-                "movement_ids": ids,
-            }
-        )
-    return _finish("weekly_movement_candidates", len(groups), examples)
+        for box_id, week, pk in rows:
+            ids_by_group.setdefault((box_id, week), []).append(pk)
+    examples = [
+        {
+            "box_id": group["box_id"],
+            "week": group["week"].isoformat(),
+            "movement_ids": ids_by_group.get((group["box_id"], group["week"]), [])[
+                :example_limit
+            ],
+        }
+        for group in shown
+    ]
+    return _finish(name, len(groups), examples, severity=severity)
+
+
+def check_weekly_movement_candidates(*, organization_id, example_limit):
+    """Paris ISO weeks holding more than one candidate, at least one ordinary.
+
+    Source: movement_week_diagnostics.weekly_candidates, the decision "one
+    ordinary movement per ISO week in Europe/Paris" and the partial unique
+    constraint unique_ordinary_box_movement_per_iso_week (unclassified rows are
+    candidates because their provenance is unknown). A week holding only
+    unclassified rows is legacy_weekly_movement_candidates.
+    """
+    groups = weekly_candidate_groups(organization_id).filter(classified__gt=0)
+    return _weekly_candidates(
+        "weekly_movement_candidates", groups, example_limit, ERROR
+    )
+
+
+def check_legacy_weekly_movement_candidates(*, organization_id, example_limit):
+    """Warning: Paris ISO weeks holding several movements, all unclassified.
+
+    Same source as weekly_movement_candidates; every row of the week is legacy,
+    its provenance is never inferred, so it is reported as a warning.
+    """
+    groups = weekly_candidate_groups(organization_id).filter(classified=0)
+    return _weekly_candidates(
+        "legacy_weekly_movement_candidates", groups, example_limit, WARNING
+    )
 
 
 def check_unclassified_movements(*, organization_id, example_limit):
-    """Movements whose provenance is not established.
+    """Warning: movements whose provenance is not established (legacy set).
 
     Source: movement_week_diagnostics.unclassified_movements (BoxMovement.Kind
     documentation: never inferred afterwards).
@@ -80,7 +133,7 @@ def check_unclassified_movements(*, organization_id, example_limit):
     qs = BoxMovement.objects.filter(kind=BoxMovement.Kind.UNCLASSIFIED)
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
-    return _ids("unclassified_movements", qs, example_limit)
+    return _ids("unclassified_movements", qs, example_limit, severity=WARNING)
 
 
 def check_movement_week_key_mismatch(*, organization_id, example_limit):
@@ -202,15 +255,16 @@ def check_measurement_week_duplicates(*, organization_id, example_limit):
 
 
 def check_measurement_null_vs_zero(*, organization_id, example_limit):
-    """Live-entry measurements with a NULL strobila count instead of a real 0.
+    """Direct-entry measurements with a NULL strobila count instead of a real 0.
 
     Source: the zero invariant in docs/reference/measurements-temperatures-probes
     and the BiologicalMeasurement.strobila_count comment: routine entry keeps
-    the default 0 and the API rejects null; NULL means "not measured" only for
-    historical sources.
+    the default 0 and the API rejects null; NULL means "not observed" for
+    historical sources and for the box creation bonus record, which is not
+    checked here.
     """
     qs = BiologicalMeasurement.objects.filter(
-        origin__in=LIVE_MEASUREMENT_ORIGINS, strobila_count__isnull=True
+        origin__in=STROBILA_REQUIRED_ORIGINS, strobila_count__isnull=True
     )
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
@@ -336,11 +390,8 @@ def _movement_key_text(annotation="movement_key"):
     )
 
 
-def check_movement_without_audit(*, organization_id, example_limit):
+def movements_without_audit(organization_id):
     """Movements with no audit entry referencing them in the same institution.
-
-    Source: location diagnostic MOVEMENT_WITHOUT_LINKED_AUDIT (AuditLog metadata
-    movement_id, scoped to the box institution).
 
     The audited (institution, movement id) pairs are extracted once and matched
     with a single uncorrelated anti-join, so the cost is O(audit rows +
@@ -373,7 +424,32 @@ def check_movement_without_audit(*, organization_id, example_limit):
     )
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
+    return qs
+
+
+def check_movement_without_audit(*, organization_id, example_limit):
+    """Classified movements with no same-institution audit referencing them.
+
+    Source: location diagnostic MOVEMENT_WITHOUT_LINKED_AUDIT (AuditLog metadata
+    movement_id, scoped to the box institution). Unclassified movements are
+    legacy_movement_without_audit.
+    """
+    qs = movements_without_audit(organization_id).exclude(
+        kind=BoxMovement.Kind.UNCLASSIFIED
+    )
     return _ids("movement_without_audit", qs, example_limit)
+
+
+def check_legacy_movement_without_audit(*, organization_id, example_limit):
+    """Warning: unclassified (legacy) movements with no audit referencing them.
+
+    Same source as movement_without_audit. No audit is written for them after
+    the fact, so they are reported as a warning.
+    """
+    qs = movements_without_audit(organization_id).filter(
+        kind=BoxMovement.Kind.UNCLASSIFIED
+    )
+    return _ids("legacy_movement_without_audit", qs, example_limit, severity=WARNING)
 
 
 def check_audit_dangling_movement_reference(*, organization_id, example_limit):
@@ -481,6 +557,7 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
 
 HISTORY_CHECKS = (
     check_weekly_movement_candidates,
+    check_legacy_weekly_movement_candidates,
     check_unclassified_movements,
     check_movement_week_key_mismatch,
     check_movement_foreign_period_link,
@@ -491,6 +568,7 @@ HISTORY_CHECKS = (
     check_foreign_strain_reference,
     check_measurement_foreign_reference,
     check_movement_without_audit,
+    check_legacy_movement_without_audit,
     check_audit_dangling_movement_reference,
     check_audit_dangling_location_reference,
 )

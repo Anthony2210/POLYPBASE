@@ -18,7 +18,7 @@ The current plan adds `duplicate_of_id` and `environment_source_box_id` to the r
 
 `0` is a real scientific value. No record means no row; a missing optional value stays `null`. No serializer, filter, chart, import, export, or frontend fallback may replace `0` with a blank or turn a blank into `0`.
 
-`BiologicalMeasurement.strobila_count` accepts `NULL`, meaning “not measured” for historical records whose source did not measure strobilae (2026 import). `0` remains a real value, and existing zeros are never rewritten. Routine entry is unchanged (default `0`; the API and form reject `null`). The dashboard total is `null` if there are records but no known values.
+`BiologicalMeasurement.strobila_count` accepts `NULL`, meaning “not measured” for historical records whose source did not measure strobilae (2026 import). `0` remains a real value, and existing zeros are never rewritten. Routine entry is unchanged (default `0`; the API and form reject `null`). The box creation bonus record also keeps `NULL` (“not observed”): the initial count observes polyps only and never stores a `0` strobila count. The dashboard total is `null` if there are records but no known values.
 
 A `0/0` record therefore exists and is distinct from no record. Test both cases explicitly, including updates to zero and aggregation.
 

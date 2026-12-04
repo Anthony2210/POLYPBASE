@@ -691,9 +691,11 @@ def move_box_to_thermal_zone(
         .order_by("-starts_at")
     )
 
-    if active_locations and active_locations[0].starts_at > moved_at:
+    # A zero-length period is never valid (BoxLocation.clean), so a movement at
+    # the current period start is refused like one before it.
+    if active_locations and active_locations[0].starts_at >= moved_at:
         raise ValidationError(
-            "The movement date cannot be before the current location start."
+            "The movement date must be after the current location start."
         )
 
     for location in active_locations:
