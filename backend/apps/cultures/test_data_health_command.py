@@ -48,8 +48,12 @@ class DataHealthCommandTests(DataHealthTestCase):
         )
         code, out = self.run_command()
         self.assertEqual(code, 1)
-        self.assertIn("FAIL unclassified_movements: count=1", out)
+        # No location period matches the movement: an error check fails. The
+        # unclassified (legacy) part is a warning line, not a failure.
+        self.assertIn("FAIL movement_period_mismatch: count=1", out)
+        self.assertIn("WARN unclassified_movements: count=1", out)
         self.assertIn("failing of", out)
+        self.assertNotIn("FAIL unclassified_movements", out)
         self.assertNotIn("FAIL active_box_without_location", out)
 
     def test_json_output_shape_and_privacy(self):
@@ -65,16 +69,25 @@ class DataHealthCommandTests(DataHealthTestCase):
         self.assertTrue(report["read_only"])
         self.assertEqual(report["scope"], {"organization_id": None})
         self.assertEqual(report["summary"]["status"], "FAILURES")
-        self.assertEqual(
-            report["summary"]["failing"],
-            report["summary"]["checks"] - len([c for c in report["checks"] if c["ok"]]),
-        )
-        base_keys = {"name", "ok", "count", "examples"}
-        for entry in report["checks"]:
-            self.assertLessEqual(
-                set(entry), base_keys | {"skipped_non_integer_values"}, entry
+        for severity, key in (("error", "failing"), ("warning", "warnings")):
+            self.assertEqual(
+                report["summary"][key],
+                len(
+                    [
+                        c
+                        for c in report["checks"]
+                        if not c["ok"] and c["severity"] == severity
+                    ]
+                ),
             )
+        self.assertGreater(report["summary"]["warnings"], 0)
+        self.assertNotIn("breakdown", report)
+        base_keys = {"name", "severity", "ok", "count", "examples"}
+        extras = {"skipped_non_integer_values", "min_missing_weeks"}
+        for entry in report["checks"]:
+            self.assertLessEqual(set(entry), base_keys | extras, entry)
             self.assertLessEqual(base_keys, set(entry), entry)
+            self.assertIn(entry["severity"], {"error", "warning"})
         failing = self.check(report, "unclassified_movements")
         self.assertEqual(failing["count"], 1)
         self.assertEqual(len(failing["examples"]), 1)

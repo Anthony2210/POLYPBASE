@@ -8,7 +8,12 @@ plus ``--json`` for machines; each check reports a count and at most
 ``--examples`` example ids, never names or free text, so the output can be
 emailed safely.
 
-Exit codes: 0 when clean, 1 when any check fails, 2 on an internal error.
+Warning checks (legacy rows, plausibility) are printed and included in --json
+but never change the exit code. --breakdown adds category counts, never values,
+names or notes, computed in the same read-only snapshot.
+
+Exit codes: 0 when no error check fails (warnings included), 1 when any error
+check fails, 2 on an internal error.
 """
 
 import json
@@ -16,15 +21,17 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.cultures.data_health import DEFAULT_EXAMPLE_LIMIT, run_data_health
+from apps.cultures.data_health_plausibility import DEFAULT_RECORD_GAP_WEEKS
 from apps.organizations.models import Organization
 
 
 class Command(BaseCommand):
     help = (
         "Read-only data health check over all institutions (or one with "
-        "--organization-id). Prints failing checks with counts and example ids, "
-        "or a full JSON report with --json. Exit 0 when clean, 1 on failures, "
-        "2 on internal error. Never writes."
+        "--organization-id). Prints failing and warning checks with counts and "
+        "example ids, or a full JSON report with --json. Exit 0 when no check "
+        "fails (warnings never change it), 1 on failures, 2 on internal error. "
+        "Never writes."
     )
 
     def add_arguments(self, parser):
@@ -46,10 +53,25 @@ class Command(BaseCommand):
             default=DEFAULT_EXAMPLE_LIMIT,
             help="Maximum number of example ids reported per check (default %(default)s).",
         )
+        parser.add_argument(
+            "--breakdown",
+            action="store_true",
+            help="Add category counts per check family (counts only, never values).",
+        )
+        parser.add_argument(
+            "--record-gap-weeks",
+            type=int,
+            default=DEFAULT_RECORD_GAP_WEEKS,
+            help=(
+                "Missing weeks between two weekly records of an active box from "
+                "which weekly_record_gap warns (default %(default)s)."
+            ),
+        )
 
     def handle(self, *args, **options):
         organization_id = options["organization_id"]
         example_limit = max(0, options["examples"])
+        record_gap_weeks = max(1, options["record_gap_weeks"])
         try:
             if (
                 organization_id is not None
@@ -59,7 +81,10 @@ class Command(BaseCommand):
                     f"Organization {organization_id} does not exist.", returncode=2
                 )
             report = run_data_health(
-                organization_id=organization_id, example_limit=example_limit
+                organization_id=organization_id,
+                example_limit=example_limit,
+                record_gap_weeks=record_gap_weeks,
+                breakdown=options["breakdown"],
             )
         except CommandError:
             raise
@@ -107,11 +132,22 @@ class Command(BaseCommand):
                 json.dumps(example, sort_keys=True) for example in check["examples"]
             )
             suffix = f" examples={examples}" if examples else ""
-            self.stdout.write(f"FAIL {check['name']}: count={check['count']}{suffix}")
+            label = "WARN" if check["severity"] == "warning" else "FAIL"
+            self.stdout.write(
+                f"{label} {check['name']}: count={check['count']}{suffix}"
+            )
+        for family, dimensions in report.get("breakdown", {}).items():
+            for dimension, counts in dimensions.items():
+                values = ", ".join(f"{key}={value}" for key, value in counts.items())
+                self.stdout.write(f"BREAKDOWN {family}.{dimension}: {values or '-'}")
         summary = report["summary"]
+        warnings = f", {summary['warnings']} warning(s)" if summary["warnings"] else ""
         if summary["status"] == "OK":
-            self.stdout.write(f"check_data_health: OK ({summary['checks']} checks)")
+            self.stdout.write(
+                f"check_data_health: OK ({summary['checks']} checks{warnings})"
+            )
         else:
             self.stdout.write(
-                f"check_data_health: {summary['failing']} failing of {summary['checks']} checks"
+                f"check_data_health: {summary['failing']} failing of "
+                f"{summary['checks']} checks{warnings}"
             )
