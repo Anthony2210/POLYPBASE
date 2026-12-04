@@ -24,7 +24,10 @@ disconnect) stops the running child's whole process group, keeps the deploy
 lock until that child is reaped, runs migrate --check read-only when possible,
 and ends with MIGRATION_ERROR naming the backup and the schema state; nothing
 is ever restored automatically, and the full outcome stays in the release log
-even when the terminal is gone.
+even when the terminal is gone. Repeated signals during the cleanup are
+ignored, so the child is always reaped before the lock is released. The backup
+broker is never signaled: on an interruption during the backup the broker waits
+for it within its timeout, then refuses before migrate.
 
 Root never imports application code: this file uses the system Python standard
 library only, and Django runs as polypbase_migrator from the root-owned staged
@@ -95,6 +98,7 @@ MIN_FREE_BYTES = 1 << 30
 MIGRATE_TIMEOUT_SECONDS = 60 * 60
 DJANGO_READ_TIMEOUT_SECONDS = 10 * 60
 PSQL_TIMEOUT_SECONDS = 60
+BACKUP_TIMEOUT_SECONDS = 60 * 60
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "C.UTF-8"}
 # Product decision: the only criteria that make a migration exceptional.
 EXCEPTIONAL_REMINDER = (
@@ -128,28 +132,59 @@ class Interrupted(BaseException):
 # interruption can stop them without touching the broker's own group. Only
 # the main thread appends/removes; signal handlers run in the main thread too.
 _live_children = []
+# Children that must never be signaled (the backup broker): on an interrupt
+# their caller waits for them within their own timeout instead.
+_protected = set()
+# Once cleanup has started, further interruption signals become no-ops so they
+# cannot interrupt the cleanup itself.
+_cleaning_up = False
+_deferred_signal = None
 
 
-def spawn(command, **kwargs):
+def spawn(command, *, protected=False, **kwargs):
     """Start a child in its own process group, registered for interrupt cleanup."""
     kwargs["start_new_session"] = True
     process = subprocess.Popen(command, **kwargs)
     _live_children.append(process)
+    if protected:
+        _protected.add(process)
     return process
 
 
 def forget(process):
+    """Untrack a child only once it is reaped; a live one stays tracked."""
+    if process.poll() is None:
+        return
     try:
         _live_children.remove(process)
     except ValueError:
         pass
+    _protected.discard(process)
 
 
-def stop_children(grace=CHILD_TERM_GRACE_SECONDS):
-    """SIGTERM every live child group, wait the grace, then SIGKILL and reap."""
+def begin_cleanup():
+    """From now on, SIGINT/SIGTERM/SIGHUP must not interrupt the critical tail.
+
+    Used when cleanup starts and when the broker is committed to waiting for a
+    protected child (the backup): further interruption signals become no-ops.
+    """
+    global _cleaning_up
+    _cleaning_up = True
+
+
+def stop_children(grace=CHILD_TERM_GRACE_SECONDS, include_protected=False):
+    """SIGTERM the live child groups, wait the grace, then SIGKILL and reap.
+
+    Protected children (the backup broker) are never signaled unless
+    include_protected is set (their own timeout path does that); they are
+    still waited for. Once this runs, further interruption signals are
+    ignored, so the cleanup cannot be interrupted halfway. Children stay
+    tracked until they are confirmed reaped.
+    """
+    begin_cleanup()
     deadline = time.monotonic() + grace
     for process in list(_live_children):
-        if process.poll() is None:
+        if process.poll() is None and (include_protected or process not in _protected):
             try:
                 os.killpg(process.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
@@ -158,12 +193,21 @@ def stop_children(grace=CHILD_TERM_GRACE_SECONDS):
         try:
             process.wait(timeout=max(0.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
+            if include_protected or process not in _protected:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+                process.wait()
+            # A protected child that outlives the grace stays tracked: its
+            # caller (take_backup) owns waiting for it within its timeout.
+    for process in list(_live_children):
+        if process.poll() is not None:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
+                _live_children.remove(process)
+            except ValueError:
                 pass
-            process.wait()
-    _live_children.clear()
+            _protected.discard(process)
 
 
 def run_child(command, *, timeout, capture_output=False, text=False, **kwargs):
@@ -183,11 +227,19 @@ def run_child(command, *, timeout, capture_output=False, text=False, **kwargs):
 
 
 def _handle_interrupt(signum, _frame):
+    global _deferred_signal
+    if _cleaning_up:
+        # Cleanup is running: note the signal, never interrupt the cleanup.
+        _deferred_signal = signum
+        return
     raise Interrupted(f"signal {signal.Signals(signum).name}")
 
 
 def install_signal_handlers():
     """Turn SIGINT/SIGTERM/SIGHUP into Interrupted; return the previous handlers."""
+    global _cleaning_up, _deferred_signal
+    _cleaning_up = False
+    _deferred_signal = None
     previous = {}
     for sig in INTERRUPT_SIGNALS:
         try:
@@ -198,6 +250,9 @@ def install_signal_handlers():
 
 
 def restore_signal_handlers(previous):
+    global _cleaning_up, _deferred_signal
+    _cleaning_up = False
+    _deferred_signal = None
     for sig, handler in previous.items():
         try:
             signal.signal(sig, handler)
@@ -208,8 +263,8 @@ def restore_signal_handlers(previous):
 def shutdown(state):
     """Stop every child before releasing the deploy lock, then clean the stage.
 
-    The lock descriptor is closed only after stop_children() returned, so the
-    lock is never released while a child of the run is still alive.
+    The lock descriptor is closed only after stop_children() returned and every
+    child is reaped, so the lock is never released while a child is still alive.
     """
     stop_children()
     if state.lock is not None:
@@ -839,13 +894,21 @@ def confirm(target, output, stream=None, timeout=CONFIRMATION_TIMEOUT_SECONDS):
 
 
 def take_backup(target, output):
-    """Use the existing backup broker as polypbase_backup; never its internals."""
+    """Use the existing backup broker as polypbase_backup; never its internals.
+
+    The backup child is never signaled: on an interruption the broker waits
+    for it to finish within its timeout and then refuses before migrate.
+    Returns (backup path, interrupt) where interrupt is the Interrupted that
+    arrived while waiting, if any. If the timeout expires, the child is
+    stopped (existing timeout behavior) and the dump may be incomplete.
+    """
     import pwd
 
     backup = pwd.getpwnam(BACKUP_ACCOUNT)
     require_path(BACKUP_BROKER, executable=True)
-    result = run_child(
+    process = spawn(
         [str(BACKUP_BROKER), target],
+        protected=True,
         user=backup.pw_uid,
         group=backup.pw_gid,
         extra_groups=[],
@@ -853,18 +916,51 @@ def take_backup(target, output):
         cwd="/",
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
-        timeout=3600,
     )
-    lines = result.stdout.splitlines()
-    for line in lines:
-        output.line(line)
-    match = BACKUP_OK.fullmatch(lines[-1]) if result.returncode == 0 and lines else None
+    lines = []
+
+    def read():
+        for line in process.stdout:
+            line = line.rstrip("\n")
+            lines.append(line)
+            output.line(line)
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    deadline = time.monotonic() + BACKUP_TIMEOUT_SECONDS
+    interrupted = None
+    status = None
+    while status is None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            status = process.wait(timeout=remaining)
+        except subprocess.TimeoutExpired:
+            break
+        except (Interrupted, KeyboardInterrupt) as error:
+            # Never signal the backup child: from now on further signals are
+            # no-ops and we keep waiting for it within the timeout.
+            begin_cleanup()
+            interrupted = error
+    reader.join(timeout=5)
+    if process.poll() is None:
+        # The timeout expired: existing timeout behavior, reported clearly.
+        stop_children(include_protected=True)
+        forget(process)
+        raise BrokerError(
+            f"the backup broker exceeded {BACKUP_TIMEOUT_SECONDS} seconds and was "
+            "stopped; the dump may be incomplete; nothing was migrated"
+        ) from None
+    forget(process)
+    match = BACKUP_OK.fullmatch(lines[-1]) if status == 0 and lines else None
     if match is None or match[2] != target[:8]:
         raise BrokerError(
             "the backup broker did not return the expected BACKUP_OK path"
         )
-    return match[1]
+    return match[1], interrupted
 
 
 def report_failure(state, output, message):
@@ -979,7 +1075,12 @@ def run(
     confirm(target, output, stream=stdin)
 
     state.step = "backup"
-    state.backup = take_backup(target, output)
+    state.backup, backup_interrupt = take_backup(target, output)
+    if backup_interrupt is not None:
+        # The backup finished (it was never signaled), but the run was
+        # interrupted: refuse before migrate; the backup path stays in the
+        # report through state.backup.
+        raise backup_interrupt
 
     state.step = "plan recheck"
     if migration_plan(source, env, identity, output) != plan:
