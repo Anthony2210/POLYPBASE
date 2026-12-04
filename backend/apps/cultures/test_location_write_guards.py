@@ -42,6 +42,36 @@ class BoxAdminLifecycleTests(MovementFixtureMixin, TestCase):
                     self.assertIn(field_name, readonly)
                     self.assertNotIn(field_name, form_fields)
 
+    def test_box_admin_add_form_sets_neither_status_nor_zone_pointer(self):
+        # Adding a box through the admin would save only the pointer, with no
+        # location period and no movement audit.
+        superuser = get_user_model().objects.create_superuser(
+            username="guard_add_root", email="guard_add_root@example.org"
+        )
+        request = RequestFactory().get("/")
+        request.user = superuser
+        box_admin = BoxAdmin(Box, AdminSite())
+        for field_name in ("status", "thermal_zone"):
+            self.assertIn(field_name, box_admin.get_readonly_fields(request, None))
+        form_class = box_admin.get_form(request, None)
+        self.assertNotIn("thermal_zone", form_class.base_fields)
+        self.assertNotIn("status", form_class.base_fields)
+        form = form_class(
+            data={
+                "organization": self.organization.pk,
+                "strain": self.strain.pk,
+                "global_code": "AWK-LAB-1.050",
+                "box_number": "050",
+                "status": Box.Status.INACTIVE,
+                "thermal_zone": self.zone_a.pk,
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        box = form.save()
+        self.assertIsNone(box.thermal_zone_id)
+        self.assertEqual(box.status, Box.Status.ACTIVE)
+        self.assertFalse(BoxLocation.objects.filter(box=box).exists())
+
 
 class MovementPeriodLengthTests(MovementFixtureMixin, TestCase):
     def test_move_at_the_current_period_start_is_refused(self):

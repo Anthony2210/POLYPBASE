@@ -648,8 +648,10 @@ class MovementAdminTests(MovementFixtureMixin, TestCase):
         request = RequestFactory().get("/")
         request.user = self.superuser
         box_admin = BoxAdmin(Box, AdminSite())
-        self.assertIn("thermal_zone", box_admin.get_readonly_fields(request, self.box))
-        self.assertNotIn("thermal_zone", box_admin.get_readonly_fields(request, None))
+        # Read-only on the add form too: an admin-saved pointer would have no
+        # location period and no movement audit.
+        for obj in (self.box, None):
+            self.assertIn("thermal_zone", box_admin.get_readonly_fields(request, obj))
 
 
 class MovementWeekDiagnosticTests(MovementFixtureMixin, TestCase):
