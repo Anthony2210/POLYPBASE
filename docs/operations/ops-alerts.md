@@ -81,9 +81,16 @@ With `DJANGO_ADMINS` configured in `backend/.env`, send one test alert without
 waiting for a real failure:
 
 ```bash
-systemctl start polypbase-alert@polypbase-backup.service
-systemctl status polypbase-alert@polypbase-backup.service --no-pager
+systemctl start polypbase-alert@polypbase-backup.service.service
+systemctl status polypbase-alert@polypbase-backup.service.service --no-pager
 ```
+
+The drop-ins pass the full unit name (`%n`) to the template
+(`OnFailure=polypbase-alert@%n.service`), so the instance systemd really
+starts on failure is `polypbase-alert@polypbase-backup.service.service`: write
+the doubled suffix exactly as above, because that is the instance the real
+failure starts, with the full unit name in the email and the same
+one-email-per-hour throttle marker.
 
 This sends a real email to the admins. Because the instance was started
 manually and not by `OnFailure=`, systemd provides no result or exit status,
