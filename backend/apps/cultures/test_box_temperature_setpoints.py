@@ -504,6 +504,42 @@ class BoxTemperatureSetpointTests(TestCase):
         self.client.logout()
         self.assertIn(self.get().status_code, (401, 403))
 
+    def test_foreign_stay_bounds_local_fill_without_contributing_a_setpoint(self):
+        self.location(self.zero_zone, "2026-01-01T12:00:00", unknown=True)
+        self.location(self.foreign_zone, "2026-01-14T12:00:00", "2026-02-01T12:00:00")
+        self.location(self.warm_zone, "2026-02-01T12:00:00", "2026-02-03T12:00:00")
+        for day in (13, 20):
+            BiologicalMeasurement.objects.create(
+                box=self.box, measured_on=date(2026, 1, day), polyp_count=0
+            )
+
+        self.get()
+        with self.assertNumQueries(13):
+            points = self.get().json()["results"]
+        local = [point for point in points if point["zone_id"] == self.zero_zone.pk]
+        returned = [point for point in points if point["zone_id"] == self.warm_zone.pk]
+        self.assertEqual(
+            {point["zone_id"] for point in points},
+            {self.zero_zone.pk, self.warm_zone.pk},
+        )
+        self.assertEqual(local[0]["temperature_c"], "0.0")
+        self.assertEqual(local[0]["interval_start"], "2026-01-01")
+        self.assertEqual(local[-1]["interval_end"], "2026-01-13")
+        self.assertEqual(returned[0]["interval_start"], "2026-02-01")
+        self.assertEqual(returned[-1]["interval_end"], "2026-02-03")
+
+    def test_foreign_weekly_reading_does_not_displace_local_setpoints(self):
+        departure = "2026-01-14T12:00:00"
+        self.location(self.zone, "2026-01-01T12:00:00", departure)
+        self.location(self.foreign_zone, departure)
+        self.reading(date(2026, 1, 15), "25")
+        points = self.get().json()["results"]
+        self.assertTrue(points)
+        self.assert_contiguous(points)
+        self.assertEqual(points[0]["interval_start"], "2026-01-01")
+        self.assertEqual(points[-1]["interval_end"], "2026-01-13")
+        self.assertEqual({point["zone_id"] for point in points}, {self.zone.pk})
+
     def test_query_count_stays_bounded_when_history_grows(self):
         self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
         self.location(self.warm_zone, "2026-04-01T12:00:00")

@@ -33,6 +33,7 @@ from .models import (
     HistoricalBoxMovement,
     ThermalZone,
 )
+from .temperature_history import historical_reading_has_foreign_stay
 
 RULE_ORGANIZATION_ID = 1
 HISTORICAL_CUTOFF = date(2026, 10, 5)
@@ -193,6 +194,10 @@ def _observation_pairs(observations):
     """Yield successive comparable observations whose environment differs."""
     previous, skipped = None, set()
     for observation in observations:
+        if observation["reading"].get("has_foreign_stay"):
+            # Never pair across the hidden observation, even if its temperature is invalid.
+            previous, skipped = None, set()
+            continue
         if observation["temperature"] is None:
             skipped |= observation["blockers"]
             continue
@@ -442,6 +447,9 @@ def _starting_observation(
             for reading in group
             if reading["biological_measurement__measured_on"] == first_day
         ]
+    # Do not let a hidden observation promote another member or a later group.
+    if any(reading.get("has_foreign_stay") for reading in group):
+        return None
     # Only individually admissible observations can contradict or order this group.
     observations = _observations(
         group,
@@ -477,10 +485,14 @@ def project_starting_location(*, box, periods, zones):
                 | Q(iso_year__lt=cutoff_year)
                 | Q(iso_year=cutoff_year, iso_week__lt=cutoff_week),
             )
+            .annotate(
+                has_foreign_stay=historical_reading_has_foreign_stay(),
+            )
             .order_by("iso_year", "iso_week", "pk")
             .values(
                 *_READING_FIELDS,
                 "biological_measurement__temporal_precision",
+                "has_foreign_stay",
             )
         )
         evidences_by_reading = defaultdict(list)
@@ -605,9 +617,14 @@ def project_historical_transitions(*, organization_id, box_ids=None):
         f"biological_measurement__{key}": value for key, value in scope.items()
     }
     readings_by_box = defaultdict(list)
-    for reading in HistoricalTemperatureReading.objects.filter(
-        **measurement_scope
-    ).values(*_READING_FIELDS):
+    readings = (
+        HistoricalTemperatureReading.objects.filter(**measurement_scope)
+        .annotate(
+            has_foreign_stay=historical_reading_has_foreign_stay(),
+        )
+        .values(*_READING_FIELDS, "has_foreign_stay")
+    )
+    for reading in readings:
         if _before_cutoff(reading):
             readings_by_box[reading["biological_measurement__box_id"]].append(reading)
     if not readings_by_box:

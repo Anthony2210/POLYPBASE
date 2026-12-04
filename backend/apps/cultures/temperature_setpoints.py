@@ -25,6 +25,7 @@ from apps.measurements.models import (
 from apps.measurements.temperature_series import iso_week_bounds
 
 from .models import Box, BoxLocation
+from .temperature_history import exclude_foreign_historical_readings
 
 ONE_DAY = timedelta(days=1)
 
@@ -40,7 +41,6 @@ def _zone_day_ranges(box, today):
         BoxLocation.objects.filter(
             Q(box_id=box.pk) | Q(box__merged_into_id=box.pk),
             box__organization_id=box.organization_id,
-            thermal_zone__organization_id=box.organization_id,
         )
         .select_related("thermal_zone")
         .order_by("starts_at", "pk")
@@ -50,6 +50,9 @@ def _zone_day_ranges(box, today):
     measurement_days = None
     for index, location in enumerate(locations):
         next_location = locations[index + 1] if index + 1 < len(locations) else None
+        # Foreign stays still delimit adjacent local fill, but never supply it.
+        if location.thermal_zone.organization_id != box.organization_id:
+            continue
         if (
             next_location is None
             and box.status == Box.Status.INACTIVE
@@ -103,13 +106,16 @@ def _zone_day_ranges(box, today):
 
 def _confirmed_reading_bounds(box):
     """ISO week bounds of the confirmed readings the chart itself plots."""
-    rows = HistoricalTemperatureReading.objects.filter(
+    readings = HistoricalTemperatureReading.objects.filter(
         biological_measurement__box_id=box.pk,
         biological_measurement__duplicate_of__isnull=True,
         biological_measurement__box__merged_into__isnull=True,
         biological_measurement__box__organization_id=box.organization_id,
         association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
-    ).values_list("iso_year", "iso_week")
+    )
+    rows = exclude_foreign_historical_readings(readings).values_list(
+        "iso_year", "iso_week"
+    )
     return [iso_week_bounds(iso_year, iso_week) for iso_year, iso_week in rows]
 
 

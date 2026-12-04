@@ -29,6 +29,7 @@ from .models import BoxLocation
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
+    exclude_foreign_historical_readings,
 )
 
 # A period without daily values may fall back to week-precision readings whose
@@ -291,10 +292,11 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
         biological_measurement__week_start__gte=first_week,
         biological_measurement__week_start__lte=page_end
         + timedelta(days=WEEK_MARGIN_DAYS),
-    ).values_list(
+    )
+    rows = exclude_foreign_historical_readings(readings).values_list(
         "biological_measurement__box_id", "iso_year", "iso_week", "temperature_c"
     )
-    for box_id, iso_year, iso_week, temperature_c in readings:
+    for box_id, iso_year, iso_week, temperature_c in rows:
         start, end = iso_week_bounds(iso_year, iso_week)
         weekly_by_box[box_id].append((start, end, temperature_decimal(temperature_c)))
 

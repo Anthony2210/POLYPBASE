@@ -757,6 +757,47 @@ class HistoricalLocationTransitionTests(TestCase):
                     ),
                 )
 
+    def test_foreign_stay_suppresses_both_pairs_without_joining_local_observations(
+        self,
+    ):
+        self.observe(7, "15")
+        foreign_reading = self.observe(8, "20.00")
+        local_return = self.observe(9, "10")
+        local_next = self.observe(10, "15")
+        foreign_zone = ThermalZone.objects.create(
+            organization=self.other,
+            name="Private foreign zone",
+            target_temperature_c=20,
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=foreign_zone,
+            starts_at=paris(2026, 2, 15, 12),
+            ends_at=paris(2026, 2, 20, 12),
+        )
+        source = foreign_reading.evidences.values().get()
+
+        with self.assertNumQueries(7):
+            rows = self.transitions()
+        history = self.box_history()
+        for transitions in (rows, history["historical_transitions"]):
+            self.assertEqual(len(transitions), 1)
+            row = transitions[0]
+            self.assertEqual(row["status"], "established")
+            self.assertEqual(row["from_environment_c"], "10")
+            self.assertEqual(row["to_environment_c"], "15")
+            self.assertEqual(row["origin_observation"]["reading_id"], local_return.pk)
+            self.assertEqual(
+                row["destination_observation"]["reading_id"], local_next.pk
+            )
+        self.assertEqual(self.zone_list(self.zone20)["count"], 0)
+        self.assertEqual(
+            history["starting_location"]["thermal_zone"]["id"], self.zone15.pk
+        )
+        self.assertEqual(foreign_reading.evidences.values().get(), source)
+        foreign_reading.refresh_from_db()
+        self.assertEqual(foreign_reading.temperature_c, "20.00")
+
     def test_unresolved_source_never_removes_recorded_movement(self):
         self.observe(7, "15", evidence=False)
         self.observe(8, "10")
@@ -2450,16 +2491,12 @@ class HistoricalLocationTransitionTests(TestCase):
                     ],
                 )
 
-    def test_starting_anchor_survives_incomplete_or_foreign_periods(self):
+    def test_starting_anchor_survives_incomplete_local_periods(self):
         self.observe_exact_day(7, "15")
-        foreign_zone = ThermalZone.objects.create(
-            organization=self.other, name="Private foreign zone"
-        )
         for zone, start, end, unknown in (
             (self.zone10, paris(2026, 2, 9, 12), None, False),
             (self.zone10, paris(2026, 2, 1), paris(2026, 2, 9, 12), False),
             (self.zone10, paris(2026, 2, 1), None, True),
-            (foreign_zone, paris(2026, 2, 1), None, False),
         ):
             with self.subTest(zone=zone.pk, start=start, end=end, unknown=unknown):
                 period = BoxLocation.objects.create(
@@ -2481,6 +2518,39 @@ class HistoricalLocationTransitionTests(TestCase):
                     },
                 )
                 period.delete()
+
+    def test_starting_anchor_at_foreign_stay_never_promotes_a_later_observation(self):
+        first = self.observe_exact_day(7, "15")
+        self.observe(8, "10")
+        BiologicalMeasurement.objects.filter(pk=first.biological_measurement_id).update(
+            measured_on=date(2026, 2, 11),
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone10,
+            starts_at=paris(2026, 2, 1),
+        )
+        foreign_zone = ThermalZone.objects.create(
+            organization=self.other, name="Private foreign zone"
+        )
+        foreign = BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=foreign_zone,
+            starts_at=paris(2026, 2, 10, 12),
+            ends_at=paris(2026, 2, 13, 12),
+        )
+
+        for precision in BiologicalMeasurement.TemporalPrecision.values:
+            with self.subTest(precision=precision):
+                BiologicalMeasurement.objects.filter(
+                    pk=first.biological_measurement_id
+                ).update(
+                    temporal_precision=precision,
+                )
+                history = self.box_history()
+                self.assertIsNone(history["starting_location"])
+                self.assertEqual(history["historical_transitions"], [])
+                self.assertTrue(BoxLocation.objects.filter(pk=foreign.pk).exists())
 
     def test_merged_box_never_gets_starting_anchor(self):
         self.observe_exact_day(7, "15")

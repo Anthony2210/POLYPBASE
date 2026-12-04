@@ -221,6 +221,22 @@ class BoxTemperatureHistoryTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_local_daily_rows_survive_foreign_stay_between_local_stays(self):
+        self.location(self.zone, "2024-01-01T00:00:00", "2024-01-02T12:00:00")
+        self.location(self.foreign_zone, "2024-01-02T12:00:00", "2024-01-04T12:00:00")
+        self.location(self.next_zone, "2024-01-04T12:00:00", "2024-01-05T00:00:00")
+        for day in (2, 3, 4):
+            for zone in (self.zone, self.foreign_zone, self.next_zone):
+                self.reading(zone, date(2024, 1, day))
+        self.get()
+        with self.assertNumQueries(10):
+            rows = self.get(limit=2).json()
+        self.assertEqual(rows["count"], 2)
+        self.assertEqual(
+            [(point["date"], point["zone_id"]) for point in rows["results"]],
+            [("2024-01-02", self.zone.pk), ("2024-01-04", self.next_zone.pk)],
+        )
+
     def test_only_recorded_zones_for_the_requested_box_enter_the_page(self):
         unrelated = Box.objects.create(
             organization=self.organization,
