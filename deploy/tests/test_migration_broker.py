@@ -1613,6 +1613,18 @@ class BackupInterruptTests(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(patch.object(broker, "require_path"))
         stack.enter_context(
+            patch.dict(
+                sys.modules,
+                {
+                    "pwd": types.SimpleNamespace(
+                        getpwnam=lambda name: types.SimpleNamespace(
+                            pw_uid=1200, pw_gid=1200
+                        )
+                    )
+                },
+            )
+        )
+        stack.enter_context(
             patch.object(broker, "web_account_can_write", return_value=False)
         )
         stack.enter_context(patch.object(broker, "LOCK_OWNER_UID", os.getuid()))
