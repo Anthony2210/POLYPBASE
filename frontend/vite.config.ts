@@ -3,8 +3,11 @@ import react from '@vitejs/plugin-react';
 
 const apiProxyTarget = 'http://127.0.0.1:8000';
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   define: {
+    __LABO_STYLEGUIDE__: JSON.stringify(
+      command === 'serve' || mode === 'labo-qa',
+    ),
     __API_PROXY_ORIGIN__: JSON.stringify(
       command === 'serve' ? new URL(apiProxyTarget).origin : null,
     ),

@@ -8,6 +8,7 @@
     "dev:lan": "vite --host 0.0.0.0",
     "check:css": "node scripts/check-css.mjs",
     "typecheck": "tsc --noEmit",
+    "test:labo-contrast": "node --test scripts/test-labo-contrast.mjs",
     "test:all": "node scripts/check-i18n-sections.mjs --delta && npm run test:unit && node scripts/run-tests.mjs",
     "test:unit": "vitest run",
     "test:i18n": "node --test scripts/test-i18n-sections.mjs scripts/test-i18n-usage.mjs scripts/test-i18n-types.mjs scripts/test-i18n-catalogs.mjs scripts/test-i18n-japanese.mjs scripts/test-i18n-copy.mjs",
@@ -38,7 +39,8 @@
     "test:layout": "node --test scripts/test-page-layout.mjs",
     "test:subculture": "node --test scripts/test-subculture.mjs",
     "build": "npm run check:css && tsc --noEmit && vite build",
-    "postbuild": "node scripts/check-built-box-search-css.mjs",
+    "postbuild": "node scripts/check-built-box-search-css.mjs && npm run check:release-styleguide",
+    "check:release-styleguide": "node scripts/check-release-styleguide.mjs",
     "preview": "vite preview",
     "perf:sweep": "node scripts/perf-sweep.mjs"
   },

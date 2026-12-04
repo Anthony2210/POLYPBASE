@@ -370,6 +370,21 @@ reference separately. The current adjusted reference also freezes Django's
 labels cannot change at midnight. The original and initial adjusted captures
 remain evidence; neither is overwritten.
 
+For an additive change that must match current `origin/main`, fetch `main` and
+record a fresh extended reference instead of using the historical CSS-cleanup
+reference. Both commands run from `frontend/`:
+
+```sh
+node scripts/visual-baseline.mjs record-extended --main
+node scripts/visual-baseline.mjs compare-extended labo-net --main
+```
+
+`--main` keys the reference by the locally fetched `origin/main` SHA and compares
+against the working checkout. Use a fresh run name for each comparison. To capture
+only the styleguide, run `node scripts/visual-baseline.mjs styleguide`. That target
+builds and serves static QA assets on loopback with no backend and saves both
+specimen themes separately from app baselines.
+
 ## Performance sweep with synthetic data
 
 Prepare a **disposable** instance with no real `.env`, no server-side outbound network access, and an explicitly verified local database. Do not use the production copy described above. On this migrated database only, run `seed_demo_data --volume 150` with the instance's isolated settings (and `--allow-non-debug` only if needed). The volume represents additional boxes with fictional series; rerunning does not add duplicates. Enable `POLYPBASE_LOG_SLOW_API=1` in the Django process: the log warns above 500 ms and reports the count and cumulative duration of SQL queries, without logging SQL or parameters. Disable it after measuring.

@@ -1,0 +1,47 @@
+@layer tokens {
+  :where([data-theme="labo-light"], [data-theme="labo-dark"]) {
+    --ln-font: system-ui, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    --ln-numeric: tabular-nums;
+    --ln-type-caption: 0.75rem;
+    --ln-type-label: 0.875rem;
+    --ln-type-body: 1rem;
+    --ln-type-heading: 1.25rem;
+    --ln-type-title: 1.75rem;
+    --ln-leading-tight: 1.2;
+    --ln-leading-compact: 1.4;
+    --ln-leading-body: 1.5;
+    --ln-weight-regular: 400;
+    --ln-weight-medium: 500;
+    --ln-weight-semibold: 600;
+    --ln-weight-bold: 700;
+
+    --ln-space-1: 4px;
+    --ln-space-2: 8px;
+    --ln-space-3: 12px;
+    --ln-space-4: 16px;
+    --ln-space-6: 24px;
+    --ln-space-8: 32px;
+    --ln-space-12: 48px;
+    --ln-target-standard: 40px;
+    --ln-target-touch: 48px;
+    --ln-target: var(--ln-target-standard);
+    --ln-radius-small: 4px;
+    --ln-radius-control: 6px;
+    --ln-radius-panel: 8px;
+    --ln-radius-pill: 999px;
+    --ln-focus-width: 2px;
+    --ln-focus-offset: 2px;
+
+    /* Relative to the local workspace stacking context, not legacy z-indices. */
+    --ln-z-sticky: 10;
+    --ln-z-popover: 20;
+    --ln-z-dialog: 30;
+    --ln-z-notice: 40;
+  }
+
+  @media (pointer: coarse) {
+    :where([data-theme="labo-light"], [data-theme="labo-dark"]) {
+      --ln-target: var(--ln-target-touch);
+    }
+  }
+}

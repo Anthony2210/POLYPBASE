@@ -21,6 +21,7 @@ import { trackCssCoverage } from './visual-css-coverage.mjs';
 import { captureLabCases } from './visual-lab-cases.mjs';
 import { captureStateCases, capturePrintCases } from './visual-state-cases.mjs';
 import { comparePixels } from './visual-pixels.mjs';
+import { captureStyleguide } from './visual-styleguide.mjs';
 
 const frontend = fileURLToPath(new URL('../', import.meta.url));
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -91,10 +92,10 @@ async function adjustedProvenance() {
   };
 }
 
-async function referenceProject(temp, adjusted) {
+async function referenceProject(temp, adjusted, revision) {
   const { stdout } = await runFile(
     'git',
-    ['rev-parse', `${preCleanup}^{commit}`],
+    ['rev-parse', `${revision}^{commit}`],
     { cwd: repo },
   );
   const sha = stdout.trim();
@@ -418,6 +419,7 @@ async function main() {
       help: { type: 'boolean' },
       reference: { type: 'boolean' },
       adjusted: { type: 'boolean' },
+      main: { type: 'boolean' },
       coverage: { type: 'boolean' },
       width: { type: 'string' },
     },
@@ -425,20 +427,36 @@ async function main() {
   if (values.help) {
     console.log(`Usage: node scripts/visual-baseline.mjs
   record | compare <run-name>
-  record-extended [--adjusted]
-  compare-extended <run-name> [--adjusted] [--reference] [--coverage]
+  record-extended [--adjusted | --main]
+  compare-extended <run-name> [--adjusted | --main] [--reference] [--coverage]
+  styleguide
 Use --width <pixels> on compare-extended for a partial diagnostic run.`);
+    return;
+  }
+  if (mode === 'styleguide' && !run && !extra && !Object.keys(values).length) {
+    await mkdir(artifacts, { recursive: true });
+    const output = await mkdtemp(join(artifacts, 'styleguide-'));
+    await captureStyleguide(frontend, output);
+    console.log(`Styleguide captures: ${output}`);
     return;
   }
   const extended = mode === 'record-extended' || mode === 'compare-extended';
   const record = mode === 'record' || mode === 'record-extended';
   const compare = mode === 'compare' || mode === 'compare-extended';
   const reference = extended && (record || values.reference);
-  const baselineName = values.adjusted
-    ? 'extended-adjusted-fixed-date-baseline'
-    : extended
-      ? 'extended-baseline'
-      : 'baseline';
+  if (values.main && (!extended || values.adjusted)) {
+    throw new Error('--main requires extended mode without --adjusted');
+  }
+  const revision = values.main
+    ? (await git('rev-parse', 'origin/main^{commit}')).stdout.trim()
+    : preCleanup;
+  const baselineName = values.main
+    ? `extended-main-${revision.slice(0, 12)}`
+    : values.adjusted
+      ? 'extended-adjusted-fixed-date-baseline'
+      : extended
+        ? 'extended-baseline'
+        : 'baseline';
   const selected = devices.filter(
     (device) => !values.width || String(device.width) === values.width,
   );
@@ -452,6 +470,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
       (record && !run) ||
       (compare &&
         /^[a-z0-9][a-z0-9-]*$/.test(run ?? '') &&
+        !run.startsWith('extended-main-') &&
         ![
           'baseline',
           'extended-baseline',
@@ -471,11 +490,11 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
       : null;
   if (
     referenceReport &&
-    (referenceReport.revision !== preCleanup ||
+    (referenceReport.revision !== revision ||
       Object.keys(referenceReport.failures).length)
   ) {
     throw new Error(
-      'Extended baseline must be complete and use the pinned pre-cleanup revision',
+      `Extended baseline must be complete and use reference revision ${revision}`,
     );
   }
   const dependencyProvenance = values.adjusted
@@ -491,7 +510,7 @@ Use --width <pixels> on compare-extended for a partial diagnostic run.`);
   let browser;
   try {
     const project = reference
-      ? await referenceProject(temp, values.adjusted)
+      ? await referenceProject(temp, values.adjusted, revision)
       : { root: frontend };
     await build({
       root: project.root,

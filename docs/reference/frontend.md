@@ -81,3 +81,60 @@ A species already used by the institution offers the same actions with or withou
 ## CSS cascade
 
 `frontend/src/styles/index.css` defines the `tokens`, `base`, `layout`, `components`, `pages`, `responsive`, and `print` layers in that order. Put shared variables in `tokens.css`, reusable patterns in `components/`, and view-specific compositions in `pages/`. Device-specific adjustments belong in the `responsive` or `print` layers; do not create an unlayered stylesheet to override a component. Use the existing color, spacing, and text tokens before introducing a variant.
+
+## Labo net foundation
+
+The new [`--ln-*` roles](../../frontend/src/labo/) are scoped to a Labo net theme root.
+The palette defines canvas, panel and overlay surfaces; primary and secondary text;
+accent and on-accent text; divider, control border and focus; and alive, dead, warning,
+neutral, temperature, ephyrae and info foreground/surface pairs. Palette literals
+belong only in the theme. [`contrast.mjs`](../../frontend/src/labo/contrast.mjs)
+declares supported pairings: 4.5:1 for text, 3:1 for marks. Do not mix role pairs
+without adding a checked pairing. The foundation also defines a five-step type scale,
+leading, weights, spacing, corner radii, focus geometry, overlay elevation and
+workspace-local stacking roles. Use `--ln-numeric` for measurements and `--ln-target`
+for interactive targets (40 CSS px normally, 48 CSS px for a coarse primary pointer).
+Adapt layouts to available space, not device models.
+
+Map by intent, not by a mechanical rename. These are migration candidates, not aliases:
+
+| Existing token or use | Labo net role |
+|---|---|
+| `--color-page`, `--color-surface`, `--color-surface-subtle` | `--ln-surface-canvas`, `--ln-surface-panel` or `--ln-surface-overlay`, by layer of the UI |
+| `--color-ink`, `--color-ink-soft`, `--color-muted` | `--ln-text`, `--ln-text-secondary` |
+| `--color-line*` | `--ln-divider` for a separator; `--ln-control-border` for a control boundary |
+| `--color-primary`, `--color-on-solid` | `--ln-accent`, `--ln-on-accent` on an accent fill |
+| `--shadow-focus` | `--ln-focus` with `--ln-focus-width` and `--ln-focus-offset` |
+| `--color-success*`, `--color-danger*`, `--color-warning*` | `--ln-alive*`, `--ln-dead*`, `--ln-warning*` for their actual status meanings; not generic action or feedback aliases |
+| `--color-temperature`, `--color-ephyrae`, `--color-surface-info` | `--ln-temperature`, `--ln-ephyrae`, `--ln-info-surface` with `--ln-info` |
+| `--font-body`, `--font-display`, `--font-size-ui-*`, `--line-height-*`, `--font-weight-*` | `--ln-font`, `--ln-type-*`, `--ln-leading-*`, `--ln-weight-*` |
+| `--space-*`, `--radius-*`, `--shadow-float` | `--ln-space-*`, `--ln-radius-*`, `--ln-elevation-overlay` |
+| `--control-height*`, `--touch-target`, literal overlay z-index | `--ln-target*`, `--ln-z-*` |
+
+New library components live under `src/ui/<Name>/`, with co-located CSS Modules
+in `@layer components`, and use only `--ln-*` roles. Pages compose through the
+component's public props and layout wrappers; page CSS never targets library
+internals. Remove an old token only once nothing uses it. No existing screens
+or rules are migrated in the foundation.
+
+### Theme and styleguide
+
+Use [Baseline 2024](https://web.dev/baseline/2024) as the fixed feature ceiling
+for Labo net. This is a compatibility policy, not a change to the existing Vite
+build target. Physical label printing remains a separate verification step.
+
+From `frontend/`, run `npm run dev -- --host 127.0.0.1` and open
+<http://127.0.0.1:5173/styleguide>. Add `?theme=dark` for dark. No Django
+server or sign-in is needed. The route has no navigation link and no application
+API calls. Vite compiles the lazy import out of release builds; `npm run build`
+checks the output. The visual runner is the only supported QA build entry point
+(`labo-qa` is its compile-time Vite mode, not a release mode).
+
+The specimen root renders with `data-theme="labo-light"` or `data-theme="labo-dark"`
+on its first render and neither changes the document color scheme nor themes the
+workspace. A future preference should resolve an allow-listed persisted value
+before first paint (server-rendered theme attribute or an approved pre-paint
+bootstrap, with light as fallback); place the attribute on a common ancestor of
+both the mounted workspace and its portal host. React reads the resolved value
+rather than re-resolving it after mount. Portals inherit in the DOM, not from
+React ownership. Leave the print layer and the separate QR popup unchanged.
