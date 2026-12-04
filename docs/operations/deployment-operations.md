@@ -763,11 +763,12 @@ apply ordinary migrations; the broker prints the exceptional criteria in its pro
 printed, the broker waits for the typed confirmation. For that one remote
 command `deploy_vm.ps1` runs plink without `-batch` and with `-t`, because plink
 in batch mode never forwards stdin; the host key stays pinned with `-hostkey`
-(a mismatch still aborts), so nothing can prompt, and the confirmation is
-typed at the `MIGRATION_CONFIRM` prompt in the same console, bound to the exact
-commit and the plan just shown. `-Migration Plan` stays fully non-interactive
-(`-batch`). If the console has no stdin, the broker receives EOF and refuses
-the confirmation: nothing is backed up or applied.
+(a mismatch still aborts). Without `-batch`, plink can still prompt for a key
+passphrase or a password, but the migration confirmation is a separate, later
+step: it is typed at the `MIGRATION_CONFIRM` prompt in the same console, bound
+to the exact commit and the plan just shown. `-Migration Plan` stays fully
+non-interactive (`-batch`). If the console has no stdin, the broker receives
+EOF and refuses the confirmation: nothing is backed up or applied.
 
 Without the PowerShell client, the same broker runs over any SSH session as the
 operator account:
@@ -885,6 +886,29 @@ fix the cause and rerun. With `schema=unknown`:
    `--exit-on-error`, then the runtime privileges checked. The service stays
    on the previous commit until the restore is verified.
 
+#### After an interruption or a disconnect
+
+An interruption — Ctrl-C forwarded by plink `-t`, SIGTERM, or an SSH disconnect
+(SIGHUP) — behaves like a failure, never like a silent exit. The broker stops
+the running child's whole process group (SIGTERM, a short grace, then SIGKILL)
+and reaps it, and keeps the deploy lock until that child is dead, so a deploy
+started right after cannot overlap the migration. If the interruption happened
+during `migrate`, the broker then runs `migrate --check` read-only when possible
+and ends with `MIGRATION_ERROR step=apply schema=<state> message=interrupted
+...` plus the `MIGRATION_BACKUP` path, exit code 1. `schema=unknown` means the
+check could not run or migrations are still pending; `schema=migrated` means
+the check found nothing pending. Nothing is restored automatically. An
+interruption before `migrate` starts (during the plan, the confirmation or the
+backup) refuses at that step with `schema=unchanged` and still prints
+`MIGRATION_BACKUP` when a backup was already taken; nothing was applied.
+
+If the terminal died, the console may show nothing: the same lines are in the
+release `migration.log`. So after an interruption or a disconnect: do not
+deploy yet; read `MIGRATION_ERROR` / `MIGRATION_BACKUP` in the release
+directory's `migration.log` (or in the console if it survived), then run
+`-Migration Plan` for the same commit — read-only — to see what is still
+pending, and follow the `schema=unknown` steps above.
+
 #### Release directories and retention
 
 `/var/lib/polypbase/migration-broker/releases/<timestamp>-<commit>/` keeps
@@ -980,9 +1004,16 @@ whether `box1902_migrator` is a member; if unsure, insert above it.
 2. If `/usr/local/bin/uv` is missing, install the official `uv` release binary,
    verified against its published SHA-256, as `root:root 0755`. Never use the
    web account's `uv`.
-3. Install the broker, its directories and its configuration:
+3. Install the broker, its directories and its configuration. When upgrading an
+   existing installation, keep the currently installed broker first so the
+   rollback can restore it (first installation: the file does not exist yet and
+   the copy is skipped):
 
    ```bash
+   if [ -f /usr/local/libexec/polypbase-migration-broker ]; then
+       cp -a /usr/local/libexec/polypbase-migration-broker \
+           /root/polypbase-broker-install/polypbase-migration-broker.before
+   fi
    install -o root -g root -m 0755 deploy/scripts/migration_broker.py \
        /usr/local/libexec/polypbase-migration-broker
    install -d -o root -g root -m 0755 /var/lib/polypbase/migration-broker
@@ -1071,7 +1102,16 @@ rm -f /etc/sudoers.d/polypbase-migration-broker && visudo -c
 cp -p /root/polypbase-broker-install/pg_hba.conf.before /etc/postgresql/18/main/pg_hba.conf
 cp -p /root/polypbase-broker-install/pg_ident.conf.before /etc/postgresql/18/main/pg_ident.conf
 pg_ctlcluster 18 main reload
-rm -f /usr/local/libexec/polypbase-migration-broker /etc/polypbase/migration-broker.json
+# Restore the previously installed broker when the installation kept a copy;
+# otherwise (first installation) remove it:
+if [ -f /root/polypbase-broker-install/polypbase-migration-broker.before ]; then
+    install -o root -g root -m 0755 \
+        /root/polypbase-broker-install/polypbase-migration-broker.before \
+        /usr/local/libexec/polypbase-migration-broker
+else
+    rm -f /usr/local/libexec/polypbase-migration-broker
+fi
+rm -f /etc/polypbase/migration-broker.json
 rm -rf /var/cache/polypbase-migration-broker
 ```
 
