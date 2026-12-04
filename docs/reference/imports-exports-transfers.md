@@ -65,14 +65,16 @@ Key contracts:
 - A box with no record in the selected period and scope is excluded from the CSV and charts.
 - A cell with no record stays blank; a recorded zero remains `0`.
 - The zone filter uses the historical location on the date of the record.
-- Temperature uses the daily aggregate when available, otherwise the zone setpoint. Do not present this fallback as an observed temperature.
+- For a stay in the active institution, temperature uses the daily aggregate when available, otherwise the zone setpoint. Do not present this fallback as an observed temperature.
+- If the record used for the weekly cell falls in a foreign stay, keep the biological values and leave the temperature cell blank. Do not use the foreign daily aggregate, the foreign setpoint, or a neighboring local stay as a fallback. The aggregate preview omits those empty temperatures and still includes real local zeros.
 - In the preview, `measurement_count=0` distinguishes aggregate zeros for a week with no record from a real zero record. A child's quantitative initialization alone is not an exportable record.
 - A week can hold a bonus initial count plus a regular record. The weekly CSV keeps one cell per box and week and is deterministic, never last-wins by date: the cell shows the regular record when one exists in that week, otherwise the bonus initial count. A regular record backdated earlier than the bonus in the same week still wins the cell.
 - `include_other_zones` also includes records made in other zones for boxes that contributed records in the selected zone.
 - Selection, generation, and audit remain tied to the active institution.
 
-The #116 follow-up does not change weekly CSV output or its rules above. For
-movement markers in the chart preview, use [unified box history](history-revisions.md#reading-the-history):
+Export options keep authorized boxes selectable, but a foreign current zone is
+returned as `thermal_zone_id: null`. The weekly CSV column layout is unchanged.
+For movement markers in the chart preview, use [unified box history](history-revisions.md#reading-the-history):
 keep the recorded time for an authorized box, show only visible endpoints, and
 leave a gap with no temperature or setpoint for a foreign stay.
 

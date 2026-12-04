@@ -20,6 +20,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.cultures.models import Box, BoxLocation
+from apps.cultures.zone_visibility import visible_zone
 from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 
 
@@ -149,21 +150,28 @@ def build_weekly_measurement_csv(
     week_keys = _iter_iso_weeks(effective_start, effective_end)
 
     boxes_by_id = {box.pk: box for box in selected_boxes}
-    environment_boxes = {
-        measurement.pk: _environment_box(measurement, boxes_by_id[measurement.box_id])
-        for measurement in measurement_list
-    }
-    zone_ids = {
-        zone_id for box in environment_boxes.values() for zone_id in _box_zone_ids(box)
-    }
-    temperature_dates = {measurement.measured_on for measurement in measurement_list}
+    visible_zones_by_measurement = {}
+    temperature_zone_ids = set()
+    temperature_dates = set()
+    for measurement in measurement_list:
+        box = boxes_by_id[measurement.box_id]
+        source = _environment_box(measurement, box)
+        # Resolve the actual stay before masking so a hidden stay never falls
+        # back to a visible location or setpoint.
+        zone = visible_zone(
+            _thermal_zone_for_date(source, measurement.measured_on), box.organization_id
+        )
+        if zone is not None:
+            visible_zones_by_measurement[measurement.pk] = zone
+            temperature_zone_ids.add(zone.id)
+            temperature_dates.add(measurement.measured_on)
     daily_temperatures = {
         (
             temperature.thermal_zone_id,
             temperature.date,
         ): temperature.average_temperature_c
         for temperature in DailyTemperature.objects.filter(
-            thermal_zone_id__in=zone_ids,
+            thermal_zone_id__in=temperature_zone_ids,
             date__in=temperature_dates,
         )
     }
@@ -199,7 +207,7 @@ def build_weekly_measurement_csv(
                 continue
 
             temperature = _measurement_temperature(
-                box=environment_boxes[measurement.pk],
+                thermal_zone=visible_zones_by_measurement.get(measurement.pk),
                 measured_on=measurement.measured_on,
                 daily_temperatures=daily_temperatures,
             )
@@ -393,14 +401,7 @@ def _environment_box(measurement, canonical_box):
     return source
 
 
-def _box_zone_ids(box):
-    zone_ids = {box.thermal_zone_id} if box.thermal_zone_id else set()
-    zone_ids.update(location.thermal_zone_id for location in box.locations.all())
-    return zone_ids
-
-
-def _measurement_temperature(*, box, measured_on, daily_temperatures):
-    thermal_zone = _thermal_zone_for_date(box, measured_on)
+def _measurement_temperature(*, thermal_zone, measured_on, daily_temperatures):
     if thermal_zone is None:
         return None
 
