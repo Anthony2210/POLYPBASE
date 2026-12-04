@@ -388,7 +388,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
     latest_location_id = Subquery(
         BoxLocation.objects.filter(
             box_id=OuterRef("box_id"),
-            thermal_zone__organization_id__in=organization_ids,
+            thermal_zone__organization_id=F("box__organization_id"),
         )
         .order_by("-starts_at", "-id")
         .values("id")[:1]
@@ -396,7 +396,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
     latest_locations = (
         BoxLocation.objects.filter(
             id__in=latest_location_id,
-            thermal_zone__organization_id__in=organization_ids,
+            thermal_zone__organization_id=F("box__organization_id"),
         )
         .select_related("thermal_zone")
         .order_by("-starts_at", "-id")

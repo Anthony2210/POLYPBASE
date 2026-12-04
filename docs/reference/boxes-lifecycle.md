@@ -41,6 +41,10 @@ Historical status review from `pending_review -> active` exceptionally allows a 
 
 The current location and the last historical location are distinct. Interfaces and exports must use the one that answers the question and must not present history as current state.
 
+Box lists, administration inventory, and subculture lineage children return a
+null current zone when it belongs to another institution. Inventory exposes only
+the latest location period in the box's own institution, if one exists.
+
 Under the #116 read contract, `BoxMovement.from_thermal_zone` and
 `BoxMovement.to_thermal_zone` are independently nullable in the response. For an
 authorized box, a foreign endpoint is returned as `null` without removing the
