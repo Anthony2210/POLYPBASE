@@ -1744,6 +1744,72 @@ class BackupInterruptTests(unittest.TestCase):
         os.close(state.lock)
 
 
+@unittest.skipUnless(os.name == "posix", "signals, process groups and flock need POSIX")
+class SpawnSignalWindowTests(unittest.TestCase):
+    """A real signal inside the Popen-to-registration window must not untrack."""
+
+    def test_signal_between_popen_and_registration_keeps_the_child_tracked(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "deploy.lock"
+            lock.write_bytes(b"")
+            descriptor = os.open(lock, os.O_RDONLY)
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            state = broker.State("apply", TARGET)
+            state.lock = descriptor
+            previous = broker.install_signal_handlers()
+            self.addCleanup(broker.restore_signal_handlers, previous)
+            real_popen = subprocess.Popen
+            spawned = []
+
+            def hooked_popen(*args, **kwargs):
+                process = real_popen(*args, **kwargs)
+                spawned.append(process)
+                # A real signal inside the spawn window: after Popen returned,
+                # before spawn() registers the child.
+                os.kill(os.getpid(), signal.SIGINT)
+                return process
+
+            def kill_leftover():
+                for process in spawned:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+                    try:
+                        process.wait(timeout=5)
+                    except Exception:
+                        pass
+                    broker.forget(process)
+
+            self.addCleanup(kill_leftover)
+            with patch.object(broker.subprocess, "Popen", side_effect=hooked_popen):
+                with self.assertRaises(broker.Interrupted):
+                    broker.spawn([sys.executable, "-c", "import time; time.sleep(60)"])
+            # The child is tracked even though the interrupt was raised:
+            self.assertEqual(len(spawned), 1)
+            self.assertIn(spawned[0], broker._live_children)
+            # stop_children stops and reaps it:
+            broker.stop_children(grace=2)
+            self.assertIsNotNone(spawned[0].poll())
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(spawned[0].pid, 0)
+            self.assertEqual(broker._live_children, [])
+            # The lock was held the whole time; shutdown() releases it only now:
+            other = os.open(lock, os.O_RDONLY)
+            try:
+                with self.assertRaises(OSError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(other)
+            broker.shutdown(state)
+            other = os.open(lock, os.O_RDONLY)
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(other, fcntl.LOCK_UN)
+            os.close(other)
+
+
 class MigratorEnvironmentTests(unittest.TestCase):
     def test_peer_socket_owner_role_and_no_password(self):
         env = broker.migrator_environment(CONFIG["database"])

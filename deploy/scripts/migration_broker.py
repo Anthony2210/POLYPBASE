@@ -25,7 +25,9 @@ lock until that child is reaped, runs migrate --check read-only when possible,
 and ends with MIGRATION_ERROR naming the backup and the schema state; nothing
 is ever restored automatically, and the full outcome stays in the release log
 even when the terminal is gone. Repeated signals during the cleanup are
-ignored, so the child is always reaped before the lock is released. The backup
+ignored, and a signal arriving while a child is being spawned is deferred until
+the child is registered, so it is always tracked before the interrupt
+propagates and the lock is released only after the child is reaped. The backup
 broker is never signaled: on an interruption during the backup the broker waits
 for it within its timeout, then refuses before migrate.
 
@@ -135,19 +137,37 @@ _live_children = []
 # Children that must never be signaled (the backup broker): on an interrupt
 # their caller waits for them within their own timeout instead.
 _protected = set()
-# Once cleanup has started, further interruption signals become no-ops so they
-# cannot interrupt the cleanup itself.
+# Interruption signals are deferred (recorded, not raised) while cleanup runs
+# and while a child is being spawned and registered, so a signal can never
+# interrupt those critical sections.
 _cleaning_up = False
 _deferred_signal = None
 
 
 def spawn(command, *, protected=False, **kwargs):
-    """Start a child in its own process group, registered for interrupt cleanup."""
+    """Start a child in its own process group, registered for interrupt cleanup.
+
+    A signal arriving after Popen() returns and before the registration would
+    leave the child untracked, so signals are deferred across the
+    spawn-and-register window: the child is always tracked before the deferred
+    interrupt is raised right after the registration.
+    """
+    global _cleaning_up, _deferred_signal
     kwargs["start_new_session"] = True
-    process = subprocess.Popen(command, **kwargs)
-    _live_children.append(process)
-    if protected:
-        _protected.add(process)
+    was_deferring = _cleaning_up
+    _cleaning_up = True
+    _deferred_signal = None
+    try:
+        process = subprocess.Popen(command, **kwargs)
+        _live_children.append(process)
+        if protected:
+            _protected.add(process)
+    finally:
+        deferred = _deferred_signal
+        _cleaning_up = was_deferring
+        _deferred_signal = None
+    if deferred is not None and not was_deferring:
+        raise Interrupted(f"signal {signal.Signals(deferred).name}")
     return process
 
 
@@ -229,7 +249,8 @@ def run_child(command, *, timeout, capture_output=False, text=False, **kwargs):
 def _handle_interrupt(signum, _frame):
     global _deferred_signal
     if _cleaning_up:
-        # Cleanup is running: note the signal, never interrupt the cleanup.
+        # Cleanup or spawn-and-register is running: note the signal, never
+        # interrupt the critical section.
         _deferred_signal = signum
         return
     raise Interrupted(f"signal {signal.Signals(signum).name}")
