@@ -89,7 +89,8 @@ class BoxMovementCorrectionWeekConflict(BoxMovementConflict):
 
 def _scoped_box(*, box_id, organization_ids, for_update=False):
     queryset = Box.objects.select_related("organization").filter(
-        organization_id__in=organization_ids, merged_into__isnull=True,
+        organization_id__in=organization_ids,
+        merged_into__isnull=True,
     )
     if for_update:
         queryset = queryset.select_for_update(of=("self",))
@@ -119,7 +120,8 @@ def _validated_correction_data(*, data, box):
     if not serializer.is_valid():
         errors = serializer.errors
         if any(
-            error.code == "does_not_exist" for error in errors.get("to_thermal_zone_id", ())
+            error.code == "does_not_exist"
+            for error in errors.get("to_thermal_zone_id", ())
         ):
             errors["to_thermal_zone_id"] = [INVALID_DESTINATION]
         raise BoxMovementInvalid(errors)
@@ -136,7 +138,9 @@ def _zone_ref(zone, organization_id):
 def _movement_values(movement, organization_id):
     return {
         "moved_at": movement.moved_at.isoformat(),
-        "iso_week_start": movement.iso_week_start.isoformat() if movement.iso_week_start else None,
+        "iso_week_start": movement.iso_week_start.isoformat()
+        if movement.iso_week_start
+        else None,
         "from_thermal_zone": _zone_ref(movement.from_thermal_zone, organization_id),
         "to_thermal_zone": _zone_ref(movement.to_thermal_zone, organization_id),
         "notes": movement.notes,
@@ -156,7 +160,9 @@ def _period_values(location, organization_id):
 
 def _mismatch(movement, detail):
     return BoxMovementConflict(
-        detail, error_code="movement_period_mismatch", movement_id=movement.pk,
+        detail,
+        error_code="movement_period_mismatch",
+        movement_id=movement.pk,
     )
 
 
@@ -164,7 +170,10 @@ def _locked_linked_periods(*, box, movement):
     """Lock the periods written with the movement and prove they still match it."""
     linked_ids = sorted(
         location_id
-        for location_id in (movement.origin_location_id, movement.destination_location_id)
+        for location_id in (
+            movement.origin_location_id,
+            movement.destination_location_id,
+        )
         if location_id is not None
     )
     locations = {
@@ -174,7 +183,9 @@ def _locked_linked_periods(*, box, movement):
         .order_by("pk")
     }
     if len(locations) != len(linked_ids):
-        raise _mismatch(movement, "A period linked to this movement no longer belongs to this box.")
+        raise _mismatch(
+            movement, "A period linked to this movement no longer belongs to this box."
+        )
     origin = locations.get(movement.origin_location_id)
     destination = locations.get(movement.destination_location_id)
     if destination is None:
@@ -187,7 +198,9 @@ def _locked_linked_periods(*, box, movement):
         destination.starts_at != movement.moved_at
         or destination.thermal_zone_id != movement.to_thermal_zone_id
     ):
-        raise _mismatch(movement, "The destination period no longer matches this movement.")
+        raise _mismatch(
+            movement, "The destination period no longer matches this movement."
+        )
     if origin is not None and (
         origin.ends_at != movement.moved_at
         or origin.end_date_unknown
@@ -199,7 +212,9 @@ def _locked_linked_periods(*, box, movement):
 
 def _chronology_conflict(movement, detail):
     return BoxMovementConflict(
-        detail, error_code="movement_chronology_conflict", movement_id=movement.pk,
+        detail,
+        error_code="movement_chronology_conflict",
+        movement_id=movement.pk,
     )
 
 
@@ -216,7 +231,11 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
     original_week = BoxMovement.week_start_for(movement.moved_at)
     if BoxMovement.week_start_for(moved_at) != original_week:
         raise BoxMovementInvalid(
-            {"moved_at": ["The corrected date must stay within the ISO week of the original movement."]},
+            {
+                "moved_at": [
+                    "The corrected date must stay within the ISO week of the original movement."
+                ]
+            },
             error_code="movement_date_outside_week",
         )
     if origin is None:
@@ -232,11 +251,13 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
         )
     if moved_at <= origin.starts_at:
         raise _chronology_conflict(
-            movement, "The corrected date must be after the start of the origin period.",
+            movement,
+            "The corrected date must be after the start of the origin period.",
         )
     if destination.ends_at is not None and moved_at >= destination.ends_at:
         raise _chronology_conflict(
-            movement, "The corrected date must be before the end of the destination period.",
+            movement,
+            "The corrected date must be before the end of the destination period.",
         )
     if destination.end_date_unknown and moved_at > movement.moved_at:
         raise _chronology_conflict(
@@ -248,17 +269,22 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
     # period sit exactly on the span bounds; anything strictly inside is foreign.
     span_start = origin.starts_at
     span_end = destination.ends_at
-    other_movements = BoxMovement.objects.filter(box=box, moved_at__gt=span_start).exclude(pk=movement.pk)
+    other_movements = BoxMovement.objects.filter(
+        box=box, moved_at__gt=span_start
+    ).exclude(pk=movement.pk)
     if span_end is not None:
         other_movements = other_movements.filter(moved_at__lt=span_end)
     if other_movements.exists():
         raise _chronology_conflict(
-            movement, "Another movement of this box lies within the affected periods.",
+            movement,
+            "Another movement of this box lies within the affected periods.",
         )
     # Periods overlapping the affected span make the history ambiguous. A period
     # with an unknown end that started before the span stays as ambiguous with or
     # without this correction, so it does not block it.
-    others = BoxLocation.objects.filter(box=box).exclude(pk__in=[origin.pk, destination.pk])
+    others = BoxLocation.objects.filter(box=box).exclude(
+        pk__in=[origin.pk, destination.pk]
+    )
     if span_end is not None:
         others = others.filter(starts_at__lt=span_end)
     overlapping = others.filter(
@@ -274,7 +300,9 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
         )
 
 
-def _validate_destination_correction(*, box, movement, origin, destination, thermal_zone):
+def _validate_destination_correction(
+    *, box, movement, origin, destination, thermal_zone
+):
     if movement.kind not in DESTINATION_CORRECTABLE_KINDS:
         raise BoxMovementConflict(
             "The destination of a movement without established provenance cannot be corrected.",
@@ -283,14 +311,22 @@ def _validate_destination_correction(*, box, movement, origin, destination, ther
         )
     if thermal_zone.pk == movement.from_thermal_zone_id:
         raise BoxMovementInvalid(
-            {"to_thermal_zone_id": ["The destination must differ from the origin zone."]},
+            {
+                "to_thermal_zone_id": [
+                    "The destination must differ from the origin zone."
+                ]
+            },
             error_code="movement_same_zone",
         )
-    later_movements = BoxMovement.objects.filter(box=box, moved_at__gte=movement.moved_at).exclude(
+    later_movements = BoxMovement.objects.filter(
+        box=box, moved_at__gte=movement.moved_at
+    ).exclude(
         pk=movement.pk,
     )
     other_open = BoxLocation.objects.filter(
-        box=box, ends_at__isnull=True, end_date_unknown=False,
+        box=box,
+        ends_at__isnull=True,
+        end_date_unknown=False,
     ).exclude(pk=destination.pk)
     if (
         destination.ends_at is not None
@@ -322,7 +358,9 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
 
     with transaction.atomic():
         lock_local_id_registry()
-        box = _scoped_box(box_id=box_id, organization_ids=organization_ids, for_update=True)
+        box = _scoped_box(
+            box_id=box_id, organization_ids=organization_ids, for_update=True
+        )
         _require_correction_permission(user=user, box=box)
         try:
             movement = (
@@ -345,7 +383,10 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
         changes = {}
         if "moved_at" in values and values["moved_at"] != movement.moved_at:
             changes["moved_at"] = values["moved_at"]
-        if "to_thermal_zone" in values and values["to_thermal_zone"].pk != movement.to_thermal_zone_id:
+        if (
+            "to_thermal_zone" in values
+            and values["to_thermal_zone"].pk != movement.to_thermal_zone_id
+        ):
             # Revalidate inside the transaction: the zone may have changed since parsing.
             zone = ThermalZone.objects.filter(
                 pk=values["to_thermal_zone"].pk,
@@ -375,36 +416,53 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
                 )
             origin, destination = _locked_linked_periods(box=box, movement=movement)
         elif movement.destination_location_id is not None:
-            destination = BoxLocation.objects.select_for_update().filter(
-                pk=movement.destination_location_id, box=box,
-            ).first()
+            destination = (
+                BoxLocation.objects.select_for_update()
+                .filter(
+                    pk=movement.destination_location_id,
+                    box=box,
+                )
+                .first()
+            )
 
         if "moved_at" in changes:
             _validate_date_correction(
-                box=box, movement=movement, origin=origin, destination=destination,
+                box=box,
+                movement=movement,
+                origin=origin,
+                destination=destination,
                 moved_at=changes["moved_at"],
             )
             if movement.kind == BoxMovement.Kind.ORDINARY:
                 try:
                     check_ordinary_movement_week(
-                        box=box, moved_at=changes["moved_at"], movement=movement,
+                        box=box,
+                        moved_at=changes["moved_at"],
+                        movement=movement,
                     )
                 except BoxMovementWeekConflict as exc:
                     raise BoxMovementCorrectionWeekConflict(
-                        movement_id=exc.movement_id, iso_week_start=exc.iso_week_start,
+                        movement_id=exc.movement_id,
+                        iso_week_start=exc.iso_week_start,
                     ) from exc
         if "to_thermal_zone" in changes:
             _validate_destination_correction(
-                box=box, movement=movement, origin=origin, destination=destination,
+                box=box,
+                movement=movement,
+                origin=origin,
+                destination=destination,
                 thermal_zone=changes["to_thermal_zone"],
             )
 
         corrected_at = timezone.now()
         revision_before = movement.revision
         movement_before = _movement_values(movement, box.organization_id)
-        periods = [location for location in (origin, destination) if location is not None]
+        periods = [
+            location for location in (origin, destination) if location is not None
+        ]
         periods_before = {
-            location.pk: _period_values(location, box.organization_id) for location in periods
+            location.pk: _period_values(location, box.organization_id)
+            for location in periods
         }
         zone_before = box.thermal_zone if "to_thermal_zone" in changes else None
 
@@ -439,12 +497,14 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
         for location in periods:
             after = _period_values(location, box.organization_id)
             if after != periods_before[location.pk]:
-                period_changes.append({
-                    "location_id": location.pk,
-                    "role": "origin" if location is origin else "destination",
-                    "before": periods_before[location.pk],
-                    "after": after,
-                })
+                period_changes.append(
+                    {
+                        "location_id": location.pk,
+                        "role": "origin" if location is origin else "destination",
+                        "before": periods_before[location.pk],
+                        "after": after,
+                    }
+                )
         current_zone_change = (
             {
                 "before": _zone_ref(zone_before, box.organization_id),
@@ -455,7 +515,9 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
         )
         origin_name = (movement_after["from_thermal_zone"] or {}).get("name")
         destination_name = (movement_after["to_thermal_zone"] or {}).get("name")
-        previous_destination_name = (movement_before["to_thermal_zone"] or {}).get("name")
+        previous_destination_name = (movement_before["to_thermal_zone"] or {}).get(
+            "name"
+        )
         legacy_values = {
             "ancienne_zone": origin_name,
             "nouvelle_zone": destination_name,
@@ -484,7 +546,9 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
                 "original_author_id": movement.user_id,
                 "corrected_at": corrected_at.isoformat(),
                 "revision": {"before": revision_before, "after": movement.revision},
-                "changed_fields": [field for field in CORRECTABLE_FIELDS if field in changes],
+                "changed_fields": [
+                    field for field in CORRECTABLE_FIELDS if field in changes
+                ],
                 "movement_before": movement_before,
                 "movement_after": movement_after,
                 "period_changes": period_changes,

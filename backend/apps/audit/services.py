@@ -969,7 +969,6 @@ def _metadata(log):
     return log.metadata if isinstance(log.metadata, dict) else {}
 
 
-
 def _allowlisted_values(candidate, allowed_fields):
     if not isinstance(candidate, dict):
         return {}

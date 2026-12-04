@@ -507,7 +507,10 @@ test('a movement without a visible destination uses the generic translated summa
   const entry = {
     action: 'update',
     description: 'Box moved',
-    business_details: { type: 'box_movement', moved_at: '2026-08-11T22:30:00Z' },
+    business_details: {
+      type: 'box_movement',
+      moved_at: '2026-08-11T22:30:00Z',
+    },
   };
   assert.equal(audit.getAuditBusinessSummary(entry, tFr), 'Boîte déplacée');
   assert.equal(audit.getAuditBusinessSummary(entry, tEn), 'Box moved');

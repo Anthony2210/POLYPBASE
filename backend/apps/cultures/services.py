@@ -745,14 +745,20 @@ def move_box_to_thermal_zone(
             ),
             "origin_location_id": movement.origin_location_id,
             "destination_location_id": movement.destination_location_id,
-            "from_thermal_zone_id": audit_origin.pk if audit_origin is not None else None,
-            "from_thermal_zone_name": audit_origin.name if audit_origin is not None else None,
+            "from_thermal_zone_id": audit_origin.pk
+            if audit_origin is not None
+            else None,
+            "from_thermal_zone_name": audit_origin.name
+            if audit_origin is not None
+            else None,
             "to_thermal_zone_id": thermal_zone.id,
             "to_thermal_zone_name": thermal_zone.name,
             "moved_at": moved_at.isoformat(),
             "note": notes,
             "valeurs": {
-                "ancienne_zone": audit_origin.name if audit_origin is not None else None,
+                "ancienne_zone": audit_origin.name
+                if audit_origin is not None
+                else None,
                 "nouvelle_zone": thermal_zone.name,
                 "date_deplacement": moved_at.isoformat(),
                 "note": notes,
