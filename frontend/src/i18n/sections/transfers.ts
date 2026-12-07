@@ -182,6 +182,7 @@ export const transfers = {
   adminTransferText: {
     fr: 'Préparer le transfert d’une boîte vers un autre aquarium sans perdre l’historique.',
     en: 'Prepare a box transfer to another aquarium without losing history.',
+    ja: '履歴を失わずに、容器を別の水族館へ移管する準備をします。',
   },
   adminTransferTitle: {
     fr: 'Transfert entre structures',
