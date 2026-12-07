@@ -42,14 +42,14 @@ jobs:
         run: node --test scripts/test-i18n-sheet-sync*.mjs scripts/test-i18n-sheet-import-pr.mjs
 
       # Must pass with no Google credentials: dry-run never calls Google.
-      - name: Dry-run the export without credentials
+      - name: Preview the sheet layout without credentials
         env:
           I18N_SHEET_SPREADSHEET_ID: ""
           GOOGLE_APPLICATION_CREDENTIALS: ""
         run: node scripts/i18n-sheet-sync-cli.mjs export --dry-run
 
   sync:
-    name: Sync bot-owned tabs
+    name: Rebuild translation review and progress tabs
     needs: test
     if: >-
       github.ref == 'refs/heads/main' &&

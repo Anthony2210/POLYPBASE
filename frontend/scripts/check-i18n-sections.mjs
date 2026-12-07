@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,12 +9,18 @@ import {
 import {
   frontendDirectory,
   isInventoryPath,
+  isStaleReview,
   parseSections,
   readSections,
+  roles,
   sectionsDirectory,
   sha256,
   statusDirectory,
 } from './i18n-sections.mjs';
+
+export const importBranch = /^i18n\/import-[0-9]{8}$/;
+export const importBot = 'github-actions[bot]';
+export const importStatusContext = (branch) => `i18n/sheet-import/${branch}`;
 
 // Product owner approval, 2026-11-27. Each fingerprint binds the exact EN
 // source, previous JA, and reviewer-supplied JA; a later edit is not approved.
@@ -52,7 +59,12 @@ function isApprovedJapaneseRevision(key, before, after, status) {
 }
 
 /** Compare values, not source layout or metadata alone, with the reviewed baseline. */
-export function validatedChanges(previous, current, batch) {
+export function validatedChanges(
+  previous,
+  current,
+  batch,
+  isSheetPair = () => false,
+) {
   const { allowed, errors } = batch
     ? analyzeRetirements(previous, current, batch)
     : { allowed: new Set(), errors: [] };
@@ -78,6 +90,13 @@ export function validatedChanges(previous, current, batch) {
         !(
           language === 'ja' &&
           isApprovedJapaneseRevision(key, before.values, after.values, status)
+        ) &&
+        !(
+          isSheetPair(key, language) &&
+          status.status === 'validated' &&
+          status.reviewer === roles[language] &&
+          status.sheet_text_sha256 === sha256(after.values[language]) &&
+          !isStaleReview(after, language)
         )
       ) {
         errors.push(`${label}: changed validated value must be set to ai`);
@@ -93,6 +112,153 @@ function git(directory, ...args) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+}
+
+/** Used only by the publisher after it scopes the checkout to the trusted import plan. */
+export function checkImportDelta(directory, pairs) {
+  const errors = validatedChanges(
+    readRevision('HEAD', directory),
+    readSections(directory),
+    undefined,
+    (key, language) => pairs.has(`${key} (${language})`),
+  );
+  if (errors.length) throw new Error(errors.join('\n'));
+}
+
+const commitSha = /^[0-9a-f]{40}$/;
+
+function importDiff(directory, base, head) {
+  const diff = git(
+    directory,
+    'diff',
+    '--raw',
+    '--no-abbrev',
+    '--no-relative',
+    '--no-renames',
+    '-z',
+    base,
+    head,
+    '--',
+  );
+  if (!diff.endsWith('\0')) return null;
+  const fields = diff.slice(0, -1).split('\0');
+  const paths = [];
+  for (let i = 0; i < fields.length; i += 2) {
+    const path = fields[i + 1];
+    if (
+      !/^:100644 100644 [0-9a-f]{40} [0-9a-f]{40} M$/.test(fields[i]) ||
+      !path?.startsWith('frontend/') ||
+      !isInventoryPath(path.slice('frontend/'.length))
+    ) {
+      return null;
+    }
+    paths.push(path);
+  }
+  return paths.sort();
+}
+
+function readCommitStatuses(repo, head) {
+  try {
+    return JSON.parse(
+      execFileSync(
+        'gh',
+        ['api', `repos/${repo}/commits/${head}/statuses?per_page=100`],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          timeout: 15_000,
+        },
+      ),
+    );
+  } catch {
+    throw new Error('Could not verify the import head status with GitHub.');
+  }
+}
+
+/** Resolve provenance from the Actions event and an authenticated, SHA-bound bot status. */
+export function ciImportBase({
+  env = process.env,
+  directory = frontendDirectory,
+  readEvent = (path) => JSON.parse(readFileSync(path, 'utf8')),
+  readStatuses = readCommitStatuses,
+} = {}) {
+  const repo = env.GITHUB_REPOSITORY;
+  if (
+    env.GITHUB_ACTIONS !== 'true' ||
+    env.GITHUB_EVENT_NAME !== 'pull_request' ||
+    !env.GITHUB_EVENT_PATH ||
+    !/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')
+  ) {
+    return null;
+  }
+
+  const event = readEvent(env.GITHUB_EVENT_PATH);
+  const pr = event?.pull_request;
+  const branch = pr?.head?.ref;
+  const head = pr?.head?.sha;
+  const base = pr?.base?.sha;
+  if (
+    event?.repository?.full_name !== repo ||
+    pr?.user?.login !== importBot ||
+    pr?.base?.ref !== 'main' ||
+    pr.base.repo?.full_name !== repo ||
+    pr.head?.repo?.full_name !== repo ||
+    !importBranch.test(branch ?? '') ||
+    !commitSha.test(base ?? '') ||
+    !commitSha.test(head ?? '') ||
+    !Number.isSafeInteger(pr.number) ||
+    pr.number < 1 ||
+    env.GITHUB_REF !== `refs/pull/${pr.number}/merge` ||
+    !commitSha.test(env.GITHUB_SHA ?? '')
+  ) {
+    return null;
+  }
+
+  // Review readiness can be triggered by a human. Neither PR authorship nor
+  // spoofable Git author metadata proves who published the current head.
+  const parents = (revision) =>
+    git(directory, 'rev-list', '--parents', '-n', '1', revision).trim();
+  if (parents('HEAD') !== `${env.GITHUB_SHA} ${base} ${head}`) return null;
+  const fork = git(directory, 'merge-base', base, head).trim();
+  if (parents(head) !== `${head} ${fork}`) return null;
+  const paths = importDiff(directory, fork, head);
+  const mergedPaths = importDiff(directory, base, env.GITHUB_SHA);
+  if (
+    !paths ||
+    !mergedPaths ||
+    paths.length !== mergedPaths.length ||
+    paths.some((path, index) => path !== mergedPaths[index])
+  ) {
+    return null;
+  }
+  // Refuse to extend the approval to any merge result that differs from the
+  // published head on import paths (for example a concurrent edit to a sidecar).
+  if (
+    git(
+      directory,
+      'diff',
+      '--name-only',
+      '--no-relative',
+      '-z',
+      head,
+      env.GITHUB_SHA,
+      '--',
+      ...paths.map((path) => `:(top,literal)${path}`),
+    )
+  ) {
+    return null;
+  }
+
+  const statuses = readStatuses(repo, head);
+  const published =
+    Array.isArray(statuses) &&
+    statuses.some(
+      (status) =>
+        status?.creator?.login === importBot &&
+        status.context === importStatusContext(branch) &&
+        status.state === 'success',
+    );
+  return published ? base : null;
 }
 
 export function readMergeBase(directory = frontendDirectory) {
@@ -138,16 +304,31 @@ if (
 ) {
   try {
     const args = process.argv.slice(2);
-    if (args.length > 1 || (args.length && args[0] !== '--delta'))
-      throw new Error('Usage: check-i18n-sections.mjs [--delta]');
+    const [mode] = args;
+    if (
+      args.length > 1 ||
+      (mode !== undefined && !['--delta', '--ci-delta'].includes(mode))
+    )
+      throw new Error('Usage: check-i18n-sections.mjs [--delta | --ci-delta]');
     const inventory = readSections();
     for (const warning of inventory.warnings)
       console.warn(`Warning: ${warning}`);
-    if (args.length) {
-      const { base, inventory: previous } = readMergeBase();
-      const errors = validatedChanges(previous, inventory, readRetirements());
+    if (mode) {
+      const importBase = mode === '--ci-delta' ? ciImportBase() : null;
+      const { base, inventory: previous } = importBase
+        ? { base: importBase, inventory: readRevision(importBase) }
+        : readMergeBase();
+      const errors = importBase
+        ? validatedChanges(
+            previous,
+            readRevision('HEAD'),
+            undefined,
+            () => true,
+          )
+        : validatedChanges(previous, inventory, readRetirements());
       if (errors.length) throw new Error(errors.join('\n'));
-      console.log(`Checked validated changes against merge base ${base}.`);
+      const baseline = importBase ? 'the import PR base' : 'merge base';
+      console.log(`Checked validated changes against ${baseline} ${base}.`);
     }
     console.log(
       `i18n sections: ${inventory.sections.size} sections, ${inventory.entries.size} keys, ${inventory.warnings.length} stale reviews.`,

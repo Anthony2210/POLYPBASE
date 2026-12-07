@@ -15,7 +15,7 @@ export const sha256 = (value) =>
 // entries: Map<key, { key, path, line, values: { fr, en, ja? }, statuses: { en, ja? } }>
 // sections: Map<slug, { path, entries: Map<key, entry> }>
 // Each sections/<slug>.ts has status/<slug>.json, keyed by translation key.
-// Status records: { status, source_sha256, reviewer? }.
+// Status records: { status, source_sha256, reviewer?, sheet_text_sha256? }.
 export function readSections(directory = frontendDirectory) {
   const files = new Map();
   for (const parent of [sectionsDirectory, statusDirectory]) {
@@ -219,7 +219,11 @@ function attachStatuses(section, path, source, warnings) {
         throw new Error(`${label}: status must be ai or validated`);
       }
       const fields = ['status', 'source_sha256'];
-      if (record.status === 'validated') fields.push('reviewer');
+      if (record.status === 'validated') {
+        fields.push('reviewer');
+        if (Object.hasOwn(record, 'sheet_text_sha256'))
+          fields.push('sheet_text_sha256');
+      }
       requireFields(record, fields, label);
       if (
         typeof record.source_sha256 !== 'string' ||
@@ -234,6 +238,15 @@ function attachStatuses(section, path, source, warnings) {
         record.reviewer !== roles[language]
       ) {
         throw new Error(`${label}: expected reviewer ${roles[language]}`);
+      }
+      if (
+        Object.hasOwn(record, 'sheet_text_sha256') &&
+        (typeof record.sheet_text_sha256 !== 'string' ||
+          !digestPattern.test(record.sheet_text_sha256))
+      ) {
+        throw new Error(
+          `${label}: sheet_text_sha256 must be a lowercase SHA-256 hex digest`,
+        );
       }
       if (isStaleReview(entry, language))
         warnings.push(`${label}: stale source_sha256`);

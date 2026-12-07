@@ -2,12 +2,17 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { isAbsolute, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  checkImportDelta,
+  importBot as gitBot,
+  importBranch,
+  importStatusContext,
+} from './check-i18n-sections.mjs';
 import { readSections, statusDirectory } from './i18n-sections.mjs';
 
 const title = 'chore(i18n): import reviewed translations';
 const baseBranch = 'main';
-const importBranch = /^i18n\/import-[0-9]{8}$/;
-const gitBot = 'github-actions[bot]';
+
 const gitBotEmail = '41898282+github-actions[bot]@users.noreply.github.com';
 const credentialOptions = [
   '-c',
@@ -55,7 +60,7 @@ function readPublicationPlan(root, summaryPath) {
       `frontend/${statusDirectory}/${posix.basename(entry.path, '.ts')}.json`,
     );
   }
-  return { pairs: [...pairs].sort(), allowedPaths };
+  return { pairs, allowedPaths };
 }
 
 function changedPaths(status, allowedPaths) {
@@ -127,6 +132,7 @@ export function publishImport({
   summaryPath,
   env = process.env,
   now = new Date(),
+  preflight = checkImportDelta,
   run = (program, args) =>
     execFileSync(program, args, {
       cwd: root,
@@ -182,21 +188,25 @@ export function publishImport({
     report('No translation or review-status changes to publish.\n');
     return;
   }
-  const pairList = pairs.map((pair) => `- \`${pair}\``).join('\n');
+  const pairList = [...pairs]
+    .sort()
+    .map((pair) => `- \`${pair}\``)
+    .join('\n');
   report(
-    `Reviewed entries in this import plan: **${pairs.length}**\n\n${pairList}\n\n`,
+    `Reviewed entries in this import plan: **${pairs.size}**\n\n${pairList}\n\n`,
   );
   git(
     'The import diff did not pass the Git whitespace check.',
     'diff',
     '--check',
   );
-  command(
-    'The import did not pass the i18n delta check for previously validated text.',
-    process.execPath,
-    'frontend/scripts/check-i18n-sections.mjs',
-    '--delta',
-  );
+  try {
+    preflight(resolve(root, 'frontend'), pairs);
+  } catch {
+    throw new Error(
+      'The import did not pass the i18n delta check for previously validated text.',
+    );
+  }
 
   const branch = `i18n/import-${now.toISOString().slice(0, 10).replaceAll('-', '')}`;
   const branchRef = `refs/heads/${branch}`;
@@ -317,6 +327,22 @@ export function publishImport({
     `HEAD:${branchRef}`,
   );
   report(`Created remote branch \`${branch}\`.\n\n`);
+  // Publish provenance before opening the draft so even its first CI run can
+  // authenticate this exact head without trusting mutable PR or Git metadata.
+  command(
+    'Could not record import provenance after pushing. No draft was opened.',
+    'gh',
+    'api',
+    '--method',
+    'POST',
+    `repos/${repo}/statuses/${head}`,
+    '-f',
+    'state=success',
+    '-f',
+    `context=${importStatusContext(branch)}`,
+    '-f',
+    `target_url=${reportUrl}`,
+  );
   const url = command(
     'Could not open the draft PR after pushing. Inspect the branch and open a draft manually if needed.',
     'gh',
