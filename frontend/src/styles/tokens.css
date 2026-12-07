@@ -1,6 +1,41 @@
 :root {
   color-scheme: light;
 
+  /* Private color palette. Steps preserve the existing light theme, not a new scale. */
+  --palette-neutral-0: #ffffff;
+  --palette-slate-25: #f7fafb;
+  --palette-slate-50: #f4f7f9;
+  --palette-slate-100: #e7eef1;
+  --palette-slate-200: #d8e3e8;
+  --palette-slate-300: #bfd1d8;
+  --palette-slate-500: #697886;
+  --palette-slate-700: #344451;
+  --palette-slate-900: #101923;
+  --palette-slate-950-alpha-16: rgb(16 35 45 / 16%);
+
+  --palette-cyan-25: #f1fafc;
+  --palette-cyan-50: #edf7fa;
+  --palette-cyan-100: #e2f3f7;
+  --palette-cyan-600: #0d7890;
+  --palette-cyan-600-alpha-16: rgb(13 120 144 / 16%);
+  --palette-cyan-700: #08667b;
+  --palette-cyan-800: #075d72;
+
+  --palette-green-50: #e6f5ec;
+  --palette-green-600: #258756;
+  --palette-green-700: #17673f;
+  --palette-olive-600: #657d4f;
+  --palette-amber-50: #fff4d8;
+  --palette-amber-500: #c68a12;
+
+  --palette-red-50: #fff0ec;
+  --palette-red-100: #ffe5de;
+  --palette-red-300: #ef9e8c;
+  --palette-red-500: #e9664d;
+  --palette-red-600: #d45545;
+  --palette-red-700: #b94336;
+  --palette-red-800: #8f3028;
+
   --font-body: "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --font-display:
     "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
@@ -50,39 +85,45 @@
   --line-height-body-relaxed: 1.45;
   --line-height-prose: 1.5;
 
-  --color-ink: #101923;
-  --color-ink-soft: #344451;
-  --color-muted: #697886;
-  --color-page: #f4f7f9;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f7fafb;
-  --color-surface-info: #edf7fa;
-  --color-line: #d8e3e8;
-  --color-line-soft: #e7eef1;
-  --color-line-strong: #bfd1d8;
+  --color-ink: var(--palette-slate-900);
+  --color-ink-soft: var(--palette-slate-700);
+  --color-muted: var(--palette-slate-500);
+  --color-page: var(--palette-slate-50);
+  --color-surface: var(--palette-neutral-0);
+  --color-surface-subtle: var(--palette-slate-25);
+  --color-surface-info: var(--palette-cyan-50);
+  --color-line: var(--palette-slate-200);
+  --color-line-soft: var(--palette-slate-100);
+  --color-line-strong: var(--palette-slate-300);
 
-  --color-primary: #0d7890;
-  --color-primary-hover: #08667b;
-  --color-primary-soft: #e2f3f7;
-  --color-primary-faint: #f1fafc;
+  --color-primary: var(--palette-cyan-600);
+  --color-primary-hover: var(--palette-cyan-700);
+  --color-primary-soft: var(--palette-cyan-100);
+  --color-primary-faint: var(--palette-cyan-25);
 
-  --color-success: #258756;
-  --color-success-soft: #e6f5ec;
-  --color-warning: #c68a12;
-  --color-warning-soft: #fff4d8;
-  --color-danger: #d45545;
-  --color-danger-hover: #b94336;
-  --color-danger-soft: #fff0ec;
-  --color-temperature: #657d4f;
-  --color-ephyrae: #e9664d;
+  --color-success: var(--palette-green-600);
+  --color-success-soft: var(--palette-green-50);
+  --color-warning: var(--palette-amber-500);
+  --color-warning-soft: var(--palette-amber-50);
+  --color-danger: var(--palette-red-600);
+  --color-danger-hover: var(--palette-red-700);
+  --color-danger-soft: var(--palette-red-50);
+
+  /* Scientific colors stay fixed even when a theme changes the UI accent. */
+  --color-data-polyps: var(--palette-cyan-600);
+  --color-data-ephyrae: var(--palette-red-500);
+  --color-data-temperature: var(--palette-olive-600);
+  /* Keep the original data token names for compatibility. */
+  --color-temperature: var(--palette-olive-600);
+  --color-ephyrae: var(--palette-red-500);
 
   /* Shared foreground, status feedback, and control treatments. */
-  --color-on-solid: #fff;
-  --color-nav-selected-ink: #075d72;
-  --color-danger-control-line: #ef9e8c;
-  --color-danger-control-hover: #ffe5de;
-  --color-feedback-error: #8f3028;
-  --color-feedback-success: #17673f;
+  --color-on-solid: var(--palette-neutral-0);
+  --color-nav-selected-ink: var(--palette-cyan-800);
+  --color-danger-control-line: var(--palette-red-300);
+  --color-danger-control-hover: var(--palette-red-100);
+  --color-feedback-error: var(--palette-red-800);
+  --color-feedback-success: var(--palette-green-700);
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -90,8 +131,8 @@
   --radius-pill: 999px;
   --radius-circle: 50%;
 
-  --shadow-float: 0 18px 45px rgb(16 35 45 / 16%);
-  --shadow-focus: 0 0 0 3px rgb(13 120 144 / 16%);
+  --shadow-float: 0 18px 45px var(--palette-slate-950-alpha-16);
+  --shadow-focus: 0 0 0 3px var(--palette-cyan-600-alpha-16);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
   --space-half: 2px;
