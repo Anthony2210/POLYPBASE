@@ -12,7 +12,13 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 
-from .models import Box, BoxOwnershipEpisode, BoxTransferImport, GlobalBoxIdentity
+from .models import (
+    Box,
+    BoxGlobalIdentity,
+    BoxOwnershipEpisode,
+    BoxTransferImport,
+    GlobalBoxIdentity,
+)
 
 
 def _refuse(message, code="box_ownership_conflict"):
@@ -22,16 +28,19 @@ def _refuse(message, code="box_ownership_conflict"):
 def enroll_origin_box(*, organization, box):
     """Give an existing local Box its global identity, lazily and idempotently.
 
-    Forward-only legacy policy: nothing is backfilled by migration. The Box is
+    Forward-only legacy policy: no chain is created by migration. The Box is
     recorded as the origin representation (sequence 1) of a new identity, with an
-    unknown start. Callers must already have authorized ``organization`` as the
+    unknown start, linked to the Box's operational Global ID in the same
+    transaction. Callers must already have authorized ``organization`` as the
     active institution. No Box field, location, measurement, lineage, author or
     status is read for inference or written.
 
     Boxes whose biological provenance is unresolved are refused rather than
     given a possibly false new identity:
     - a Transfer v1 import may continue a Box held elsewhere;
-    - a merged identity alias is not a living representation.
+    - a merged identity alias is not a living representation;
+    - a Box without a Global ID has no permanent identity to link, and none is
+      allocated here (only creation and subculture allocate one).
     """
     episode, _created = _enroll_origin_box(organization=organization, box=box)
     return episode
@@ -50,7 +59,7 @@ def _enroll_origin_box(*, organization, box):
             pk=box.pk,
             organization_id=organization.pk,
         )
-        .only("id", "organization_id", "merged_into_id")
+        .only("id", "organization_id", "merged_into_id", "global_identity_id")
         .first()
     )
     if locked is None:
@@ -67,7 +76,23 @@ def _enroll_origin_box(*, organization, box):
             "Transfer v1 provenance is unresolved; no global Box identity is inferred.",
             code="box_identity_provenance_unresolved",
         )
-    identity = GlobalBoxIdentity.objects.create()
+    if locked.global_identity_id is None:
+        _refuse(
+            "This Box has no permanent Global ID yet; it cannot join a donation chain.",
+            code="box_global_identity_required",
+        )
+    # No writer updates a Global ID row, so this lock only serializes chains
+    # claiming the same physical Box (two institutional rows of one identity).
+    BoxGlobalIdentity.objects.select_for_update().only("pk").get(
+        global_id=locked.global_identity_id
+    )
+    if GlobalBoxIdentity.objects.filter(
+        box_identity_id=locked.global_identity_id
+    ).exists():
+        _refuse("This physical Box already has a global ownership chain.")
+    identity = GlobalBoxIdentity.objects.create(
+        box_identity_id=locked.global_identity_id
+    )
     return BoxOwnershipEpisode.objects.create(
         identity=identity,
         sequence=1,

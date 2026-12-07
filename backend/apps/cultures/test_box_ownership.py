@@ -20,6 +20,7 @@ from .box_ownership import (
 )
 from .models import (
     Box,
+    BoxGlobalIdentity,
     BoxLineage,
     BoxLocation,
     BoxMovement,
@@ -30,6 +31,7 @@ from .models import (
     PortableLineageNode,
     SubcultureEvent,
     ThermalZone,
+    new_box_global_identity,
 )
 
 
@@ -61,6 +63,9 @@ class BoxOwnershipTestCase(TestCase):
             global_code=code,
             box_number=code.rsplit(".", 1)[-1],
             thermal_zone=zone,
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
 
     def succeed(self, previous, organization, box, at=None):

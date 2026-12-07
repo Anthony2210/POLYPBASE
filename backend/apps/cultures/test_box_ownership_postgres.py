@@ -20,7 +20,13 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .box_ownership import enroll_origin_box
-from .models import Box, BoxOwnershipEpisode, GlobalBoxIdentity
+from .models import (
+    Box,
+    BoxGlobalIdentity,
+    BoxOwnershipEpisode,
+    GlobalBoxIdentity,
+    new_box_global_identity,
+)
 
 WAIT = 20
 
@@ -62,6 +68,9 @@ class BoxOwnershipPostgresTests(TransactionTestCase):
             strain=self.strain,
             global_code=code,
             box_number=code[-3:],
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
 
     def test_concurrent_enrollment_of_one_box_yields_one_identity(self):

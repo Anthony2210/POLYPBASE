@@ -230,6 +230,12 @@ def _source_box(source, box_id, *, lock):
             409,
             "A Box created by a Transfer v1 import has no established biological identity.",
         )
+    if box.global_identity_id is None:
+        raise DonationError(
+            "box_global_identity_required",
+            409,
+            "This Box has no permanent Global ID yet; it cannot be proposed for donation.",
+        )
     if box.strain.global_identity_id is None:
         raise DonationError(
             "strain_global_identity_required",

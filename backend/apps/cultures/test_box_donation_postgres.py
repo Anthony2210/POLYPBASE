@@ -25,7 +25,14 @@ from apps.taxonomy.models import GlobalStrainIdentity, Species, Strain
 from . import box_donation
 from .box_donation import DonationError
 from .box_ownership import enroll_origin_box_as_admin
-from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, GlobalBoxIdentity
+from .models import (
+    Box,
+    BoxDonationProposal,
+    BoxGlobalIdentity,
+    BoxOwnershipEpisode,
+    GlobalBoxIdentity,
+    new_box_global_identity,
+)
 
 WAIT = 20
 
@@ -72,6 +79,9 @@ class BoxDonationPostgresTests(TransactionTestCase):
             strain=self.strain,
             global_code="PGD-AAA-1.001",
             box_number="001",
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
         BiologicalMeasurement.objects.create(
             box=self.box, measured_on=date(2026, 3, 2), polyp_count=0

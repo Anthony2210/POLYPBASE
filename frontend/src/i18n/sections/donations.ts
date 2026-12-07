@@ -24,6 +24,11 @@ export const donations = {
     en: 'This box cannot be proposed for donation.',
     ja: 'この容器の寄贈は提案できません。',
   },
+  donationBoxNoIdentityError: {
+    fr: 'Cette boîte n’a pas encore d’identité permanente. Elle ne peut pas être proposée au don.',
+    en: 'This box has no permanent identity yet. It cannot be proposed for donation.',
+    ja: 'この容器にはまだ永続的な識別情報がありません。寄贈は提案できません。',
+  },
   donationCancelled: {
     fr: 'Annulé',
     en: 'Cancelled',

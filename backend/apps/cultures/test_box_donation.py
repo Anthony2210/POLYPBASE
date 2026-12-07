@@ -23,6 +23,7 @@ from .box_ownership import enroll_origin_box
 from .models import (
     Box,
     BoxDonationProposal,
+    BoxGlobalIdentity,
     BoxLineage,
     BoxLocation,
     BoxMovement,
@@ -33,6 +34,7 @@ from .models import (
     ThermalZone,
     TransferEnvelope,
     TransferItem,
+    new_box_global_identity,
 )
 
 Role = OrganizationMembership.Role
@@ -105,6 +107,9 @@ class DonationTestCase(TestCase):
             strain=cls.strain_c,
             global_code="DON-CCC-1.001",
             box_number="001",
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
         BiologicalMeasurement.objects.create(
             box=cls.box_a,
@@ -122,7 +127,12 @@ class DonationTestCase(TestCase):
             global_code=code,
             box_number=code.rsplit(".", 1)[-1],
             thermal_zone=zone,
-            **extra,
+            **{
+                "global_identity": new_box_global_identity(
+                    BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+                ),
+                **extra,
+            },
         )
 
     def client_for(self, user, organization):
@@ -405,6 +415,9 @@ class PreflightTests(DonationTestCase):
             strain=no_identity,
             global_code="DON-NOI-1.001",
             box_number="001",
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
         self.assertEqual(
             self.preflight(box=box).data["code"], "strain_global_identity_required"
