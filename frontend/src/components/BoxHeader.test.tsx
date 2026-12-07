@@ -333,3 +333,90 @@ describe('BoxHeader QR and actions', () => {
     });
   }
 });
+
+describe('BoxHeader permission and busy variants', () => {
+  it('phone menu disables tracking while saving and blocks its callback', () => {
+    const { onAction, container } = renderHeader({
+      layout: 'phone',
+      busy: true,
+      language: 'en',
+    });
+    expect(container.querySelector('.box-tablet-actions')).toBeNull();
+    expect(container.querySelector('.move-trigger')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }));
+    const tracking = screen.getByRole('menuitem', { name: 'Saving...' });
+    expect((tracking as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(tracking);
+    expect(onAction).not.toHaveBeenCalledWith('tracking');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move' }));
+    expect(onAction).toHaveBeenCalledWith('move');
+  });
+
+  for (const layout of layouts) {
+    it(`status-only access on ${layout} exposes tracking alone`, () => {
+      const { container } = renderHeader({
+        layout,
+        write: false,
+        language: 'en',
+      });
+      expect(screen.queryByTestId('qr-label')).toBeNull();
+      if (layout === 'phone') {
+        fireEvent.click(
+          screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }),
+        );
+        expect(
+          screen.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual(['Disable tracking']);
+      } else {
+        expect(
+          screen.getByRole('button', { name: 'Disable tracking' }),
+        ).toBeDefined();
+        expect(container.querySelectorAll('button')).toHaveLength(1);
+      }
+    });
+
+    it(`no QR on ${layout} keeps move and subculture without a QR control`, () => {
+      const t = createTranslator('en');
+      renderHeader({
+        layout,
+        language: 'en',
+        status: false,
+        qr: null,
+        actions: actionsFor(t, { status: false }).filter(
+          (item) => item.action !== 'qr',
+        ),
+      });
+      expect(
+        screen.queryByRole('button', { name: /QR code label/ }),
+      ).toBeNull();
+      if (layout === 'phone') {
+        fireEvent.click(
+          screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }),
+        );
+        expect(
+          screen.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual(['Move', 'Transplanting']);
+      } else {
+        expect(screen.getByRole('button', { name: 'Move' })).toBeDefined();
+        expect(
+          screen.getByRole('button', { name: 'Transplanting' }),
+        ).toBeDefined();
+      }
+    });
+  }
+
+  it('desktop busy tracking does not disable the QR or move', () => {
+    const { onAction } = renderHeader({ layout: 'desktop', busy: true });
+    const qr = screen.getByRole('button', {
+      name: `${createTranslator('fr')('qrLabelTitle')} DEMO-AAU-1.001`,
+    }) as HTMLButtonElement;
+    const move = screen.getByRole('button', {
+      name: 'Déplacer',
+    }) as HTMLButtonElement;
+    expect(qr.disabled).toBe(false);
+    expect(move.disabled).toBe(false);
+    fireEvent.click(qr);
+    fireEvent.click(move);
+    expect(onAction.mock.calls).toEqual([['qr'], ['move']]);
+  });
+});
