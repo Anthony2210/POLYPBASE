@@ -10,26 +10,33 @@
     --box-header-tablet-qr-image: 54px;
     --box-header-action-min-width: 156px;
     container: box-header / inline-size;
+    position: relative;
     min-width: 0;
     padding: var(--space-4);
     overflow: hidden;
-    /* The tint layer covers the padding box only, above the base gradient. */
-    background:
-      linear-gradient(
-        90deg,
-        transparent 65%,
-        color-mix(in srgb, var(--color-primary) 3%, transparent)
-      )
-      padding-box,
-      linear-gradient(
-        108deg,
-        var(--color-surface) 0%,
-        var(--color-primary-faint) 100%
-      );
+    background: linear-gradient(
+      108deg,
+      var(--color-surface) 0%,
+      var(--color-primary-faint) 100%
+    );
     border: 1px solid var(--color-line);
     border-left-width: var(--box-header-band-width);
     border-left-color: var(--box-header-accent);
     border-radius: var(--radius-md);
+  }
+
+  /* The tint is painted before the positioned grid in tree order, so it sits
+     under the content without a z-index. */
+  .header::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(
+      90deg,
+      transparent 65%,
+      color-mix(in srgb, var(--color-primary) 3%, transparent)
+    );
   }
 
   .header[data-layout="desktop"] {
@@ -45,6 +52,7 @@
   }
 
   .grid {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
