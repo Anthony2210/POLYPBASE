@@ -15,17 +15,17 @@
 
 :where(
   .overview-summary-actions button,
-  .overview-zone-progress-card,
   .overview-box-summary-priority
-).is-due {
+).is-missed {
   --status-color: var(--color-danger);
   --status-soft: var(--color-danger-soft);
 }
 
 :where(
   .overview-summary-actions button,
+  .overview-zone-progress-card,
   .overview-box-summary-priority
-).is-soon {
+).is-to-record {
   --status-color: var(--color-warning);
   --status-soft: var(--color-warning-soft);
 }
@@ -307,9 +307,9 @@
 .overview-filter-fields {
   display: grid;
   padding: var(--space-3);
-  grid-template-columns: minmax(250px, 1.25fr) minmax(180px, 0.68fr) minmax(
-      300px,
-      1fr
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(
+      0,
+      1.35fr
     );
   align-items: end;
   gap: var(--space-3);
@@ -391,6 +391,13 @@
   gap: var(--space-2-5);
 }
 
+.overview-group-heading {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-ui-100);
+}
+
 .overview-box-summary {
   container: overview-result / inline-size;
   position: relative;
@@ -466,27 +473,29 @@
   text-align: right;
 }
 
-.overview-reading-age {
+.overview-box-summary-priority.is-neutral {
+  --status-color: var(--color-muted);
+  --status-soft: var(--color-surface-subtle);
+}
+
+.overview-weekly-status {
   display: grid;
-  width: max-content;
-  min-width: 74px;
-  height: 28px;
-  padding: 0 var(--space-2-5);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2-5);
   justify-self: start;
-  place-items: center;
-  color: var(--color-on-solid);
-  background: var(--status-color);
+  gap: var(--space-half);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  background: var(--status-soft);
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  font-size: var(--font-size-ui-074);
+  line-height: var(--line-height-compact);
   font-variant-numeric: tabular-nums;
 }
 
-.overview-reading-age strong {
-  color: var(--color-on-solid);
-  font-size: var(--font-size-ui-074);
-  font-style: normal;
-  font-weight: var(--font-weight-heavy);
-  line-height: var(--line-height-single);
-  white-space: nowrap;
+.overview-weekly-status small {
+  color: var(--color-ink-soft);
+  font-size: inherit;
 }
 
 .overview-zone-button {
@@ -531,7 +540,7 @@
   }
 }
 
-/* Three filter tracks need 778px including padding and gaps. */
+/* Keep the four filter controls readable on narrow containers. */
 @container overview-filters (width < 778px) {
   .overview-filter-fields {
     grid-template-columns: minmax(0, 1fr);
@@ -541,14 +550,14 @@
 /* Replace desktop track minima before they exceed the card's available width. */
 @container overview-result (width < 326px) {
   .overview-box-summary > header {
-    grid-template-columns: auto minmax(0, 1fr) fit-content(35%);
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) fit-content(35%);
   }
 }
 
 /* Below 288px of header width (including its 28px bleed), reserve a second row. */
 @container overview-result (width < 260px) {
   .overview-box-summary > header {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
   }
 
   .overview-zone-context {
@@ -562,10 +571,6 @@
 }
 
 @media (min-width: 760px) and (max-width: 1180px) {
-  .overview-reading-age {
-    min-width: 76px;
-  }
-
   .overview-box-identity strong {
     font-size: var(--font-size-ui-100);
   }
@@ -573,7 +578,7 @@
   .overview-zone-label {
     font-size: var(--font-size-ui-078);
   }
-  .overview-reading-age strong {
+  .overview-weekly-status {
     font-size: var(--font-size-ui-076);
   }
   .overview-zone-button {
