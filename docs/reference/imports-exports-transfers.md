@@ -67,7 +67,7 @@ Key contracts:
 - The zone filter uses the historical location on the date of the record.
 - For a stay in the active institution, temperature uses the daily aggregate when available, otherwise the zone setpoint. Do not present this fallback as an observed temperature.
 - If the record used for the weekly cell falls in a foreign stay, keep the biological values and leave the temperature cell blank. Do not use the foreign daily aggregate, the foreign setpoint, or a neighboring local stay as a fallback. The aggregate preview omits those empty temperatures and still includes real local zeros.
-- In the preview, `measurement_count=0` distinguishes aggregate zeros for a week with no record from a real zero record. A child's quantitative initialization alone is not an exportable record.
+- In the weekly aggregate preview API, each count total is `null` when no numeric cell contributes; real zeros stay `0`. The point's `measurement_count` counts numeric polyp cells, including zeros. A child's quantitative initialization alone is not an exportable record.
 - A week can hold a bonus initial count plus a regular record. The weekly CSV keeps one cell per box and week and is deterministic, never last-wins by date: the cell shows the regular record when one exists in that week, otherwise the bonus initial count. A regular record backdated earlier than the bonus in the same week still wins the cell.
 - `include_other_zones` also includes records made in other zones for boxes that contributed records in the selected zone.
 - Selection, generation, and audit remain tied to the active institution.
@@ -90,7 +90,7 @@ Phase 2B was integrated into `main` at commit `20adf0a` (`feat: add transfer v2 
 
 Since that delivery, the following have also been integrated: read-only destination resolver (3A), identity diagnostic (3B), canonical Organization + GlobalStrainIdentity cardinality (3C), internal X allocator (4), source portable lineage projection, and opt-in protocol 2.1 snapshots (5). The default remains 2.0. Identities and lineages grant no access to another institution's operational data. The resolver's observations reserve nothing.
 
-Phase 6 delivers a global identity and a donation proposal, without destination acceptance or changes to source stock. See [donation proposals](#whole-box-donation-proposals).
+Phase 6 delivers a global identity and a donation proposal, without destination acceptance or changes to source stock. See [donations between institutions](#whole-box-donations-between-institutions).
 
 ### Core scientific exchange contract (internal foundation, no workflow)
 
@@ -112,13 +112,26 @@ Phase 6 delivers a global identity and a donation proposal, without destination 
 
 Entry points: `backend/apps/cultures/management/commands/`, `backend/apps/exports/`, and `frontend/src/components/ExportsView.tsx`.
 
-## Whole-box donation proposals
+## Whole-box donations between institutions
 
-**Identity.** `GlobalBoxIdentity` represents the same biological box across local representations. `BoxOwnershipEpisode` links a distinct representation to each episode, with at most one current owner. Do not change `Box.organization` to simulate a transition. A transplant is a different box, not a new ownership episode.
+**Status.** The proposal workflow below exists. The acceptance, reception, return, access, species, and provenance rules in this section are product decisions of December 7, 2026; they are not implemented yet. See [DECISIONS.md](../DECISIONS.md).
 
-**Proposal.** In Administration > Envois et réceptions, a source Admin proposes donating an entire active box to another eligible institution. The preflight writes nothing. Sending requires confirmation of the history (`history_verified: true`, `history_sha256`) and a `request_id` for identical replay. The server revalidates identity, eligibility, and current history. The details shown to the recipient contain no records, source accounts, history fingerprint, or local box ID.
+**Identity and codes.** A box has two codes: a permanent global identity used by the box page link and QR code, and a local code in each institution's naming scheme. This is a decided change, not current behavior: today the link uses the local ID (`Box.global_code`). The global-identity link will work at every holder, with each institution seeing only what it is allowed to see. Old `/boxes/<local ID>` links will keep working. `GlobalBoxIdentity` represents the same biological box across local representations. A donated box keeps the same box page and identity: it changes institution and local code and keeps its full history, with no starting count entered. If it returns, new data appear on the same box page and it takes back its former local code, which stays reserved while the box is away. Data model direction: one box row per institution, all linked by the permanent identity; the box page assembles the history slices each viewer may see, and on return the former row is reused. Do not change `Box.organization` to simulate a transition. A transplant is a different box, not a new ownership episode.
 
-**Limit.** The destination cannot accept the proposal or create a local representation. No ownership, stock, record, or movement is transferred. The source box remains operational. The source can cancel only through the API, with `expected_revision`. See the [routes](api.md) and the [separate sharing contract](organizations-permissions-sharing.md#external-read-only-sharing).
+**Earlier identity note (superseded).** `BoxOwnershipEpisode` links a distinct representation to each episode, with at most one current owner. **Superseded by the December 7, 2026 donation decisions above**: on return, the former row is reused instead of appending a new representation.
 
-Confidentiality for a future completed donation remains undecided. The #116
-movement read rule does not decide what a donation recipient may see.
+**Proposal.** In Administration > Envois et réceptions, a source Admin proposes donating an entire active box to another eligible institution. The preflight writes nothing. Sending requires confirmation of the history (`history_verified: true`, `history_sha256`) and a `request_id` for identical replay. The server revalidates identity, eligibility, and current history. The details shown to the recipient contain no records, source accounts, history fingerprint, or local box ID. If the history or stock changes while a proposal is pending, the sender re-checks before acceptance.
+
+**Statuses and reception.** Donation statuses: proposed -> accepted (in transit) -> received, plus refused. The receiver may refuse. The sender may cancel until the box is received; the box then returns to active at the sender. "Not received" (box lost or dead in transit): the box returns to active at the sender, who closes it with the existing actions. The box lifecycle is otherwise unchanged. Nobody enters records while the box is in transit. The receiver declares reception manually, with a date: at the same time as accepting, later, or a date before the proposal (box arrived before the donation request). The date cannot be in the future, nor earlier than the last record or movement entered at the sender. The receiver's history starts on that date. The sender's history ends on the reception date, or at acceptance if acceptance comes first.
+
+**Visibility on the box page.** On the box page of a donated box, the receiving institution sees all records, movements, and temperatures (temperature matters as much as counts), but not notes or authors. Locations of another institution are shown as "location name (institution name)". This applies only on the box page of a donated box; location masking is unchanged everywhere else. It partly replaces the December 3, 2026 rule that foreign temperatures are never shown.
+
+**Access after a donation.** The former holder keeps access to the data from before the donation and can request access to records made later. The current holder accepts once and can revoke. In a chain A -> B -> C, the current holder sees the full history; access granted by B to A does not cover records made at C, so A asks C. A share link opened by the sender keeps working after the donation, but shows nothing after the end of the sender's history.
+
+**Species and provenance at reception.** The receiver sees the species from before the first donation and the current species. It picks one of the two, another of its own species, or creates a species; "unknown" is allowed. Strain: create a new strain or attach to a known strain. Nothing is remembered between donations. On return, if the species or strain was changed at the other institution, the receiver is shown the change and chooses to keep its own classification or adopt the change; the choice is audited with before and after values. Implementation must first check whether this changes past records or per-strain statistics, and must ask before going further if it does. Provenance: each institution enters the code it wants and may tick "unknown" (country, location; species on the taxonomy side). An old provenance code that cannot be split stays usable as is. A country may have several provenance codes.
+
+**Exports (deferred).** For the first version, the receiver's exports and weekly CSV do not include history from before reception. To revisit later.
+
+**Earlier limit (superseded).** The destination cannot accept the proposal or create a local representation. No ownership, stock, record, or movement is transferred. The source box remains operational. The source can cancel only through the API, with `expected_revision`. See the [routes](api.md) and the [separate sharing contract](organizations-permissions-sharing.md#external-read-only-sharing). **Superseded by the December 7, 2026 donation decisions above** for acceptance, reception, and ownership.
+
+**Earlier confidentiality note (superseded).** Confidentiality for a future completed donation remains undecided. The #116 movement read rule does not decide what a donation recipient may see. **Superseded by the December 7, 2026 donation decisions above.**

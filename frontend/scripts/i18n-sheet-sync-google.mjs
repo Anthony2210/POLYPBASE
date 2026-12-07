@@ -31,6 +31,31 @@ const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 
 const base64url = (buffer) => buffer.toString('base64url');
 
+// Sheets API field masks. Google rejects the whole request with HTTP 400
+// (INVALID_ARGUMENT) when a mask's parentheses are unbalanced, so each mask is
+// defined once here and checked by hasBalancedParentheses in the tests.
+export const CATALOG_FIELDS =
+  'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))';
+export const READ_FIELDS =
+  'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue))))';
+export const WRITE_FIELDS = 'userEnteredValue';
+
+/** Every field mask the client sends, for balance checking. */
+export const SHEET_FIELDS = [CATALOG_FIELDS, READ_FIELDS, WRITE_FIELDS];
+
+/** A Sheets field mask is only valid when its parentheses are balanced. */
+export function hasBalancedParentheses(fields) {
+  let depth = 0;
+  for (const char of fields) {
+    if (char === '(') depth += 1;
+    else if (char === ')') {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
 // The Sheets API does not decode "+" as a space in query values such as
 // `ranges`, but URLSearchParams encodes spaces as "+". Re-encode them as %20;
 // every other character (a literal "+", quotes, non-ASCII) is already
@@ -279,7 +304,7 @@ function updateRequests(snapshot, grids) {
           startColumnIndex: 0,
           endColumnIndex: width,
         },
-        fields: 'userEnteredValue',
+        fields: WRITE_FIELDS,
         rows: Array.from({ length: height }, (_, i) => ({
           values: Array.from({ length: width }, (_, j) => {
             const value = rows[i]?.[j];
@@ -310,17 +335,16 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
     request(fetchImpl, `${base}${path}`, { headers, ...options }, what);
 
   async function snapshot(titles) {
-    const fields =
-      'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))';
-    const catalog = await call(`?fields=${fields}`, {}, 'list sheet titles');
+    const catalog = await call(
+      `?fields=${CATALOG_FIELDS}`,
+      {},
+      'list sheet titles',
+    );
     const properties = (catalog.sheets ?? []).map((sheet) => sheet.properties);
     const owned = properties.filter(({ title }) => titles.includes(title));
     const tabs = new Map();
     if (owned.length) {
-      const params = new URLSearchParams({
-        fields:
-          'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue)))',
-      });
+      const params = new URLSearchParams({ fields: READ_FIELDS });
       for (const { title } of owned) params.append('ranges', `'${title}'`);
       const data = await call(`?${encodeQuery(params)}`, {}, 'read bot tabs');
       for (const sheet of data.sheets ?? []) {

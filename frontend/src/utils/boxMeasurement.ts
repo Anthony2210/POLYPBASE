@@ -19,9 +19,13 @@ export function findMeasurementForWeek(
 ): BiologicalMeasurement | null {
   const weekStart = getIsoWeekStart(referenceDate);
   if (weekStart === null) return null;
+  // Match Django's weekly_slot() without filtering the box's history.
   return (
     measurements.find(
-      (measurement) => getIsoWeekStart(measurement.measured_on) === weekStart,
+      (measurement) =>
+        measurement.duplicate_of == null &&
+        measurement.origin !== 'box_creation' &&
+        getIsoWeekStart(measurement.measured_on) === weekStart,
     ) ?? null
   );
 }

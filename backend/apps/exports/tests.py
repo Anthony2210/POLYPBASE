@@ -2,6 +2,7 @@ import csv
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -18,7 +19,7 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .models import DataExport
-from .services import _sanitize_csv_cell
+from .services import _sanitize_csv_cell, build_weekly_measurement_preview
 
 
 class CsvCellTests(SimpleTestCase):
@@ -30,6 +31,32 @@ class CsvCellTests(SimpleTestCase):
         self.assertEqual(_sanitize_csv_cell("'@"), "'@")
         self.assertEqual(_sanitize_csv_cell(0), 0)
         self.assertIsNone(_sanitize_csv_cell(None))
+
+
+class WeeklyMeasurementPreviewTests(SimpleTestCase):
+    def test_only_numeric_cells_contribute_to_each_total(self):
+        content = (
+            "Date,box_a_polypes,box_a_ephyrules,box_b_polypes,box_b_ephyrules\n"
+            "2026_S18,invalid,0,,\n"
+            "2026_S19,0,,7,\n"
+        )
+        with patch(
+            "apps.exports.services.build_weekly_measurement_csv",
+            return_value=(content, {}),
+        ):
+            points = build_weekly_measurement_preview(boxes=[])["points"]
+
+        self.assertEqual(
+            [
+                (
+                    point["polyp_count"],
+                    point["ephyrae_count"],
+                    point["measurement_count"],
+                )
+                for point in points
+            ],
+            [(None, 0, 0), (7, None, 2)],
+        )
 
 
 class MeasurementExportApiTests(TestCase):
@@ -251,11 +278,19 @@ class MeasurementExportApiTests(TestCase):
             thermal_zone=self.zone,
         )
 
-    def test_weekly_csv_week_with_only_a_bonus_shows_the_bonus(self):
+    def test_weekly_csv_and_preview_week_with_only_a_bonus_show_the_bonus(self):
         box = self._create_second_box()
         self._create_bonus(box, date(2026, 5, 6), 42)
 
         self.assertEqual(self._weekly_csv_cell(box.id, "2026_S19"), ("42", "0"))
+        response = self.client.get(
+            reverse("api_export_measurements_preview"), {"boxes": str(box.id)}
+        )
+        self.assertEqual(response.status_code, 200)
+        point = response.json()["points"][0]
+        self.assertEqual(point["polyp_count"], 42)
+        self.assertEqual(point["ephyrae_count"], 0)
+        self.assertEqual(point["measurement_count"], 1)
 
     def test_weekly_csv_week_with_only_a_regular_record_shows_the_regular(self):
         box = self._create_second_box()
@@ -591,8 +626,8 @@ class MeasurementExportApiTests(TestCase):
             [
                 {
                     "label": "2026_S18",
-                    "polyp_count": 0,
-                    "ephyrae_count": 0,
+                    "polyp_count": None,
+                    "ephyrae_count": None,
                     "average_temperature_c": None,
                     "measurement_count": 0,
                 },

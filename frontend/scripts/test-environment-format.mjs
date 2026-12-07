@@ -53,11 +53,11 @@ for (const { input, temperature, salinity } of cases) {
 }
 
 const boxSource = readFileSync(
-  new URL('../src/components/BoxPage.tsx', import.meta.url),
+  new URL('../src/components/BoxHeader.tsx', import.meta.url),
   'utf8',
 );
 const boxAst = ts.createSourceFile(
-  'BoxPage.tsx',
+  'BoxHeader.tsx',
   boxSource,
   ts.ScriptTarget.Latest,
   true,
@@ -75,7 +75,7 @@ const appAst = ts.createSourceFile(
   ts.ScriptKind.TSX,
 );
 
-test('BoxPage imports its display formatters from the utility without retaining local implementations', () => {
+test('BoxHeader imports its display formatters from the utility without retaining local implementations', () => {
   const importNode = boxAst.statements.find(
     (node) =>
       ts.isImportDeclaration(node) &&

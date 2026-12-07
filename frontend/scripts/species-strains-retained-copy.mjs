@@ -1,4 +1,4 @@
-// Explicit retention decisions for the 6455727 integration, not source-use evidence.
+// Explicit retention decisions, not source-use evidence.
 // No wildcard exemptions: the usage checker still rejects stale or unknown keys.
 export const retainedSpeciesCopy = Object.freeze({
   ...Object.fromEntries(
@@ -22,16 +22,8 @@ export const retainedSpeciesCopy = Object.freeze({
       'speciesStrainBoxColumn',
       'speciesStrainCodePrefix',
       'speciesStrainCreated',
-      'speciesStrainLocationChoose',
-      'speciesStrainLocationCode',
-      'speciesStrainLocationCodeInvalid',
-      'speciesStrainLocationCodeTaken',
-      'speciesStrainLocationExisting',
       'speciesStrainLocationHint',
       'speciesStrainLocationName',
-      'speciesStrainLocationNameRequired',
-      'speciesStrainLocationNameTaken',
-      'speciesStrainLocationNameTooLong',
       'speciesStrainLocationNew',
       'speciesStrainNoLocations',
       'speciesStrainNoMeasurement',
@@ -49,6 +41,23 @@ export const retainedSpeciesCopy = Object.freeze({
     ['speciesCreateAboveSpeciesRank', 'speciesSearchOtherRanks'].map((key) => [
       key,
       'Species integration (2026-11-17): retain the original WoRMS rank explanations while the final search filters unusable ranks instead of displaying them. Do not drop the source copy or weaken species-level reference validation.',
+    ]),
+  ),
+  ...Object.fromEntries(
+    [
+      'strainCountryAlreadyCoded',
+      'strainCountryCodeInvalid',
+      'strainCountryCodeLabel',
+      'strainCountryCodeRecorded',
+      'strainCountryCodeTaken',
+      'strainCountryLinkCancel',
+      'strainCountryLinkOffer',
+      'strainCountryLinked',
+      'strainCountryLocationConflict',
+      'strainCountryNameTaken',
+    ].map((key) => [
+      key,
+      'Provenance locations replaced the country-to-code workflow. Preserve these catalog entries and their review history until a reviewed removal batch.',
     ]),
   ),
   createBoxInitialPolypsHint:

@@ -39,6 +39,7 @@ REVERSE_GUARDS = {
     ("cultures", "0022_box_global_identity"): "refuse_identity_loss",
     ("cultures", "0023_box_local_id_alias"): "refuse_lossy_rollback",
     ("cultures", "0026_box_planned_weekday"): "refuse_planned_weekday_loss",
+    ("cultures", "0027_box_planned_weekday_change"): "refuse_history_loss",
     ("measurements", "0019_box_creation_initial_origin"): "refuse_populated_rollback",
     ("measurements", "0020_bonus_record_week_slot"): "refuse_bonus_week_rollback",
     ("taxonomy", "0013_institutionstraincreationrequest"): "refuse_receipt_loss",
@@ -47,6 +48,7 @@ REVERSE_GUARDS = {
         "taxonomy",
         "0015_provenance_country_acquisition_types",
     ): "refuse_populated_rollback",
+    ("taxonomy", "0016_provenance_locations"): "refuse_location_loss",
 }
 # Same key as apps.cultures.box_codes.lock_local_id_registry.
 REGISTRY_LOCK = (192837, 19)

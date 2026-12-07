@@ -19,6 +19,7 @@ from .models import (
     BoxLineage,
     BoxLocation,
     BoxMovement,
+    BoxPlannedWeekdayChange,
     SubcultureAllocation,
     SubcultureEvent,
     ThermalZone,
@@ -364,19 +365,33 @@ def reactivate_box(*, box, thermal_zone, user, notes=""):
     return box
 
 
-@transaction.atomic
-def set_box_planned_weekday(*, box, organization, planned_weekday, user):
-    """Set or clear the planned ISO weekday under the Box lock and audit the change.
+def _record_planned_weekday_changes(changes):
+    """Date the given ``(box, before)`` changes with one instant, as the last write.
 
-    The caller authorizes the actor in ``organization``. The locked lookup is
-    scoped to it, so a box that left it meanwhile raises Box.DoesNotExist with
-    nothing written. An unchanged value writes nothing, so the audit log only
-    records real before/after transitions.
+    Taken as late as possible in the transaction, just before commit: a change
+    the admin made before the end of a planned day applies to that day (DM-026).
+    """
+    effective_at = timezone.now()
+    BoxPlannedWeekdayChange.objects.bulk_create(
+        BoxPlannedWeekdayChange(
+            box=box,
+            previous_weekday=before,
+            planned_weekday=box.planned_weekday,
+            effective_at=effective_at,
+        )
+        for box, before in changes
+    )
+
+
+def _change_planned_weekday(*, box, organization, planned_weekday, user):
+    """Lock, set and audit one box; return ``(box, before, changed)``.
+
+    ``changed`` is False when the box already had that value: nothing is written.
     """
     box = _locked_box(box, organization=organization)
     before = box.planned_weekday
     if before == planned_weekday:
-        return box
+        return box, before, False
     # Field validators reject values outside 1..7 for non-API callers too.
     box.planned_weekday = Box._meta.get_field("planned_weekday").clean(
         planned_weekday, box
@@ -398,6 +413,26 @@ def set_box_planned_weekday(*, box, organization, planned_weekday, user):
             },
         },
     )
+    return box, before, True
+
+
+@transaction.atomic
+def set_box_planned_weekday(*, box, organization, planned_weekday, user):
+    """Set or clear the planned ISO weekday under the Box lock and audit the change.
+
+    The caller authorizes the actor in ``organization``. The locked lookup is
+    scoped to it, so a box that left it meanwhile raises Box.DoesNotExist with
+    nothing written. An unchanged value writes nothing, so the audit log and
+    the dated history only record real before/after transitions.
+    """
+    box, before, changed = _change_planned_weekday(
+        box=box,
+        organization=organization,
+        planned_weekday=planned_weekday,
+        user=user,
+    )
+    if changed:
+        _record_planned_weekday_changes([(box, before)])
     return box
 
 
@@ -414,13 +449,18 @@ def set_boxes_planned_weekday(*, box_ids, organization, planned_weekday, user):
     )
     if len(boxes) != len(box_ids):
         raise Box.DoesNotExist
+    changes = []
     for box in boxes:
-        set_box_planned_weekday(
+        box, before, changed = _change_planned_weekday(
             box=box,
             organization=organization,
             planned_weekday=planned_weekday,
             user=user,
         )
+        if changed:
+            changes.append((box, before))
+    # One instant for the whole batch, after every audit.
+    _record_planned_weekday_changes(changes)
 
 
 class SubcultureStateChanged(ValidationError):
@@ -571,6 +611,14 @@ def create_subculture(
                 BoxGlobalIdentity.AllocationReason.SUBCULTURE
             ),
         )
+        if child_box.planned_weekday is not None:
+            # The inherited day starts with the child, in the same transaction.
+            BoxPlannedWeekdayChange.objects.create(
+                box=child_box,
+                previous_weekday=None,
+                planned_weekday=child_box.planned_weekday,
+                effective_at=occurred_at,
+            )
         allocation = SubcultureAllocation.objects.create(
             event=event,
             child_box=child_box,
