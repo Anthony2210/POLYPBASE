@@ -391,6 +391,18 @@
   gap: var(--space-2-5);
 }
 
+.overview-planning-toggle {
+  justify-self: start;
+}
+
+.overview-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+}
+
 .overview-group-heading {
   grid-column: 1 / -1;
   margin: 0;

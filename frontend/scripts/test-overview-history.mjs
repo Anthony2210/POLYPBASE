@@ -2617,6 +2617,9 @@ function loadOverview(overrides = {}) {
     './ChartWindowControls': { default: ChartWindowControls },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
+    './OverviewPlanningEditor': {
+      useOverviewPlanningEditor: () => ({ active: false, clearSelection() {} }),
+    },
     './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
       '../i18n': { getLanguageLocale: () => 'en-GB' },
       '../utils/weekday': loadModule('../src/utils/weekday.ts'),

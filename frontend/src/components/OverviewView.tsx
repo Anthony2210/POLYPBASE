@@ -31,6 +31,13 @@ import {
 
 import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
 import {
+  OverviewPlanningCard,
+  OverviewPlanningGroup,
+  OverviewPlanningToolbar,
+  type SaveOverviewPlanning,
+  useOverviewPlanningEditor,
+} from './OverviewPlanningEditor';
+import {
   groupOverviewEntries,
   matchesOverviewFocus,
   overviewAnomalyLine,
@@ -69,6 +76,8 @@ export default function OverviewView({
   language,
   onSelectBox,
   onOpenZone,
+  onSavePlanning,
+  awaitingPlanningRefresh = false,
   t,
 }: {
   loadHistory: (boxId: number) => Promise<BoxDetail>;
@@ -77,6 +86,8 @@ export default function OverviewView({
   language: Language;
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
+  onSavePlanning?: SaveOverviewPlanning;
+  awaitingPlanningRefresh?: boolean;
   t: Translator;
 }) {
   const [speciesFilter, setSpeciesFilter] = useState('');
@@ -156,13 +167,20 @@ export default function OverviewView({
     () => groupOverviewEntries(filteredEntries, grouping, t),
     [filteredEntries, grouping, t],
   );
+  const editor = useOverviewPlanningEditor(
+    filteredEntries.map(({ box }) => box),
+    onSavePlanning,
+    awaitingPlanningRefresh,
+    t,
+  );
+  const { clearSelection } = editor;
   const shownCount = Math.min(visibleCount, filteredEntries.length);
   let remaining = shownCount;
   const visibleGroups = groups.flatMap((group) => {
     if (!remaining) return [];
-    const entries = group.entries.slice(0, remaining);
-    remaining -= entries.length;
-    return [{ ...group, entries }];
+    const visibleEntries = group.entries.slice(0, remaining);
+    remaining -= visibleEntries.length;
+    return [{ ...group, visibleEntries }];
   });
   const zoneSummaries = useMemo(
     () => buildOverviewZoneSummaries(trackedEntries),
@@ -195,10 +213,12 @@ export default function OverviewView({
     setSortOrder('oldest');
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Restart pagination when a filter changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Restart pagination and selection when a filter changes.
   useEffect(() => {
     setVisibleCount(12);
+    clearSelection();
   }, [
+    clearSelection,
     focusFilter,
     grouping,
     normalizedQuery,
@@ -375,14 +395,42 @@ export default function OverviewView({
         </div>
       </section>
 
+      {onSavePlanning && (
+        <div className="overview-planning-toggle">
+          <button
+            type="button"
+            className="secondary-button"
+            aria-pressed={editor.active}
+            disabled={editor.saving}
+            onClick={editor.toggle}
+          >
+            {t('overviewPlanningEdit')}
+          </button>
+        </div>
+      )}
+      {editor.active && <OverviewPlanningToolbar editor={editor} t={t} />}
+      {editor.active && editor.confirmActionModal}
+
       {trackedEntries.length > 0 && filteredEntries.length > 0 ? (
         <div className="overview-list">
-          {visibleGroups.map(({ id, heading, entries }) => (
+          {visibleGroups.map(({ id, heading, entries, visibleEntries }) => (
             <div className="overview-box-list" key={id}>
-              {heading != null && (
+              {editor.active ? (
+                <div className="overview-group-actions">
+                  {heading != null && (
+                    <h2 className="overview-group-heading">{heading}</h2>
+                  )}
+                  <OverviewPlanningGroup
+                    boxes={entries.map(({ box }) => box)}
+                    heading={heading}
+                    editor={editor}
+                    t={t}
+                  />
+                </div>
+              ) : heading != null ? (
                 <h2 className="overview-group-heading">{heading}</h2>
-              )}
-              {entries.map((entry) => (
+              ) : null}
+              {visibleEntries.map((entry) => (
                 <article
                   className={`overview-box-summary overview-box-summary-priority ${overviewCardTone(entry.box)}`}
                   key={entry.box.id}
@@ -420,6 +468,14 @@ export default function OverviewView({
                     <p className="overview-anomaly-line">
                       {overviewAnomalyLine(entry.box.missed_weeks, t)}
                     </p>
+                  )}
+
+                  {editor.active && (
+                    <OverviewPlanningCard
+                      box={entry.box}
+                      editor={editor}
+                      t={t}
+                    />
                   )}
 
                   <OverviewMiniChart

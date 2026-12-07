@@ -23,6 +23,7 @@ export type ConfirmActionOptions = {
   confirmLabel: string;
   cancelLabel: string;
   variant?: ConfirmActionVariant;
+  hideKicker?: boolean;
 };
 
 type PendingConfirmAction = ConfirmActionOptions & {
@@ -173,7 +174,7 @@ function ConfirmActionModal({
               !
             </span>
             <div>
-              <p>Confirmation</p>
+              {!action.hideKicker && <p>Confirmation</p>}
               <h2 id="confirm-action-title">{action.title}</h2>
             </div>
             <button

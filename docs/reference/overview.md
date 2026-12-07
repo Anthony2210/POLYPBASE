@@ -148,4 +148,11 @@ unscheduled group last. Users can switch to location, species, or no grouping;
 the choice is not persisted. Chart dates affect chart display and record-date
 sorting only, not weekly status.
 
-To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).
+Institution admins can turn on **Edit planning** wherever they use Overview.
+A weekday button on a card opens confirmation for that box. For a batch, select
+boxes individually or select a whole filtered group, including cards not yet
+shown by pagination. Choose one day or no day and confirm the number of boxes
+whose day will change. Selections above 100 cannot be applied or split by the
+interface. Both actions use the same atomic bulk endpoint and refresh the
+Overview from the server. If only the refresh fails, retry the read, not the write.
+See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.

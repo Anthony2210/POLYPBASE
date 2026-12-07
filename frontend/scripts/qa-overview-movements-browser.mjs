@@ -224,6 +224,7 @@ async function openOverview(
     partial = false,
     redacted = false,
     weekly = false,
+    admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
   } = {},
@@ -250,7 +251,9 @@ async function openOverview(
   const unexpected = [],
     errors = [],
     overviewRequests = [],
-    detailRequests = [];
+    detailRequests = [],
+    planningWrites = [];
+  const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -284,7 +287,20 @@ async function openOverview(
       );
       return route.abort();
     };
-    if (url.origin !== origin || request.method() !== 'GET') return reject();
+    if (url.origin !== origin) return reject();
+    if (
+      path === '/api/boxes/planned-weekday/bulk/' &&
+      request.method() === 'POST' &&
+      admin &&
+      orgId === alpha.id
+    ) {
+      const payload = request.postDataJSON();
+      planningWrites.push(payload);
+      for (const id of payload.box_ids)
+        plannedDays.set(id, payload.planned_weekday);
+      return json(payload);
+    }
+    if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
     if (path === '/api/profile/')
       return json({
@@ -299,8 +315,8 @@ async function openOverview(
         available_languages: [],
         memberships: [alpha, beta].map((organization) => ({
           organization,
-          role: 'lab_technician',
-          role_label: 'Technician',
+          role: admin ? 'admin' : 'lab_technician',
+          role_label: admin ? 'Admin' : 'Technician',
           is_responsable: false,
         })),
       });
@@ -325,11 +341,21 @@ async function openOverview(
         if (weekly && orgId === alpha.id) {
           results.push(
             weeklyBox(box, 902, 6, 'due_today'),
-            weeklyBox(box, 903, 1, 'missed', ['2026-W40', '2026-W39']),
+            weeklyBox(box, 903, null, 'missed', ['2026-W40', '2026-W39']),
             weeklyBox(box, 904, 7, 'upcoming'),
           );
           counters.to_record = 1;
           counters.anomalies = 2;
+          for (const entry of results) {
+            if (!plannedDays.has(entry.id)) continue;
+            entry.planned_weekday = plannedDays.get(entry.id);
+            if (entry.recorded_current_week) entry.weekly_status = 'recorded';
+            else if (entry.planned_weekday === 6) {
+              entry.weekly_status = 'due_today';
+              counters.to_record++;
+            } else if (entry.missed_weeks.length)
+              entry.weekly_status = 'missed';
+          }
         }
         return json({
           months: 3,
@@ -438,7 +464,7 @@ async function openOverview(
       { cause: error },
     );
   }
-  return { page, card, overviewRequests, detailRequests };
+  return { page, card, overviewRequests, detailRequests, planningWrites };
 }
 
 const plot = (card) =>
@@ -482,7 +508,14 @@ for (const [device, options] of [
     if (device !== 'phone') await screenshot(page, `weekly-${device}`);
     if (device === 'desktop') await anomalies.press('Enter');
     else await anomalies.tap();
-    await page.getByText('Weeks: 2026-W40, 2026-W39').waitFor();
+    await page
+      .getByText('Missing records: weeks of 28 Sept and 21 Sept')
+      .waitFor();
+    assert.equal(await page.getByText(/\d{4}-W\d{2}/).count(), 0);
+    assert.equal(
+      await page.getByRole('button', { name: 'Edit planning' }).count(),
+      0,
+    );
     assert.equal(await page.getByRole('article').count(), 1);
     const grouping = page.getByRole('combobox', { name: 'Group by' });
     await grouping.selectOption('species');
@@ -500,6 +533,94 @@ for (const [device, options] of [
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     );
+  });
+}
+
+for (const tablet of [false, true]) {
+  const device = tablet ? 'tablet' : 'desktop';
+  test(`Overview admin saves a group and clears a box directly on ${device}`, async (t) => {
+    const { page, overviewRequests, planningWrites } = await openOverview(t, {
+      admin: true,
+      tablet,
+      weekly: true,
+    });
+    const toggle = page.getByRole('button', { name: 'Edit planning' });
+    await toggle.waitFor();
+    const requestsBefore = overviewRequests.length;
+    await screenshot(page, `planning-before-${device}`);
+    if (tablet) await toggle.tap();
+    else await toggle.press('Enter');
+    const toolbar = page.getByRole('region', { name: 'Edit planning' });
+    const selectGroup = page.getByRole('button', {
+      name: 'Select group: No day',
+    });
+    if (tablet) await selectGroup.tap();
+    else await selectGroup.press('Enter');
+    await toolbar.getByText('Selected: 2').waitFor();
+    await toolbar.getByRole('combobox').selectOption('6');
+    await toolbar.getByRole('button', { name: 'Apply' }).click();
+    let confirmation = page.getByRole('dialog', { name: 'Confirm record day' });
+    await confirmation
+      .getByText('Set the record day for 2 boxes to Saturday?')
+      .waitFor();
+    assert.deepEqual(planningWrites, []);
+    await confirmation.getByRole('button', { name: 'Apply' }).click();
+    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+    assert.deepEqual(planningWrites, [
+      { box_ids: [903, 901], planned_weekday: 6 },
+    ]);
+    assert.equal(overviewRequests.length, requestsBefore + 1);
+    assert.equal(
+      await page.getByRole('heading', { name: 'No day', exact: true }).count(),
+      0,
+    );
+
+    const picker = page.getByRole('group', {
+      name: 'Record day: QA-ALPHA-903',
+    });
+    await picker
+      .getByRole('button', { name: 'Saturday', pressed: true })
+      .waitFor();
+    const clear = picker.getByRole('button', { name: 'No day' });
+    if (tablet) {
+      await clear.tap();
+    } else {
+      const saturday = picker.getByRole('button', { name: 'Saturday' });
+      await saturday.press('End');
+      assert.equal(
+        await clear.evaluate((button) => button.matches(':focus-visible')),
+        true,
+      );
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      await page.keyboard.press('Enter');
+    }
+    confirmation = page.getByRole('dialog', { name: 'Confirm record day' });
+    await confirmation
+      .getByText('Set the record day for 1 box to No day?')
+      .waitFor();
+    await confirmation.getByRole('button', { name: 'Apply' }).click();
+    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
+    await page.getByRole('button', { name: 'Anomalies: 2' }).waitFor();
+    await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
+    await picker
+      .getByRole('button', { name: 'No day', pressed: true })
+      .waitFor();
+    assert.deepEqual(planningWrites[1], {
+      box_ids: [903],
+      planned_weekday: null,
+    });
+    assert.equal(planningWrites.length, 2);
+    assert.equal(overviewRequests.length, requestsBefore + 2);
+    const missedCard = page.getByRole('article').filter({ has: picker });
+    await missedCard
+      .getByText('Missing records: weeks of 28 Sept and 21 Sept')
+      .waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+    await screenshot(missedCard, `planning-after-${device}`);
   });
 }
 

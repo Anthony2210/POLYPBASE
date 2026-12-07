@@ -224,6 +224,20 @@ type AppData = {
   profile: UserProfile | null;
 };
 
+const OVERVIEW_PATH = '/api/overview/active-boxes/?months=3&history=full';
+
+function withOverviewHistory(overview: OverviewResponse): OverviewResponse {
+  return {
+    ...overview,
+    results: overview.results.map((box) => ({
+      ...box,
+      history_start_date: overview.history_start_date,
+      history_end_date: overview.history_end_date,
+      history_complete: overview.complete_history === true,
+    })),
+  };
+}
+
 type ApplicationError = {
   message: string;
   requiresAuthentication: boolean;
@@ -365,6 +379,9 @@ export default function App() {
   const [refreshRecovery, setRefreshRecovery] =
     useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
+  const [overviewPlanningWrite, setOverviewPlanningWrite] = useState<
+    number | null
+  >(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh-recovery flags are scoped to the organization; any other change must not discard an in-flight recovery.
   useEffect(() => {
@@ -1212,21 +1229,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>(
-          '/api/overview/active-boxes/?months=3&history=full',
-        );
+        const overview = await apiGet<OverviewResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: {
-            ...overview,
-            results: overview.results.map((box) => ({
-              ...box,
-              history_start_date: overview.history_start_date,
-              history_end_date: overview.history_end_date,
-              history_complete: overview.complete_history === true,
-            })),
-          },
+          overview: withOverviewHistory(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -2188,6 +2195,46 @@ export default function App() {
       publication.isCurrent,
     );
     assertCurrent();
+  }
+
+  async function updateOverviewPlanning(
+    boxIds: number[],
+    plannedWeekday: PlannedWeekday | null,
+  ) {
+    const { apiPost, apiGet, assertCurrent, setData } =
+      getOperationRequests(operationGeneration);
+    const previousOverview = data.overview;
+    assertCurrent();
+    setOverviewPlanningWrite(operationGeneration);
+    try {
+      await apiPost('/api/boxes/planned-weekday/bulk/', {
+        box_ids: boxIds,
+        planned_weekday: plannedWeekday,
+      });
+      assertCurrent();
+      for (const id of boxIds) invalidateBoxDetail(id, operationGeneration);
+      setData((current) => {
+        const boxDetails = { ...current.boxDetails };
+        for (const id of boxIds) delete boxDetails[id];
+        return { ...current, boxDetails };
+      });
+
+      await refreshAfterMutation(async () => {
+        const overview = withOverviewHistory(
+          await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+        );
+        // Another mutation can invalidate the Overview while this read is pending.
+        setData((current) =>
+          current.overview === previousOverview
+            ? { ...current, overview }
+            : current,
+        );
+      }, assertCurrent);
+    } finally {
+      setOverviewPlanningWrite((current) =>
+        current === operationGeneration ? null : current,
+      );
+    }
   }
 
   async function correctMovement(
@@ -3217,6 +3264,13 @@ export default function App() {
                 <OverviewView
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
+                  onSavePlanning={
+                    hasAdminRole ? updateOverviewPlanning : undefined
+                  }
+                  awaitingPlanningRefresh={
+                    refreshRecovery != null ||
+                    overviewPlanningWrite === operationGeneration
+                  }
                   overview={data.overview}
                   isLoading={isLoading || isOverviewLoading}
                   language={language}
