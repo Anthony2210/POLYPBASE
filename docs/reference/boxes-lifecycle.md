@@ -8,8 +8,10 @@ Despite its technical name, `Box.global_code` is the institution's **Local ID** 
 - Permanence: once assigned, the Global ID cannot be changed or cleared (`Box.save()` + SQL triggers); the registry is immutable.
 - `NULL` means “not initialized,” never “a different physical Box.” Migration `cultures.0022_box_global_identity` initializes only Boxes whose creation by the application is proven (automatic creation receipt or quantitative transplant allocation), excluding merges and Transfer v1 imports. Historical Boxes remain `NULL` until their physical continuity is established (e.g. SME → SSP candidates, merges, transfers).
 - API: `global_id` is read-only in list and detail responses. `GET /api/boxes/global/<uuid>/` resolves only within the active institution (same `404` for unknown, uninitialized, or out of scope). Frontend: `/boxes/global/<uuid>` resolves and then replaces the URL with `/boxes/<ID local>`. The `/boxes/<code>` URLs and `/bac/<id>/` QR links are unchanged.
-- Transfers v1/v2: out of scope; no identity propagation is implemented.
+- Transfers v1/v2: out of scope; no identity propagation is implemented. **Superseded by the [December 7, 2026 donation decisions](imports-exports-transfers.md#whole-box-donations-between-institutions)** for a completed donation.
 - Local ID history: `BoxLocalIdAlias` stores multiple confirmed former codes without renaming Boxes or replacing `previous_global_code`. Exact lookup, search, and audit links follow explicit merges within the active institution; conflicts fail closed. `local_code` remains a non-unique legacy/source label, not the operational Local ID. Contract, migration `0023_box_local_id_alias`, protected rollback, and validation limits: [`../box-local-id-history.md`](../archive/sources-fusion/box-local-id-history.md).
+
+**Two codes and donation (December 7, 2026 decision).** A box has two codes: a permanent global identity used by the box page link and QR code, and a local code in each institution's naming scheme. This is a decided change, not current behavior: today the link uses the local ID (`Box.global_code`). The global-identity link will work at every holder, with each institution seeing only what it is allowed to see. Old `/boxes/<local ID>` links will keep working. A donated box keeps the same box page and identity: it changes institution and local code and keeps its full history, with no starting count entered. If it returns, new data appear on the same box page and it takes back its former local code, which stays reserved while the box is away. Data model direction: one box row per institution, all linked by the permanent identity; the box page assembles the history slices each viewer may see, and on return the former row is reused. Not implemented yet; see [DECISIONS.md](../DECISIONS.md) and [donations](imports-exports-transfers.md#whole-box-donations-between-institutions).
 
 ## Boxes and statuses
 
@@ -113,7 +115,7 @@ Do not infer parentage from similar codes.
 
 ### Transfers between institutions
 
-See [identities and proposals in Transfer v2](imports-exports-transfers.md#whole-box-donation-proposals).
+See [identities and donations in Transfer v2](imports-exports-transfers.md#whole-box-donations-between-institutions).
 
 ## Rules for changes
 

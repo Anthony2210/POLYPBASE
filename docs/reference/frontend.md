@@ -60,7 +60,7 @@ The form uses `POST /api/boxes/automatic/intents/` and then `/intents/execute/`:
 ## Administration: references by domain
 
 - [Espèces: catalogue, detail page, and dialogs](taxonomy-species.md).
-- [Envois et réceptions: donation proposals](imports-exports-transfers.md#whole-box-donation-proposals).
+- [Envois et réceptions: donations between institutions](imports-exports-transfers.md#whole-box-donations-between-institutions).
 - [Box creation, events, and detail history](boxes-lifecycle.md).
 - [Tests and QA by device](../operations/development-qa.md); [catalogues and vocabulary](terminology-i18n.md).
 
