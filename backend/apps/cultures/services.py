@@ -19,6 +19,7 @@ from .models import (
     BoxLineage,
     BoxLocation,
     BoxMovement,
+    BoxPlannedWeekdayChange,
     SubcultureAllocation,
     SubcultureEvent,
     ThermalZone,
@@ -382,6 +383,13 @@ def set_box_planned_weekday(*, box, organization, planned_weekday, user):
         planned_weekday, box
     )
     box.save(update_fields=["planned_weekday"])
+    # Dated after the lock: a change counts only for days still to come (DM-026).
+    BoxPlannedWeekdayChange.objects.create(
+        box=box,
+        previous_weekday=before,
+        planned_weekday=box.planned_weekday,
+        effective_at=timezone.now(),
+    )
     AuditLog.objects.create(
         organization=box.organization,
         user=user,
@@ -571,6 +579,14 @@ def create_subculture(
                 BoxGlobalIdentity.AllocationReason.SUBCULTURE
             ),
         )
+        if child_box.planned_weekday is not None:
+            # The inherited day starts with the child, in the same transaction.
+            BoxPlannedWeekdayChange.objects.create(
+                box=child_box,
+                previous_weekday=None,
+                planned_weekday=child_box.planned_weekday,
+                effective_at=occurred_at,
+            )
         allocation = SubcultureAllocation.objects.create(
             event=event,
             child_box=child_box,
