@@ -79,9 +79,14 @@ week exists. A box must have been created by that date (`Box.created_on`) and
 active at the end of that local day. The server works back from the current
 active state through later dated lifecycle audits (including reactivation and
 qualification); it does not infer activity from a location. If the recent audit
-sequence is inconsistent, it does not establish a miss. The box's **current**
+sequence is inconsistent, it does not establish a miss. Reactivation starts a
+new obligation: a planned date before the latest reactivation cannot be missed.
+The box's **current**
 weekday applies to both weeks. Changing or clearing it can recalculate or remove
 an anomaly; historical schedules and older anomalies are outside this API.
+
+Each result includes `recorded_current_week`, including boxes whose status is
+`no_day`. This separates completion from scheduling without using chart history.
 
 `planning.counters.to_record` counts today's planned boxes with no record this
 week. `done` counts all boxes with a record this week, including `no_day` boxes.
@@ -99,9 +104,9 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
     "counters": {"to_record": 1, "done": 1, "anomalies": 3}
   },
   "results": [
-    {"id": 101, "planned_weekday": 1, "weekly_status": "recorded", "missed_weeks": ["2025-W52"]},
-    {"id": 102, "planned_weekday": 2, "weekly_status": "due_today", "missed_weeks": []},
-    {"id": 103, "planned_weekday": 1, "weekly_status": "missed", "missed_weeks": ["2026-W01", "2025-W52"]}
+    {"id": 101, "planned_weekday": 1, "weekly_status": "recorded", "recorded_current_week": true, "missed_weeks": ["2025-W52"]},
+    {"id": 102, "planned_weekday": 2, "weekly_status": "due_today", "recorded_current_week": false, "missed_weeks": []},
+    {"id": 103, "planned_weekday": 1, "weekly_status": "missed", "recorded_current_week": false, "missed_weeks": ["2026-W01", "2025-W52"]}
   ]
 }
 ```

@@ -83,6 +83,8 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         planning, rows = self.overview(tuesday)
         self.assert_status(rows, self.box, "missed", "2026-W01", "2025-W52")
         self.assertEqual(planning["counters"]["anomalies"], 3)
+        self.assert_status(rows, no_day, "no_day")
+        self.assertIs(rows[no_day.pk]["recorded_current_week"], False)
         for box in (self.box, no_day, wednesday_box):
             BiologicalMeasurement.objects.create(
                 box=box, measured_on=tuesday.date(), polyp_count=0
@@ -94,6 +96,7 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         planning, rows = self.overview(tuesday)
         self.assert_status(rows, self.box, "recorded")
         self.assert_status(rows, no_day, "no_day")
+        self.assertIs(rows[no_day.pk]["recorded_current_week"], True)
         self.assert_status(rows, wednesday_box, "recorded", "2025-W52")
         self.assertEqual(rows[self.box.pk]["measurements"][-1]["polyp_count"], 0)
         self.assertEqual(
@@ -192,6 +195,26 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
             self.assert_status(rows, box, "missed", "2026-W01")
         self.assertNotIn(inactive.pk, rows)
         self.assertNotIn(pending.pk, rows)
+
+    def test_reactivation_does_not_restore_misses_from_the_previous_active_period(self):
+        tuesday = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(tuesday)
+        self.assert_status(rows, self.box, "missed", "2026-W01", "2025-W52")
+        self.assertEqual(planning["counters"]["anomalies"], 2)
+
+        with patch.object(timezone, "now", return_value=tuesday):
+            deactivate_box(box=self.box, user=self.admin, reason="Demo stop")
+        planning, rows = self.overview(tuesday)
+        self.assertNotIn(self.box.pk, rows)
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+
+        wednesday = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+        self.box.refresh_from_db()
+        with patch.object(timezone, "now", return_value=wednesday):
+            reactivate_box(box=self.box, user=self.admin, thermal_zone=self.zone)
+        planning, rows = self.overview(wednesday)
+        self.assert_status(rows, self.box, "upcoming")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
 
     def test_other_institution_records_and_audits_do_not_affect_status(self):
         OrganizationMembership.objects.create(
