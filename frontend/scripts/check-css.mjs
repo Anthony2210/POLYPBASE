@@ -1,12 +1,19 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  allowlistKeys,
+  analyzeCssOwnership,
+  buildAllowlist,
+  formatViolation,
+  legacyCountsPerFile,
+} from './css-ownership.mjs';
 
-const frontendRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-);
+const scriptsRoot = path.dirname(fileURLToPath(import.meta.url));
+const frontendRoot = path.resolve(scriptsRoot, '..');
 const stylesRoot = path.join(frontendRoot, 'src', 'styles');
+const allowlistPath = path.join(scriptsRoot, 'css-ownership-allowlist.json');
+const updateAllowlist = process.argv.includes('--update-allowlist');
 
 async function listCssFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -96,6 +103,46 @@ for (const filePath of cssFiles) {
   }
 }
 
+// Ownership and token ratchet: parse every first-party stylesheet (src/styles,
+// co-located component, styleguide and labo files; vendor CSS lives outside
+// src/) and fail only on violations absent from the committed allowlist.
+const allowlist = updateAllowlist
+  ? { entries: {} }
+  : JSON.parse(await readFile(allowlistPath, 'utf8'));
+const analysis = await analyzeCssOwnership({
+  frontendRoot,
+  allowlistKeys: updateAllowlist ? new Set() : allowlistKeys(allowlist),
+});
+
+if (updateAllowlist) {
+  await writeFile(
+    allowlistPath,
+    `${JSON.stringify(buildAllowlist(analysis.violations), null, 2)}\n`,
+  );
+  console.log(
+    `Allowlist regenerated: ${analysis.violations.length} legacy entries written to ${path.relative(frontendRoot, allowlistPath)}.`,
+  );
+} else {
+  for (const violation of analysis.violations) {
+    errors.push(formatViolation(violation));
+  }
+}
+
+const legacyPerFile = legacyCountsPerFile(analysis.legacy);
+if (legacyPerFile.length) {
+  const legacyTotal = legacyPerFile.reduce(
+    (total, [, count]) => total + count,
+    0,
+  );
+  console.log(`Legacy allowlisted CSS debt (ratchet): ${legacyTotal} entries`);
+  for (const [file, count] of legacyPerFile) console.log(`  ${count} ${file}`);
+}
+if (!updateAllowlist && analysis.stale.length) {
+  console.log(
+    `Note: ${analysis.stale.length} allowlist entries no longer match a rule; regenerate with node scripts/check-css.mjs --update-allowlist.`,
+  );
+}
+
 if (errors.length) {
   console.error(`CSS architecture check failed:\n- ${errors.join('\n- ')}`);
   process.exit(1);
@@ -112,4 +159,9 @@ const lineCount = (
 
 console.log(
   `CSS architecture OK: ${cssFiles.length} files, ${lineCount} non-empty source lines.`,
+);
+console.log(
+  updateAllowlist
+    ? `CSS ownership: ${analysis.files.length} first-party files scanned, allowlist regenerated.`
+    : `CSS ownership OK: ${analysis.files.length} first-party files scanned, 0 new violations, ${analysis.legacy.length} legacy allowlisted.`,
 );

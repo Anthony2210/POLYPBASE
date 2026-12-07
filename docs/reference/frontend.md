@@ -82,7 +82,32 @@ A species already used by the institution offers the same actions with or withou
 
 `frontend/src/styles/index.css` defines the `tokens`, `base`, `layout`, `components`, `pages`, `responsive`, and `print` layers in that order. Put shared variables in `tokens.css`, reusable patterns in `components/`, and view-specific compositions in `pages/`. Device-specific adjustments belong in the `responsive` or `print` layers; do not create an unlayered stylesheet to override a component. Use the existing color, spacing, and text tokens before introducing a variant.
 
+## CSS ownership
+
+Every rule has exactly one owner, in one of three homes:
+
+- **Component module.** A co-located `*.module.css` next to its component, wrapped in `@layer components`, owns the component's styles and their device variants. A page never reaches into a component's internals: it uses the component's props or the custom properties the component documents.
+- **Page.** `styles/pages/<page>.css` in the `pages` layer styles that page's own layout and composition; co-located page styles live beside the page and use the same layer. Pages compose, they do not restyle components.
+- **Global CSS.** Only `tokens.css` (the app tokens), `base.css`, `layout.css` (the shell), `styles/components/*` (shared primitives), `styles/responsive/*` (device variants) and the `print` layer stay global. A new global rule is the exception and needs a reason.
+
+The app tokens in [`tokens.css`](../../frontend/src/styles/tokens.css) are the only canonical palette, type scale, spacing scale, radii, shadows, and stacking values. Raw colors, literal font sizes, non-zero radii, shadows, and literal `z-index` values belong in `tokens.css` only; everywhere else use `var(--…)` (`0`, `auto`, layout percentages, hairline borders, breakpoint literals, and print `mm`/`pt` units excepted). `npm run check:css` from `frontend/` enforces this with a committed legacy allowlist (`frontend/scripts/css-ownership-allowlist.json`) that only shrinks: it reports today's exceptions and blocks new ones.
+
+Where to change spacing:
+
+| You want to change… | Go to |
+| --- | --- |
+| The shared spacing scale (`--space-*`) | `styles/tokens.css` |
+| One page's layout spacing | that page's `styles/pages/<page>.css` |
+| A component's internal padding or gap | the owning component module |
+| A shared primitive's spacing | `styles/components/<primitive>.css` |
+| Device-specific spacing | `styles/responsive/phone.css` or `tablet.css` (`responsive` layer) |
+| Print spacing | `styles/responsive/print.css` (`print` layer) |
+
+Naming: a component exposes custom properties as `--<component>-<role>` (for example `--segmented-control-height`); state classes are `is-*` (`.is-selected`, `.is-sidebar-collapsed`), and slots that must survive printing opt in with a `print-keep` class. Do not use `!important` for ordinary overrides; the only accepted exceptions are the accessibility and print rules already allow-listed in `frontend/scripts/check-css.mjs`.
+
 ## Labo net foundation
+
+> **Superseded.** The Labo net direction below is not the app's token strategy anymore: the app tokens in `frontend/src/styles/tokens.css` are canonical, and the `--ln-*` roles are dev-only and frozen inside the `/styleguide` specimen (`frontend/src/labo/`). Do not extend the Labo library, migrate app tokens to `--ln-*`, or rename tokens; the dev-only styleguide stays as is.
 
 The new [`--ln-*` roles](../../frontend/src/labo/) are scoped to a Labo net theme root.
 The palette defines canvas, panel and overlay surfaces; primary and secondary text;

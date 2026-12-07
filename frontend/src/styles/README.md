@@ -1,9 +1,29 @@
 # Frontend styles
 
-The [frontend reference](../../../docs/reference/frontend.md) describes the CSS
-cascade, reusable primitives, and layout rules for each device type.
-[`index.css`](index.css) is the CSS entry point. Reuse existing layers,
-components, and tokens before adding local styles.
+One-screen CSS ownership lookup. The [frontend reference](../../../docs/reference/frontend.md#css-ownership)
+describes the rules in full.
 
-From `frontend/`, run `npm run check:css` after making a change. For visual
-validation, follow the [development and QA guide](../../../docs/operations/development-qa.md).
+[`index.css`](index.css) is the entry point and declares the layer order, which is
+the cascade contract: `tokens`, `base`, `layout`, `components`, `pages`,
+`responsive`, `print`.
+
+| Owner | Where | Holds |
+| --- | --- | --- |
+| Component module | co-located `*.module.css`, `@layer components` | the component's styles and device variants; exposes `--<component>-<role>` custom properties |
+| Page | `pages/<page>.css`, `@layer pages` | that page's own layout and composition; uses component props, not component internals |
+| Global | [`tokens.css`](tokens.css), `base.css`, `layout.css`, `components/`, `responsive/`, `print` | app tokens, base, shell, shared primitives, device variants, print |
+
+Where to change spacing: the scale (`--space-*`) lives in
+[`tokens.css`](tokens.css); a page's spacing in its `pages/<page>.css`; a
+component's padding or gap in its module; device spacing in
+`responsive/phone.css` / `tablet.css`; print spacing in `responsive/print.css`.
+
+Rules of thumb: use current app tokens (`var(--…)`), never raw colors, literal
+font sizes, non-zero radii, shadows or literal `z-index` outside `tokens.css`;
+state classes are `is-*`, print slots opt in with `print-keep`; no `!important`
+for ordinary overrides; keep every rule in an existing layer.
+
+From `frontend/`, run `npm run check:css` after a change: it reports the
+committed legacy allowlist (`../../scripts/css-ownership-allowlist.json`) per
+file and fails only on new violations. For visual validation, follow the
+[development and QA guide](../../../docs/operations/development-qa.md).
