@@ -267,30 +267,33 @@ def build_weekly_measurement_preview(
         if not row:
             continue
 
-        polyp_total = sum(_parse_int(row, index) for index in polyp_columns)
-        ephyrae_total = sum(_parse_int(row, index) for index in ephyrae_columns)
+        polyp_counts = [
+            value
+            for value in (_parse_int(row, index) for index in polyp_columns)
+            if value is not None
+        ]
+        ephyrae_counts = [
+            value
+            for value in (_parse_int(row, index) for index in ephyrae_columns)
+            if value is not None
+        ]
         temperatures = [
             value
             for value in (_parse_float(row, index) for index in temperature_columns)
             if value is not None
         ]
-        measurement_count = sum(
-            1
-            for index in polyp_columns
-            if index < len(row) and row[index] not in ("", None)
-        )
 
         points.append(
             {
                 "label": row[0],
-                "polyp_count": polyp_total,
-                "ephyrae_count": ephyrae_total,
+                "polyp_count": sum(polyp_counts) if polyp_counts else None,
+                "ephyrae_count": sum(ephyrae_counts) if ephyrae_counts else None,
                 "average_temperature_c": (
                     round(sum(temperatures) / len(temperatures), 2)
                     if temperatures
                     else None
                 ),
-                "measurement_count": measurement_count,
+                "measurement_count": len(polyp_counts),
             }
         )
 
@@ -509,11 +512,11 @@ def _sanitize_csv_cell(value):
 
 def _parse_int(row, index):
     if index >= len(row) or row[index] == "":
-        return 0
+        return None
     try:
         return int(row[index])
     except ValueError:
-        return 0
+        return None
 
 
 def _parse_float(row, index):
