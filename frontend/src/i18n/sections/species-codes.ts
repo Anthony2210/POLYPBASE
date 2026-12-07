@@ -2,6 +2,7 @@ export const speciesCodes = {
   speciesCodeChangeForbidden: {
     fr: 'Ce compte ne peut pas prévisualiser un changement de code espèce. Merci de contacter un administrateur.',
     en: 'This account cannot preview a species code change. Please contact your administrator.',
+    ja: 'このアカウントでは種コードの変更をプレビューできません。管理者にお問い合わせください。',
   },
   speciesCodeChangeShowAllBoxes: {
     fr: 'Afficher les {count} boîtes',

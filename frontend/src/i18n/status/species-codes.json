@@ -3,6 +3,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "3271f12004d79579ab67b616952f727365d77826f5654f2bbf36223a1f742d74"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e9452eae94c121598387c2d8ac6f0e6d6814b5a37686a6ec776cae97509670fb"
     }
   },
   "speciesCodeChangeShowAllBoxes": {
