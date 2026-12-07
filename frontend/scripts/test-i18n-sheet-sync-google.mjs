@@ -283,6 +283,27 @@ const authFetch = (url) => {
   return undefined;
 };
 
+const catalogResponse = () =>
+  ok({
+    sheets: [
+      {
+        properties: {
+          title: TAB_TITLE,
+          sheetId: 0,
+          gridProperties: { rowCount: 10, columnCount: 10 },
+        },
+      },
+    ],
+  });
+
+// A fake fetch that resolves auth, answers the catalog call, and delegates the
+// `ranges` read to `onRead`.
+const snapshotFetch = (onRead) => async (url) => {
+  const auth = authFetch(url);
+  if (auth) return auth;
+  return url.includes('ranges=') ? onRead() : catalogResponse();
+};
+
 test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percent-encoded', async () => {
   const titles = ['Traductions i18n', 'A+B', 'À vérifier (sauvegarde)'];
   const properties = titles.map((title, i) => ({
@@ -322,32 +343,18 @@ test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percen
 });
 
 test('a Google error surfaces the status enum but never the message or spreadsheet id', async () => {
-  const fetchImpl = async (url) => {
-    const auth = authFetch(url);
-    if (auth) return auth;
-    if (url.includes('ranges='))
-      return ok(
-        {
-          error: {
-            code: 400,
-            status: 'INVALID_ARGUMENT',
-            message: `Unable to parse range: 'Traductions i18n' in ${env.I18N_SHEET_SPREADSHEET_ID}`,
-          },
+  const fetchImpl = snapshotFetch(() =>
+    ok(
+      {
+        error: {
+          code: 400,
+          status: 'INVALID_ARGUMENT',
+          message: `Unable to parse range: 'Traductions i18n' in ${env.I18N_SHEET_SPREADSHEET_ID}`,
         },
-        400,
-      );
-    return ok({
-      sheets: [
-        {
-          properties: {
-            title: TAB_TITLE,
-            sheetId: 0,
-            gridProperties: { rowCount: 10, columnCount: 10 },
-          },
-        },
-      ],
-    });
-  };
+      },
+      400,
+    ),
+  );
   const client = await createSheetsClient(resolveConfig(env), fetchImpl);
   await assert.rejects(client.snapshot([TAB_TITLE]), (error) => {
     assert.equal(
@@ -361,29 +368,13 @@ test('a Google error surfaces the status enum but never the message or spreadshe
 });
 
 test('a non-JSON Google error body still reports the HTTP status without a status enum', async () => {
-  const fetchImpl = async (url) => {
-    const auth = authFetch(url);
-    if (auth) return auth;
-    if (url.includes('ranges='))
-      return {
-        ok: false,
-        status: 400,
-        json: async () => {
-          throw new Error('not JSON');
-        },
-      };
-    return ok({
-      sheets: [
-        {
-          properties: {
-            title: TAB_TITLE,
-            sheetId: 0,
-            gridProperties: { rowCount: 10, columnCount: 10 },
-          },
-        },
-      ],
-    });
-  };
+  const fetchImpl = snapshotFetch(() => ({
+    ok: false,
+    status: 400,
+    json: async () => {
+      throw new Error('not JSON');
+    },
+  }));
   const client = await createSheetsClient(resolveConfig(env), fetchImpl);
   await assert.rejects(client.snapshot([TAB_TITLE]), {
     message: 'read bot tabs failed: HTTP 400',
