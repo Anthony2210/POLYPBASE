@@ -1,0 +1,30 @@
+@layer components {
+  .bypass {
+    color: var(--color-ink, #f00);
+    border-radius: var(--card-radius, 8px);
+    background-image: linear-gradient(#f00, #00f);
+    --card-accent: #f00;
+    --fallback-accent: var(--card-accent, #0f0);
+    --card-shadow: 0 2px 4px;
+    --card-font-size: 14px;
+    --card-z: 5;
+    --card-radius: 8px;
+    --card-tint: color-mix(in srgb, #f00 50%, white);
+  }
+
+  .allowed-gradient {
+    background-image: linear-gradient(
+      to right,
+      var(--color-primary),
+      var(--color-surface)
+    );
+    border: 1px solid var(--color-ink);
+    outline: 2px solid var(--color-primary);
+    fill: var(--color-surface);
+    stroke: var(--color-ink);
+    text-decoration-color: var(--color-primary);
+    caret-color: var(--color-primary);
+    accent-color: var(--color-primary);
+    column-rule: 1px solid var(--color-ink);
+  }
+}

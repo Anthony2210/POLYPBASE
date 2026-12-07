@@ -1,0 +1,6 @@
+@layer components {
+  .ok {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+  }
+}
