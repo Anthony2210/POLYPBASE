@@ -3,7 +3,7 @@
 `GET /api/overview/active-boxes/` returns active, unmerged boxes in the selected
 institution. Inactive and pending-review boxes are not in the result or counters.
 The `months` and `history=full` options affect the existing chart data, not weekly
-planning. The current frontend does not consume the new planning fields yet.
+planning.
 
 ## Recorded movements
 
@@ -79,9 +79,14 @@ week exists. A box must have been created by that date (`Box.created_on`) and
 active at the end of that local day. The server works back from the current
 active state through later dated lifecycle audits (including reactivation and
 qualification); it does not infer activity from a location. If the recent audit
-sequence is inconsistent, it does not establish a miss. The box's **current**
-weekday applies to both weeks. Changing or clearing it can recalculate or remove
-an anomaly; historical schedules and older anomalies are outside this API.
+sequence is inconsistent, it does not establish a miss. Reactivation starts a
+new obligation: a planned date before the latest reactivation cannot be missed.
+The box's **current** weekday applies to both weeks. Changing or clearing it
+can recalculate or remove an anomaly; historical schedules and older anomalies
+are outside this API.
+
+Each result includes `recorded_current_week`, including boxes whose status is
+`no_day`. This separates completion from scheduling without using chart history.
 
 `planning.counters.to_record` counts today's planned boxes with no record this
 week. `done` counts all boxes with a record this week, including `no_day` boxes.
@@ -99,9 +104,9 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
     "counters": {"to_record": 1, "done": 1, "anomalies": 3}
   },
   "results": [
-    {"id": 101, "planned_weekday": 1, "weekly_status": "recorded", "missed_weeks": ["2025-W52"]},
-    {"id": 102, "planned_weekday": 2, "weekly_status": "due_today", "missed_weeks": []},
-    {"id": 103, "planned_weekday": 1, "weekly_status": "missed", "missed_weeks": ["2026-W01", "2025-W52"]}
+    {"id": 101, "planned_weekday": 1, "weekly_status": "recorded", "recorded_current_week": true, "missed_weeks": ["2025-W52"]},
+    {"id": 102, "planned_weekday": 2, "weekly_status": "due_today", "recorded_current_week": false, "missed_weeks": []},
+    {"id": 103, "planned_weekday": 1, "weekly_status": "missed", "recorded_current_week": false, "missed_weeks": ["2026-W01", "2025-W52"]}
   ]
 }
 ```
@@ -109,5 +114,12 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 The two record checks use the canonical box/week index in the box query. One
 additional query loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
+
+The Overview displays the server counters and filters charts by the associated
+per-box fields. Anomalies show both missed week IDs on one card when applicable.
+The default grouping follows the planned weekday, Monday to Sunday, with an
+unscheduled group last. Users can switch to location, species, or no grouping;
+the choice is not persisted. Chart dates affect chart display and record-date
+sorting only, not weekly status.
 
 To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).

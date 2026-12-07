@@ -1,4 +1,34 @@
 {
+  "overviewAnomalies": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ac2064ecc29b9f28aad2ec70593b35cc35ce0e72b916797d830d681300eb3c44"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac2064ecc29b9f28aad2ec70593b35cc35ce0e72b916797d830d681300eb3c44"
+    }
+  },
+  "overviewBySpecies": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "b21092b698721eaddc7d90c7a6116ee1930810298c97571b50e73883a76551cb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e1d09b34d0aac3c90b5c7898be3d535d4d615d6c8c4d932ff3912011e1314675"
+    }
+  },
+  "overviewByWeekday": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "90810ea5de75fbbfb2f5c486d12aa90c3b42c38342a1010c23421b4c52dfede7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a3432e98c8a4597c7a8cc0cf436ef1148bc11264e37791bbd11a4da5551f57cb"
+    }
+  },
   "overviewByZone": {
     "en": {
       "status": "validated",
@@ -21,6 +51,16 @@
       "status": "validated",
       "source_sha256": "a0a8e48eb04c701fd775d16d6d4f12089190d7349eddac1e5381b183bf85f350",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "overviewDone": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "e7fa1c6db8054b5b99c786044f34c5e1afce730ccf54adbece73ba4f17f1d4ab"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
     }
   },
   "overviewEmpty": {
@@ -56,6 +96,16 @@
       "status": "validated",
       "source_sha256": "546ebb8eb993ea561029d9febd84c363bdb09010bb2cb915a8287762b76b9a64",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "overviewGroupBy": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "b1793e30b958f9130969e1d55429ebf1ec5471a73f00b80a7e0b4ed489398506"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "956a51f6b098a41b7c3108015f0790bb24af7693717b07cee39d5df6a5da1826"
     }
   },
   "overviewHistoryFailed": {
@@ -94,6 +144,46 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "overviewMissed": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "0aa6595f530707c4cc4b5152ce66ece798da5303e79ae272b94bc0bb64f40197"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0ba4cadee30bf1ef1cdbe8fc1ccf2db23776b23d54dfb7462e4e17658a272e49"
+    }
+  },
+  "overviewMissedWeeks": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "f02ab5472c48ce7ad15fe27ffbbaf8ac2654660ce0dd54a8e2e3bec9611a3bdb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "181d0490f2b0352e31c8c4644b8614abcc9868a88e4866936a99b07b7cda36ce"
+    }
+  },
+  "overviewNoDay": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "52323b7e382d610708447db6f1b4bccf449020ad77e6da249f7b27ad05f1116a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "006cf50532d45565da883d9f41723dcf056b3826833dcb55c89259004500072c"
+    }
+  },
+  "overviewNoGrouping": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "12954f9db672a986f3484b2fc3fee12d084a5848d73d4e5a1b85255208db9c8f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a638b9f67ff072f661e0f0fdd8d73dc3366110fb9388e3e1616f036524b02b3b"
+    }
+  },
   "overviewNoHistory": {
     "en": {
       "status": "validated",
@@ -115,18 +205,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "ea29e837c02e99eb8d5fe9133dec40c8e10c4661865877488ff175eee63c527e",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "overviewRecordedBoxes": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b1c535510abdbba416fee6557e63fe1a5ecb9813cad9dd08ea1bee6ac84c1fd4",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "3d96a458120e68868ccca6bad66be3fc8df4627a6b7372d69b98d3ba7688774d",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -224,6 +302,26 @@
       "status": "validated",
       "source_sha256": "955af29e6722cfc63992e66078cc5a4320b46c914cf01e4077a73fca76d0d4dd",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "overviewToRecord": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "866822b7edea358be738005037d5cc6cac1cfa4936c0d55fd5c8b18c377c8030"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bf976779613be067d3bd1e5b103c1b9aece3ad7ef7c6348b1f53af63d0334ac9"
+    }
+  },
+  "overviewUpcoming": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "aa815989d18fc4179fd39d2ad19d29c4cc01c57b28ffd457c256b145234079ff"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4724f344c1c0e4a1c5e4085610cc31bf67d0959dfda9793d4605b7b329399775"
     }
   },
   "overviewZoneRemaining": {

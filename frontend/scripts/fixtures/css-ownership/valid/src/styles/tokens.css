@@ -1,0 +1,9 @@
+:root {
+  --color-surface: #ffffff;
+  --color-ink: #101923;
+  --color-line: #d8e3e8;
+  --font-size-ui-100: 1rem;
+  --radius-md: 8px;
+  --shadow-float: 0 2px 4px rgb(0 0 0 / 10%);
+  --space-2: 8px;
+}

@@ -1,0 +1,11 @@
+@media print {
+  @page {
+    margin: 8mm;
+  }
+
+  .label {
+    font-size: 9pt;
+    border: 0.5px solid var(--color-line);
+    background: var(--color-surface);
+  }
+}

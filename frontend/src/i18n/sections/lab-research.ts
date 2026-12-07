@@ -64,10 +64,7 @@ export const labResearch = {
   searchResults: { fr: 'Résultats', en: 'Results', ja: '検索結果' },
   searchTab: { fr: 'Recherche', en: 'Search', ja: '検索' },
   suggestions: { fr: 'Suggestions', en: 'Suggestions', ja: '候補' },
-  weeklyDay: { fr: 'jour', en: 'day', ja: '日' },
-  weeklyDays: { fr: 'jours', en: 'days', ja: '日間' },
   weeklyDueNow: { fr: 'à relever', en: 'to record', ja: '未記録' },
-  weeklyDueSoon: { fr: 'bientôt', en: 'soon', ja: 'まもなく' },
   weeklyMeasurementReadOnly: {
     fr: 'Ce relevé est disponible en lecture seule.',
     en: 'This record is read-only.',
@@ -82,10 +79,5 @@ export const labResearch = {
     fr: 'Aucune boîte active suivie dans l’application.',
     en: 'No active box tracked in the application.',
     ja: 'アプリで管理中の有効な容器はありません。',
-  },
-  weeklyNoRecentReading: {
-    fr: 'Aucun relevé récent',
-    en: 'No recent record',
-    ja: '最近の測定記録はありません',
   },
 };
