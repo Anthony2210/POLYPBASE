@@ -193,6 +193,11 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         self.assertFalse(Box.objects.exists())
 
     def test_busy_box_table_is_refused_at_once_without_any_downgrade(self):
+        # 0027 is protected too: it is rolled back on its own first, so the
+        # plan below crosses 0026 alone.
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        call_command("migrate", *AFTER, verbosity=0, interactive=False)
         holding, release = Event(), Event()
 
         def hold_reader():
