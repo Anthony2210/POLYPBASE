@@ -1,0 +1,13 @@
+@layer components {
+  .ok-radius {
+    border-radius: var(--ok-radius);
+    gap: var(--ok-gap);
+    --ok-radius: var(--radius-md);
+    --ok-gap: 8px;
+    --ok-tint: color-mix(
+      in srgb,
+      var(--color-primary) 50%,
+      var(--color-surface)
+    );
+  }
+}

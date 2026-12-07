@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import postcss from 'postcss';
 import {
+  collectVarUses,
   declarationViolation,
   isGlobalSelector,
   keyOf,
@@ -225,7 +226,10 @@ export async function analyzeCssOwnership({ frontendRoot, allowlistKeys }) {
     };
     metricsPerFile[file] = fileMetrics;
     visitLayerRules(root, context, violations);
-    root.walkDecls((decl) => {
+    const decls = [];
+    root.walkDecls((decl) => decls.push(decl));
+    const varUses = collectVarUses(decls);
+    for (const decl of decls) {
       const property = decl.prop.toLowerCase();
       const value = normalize(decl.value);
       const bucket = metricBucket(property);
@@ -250,15 +254,15 @@ export async function analyzeCssOwnership({ frontendRoot, allowlistKeys }) {
           });
         }
       }
-      if (file === TOKENS_FILE) return;
+      if (file === TOKENS_FILE) continue;
       const printContext = isPrintContext(
         decl,
         context.fileLayer,
         declaredLayers,
       );
-      const violation = declarationViolation(file, decl, printContext);
+      const violation = declarationViolation(file, decl, printContext, varUses);
       if (violation) violations.push(violation);
-    });
+    }
   }
   const metrics = {
     perFile: Object.fromEntries(

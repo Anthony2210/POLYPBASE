@@ -152,8 +152,8 @@ test('bypass fixture: custom properties and var() fallbacks are inspected', asyn
     )
     .sort();
   assert.deepEqual(flagged, [
-    'custom-size:--card-radius=8px',
     'font-size:--card-font-size=14px',
+    'radius:--card-radius=8px',
     'radius:border-radius=var(--card-radius, 8px)',
     'raw-color:--card-accent=#f00',
     'raw-color:--card-tint=color-mix(in srgb, #f00 50%, white)',
@@ -165,11 +165,28 @@ test('bypass fixture: custom properties and var() fallbacks are inspected', asyn
   ]);
 });
 
-test('bypass fixture: token-only values and module-local sizes pass', async () => {
+test('bypass fixture: module-local raw radius used by border-radius fails', async () => {
   const result = await runCase('bypass');
   assert.deepEqual(
     result.violations.filter(
       (violation) => violation.file === 'src/components/card.module.css',
+    ),
+    [
+      {
+        file: 'src/components/card.module.css',
+        property: '--card-radius',
+        value: '8px',
+        kind: 'radius',
+      },
+    ],
+  );
+});
+
+test('bypass fixture: radius token and module-local layout lengths pass', async () => {
+  const result = await runCase('bypass');
+  assert.deepEqual(
+    result.violations.filter(
+      (violation) => violation.file === 'src/components/radius-ok.module.css',
     ),
     [],
   );

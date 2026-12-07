@@ -162,6 +162,56 @@ const hasRawSize = (value) =>
   SIZE_UNIT_PATTERN.test(value) && !ZERO_PATTERN.test(value.trim());
 const COMPONENT_LOCAL_NAME = /^--[a-z0-9]+(-[a-z0-9]+)+$/;
 
+// Maps a custom property to the properties that reference it via var(--x)
+// in the same file, so module-local properties can be checked by use.
+export function collectVarUses(decls) {
+  const uses = new Map();
+  for (const decl of decls) {
+    if (decl.prop.toLowerCase().startsWith('--')) continue;
+    for (const match of decl.value.matchAll(/var\(\s*(--[\w-]+)/gi)) {
+      const name = match[1].toLowerCase();
+      let set = uses.get(name);
+      if (!set) {
+        set = new Set();
+        uses.set(name, set);
+      }
+      set.add(decl.prop.toLowerCase());
+    }
+  }
+  return uses;
+}
+
+// Token-only kinds: their values must always come from tokens, so a custom
+// property used by one of them must itself hold a token reference.
+export function tokenOnlyFamily(property) {
+  if (COLOR_PROPERTIES.has(property)) return 'raw-color';
+  if (property === 'font-size' || property === 'font') return 'font-size';
+  if (RADIUS_PROPERTY_PATTERN.test(property)) return 'radius';
+  if (SHADOW_PROPERTIES.has(property)) return 'shadow';
+  if (property === 'z-index') return 'z-index';
+  return null;
+}
+
+const isKeyword = (value) => KEYWORDS.has(value.toLowerCase());
+const TOKEN_VALUE_ALLOWED = {
+  radius: (value) =>
+    /^var\(--radius-/i.test(value) ||
+    ZERO_PATTERN.test(value) ||
+    isKeyword(value),
+  'raw-color': (value) =>
+    /^var\(--color-/i.test(value) ||
+    (/^color-mix\(/i.test(value) && !isRawColor(value)) ||
+    isKeyword(value),
+  'font-size': (value) => /^var\(--font-size-/i.test(value) || isKeyword(value),
+  shadow: (value) =>
+    /^var\(--shadow-/i.test(value) ||
+    /^var\(--color-/i.test(value) ||
+    /^none$/i.test(value) ||
+    isKeyword(value),
+  'z-index': (value) =>
+    /^var\(--z/i.test(value) || /^(0|auto)$/i.test(value) || isKeyword(value),
+};
+
 function checkCategory(
   file,
   property,
@@ -183,16 +233,32 @@ function checkCategory(
 // Custom property definitions outside tokens.css: colors must reference
 // semantic tokens (directly or through color-mix()); raw colors, shadows,
 // font sizes and z-index are always flagged; raw size metrics are allowed
-// only as --<component>-<role> inside a co-located CSS Module.
+// only as --<component>-<role> inside a co-located CSS Module, and only for
+// layout lengths (width, height, gap, padding, margin, inset uses) — a
+// property used by a token-only kind must hold a token (checked by use).
 function customPropertyViolation(
   file,
   property,
   value,
   fallbacks,
   printContext,
+  varUses,
 ) {
   if (isRawColor(value) || fallbacks.some((fallback) => isRawColor(fallback))) {
     return { file, property, value, kind: 'raw-color' };
+  }
+  // By use: a custom property referenced by a token-only property (radius,
+  // color, font size, shadow, z-index) must hold a token, never a raw value.
+  const uses = varUses?.get(property);
+  if (uses) {
+    for (const usingProperty of uses) {
+      const family = tokenOnlyFamily(usingProperty);
+      if (!family) continue;
+      const allowed = TOKEN_VALUE_ALLOWED[family];
+      if (!allowed(value) || fallbacks.some((fallback) => !allowed(fallback))) {
+        return { file, property, value, kind: family };
+      }
+    }
   }
   const segments = property.slice(2).split('-');
   if (property.includes('shadow')) {
@@ -237,7 +303,7 @@ function customPropertyViolation(
   return null;
 }
 
-export function declarationViolation(file, decl, printContext) {
+export function declarationViolation(file, decl, printContext, varUses) {
   const property = decl.prop.toLowerCase();
   const value = normalize(decl.value);
   if (printContext && PRINT_UNIT_PATTERN.test(value)) return null;
@@ -249,6 +315,7 @@ export function declarationViolation(file, decl, printContext) {
       value,
       fallbacks,
       printContext,
+      varUses,
     );
   }
   if (COLOR_PROPERTIES.has(property)) {
