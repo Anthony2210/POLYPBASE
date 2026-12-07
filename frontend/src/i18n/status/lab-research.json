@@ -197,18 +197,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "weeklyDueNow": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "1c64b78dbb9da8e493bb00da400fb43d258fd934f6fa70afdd32167cadb66ab3",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9eb891cb13bfa56e636cdd011b609e7890131981b5586b0195c3373d464fea73",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "weeklyMeasurementReadOnly": {
     "en": {
       "status": "validated",

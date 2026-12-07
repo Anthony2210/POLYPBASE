@@ -333,7 +333,19 @@ function harness() {
     return vm.runInContext(outputText, context);
   }
   installAppRouting(context, evaluate);
+  const overviewPath = ast.statements.find(
+    (statement) =>
+      ts.isVariableStatement(statement) &&
+      statement.declarationList.declarations.some(
+        (declaration) =>
+          ts.isIdentifier(declaration.name) &&
+          declaration.name.text === 'OVERVIEW_PATH',
+      ),
+  );
+  assert.ok(overviewPath);
+  evaluate(overviewPath.getText(ast));
   for (const name of [
+    'withOverviewHistory',
     'getOperationRequests',
     'fetchAllPages',
     'readZoneCollection',
@@ -490,6 +502,7 @@ for (const name of ['loadOverview', 'loadBoxDetail', 'loadExportOptions']) {
   test(`${name} ignores success immediately after selection, before effect cleanup`, async () => {
     const h = harness();
     const older = h.beginEffect(name)(12);
+    assert.equal(h.requests.length, 1);
     const newer = h.choose(3);
     const pendingData = h.state.data;
     h.requests[0].resolve({ id: 12, results: [{ id: 12 }] });

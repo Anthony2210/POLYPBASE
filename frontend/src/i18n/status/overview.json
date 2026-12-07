@@ -164,26 +164,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "overviewMissed": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "0aa6595f530707c4cc4b5152ce66ece798da5303e79ae272b94bc0bb64f40197"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "0ba4cadee30bf1ef1cdbe8fc1ccf2db23776b23d54dfb7462e4e17658a272e49"
-    }
-  },
-  "overviewMissedWeeks": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "f02ab5472c48ce7ad15fe27ffbbaf8ac2654660ce0dd54a8e2e3bec9611a3bdb"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "181d0490f2b0352e31c8c4644b8614abcc9868a88e4866936a99b07b7cda36ce"
-    }
-  },
   "overviewNoDay": {
     "en": {
       "status": "ai",
@@ -462,16 +442,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "bf976779613be067d3bd1e5b103c1b9aece3ad7ef7c6348b1f53af63d0334ac9"
-    }
-  },
-  "overviewUpcoming": {
-    "en": {
-      "status": "ai",
-      "source_sha256": "aa815989d18fc4179fd39d2ad19d29c4cc01c57b28ffd457c256b145234079ff"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "4724f344c1c0e4a1c5e4085610cc31bf67d0959dfda9793d4605b7b329399775"
     }
   },
   "overviewZoneRemaining": {

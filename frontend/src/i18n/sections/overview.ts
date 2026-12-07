@@ -54,12 +54,7 @@ export const overview = {
     en: 'Retry loading',
     ja: '読み込みを再試行',
   },
-  overviewMissed: { fr: 'Relevé manqué', en: 'Missed record', ja: '記録漏れ' },
-  overviewMissedWeeks: {
-    fr: 'Semaines : {weeks}',
-    en: 'Weeks: {weeks}',
-    ja: '週：{weeks}',
-  },
+
   overviewNoDay: { fr: 'Sans jour', en: 'No day', ja: '曜日なし' },
   overviewNoGrouping: {
     fr: 'Aucun regroupement',
@@ -166,7 +161,7 @@ export const overview = {
     ja: '最も古い測定記録',
   },
   overviewToRecord: { fr: 'À relever', en: 'To record', ja: '未記録' },
-  overviewUpcoming: { fr: 'Prévu', en: 'Scheduled', ja: '予定あり' },
+
   overviewZoneRemaining: {
     fr: 'reste à relever',
     en: 'left to record',
