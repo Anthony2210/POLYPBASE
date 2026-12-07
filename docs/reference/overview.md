@@ -89,10 +89,10 @@ reactivation cannot be missed.
 
 A change of planned weekday therefore never creates nor removes an anomaly that
 was already due; it only counts for days to come. A change made on the planned
-day itself applies to that day, whose deadline has not passed. The change is
-dated with the server time taken at its last write, just before commit, so a
-change started at 23:59 and committed at 00:01 the next day counts from that
-next day. Examples on a
+day itself applies to that day, whose deadline has not passed. What counts is
+the server time of the final history write, taken after the audit, not the
+commit time: a write stamped 23:59 counts for that day even if the commit lands
+at 00:01. Examples on a
 Wednesday, with no record this week:
 
 - Monday to Friday: Monday's anomaly stays until a record is entered.

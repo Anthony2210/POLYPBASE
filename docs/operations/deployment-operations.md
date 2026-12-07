@@ -1151,6 +1151,32 @@ pause, so:
   must be `0`. A non-zero count lists box ids only; find the time of each
   change in its `box_planned_weekday_updated` audit entry. Nothing is repaired
   automatically.
+- A zero count does not prove that no change was lost: if old code set Monday
+  to Friday and new code then set Friday to Thursday, the box and its history
+  both say Thursday, but the first change has no history row. So also review
+  the audit between the migration and the end of the deploy. Note both times
+  from your terminal (the `MIGRATION_START` line and the end of the deploy),
+  then run this read-only query:
+
+  ```bash
+  sudo -u polypbase /srv/polypbase/app/.venv/bin/python /srv/polypbase/app/backend/manage.py shell -c '
+  from apps.audit.models import AuditLog
+  start, end = "2026-12-08T07:00:00+01:00", "2026-12-08T07:30:00+01:00"  # edit both
+  window = AuditLog.objects.filter(created_at__gte=start, created_at__lte=end).order_by("created_at")
+  for a in window.filter(metadata__event="box_planned_weekday_updated"):
+      print("weekday", a.created_at.isoformat(), a.metadata["box_id"], a.metadata["modifications"]["planned_weekday"])
+  for a in window.filter(action=AuditLog.Action.SUBCULTURE):
+      print("transplant", a.created_at.isoformat(), a.metadata["child_box_ids"])
+  '
+  ```
+
+  A transplant child's inherited day emits no `box_planned_weekday_updated`
+  event, so the second loop lists the children of every transplant in the
+  window. Each printed line is a change that the old code may have written
+  without history. Review it by hand; nothing is repaired automatically. The
+  same entries are visible in the Django admin under Audit logs: search
+  `Box planned weekday updated`, or filter Action `Subculture`, and narrow the
+  date with the date hierarchy.
 
 Locks and duration: the migration runs in one transaction. It creates the
 empty table, backfills one row per box with a planned weekday in keyset batches
