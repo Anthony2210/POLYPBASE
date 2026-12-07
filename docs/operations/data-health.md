@@ -148,6 +148,7 @@ where the rows belong to an institution.
 | `measurement_foreign_reference` | measurements | environment source / `duplicate_of` / observer accounts crossing the institution boundary | `BiologicalMeasurement.clean` and `save()` validation |
 | `lineage_cycle` | cycle start nodes (per graph) | cycles in `BoxLineage` and `PortableLineageEdge` | transfer v2 protocol cycle rejection; `box_aliases` cycle rejection |
 | `merge_cycle` | boxes | cycles in the `merged_into` chain | `box_aliases.canonical_box_id` |
+| `unlinked_box_identity` *(warning)* | donation identities (counts only, no examples; `active_boxes_without_global_id` adds the count of living active boxes without a Global ID, in `--json`) | `GlobalBoxIdentity` without `box_identity`: legacy chains whose box had no Global ID or whose match was ambiguous; a scoped run counts chains with an episode in that institution | migration `cultures.0028_link_global_box_identities`; [donation identity link](../reference/imports-exports-transfers.md#whole-box-donations-between-institutions) |
 | `movement_without_audit` | movements | classified movement with no same-institution audit referencing it | location diagnostic `MOVEMENT_WITHOUT_LINKED_AUDIT` |
 | `legacy_movement_without_audit` *(warning)* | movements | unclassified (legacy) movement with no same-institution audit referencing it | as above; DECISIONS legacy movements |
 | `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND` |

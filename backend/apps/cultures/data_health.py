@@ -37,7 +37,14 @@ from django.db.models import Count, Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 
 from .location_history_diagnostics import _read_only_snapshot
-from .models import Box, BoxLineage, BoxLocation, PortableLineageEdge
+from .models import (
+    Box,
+    BoxLineage,
+    BoxLocation,
+    BoxOwnershipEpisode,
+    GlobalBoxIdentity,
+    PortableLineageEdge,
+)
 
 SCHEMA_VERSION = 1
 
@@ -331,6 +338,40 @@ def check_merge_cycle(*, organization_id, example_limit):
     return _finish("merge_cycle", len(ids), ids[:example_limit])
 
 
+def check_unlinked_box_identity(*, organization_id, example_limit):
+    """Donation identities not linked to an operational Global ID (warning).
+
+    Source: migration cultures.0028 leaves legacy chains unlinked when their
+    Box has no Global ID or the match is ambiguous, and enrollment links every
+    new chain. ``active_boxes_without_global_id`` counts the active Boxes that
+    could not join a donation chain today. Counts only: no example ids. A
+    scoped run counts chains with an episode in that institution.
+    """
+    chains = GlobalBoxIdentity.objects.filter(box_identity__isnull=True)
+    if organization_id is not None:
+        chains = chains.filter(
+            pk__in=BoxOwnershipEpisode.objects.filter(
+                organization_id=organization_id
+            ).values("identity_id")
+        )
+    active_without_global_id = (
+        _boxes(organization_id)
+        .filter(
+            status=Box.Status.ACTIVE,
+            merged_into__isnull=True,
+            global_identity__isnull=True,
+        )
+        .count()
+    )
+    return _finish(
+        "unlinked_box_identity",
+        chains.count(),
+        (),
+        extra={"active_boxes_without_global_id": active_without_global_id},
+        severity=WARNING,
+    )
+
+
 ENGINE_CHECKS = (
     check_active_box_without_location,
     check_box_location_pointer_inconsistency,
@@ -339,6 +380,7 @@ ENGINE_CHECKS = (
     check_non_positive_location_period,
     check_lineage_cycle,
     check_merge_cycle,
+    check_unlinked_box_identity,
 )
 
 

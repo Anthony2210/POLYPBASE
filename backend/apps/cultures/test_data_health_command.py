@@ -83,7 +83,11 @@ class DataHealthCommandTests(DataHealthTestCase):
         self.assertGreater(report["summary"]["warnings"], 0)
         self.assertNotIn("breakdown", report)
         base_keys = {"name", "severity", "ok", "count", "examples"}
-        extras = {"skipped_non_integer_values", "min_missing_weeks"}
+        extras = {
+            "skipped_non_integer_values",
+            "min_missing_weeks",
+            "active_boxes_without_global_id",
+        }
         for entry in report["checks"]:
             self.assertLessEqual(set(entry), base_keys | extras, entry)
             self.assertLessEqual(base_keys, set(entry), entry)
