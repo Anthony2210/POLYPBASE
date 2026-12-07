@@ -1,8 +1,12 @@
-import { resolveControlSizes } from './resolve-style-values.mjs';
+import {
+  resolveControlSizes,
+  resolveStyleValues,
+} from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import postcss from 'postcss';
 import ts from 'typescript';
 import * as scales from 'd3-scale';
 import * as shapes from 'd3-shape';
@@ -1174,11 +1178,23 @@ test('value axes keep their coordinate offsets and the dedicated olive palette t
     chartSource,
     /x=\{padding.left - 8\}\s+y=\{yCount\(value\) \+ 4\}/,
   );
-  const tokens = readFileSync(
-    new URL('../src/styles/tokens.css', import.meta.url),
-    'utf8',
+  let axisColor;
+  postcss
+    .parse(css)
+    .walkRules('.bio-trend-temperature-axis .bio-trend-value-label', (rule) => {
+      rule.walkDecls('fill', (declaration) => {
+        axisColor = declaration.value;
+      });
+    });
+  assert.equal(axisColor, 'var(--color-data-temperature)');
+  const paletteColor = resolveStyleValues(
+    axisColor,
+    (name) => name === '--color-data-temperature',
   );
-  assert.match(tokens, /--color-temperature: #657d4f;/);
+  assert.equal(
+    resolveStyleValues(paletteColor, (name) => name.startsWith('--palette-')),
+    '#657d4f',
+  );
 });
 
 test('rendered temperature axis and legend survive empty/loading/failed props, windows and Box scopes', () => {
