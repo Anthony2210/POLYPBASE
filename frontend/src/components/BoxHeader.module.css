@@ -6,38 +6,30 @@
     /* Sizes with no global token; colors always come from tokens. */
     --box-header-accent: var(--color-primary);
     --box-header-band-width: 4px;
-    --box-header-code-size: 1.5rem;
-    --box-header-code-size-medium: 2.2rem;
-    --box-header-code-size-large: 2.5rem;
     --box-header-tablet-target: 64px;
     --box-header-tablet-qr-image: 54px;
     --box-header-action-min-width: 156px;
     container: box-header / inline-size;
-    position: relative;
     min-width: 0;
     padding: var(--space-4);
     overflow: hidden;
-    background: linear-gradient(
-      108deg,
-      var(--color-surface) 0%,
-      var(--color-primary-faint) 100%
-    );
+    /* The tint layer covers the padding box only, above the base gradient. */
+    background:
+      linear-gradient(
+        90deg,
+        transparent 65%,
+        color-mix(in srgb, var(--color-primary) 3%, transparent)
+      )
+      padding-box,
+      linear-gradient(
+        108deg,
+        var(--color-surface) 0%,
+        var(--color-primary-faint) 100%
+      );
     border: 1px solid var(--color-line);
-    border-left: var(--box-header-band-width) solid var(--box-header-accent);
+    border-left-width: var(--box-header-band-width);
+    border-left-color: var(--box-header-accent);
     border-radius: var(--radius-md);
-  }
-
-  .header::after {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    content: "";
-    background: linear-gradient(
-      90deg,
-      transparent 65%,
-      color-mix(in srgb, var(--color-primary) 3%, transparent)
-    );
   }
 
   .header[data-layout="desktop"] {
@@ -53,8 +45,6 @@
   }
 
   .grid {
-    position: relative;
-    z-index: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -89,7 +79,7 @@
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: var(--box-header-code-size);
+    font-size: var(--font-size-ui-150);
     font-style: normal;
     font-weight: var(--font-weight-heavy);
     line-height: var(--line-height-single);
@@ -263,7 +253,7 @@
 
   @container box-header (width >= 36rem) {
     .code {
-      font-size: var(--box-header-code-size-medium);
+      font-size: var(--font-size-ui-220);
     }
 
     .fields {
@@ -279,7 +269,7 @@
   /* Desktop buttons join the identity row once their column fits. */
   @container box-header (width >= 56rem) {
     .code {
-      font-size: var(--box-header-code-size-large);
+      font-size: var(--font-size-ui-250);
     }
 
     .header[data-layout="desktop"] .grid {
