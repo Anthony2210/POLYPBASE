@@ -40,6 +40,9 @@ CULTURES_0024_HARDENING = ("cultures", "0024_local_id_guard_search_path")
 TAXONOMY_0012 = ("taxonomy", "0012_institution_species_foundation")
 CULTURES_0025 = ("cultures", "0025_merge_local_id_hardening_and_donations")
 CULTURES_0026 = ("cultures", "0026_box_planned_weekday")
+# 0027/0028 (donation identity link) are unguarded and reversible on their
+# own; tests roll them back first so 0026 can be rolled back alone.
+CULTURES_0028 = ("cultures", "0028_link_global_box_identities")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -183,6 +186,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0028_link_global_box_identities",
+                "cultures.0027_global_box_identity_link",
                 "cultures.0026_box_planned_weekday",
                 "cultures.0025_merge_local_id_hardening_and_donations",
                 "cultures.0024_merge_donation_and_local_identity",
@@ -303,6 +308,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0028, True),
+                ("cultures", "0027_global_box_identity_link", True),
                 (*CULTURES_0026, True),
                 ("cultures", "0025_merge_local_id_hardening_and_donations", True),
                 ("cultures", "0024_merge_donation_and_local_identity", True),
@@ -317,6 +324,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.box(3)
         Box.objects.filter(pk=planned.pk).update(planned_weekday=1)
         Box.objects.filter(pk=other.pk).update(planned_weekday=7)
+        self.migrate(CULTURES_0026)
         self.assertEqual(
             [
                 name
@@ -346,6 +354,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     def test_planned_weekday_rollback_reverses_when_every_value_is_null(self):
         self.box()
+        self.migrate(CULTURES_0026)
         before = self.snapshot()
         self.migrate(CULTURES_0025)
         after = self.snapshot()
@@ -369,6 +378,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         # 0026 is protected: a plan crossing it is refused even when empty, so
         # it is rolled back on its own first.
         self.assert_refused_without_change(target, "Multi-migration rollback")
+        self.migrate(CULTURES_0026)
         self.migrate(CULTURES_0025)
         plan = MigrationExecutor(connection).migration_plan([target])
         self.assertEqual(
@@ -406,6 +416,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
     def test_lossless_partial_rollback_is_still_allowed_with_global_ids(self):
         box, identity = self.assigned_global_id()
         # 0026 is protected and rolled back on its own first (see merge-only test).
+        self.migrate(CULTURES_0026)
         self.migrate(CULTURES_0025)
         executor = MigrationExecutor(connection)
         plan = executor.migration_plan([CULTURES_0023])
