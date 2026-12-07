@@ -8,7 +8,6 @@
     --box-header-band-width: 4px;
     --box-header-tablet-target: 64px;
     --box-header-tablet-qr-image: 54px;
-    --box-header-action-min-width: 156px;
     container: box-header / inline-size;
     position: relative;
     min-width: 0;
@@ -243,20 +242,46 @@
     color: inherit;
   }
 
+  /* Desktop: one row of natural-width actions, aligned with the code. */
   .actions {
     grid-area: actions;
-    display: grid;
-    grid-template-columns: repeat(
-        auto-fit,
-        minmax(min(100%, var(--box-header-action-min-width)), 1fr)
-      );
-    align-content: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
   }
 
   .actions > button {
-    width: 100%;
     overflow-wrap: anywhere;
+  }
+
+  /* Desktop groups the QR with the code and species, and keeps the info row
+     at its content width under the code instead of spreading it. */
+  .header[data-layout="desktop"] .grid {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "tools identity"
+      "tools fields"
+      "actions actions";
+    column-gap: var(--space-4);
+  }
+
+  .header[data-layout="desktop"] .tools {
+    align-self: start;
+  }
+
+  .header[data-layout="desktop"] .fields {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: var(--space-2);
+    margin-inline-start: calc(var(--space-2) * -1);
+    column-gap: var(--space-5);
+    row-gap: var(--space-1);
+    border-top: 0;
+  }
+
+  .header[data-layout="desktop"] .fieldButton {
+    min-height: 0;
   }
 
   @container box-header (width >= 36rem) {
@@ -274,24 +299,22 @@
     }
   }
 
-  /* Desktop buttons join the identity row once their column fits. */
+  /* Wide desktop: actions join the code row on the right. */
   @container box-header (width >= 56rem) {
     .code {
       font-size: var(--font-size-ui-250);
     }
 
     .header[data-layout="desktop"] .grid {
-      grid-template-columns: minmax(0, 1fr) auto minmax(
-          var(--box-header-action-min-width),
-          auto
-        );
-      grid-template-areas: "identity tools actions" "fields fields fields";
-      align-items: center;
-      column-gap: var(--space-5);
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "tools identity actions"
+        "tools fields fields";
     }
 
     .header[data-layout="desktop"] .actions {
-      grid-template-columns: minmax(var(--box-header-action-min-width), auto);
+      align-self: start;
+      justify-content: flex-end;
     }
   }
 }

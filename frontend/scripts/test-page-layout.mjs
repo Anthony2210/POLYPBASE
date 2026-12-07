@@ -683,10 +683,9 @@ test('Box header adapts to its own width inside the box page container', () => {
     /container:\s*box-header\s*\/\s*inline-size/,
   );
   assert.match(boxHeaderCss, /^@layer components \{/m);
-  assert.match(
-    cssRule(boxHeaderCss, '.actions'),
-    /repeat\(\s*auto-fit,\s*minmax\(min\(100%,\s*156px\),\s*1fr\)\s*\)/,
-  );
+  // Desktop actions keep their natural width on one wrapping row.
+  assert.match(cssRule(boxHeaderCss, '.actions'), /display:\s*flex/);
+  assert.match(cssRule(boxHeaderCss, '.actions'), /flex-wrap:\s*wrap/);
   assert.doesNotMatch(boxHeaderCss, /display:\s*none/);
   // Only the decorative frame clips; the grid and its fields never do.
   assert.equal((boxHeaderCss.match(/overflow:\s*hidden/g) ?? []).length, 1);

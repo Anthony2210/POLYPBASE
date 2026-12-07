@@ -179,23 +179,37 @@ export default function BoxHeader({
 
         {layout === 'desktop' && buttonActions.length > 0 ? (
           <div className={styles.actions}>
-            {buttonActions.map((item) => (
-              <button
-                key={item.action}
-                className={
-                  item.action === 'tracking'
-                    ? isBoxActive
-                      ? 'archive-box-trigger'
-                      : 'activate-box-trigger'
-                    : `${item.action}-trigger`
-                }
-                type="button"
-                disabled={item.disabled}
-                onClick={() => onAction(item.action)}
-              >
-                {item.action === 'tracking' ? (
+            {buttonActions.map((item) => {
+              // The trigger names stay as QA hooks; the shared button classes
+              // carry the styles, with the danger variant for deactivation.
+              const hook =
+                item.action === 'tracking'
+                  ? isBoxActive
+                    ? 'archive-box-trigger'
+                    : 'activate-box-trigger'
+                  : `${item.action}-trigger`;
+              const variant =
+                item.action === 'tracking' && isBoxActive
+                  ? 'danger-button'
+                  : 'secondary-button';
+              return (
+                <button
+                  key={item.action}
+                  className={`${variant} ${hook}`}
+                  type="button"
+                  disabled={item.disabled}
+                  onClick={() => onAction(item.action)}
+                >
                   <span className="button-icon-label">
-                    {!isChangingBoxStatus ? (
+                    {item.action === 'move' ? (
+                      <Route aria-hidden="true" size={17} />
+                    ) : item.action === 'subculture' ? (
+                      <GitFork
+                        className={styles.subcultureGlyph}
+                        aria-hidden="true"
+                        size={17}
+                      />
+                    ) : !isChangingBoxStatus ? (
                       <PolypbaseIcon
                         name={isBoxActive ? 'archive' : 'restore'}
                         size={17}
@@ -203,11 +217,9 @@ export default function BoxHeader({
                     ) : null}
                     {item.label}
                   </span>
-                ) : (
-                  item.label
-                )}
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         ) : null}
       </div>

@@ -305,6 +305,12 @@ describe('BoxHeader QR and actions', () => {
       '.archive-box-trigger',
     );
     expect(tracking?.disabled).toBe(false);
+    expect(tracking?.classList.contains('danger-button')).toBe(true);
+    expect(
+      container
+        .querySelector('.move-trigger')
+        ?.classList.contains('secondary-button'),
+    ).toBe(true);
     fireEvent.click(tracking as HTMLButtonElement);
     expect(onAction).toHaveBeenCalledWith('tracking');
     expect(container.querySelector('.row-action-menu-trigger')).toBeNull();
@@ -320,6 +326,7 @@ describe('BoxHeader QR and actions', () => {
       '.activate-box-trigger',
     );
     expect(tracking?.disabled).toBe(true);
+    expect(tracking?.classList.contains('secondary-button')).toBe(true);
   });
 
   for (const layout of layouts) {

@@ -309,7 +309,7 @@ describe('BoxPage header actions by layout', () => {
     const reactivate = header.getByRole('button', {
       name: 'Réactiver le suivi',
     });
-    expect(reactivate.className).toBe('activate-box-trigger');
+    expect(reactivate.classList.contains('activate-box-trigger')).toBe(true);
     fireEvent.click(reactivate);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Réactiver la boîte')).toBeDefined();
