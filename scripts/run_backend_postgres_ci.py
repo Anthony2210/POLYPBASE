@@ -15,6 +15,8 @@ SETTINGS = "config.backend_postgres_ci_settings"
 SPECIES_LABELS = (
     "apps.taxonomy.test_species_resolution_retirement",
     "apps.taxonomy.test_existing_species_actions",
+    "apps.taxonomy.test_institution_strains.InstitutionStrainConcurrencyTests",
+    "apps.taxonomy.test_provenance_location_migration",
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
@@ -56,6 +58,9 @@ BOX_TEMPERATURE_LABELS = (
     "apps.cultures.test_box_temperature_setpoints",
 )
 SPECIES_REQUIRED = {
+    f"{SPECIES_LABELS[2]}.test_concurrent_conflicting_bbbs_for_one_location_never_create_two",
+    f"{SPECIES_LABELS[2]}.test_concurrent_same_bbb_for_distinct_locations_has_one_winner",
+    f"{SPECIES_LABELS[3]}.ProvenanceLocationMigrationTests.test_forward_preserves_rows_and_safe_reverse",
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",
     *(
         f"{SPECIES_LABELS[1]}.ExistingSpeciesConcurrencyTests.{method}"

@@ -56,7 +56,9 @@ class InstitutionSpeciesQuerySet(models.QuerySet):
             return self.none()
         return self.filter(organization_id=organization.pk)
 
-    def compare_and_swap(self, *, organization, pk, expected_revision, scientific_name, worms_aphia_id):
+    def compare_and_swap(
+        self, *, organization, pk, expected_revision, scientific_name, worms_aphia_id
+    ):
         """Internal persistence primitive, not an authorized editing workflow.
 
         The future caller must authorize, validate WoRMS and audit in its own
@@ -65,10 +67,14 @@ class InstitutionSpeciesQuerySet(models.QuerySet):
         """
         if type(expected_revision) is not int or expected_revision < 1:
             raise ValueError("A positive expected revision is required.")
-        return self.for_organization(organization).filter(pk=pk, revision=expected_revision).update(
-            scientific_name=scientific_name,
-            worms_aphia_id=worms_aphia_id,
-            revision=models.F("revision") + 1,
+        return (
+            self.for_organization(organization)
+            .filter(pk=pk, revision=expected_revision)
+            .update(
+                scientific_name=scientific_name,
+                worms_aphia_id=worms_aphia_id,
+                revision=models.F("revision") + 1,
+            )
         )
 
 
@@ -76,11 +82,14 @@ class InstitutionSpecies(models.Model):
     """Inactive foundation for institution-owned information, not a new identity."""
 
     organization = models.ForeignKey(
-        "organizations.Organization", on_delete=models.PROTECT,
+        "organizations.Organization",
+        on_delete=models.PROTECT,
         related_name="institution_species",
     )
     species = models.ForeignKey(
-        Species, on_delete=models.PROTECT, related_name="institution_information",
+        Species,
+        on_delete=models.PROTECT,
+        related_name="institution_information",
     )
     scientific_name = models.CharField(max_length=150)
     worms_aphia_id = models.PositiveIntegerField(null=True, blank=True)
@@ -91,23 +100,30 @@ class InstitutionSpecies(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["organization", "species"], name="unique_institution_species_reference",
+                fields=["organization", "species"],
+                name="unique_institution_species_reference",
             ),
             models.UniqueConstraint(
-                "organization", ScientificNameKey("scientific_name"),
+                "organization",
+                ScientificNameKey("scientific_name"),
                 name="unique_institution_species_name",
             ),
             models.CheckConstraint(
-                condition=~Exact(ScientificNameKey("scientific_name"), models.Value("")),
+                condition=~Exact(
+                    ScientificNameKey("scientific_name"), models.Value("")
+                ),
                 name="institution_species_name_not_empty",
             ),
             models.CheckConstraint(
-                condition=(models.Q(worms_aphia_id__isnull=True)
-                           | models.Q(worms_aphia_id__gte=1, worms_aphia_id__lte=2147483647)),
+                condition=(
+                    models.Q(worms_aphia_id__isnull=True)
+                    | models.Q(worms_aphia_id__gte=1, worms_aphia_id__lte=2147483647)
+                ),
                 name="institution_species_aphia_positive",
             ),
             models.CheckConstraint(
-                condition=models.Q(revision__gte=1), name="institution_species_revision_positive",
+                condition=models.Q(revision__gte=1),
+                name="institution_species_revision_positive",
             ),
         ]
 
@@ -163,11 +179,22 @@ class OrganizationProvenanceCode(models.Model):
         related_name="local_code_assignments",
     )
     code = models.CharField(max_length=3)
-    # ISO 3166-1 alpha-2 country of the collection location. Within one
-    # institution a country has exactly one BBB and a BBB exactly one country
-    # (with the two constraints above). NULL: no country recorded (legacy rows
-    # are never assigned one implicitly).
     country_code = models.CharField(max_length=2, null=True, blank=True, editable=False)
+    location_label = models.CharField(
+        max_length=150, null=True, blank=True, editable=False
+    )
+    location_key = models.TextField(null=True, editable=False)
+    country_unknown = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
+    location_unknown = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
+
+    @property
+    def is_classified(self):
+        # Legacy rows can have a recorded country but no location classification.
+        return self.location_label is not None or self.location_unknown
 
     class Meta:
         constraints = [
@@ -180,12 +207,48 @@ class OrganizationProvenanceCode(models.Model):
                 name="unique_provenance_code_per_organization_code",
             ),
             models.UniqueConstraint(
-                fields=["organization", "country_code"],
-                condition=models.Q(country_code__isnull=False),
-                name="unique_provenance_code_per_organization_country",
+                fields=["organization", "country_code", "location_key"],
+                condition=models.Q(
+                    country_code__isnull=False, location_key__isnull=False
+                ),
+                name="unique_provenance_country_location",
             ),
             models.CheckConstraint(
-                condition=models.Q(country_code__isnull=True) | models.Q(country_code__regex=r"^[A-Z]{2}$"),
+                condition=(
+                    models.Q(
+                        location_label__isnull=True,
+                        location_key__isnull=True,
+                        country_unknown=False,
+                        location_unknown=False,
+                    )
+                    | (
+                        (
+                            models.Q(country_code__isnull=False, country_unknown=False)
+                            | models.Q(country_code__isnull=True, country_unknown=True)
+                        )
+                        & (
+                            models.Q(
+                                location_label__isnull=True,
+                                location_key__isnull=True,
+                                location_unknown=True,
+                            )
+                            | (
+                                models.Q(
+                                    location_label__isnull=False,
+                                    location_key__isnull=False,
+                                    location_unknown=False,
+                                )
+                                & ~models.Q(location_label="")
+                                & ~models.Q(location_key="")
+                            )
+                        )
+                    )
+                ),
+                name="provenance_classification_consistent",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(country_code__isnull=True)
+                | models.Q(country_code__regex=r"^[A-Z]{2}$"),
                 name="provenance_country_code_format",
             ),
         ]
@@ -226,9 +289,13 @@ class Origin(models.Model):
         DONATION = "donation", "Donation"
         EXCHANGE = "exchange", "Exchange"
         UNKNOWN = "unknown", "Unknown"
-        ARTIFICIAL_FERTILIZATION_WILD = "artificial_fertilization_wild", "Artificial fertilization from wild individuals"
+        ARTIFICIAL_FERTILIZATION_WILD = (
+            "artificial_fertilization_wild",
+            "Artificial fertilization from wild individuals",
+        )
         ARTIFICIAL_FERTILIZATION_CAPTIVE = (
-            "artificial_fertilization_captive", "Artificial fertilization from captive individuals",
+            "artificial_fertilization_captive",
+            "Artificial fertilization from captive individuals",
         )
 
     source_type = models.CharField(
@@ -245,8 +312,12 @@ class Origin(models.Model):
         null=True,
         blank=True,
     )
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    latitude = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True
+    )
     technicians = models.CharField(max_length=250, blank=True)
     technique = models.CharField(max_length=250, blank=True)
 
@@ -262,7 +333,9 @@ class GlobalStrainIdentity(models.Model):
 
 
 class Strain(models.Model):
-    species = models.ForeignKey(Species, on_delete=models.PROTECT, related_name="strains")
+    species = models.ForeignKey(
+        Species, on_delete=models.PROTECT, related_name="strains"
+    )
     organization = models.ForeignKey(
         "organizations.Organization",
         on_delete=models.PROTECT,
@@ -307,15 +380,20 @@ class LocalStrainNumberCounter(models.Model):
     """Internal transaction-scoped allocation state; not a biological identity."""
 
     organization = models.ForeignKey(
-        "organizations.Organization", on_delete=models.PROTECT,
+        "organizations.Organization",
+        on_delete=models.PROTECT,
         related_name="local_strain_number_counters",
     )
     species = models.ForeignKey(
-        Species, on_delete=models.PROTECT,
+        Species,
+        on_delete=models.PROTECT,
         related_name="local_strain_number_counters",
     )
     biological_provenance = models.ForeignKey(
-        BiologicalProvenance, on_delete=models.PROTECT, null=True, blank=True,
+        BiologicalProvenance,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="local_strain_number_counters",
     )
     last_number = models.PositiveIntegerField(default=0)
@@ -366,17 +444,21 @@ class InstitutionStrainCreationRequest(models.Model):
     """
 
     organization = models.ForeignKey(
-        "organizations.Organization", on_delete=models.PROTECT,
+        "organizations.Organization",
+        on_delete=models.PROTECT,
         related_name="institution_strain_creation_requests",
     )
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
         related_name="institution_strain_creation_requests",
     )
     request_id = models.UUIDField()
     intent = models.JSONField()
     strain = models.OneToOneField(
-        Strain, on_delete=models.PROTECT, related_name="institution_creation_request",
+        Strain,
+        on_delete=models.PROTECT,
+        related_name="institution_creation_request",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -397,15 +479,19 @@ class SpeciesCodeChangeRequest(models.Model):
     """
 
     organization = models.ForeignKey(
-        "organizations.Organization", on_delete=models.PROTECT,
+        "organizations.Organization",
+        on_delete=models.PROTECT,
         related_name="species_code_change_requests",
     )
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
         related_name="species_code_change_requests",
     )
     profile = models.ForeignKey(
-        InstitutionSpecies, on_delete=models.PROTECT, related_name="code_change_requests",
+        InstitutionSpecies,
+        on_delete=models.PROTECT,
+        related_name="code_change_requests",
     )
     request_id = models.UUIDField()
     intent = models.JSONField()

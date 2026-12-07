@@ -197,6 +197,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(TAXONOMY_0012),
             [
+                "taxonomy.0016_provenance_locations",
                 "taxonomy.0015_provenance_country_acquisition_types",
                 "taxonomy.0014_speciescodechangerequest",
                 "taxonomy.0013_institutionstraincreationrequest",
@@ -455,7 +456,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     def test_single_guarded_rollback_is_still_allowed_without_its_evidence(self):
         box, identity = self.assigned_global_id()
-        target = ("taxonomy", "0014_speciescodechangerequest")
+        target = ("taxonomy", "0015_provenance_country_acquisition_types")
         plan = MigrationExecutor(connection).migration_plan([target])
         self.assertEqual(
             [
@@ -463,13 +464,13 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
-                ("taxonomy", "0015_provenance_country_acquisition_types", True),
+                ("taxonomy", "0016_provenance_locations", True),
             ],
         )
         before = self.snapshot()
         self.migrate(target)
         self.assertNotIn(
-            ("taxonomy", "0015_provenance_country_acquisition_types"),
+            ("taxonomy", "0016_provenance_locations"),
             MigrationExecutor(connection).loader.applied_migrations,
         )
         call_command("migrate", verbosity=0, interactive=False)
