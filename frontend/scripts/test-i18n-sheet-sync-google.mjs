@@ -9,10 +9,15 @@ import {
   TRANSLATIONS_TAB_TITLE,
 } from './i18n-sheet-catalog.mjs';
 import {
+  CATALOG_FIELDS,
   createSheetsClient,
+  hasBalancedParentheses,
   MissingTabError,
+  READ_FIELDS,
   resolveConfig,
+  SHEET_FIELDS,
   syncBotTabs,
+  WRITE_FIELDS,
 } from './i18n-sheet-sync-google.mjs';
 import {
   BACKUP_TAB_TITLE,
@@ -340,6 +345,51 @@ test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percen
     "'A+B'",
     "'À vérifier (sauvegarde)'",
   ]);
+});
+
+test('the read request sends the exact balanced fields mask', async () => {
+  const properties = [
+    {
+      title: TAB_TITLE,
+      sheetId: 0,
+      gridProperties: { rowCount: 10, columnCount: 10 },
+    },
+  ];
+  const urls = [];
+  const fetchImpl = async (url) => {
+    const auth = authFetch(url);
+    if (auth) return auth;
+    urls.push(url);
+    const ranges = new URL(url).searchParams.getAll('ranges');
+    return ranges.length
+      ? ok({
+          sheets: properties.map((tab) => ({
+            properties: tab,
+            data: [{ rowData: [] }],
+          })),
+        })
+      : ok({ sheets: properties.map((tab) => ({ properties: tab })) });
+  };
+  const client = await createSheetsClient(resolveConfig(env), fetchImpl);
+  await client.snapshot([TAB_TITLE]);
+  const readUrl = urls.find((url) => url.includes('ranges='));
+  assert.equal(
+    new URL(readUrl).searchParams.get('fields'),
+    'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue))))',
+  );
+});
+
+test('every fields mask the client sends has balanced parentheses', () => {
+  assert.deepEqual(SHEET_FIELDS, [CATALOG_FIELDS, READ_FIELDS, WRITE_FIELDS]);
+  for (const fields of SHEET_FIELDS)
+    assert.ok(
+      hasBalancedParentheses(fields),
+      `unbalanced fields mask: ${fields}`,
+    );
+  // The helper must reject the unbalanced mask that broke the live sync.
+  assert.equal(hasBalancedParentheses('a(b(c))'), true);
+  assert.equal(hasBalancedParentheses('a(b(c)'), false);
+  assert.equal(hasBalancedParentheses('a)b('), false);
 });
 
 test('a Google error surfaces the status enum but never the message or spreadsheet id', async () => {
