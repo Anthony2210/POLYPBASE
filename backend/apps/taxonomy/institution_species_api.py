@@ -315,8 +315,9 @@ class InstitutionSpeciesCodeChangePreviewAPIView(APIView):
 class CollectionLocationListAPIView(APIView):
     """The active institution's coded collection locations (BBB), for strain creation.
 
-    ``country`` is the location's recorded ISO country (or null); ``countries``
-    lists the accepted country identifiers, localized by the client.
+    Each row exposes the recorded ISO country, location label, and explicit
+    unknown flags. Legacy rows remain selectable without classification.
+    ``countries`` lists the accepted ISO codes, localized by the client.
     """
 
     permission_classes = [IsAuthenticated]

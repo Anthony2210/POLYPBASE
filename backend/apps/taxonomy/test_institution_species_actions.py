@@ -48,7 +48,7 @@ class InstitutionSpeciesActionTests(InstitutionSpeciesApiBase):
         return self.client.post(
             reverse("api_admin_institution_species_strains", args=[profile_id]),
             data=json.dumps({"request_id": str(uuid.uuid4()), "country": "FR",
-                             "country_name": "France", "bbb_code": "FRA"}),
+                             "location_label": "Brest Harbor", "bbb_code": "FRA"}),
             content_type="application/json", **self.headers(self.a),
         )
 

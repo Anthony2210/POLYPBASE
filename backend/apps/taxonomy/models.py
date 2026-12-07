@@ -163,11 +163,16 @@ class OrganizationProvenanceCode(models.Model):
         related_name="local_code_assignments",
     )
     code = models.CharField(max_length=3)
-    # ISO 3166-1 alpha-2 country of the collection location. Within one
-    # institution a country has exactly one BBB and a BBB exactly one country
-    # (with the two constraints above). NULL: no country recorded (legacy rows
-    # are never assigned one implicitly).
     country_code = models.CharField(max_length=2, null=True, blank=True, editable=False)
+    location_label = models.CharField(max_length=150, null=True, blank=True, editable=False)
+    location_key = models.TextField(null=True, editable=False)
+    country_unknown = models.BooleanField(default=False, db_default=False, editable=False)
+    location_unknown = models.BooleanField(default=False, db_default=False, editable=False)
+
+    @property
+    def is_classified(self):
+        # Legacy rows can have a recorded country but no location classification.
+        return self.location_label is not None or self.location_unknown
 
     class Meta:
         constraints = [
@@ -180,9 +185,23 @@ class OrganizationProvenanceCode(models.Model):
                 name="unique_provenance_code_per_organization_code",
             ),
             models.UniqueConstraint(
-                fields=["organization", "country_code"],
-                condition=models.Q(country_code__isnull=False),
-                name="unique_provenance_code_per_organization_country",
+                fields=["organization", "country_code", "location_key"],
+                condition=models.Q(country_code__isnull=False, location_key__isnull=False),
+                name="unique_provenance_country_location",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(location_label__isnull=True, location_key__isnull=True, country_unknown=False,
+                             location_unknown=False)
+                    | (
+                        (models.Q(country_code__isnull=False, country_unknown=False)
+                         | models.Q(country_code__isnull=True, country_unknown=True))
+                        & (models.Q(location_label__isnull=True, location_key__isnull=True, location_unknown=True)
+                           | (models.Q(location_label__isnull=False, location_key__isnull=False, location_unknown=False)
+                              & ~models.Q(location_label="") & ~models.Q(location_key="")))
+                    )
+                ),
+                name="provenance_classification_consistent",
             ),
             models.CheckConstraint(
                 condition=models.Q(country_code__isnull=True) | models.Q(country_code__regex=r"^[A-Z]{2}$"),

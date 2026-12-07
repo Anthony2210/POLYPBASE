@@ -1,8 +1,4 @@
-"""Strain creation from an institutional Species: AAA-BBB-X built by the server.
-
-Within one institution a country (ISO 3166-1 alpha-2) has exactly one BBB and a
-BBB exactly one country.
-"""
+"""Institutional strain creation, collection-location assignment, and replay."""
 
 import json
 import uuid
@@ -19,13 +15,14 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, close_old_connections, connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
 from django.urls import reverse
+from django.utils import timezone
 
 from config.migration_test_utils import MigrationExecutor
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.cultures.box_identity import USABLE, strain_box_identity
-from apps.cultures.models import Box
+from apps.cultures.models import Box, ThermalZone
 from apps.organizations.models import Organization
 
 from . import institution_strains
@@ -48,7 +45,7 @@ from .test_species_review_regressions import SpeciesReviewTransactionTestCase
 
 STRAINS_URL = "api_admin_institution_species_strains"
 LOCATIONS_URL = "api_admin_collection_locations"
-FRANCE = {"country": "FR", "country_name": "France", "bbb_code": "FRA"}
+FRANCE = {"country": "FR", "location_label": "Brest Harbor", "bbb_code": "FRA"}
 
 
 class InstitutionStrainBase(InstitutionSpeciesApiBase):
@@ -78,6 +75,9 @@ class InstitutionStrainBase(InstitutionSpeciesApiBase):
     def france(self, **kwargs):
         extra = kwargs.pop("extra", {})
         return self.create({**FRANCE, **extra}, **kwargs)
+
+    def reuse(self, location, *, extra=None, **kwargs):
+        return self.create({"link_collection_location": location.pk, **(extra or {})}, **kwargs)
 
     def location(self, organization, name, code, country=None):
         provenance = BiologicalProvenance.objects.create(name=name)
@@ -113,9 +113,9 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         self.assertEqual(created.json()["strain"]["code"], f"{code}-FRA-1")
         self.assertEqual(Strain.objects.filter(species=profile.species).count(), 1)
 
-    def test_new_country_creates_coded_location_strain_identity_and_audit(self):
+    def test_known_location_creates_strain_identity_and_audit(self):
         before_boxes = list(Box.objects.values())
-        response = self.create({"country": "fr", "country_name": "  France ", "bbb_code": "fra"})
+        response = self.create({"country": " fr ", "location_label": "  Brest   Harbor ", "bbb_code": " fra "})
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         strain = Strain.objects.get()
@@ -123,14 +123,16 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         self.assertEqual((strain.species_id, strain.organization_id, strain.origin_id), (self.species.pk, self.a.pk, None))
         location = OrganizationProvenanceCode.objects.get()
         self.assertEqual((location.organization_id, location.code, location.country_code,
-                          location.biological_provenance.name), (self.a.pk, "FRA", "FR", "France"))
+                          location.location_label), (self.a.pk, "FRA", "FR", "Brest Harbor"))
         identity = LocalStrainIdentity.objects.get(strain=strain)
         self.assertEqual((identity.species_code_assignment_id, identity.provenance_code_assignment_id),
                          (self.aaa.pk, location.pk))
-        self.assertEqual(strain_box_identity(strain, self.a)["status"], USABLE)
+        box_identity = strain_box_identity(strain, self.a)
+        self.assertEqual((box_identity["status"], box_identity["prefix"]), (USABLE, "AAU-FRA-1"))
         self.assertEqual(body["strain"], {
             "id": strain.pk, "code": "AAU-FRA-1", "name": "", "strain_number": "1", "active_box_count": 0,
-            "is_box_usable": True, "recorded_provenance_name": "France", "recorded_country_code": "FR",
+            "is_box_usable": True, "recorded_provenance_name": location.biological_provenance.name,
+                        "recorded_country_code": "FR",
             "is_owned": True,
         })
         self.assertEqual([item["code"] for item in body["strains"]], ["AAU-FRA-1"])
@@ -142,121 +144,225 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         ])
         strain_audit = AuditLog.objects.get(object_type="strain")
         self.assertEqual(strain_audit.description, "Strain created: AAU-FRA-1")
-        self.assertEqual(strain_audit.metadata, {
+        expected_metadata = {
             "institution_species_id": self.profile.pk, "species_id": self.species.pk, "code": "AAU-FRA-1",
             "species_code": "AAU", "collection_location_code": "FRA",
-            "collection_location_name": "France", "strain_number": 1, "country_code": "FR",
+            "collection_location_name": location.biological_provenance.name, "strain_number": 1, "country_code": "FR",
             "acquisition_type": None, "donor_institution": None, "latitude": None, "longitude": None,
             "name": None, "name_language": None,
-        })
+        }
+        self.assertEqual({key: strain_audit.metadata[key] for key in expected_metadata}, expected_metadata)
         self.assertEqual(list(Box.objects.values()), before_boxes)
 
-    def test_country_is_required(self):
-        for payload, expected in (
-            ({}, ["required"]), ({"country": ""}, ["required"]), ({"country": "France"}, ["invalid"]),
-            ({"country": "XX"}, ["invalid"]), ({"country": 33}, ["invalid"]),
-        ):
-            with self.subTest(payload=payload):
-                response = self.create({**payload, "bbb_code": "FRA"})
-                self.assertEqual(response.status_code, 400, response.content)
-                self.assertEqual(response.json()["country"], expected)
-        self.assertFalse(Strain.objects.exists())
-
-    def test_same_country_reuses_its_bbb_and_x_increments_within_species(self):
+    def test_known_location_reuses_normalized_metadata_or_explicit_id(self):
         self.assertEqual(self.france().status_code, 201)
-        # Once coded, the country alone is enough; a matching BBB is accepted.
-        codes = [self.create({"country": "FR"}).json()["strain"]["code"],
-                 self.create({"country": "FR", "bbb_code": "FRA"}).json()["strain"]["code"]]
-        self.assertEqual(codes, ["AAU-FRA-2", "AAU-FRA-3"])
+        location = OrganizationProvenanceCode.objects.get()
+        typed = self.create({"country": " fr ", "location_label": "  brest   harbor ", "bbb_code": " fra "})
+        explicit = self.reuse(location)
+        for response, code in ((typed, "AAU-FRA-2"), (explicit, "AAU-FRA-3")):
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertEqual(response.json()["strain"]["code"], code)
         self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
         self.assertEqual(BiologicalProvenance.objects.count(), 1)
+        location.refresh_from_db()
+        self.assertEqual(location.location_label, "Brest Harbor")
 
-    def test_same_country_cannot_receive_a_second_bbb(self):
-        france = self.location(self.a, "France", "FRA", "FR")
-        response = self.create({"country": "FR", "bbb_code": "FRX"})
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json(), {"code": "country_already_coded", "collection_location": {
-            "id": france.pk, "code": "FRA", "name": "France", "country": "FR"}})
-        other = self.location(self.a, "Legacy", "LEG")
-        linked = self.create({"country": "FR", "link_collection_location": other.pk})
-        self.assertEqual(linked.json()["code"], "country_already_coded")
-        self.assertFalse(Strain.objects.exists())
-        self.assertIsNone(OrganizationProvenanceCode.objects.get(pk=other.pk).country_code)
+    def test_location_conflicts_return_the_existing_row_without_writes(self):
+        self.assertEqual(self.france().status_code, 201)
+        existing, = self.client.get(reverse(LOCATIONS_URL), **self.headers(self.a)).json()["collection_locations"]
+        before = (_snapshot(), list(AuditLog.objects.values()))
+        for change, code in (
+            ({"location_label": " brest  HARBOR ", "bbb_code": "FRX"}, "collection_location_name_taken"),
+            ({"location_label": "Different Harbor"}, "collection_location_code_taken"),
+            ({"country": "JP"}, "collection_location_code_taken"),
+        ):
+            with self.subTest(change=change):
+                response = self.france(extra=change)
+                self.assertEqual((response.status_code, response.json()), (409, {
+                    "code": code, "collection_location": existing,
+                }))
+        self.assertEqual((_snapshot(), list(AuditLog.objects.values())), before)
+        self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
+        self.assertEqual(InstitutionStrainCreationRequest.objects.count(), 1)
 
-    def test_same_bbb_cannot_represent_two_countries(self):
-        france = self.location(self.a, "France", "FRA", "FR")
-        response = self.create({"country": "JP", "country_name": "Japon", "bbb_code": "FRA"})
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "collection_location_code_taken")
-        self.assertEqual(response.json()["collection_location"]["country"], "FR")
-        # Linking a location that already has a country never replaces it.
-        response = self.create({"country": "JP", "link_collection_location": france.pk})
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "collection_location_country_conflict")
-        france.refresh_from_db()
-        self.assertEqual((france.code, france.country_code), ("FRA", "FR"))
-        self.assertFalse(Strain.objects.exists())
-
-    def test_database_enforces_one_bbb_per_country_and_valid_codes(self):
-        self.location(self.a, "France", "FRA", "FR")
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            self.location(self.a, "France bis", "FRB", "FR")
+    def test_database_rejects_noncanonical_country_codes(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             self.location(self.a, "Bad", "BAD", "fr")
-        # Each institution keeps its own correspondence.
-        self.location(self.b, "France", "FRX", "FR")
-        self.assertEqual(OrganizationProvenanceCode.objects.filter(country_code="FR").count(), 2)
 
-    def test_different_countries_get_distinct_mappings(self):
+    def test_same_country_different_labels_and_same_label_different_countries_are_distinct(self):
+        for payload, code in (
+            (FRANCE, "AAU-FRA-1"), ({**FRANCE, "location_label": "Different Harbor", "bbb_code": "FRX"}, "AAU-FRX-1"),
+            ({**FRANCE, "country": "JP", "bbb_code": "JPN"}, "AAU-JPN-1"),
+        ):
+            response = self.create(payload)
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertEqual(response.json()["strain"]["code"], code)
+        self.assertEqual(set(OrganizationProvenanceCode.objects.values_list("country_code", "code")),
+                         {("FR", "FRA"), ("FR", "FRX"), ("JP", "JPN")})
+
+    def test_multiple_species_share_the_location_with_independent_x(self):
         self.assertEqual(self.france().status_code, 201)
-        japan = self.create({"country": "JP", "country_name": "Japon", "bbb_code": "JPN"})
-        self.assertEqual(japan.json()["strain"]["code"], "AAU-JPN-1")
-        self.assertEqual(sorted(OrganizationProvenanceCode.objects.values_list("country_code", "code")),
-                         [("FR", "FRA"), ("JP", "JPN")])
-
-    def test_multiple_species_share_the_country_mapping_with_independent_x(self):
-        self.france()
-        self.create({"country": "FR"})
-        response = self.create({"country": "FR"}, profile=self.other_profile)
+        location = OrganizationProvenanceCode.objects.get()
+        self.assertEqual(self.reuse(location).status_code, 201)
+        response = self.reuse(location, profile=self.other_profile)
+        self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["strain"]["code"], "CAN-FRA-1")
         self.assertEqual(LocalStrainNumberCounter.objects.count(), 2)
         self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
         self.assertEqual(set(Strain.objects.values_list("origin_code", flat=True)), {"FRA"})
 
-    def test_legacy_location_without_country_is_linked_only_on_request(self):
-        legacy = self.location(self.a, "France", "FRA")
-        # A new mapping never duplicates a recorded name or code silently.
-        same_name = self.create({"country": "FR", "country_name": "france", "bbb_code": "FRX"})
-        self.assertEqual(same_name.status_code, 409)
-        self.assertEqual(same_name.json()["code"], "collection_location_name_taken")
-        self.assertEqual(same_name.json()["collection_location"], {
-            "id": legacy.pk, "code": "FRA", "name": "France", "country": None})
-        same_code = self.create({"country": "FR", "country_name": "Hexagone", "bbb_code": "FRA"})
-        self.assertEqual(same_code.json()["code"], "collection_location_code_taken")
-        self.assertIsNone(OrganizationProvenanceCode.objects.get().country_code)
-        self.assertFalse(AuditLog.objects.exists())
-        # Explicit link: the existing BBB becomes this country's BBB, nothing is recoded.
-        legacy_strain = Strain.objects.create(species=self.species, organization=self.a, code="AAU-FRA-1",
-                                              number=1, origin_code="FRA")
-        response = self.create({"country": "FR", "link_collection_location": legacy.pk})
-        self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(response.json()["strain"]["code"], "AAU-FRA-2")
-        legacy.refresh_from_db()
-        self.assertEqual((legacy.code, legacy.country_code), ("FRA", "FR"))
-        legacy_strain.refresh_from_db()
-        self.assertEqual(legacy_strain.code, "AAU-FRA-1")
-        link_audit = AuditLog.objects.get(object_type="organization_provenance_code")
-        self.assertEqual((link_audit.action, link_audit.metadata["before"], link_audit.metadata["after"]),
-                         ("update", {"country_code": None}, {"country_code": "FR"}))
-        self.assertEqual(self.create({"country": "FR"}).json()["strain"]["code"], "AAU-FRA-3")
+    def test_unclassified_location_must_be_selected_by_id_and_is_never_updated(self):
+        for country, code in ((None, "LEG"), ("FR", "FRA")):
+            with self.subTest(country=country):
+                legacy = self.location(self.a, "Brest Harbor", code, country)
+                legacy_strain = Strain.objects.create(species=self.species, organization=self.a, code=f"AAU-{code}-1",
+                                                      number=1, origin_code=code)
+                Box.objects.create(organization=self.a, strain=legacy_strain, global_code=f"AAU-{code}-1.001",
+                                   box_number="001")
+                location_before = OrganizationProvenanceCode.objects.values().get(pk=legacy.pk)
+                provenance_before = BiologicalProvenance.objects.values().get(pk=legacy.biological_provenance_id)
+                before = _snapshot()
+                audit_count = AuditLog.objects.count()
+                typed = self.france(extra={"bbb_code": code})
+                self.assertEqual(typed.status_code, 409, typed.content)
+                self.assertEqual(typed.json()["code"], "collection_location_code_taken")
+                self.assertEqual(typed.json()["collection_location"]["id"], legacy.pk)
+                self.assertEqual(AuditLog.objects.count(), audit_count)
+                response = self.reuse(legacy)
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()["strain"]["code"], f"AAU-{code}-2")
+                self.assertEqual(OrganizationProvenanceCode.objects.values().get(pk=legacy.pk), location_before)
+                self.assertEqual(BiologicalProvenance.objects.values().get(pk=legacy.biological_provenance_id),
+                                 provenance_before)
+                after = _snapshot()
+                self.assertEqual(after["boxes"], before["boxes"])
+                self.assertEqual([row for row in after["strains"] if row["pk"] != response.json()["strain"]["id"]],
+                                 before["strains"])
+                self.assertEqual(AuditLog.objects.count(), audit_count + 1)
+        self.assertFalse(AuditLog.objects.exclude(object_type="strain").exists())
 
-    def test_bbb_is_required_for_a_new_country(self):
-        response = self.create({"country": "FR"})
-        self.assertEqual((response.status_code, response.json()), (400, {"bbb_code": ["required"]}))
-        self.assertFalse(OrganizationProvenanceCode.objects.exists())
+    def test_country_alone_requires_both_code_and_location_even_if_already_coded(self):
+        expected = (400, {"bbb_code": ["required"], "location_label": ["required"]})
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                if existing:
+                    self.assertEqual(self.france().status_code, 201)
+                response = self.create({"country": "FR"})
+                self.assertEqual((response.status_code, response.json()), expected)
+                self.assertEqual(Strain.objects.count(), int(existing))
+
+    def test_unclassified_name_does_not_reserve_a_different_bbb(self):
+        legacy = self.location(self.a, "Brest Harbor", "LEG", "FR")
+        before = OrganizationProvenanceCode.objects.values().get(pk=legacy.pk)
+        response = self.france()
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["strain"]["code"], "AAU-FRA-1")
+        self.assertEqual(OrganizationProvenanceCode.objects.values().get(pk=legacy.pk), before)
+
+    def test_typed_location_field_errors_are_stable(self):
+        cases = (
+            ("country", "required", (None, "")),
+            ("country", "invalid", ("France", "XX", 33)),
+            ("location_label", "required", (None, "", "  ")),
+            ("location_label", "invalid", (42,)),
+            ("location_label", "too_long", ("x" * 151,)),
+            ("bbb_code", "required", (None, "")),
+            ("bbb_code", "invalid_format", ("FR1", "AB", "ABCD", "ÉAB", 123)),
+            ("country_unknown", "invalid", (None, 0, 1, "true", "false")),
+            ("location_unknown", "invalid", (None, 0, 1, "true", "false")),
+            ("country_name", "not_allowed", ("France",)),
+        )
+        for field, error, values in cases:
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    response = self.france(extra={field: value})
+                    self.assertEqual((response.status_code, response.json()), (400, {field: [error]}))
+        for value in ("1", True, 0, -1):
+            with self.subTest(link_collection_location=value):
+                response = self.create({"link_collection_location": value})
+                self.assertEqual((response.status_code, response.json()),
+                                 (400, {"link_collection_location": ["invalid"]}))
+        for model in (Strain, OrganizationProvenanceCode, InstitutionStrainCreationRequest, AuditLog):
+            self.assertFalse(model.objects.exists(), model.__name__)
+
+    def test_location_input_modes_are_mutually_exclusive(self):
+        legacy = self.location(self.a, "Legacy harbor", "LEG")
+        before = OrganizationProvenanceCode.objects.values().get()
+        for field, value in (("country", "FR"), ("country", None), ("bbb_code", "LEG"),
+                             ("location_label", "Legacy harbor"), ("location_label", ""),
+                             ("country_unknown", False), ("location_unknown", False)):
+            with self.subTest(field=field):
+                response = self.reuse(legacy, extra={field: value})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertTrue({field, "link_collection_location"}.intersection(response.json()), response.content)
+        for field, flag in (("country", "country_unknown"), ("location_label", "location_unknown")):
+            for value in (FRANCE[field], None, ""):
+                with self.subTest(flag=flag, value=value):
+                    response = self.france(extra={field: value, flag: True})
+                    self.assertEqual(response.status_code, 400, response.content)
+                    self.assertTrue({field, flag}.intersection(response.json()), response.content)
+            with self.subTest(flag=flag, unknown=False):
+                payload = {key: value for key, value in FRANCE.items() if key != field}
+                response = self.create({**payload, flag: False})
+                self.assertEqual((response.status_code, response.json()), (400, {field: ["required"]}))
+        self.assertEqual(OrganizationProvenanceCode.objects.values().get(), before)
+        self.assertFalse(Strain.objects.exists())
+        self.assertFalse(AuditLog.objects.exists())
+
+    def test_unknown_provenance_reuses_matching_code_without_reserving_other_codes(self):
+        scenarios = (
+            ("UNK", "UNA", {"country_unknown": True, "location_unknown": True}, (None, None, True, True)),
+            ("UNC", "UNB", {"country_unknown": True, "location_label": "Brest Harbor"},
+             (None, "Brest Harbor", True, False)),
+            ("UNL", "UND", {"country": "FR", "location_unknown": True}, ("FR", None, False, True)),
+        )
+        for first_code, second_code, provenance, fields in scenarios:
+            with self.subTest(provenance=provenance):
+                normalized = dict(provenance)
+                if "country" in normalized:
+                    normalized["country"] = " fr "
+                if "location_label" in normalized:
+                    normalized["location_label"] = " Brest   Harbor "
+                for code, values, expected in (
+                    (first_code, provenance, f"AAU-{first_code}-1"),
+                    (f" {first_code.lower()} ", normalized, f"AAU-{first_code}-2"),
+                    (second_code, provenance, f"AAU-{second_code}-1"),
+                ):
+                    response = self.create({**values, "bbb_code": code})
+                    self.assertEqual(response.status_code, 201, response.content)
+                    self.assertEqual(response.json()["strain"]["code"], expected)
+                for code in (first_code, second_code):
+                    location = OrganizationProvenanceCode.objects.get(code=code)
+                    self.assertEqual((location.country_code, location.location_label, location.country_unknown,
+                                      location.location_unknown), fields)
+        self.assertEqual(OrganizationProvenanceCode.objects.count(), 6)
+        self.assertEqual(AuditLog.objects.filter(object_type="organization_provenance_code").count(), 6)
+        for payload in (
+            {"bbb_code": "UNK", "country_unknown": True, "location_label": "Brest Harbor"},
+            {"bbb_code": "UNK", "country": "FR", "location_unknown": True},
+        ):
+            response = self.create(payload)
+            self.assertEqual(response.status_code, 409, response.content)
+            self.assertEqual(response.json()["code"], "collection_location_code_taken")
+            self.assertEqual(response.json()["collection_location"]["code"], "UNK")
+        self.assertEqual(Strain.objects.count(), 9)
+
+    def test_unknown_provenance_keeps_the_automatic_box_prefix_rule(self):
+        created = self.create({"bbb_code": " unk ", "country_unknown": True, "location_unknown": True})
+        self.assertEqual(created.status_code, 201, created.content)
+        strain = created.json()["strain"]
+        self.assertEqual(strain["code"], "AAU-UNK-1")
+        zone = ThermalZone.objects.create(organization=self.a, name="Box test zone")
+        response = self.client.post(reverse("api_box_automatic"), {
+            "strain": strain["id"], "thermal_zone": zone.pk, "entered_on": timezone.localdate().isoformat(),
+            "request_id": str(uuid.uuid4()), "initial_polyp_count": 1,
+        }, content_type="application/json", **self.headers(self.a))
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["global_code"], "AAU-UNK-1.001")
+        self.assertEqual(Box.objects.get().strain_id, strain["id"])
 
     def test_existing_identifiers_are_never_reused_or_rewritten(self):
-        self.location(self.a, "France", "FRA", "FR")
+        location = self.location(self.a, "France", "FRA", "FR")
         # Historical identifiers anywhere: unowned legacy code, zero-padded X, a
         # Box Local ID of another Species, and another institution's Strain.
         legacy = Strain.objects.create(species=self.species, code="AAU-FRA-01")
@@ -265,7 +371,7 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         Box.objects.create(organization=self.b, strain=old, global_code="AAU-FRA-2.001", box_number="001")
         Strain.objects.create(species=self.other_species, organization=self.b, code="AAU-FRA-3")
         before = _snapshot()
-        response = self.create({"country": "FR"})
+        response = self.reuse(location)
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["strain"]["code"], "AAU-FRA-4")
         after = _snapshot()
@@ -285,15 +391,15 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         origin = strain.origin
         self.assertEqual((origin.source_type, origin.origin_institution_name, origin.latitude, origin.longitude),
                          ("donation", "Aquarium externe", Decimal("48.390001"), Decimal("-4.486000")))
-        # The same country can hold Strains with distinct coordinates.
-        second = self.create({"country": "FR", "acquisition_type": "field_collection",
-                              "latitude": 0, "longitude": 0})
+        # Strains using the same coded location can have distinct coordinates.
+        location = OrganizationProvenanceCode.objects.get()
+        second = self.reuse(location, extra={"acquisition_type": "field_collection", "latitude": 0, "longitude": 0})
         self.assertEqual(second.status_code, 201, second.content)
         zero = Strain.objects.get(pk=second.json()["strain"]["id"]).origin
         self.assertEqual((zero.source_type, zero.latitude, zero.longitude, zero.origin_institution_name),
                          ("field_collection", Decimal("0"), Decimal("0"), ""))
         for kind in ("artificial_fertilization_wild", "artificial_fertilization_captive"):
-            created = self.create({"country": "FR", "acquisition_type": kind})
+            created = self.reuse(location, extra={"acquisition_type": kind})
             self.assertEqual(Strain.objects.get(pk=created.json()["strain"]["id"]).origin.source_type, kind)
         detail = self.client.get(reverse("api_admin_institution_species_detail", args=[self.profile.pk]),
                                  **self.headers(self.a)).json()
@@ -328,8 +434,7 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
             ({"code": "AAU-FRA-9"}, {"code": ["not_allowed"]}),
             ({"number": 9}, {"number": ["not_allowed"]}),
             ({"collection_location": 1}, {"collection_location": ["not_allowed"]}),
-            ({"bbb_code": "FR1"}, {"bbb_code": ["invalid_format"]}),
-            ({"link_collection_location": 1}, {"link_collection_location": ["exclusive_with_bbb_code"]}),
+
             ({"request_id": "not-a-uuid"}, {"request_id": ["invalid"]}),
             ({"request_id": None}, {"request_id": ["invalid"]}),
         ]
@@ -338,9 +443,7 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
                 response = self.create({**FRANCE, **extra})
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(response.json(), expected)
-        for value in ("0", True, 0):
-            response = self.create({"country": "FR", "link_collection_location": value})
-            self.assertEqual(response.json(), {"link_collection_location": ["invalid"]})
+
         self.assertFalse(Strain.objects.exists())
         self.assertFalse(OrganizationProvenanceCode.objects.exists())
 
@@ -350,7 +453,7 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         strain = Strain.objects.get(pk=named.json()["strain"]["id"])
         self.assertEqual(list(strain.translations.values_list("language_code", "name")), [("fr", "Lignée Brest")])
         self.assertEqual(named.json()["strain"]["name"], "Lignée Brest")
-        unnamed = self.create({"country": "FR", "name": "   ", "name_language": "fr"})
+        unnamed = self.reuse(OrganizationProvenanceCode.objects.get(), extra={"name": "   ", "name_language": "fr"})
         self.assertEqual(unnamed.status_code, 201, unnamed.content)
         self.assertEqual(unnamed.json()["strain"]["name"], "")
         self.assertEqual(unnamed.json()["strain"]["strain_number"], "2")
@@ -366,54 +469,63 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         self.assertEqual(list(StrainTranslation.objects.filter(strain=legacy).values()), before)
 
     def test_unusable_identifiers_are_refused_without_writes(self):
-        self.location(self.a, "Legacy location", "BR", "BE")
-        response = self.create({"country": "BE"})
+        legacy = self.location(self.a, "Legacy location", "BR", "BE")
+        response = self.reuse(legacy)
         self.assertEqual((response.status_code, response.json()), (409, {"code": "collection_location_code_unusable"}))
         self.aaa.code = "AU"
         self.aaa.save()
-        self.location(self.a, "France", "FRA", "FR")
-        response = self.create({"country": "FR"})
+        response = self.france()
         self.assertEqual((response.status_code, response.json()), (409, {"code": "species_code_unusable"}))
         self.aaa.delete()
-        response = self.create({"country": "FR"})
+        response = self.france()
         self.assertEqual((response.status_code, response.json()), (409, {"code": "species_code_missing"}))
         self.assertFalse(Strain.objects.exists())
         self.assertFalse(LocalStrainNumberCounter.objects.exists())
         self.assertFalse(AuditLog.objects.exists())
 
     def test_permissions_and_institution_isolation(self):
-        self.location(self.a, "France", "FRA", "FR")
+        self.assertEqual(self.france().status_code, 201)
+        location = OrganizationProvenanceCode.objects.get()
         b_location = self.location(self.b, "Private B location", "PRB", "JP")
         for user in (self.tech, self.viewer, self.b_admin):
             with self.subTest(user=user.username):
-                self.assertEqual(self.create({"country": "FR"}, user=user).status_code, 403)
+                self.assertEqual(self.reuse(location, user=user).status_code, 403)
         # B's admin cannot reach A's profile, even with its own context.
-        self.assertEqual(self.create({"country": "JP"}, organization=self.b).status_code, 404)
-        # Another institution's country mapping is never visible or reusable.
-        foreign = self.create({"country": "JP"})
-        self.assertEqual((foreign.status_code, foreign.json()), (400, {"bbb_code": ["required"]}))
-        foreign_link = self.create({"country": "JP", "link_collection_location": b_location.pk})
+        self.assertEqual(self.reuse(b_location, organization=self.b).status_code, 404)
+        foreign_link = self.reuse(b_location)
         self.assertEqual((foreign_link.status_code, foreign_link.json()),
                          (400, {"link_collection_location": ["not_found"]}))
-        # The same BBB stays available to A for another country.
-        self.assertEqual(self.create({"country": "JP", "country_name": "Japon", "bbb_code": "PRB"}).status_code, 201)
+        # The same BBB stays available to A for a new typed location.
+        self.assertEqual(self.create({"country": "JP", "location_label": "Tokyo Bay", "bbb_code": "PRB"}).status_code,
+                         201)
         self.assertEqual(OrganizationProvenanceCode.objects.get(pk=b_location.pk).organization_id, self.b.pk)
         self.client.force_login(self.admin)
         missing_context = self.client.post(reverse(STRAINS_URL, args=[self.profile.pk]),
-                                           data=json.dumps({"country": "FR"}),
+                                           data=json.dumps({"request_id": str(uuid.uuid4()),
+                                                            "link_collection_location": location.pk}),
                                            content_type="application/json")
         self.assertEqual(missing_context.status_code, 403)
 
     def test_locations_list_is_scoped_admin_only_and_lists_countries(self):
-        self.location(self.a, "France", "FRA", "FR")
-        self.location(self.a, "Lagune", "LAG")
+        self.assertEqual(self.france().status_code, 201)
+        known = OrganizationProvenanceCode.objects.get()
+        legacy = self.location(self.a, "Lagune", "LAG")
+        self.assertEqual(self.create({"bbb_code": "UNK", "country_unknown": True, "location_unknown": True}).status_code,
+                         201)
+        unknown = OrganizationProvenanceCode.objects.get(code="UNK")
         self.location(self.b, "Private B location", "PRB", "JP")
         self.client.force_login(self.admin)
         response = self.client.get(reverse(LOCATIONS_URL), **self.headers(self.a))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([(item["code"], item["name"], item["country"])
-                          for item in response.json()["collection_locations"]],
-                         [("FRA", "France", "FR"), ("LAG", "Lagune", None)])
+        self.assertEqual(response.json()["collection_locations"], [
+            {"id": known.pk, "code": "FRA", "name": known.biological_provenance.name, "country": "FR",
+             "location_label": "Brest Harbor", "country_unknown": False, "location_unknown": False,
+             "is_classified": True},
+            {"id": legacy.pk, "code": "LAG", "name": "Lagune", "country": None,
+             "location_label": None, "country_unknown": False, "location_unknown": False, "is_classified": False},
+            {"id": unknown.pk, "code": "UNK", "name": unknown.biological_provenance.name, "country": None,
+             "location_label": None, "country_unknown": True, "location_unknown": True, "is_classified": True},
+        ])
         self.assertEqual(response.json()["countries"], list(ISO_3166_ALPHA2_CODES))
         self.assertNotIn("Private B", response.content.decode())
         for user in (self.tech, self.viewer):
@@ -429,13 +541,16 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
                       Origin, StrainTranslation):
             self.assertFalse(model.objects.exists(), model.__name__)
 
-    def test_failed_link_rolls_back_the_country(self):
+    def test_failed_reuse_does_not_write_to_the_legacy_location(self):
         legacy = self.location(self.a, "France", "FRA")
+        before = OrganizationProvenanceCode.objects.values().get()
         with patch.object(institution_strains, "create_local_strain_identity",
                           side_effect=ValidationError("boom", code="identity_exists")):
-            self.create({"country": "FR", "link_collection_location": legacy.pk})
-        self.assertIsNone(OrganizationProvenanceCode.objects.get().country_code)
-        self.assertFalse(AuditLog.objects.exists())
+            response = self.reuse(legacy)
+        self.assertEqual((response.status_code, response.json()), (409, {"code": "strain_identity_invalid"}))
+        self.assertEqual(OrganizationProvenanceCode.objects.values().get(), before)
+        for model in (Strain, LocalStrainNumberCounter, InstitutionStrainCreationRequest, AuditLog):
+            self.assertFalse(model.objects.exists(), model.__name__)
 
     def test_manual_legacy_creation_is_closed(self):
         self.client.force_login(self.admin)
@@ -456,17 +571,16 @@ class InstitutionStrainIdempotencyTests(InstitutionStrainBase):
     """Durable request idempotency for institutional Strain creation."""
 
     def test_replay_returns_the_recorded_strain_without_allocating_again(self):
-        self.location(self.a, "France", "FRA", "FR")
         key = uuid.uuid4()
-        payload = {"country": "FR", "acquisition_type": "donation", "donor_institution": "Aquarium",
+        payload = {**FRANCE, "acquisition_type": "donation", "donor_institution": "Aquarium",
                    "latitude": "1.5", "longitude": "2", "name": "Nom", "name_language": "fr"}
         first = self.create(payload, request_id=key)
         self.assertEqual(first.status_code, 201, first.content)
         before = _snapshot()
         counts = (Origin.objects.count(), StrainTranslation.objects.count(), AuditLog.objects.count())
         # Equivalent normalized values are the same intent.
-        replay = self.create({**payload, "country": " fr ", "latitude": 1.5, "longitude": "2.000000",
-                              "name": " Nom "}, request_id=key)
+        replay = self.create({**payload, "country": " fr ", "location_label": " Brest   Harbor ", "bbb_code": " fra ",
+                              "latitude": 1.5, "longitude": "2.000000", "name": " Nom "}, request_id=key)
         self.assertEqual(replay.status_code, 200, replay.content)
         self.assertEqual(replay.json()["strain"]["id"], first.json()["strain"]["id"])
         self.assertEqual(Strain.objects.count(), 1)
@@ -475,7 +589,7 @@ class InstitutionStrainIdempotencyTests(InstitutionStrainBase):
         self.assertEqual((Origin.objects.count(), StrainTranslation.objects.count(), AuditLog.objects.count()), counts)
         self.assertEqual(_snapshot(), before)
 
-    def test_replay_of_a_new_country_does_not_create_a_second_location(self):
+    def test_replay_of_new_location_does_not_create_a_second_location(self):
         key = uuid.uuid4()
         first = self.france(request_id=key)
         self.assertEqual(first.status_code, 201, first.content)
@@ -487,27 +601,49 @@ class InstitutionStrainIdempotencyTests(InstitutionStrainBase):
         self.assertEqual(Strain.objects.count(), 1)
         self.assertEqual(AuditLog.objects.count(), 3)
 
+    def test_legacy_country_name_is_accepted_only_to_replay_an_old_receipt(self):
+        location = self.location(self.a, "France", "FRA", "FR")
+        first = self.reuse(location)
+        self.assertEqual(first.status_code, 201, first.content)
+        receipt = InstitutionStrainCreationRequest.objects.get()
+        old_payload = {"country": "FR", "country_name": "France", "bbb_code": "FRA"}
+        receipt.intent = {
+            "profile": self.profile.pk, **old_payload,
+            **dict.fromkeys(("link_collection_location", "acquisition_type", "donor_institution",
+                             "latitude", "longitude", "name", "name_language")),
+        }
+        receipt.save(update_fields=["intent"])
+        before = (_snapshot(), list(AuditLog.objects.values()), list(OrganizationProvenanceCode.objects.values()))
+        replay = self.create(old_payload, request_id=receipt.request_id)
+        self.assertEqual(replay.status_code, 200, replay.content)
+        self.assertEqual(replay.json()["strain"]["id"], first.json()["strain"]["id"])
+        fresh = self.create(old_payload)
+        self.assertEqual(fresh.status_code, 400, fresh.content)
+        self.assertEqual(fresh.json()["country_name"], ["not_allowed"])
+        self.assertEqual((_snapshot(), list(AuditLog.objects.values()),
+                          list(OrganizationProvenanceCode.objects.values())), before)
+        self.assertEqual(InstitutionStrainCreationRequest.objects.count(), 1)
+
     def test_same_key_with_a_different_intent_is_a_conflict(self):
-        self.location(self.a, "France", "FRA", "FR")
         key = uuid.uuid4()
-        self.assertEqual(self.create({"country": "FR"}, request_id=key).status_code, 201)
-        for change in ({"country": "JP", "bbb_code": "JPN"}, {"country": "FR", "name": "N", "name_language": "fr"},
-                       {"country": "FR", "acquisition_type": "field_collection"},
-                       {"country": "FR", "latitude": 1, "longitude": 1}):
+        self.assertEqual(self.france(request_id=key).status_code, 201)
+        for change in ({"country": "JP", "bbb_code": "JPN"}, {"location_label": "Different Harbor"},
+                       {"name": "N", "name_language": "fr"}, {"acquisition_type": "field_collection"},
+                       {"latitude": 1, "longitude": 1}):
             with self.subTest(change=change):
-                conflict = self.create(change, request_id=key)
+                conflict = self.france(extra=change, request_id=key)
                 self.assertEqual((conflict.status_code, conflict.json()),
                                  (409, {"code": "strain_creation_request_conflict"}))
         # Another profile with the same key is also a materially different intent.
-        other = self.create({"country": "FR"}, profile=self.other_profile, request_id=key)
+        other = self.france(profile=self.other_profile, request_id=key)
         self.assertEqual(other.status_code, 409)
         self.assertEqual(Strain.objects.count(), 1)
         self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
 
     def test_distinct_keys_allow_intentional_separate_strains(self):
-        self.location(self.a, "France", "FRA", "FR")
-        first = self.create({"country": "FR"}, request_id=uuid.uuid4())
-        second = self.create({"country": "FR"}, request_id=uuid.uuid4())
+        location = self.location(self.a, "France", "FRA", "FR")
+        first = self.reuse(location, request_id=uuid.uuid4())
+        second = self.reuse(location, request_id=uuid.uuid4())
         self.assertEqual(first.json()["strain"]["code"], "AAU-FRA-1")
         self.assertEqual(second.json()["strain"]["code"], "AAU-FRA-2")
         self.assertEqual(Strain.objects.count(), 2)
@@ -517,12 +653,12 @@ class InstitutionStrainIdempotencyTests(InstitutionStrainBase):
             organization=self.b, species=self.species, scientific_name="Aurelia aurita",
         )
         OrganizationSpeciesCode.objects.create(organization=self.b, species=self.species, code="AUB")
-        self.location(self.a, "France", "FRA", "FR")
-        self.location(self.b, "France", "PRB", "FR")
+        a_location = self.location(self.a, "France", "FRA", "FR")
+        b_location = self.location(self.b, "France", "PRB", "FR")
         key = uuid.uuid4()
-        self.assertEqual(self.create({"country": "FR"}, request_id=key).status_code, 201)
+        self.assertEqual(self.reuse(a_location, request_id=key).status_code, 201)
         # The same key in another institution is a different scope, never a replay.
-        response = self.create({"country": "FR"}, organization=self.b, profile=b_profile, request_id=key)
+        response = self.reuse(b_location, organization=self.b, profile=b_profile, request_id=key)
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["strain"]["code"], "AUB-PRB-1")
         self.assertEqual(Strain.objects.count(), 2)
@@ -564,6 +700,11 @@ class InstitutionStrainConcurrencyTests(SpeciesReviewTransactionTestCase):
                 organization=organization, species=species, scientific_name=species.scientific_name,
             )
 
+    def second_admin(self, organization):
+        user = get_user_model().objects.create_user(username="second-race-admin", email="second@example.org")
+        OrganizationMembership.objects.create(user=user, organization=organization, role=OrganizationMembership.Role.ADMIN)
+        return user
+
     def run_parallel(self, calls):
         barrier = Barrier(len(calls))
 
@@ -571,10 +712,10 @@ class InstitutionStrainConcurrencyTests(SpeciesReviewTransactionTestCase):
             close_old_connections()
             try:
                 barrier.wait(timeout=10)
-                organization, data = call
+                organization, data, *actors = call
                 try:
                     strain, created = institution_strains.create_institution_strain(
-                        user=self.admins[organization.pk], organization=organization,
+                        user=actors[0] if actors else self.admins[organization.pk], organization=organization,
                         profile_pk=self.profiles[organization.pk].pk, data=data,
                     )
                 except institution_strains.InstitutionSpeciesConflict as error:
@@ -586,25 +727,36 @@ class InstitutionStrainConcurrencyTests(SpeciesReviewTransactionTestCase):
         with ThreadPoolExecutor(max_workers=len(calls)) as pool:
             return [future.result(timeout=30) for future in [pool.submit(worker, call) for call in calls]]
 
-    def lagoon(self):
-        return {"request_id": str(uuid.uuid4()), "country": "NC", "country_name": "Lagoon", "bbb_code": "LAG"}
+    def lagoon(self, **extra):
+        return {"request_id": str(uuid.uuid4()), "country": "NC", "location_label": "South Lagoon",
+                "bbb_code": "LAG", **extra}
 
-    def test_concurrent_first_use_of_a_country_creates_one_bbb(self):
+    def test_concurrent_first_use_of_a_location_creates_one_bbb(self):
         results = self.run_parallel([(self.a, self.lagoon()) for _ in range(3)])
         self.assertEqual(sorted(code for code, _created in results), ["RAC-LAG-1", "RAC-LAG-2", "RAC-LAG-3"])
         self.assertEqual(OrganizationProvenanceCode.objects.filter(organization=self.a).count(), 1)
         self.assertEqual(LocalStrainIdentity.objects.count(), 3)
         self.assertEqual(AuditLog.objects.filter(object_type="strain").count(), 3)
 
-    def test_concurrent_conflicting_bbbs_for_one_country_never_create_two(self):
+    def test_concurrent_conflicting_bbbs_for_one_location_never_create_two(self):
         results = self.run_parallel([
-            (self.a, {"request_id": str(uuid.uuid4()), "country": "NC", "country_name": "Lagoon", "bbb_code": code})
-            for code in ("LAG", "LGN")
+            (self.a, self.lagoon()),
+            (self.a, self.lagoon(bbb_code="LGN", location_label="south   LAGOON"), self.second_admin(self.a)),
         ])
         conflicts = [value for kind, value in results if kind == "conflict"]
-        self.assertEqual(conflicts, ["country_already_coded"])
+        self.assertEqual(conflicts, ["collection_location_name_taken"])
         self.assertIn(next(kind for kind, _value in results if kind != "conflict"), ("RAC-LAG-1", "RAC-LGN-1"))
         self.assertEqual(OrganizationProvenanceCode.objects.filter(organization=self.a).count(), 1)
+
+    def test_concurrent_same_bbb_for_distinct_locations_has_one_winner(self):
+        results = self.run_parallel([
+            (self.a, self.lagoon()),
+            (self.a, self.lagoon(location_label="North Lagoon"), self.second_admin(self.a)),
+        ])
+        self.assertCountEqual(results, [("RAC-LAG-1", True), ("conflict", "collection_location_code_taken")])
+        self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
+        self.assertEqual(BiologicalProvenance.objects.count(), 1)
+        self.assertEqual(AuditLog.objects.filter(object_type="organization_provenance_code").count(), 1)
 
     def test_identical_prefixes_across_institutions_never_share_a_code(self):
         results = self.run_parallel([(self.a, self.lagoon()), (self.b, self.lagoon())])

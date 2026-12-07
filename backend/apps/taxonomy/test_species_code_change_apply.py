@@ -769,7 +769,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
     old = ("taxonomy", "0013_institutionstraincreationrequest")
     new = ("taxonomy", "0014_speciescodechangerequest")
     # Later additive migrations are unapplied with 0014 and must be reapplied.
-    latest = ("taxonomy", "0015_provenance_country_acquisition_types")
+    latest = ("taxonomy", "0016_provenance_locations")
 
     def setUp(self):
         super().setUp()

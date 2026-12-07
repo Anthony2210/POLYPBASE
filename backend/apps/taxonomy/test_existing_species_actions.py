@@ -79,7 +79,8 @@ class ExistingSpeciesBase(InstitutionSpeciesApiBase):
         )
 
     def strain_payload(self, **extra):
-        return {"request_id": str(uuid.uuid4()), "country": "FR", "country_name": "France", "bbb_code": "FRA", **extra}
+        return {"request_id": str(uuid.uuid4()), "country": "FR", "location_label": "Brest Harbor",
+                "bbb_code": "FRA", **extra}
 
     def post_strain(self, payload=None, *, organization=None, user=None, species=None, profile=None):
         self.client.force_login(user or self.admin)
@@ -427,8 +428,8 @@ class ExistingSpeciesStrainCreationTests(ExistingSpeciesBase):
         self.assertEqual(_state(), before)
 
     def test_later_failure_rolls_back_profile_and_registration(self):
-        # BBB already used by another country location: refused after association.
-        provenance = BiologicalProvenance.objects.create(name="Spain")
+        # BBB already belongs to a recorded legacy location: refused after association.
+        provenance = BiologicalProvenance.objects.create(name="Legacy harbor")
         OrganizationProvenanceCode.objects.create(organization=self.a, biological_provenance=provenance,
                                                   code="FRA", country_code="ES")
         before = _state()
@@ -493,6 +494,20 @@ class ExistingSpeciesStrainCreationTests(ExistingSpeciesBase):
         self.assertEqual(self.post_strain().status_code, 403)
         self.assertEqual(_state(), before)
 
+    def test_explicit_reuse_on_historical_route_does_not_classify_legacy_provenance(self):
+        provenance = BiologicalProvenance.objects.create(name="Legacy harbor")
+        location = OrganizationProvenanceCode.objects.create(
+            organization=self.a, biological_provenance=provenance, code="FRA",
+        )
+        before = _state()
+        response = self.post_strain({"request_id": str(uuid.uuid4()), "link_collection_location": location.pk})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["strain"]["code"], "AFL-FRA-1")
+        after = _state()
+        for model in ("BiologicalProvenance", "OrganizationProvenanceCode"):
+            self.assertEqual(after[model], before[model])
+        self.assertFalse(AuditLog.objects.filter(object_type="organization_provenance_code").exists())
+
     def test_modern_profile_route_is_unchanged(self):
         response = self.register(self.a, {"scientific_name": "Chrysaora hysoscella"})
         self.assertEqual(response.status_code, 201, response.content)
@@ -511,19 +526,23 @@ class ExistingSpeciesStrainCreationTests(ExistingSpeciesBase):
 class ExistingSpeciesConcurrencyTests(SpeciesReviewTransactionTestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Existing species concurrency")
-        self.user = get_user_model().objects.create_user(username="existing_admin", email="existing@example.org")
-        OrganizationMembership.objects.create(user=self.user, organization=self.organization, role="admin")
+        users = get_user_model().objects
+        self.user = users.create_user(username="existing_admin", email="existing@example.org")
+        self.other_admin = users.create_user(username="existing_other", email="existing-other@example.org")
+        for admin in (self.user, self.other_admin):
+            OrganizationMembership.objects.create(user=admin, organization=self.organization, role="admin")
         self.species = Species.objects.create(scientific_name="Acromitus flagellatus")
         strain = Strain.objects.create(organization=self.organization, species=self.species, code="AFL-TAI-1")
         Box.objects.create(organization=self.organization, strain=strain, global_code="AFL-TAI-1.001", box_number="001")
 
-    def race(self, *calls):
+    def race(self, *calls, distinct_admins=False):
         barrier = Barrier(len(calls))
+        actors = (self.user, self.other_admin) if distinct_admins else (self.user,) * len(calls)
 
-        def run(call):
+        def run(call, actor):
             close_old_connections()
             try:
-                user = get_user_model().objects.get(pk=self.user.pk)
+                user = get_user_model().objects.get(pk=actor.pk)
                 organization = Organization.objects.get(pk=self.organization.pk)
                 barrier.wait(timeout=10)
                 try:
@@ -534,24 +553,60 @@ class ExistingSpeciesConcurrencyTests(SpeciesReviewTransactionTestCase):
                 close_old_connections()
 
         with ThreadPoolExecutor(max_workers=len(calls)) as pool:
-            futures = [pool.submit(run, call) for call in calls]
+            futures = [pool.submit(run, call, actor) for call, actor in zip(calls, actors, strict=True)]
             return [future.result(timeout=30) for future in futures]
 
-    def create(self, request_id=None):
-        payload = {"request_id": str(request_id or uuid.uuid4()), "country": "FR", "bbb_code": "FRA"}
+    def create(self, request_id=None, **extra):
+        payload = {"request_id": str(request_id or uuid.uuid4()), "country": "FR",
+                   "location_label": "Brest Harbor", "bbb_code": "FRA", **extra}
         return lambda user, organization: create_institution_strain(
             user=user, organization=organization, species_id=self.species.pk, data=payload,
         )
 
     def test_concurrent_first_association_creates_one_profile_and_one_registration(self):
-        results = self.race(self.create(), self.create())
+        results = self.race(self.create(), self.create(location_label=" brest   harbor "), distinct_admins=True)
         self.assertEqual(sorted(created for _strain, created in results), [True, True])
         self.assertEqual(InstitutionSpecies.objects.count(), 1)
         self.assertEqual(OrganizationSpeciesCode.objects.get().code, "AFL")
+        self.assertEqual(OrganizationProvenanceCode.objects.count(), 1)
+        self.assertCountEqual(AuditLog.objects.filter(object_type="strain").values_list("user_id", flat=True),
+                              [self.user.pk, self.other_admin.pk])
         self.assertEqual(sorted(Strain.objects.exclude(code="AFL-TAI-1").values_list("code", flat=True)),
                          ["AFL-FRA-1", "AFL-FRA-2"])
         self.assertEqual(AuditLog.objects.filter(object_type="institution_species").count(), 1)
         self.assertEqual(AuditLog.objects.filter(object_type="organization_species_code").count(), 1)
+
+    def assert_concurrent_location_conflict(self, expected, **change):
+        first_key, second_key = uuid.uuid4(), uuid.uuid4()
+        first, second = self.race(self.create(first_key), self.create(second_key, **change), distinct_admins=True)
+        if isinstance(first, str):
+            self.assertEqual(first, expected)
+            winner, winner_key, winner_admin = second, second_key, self.other_admin
+            winning_label = " ".join(change.get("location_label", "Brest Harbor").split())
+            winning_code = change.get("bbb_code", "FRA")
+        else:
+            self.assertEqual(second, expected)
+            winner, winner_key, winner_admin = first, first_key, self.user
+            winning_label, winning_code = "Brest Harbor", "FRA"
+        strain, created = winner
+        self.assertTrue(created)
+        self.assertEqual(strain.code, f"AFL-{winning_code}-1")
+        location = OrganizationProvenanceCode.objects.get()
+        self.assertEqual((location.country_code, location.location_label, location.code),
+                         ("FR", winning_label, winning_code))
+        self.assertEqual(LocalStrainIdentity.objects.get(strain=strain).provenance_code_assignment_id, location.pk)
+        receipt = InstitutionStrainCreationRequest.objects.get()
+        self.assertEqual((receipt.request_id, receipt.actor_id), (winner_key, winner_admin.pk))
+        self.assertEqual(Strain.objects.count(), 2)  # One historical strain and one winner.
+        for object_type in ("strain", "organization_provenance_code"):
+            self.assertEqual(AuditLog.objects.get(object_type=object_type).user_id, winner_admin.pk)
+
+    def test_concurrent_same_bbb_with_different_labels_conflicts(self):
+        self.assert_concurrent_location_conflict("collection_location_code_taken", location_label="Different Harbor")
+
+    def test_concurrent_same_normalized_location_with_different_bbbs_conflicts(self):
+        self.assert_concurrent_location_conflict("collection_location_name_taken", country=" fr ",
+                                                 location_label=" brest   harbor ", bbb_code="BRH")
 
     def test_concurrent_retries_of_one_request_create_one_strain(self):
         request_id = uuid.uuid4()

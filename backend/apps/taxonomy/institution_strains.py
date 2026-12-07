@@ -9,11 +9,6 @@ IDs (``AAA-BBB-X.YYY``).
   ``BiologicalProvenance`` (the coded collection location). A location keeps the
   same BBB across Species; BBB never identifies an institution, a supplier or a
   current Box location.
-- Within one institution a country has exactly one BBB and a BBB exactly one
-  country (``OrganizationProvenanceCode.country_code`` plus database
-  constraints). A new Strain names its country (ISO 3166-1 alpha-2): a country
-  already coded reuses its BBB; a new country receives the BBB entered by the
-  administrator, or is explicitly linked to a coded location without a country.
 - X is allocated by the server, never entered by an administrator.
 
 The server builds and validates the final code. Nothing here rewrites an existing
@@ -21,17 +16,14 @@ Strain or Box code, and no country is inferred from other data.
 """
 
 import re
-import uuid
-from decimal import Decimal, InvalidOperation
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 
-from .countries import normalize_country_code
+from .institution_strain_serializers import SEGMENT, InstitutionStrainCreationSerializer
 from .institution_species import strain_creation_issue
 from .institution_species_services import (
     STRAIN_ASSOCIATION_SOURCE,
@@ -52,23 +44,6 @@ from .models import (
 )
 from .services import allocate_next_local_strain_number, create_local_strain_identity
 
-# Same strict three-letter grammar as the Box identifier check (box_identity.py).
-SEGMENT = re.compile(r"^[A-Z]{3}$")
-CREATION_FIELDS = frozenset({
-    "request_id", "country", "country_name", "bbb_code", "link_collection_location",
-    "acquisition_type", "donor_institution", "latitude", "longitude", "name", "name_language",
-})
-# Product-approved acquisition types of a new Strain (existing Origin choices).
-ACQUISITION_TYPES = (
-    Origin.SourceType.DONATION,
-    Origin.SourceType.FIELD_COLLECTION,
-    Origin.SourceType.ARTIFICIAL_FERTILIZATION_WILD,
-    Origin.SourceType.ARTIFICIAL_FERTILIZATION_CAPTIVE,
-)
-LOCATION_NAME_MAX_LENGTH = 150
-TEXT_MAX_LENGTH = 150
-# Origin.latitude/longitude: DecimalField(max_digits=9, decimal_places=6).
-COORDINATE_DECIMAL_PLACES = 6
 # Bounded search above historical identifiers that already use a candidate X.
 MAX_ALLOCATION_ATTEMPTS = 1000
 
@@ -84,121 +59,9 @@ def collection_locations(organization):
 def location_payload(assignment):
     return {
         "id": assignment.pk, "code": assignment.code, "name": assignment.biological_provenance.name,
-        "country": assignment.country_code,
-    }
-
-
-# Input validation -----------------------------------------------------------
-
-def _clean_text(value, errors, field, *, max_length=TEXT_MAX_LENGTH):
-    """Optional single-line text: None or blank is absent, never a stored empty value."""
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        errors[field] = ["invalid"]
-        return None
-    value = " ".join(value.split())
-    if not value:
-        return None
-    if len(value) > max_length:
-        errors[field] = ["too_long"]
-    return value
-
-
-def _clean_coordinate(value, errors, field, limit):
-    """Decimal degrees; 0 is a real coordinate, only None/"" is absent."""
-    if value is None or value == "":
-        return None
-    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        errors[field] = ["invalid"]
-        return None
-    try:
-        number = Decimal(str(value).strip())
-    except InvalidOperation:
-        errors[field] = ["invalid"]
-        return None
-    if not number.is_finite():
-        errors[field] = ["invalid"]
-        return None
-    if number < -limit or number > limit:
-        errors[field] = ["out_of_range"]
-        return None
-    if -number.as_tuple().exponent > COORDINATE_DECIMAL_PLACES:
-        errors[field] = ["too_precise"]
-        return None
-    return number.quantize(Decimal(1).scaleb(-COORDINATE_DECIMAL_PLACES))
-
-
-def _clean_creation(data):
-    """Return the cleaned creation request or refuse the payload.
-
-    ``request_id`` is the client idempotency key: a UUID that identifies one
-    deliberate creation intent. It is required so a retry can never allocate a
-    second X by accident.
-    """
-    if not isinstance(data, dict):
-        raise InstitutionSpeciesInvalid({"non_field_errors": ["invalid"]})
-    errors = {field: ["not_allowed"] for field in set(data) - CREATION_FIELDS}
-    request_id = data.get("request_id")
-    if isinstance(request_id, uuid.UUID):
-        pass
-    elif isinstance(request_id, str):
-        try:
-            request_id = uuid.UUID(request_id)
-        except (ValueError, AttributeError, TypeError):
-            errors["request_id"] = ["invalid"]
-    else:
-        errors["request_id"] = ["invalid"]
-
-    raw_country = data.get("country")
-    country = normalize_country_code(raw_country)
-    if country is None:
-        errors["country"] = ["required" if raw_country in (None, "") else "invalid"]
-    country_name = _clean_text(
-        data.get("country_name"), errors, "country_name", max_length=LOCATION_NAME_MAX_LENGTH,
-    )
-
-    bbb_code = data.get("bbb_code")
-    if bbb_code in (None, ""):
-        bbb_code = None
-    elif not isinstance(bbb_code, str) or not SEGMENT.fullmatch(bbb_code.strip().upper()):
-        errors["bbb_code"] = ["invalid_format"]
-        bbb_code = None
-    else:
-        bbb_code = bbb_code.strip().upper()
-    link = data.get("link_collection_location")
-    if link is not None and (type(link) is not int or link <= 0):
-        errors["link_collection_location"] = ["invalid"]
-    elif link is not None and bbb_code is not None:
-        errors["link_collection_location"] = ["exclusive_with_bbb_code"]
-
-    acquisition = data.get("acquisition_type")
-    if acquisition in (None, ""):
-        acquisition = None
-    elif acquisition not in ACQUISITION_TYPES:
-        errors["acquisition_type"] = ["invalid"]
-        acquisition = None
-    donor = _clean_text(data.get("donor_institution"), errors, "donor_institution")
-    if donor is not None and acquisition != Origin.SourceType.DONATION and "acquisition_type" not in errors:
-        errors["donor_institution"] = ["donation_only"]
-
-    latitude = _clean_coordinate(data.get("latitude"), errors, "latitude", 90)
-    longitude = _clean_coordinate(data.get("longitude"), errors, "longitude", 180)
-    if "latitude" not in errors and "longitude" not in errors and (latitude is None) != (longitude is None):
-        errors["latitude" if latitude is None else "longitude"] = ["required_pair"]
-
-    name = _clean_text(data.get("name"), errors, "name")
-    name_language = data.get("name_language")
-    if name is None:
-        name_language = None
-    elif name_language not in {code for code, _label in settings.LANGUAGES}:
-        errors["name_language"] = ["invalid"]
-    if errors:
-        raise InstitutionSpeciesInvalid(errors)
-    return {
-        "request_id": request_id, "country": country, "country_name": country_name, "bbb_code": bbb_code,
-        "link_collection_location": link, "acquisition_type": acquisition, "donor_institution": donor,
-        "latitude": latitude, "longitude": longitude, "name": name, "name_language": name_language,
+        "country": assignment.country_code, "location_label": assignment.location_label,
+        "country_unknown": assignment.country_unknown, "location_unknown": assignment.location_unknown,
+        "is_classified": assignment.is_classified,
     }
 
 
@@ -213,7 +76,9 @@ def _normalized_intent(*, profile_pk, species_id=None, cleaned):
     return {
         **target,
         "country": cleaned["country"],
-        "country_name": cleaned["country_name"],
+        "location_label": cleaned["location_label"],
+        "country_unknown": cleaned["country_unknown"],
+        "location_unknown": cleaned["location_unknown"],
         "bbb_code": cleaned["bbb_code"],
         "link_collection_location": cleaned["link_collection_location"],
         "acquisition_type": None if cleaned["acquisition_type"] is None else str(cleaned["acquisition_type"]),
@@ -227,31 +92,55 @@ def _normalized_intent(*, profile_pk, species_id=None, cleaned):
 
 # Location ---------------------------------------------------------------------
 
-def _create_location(*, user, organization, name, code, country):
-    """Register a new coded country location for this institution only.
-
-    The BBB is unique per institution (existing constraint); a location already
-    coded here under the same code or name is reported, never duplicated.
-    """
-    assignments = collection_locations(organization)
+def _matching_location(assignments, *, code, metadata):
     taken = assignments.filter(code=code).first()
     if taken is not None:
+        if taken.is_classified and all(getattr(taken, field) == value for field, value in metadata.items()):
+            return taken
         raise InstitutionSpeciesConflict("collection_location_code_taken", collection_location=location_payload(taken))
-    key = name.casefold()
-    for assignment in assignments:
-        if " ".join(assignment.biological_provenance.name.split()).casefold() == key:
+    if metadata["country_code"] is not None and metadata["location_key"] is not None:
+        same_place = assignments.filter(
+            country_code=metadata["country_code"], location_key=metadata["location_key"],
+        ).first()
+        if same_place is not None:
             raise InstitutionSpeciesConflict(
-                "collection_location_name_taken", collection_location=location_payload(assignment),
+                "collection_location_name_taken", collection_location=location_payload(same_place),
             )
-    provenance = BiologicalProvenance.objects.create(name=name)
+    return None
+
+
+def _resolve_location(*, user, organization, cleaned):
+    """Resolve an explicit choice or register a new BBB under the organization lock."""
+    assignments = collection_locations(organization)
+    selected = cleaned["link_collection_location"]
+    if selected is not None:
+        assignment = assignments.filter(pk=selected).first()
+        if assignment is None:
+            raise InstitutionSpeciesInvalid({"link_collection_location": ["not_found"]})
+        return assignment
+
+    code = cleaned["bbb_code"]
+    label = cleaned["location_label"]
+    metadata = {
+        "country_code": cleaned["country"], "location_key": label.casefold() if label is not None else None,
+        "country_unknown": cleaned["country_unknown"], "location_unknown": cleaned["location_unknown"],
+    }
+    existing = _matching_location(assignments, code=code, metadata=metadata)
+    if existing is not None:
+        return existing
     try:
         with transaction.atomic():
+            provenance = BiologicalProvenance.objects.create(name=label or "")
             assignment = OrganizationProvenanceCode.objects.create(
-                organization=organization, biological_provenance=provenance, code=code, country_code=country,
+                organization=organization, biological_provenance=provenance,
+                code=code, location_label=label, **metadata,
             )
-    except IntegrityError as error:
-        raise InstitutionSpeciesConflict("collection_location_code_taken") from error
-    # Same audit records as the existing provenance and BBB APIs.
+    except IntegrityError:
+        # Constraints also protect against writers outside the organization lock.
+        existing = _matching_location(assignments, code=code, metadata=metadata)
+        if existing is not None:
+            return existing
+        raise
     AuditLog.objects.create(
         organization=organization, user=user, action=AuditLog.Action.CREATION,
         object_type="biological_provenance", object_id=str(provenance.pk),
@@ -261,63 +150,10 @@ def _create_location(*, user, organization, name, code, country):
         organization=organization, user=user, action=AuditLog.Action.CREATION,
         object_type="organization_provenance_code", object_id=str(assignment.pk),
         description=f"Provenance code created for provenance {provenance.pk}",
-        metadata={"code": code, "country_code": country},
+        metadata={"code": code, "country_code": assignment.country_code, "location_label": label,
+                  "country_unknown": assignment.country_unknown, "location_unknown": assignment.location_unknown},
     )
     return assignment
-
-
-def _link_location(*, user, organization, assignment, country):
-    """Record the country of a coded location that has none, on explicit request.
-
-    Only NULL becomes a country: a recorded country is never replaced, and no
-    code, Strain or Box identifier changes.
-    """
-    if assignment.country_code is not None:
-        raise InstitutionSpeciesConflict(
-            "collection_location_country_conflict", collection_location=location_payload(assignment),
-        )
-    try:
-        with transaction.atomic():
-            updated = OrganizationProvenanceCode.objects.filter(
-                pk=assignment.pk, organization=organization, country_code__isnull=True,
-            ).update(country_code=country)
-    except IntegrityError as error:
-        raise InstitutionSpeciesConflict("country_already_coded") from error
-    if updated != 1:
-        raise InstitutionSpeciesConflict("collection_location_country_conflict")
-    assignment.country_code = country
-    AuditLog.objects.create(
-        organization=organization, user=user, action=AuditLog.Action.UPDATE,
-        object_type="organization_provenance_code", object_id=str(assignment.pk),
-        description=f"Country recorded for provenance code {assignment.code}: {country}",
-        metadata={"code": assignment.code, "before": {"country_code": None}, "after": {"country_code": country}},
-    )
-    return assignment
-
-
-def _country_location(*, user, organization, cleaned):
-    """Return the institution's single coded location for the requested country."""
-    country = cleaned["country"]
-    mapped = collection_locations(organization).filter(country_code=country).first()
-    if mapped is not None:
-        # A country already coded here always reuses its BBB.
-        link = cleaned["link_collection_location"]
-        if (cleaned["bbb_code"] is not None and cleaned["bbb_code"] != mapped.code) or (
-            link is not None and link != mapped.pk
-        ):
-            raise InstitutionSpeciesConflict("country_already_coded", collection_location=location_payload(mapped))
-        return mapped
-    if cleaned["link_collection_location"] is not None:
-        assignment = collection_locations(organization).filter(pk=cleaned["link_collection_location"]).first()
-        if assignment is None:
-            raise InstitutionSpeciesInvalid({"link_collection_location": ["not_found"]})
-        return _link_location(user=user, organization=organization, assignment=assignment, country=country)
-    if cleaned["bbb_code"] is None:
-        raise InstitutionSpeciesInvalid({"bbb_code": ["required"]})
-    return _create_location(
-        user=user, organization=organization, name=cleaned["country_name"] or country,
-        code=cleaned["bbb_code"], country=country,
-    )
 
 
 # X allocation -------------------------------------------------------------------
@@ -384,7 +220,7 @@ def create_institution_strain(*, user, organization, data, profile_pk=None, spec
     a missing AAA is recovered from proven institutional evidence and never
     generated.
 
-    Country location (when new or linked), Strain, acquisition record, optional
+    Provenance registration (if new), Strain, acquisition record, optional
     name, local identity, audit and the idempotency receipt share one
     transaction. Replaying the same request key with the same normalized intent
     returns the recorded Strain without allocating another X or writing another
@@ -393,7 +229,10 @@ def create_institution_strain(*, user, organization, data, profile_pk=None, spec
     if (profile_pk is None) == (species_id is None):
         raise ValueError("Exactly one of profile_pk or species_id is required.")
     require_institution_admin(user, organization)
-    cleaned = _clean_creation(data)
+    serializer = InstitutionStrainCreationSerializer(data=data)
+    if not serializer.is_valid():
+        raise InstitutionSpeciesInvalid(serializer.errors)
+    cleaned = serializer.validated_data
     request_id = cleaned["request_id"]
     intent = _normalized_intent(profile_pk=profile_pk, species_id=species_id, cleaned=cleaned)
     with species_action_transaction():
@@ -405,9 +244,10 @@ def create_institution_strain(*, user, organization, data, profile_pk=None, spec
             organization=locked, actor=user, request_id=request_id,
         ).first()
         if previous is not None:
-            if previous.intent != intent:
+            if not serializer.receipt_matches(intent, previous.intent):
                 raise InstitutionSpeciesConflict("strain_creation_request_conflict")
             return previous.strain, False
+        serializer.validate_new_intent()
         if profile_pk is not None:
             profile = InstitutionSpecies.objects.for_organization(locked).filter(pk=profile_pk).first()
             if profile is None:
@@ -428,7 +268,7 @@ def create_institution_strain(*, user, organization, data, profile_pk=None, spec
         if issue is not None:
             raise InstitutionSpeciesConflict(issue)
 
-        location = _country_location(user=user, organization=locked, cleaned=cleaned)
+        location = _resolve_location(user=user, organization=locked, cleaned=cleaned)
         if not SEGMENT.fullmatch(location.code):
             raise InstitutionSpeciesConflict("collection_location_code_unusable")
         provenance = location.biological_provenance
