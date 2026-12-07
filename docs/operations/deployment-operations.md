@@ -139,7 +139,7 @@ DJANGO_ALLOWED_HOSTS=polypbase.org,www.polypbase.org,<IP_VM>,127.0.0.1
 DJANGO_CSRF_TRUSTED_ORIGINS=https://polypbase.org,https://www.polypbase.org
 PUBLIC_BASE_URL=https://polypbase.org
 DJANGO_SECURE_SSL_REDIRECT=1
-DJANGO_SECURE_HSTS_SECONDS=86400
+DJANGO_SECURE_HSTS_SECONDS=0
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_DELIVERY_ENABLED=1
 DEFAULT_FROM_EMAIL=Polypbase <noreply@polypbase.org>
@@ -157,8 +157,8 @@ EMAIL_TIMEOUT=10
 `deploy/tests/test_nginx_config.py`. Django silences only `security.W004` in
 `backend/config/settings.py` (`SILENCED_SYSTEM_CHECKS`), so `check --deploy`
 no longer reports it. Do not also enable HSTS in Django: the header would be
-sent twice. Production reports `HSTS_SECONDS=0`; the `86400` value above and
-the code default were not changed by this decision.
+sent twice. `DJANGO_SECURE_HSTS_SECONDS` defaults to `0` in code and above;
+do not set a non-zero value.
 
 ### Error emails on unhandled 500 errors and security events
 
