@@ -1,4 +1,11 @@
 export const overview = {
+  overviewAnomalies: { fr: 'Anomalies', en: 'Anomalies', ja: '記録漏れ' },
+  overviewBySpecies: { fr: 'Par espèce', en: 'By species', ja: '種別' },
+  overviewByWeekday: {
+    fr: 'Par jour prévu',
+    en: 'By planned weekday',
+    ja: '予定曜日別',
+  },
   overviewByZone: {
     fr: 'Par emplacement',
     en: 'By location',
@@ -9,6 +16,7 @@ export const overview = {
     en: 'Record trend',
     ja: '測定記録の推移',
   },
+  overviewDone: { fr: 'Fait', en: 'Done', ja: '記録済み' },
   overviewEmpty: {
     fr: 'Aucune boîte vivante à afficher.',
     en: 'No living box to display.',
@@ -20,6 +28,7 @@ export const overview = {
     ja: 'すべての種',
   },
   overviewFilters: { fr: 'Filtres', en: 'Filters', ja: 'フィルター' },
+  overviewGroupBy: { fr: 'Regrouper', en: 'Group by', ja: 'グループ化' },
   overviewHistoryFailed: {
     fr: 'Impossible de charger cette période. Le graphique conserve la dernière période chargée.',
     en: 'Could not load this period. The graph keeps the last loaded period.',
@@ -35,6 +44,18 @@ export const overview = {
     en: 'Retry loading',
     ja: '読み込みを再試行',
   },
+  overviewMissed: { fr: 'Relevé manqué', en: 'Missed record', ja: '記録漏れ' },
+  overviewMissedWeeks: {
+    fr: 'Semaines : {weeks}',
+    en: 'Weeks: {weeks}',
+    ja: '週：{weeks}',
+  },
+  overviewNoDay: { fr: 'Sans jour', en: 'No day', ja: '曜日なし' },
+  overviewNoGrouping: {
+    fr: 'Aucun regroupement',
+    en: 'No grouping',
+    ja: 'グループ化なし',
+  },
   overviewNoHistory: {
     fr: 'Aucun relevé sur cette période.',
     en: 'No reading in this period.',
@@ -44,11 +65,6 @@ export const overview = {
     fr: 'Aucun historique de relevés.',
     en: 'No reading history yet.',
     ja: '測定記録の履歴はありません。',
-  },
-  overviewRecordedBoxes: {
-    fr: 'déjà relevées',
-    en: 'recorded',
-    ja: '記録済み',
   },
   overviewRefineList: {
     fr: 'Rechercher et filtrer',
@@ -74,6 +90,8 @@ export const overview = {
     en: 'Oldest reading',
     ja: '最も古い測定記録',
   },
+  overviewToRecord: { fr: 'À relever', en: 'To record', ja: '未記録' },
+  overviewUpcoming: { fr: 'Prévu', en: 'Scheduled', ja: '予定あり' },
   overviewZoneRemaining: {
     fr: 'reste à relever',
     en: 'left to record',

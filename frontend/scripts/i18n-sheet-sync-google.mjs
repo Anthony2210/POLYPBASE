@@ -31,10 +31,26 @@ const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 
 const base64url = (buffer) => buffer.toString('base64url');
 
+// The Sheets API does not decode "+" as a space in query values such as
+// `ranges`, but URLSearchParams encodes spaces as "+". Re-encode them as %20;
+// every other character (a literal "+", quotes, non-ASCII) is already
+// correctly percent-encoded by URLSearchParams.
+const encodeQuery = (params) => params.toString().replace(/\+/g, '%20');
+
 async function request(fetchImpl, url, options, what) {
   const response = await fetchImpl(url, options);
-  // Google error bodies can include private cell contents or identifiers.
-  if (!response.ok) throw new Error(`${what} failed: HTTP ${response.status}`);
+  if (!response.ok) {
+    // Google error bodies can include private cell contents or identifiers,
+    // so surface only the status enum, never the body or its message.
+    let status;
+    try {
+      status = (await response.json())?.error?.status;
+    } catch {
+      status = undefined;
+    }
+    const detail = typeof status === 'string' ? ` (${status})` : '';
+    throw new Error(`${what} failed: HTTP ${response.status}${detail}`);
+  }
   return response.json();
 }
 
@@ -306,7 +322,7 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
           'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue)))',
       });
       for (const { title } of owned) params.append('ranges', `'${title}'`);
-      const data = await call(`?${params}`, {}, 'read bot tabs');
+      const data = await call(`?${encodeQuery(params)}`, {}, 'read bot tabs');
       for (const sheet of data.sheets ?? []) {
         const { properties: tab } = sheet;
         if (!titles.includes(tab.title)) continue;

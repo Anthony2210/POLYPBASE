@@ -78,7 +78,6 @@ import type {
   ExportOptions,
   LineageGraph,
   Organization,
-  OverviewBox,
   OverviewResponse,
   PaginatedResponse,
   PlannedWeekday,
@@ -220,7 +219,7 @@ type AppData = {
   boxDetails: Record<number, BoxDetail>;
   zones: ThermalZone[];
   dashboard: Dashboard | null;
-  overview: OverviewBox[] | null;
+  overview: OverviewResponse | null;
   exportOptions: ExportOptions | null;
   profile: UserProfile | null;
 };
@@ -1207,12 +1206,15 @@ export default function App() {
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: overview.results.map((box) => ({
-            ...box,
-            history_start_date: overview.history_start_date,
-            history_end_date: overview.history_end_date,
-            history_complete: overview.complete_history === true,
-          })),
+          overview: {
+            ...overview,
+            results: overview.results.map((box) => ({
+              ...box,
+              history_start_date: overview.history_start_date,
+              history_end_date: overview.history_end_date,
+              history_complete: overview.complete_history === true,
+            })),
+          },
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -3203,7 +3205,7 @@ export default function App() {
                 <OverviewView
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
-                  boxes={data.overview}
+                  overview={data.overview}
                   isLoading={isLoading || isOverviewLoading}
                   language={language}
                   onSelectBox={openBox}

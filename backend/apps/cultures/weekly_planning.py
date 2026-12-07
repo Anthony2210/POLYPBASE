@@ -58,6 +58,8 @@ def _was_active(box, planned_date, transitions):
             break
         if status != after:
             return False  # Inconsistent lifecycle evidence cannot prove a miss.
+        if (before, after) == TRANSITIONS["inactive->active"]:
+            return False  # An earlier active period cannot contribute a miss.
         status = before
     return status == Box.Status.ACTIVE
 
@@ -128,6 +130,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
             status = "upcoming"
         per_box[box.pk] = {
             "weekly_status": status,
+            "recorded_current_week": box.recorded_current_week,
             "missed_weeks": [_week_id(week) for week in missed],
         }
 

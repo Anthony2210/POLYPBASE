@@ -197,30 +197,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "weeklyDay": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "b5977b836b445eafefdfebe5d6463785186ff90d78f03af3864190d729957cf2",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "944c27e5b97ab7793e4b6e9ff29384890ece0c7c04d2e2bf81c5f763469cc66b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "weeklyDays": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "5cd11d34bcdfd6bbda8ab2c4f1b99b055bd0dcc04e3849339d993c507a155c16",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "ab51004e9d71a485f160f655fb9e72bcdef8f5ca4178b26938b49471456fd11c",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "weeklyDueNow": {
     "en": {
       "status": "validated",
@@ -230,18 +206,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "9eb891cb13bfa56e636cdd011b609e7890131981b5586b0195c3373d464fea73",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "weeklyDueSoon": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "3f61b1c034846d6aa61d9325035958a5c83471bf94a7a48e137643b012562231",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "4a754148b88a68e18df1a02489950666d187e904cd88d2dc0aa16c103b94045f",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -278,18 +242,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "9ac46a17579ceeba38a02c0d6f90356a349836164379f9ae497df3c00b1520aa",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "weeklyNoRecentReading": {
-    "en": {
-      "status": "validated",
-      "source_sha256": "6606ba52a138de1518e35abb005a5d09fff951a05545e84e48fb0c3982c3493f",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "0c342d2ced027da6dcbf08f629d17df539165444a6b2a92049a1fb0af573b89e",
       "reviewer": "japanese-reviewer"
     }
   }

@@ -779,7 +779,7 @@ test('narrow Overview result headers keep identity and location controls in flow
   const compact = containerBlock(overviewCss, 'overview-result', 326);
   assert.match(
     cssRule(compact, '.overview-box-summary > header'),
-    /grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)\s+fit-content\(35%\)/,
+    /grid-template-columns:\s*minmax\(0,\s*0\.8fr\)\s+minmax\(0,\s*1fr\)\s+fit-content\(35%\)/,
   );
   assert.doesNotMatch(
     compact,
@@ -798,14 +798,14 @@ test('narrow Overview result headers keep identity and location controls in flow
     /max-width:\s*100%/,
   );
   assert.match(
-    cssRule(overviewCss, '.overview-reading-age strong'),
-    /white-space:\s*nowrap/,
+    cssRule(overviewCss, '.overview-weekly-status'),
+    /overflow-wrap:\s*anywhere/,
   );
   // Only genuinely narrow content boxes use a full-width zone row.
   const narrow = containerBlock(overviewCss, 'overview-result', 260);
   assert.match(
     cssRule(narrow, '.overview-box-summary > header'),
-    /grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/,
+    /grid-template-columns:\s*minmax\(0,\s*0\.8fr\)\s+minmax\(0,\s*1fr\)/,
   );
   assert.match(
     cssRule(narrow, '.overview-zone-context'),

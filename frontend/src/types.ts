@@ -342,6 +342,23 @@ export type OverviewTemperaturePoint = {
   zone_name?: string;
 };
 
+export type OverviewWeeklyStatus =
+  | 'no_day'
+  | 'recorded'
+  | 'due_today'
+  | 'missed'
+  | 'upcoming';
+
+export type OverviewPlanning = {
+  current_week: string;
+  previous_week: string;
+  counters: {
+    to_record: number;
+    done: number;
+    anomalies: number;
+  };
+};
+
 export type OverviewBox = {
   id: number;
   earliest_biological_measurement_on: string | null;
@@ -351,7 +368,10 @@ export type OverviewBox = {
   global_code: string;
   species_name: string;
   strain_code: string;
-  readonly planned_weekday?: PlannedWeekday | null;
+  planned_weekday: PlannedWeekday | null;
+  weekly_status: OverviewWeeklyStatus;
+  recorded_current_week: boolean;
+  missed_weeks: string[];
   tracked_in_app: boolean;
   current_polyp_state: CurrentPolypState;
   thermal_zone: {
@@ -369,6 +389,7 @@ export type OverviewResponse = {
   history_start_date: string;
   history_end_date: string;
   complete_history?: boolean;
+  planning: OverviewPlanning;
   results: OverviewBox[];
 };
 

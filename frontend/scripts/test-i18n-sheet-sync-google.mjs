@@ -265,3 +265,118 @@ test('import reads only the review tab with a read-only token and preserves form
   assert.deepEqual(absent.readRanges, []);
   assert.deepEqual(absent.writes, []);
 });
+
+const ok = (data, status = 200) => ({
+  ok: status < 400,
+  status,
+  json: async () => data,
+});
+
+// Resolve the OIDC/STS/IAM handshake so a test can focus on the Sheets calls.
+const authFetch = (url) => {
+  if (url.startsWith(env.ACTIONS_ID_TOKEN_REQUEST_URL))
+    return ok({ value: 'oidc-jwt' });
+  if (url === 'https://sts.googleapis.com/v1/token')
+    return ok({ access_token: 'sts-token' });
+  if (url.startsWith('https://iamcredentials.googleapis.com/'))
+    return ok({ accessToken: 'sheets-token' });
+  return undefined;
+};
+
+const catalogResponse = () =>
+  ok({
+    sheets: [
+      {
+        properties: {
+          title: TAB_TITLE,
+          sheetId: 0,
+          gridProperties: { rowCount: 10, columnCount: 10 },
+        },
+      },
+    ],
+  });
+
+// A fake fetch that resolves auth, answers the catalog call, and delegates the
+// `ranges` read to `onRead`.
+const snapshotFetch = (onRead) => async (url) => {
+  const auth = authFetch(url);
+  if (auth) return auth;
+  return url.includes('ranges=') ? onRead() : catalogResponse();
+};
+
+test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percent-encoded', async () => {
+  const titles = ['Traductions i18n', 'A+B', 'À vérifier (sauvegarde)'];
+  const properties = titles.map((title, i) => ({
+    title,
+    sheetId: i,
+    gridProperties: { rowCount: 10, columnCount: 8 },
+  }));
+  const urls = [];
+  const fetchImpl = async (url) => {
+    const auth = authFetch(url);
+    if (auth) return auth;
+    urls.push(url);
+    const ranges = new URL(url).searchParams.getAll('ranges');
+    return ranges.length
+      ? ok({
+          sheets: properties.map((tab) => ({
+            properties: tab,
+            data: [{ rowData: [] }],
+          })),
+        })
+      : ok({ sheets: properties.map((tab) => ({ properties: tab })) });
+  };
+  const client = await createSheetsClient(resolveConfig(env), fetchImpl);
+  await client.snapshot(titles);
+  const readUrl = urls.find((url) => url.includes('ranges='));
+  assert.ok(readUrl.includes('%27Traductions%20i18n%27'));
+  assert.ok(readUrl.includes('%27A%2BB%27'));
+  assert.ok(
+    readUrl.includes('%27%C3%80%20v%C3%A9rifier%20%28sauvegarde%29%27'),
+  );
+  assert.ok(!readUrl.includes('+'));
+  assert.deepEqual(new URL(readUrl).searchParams.getAll('ranges'), [
+    "'Traductions i18n'",
+    "'A+B'",
+    "'À vérifier (sauvegarde)'",
+  ]);
+});
+
+test('a Google error surfaces the status enum but never the message or spreadsheet id', async () => {
+  const fetchImpl = snapshotFetch(() =>
+    ok(
+      {
+        error: {
+          code: 400,
+          status: 'INVALID_ARGUMENT',
+          message: `Unable to parse range: 'Traductions i18n' in ${env.I18N_SHEET_SPREADSHEET_ID}`,
+        },
+      },
+      400,
+    ),
+  );
+  const client = await createSheetsClient(resolveConfig(env), fetchImpl);
+  await assert.rejects(client.snapshot([TAB_TITLE]), (error) => {
+    assert.equal(
+      error.message,
+      'read bot tabs failed: HTTP 400 (INVALID_ARGUMENT)',
+    );
+    assert.ok(!error.message.includes(env.I18N_SHEET_SPREADSHEET_ID));
+    assert.ok(!error.message.includes('Unable to parse range'));
+    return true;
+  });
+});
+
+test('a non-JSON Google error body still reports the HTTP status without a status enum', async () => {
+  const fetchImpl = snapshotFetch(() => ({
+    ok: false,
+    status: 400,
+    json: async () => {
+      throw new Error('not JSON');
+    },
+  }));
+  const client = await createSheetsClient(resolveConfig(env), fetchImpl);
+  await assert.rejects(client.snapshot([TAB_TITLE]), {
+    message: 'read bot tabs failed: HTTP 400',
+  });
+});
