@@ -533,7 +533,7 @@ test('the form is minimal: one scientific name, no code, no common names, no des
   );
   assert.equal((dialog.match(/<input\b/g) ?? []).length, 2);
   assert.doesNotMatch(
-    section,
+    dialog,
     /species_code: |setSpeciesCode|translations|is_described|type="checkbox"|common_name/,
   );
 });
@@ -1516,7 +1516,7 @@ test('existing species: a late save after an institution change cannot publish i
   assert.doesNotMatch(h.text(), /Aurelia coerulea/);
 });
 
-async function openExistingStrainCreate({ onCreateBox } = {}) {
+async function openExistingStrainCreate({ onCreateBox, create = false } = {}) {
   const h = await mount({
     target: { kind: 'historical', id: 7 },
     ...(onCreateBox ? { onCreateBox } : {}),
@@ -1538,13 +1538,29 @@ async function openExistingStrainCreate({ onCreateBox } = {}) {
     collection_locations: [location(3, 'FRA', 'France', 'FR')],
     countries: COUNTRIES,
   });
-  set(h, 'commonCountry', 'FR');
+  if (create) enterNewLocation(h, 'FR', 'Brest', 'BRS');
+  else chooseFrance(h);
   h.click(h.submitButton);
   assert.equal(h.writes[0].path, `${HISTORICAL_PATH(7)}strains/`);
-  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), { country: 'FR' });
+  assert.deepEqual(
+    plain(withoutKey(h.writes[0].payload)),
+    create
+      ? {
+          country: 'FR',
+          country_unknown: false,
+          location_label: 'Brest',
+          location_unknown: false,
+          bbb_code: 'BRS',
+        }
+      : { link_collection_location: 3 },
+  );
   assert.match(h.writes[0].payload.request_id, UUID);
   return h;
 }
+
+test('historical route accepts an explicitly created location', async () => {
+  await openExistingStrainCreate({ create: true });
+});
 
 test('existing species: explicit strain creation, reread as a profile, then the Box offer', async () => {
   const boxes = [];
@@ -2444,12 +2460,14 @@ test('established profile strain dialog sends the actual creation payload to the
     collection_locations: [location(3, 'FRA', 'France', 'FR')],
     countries: COUNTRIES,
   });
-  set(h, 'commonCountry', 'FR');
+  chooseFrance(h);
   h.click(h.submitButton);
   assert.equal(h.writes.length, 1);
   assert.equal(h.writes[0].method, 'apiPost');
   assert.equal(h.writes[0].path, `${LIST_PATH}41/strains/`);
-  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), { country: 'FR' });
+  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
+    link_collection_location: 3,
+  });
 });
 
 for (const [language, catalog, notice] of [
@@ -2507,11 +2525,16 @@ test('old URL reload fetches the linked profile before showing its local name an
 const LOCATIONS_PATH = '/api/admin/collection-locations/';
 const STRAINS_PATH = '/api/admin/institution-species/1/strains/';
 const DETAIL_PATH = '/api/admin/institution-species/1/';
-const location = (id, code, name, country = null) => ({
+const location = (id, code, name, country, overrides = {}) => ({
   id,
   code,
   name,
   country,
+  location_label: name,
+  country_unknown: false,
+  location_unknown: false,
+  is_classified: true,
+  ...overrides,
 });
 const COUNTRIES = ['FR', 'JP', 'NC'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -2549,16 +2572,42 @@ const fieldIn = (h, label) => {
   const wrapper = strainDialog(h)
     .querySelectorAll('*')
     .filter((node) => node.type === 'label')
-    .find((node) => nodeText(node).includes(label));
+    .find((node) =>
+      node
+        .querySelectorAll('*')
+        .some(
+          (child) => child.type === 'span' && child.props.children === label,
+        ),
+    );
   return wrapper
     ?.querySelectorAll('*')
     .find((node) => ['input', 'select'].includes(node.type));
 };
 const countrySelect = (h) => fieldIn(h, 'commonCountry');
-const codeInput = (h) => fieldIn(h, 'strainCountryCodeLabel');
+const codeInput = (h) => fieldIn(h, 'speciesStrainLocationCode');
+const locationSelect = (h) => fieldIn(h, 'speciesStrainLocation');
+const optionsIn = (node) =>
+  node.querySelectorAll('*').filter((child) => child.type === 'option');
 function set(h, label, value) {
   h.view.change(fieldIn(h, label), value);
   h.renderLeaves();
+}
+async function checkField(h, label, checked) {
+  const field = fieldIn(h, label);
+  assert.equal(field.props.type, 'checkbox');
+  field.props.onChange({ target: { checked } });
+  await h.view.settle();
+  assert.equal(fieldIn(h, label).props.checked, checked);
+}
+function chooseFrance(h) {
+  set(h, 'commonCountry', 'FR');
+  set(h, 'speciesStrainLocation', '3');
+}
+function enterNewLocation(h, country, label, code) {
+  set(h, 'commonCountry', country);
+  set(h, 'speciesStrainLocation', 'create');
+  set(h, 'strainProvenanceLabel', label);
+  set(h, 'speciesStrainLocationCode', code);
 }
 const confirmModal = (h) => h.view.byClass('confirm-action-modal');
 
@@ -2574,6 +2623,8 @@ test('strain form order: country, acquisition, donor (donation only), GPS, then 
       .map((node) => flatText(node).split(' ')[0]);
   assert.deepEqual(labels(), [
     'commonCountry',
+    'strainProvenanceCountryUnknown',
+    'speciesStrainLocation',
     'strainAcquisitionType',
     'strainGpsLatitude',
     'strainGpsLongitude',
@@ -2609,6 +2660,8 @@ test('strain form order: country, acquisition, donor (donation only), GPS, then 
   set(h, 'strainAcquisitionType', 'donation');
   assert.deepEqual(labels(), [
     'commonCountry',
+    'strainProvenanceCountryUnknown',
+    'speciesStrainLocation',
     'strainAcquisitionType',
     'strainDonorInstitution',
     'strainGpsLatitude',
@@ -2641,60 +2694,120 @@ test('strain form order: country, acquisition, donor (donation only), GPS, then 
     nodeText(strainDialog(h)),
     /createBoxInitialPolyps|speciesStrainNumberAutomatic|CAN-…/,
   );
-  assert.ok(countrySelect(h).props.required);
+  assert.ok(locationSelect(h).props.required);
 });
 
-test('country is required; a coded country reuses its code, a new country asks for one', async () => {
+test('country filters classified locations without assigning one; same-country locations remain distinct', async () => {
   const h = await openStrainCreate({
-    t: (key) => (key === 'strainCountryCodeRecorded' ? 'Code {code}' : key),
+    locations: [
+      location(3, 'BRS', 'Brest', 'FR'),
+      location(4, 'ROS', 'Roscoff', 'FR'),
+      location(5, 'TOK', 'Tokyo', 'JP'),
+    ],
   });
-  // Countries are localized by the client from the server identifiers.
   assert.deepEqual(
-    countrySelect(h)
-      .querySelectorAll('*')
-      .filter((node) => node.type === 'option')
-      .map((node) => node.props.value),
+    optionsIn(countrySelect(h)).map((node) => node.props.value),
     ['', 'FR', 'JP', 'NC'],
   );
+  set(h, 'commonCountry', 'FR');
+  assert.deepEqual(optionsIn(locationSelect(h)).map(flatText), [
+    'speciesStrainLocationChoose',
+    'BRS — Brest',
+    'ROS — Roscoff',
+    'strainProvenanceCreate',
+  ]);
+  assert.equal(locationSelect(h).props.value, '');
+  assert.equal(codeInput(h), undefined);
   h.click(h.submitButton);
   assert.equal(h.writes.length, 0);
-  assert.match(h.text(), /strainCountryRequired/);
-  assert.equal(countrySelect(h).props['aria-invalid'], true);
+  assert.equal(locationSelect(h).props['aria-invalid'], true);
+  assert.equal(h.env.document.activeElement.props.id, 'strain-location-choice');
+  set(h, 'speciesStrainLocation', '4');
+  set(h, 'commonCountry', 'JP');
+  assert.equal(locationSelect(h).props.value, '');
   set(h, 'commonCountry', 'FR');
-  assert.match(flatText(h.view.byClass('strain-country-code')), /Code FRA/);
-  assert.equal(
-    codeInput(h),
-    undefined,
-    'a recorded country never gets a second code',
-  );
+  set(h, 'speciesStrainLocation', '4');
   h.click(h.submitButton);
   assert.equal(h.writes[0].path, STRAINS_PATH);
-  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), { country: 'FR' });
+  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
+    link_collection_location: 4,
+  });
   assert.match(h.writes[0].payload.request_id, UUID);
+});
 
-  const other = await openStrainCreate();
-  set(other, 'commonCountry', 'JP');
-  assert.ok(codeInput(other));
-  other.click(other.submitButton);
-  assert.equal(
-    other.writes.length,
-    0,
-    'a new country needs its three-letter code',
-  );
-  assert.match(other.text(), /strainCountryCodeInvalid/);
-  set(other, 'strainCountryCodeLabel', 'j p n x');
-  assert.equal(codeInput(other).props.value, 'JPN');
-  other.click(other.submitButton);
-  const payload = plain(withoutKey(other.writes[0].payload));
-  assert.equal(payload.country, 'JP');
-  assert.equal(payload.bbb_code, 'JPN');
-  assert.equal(typeof payload.country_name, 'string');
-  assert.ok(payload.country_name.length > 0);
+test('creating another location in a known country requires a label and typed code', async () => {
+  const h = await openStrainCreate();
+  set(h, 'speciesStrainLocation', 'create');
+  h.click(h.submitButton);
+  assert.match(h.text(), /strainCountryRequired/);
+  set(h, 'commonCountry', 'FR');
+  h.click(h.submitButton);
+  assert.equal(h.writes.length, 0);
+  assert.match(h.text(), /speciesStrainLocationNameRequired/);
+  assert.match(h.text(), /speciesStrainLocationCodeInvalid/);
+  set(h, 'strainProvenanceLabel', '  Brest  ');
+  set(h, 'speciesStrainLocationCode', 'brs');
+  h.click(h.submitButton);
+  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
+    country: 'FR',
+    country_unknown: false,
+    location_label: 'Brest',
+    location_unknown: false,
+    bbb_code: 'BRS',
+  });
+});
+
+test('unknown country and unknown location are explicit and independent', async () => {
+  for (const [unknownCountry, unknownLabel, expected] of [
+    [
+      true,
+      false,
+      {
+        country_unknown: true,
+        location_label: 'Reef',
+        location_unknown: false,
+      },
+    ],
+    [
+      false,
+      true,
+      {
+        country: 'FR',
+        country_unknown: false,
+        location_unknown: true,
+      },
+    ],
+    [
+      true,
+      true,
+      {
+        country_unknown: true,
+        location_unknown: true,
+      },
+    ],
+  ]) {
+    const h = await openStrainCreate();
+    enterNewLocation(h, 'FR', 'Reef', 'NEW');
+    if (unknownCountry) {
+      await checkField(h, 'strainProvenanceCountryUnknown', true);
+      assert.equal(countrySelect(h).props.disabled, true);
+      assert.equal(countrySelect(h).props.value, '');
+    }
+    if (unknownLabel) {
+      await checkField(h, 'strainProvenanceLocationUnknown', true);
+      assert.equal(fieldIn(h, 'strainProvenanceLabel'), undefined);
+    }
+    h.click(h.submitButton);
+    assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
+      ...expected,
+      bbb_code: 'NEW',
+    });
+  }
 });
 
 test('optional values are omitted when empty; donor, GPS (including 0) and name are sent normalized', async () => {
   const h = await openStrainCreate();
-  set(h, 'commonCountry', 'FR');
+  chooseFrance(h);
   set(h, 'strainAcquisitionType', 'donation');
   set(h, 'strainDonorInstitution', '  Aquarium   externe ');
   set(h, 'strainGpsLatitude', '0');
@@ -2702,7 +2815,7 @@ test('optional values are omitted when empty; donor, GPS (including 0) and name 
   set(h, 'strainName', '  Lignée  Brest ');
   h.click(h.submitButton);
   assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
-    country: 'FR',
+    link_collection_location: 3,
     acquisition_type: 'donation',
     donor_institution: 'Aquarium externe',
     latitude: '0',
@@ -2714,7 +2827,7 @@ test('optional values are omitted when empty; donor, GPS (including 0) and name 
 
 test('GPS is validated locally: pair, range and decimal precision', async () => {
   const h = await openStrainCreate();
-  set(h, 'commonCountry', 'FR');
+  chooseFrance(h);
   for (const [latitude, longitude, expected] of [
     ['48.1', '', /strainGpsPair/],
     ['91', '0', /strainGpsOutOfRange/],
@@ -2730,43 +2843,105 @@ test('GPS is validated locally: pair, range and decimal precision', async () => 
   }
 });
 
-test('a legacy location without country is linked only by an explicit choice', async () => {
-  const legacy = location(4, 'JPN', 'Japon');
-  const h = await openStrainCreate({
-    locations: [location(3, 'FRA', 'France', 'FR'), legacy],
+test('legacy codes are selectable as stored; unknown-country matches are a separate group', async () => {
+  const locations = [
+    location(3, 'FRA', 'France', 'FR'),
+    location(4, 'OLD', 'Legacy name', null, {
+      is_classified: false,
+      location_label: null,
+    }),
+    location(5, 'LEG', 'Old French name', 'FR', {
+      is_classified: false,
+      location_label: null,
+    }),
+    location(6, 'UNK', 'Stored name', null, {
+      country_unknown: true,
+      location_unknown: true,
+      location_label: null,
+    }),
+  ];
+  const h = await openStrainCreate({ locations });
+  const groups = () =>
+    locationSelect(h)
+      .querySelectorAll('*')
+      .filter((node) => node.type === 'optgroup')
+      .map((node) => [node.props.label, optionsIn(node).map(flatText)]);
+  assert.deepEqual(groups(), [
+    [
+      'strainProvenanceUnclassified',
+      ['OLD — Legacy name', 'LEG — Old French name'],
+    ],
+  ]);
+  chooseFrance(h);
+  await checkField(h, 'strainProvenanceCountryUnknown', true);
+  assert.equal(locationSelect(h).props.value, '');
+  assert.deepEqual(groups(), [
+    [
+      'speciesStrainLocationExisting',
+      ['UNK — strainProvenanceLocationUnknown'],
+    ],
+    [
+      'strainProvenanceUnclassified',
+      ['OLD — Legacy name', 'LEG — Old French name'],
+    ],
+  ]);
+  set(h, 'speciesStrainLocation', '6');
+  await checkField(h, 'strainProvenanceCountryUnknown', false);
+  assert.equal(countrySelect(h).props.disabled, false);
+  assert.equal(countrySelect(h).props.value, 'FR');
+  assert.equal(locationSelect(h).props.value, '');
+  assert.deepEqual(
+    optionsIn(locationSelect(h)).map((node) => node.props.value),
+    ['', '3', '4', '5', 'create'],
+  );
+  await checkField(h, 'strainProvenanceCountryUnknown', true);
+  set(h, 'speciesStrainLocation', '6');
+  h.click(h.submitButton);
+  assert.deepEqual(plain(withoutKey(h.writes[0].payload)), {
+    link_collection_location: 6,
   });
-  set(h, 'commonCountry', 'JP');
-  set(h, 'strainCountryCodeLabel', 'JPN');
+
+  const legacy = await openStrainCreate({ locations });
+  set(legacy, 'speciesStrainLocation', '4');
+  assert.equal(codeInput(legacy), undefined);
+  assert.equal(fieldIn(legacy, 'strainProvenanceLabel'), undefined);
+  legacy.click(legacy.submitButton);
+  assert.deepEqual(plain(withoutKey(legacy.writes[0].payload)), {
+    link_collection_location: 4,
+  });
+});
+
+test('a concurrent same-name location can be reused only after explicit choice', async () => {
+  const h = await openStrainCreate({ locations: [] });
+  enterNewLocation(h, 'FR', 'Brest', 'NEW');
   h.click(h.submitButton);
   await h.answer(0, null, {
     error: new h.client.ApiError(409, 'x', {
-      code: 'collection_location_code_taken',
-      collection_location: legacy,
+      code: 'collection_location_name_taken',
+      collection_location: location(8, 'BRS', 'Brest', 'FR'),
     }),
   });
-  assert.match(h.text(), /strainCountryCodeTaken/);
-  assert.ok(strainDialog(h), 'values kept after a recoverable conflict');
-  h.click(h.button('strainCountryLinkOffer'));
-  assert.match(h.text(), /strainCountryLinked/);
+  assert.match(h.text(), /speciesStrainLocationNameTaken/);
+  assert.equal(h.writes.length, 1);
+  assert.equal(locationSelect(h).props.value, 'create');
+  assert.equal(codeInput(h).props.value, 'NEW');
+  h.click(h.button('strainProvenanceUseCode'));
+  assert.equal(locationSelect(h).props.value, '8');
   assert.equal(codeInput(h), undefined);
+  assert.equal(h.writes.length, 1);
   h.click(h.submitButton);
   assert.deepEqual(plain(withoutKey(h.writes[1].payload)), {
-    country: 'JP',
-    link_collection_location: 4,
+    link_collection_location: 8,
   });
   assert.notEqual(
-    h.writes[1].payload.request_id,
     h.writes[0].payload.request_id,
+    h.writes[1].payload.request_id,
   );
-  // Undoing the link returns to an ordinary code entry.
-  h.click(h.button('strainCountryLinkCancel'));
-  assert.ok(codeInput(h));
 });
 
-test('a code that already represents another country is never offered for linking', async () => {
+test('BBB collisions do not offer reuse; field refusals are localized and keep the draft', async () => {
   const h = await openStrainCreate();
-  set(h, 'commonCountry', 'JP');
-  set(h, 'strainCountryCodeLabel', 'FRA');
+  enterNewLocation(h, 'JP', 'Tokyo', 'FRA');
   h.click(h.submitButton);
   await h.answer(0, null, {
     error: new h.client.ApiError(409, 'x', {
@@ -2774,29 +2949,32 @@ test('a code that already represents another country is never offered for linkin
       collection_location: location(3, 'FRA', 'France', 'FR'),
     }),
   });
-  assert.match(h.text(), /strainCountryCodeTaken/);
-  assert.equal(h.button('strainCountryLinkOffer'), undefined);
-  // A country coded meanwhile reloads the locations.
-  const reads = h.env.requests.filter(
-    (item) => item.path === LOCATIONS_PATH,
-  ).length;
+  assert.match(h.text(), /speciesStrainLocationCodeTaken/);
+  assert.equal(h.button('strainProvenanceUseCode'), undefined);
+  assert.equal(codeInput(h).props.value, 'FRA');
+  set(h, 'speciesStrainLocationCode', 'TOK');
   h.click(h.submitButton);
   await h.answer(1, null, {
-    error: new h.client.ApiError(409, 'x', {
-      code: 'country_already_coded',
-      collection_location: location(9, 'JAP', 'Japon', 'JP'),
+    error: new h.client.ApiError(400, 'x', {
+      country_unknown: ['invalid'],
+      location_label: ['too_long'],
+      bbb_code: ['invalid_format'],
     }),
   });
-  assert.match(h.text(), /strainCountryAlreadyCoded/);
+  assert.match(h.text(), /strainProvenanceCountryInvalid/);
+  assert.match(h.text(), /speciesStrainLocationNameTooLong/);
+  assert.match(h.text(), /speciesStrainLocationCodeInvalid/);
   assert.equal(
-    h.env.requests.filter((item) => item.path === LOCATIONS_PATH).length,
-    reads + 1,
+    codeInput(h).props['aria-describedby'],
+    'strain-location-code-error',
   );
+  assert.equal(fieldIn(h, 'strainProvenanceLabel').props.value, 'Tokyo');
+  assert.equal(h.writes.length, 2);
 });
 
 test('a retry of the same intent reuses its key; a changed intent or reopened dialog starts a new one', async () => {
   const h = await openStrainCreate();
-  set(h, 'commonCountry', 'FR');
+  chooseFrance(h);
   h.click(h.submitButton);
   const firstKey = h.writes[0].payload.request_id;
   await h.answer(0, null, { error: new Error('network') });
@@ -2823,7 +3001,7 @@ test('a retry of the same intent reuses its key; a changed intent or reopened di
     collection_locations: [location(3, 'FRA', 'France', 'FR')],
     countries: COUNTRIES,
   });
-  set(h, 'commonCountry', 'FR');
+  chooseFrance(h);
   h.click(h.submitButton);
   assert.notEqual(
     h.writes[3].payload.request_id,
@@ -2838,7 +3016,7 @@ test('after creation the new strain is shown in context, then "create a box?" op
     const h = await openStrainCreate({
       onCreateBox: (strainId) => boxes.push(strainId),
     });
-    set(h, 'commonCountry', 'FR');
+    chooseFrance(h);
     h.click(h.submitButton);
     const created = strain(11, 'CAN-FRA-2', {
       strain_number: 2,
@@ -2887,7 +3065,7 @@ test('after creation the new strain is shown in context, then "create a box?" op
 for (const outcome of ['success', 'error']) {
   test(`late strain creation ${outcome} after unmount cannot refresh or publish feedback`, async () => {
     const h = await openStrainCreate();
-    set(h, 'commonCountry', 'FR');
+    chooseFrance(h);
     h.click(h.submitButton);
     assert.equal(h.writes.length, 1);
     const reads = h.env.requests.length;
@@ -2927,11 +3105,11 @@ test('server refusals are explained and never silently retried', async () => {
     ['strain_number_unavailable', /speciesStrainNumberUnavailable/],
     ['strain_code_conflict', /speciesStrainConflict/],
     ['strain_creation_request_conflict', /speciesStrainRequestConflict/],
-    ['collection_location_country_conflict', /strainCountryLocationConflict/],
+    ['collection_location_code_taken', /strainProvenanceCodeTaken/],
   ];
   for (const [failure, expected] of cases) {
     const h = await openStrainCreate();
-    set(h, 'commonCountry', 'FR');
+    chooseFrance(h);
     h.click(h.submitButton);
     const { ApiError } = h.client;
     const error =
@@ -2945,21 +3123,39 @@ test('server refusals are explained and never silently retried', async () => {
     await h.answer(0, null, { error });
     assert.match(h.text(), expected, String(failure));
     assert.ok(strainDialog(h), 'the dialog stays open');
-    if (failure === 'collection_location_country_conflict') {
-      // The recorded locations are reread before another attempt.
-      assert.equal(h.env.requests.at(-1).path, LOCATIONS_PATH);
-      await h.respond(LOCATIONS_PATH, {
-        collection_locations: [location(3, 'FRA', 'France', 'FR')],
-        countries: COUNTRIES,
-      });
-    }
+
     assert.equal(h.submitButton.props.disabled, false);
     assert.equal(h.writes.length, 1, 'never retried silently');
   }
 });
 
+test('a removed location refreshes the list without assigning a replacement', async () => {
+  const h = await openStrainCreate();
+  chooseFrance(h);
+  h.click(h.submitButton);
+  await h.answer(0, null, {
+    error: new h.client.ApiError(400, 'x', {
+      link_collection_location: ['not_found'],
+    }),
+  });
+  assert.match(h.text(), /speciesStrainLocationNotFound/);
+  assert.equal(h.submitButton.props.disabled, true);
+  await h.respond(LOCATIONS_PATH, {
+    collection_locations: [location(5, 'BRS', 'Brest', 'FR')],
+    countries: COUNTRIES,
+  });
+  assert.equal(locationSelect(h).props.value, '');
+  assert.deepEqual(
+    optionsIn(locationSelect(h)).map((node) => node.props.value),
+    ['', '5', 'create'],
+  );
+  assert.equal(h.writes.length, 1);
+});
+
 test('locations failure is retryable; historical and uncoded species cannot open strain creation', async () => {
   const h = await openStrainCreate({ locations: null });
+  assert.match(h.text(), /loading/);
+  assert.equal(h.submitButton.props.disabled, true);
   await h.respond(LOCATIONS_PATH, null, {
     error: new h.client.ApiError(500, 'x', {}),
   });
@@ -3100,7 +3296,7 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
       'strainDonorInstitution',
       'strainGps',
       'strainName',
-      'strainCountryCodeLabel',
+      'speciesStrainLocationCode',
       'historyInitialObservedBy',
       'createBoxInitialPolyps',
     ]) {

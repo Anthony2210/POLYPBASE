@@ -34,7 +34,6 @@ import {
   type CollectionLocationsResponse,
   coordinateProblems,
   type CoordinateProblem,
-  countryName,
   filterSpeciesEntries,
   type FormReference,
   getServiceFailure,
@@ -76,6 +75,7 @@ import { RowActionMenu } from './RowActionMenu';
 import PolypbaseIcon from './PolypbaseIcon';
 
 import SpeciesStrainsPanel from './SpeciesStrainsPanel';
+import provenanceStyles from './StrainProvenanceFields.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
   boxCount: 0,
@@ -1772,11 +1772,51 @@ type LocationsState =
   | { status: 'error' }
   | { status: 'ready'; locations: CollectionLocation[]; countries: string[] };
 
+type ProvenanceField =
+  | 'country'
+  | 'unknownCountry'
+  | 'location'
+  | 'label'
+  | 'unknownLabel'
+  | 'code';
+type ProvenanceErrors = Partial<Record<ProvenanceField, TranslationKey>>;
+
 type StrainFeedback = {
-  content: ReactNode;
-  // A recorded location without a country, offered for an explicit link.
+  content?: ReactNode;
+  errors?: ProvenanceErrors;
   link?: CollectionLocation;
 };
+
+const CREATE_LOCATION = 'create';
+
+function provenanceErrors(data: unknown): ProvenanceErrors {
+  if (!data || typeof data !== 'object') return {};
+  const fields = data as Record<string, unknown>;
+  const codes = (key: string): readonly unknown[] =>
+    Array.isArray(fields[key]) ? fields[key] : [];
+  const errors: ProvenanceErrors = {};
+  if (codes('country').length)
+    errors.country = codes('country').includes('required')
+      ? 'strainCountryRequired'
+      : 'strainProvenanceCountryInvalid';
+  if (codes('country_unknown').length)
+    errors.unknownCountry = 'strainProvenanceCountryInvalid';
+  if (codes('location_unknown').length)
+    errors.unknownLabel = 'strainProvenanceLabelInvalid';
+  if (codes('location_label').length) {
+    const error = codes('location_label').includes('too_long')
+      ? 'speciesStrainLocationNameTooLong'
+      : codes('location_label').includes('required')
+        ? 'speciesStrainLocationNameRequired'
+        : 'strainProvenanceLabelInvalid';
+    errors.label = error;
+  }
+  if (codes('bbb_code').length)
+    errors.code = 'speciesStrainLocationCodeInvalid';
+  if (codes('link_collection_location').length)
+    errors.location = 'strainProvenanceChoiceRequired';
+  return errors;
+}
 
 const STRAIN_FAILURE_KEYS: Record<string, TranslationKey> = {
   species_code_missing: 'speciesStrainSpeciesCodeMissing',
@@ -1805,7 +1845,7 @@ const COORDINATE_PROBLEM_KEYS: Record<CoordinateProblem, TranslationKey> = {
   required_pair: 'strainGpsPair',
 };
 
-// Fields in the approved order: country, acquisition type, donor (donation only),
+// Provenance comes before acquisition type, donor (donation only),
 // GPS, then the optional name. The Species is already known.
 function StrainCreateDialog({
   speciesName,
@@ -1839,8 +1879,12 @@ function StrainCreateDialog({
   });
   const [locationsVersion, setLocationsVersion] = useState(0);
   const [country, setCountry] = useState('');
+  const [countryUnknown, setCountryUnknown] = useState(false);
+  const [choice, setChoice] = useState('');
+  const [locationLabel, setLocationLabel] = useState('');
+  const [locationUnknown, setLocationUnknown] = useState(false);
   const [bbbCode, setBbbCode] = useState('');
-  const [link, setLink] = useState<CollectionLocation | null>(null);
+  const locationChoiceRef = useRef<HTMLSelectElement>(null);
   const [acquisitionType, setAcquisitionType] = useState<AcquisitionType | ''>(
     '',
   );
@@ -1887,25 +1931,47 @@ function StrainCreateDialog({
       ),
     [locations, language],
   );
-  // The single BBB already recorded for this country here, if any.
-  const mapped = country
-    ? (readyLocations.find((item) => item.country === country) ?? null)
-    : null;
+  const hasCountryChoice = countryUnknown || country !== '';
+  const matches = readyLocations.filter(
+    (item) =>
+      item.is_classified &&
+      hasCountryChoice &&
+      (countryUnknown
+        ? item.country_unknown
+        : !item.country_unknown && item.country === country),
+  );
+  const unclassified = readyLocations.filter(
+    (item) => item.is_classified === false,
+  );
+  const selected = [...matches, ...unclassified].find(
+    (item) => String(item.id) === choice,
+  );
+  const isCreatingLocation = choice === CREATE_LOCATION;
   const normalizedCode = normalizeLocationCode(bbbCode);
-  const countryProblem: TranslationKey | null = country
-    ? null
-    : 'strainCountryRequired';
-  const codeProblem: TranslationKey | null =
-    !country || mapped || link || LOCATION_CODE_PATTERN.test(normalizedCode)
-      ? null
-      : 'strainCountryCodeInvalid';
+  const normalizedLabel = locationLabel.trim();
+  const countryProblem =
+    isCreatingLocation && !hasCountryChoice ? 'strainCountryRequired' : null;
+  const choiceProblem =
+    !isCreatingLocation && !selected ? 'strainProvenanceChoiceRequired' : null;
+  const labelProblem =
+    isCreatingLocation && !locationUnknown && !normalizedLabel
+      ? 'speciesStrainLocationNameRequired'
+      : null;
+  const codeProblem =
+    isCreatingLocation && !LOCATION_CODE_PATTERN.test(normalizedCode)
+      ? 'speciesStrainLocationCodeInvalid'
+      : null;
   const gpsProblems = coordinateProblems(latitude, longitude);
-  const isValid =
-    !countryProblem &&
-    !codeProblem &&
-    !gpsProblems.latitude &&
-    !gpsProblems.longitude;
   const isLocationsReady = locations.status === 'ready';
+
+  function locationDescription(item: CollectionLocation) {
+    const label = !item.is_classified
+      ? item.name
+      : item.location_unknown
+        ? t('strainProvenanceLocationUnknown')
+        : (item.location_label ?? item.name);
+    return `${item.code} — ${label}`;
+  }
 
   function edit(update: () => void) {
     update();
@@ -1913,7 +1979,7 @@ function StrainCreateDialog({
   }
 
   function reloadLocations() {
-    setLink(null);
+    setChoice('');
     setLocationsVersion((value) => value + 1);
   }
 
@@ -1923,84 +1989,96 @@ function StrainCreateDialog({
     if (error.status === 403)
       return { content: t('speciesCatalogActionForbidden') };
     if (error.status === 404) return { content: t('speciesDetailNotFound') };
-    const failure = getServiceFailure(error.data) as
-      | (ReturnType<typeof getServiceFailure> & {
-          collection_location?: CollectionLocation;
-        })
-      | null;
+    const failure = getServiceFailure(error.data);
     const code = failure?.code;
-    const existing = failure?.collection_location;
-    if (
-      (code === 'collection_location_code_taken' ||
-        code === 'collection_location_name_taken') &&
-      existing
-    ) {
-      if (existing.country) {
-        // This code already represents another country: never reused for this one.
-        return {
-          content: renderTemplate(t('strainCountryCodeTaken'), {
-            name: (
-              <strong>{`${countryName(existing.country, language)} (${existing.code})`}</strong>
-            ),
-          }),
-        };
-      }
-      const key =
-        code === 'collection_location_code_taken'
-          ? 'strainCountryCodeTaken'
-          : 'strainCountryNameTaken';
+    const existing = (
+      failure as { collection_location?: CollectionLocation } | null
+    )?.collection_location;
+    if (code === 'collection_location_name_taken' && existing) {
+      setLocations((state) =>
+        state.status === 'ready'
+          ? {
+              ...state,
+              locations: [
+                ...state.locations.filter((item) => item.id !== existing.id),
+                existing,
+              ],
+            }
+          : state,
+      );
       return {
-        content: renderTemplate(t(key), {
-          name: <strong>{existing.name}</strong>,
-          code: <strong>{existing.code}</strong>,
+        content: fillTemplate(t('speciesStrainLocationNameTaken'), {
+          code: existing.code,
         }),
         link: existing,
       };
     }
-    if (code === 'country_already_coded') {
-      reloadLocations();
+    if (code === 'collection_location_code_taken') {
       return {
-        content: renderTemplate(t('strainCountryAlreadyCoded'), {
-          code: <strong>{existing?.code ?? ''}</strong>,
-        }),
+        content: existing
+          ? fillTemplate(t('speciesStrainLocationCodeTaken'), {
+              name: locationDescription(existing),
+            })
+          : t('strainProvenanceCodeTaken'),
       };
-    }
-    if (code === 'collection_location_country_conflict') {
-      reloadLocations();
-      return { content: t('strainCountryLocationConflict') };
     }
     if (code && STRAIN_FAILURE_KEYS[code])
       return { content: t(STRAIN_FAILURE_KEYS[code]) };
-    const fieldErrors = error.data as
-      | { link_collection_location?: unknown }
-      | undefined;
-    if (
-      error.status === 400 &&
-      Array.isArray(fieldErrors?.link_collection_location) &&
-      fieldErrors.link_collection_location.includes('not_found')
-    ) {
-      reloadLocations();
-      return { content: t('speciesStrainLocationNotFound') };
+    if (error.status === 400) {
+      const fieldErrors = error.data as {
+        link_collection_location?: unknown;
+      } | null;
+      if (
+        Array.isArray(fieldErrors?.link_collection_location) &&
+        fieldErrors.link_collection_location.includes('not_found')
+      ) {
+        reloadLocations();
+        return { content: t('speciesStrainLocationNotFound') };
+      }
+      const errors = provenanceErrors(error.data);
+      if (Object.keys(errors).length) return { errors };
     }
     return { content: t('speciesStrainCreateError') };
   }
 
   async function save() {
     setIsValidationShown(true);
-    if (!isLocationsReady || !isValid || isBusy) return;
+    if (!isLocationsReady || isBusy) return;
+    const invalidField = countryProblem
+      ? 'strain-country'
+      : choiceProblem
+        ? 'strain-location-choice'
+        : labelProblem
+          ? 'strain-location-label'
+          : codeProblem
+            ? 'strain-location-code'
+            : gpsProblems.latitude
+              ? 'strain-latitude'
+              : gpsProblems.longitude
+                ? 'strain-longitude'
+                : null;
+    if (invalidField) {
+      document.getElementById(invalidField)?.focus();
+      return;
+    }
     setFeedback(null);
     const payload = buildStrainPayload(
       {
-        country,
-        bbbCode: normalizedCode,
-        linkLocationId: link?.id ?? null,
+        location: selected
+          ? { kind: 'link', id: selected.id }
+          : {
+              kind: 'create',
+              country: countryUnknown ? null : country,
+              label: locationUnknown ? null : normalizedLabel,
+              bbbCode: normalizedCode,
+            },
         acquisitionType,
         donor,
         latitude,
         longitude,
         name,
       },
-      { mapped: mapped !== null, language },
+      language,
     );
     const signature = JSON.stringify(payload);
     if (requestRef.current?.signature !== signature) {
@@ -2032,6 +2110,52 @@ function StrainCreateDialog({
         {t(key)}
       </small>
     ) : null;
+  const provenanceField = (
+    field: ProvenanceField,
+    id: string,
+    localProblem?: TranslationKey | null,
+  ) => {
+    const error = feedback?.errors?.[field] ?? localProblem;
+    const visible = Boolean(isValidationShown && error);
+    return {
+      control: {
+        id,
+        'aria-invalid': visible,
+        'aria-describedby': visible ? `${id}-error` : undefined,
+      },
+      message: fieldError(`${id}-error`, error),
+    };
+  };
+  const countryField = provenanceField(
+    'country',
+    'strain-country',
+    countryProblem,
+  );
+  const unknownCountryField = provenanceField(
+    'unknownCountry',
+    'strain-country-unknown',
+    countryUnknown ? feedback?.errors?.country : null,
+  );
+  const choiceField = provenanceField(
+    'location',
+    'strain-location-choice',
+    choiceProblem,
+  );
+  const labelField = provenanceField(
+    'label',
+    'strain-location-label',
+    labelProblem,
+  );
+  const unknownLabelField = provenanceField(
+    'unknownLabel',
+    'strain-location-unknown',
+    locationUnknown ? feedback?.errors?.label : null,
+  );
+  const codeField = provenanceField(
+    'code',
+    'strain-location-code',
+    codeProblem,
+  );
   const latitudeKey = gpsProblems.latitude
     ? COORDINATE_PROBLEM_KEYS[gpsProblems.latitude]
     : null;
@@ -2103,19 +2227,20 @@ function StrainCreateDialog({
                 <label className="strain-location-field strain-country-field">
                   <span>{t('commonCountry')}</span>
                   <select
-                    ref={initialFocusRef}
-                    value={country}
-                    required
-                    aria-invalid={isValidationShown && countryProblem !== null}
-                    aria-describedby={
-                      isValidationShown && countryProblem
-                        ? 'strain-country-error'
+                    {...countryField.control}
+                    ref={
+                      isLocationsReady && !countryUnknown
+                        ? initialFocusRef
                         : undefined
                     }
+                    className={provenanceStyles.select}
+                    value={countryUnknown ? '' : country}
+                    disabled={countryUnknown}
+                    required={isCreatingLocation && !countryUnknown}
                     onChange={(event) =>
                       edit(() => {
                         setCountry(event.target.value);
-                        setLink(null);
+                        if (!isCreatingLocation) setChoice('');
                       })
                     }
                   >
@@ -2126,58 +2251,118 @@ function StrainCreateDialog({
                       </option>
                     ))}
                   </select>
-                  {fieldError('strain-country-error', countryProblem)}
+                  {!countryUnknown ? countryField.message : null}
                 </label>
-
-                {country && mapped ? (
-                  <p
-                    className="species-search-hint strain-country-code"
-                    role="status"
-                  >
-                    {renderTemplate(t('strainCountryCodeRecorded'), {
-                      code: <strong>{mapped.code}</strong>,
-                    })}
-                  </p>
-                ) : null}
-                {country && !mapped && link ? (
-                  <div className="strain-country-link">
-                    <p className="species-search-hint" role="status">
-                      {renderTemplate(t('strainCountryLinked'), {
-                        code: <strong>{link.code}</strong>,
-                        name: <strong>{link.name}</strong>,
-                      })}
-                    </p>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      onClick={() => edit(() => setLink(null))}
-                    >
-                      {t('strainCountryLinkCancel')}
-                    </button>
-                  </div>
-                ) : null}
-                {country && !mapped && !link ? (
-                  <label className="strain-location-field strain-location-code-field">
-                    <span>{t('strainCountryCodeLabel')}</span>
+                <div className={provenanceStyles.unknownToggle}>
+                  <label>
                     <input
-                      value={normalizedCode}
-                      maxLength={3}
-                      autoComplete="off"
-                      spellCheck={false}
-                      required
-                      className="species-detail-code"
-                      aria-invalid={isValidationShown && codeProblem !== null}
-                      aria-describedby={
-                        isValidationShown && codeProblem
-                          ? 'strain-country-code-error'
-                          : undefined
-                      }
+                      {...unknownCountryField.control}
+                      type="checkbox"
+                      checked={countryUnknown}
                       onChange={(event) =>
-                        edit(() => setBbbCode(event.target.value))
+                        edit(() => {
+                          setCountryUnknown(event.target.checked);
+                          if (!isCreatingLocation) setChoice('');
+                        })
                       }
                     />
-                    {fieldError('strain-country-code-error', codeProblem)}
+                    <span>{t('strainProvenanceCountryUnknown')}</span>
                   </label>
+                  {unknownCountryField.message}
+                </div>
+
+                <label className="strain-location-field">
+                  <span>{t('speciesStrainLocation')}</span>
+                  <select
+                    {...choiceField.control}
+                    ref={locationChoiceRef}
+                    className={provenanceStyles.select}
+                    value={choice}
+                    required
+                    onChange={(event) =>
+                      edit(() => setChoice(event.target.value))
+                    }
+                  >
+                    <option value="">{t('speciesStrainLocationChoose')}</option>
+                    {matches.length ? (
+                      <optgroup label={t('speciesStrainLocationExisting')}>
+                        {matches.map((item) => (
+                          <option key={item.id} value={String(item.id)}>
+                            {locationDescription(item)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
+                    {unclassified.length ? (
+                      <optgroup label={t('strainProvenanceUnclassified')}>
+                        {unclassified.map((item) => (
+                          <option key={item.id} value={String(item.id)}>
+                            {locationDescription(item)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
+                    <option value={CREATE_LOCATION}>
+                      {t('strainProvenanceCreate')}
+                    </option>
+                  </select>
+                  {choiceField.message}
+                </label>
+                {isLocationsReady && hasCountryChoice && !matches.length ? (
+                  <p className="species-search-hint" role="status">
+                    {t('strainProvenanceNoMatches')}
+                  </p>
+                ) : null}
+
+                {isCreatingLocation ? (
+                  <>
+                    <div className={provenanceStyles.unknownToggle}>
+                      <label>
+                        <input
+                          {...unknownLabelField.control}
+                          type="checkbox"
+                          checked={locationUnknown}
+                          onChange={(event) =>
+                            edit(() => setLocationUnknown(event.target.checked))
+                          }
+                        />
+                        <span>{t('strainProvenanceLocationUnknown')}</span>
+                      </label>
+                      {unknownLabelField.message}
+                    </div>
+                    <div className="strain-location-new">
+                      {!locationUnknown ? (
+                        <label className="strain-location-field">
+                          <span>{t('strainProvenanceLabel')}</span>
+                          <input
+                            {...labelField.control}
+                            value={locationLabel}
+                            required
+                            onChange={(event) =>
+                              edit(() => setLocationLabel(event.target.value))
+                            }
+                          />
+                          {labelField.message}
+                        </label>
+                      ) : null}
+                      <label className="strain-location-field strain-location-code-field">
+                        <span>{t('speciesStrainLocationCode')}</span>
+                        <input
+                          {...codeField.control}
+                          value={normalizedCode}
+                          maxLength={3}
+                          autoComplete="off"
+                          spellCheck={false}
+                          required
+                          className="species-detail-code"
+                          onChange={(event) =>
+                            edit(() => setBbbCode(event.target.value))
+                          }
+                        />
+                        {codeField.message}
+                      </label>
+                    </div>
+                  </>
                 ) : null}
 
                 <label className="strain-location-field">
@@ -2221,6 +2406,7 @@ function StrainCreateDialog({
                     <label className="strain-location-field">
                       <span>{t('strainGpsLatitude')}</span>
                       <input
+                        id="strain-latitude"
                         value={latitude}
                         inputMode="decimal"
                         autoComplete="off"
@@ -2239,6 +2425,7 @@ function StrainCreateDialog({
                     <label className="strain-location-field">
                       <span>{t('strainGpsLongitude')}</span>
                       <input
+                        id="strain-longitude"
                         value={longitude}
                         inputMode="decimal"
                         autoComplete="off"
@@ -2273,7 +2460,7 @@ function StrainCreateDialog({
                 </label>
               </fieldset>
 
-              {feedback ? (
+              {feedback?.content ? (
                 <div className="species-admin-notice is-existing" role="alert">
                   <p>{feedback.content}</p>
                   {feedback.link ? (
@@ -2284,11 +2471,12 @@ function StrainCreateDialog({
                       onClick={() => {
                         const target = feedback.link;
                         if (!target) return;
-                        setLink(target);
+                        setChoice(String(target.id));
                         setFeedback(null);
+                        locationChoiceRef.current?.focus();
                       }}
                     >
-                      {fillTemplate(t('strainCountryLinkOffer'), {
+                      {fillTemplate(t('strainProvenanceUseCode'), {
                         code: feedback.link.code,
                       })}
                     </button>

@@ -277,6 +277,10 @@ export function createBoxEnvironment() {
       // Icons are inert leaves named after the imported icon.
       if (name === 'lucide-react')
         return new Proxy({}, { get: (_target, icon) => String(icon) });
+      if (name.endsWith('.module.css'))
+        return {
+          default: new Proxy({}, { get: (_target, key) => String(key) }),
+        };
       if (name.startsWith('.')) {
         const candidates = /\.(ts|tsx)$/.test(name)
           ? [name]
