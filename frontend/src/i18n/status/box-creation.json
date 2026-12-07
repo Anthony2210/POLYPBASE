@@ -105,6 +105,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "18c620c9fe2cb3ec3ddb28a505514eabd0a07aa3e406eb0839b5a04e2e7fbf03"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "174087fb982f8f948be0f12270df0569a0ec39a8734850fca6e899ea6d6538a3"
     }
   },
   "createBoxInitialPolypsRequired": {
