@@ -1862,7 +1862,7 @@ button.account-overview-card.is-active::after {
 }
 
 .box-inventory-counts strong {
-  color: var(--color-primary);
+  color: var(--color-data-polyps);
   font-size: 0.96rem;
   font-variant-numeric: tabular-nums;
   line-height: var(--line-height-ui);
@@ -2369,7 +2369,7 @@ button.account-overview-card.is-active {
 }
 
 .box-inventory-counts > span:nth-child(2) strong {
-  color: var(--color-ephyrae);
+  color: var(--color-data-ephyrae);
 }
 
 .invitation-row.is-expired .member-identity strong,
