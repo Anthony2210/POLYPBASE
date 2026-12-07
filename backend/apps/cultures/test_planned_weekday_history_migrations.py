@@ -1,6 +1,7 @@
 """Migration 0027 backfills the current planned weekdays and reverses only without dated changes."""
 
 from importlib import import_module
+from unittest.mock import patch
 
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
@@ -62,7 +63,9 @@ class BoxPlannedWeekdayHistoryMigrationTests(
         ]
         snapshot = list(Box.objects.order_by("pk").values())
 
-        apps = self.migrate(AFTER)
+        # Batches of one row prove the keyset loop covers every box.
+        with patch.object(MIGRATION, "BACKFILL_BATCH_SIZE", 1):
+            apps = self.migrate(AFTER)
         expected = [(boxes[0].pk, None, 3, None), (boxes[2].pk, None, 7, None)]
         self.assertEqual(self.history(apps), expected)
         self.assertEqual(

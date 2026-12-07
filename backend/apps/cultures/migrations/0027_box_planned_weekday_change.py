@@ -11,6 +11,9 @@ from django.db import migrations, models
 from django.db.migrations.exceptions import IrreversibleError
 
 
+BACKFILL_BATCH_SIZE = 1000
+
+
 def backfill_initial_weekdays(apps, schema_editor):
     """Record each current planned weekday as in force since the beginning.
 
@@ -21,20 +24,21 @@ def backfill_initial_weekdays(apps, schema_editor):
     Box = apps.get_model("cultures", "Box")
     Change = apps.get_model("cultures", "BoxPlannedWeekdayChange")
     initial = Change.objects.using(alias).filter(effective_at__isnull=True)
-    rows = (
+    pending = (
         Box.objects.using(alias)
         .filter(planned_weekday__isnull=False)
         .exclude(pk__in=initial.values("box_id"))
-        .values_list("pk", "planned_weekday")
         .order_by("pk")
+        .values_list("pk", "planned_weekday")
     )
-    Change.objects.using(alias).bulk_create(
-        [
+    last_pk = 0
+    # Keyset batches: memory stays bounded by BACKFILL_BATCH_SIZE rows.
+    while batch := list(pending.filter(pk__gt=last_pk)[:BACKFILL_BATCH_SIZE]):
+        Change.objects.using(alias).bulk_create(
             Change(box_id=pk, previous_weekday=None, planned_weekday=day)
-            for pk, day in rows.iterator(chunk_size=2000)
-        ],
-        batch_size=1000,
-    )
+            for pk, day in batch
+        )
+        last_pk = batch[-1][0]
 
 
 def refuse_history_loss(apps, schema_editor):
