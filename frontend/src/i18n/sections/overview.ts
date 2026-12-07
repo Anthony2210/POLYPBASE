@@ -1,5 +1,15 @@
 export const overview = {
   overviewAnomalies: { fr: 'Anomalies', en: 'Anomalies', ja: '記録漏れ' },
+  overviewAnomalyWeek: {
+    fr: 'Relevé manquant : semaine du {dates}',
+    en: 'Missing record: week of {dates}',
+    ja: '記録漏れ：{dates}の週',
+  },
+  overviewAnomalyWeeks: {
+    fr: 'Relevés manquants : semaines du {dates}',
+    en: 'Missing records: weeks of {dates}',
+    ja: '記録漏れ：{dates}の各週',
+  },
   overviewBySpecies: { fr: 'Par espèce', en: 'By species', ja: '種別' },
   overviewByWeekday: {
     fr: 'Par jour prévu',

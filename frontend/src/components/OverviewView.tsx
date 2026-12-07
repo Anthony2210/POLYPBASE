@@ -33,7 +33,7 @@ import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
 import {
   groupOverviewEntries,
   matchesOverviewFocus,
-  overviewStatusLabel,
+  overviewAnomalyLine,
   type OverviewFocusFilter,
   type OverviewGrouping,
 } from './overviewPlanning';
@@ -388,17 +388,6 @@ export default function OverviewView({
                   key={entry.box.id}
                 >
                   <header>
-                    <div className="overview-weekly-status">
-                      <strong>{overviewStatusLabel(entry.box, t)}</strong>
-                      {entry.box.missed_weeks.length > 0 && (
-                        <small>
-                          {t('overviewMissedWeeks').replace(
-                            '{weeks}',
-                            entry.box.missed_weeks.join(', '),
-                          )}
-                        </small>
-                      )}
-                    </div>
                     <button
                       type="button"
                       className="overview-box-identity"
@@ -426,6 +415,12 @@ export default function OverviewView({
                       )}
                     </div>
                   </header>
+
+                  {entry.box.missed_weeks.length > 0 && (
+                    <p className="overview-anomaly-line">
+                      {overviewAnomalyLine(entry.box.missed_weeks, t)}
+                    </p>
+                  )}
 
                   <OverviewMiniChart
                     box={entry.box}
@@ -460,7 +455,7 @@ export default function OverviewView({
 }
 
 function overviewCardTone(box: OverviewBox) {
-  if (box.weekly_status === 'missed') return 'is-missed';
+  if (box.missed_weeks.length > 0) return 'is-missed';
   if (box.weekly_status === 'due_today') return 'is-to-record';
   return box.recorded_current_week ? 'is-done' : 'is-neutral';
 }

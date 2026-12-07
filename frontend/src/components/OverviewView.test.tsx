@@ -42,7 +42,7 @@ function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
 }
 
 const missed = box(1, {
-  planned_weekday: 1,
+  planned_weekday: null,
   weekly_status: 'missed',
   missed_weeks: ['2026-W01', '2025-W52'],
 });
@@ -121,14 +121,16 @@ it('filters by server status and counts box–week anomalies, not distinct cards
     'Sans jour',
   ]);
   expect(visibleCodes()).toEqual([
-    'DEMO-1',
     'DEMO-6',
     'DEMO-2',
     'DEMO-3',
+    'DEMO-1',
     'DEMO-4',
     'DEMO-5',
   ]);
-  expect(screen.getByText('Prévu')).toBeTruthy();
+  expect(screen.queryByText('Prévu')).toBeNull();
+  expect(screen.getAllByText('Sans jour')).toHaveLength(1);
+  expect(screen.queryByText(/\d{4}-W\d{2}/)).toBeNull();
   const zoneProgress = screen.getByRole('region', { name: 'Par emplacement' });
   const rackProgress = within(zoneProgress).getByRole('button', {
     name: /^Demo rack/,
@@ -159,9 +161,12 @@ it('filters by server status and counts box–week anomalies, not distinct cards
   expect(headingNames()).toContain('Sans jour');
 
   await user.click(screen.getByRole('button', { name: 'Anomalies: 3' }));
-  expect(visibleCodes()).toEqual(['DEMO-1', 'DEMO-6']);
-  expect(screen.getByText('Semaines : 2026-W01, 2025-W52')).toBeTruthy();
-  expect(screen.getByText('Semaines : 2025-W52')).toBeTruthy();
+  expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-1']);
+  expect(headingNames().slice(-1)).toEqual(['Sans jour']);
+  expect(
+    screen.getByText('Relevés manquants : semaines du 29 déc. et 22 déc.'),
+  ).toBeTruthy();
+  expect(screen.getByText('Relevé manquant : semaine du 22 déc.')).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'À relever: 1' }));
   expect(visibleCodes()).toEqual(['DEMO-2']);

@@ -2721,9 +2721,9 @@ test('overview uses server weekly status and sorts by record date regardless of 
     const snapshot = plain({
       order: articles.map((node) => [node.key, node.props.className]),
       counters,
-      statuses: jsxNodes(
+      anomalies: jsxNodes(
         tree,
-        (node) => node.props.className === 'overview-weekly-status',
+        (node) => node.props.className === 'overview-anomaly-line',
       ).map((node) => node.props),
       zones: jsxNodes(tree, (node) =>
         node.props.className?.startsWith('overview-zone-progress-card'),

@@ -21,19 +21,29 @@ export function matchesOverviewFocus(
   }
 }
 
-export function overviewStatusLabel(box: OverviewBox, t: Translator) {
-  switch (box.weekly_status) {
-    case 'no_day':
-      return t(box.recorded_current_week ? 'overviewDone' : 'overviewNoDay');
-    case 'recorded':
-      return t('overviewDone');
-    case 'due_today':
-      return t('weeklyDueNow');
-    case 'missed':
-      return t('overviewMissed');
-    case 'upcoming':
-      return t('overviewUpcoming');
-  }
+export function overviewAnomalyLine(weeks: readonly string[], t: Translator) {
+  if (!weeks.length) return null;
+  const locale = getLanguageLocale(t.language);
+  const dates = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  const labels = weeks.flatMap((week) => {
+    const match = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/.exec(week);
+    if (!match) return [];
+    // January 4 is always in the first ISO week. Work in UTC so Mondays
+    // don't shift when displayed in a browser west of the server.
+    const monday = new Date(`${match[1]}-01-04T00:00:00Z`);
+    monday.setUTCDate(
+      4 - ((monday.getUTCDay() + 6) % 7) + (Number(match[2]) - 1) * 7,
+    );
+    return dates.format(monday);
+  });
+  if (!labels.length) return null;
+  return t(
+    labels.length === 1 ? 'overviewAnomalyWeek' : 'overviewAnomalyWeeks',
+  ).replace('{dates}', new Intl.ListFormat(locale).format(labels));
 }
 
 type OverviewGroup<Entry> = {

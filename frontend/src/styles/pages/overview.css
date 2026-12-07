@@ -425,10 +425,7 @@
   display: grid;
   margin-inline: -14px;
   padding: 7px 0;
-  grid-template-columns: minmax(92px, 1fr) minmax(150px, 1.35fr) minmax(
-      92px,
-      1fr
-    );
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: center;
   gap: var(--space-2-5);
   background: var(--color-surface);
@@ -438,11 +435,11 @@
 .overview-box-identity {
   display: grid;
   min-width: 0;
-  padding: 0;
+  padding: 0 var(--space-3);
   justify-self: stretch;
   gap: 1px;
   color: inherit;
-  text-align: center;
+  text-align: start;
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -475,27 +472,13 @@
 
 .overview-box-summary-priority.is-neutral {
   --status-color: var(--color-muted);
-  --status-soft: var(--color-surface-subtle);
 }
 
-.overview-weekly-status {
-  display: grid;
-  min-width: 0;
-  padding: var(--space-1) var(--space-2-5);
-  justify-self: start;
-  gap: var(--space-half);
+.overview-anomaly-line {
+  margin: var(--space-2) 0;
   overflow-wrap: anywhere;
-  color: var(--color-ink);
-  background: var(--status-soft);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
-  font-size: var(--font-size-ui-074);
-  line-height: var(--line-height-compact);
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-weekly-status small {
   color: var(--color-ink-soft);
-  font-size: inherit;
+  font-size: var(--font-size-ui-076);
 }
 
 .overview-zone-button {
@@ -547,29 +530,6 @@
   }
 }
 
-/* Replace desktop track minima before they exceed the card's available width. */
-@container overview-result (width < 326px) {
-  .overview-box-summary > header {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) fit-content(35%);
-  }
-}
-
-/* Below 288px of header width (including its 28px bleed), reserve a second row. */
-@container overview-result (width < 260px) {
-  .overview-box-summary > header {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
-  }
-
-  .overview-zone-context {
-    grid-column: 1 / -1;
-    padding-inline: var(--space-3);
-  }
-
-  .overview-box-identity {
-    padding-inline: var(--space-3);
-  }
-}
-
 @media (min-width: 760px) and (max-width: 1180px) {
   .overview-box-identity strong {
     font-size: var(--font-size-ui-100);
@@ -578,9 +538,7 @@
   .overview-zone-label {
     font-size: var(--font-size-ui-078);
   }
-  .overview-weekly-status {
-    font-size: var(--font-size-ui-076);
-  }
+
   .overview-zone-button {
     font-size: var(--font-size-ui-080);
   }

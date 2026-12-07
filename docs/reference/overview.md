@@ -141,7 +141,8 @@ has some, and one loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated
-per-box fields. Anomalies show both missed week IDs on one card when applicable.
+per-box fields. Cards show a plain-language anomaly line with the Monday dates
+of the missed weeks, even if the box no longer has a planned day.
 The default grouping follows the planned weekday, Monday to Sunday, with an
 unscheduled group last. Users can switch to location, species, or no grouping;
 the choice is not persisted. Chart dates affect chart display and record-date

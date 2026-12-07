@@ -9,6 +9,26 @@
       "source_sha256": "ac2064ecc29b9f28aad2ec70593b35cc35ce0e72b916797d830d681300eb3c44"
     }
   },
+  "overviewAnomalyWeek": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "499020906dfbd1cee72046544e90c28f1d0cd561ee128f98e33ef4200d4eb131"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "978d9e70d105b496fe4ce987706b87f85813854fb19a38a8583ee0cef13ba5bf"
+    }
+  },
+  "overviewAnomalyWeeks": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "2734de2165c51d6ceb84e687b87d3e0f0627b1ee803f5dad714b59040a30ceca"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3e2ae07ae3d5880f60bf6bc49d77373a7c63d904bca1dfc3719c1d4a1d1e9e43"
+    }
+  },
   "overviewBySpecies": {
     "en": {
       "status": "ai",
