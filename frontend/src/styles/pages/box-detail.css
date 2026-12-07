@@ -4,47 +4,6 @@
   gap: var(--space-4);
 }
 
-.entity-header--box {
-  --entity-columns: minmax(300px, 1.25fr) 92px minmax(330px, 1fr)
-    minmax(156px, auto);
-  --entity-areas: "identity tools summary actions";
-  padding: var(--space-5) var(--space-6);
-  align-items: center;
-  gap: var(--space-5);
-}
-
-.box-sheet-identity {
-  display: flex;
-  min-height: 126px;
-  justify-content: space-between;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.box-small-facts {
-  align-self: flex-start;
-}
-
-.box-small-facts .info-pill {
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-
-.box-code-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.box-code-line h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
 .dna-validation-badge {
   display: inline-grid;
   flex: 0 0 44px;
@@ -88,90 +47,6 @@ button.dna-validation-badge {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.box-species-name {
-  margin: var(--space-2) 0 0;
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-100);
-  font-style: italic;
-}
-
-.box-header-tools {
-  grid-area: tools;
-  display: grid;
-  align-self: center;
-  justify-items: center;
-  gap: var(--space-3);
-}
-
-.box-hero-qr {
-  display: grid;
-  width: auto;
-  min-height: 0;
-  padding: 0;
-  place-items: center;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.box-hero-qr:hover .qr-label {
-  background: var(--color-primary-faint);
-  border-color: var(--color-primary);
-}
-
-.box-zone-summary {
-  display: grid;
-  min-height: 126px;
-  padding-inline: var(--space-5);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: center;
-  gap: var(--space-2) var(--space-3);
-  border-inline: 1px solid var(--color-line);
-}
-
-.box-zone-summary .info-pill {
-  min-width: 0;
-  padding: var(--space-2);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-}
-
-.box-zone-summary .box-zone-link {
-  grid-column: 1 / -1;
-  padding-block: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 0;
-  cursor: pointer;
-}
-
-.box-zone-summary .box-zone-link:hover {
-  background: var(--color-primary-soft);
-}
-
-.box-summary-metadata {
-  display: contents;
-}
-
-.box-summary-metadata.is-compact {
-  display: grid;
-  min-width: 0;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
-  align-items: start;
-  gap: var(--space-3);
-}
-
-.box-zone-summary .box-summary-metadata.is-compact .info-pill {
-  display: block;
-  grid-column: auto;
-  padding: var(--space-2);
-  overflow-wrap: anywhere;
-  white-space: normal;
-  border-bottom: 0;
 }
 
 .box-action-stack {
@@ -700,19 +575,6 @@ button.dna-validation-badge {
 
 @media (min-width: 760px) and (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
-  .entity-header--box {
-    gap: var(--space-3);
-  }
-  .box-sheet-identity {
-    min-height: 112px;
-    gap: var(--space-3);
-  }
-  .box-header-tools {
-    gap: var(--space-2);
-  }
-  .box-zone-summary {
-    padding-inline: var(--space-3);
-  }
   .box-action-stack {
     min-width: 0;
   }
@@ -754,35 +616,6 @@ button.dna-validation-badge {
   }
   .box-page {
     gap: var(--space-3);
-  }
-  .entity-header--box {
-    --entity-columns: minmax(0, 1fr) 48px;
-    --entity-areas: "identity tools" "summary summary" "actions actions";
-    align-items: start;
-  }
-  .box-sheet-identity {
-    display: block;
-  }
-  .box-code-line h2 {
-    overflow: visible;
-    white-space: normal;
-  }
-  .box-small-facts {
-    margin-top: var(--space-3);
-  }
-  .box-header-tools {
-    align-self: start;
-    gap: 0;
-  }
-
-  .box-zone-summary {
-    padding: var(--space-3) 0 0;
-    grid-template-columns: 1fr;
-    border: 0;
-    border-top: 1px solid var(--color-line);
-  }
-  .box-zone-summary .info-pill:not(.is-strong) {
-    display: none;
   }
   .box-action-stack {
     min-width: 0;
