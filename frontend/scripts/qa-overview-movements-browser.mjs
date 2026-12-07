@@ -224,6 +224,8 @@ async function openOverview(
     partial = false,
     redacted = false,
     weekly = false,
+    scopedDelayMs = 0,
+    storedOrganizationId = null,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -237,6 +239,11 @@ async function openOverview(
     timezoneId: 'Europe/Paris',
     serviceWorkers: 'block',
   });
+  if (storedOrganizationId != null)
+    await context.addInitScript(
+      ([key, value]) => window.localStorage.setItem(key, value),
+      ['polypbase.activeOrganizationId', String(storedOrganizationId)],
+    );
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
@@ -259,11 +266,17 @@ async function openOverview(
     unexpected.push(`WebSocket ${route.url()}`);
     return route.close();
   });
-  await context.route('**/*', (route) => {
+  await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
     const json = (data) => route.fulfill({ json: data });
+    // Hold the scoped bootstrap reads so the overview response can land first,
+    // reproducing the concurrent load the organization switch starts.
+    const delayScoped = () =>
+      scopedDelayMs > 0
+        ? new Promise((resolve) => setTimeout(resolve, scopedDelayMs))
+        : Promise.resolve();
     const orgId = Number(request.headers()['x-organization-id']);
     const reject = () => {
       unexpected.push(
@@ -294,8 +307,11 @@ async function openOverview(
     if (path.startsWith('/api/')) {
       if (orgId !== alpha.id && orgId !== beta.id) return reject();
       if (path === '/api/dashboard/')
-        return json({ stats: {}, latest_entries: [], recent_accesses: [] });
-      if (path === '/api/thermal-zones/') return json(emptyPage);
+        return delayScoped().then(() =>
+          json({ stats: {}, latest_entries: [], recent_accesses: [] }),
+        );
+      if (path === '/api/thermal-zones/')
+        return delayScoped().then(() => json(emptyPage));
       if (path === '/api/overview/active-boxes/') {
         if (
           url.searchParams.get('months') !== '3' ||
@@ -402,9 +418,11 @@ async function openOverview(
             timeout: startupTimeout,
           })
         : undefined,
-      page
-        .getByRole('button', { name: /^Synthetic Alpha Lab/ })
-        .click({ timeout: startupTimeout }),
+      storedOrganizationId == null
+        ? page
+            .getByRole('button', { name: /^Synthetic Alpha Lab/ })
+            .click({ timeout: startupTimeout })
+        : undefined,
     ]);
     await plot(card).waitFor({ timeout: startupTimeout });
   } catch (error) {
@@ -625,4 +643,26 @@ test('Overview partial history restores older moves from box detail', async (t) 
   assert.deepEqual(detailRequests, [alpha.id]);
   await marker(card, '10:00:00', 'Reactivation').waitFor();
   await expectMoves(card, 3);
+});
+
+test('Overview keeps its data across the organization switch', async (t) => {
+  // The switch loads the scoped reads and the overview concurrently. Holding the
+  // scoped reads back makes the overview response land first, so the switch must
+  // not discard it and force a second read.
+  const { card, overviewRequests } = await openOverview(t, {
+    scopedDelayMs: 400,
+  });
+  await expectMoves(card, 3);
+  assert.deepEqual(overviewRequests, [alpha.id]);
+});
+
+test('Overview keeps its data on a resolved first load', async (t) => {
+  // A stored active organization resolves the first load directly, so the
+  // overview and the scoped reads run concurrently without the chooser.
+  const { card, overviewRequests } = await openOverview(t, {
+    storedOrganizationId: alpha.id,
+    scopedDelayMs: 400,
+  });
+  await expectMoves(card, 3);
+  assert.deepEqual(overviewRequests, [alpha.id]);
 });
