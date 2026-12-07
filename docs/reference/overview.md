@@ -89,7 +89,10 @@ reactivation cannot be missed.
 
 A change of planned weekday therefore never creates nor removes an anomaly that
 was already due; it only counts for days to come. A change made on the planned
-day itself applies to that day, whose deadline has not passed. Examples on a
+day itself applies to that day, whose deadline has not passed. The change is
+dated with the server time taken at its last write, just before commit, so a
+change started at 23:59 and committed at 00:01 the next day counts from that
+next day. Examples on a
 Wednesday, with no record this week:
 
 - Monday to Friday: Monday's anomaly stays until a record is entered.
@@ -132,9 +135,10 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 ```
 
 The two record checks, and whether the box has a dated weekday change since the
-previous Monday, use annotations on the box query. One additional query loads
-those recent changes, only when at least one box has some, and one loads recent
-lifecycle transitions if there are candidate misses. Neither of these checks depends on the chart history window.
+previous Monday, use annotations on the box query. Then at most two more queries run,
+never one per box: one loads those recent changes, only when at least one box
+has some, and one loads recent lifecycle transitions if there are candidate
+misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated
 per-box fields. Anomalies show both missed week IDs on one card when applicable.

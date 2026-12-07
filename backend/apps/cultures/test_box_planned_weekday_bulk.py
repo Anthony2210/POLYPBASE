@@ -133,6 +133,7 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         self.box.refresh_from_db()
         self.assertIsNone(self.box.planned_weekday)
         self.assertFalse(self.audits().exists())
+        self.assertFalse(BoxPlannedWeekdayChange.objects.exists())
 
 
 @skipUnless(

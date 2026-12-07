@@ -174,6 +174,8 @@ class PlannedWeekdayHistoryWriteTests(OverviewPlanningTestBase):
         )
         self.assertEqual([row[:2] for row in self.history(self.box)], [(1, 2), (2, 6)])
         self.assertEqual([row[:2] for row in self.history(other)], [(None, 6)])
+        # One instant for the whole batch.
+        self.assertEqual(self.history(self.box)[-1][2], self.history(other)[-1][2])
         foreign = self.make_box("AWD-QA-1.900")
         Box.objects.filter(pk=foreign.pk).update(organization=self.other_org)
         count = BoxPlannedWeekdayChange.objects.count()
@@ -235,6 +237,32 @@ class PlannedWeekdayHistoryWriteTests(OverviewPlanningTestBase):
             self.planned_box(number, 1)
         self.change_all(3, paris(2025, 12, 30, 13))
         self.assertEqual(self.overview_queries(today), with_changes)
+
+    def test_change_with_a_recorded_previous_week_adds_at_most_two_queries(self):
+        # Wednesday: Friday boxes with last week recorded have no candidate.
+        wednesday = paris(2025, 12, 31, 12)
+        boxes = [self.box] + [self.planned_box(n, 5) for n in range(2, 5)]
+        for box in boxes:
+            self.configure(box, weekday=5)
+            self.record(box, date(2025, 12, 24))
+        baseline = self.overview_queries(wednesday)
+        # Monday -> Friday on Wednesday: the recent changes load in one query,
+        # and Monday's obligation adds the lifecycle query, once for all boxes.
+        self.configure(self.box, weekday=1)
+        self.change(self.box, 5, paris(2025, 12, 31, 10))
+        _, rows = self.overview(wednesday)
+        self.assert_status(rows, self.box, "missed", "2026-W01")
+        self.assertEqual(self.overview_queries(wednesday), baseline + 2)
+        for box in boxes[1:]:
+            self.configure(box, weekday=1)
+            self.change(box, 5, paris(2025, 12, 31, 10))
+        self.assertEqual(self.overview_queries(wednesday), baseline + 2)
+
+    def change(self, box, weekday, at):
+        with patch.object(timezone, "now", return_value=at):
+            return set_box_planned_weekday(
+                box=box, organization=self.org, planned_weekday=weekday, user=self.admin
+            )
 
     def change_all(self, weekday, at):
         with patch.object(timezone, "now", return_value=at):
