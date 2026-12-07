@@ -409,7 +409,14 @@ async function openOverview(
     if (/^\/(accounts|bac|boites)(\/|$)/.test(path)) return reject();
     return route.continue();
   });
-  await page.goto(`${origin}/overview`);
+  // `load` also waits for Vite's on-demand module transforms and dependency
+  // pre-bundling, which can exceed the default navigation timeout on a cold CI
+  // runner. Commit the navigation, then wait for the app's own first render.
+  await page.goto(`${origin}/overview`, { waitUntil: 'commit' });
+  await page
+    .locator('main.app-shell, main.organization-choice-page')
+    .first()
+    .waitFor({ timeout: startupTimeout });
   const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-901' });
   try {
     await Promise.all([
