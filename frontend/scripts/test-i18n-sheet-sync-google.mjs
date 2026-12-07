@@ -309,6 +309,23 @@ const snapshotFetch = (onRead) => async (url) => {
   return url.includes('ranges=') ? onRead() : catalogResponse();
 };
 
+// A fake fetch that records every Sheets URL, answers the catalog call, and
+// returns empty rows for the `ranges` read using the given tab properties.
+const recordingFetch = (urls, properties) => async (url) => {
+  const auth = authFetch(url);
+  if (auth) return auth;
+  urls.push(url);
+  const ranges = new URL(url).searchParams.getAll('ranges');
+  return ranges.length
+    ? ok({
+        sheets: properties.map((tab) => ({
+          properties: tab,
+          data: [{ rowData: [] }],
+        })),
+      })
+    : ok({ sheets: properties.map((tab) => ({ properties: tab })) });
+};
+
 test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percent-encoded', async () => {
   const titles = ['Traductions i18n', 'A+B', 'À vérifier (sauvegarde)'];
   const properties = titles.map((title, i) => ({
@@ -317,20 +334,7 @@ test('encodes spaces in ranges as %20 and keeps quotes, "+" and non-ASCII percen
     gridProperties: { rowCount: 10, columnCount: 8 },
   }));
   const urls = [];
-  const fetchImpl = async (url) => {
-    const auth = authFetch(url);
-    if (auth) return auth;
-    urls.push(url);
-    const ranges = new URL(url).searchParams.getAll('ranges');
-    return ranges.length
-      ? ok({
-          sheets: properties.map((tab) => ({
-            properties: tab,
-            data: [{ rowData: [] }],
-          })),
-        })
-      : ok({ sheets: properties.map((tab) => ({ properties: tab })) });
-  };
+  const fetchImpl = recordingFetch(urls, properties);
   const client = await createSheetsClient(resolveConfig(env), fetchImpl);
   await client.snapshot(titles);
   const readUrl = urls.find((url) => url.includes('ranges='));
@@ -356,20 +360,7 @@ test('the read request sends the exact balanced fields mask', async () => {
     },
   ];
   const urls = [];
-  const fetchImpl = async (url) => {
-    const auth = authFetch(url);
-    if (auth) return auth;
-    urls.push(url);
-    const ranges = new URL(url).searchParams.getAll('ranges');
-    return ranges.length
-      ? ok({
-          sheets: properties.map((tab) => ({
-            properties: tab,
-            data: [{ rowData: [] }],
-          })),
-        })
-      : ok({ sheets: properties.map((tab) => ({ properties: tab })) });
-  };
+  const fetchImpl = recordingFetch(urls, properties);
   const client = await createSheetsClient(resolveConfig(env), fetchImpl);
   await client.snapshot([TAB_TITLE]);
   const readUrl = urls.find((url) => url.includes('ranges='));
