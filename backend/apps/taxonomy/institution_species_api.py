@@ -22,8 +22,16 @@ from apps.cultures.models import Box
 from . import worms
 from .countries import ISO_3166_ALPHA2_CODES
 from .admin_api import _strain_payload
-from .institution_species import institution_species_for_admin, resolve_institution_species_codes, strain_creation_issue
-from .institution_strains import collection_locations, create_institution_strain, location_payload
+from .institution_species import (
+    institution_species_for_admin,
+    resolve_institution_species_codes,
+    strain_creation_issue,
+)
+from .institution_strains import (
+    collection_locations,
+    create_institution_strain,
+    location_payload,
+)
 from .institution_species_services import (
     InstitutionSpeciesConflict,
     InstitutionSpeciesInvalid,
@@ -51,8 +59,10 @@ def _authorized(request):
 
 def _strain_counts(organization, species_ids):
     return dict(
-        eligible_strains(organization).filter(species_id__in=species_ids)
-        .values("species_id").annotate(total=Count("pk", distinct=True))
+        eligible_strains(organization)
+        .filter(species_id__in=species_ids)
+        .values("species_id")
+        .annotate(total=Count("pk", distinct=True))
         .values_list("species_id", "total")
     )
 
@@ -63,7 +73,9 @@ def profile_payload(profile, *, species_code, strain_count, species_code_issue=N
         "species_id": profile.species_id,
         "scientific_name": profile.scientific_name,
         "worms_aphia_id": profile.worms_aphia_id,
-        "worms_url": worms.record_url(profile.worms_aphia_id) if profile.worms_aphia_id else None,
+        "worms_url": worms.record_url(profile.worms_aphia_id)
+        if profile.worms_aphia_id
+        else None,
         "species_code": species_code,
         "revision": profile.revision,
         "strain_count": strain_count,
@@ -72,26 +84,41 @@ def profile_payload(profile, *, species_code, strain_count, species_code_issue=N
 
 
 def _profile_response(organization, profile):
-    codes, issues = resolve_institution_species_codes(organization, [profile.species_id])
+    codes, issues = resolve_institution_species_codes(
+        organization, [profile.species_id]
+    )
     counts = _strain_counts(organization, [profile.species_id])
     return profile_payload(
-        profile, species_code=codes.get(profile.species_id), strain_count=counts.get(profile.species_id, 0),
+        profile,
+        species_code=codes.get(profile.species_id),
+        strain_count=counts.get(profile.species_id, 0),
         species_code_issue=issues.get(profile.species_id),
     )
 
 
 def _strains(organization, species_id, *, include_metadata=True):
     queryset = (
-        eligible_strains(organization).filter(species_id=species_id)
+        eligible_strains(organization)
+        .filter(species_id=species_id)
         .select_related(
             "origin",
             "local_identity__species_code_assignment",
             "local_identity__provenance_code_assignment__biological_provenance",
         )
-        .prefetch_related(Prefetch("translations", queryset=StrainTranslation.objects.order_by("language_code")))
-        .annotate(active_box_count=Count(
-            "boxes", filter=Q(boxes__organization=organization, boxes__status=Box.Status.ACTIVE),
-        ))
+        .prefetch_related(
+            Prefetch(
+                "translations",
+                queryset=StrainTranslation.objects.order_by("language_code"),
+            )
+        )
+        .annotate(
+            active_box_count=Count(
+                "boxes",
+                filter=Q(
+                    boxes__organization=organization, boxes__status=Box.Status.ACTIVE
+                ),
+            )
+        )
         .order_by("code", "pk")
     )
     codes = institution_species_codes(organization, [species_id])
@@ -100,13 +127,20 @@ def _strains(organization, species_id, *, include_metadata=True):
         {
             **_strain_payload(strain, organization, codes, include_provenance=True),
             "is_owned": strain.organization_id == organization.pk,
-            **({
-                "translations": {
-                    item.language_code: {"name": item.name, "description": item.description}
-                    for item in strain.translations.all()
-                },
-                "origin": _recorded_origin(strain, organization),
-            } if include_metadata else {}),
+            **(
+                {
+                    "translations": {
+                        item.language_code: {
+                            "name": item.name,
+                            "description": item.description,
+                        }
+                        for item in strain.translations.all()
+                    },
+                    "origin": _recorded_origin(strain, organization),
+                }
+                if include_metadata
+                else {}
+            ),
         }
         for strain in queryset
     ]
@@ -129,7 +163,9 @@ def _recorded_origin(strain, organization):
 
 
 def _conflict(error):
-    return Response({"code": error.code, **error.details}, status=status.HTTP_409_CONFLICT)
+    return Response(
+        {"code": error.code, **error.details}, status=status.HTTP_409_CONFLICT
+    )
 
 
 def _service_errors(call):
@@ -146,8 +182,13 @@ def _service_errors(call):
     except WormsReferenceRejected as rejection:
         return Response({"code": rejection.code}, status=status.HTTP_400_BAD_REQUEST)
     except WormsReferenceUnavailable as error:
-        logger.warning("WoRMS reference check failed (%s)", getattr(error.__cause__, "code", "unknown"))
-        return Response({"code": error.code}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        logger.warning(
+            "WoRMS reference check failed (%s)",
+            getattr(error.__cause__, "code", "unknown"),
+        )
+        return Response(
+            {"code": error.code}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+        )
 
 
 class InstitutionSpeciesListCreateAPIView(APIView):
@@ -161,38 +202,51 @@ class InstitutionSpeciesListCreateAPIView(APIView):
         species_ids = list(profiled) + historical
         codes, issues = resolve_institution_species_codes(organization, species_ids)
         counts = _strain_counts(organization, species_ids)
-        return Response({
-            "institution_species": [
-                profile_payload(
-                    profile, species_code=codes.get(profile.species_id),
-                    strain_count=counts.get(profile.species_id, 0),
-                    species_code_issue=issues.get(profile.species_id),
-                )
-                for profile in profiles
-            ],
-            # Used here before institutional information existed. Shown with the
-            # shared name and never adopted or given a code by this read.
-            "historical_species": [
-                {
-                    "species_id": species.pk,
-                    "shared_scientific_name": species.scientific_name,
-                    "species_code": codes.get(species.pk),
-                    **({"species_code_issue": issues[species.pk]} if species.pk in issues else {}),
-                    "strain_count": counts.get(species.pk, 0),
-                    "requires_historical_adoption": True,
-                }
-                for species in Species.objects.filter(pk__in=historical).order_by("scientific_name", "pk")
-            ],
-        })
+        return Response(
+            {
+                "institution_species": [
+                    profile_payload(
+                        profile,
+                        species_code=codes.get(profile.species_id),
+                        strain_count=counts.get(profile.species_id, 0),
+                        species_code_issue=issues.get(profile.species_id),
+                    )
+                    for profile in profiles
+                ],
+                # Used here before institutional information existed. Shown with the
+                # shared name and never adopted or given a code by this read.
+                "historical_species": [
+                    {
+                        "species_id": species.pk,
+                        "shared_scientific_name": species.scientific_name,
+                        "species_code": codes.get(species.pk),
+                        **(
+                            {"species_code_issue": issues[species.pk]}
+                            if species.pk in issues
+                            else {}
+                        ),
+                        "strain_count": counts.get(species.pk, 0),
+                        "requires_historical_adoption": True,
+                    }
+                    for species in Species.objects.filter(pk__in=historical).order_by(
+                        "scientific_name", "pk"
+                    )
+                ],
+            }
+        )
 
     def post(self, request):
         organization, _profiles = _authorized(request)
 
         def register():
             profile, _code = register_institution_species(
-                user=request.user, organization=organization, data=request.data,
+                user=request.user,
+                organization=organization,
+                data=request.data,
             )
-            return Response(_profile_response(organization, profile), status=status.HTTP_201_CREATED)
+            return Response(
+                _profile_response(organization, profile), status=status.HTTP_201_CREATED
+            )
 
         return _service_errors(register)
 
@@ -250,7 +304,10 @@ class InstitutionSpeciesDetailAPIView(APIView):
 
         def update():
             profile, _changed = update_institution_species(
-                user=request.user, organization=organization, pk=pk, data=request.data,
+                user=request.user,
+                organization=organization,
+                pk=pk,
+                data=request.data,
             )
             return Response(_profile_response(organization, profile))
 
@@ -265,7 +322,12 @@ class InstitutionSpeciesStrainsAPIView(APIView):
         profile = profiles.filter(pk=pk).first()
         if profile is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response({"institution_species_id": profile.pk, "strains": _strains(organization, profile.species_id)})
+        return Response(
+            {
+                "institution_species_id": profile.pk,
+                "strains": _strains(organization, profile.species_id),
+            }
+        )
 
     def post(self, request, pk):
         """Create one Strain: the server allocates X and builds AAA-BBB-X.
@@ -275,24 +337,38 @@ class InstitutionSpeciesStrainsAPIView(APIView):
         different intent is a 409 conflict. A new intent is 201.
         """
         organization, _profiles = _authorized(request)
-        return _service_errors(lambda: _strain_creation_response(
-            organization, *create_institution_strain(
-                user=request.user, organization=organization, profile_pk=pk, data=request.data,
-            ),
-        ))
+        return _service_errors(
+            lambda: _strain_creation_response(
+                organization,
+                *create_institution_strain(
+                    user=request.user,
+                    organization=organization,
+                    profile_pk=pk,
+                    data=request.data,
+                ),
+            )
+        )
 
 
 def _strain_creation_response(organization, strain, created):
     """Creation (201) or idempotent replay (200), with the profile now established."""
     strains = _strains(organization, strain.species_id, include_metadata=False)
-    profile_id = InstitutionSpecies.objects.for_organization(organization).filter(
-        species_id=strain.species_id,
-    ).values_list("pk", flat=True).first()
-    return Response({
-        "institution_species_id": profile_id,
-        "strain": next(item for item in strains if item["id"] == strain.pk),
-        "strains": strains,
-    }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+    profile_id = (
+        InstitutionSpecies.objects.for_organization(organization)
+        .filter(
+            species_id=strain.species_id,
+        )
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return Response(
+        {
+            "institution_species_id": profile_id,
+            "strain": next(item for item in strains if item["id"] == strain.pk),
+            "strains": strains,
+        },
+        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+    )
 
 
 class InstitutionSpeciesCodeChangePreviewAPIView(APIView):
@@ -306,10 +382,16 @@ class InstitutionSpeciesCodeChangePreviewAPIView(APIView):
 
     def get(self, request, pk):
         organization, _profiles = _authorized(request)
-        return _service_errors(lambda: Response(plan_species_code_change(
-            user=request.user, organization=organization, profile_pk=pk,
-            proposed_code=request.query_params.get("proposed_code"),
-        )))
+        return _service_errors(
+            lambda: Response(
+                plan_species_code_change(
+                    user=request.user,
+                    organization=organization,
+                    profile_pk=pk,
+                    proposed_code=request.query_params.get("proposed_code"),
+                )
+            )
+        )
 
 
 class CollectionLocationListAPIView(APIView):
@@ -324,12 +406,15 @@ class CollectionLocationListAPIView(APIView):
 
     def get(self, request):
         organization, _profiles = _authorized(request)
-        return Response({
-            "collection_locations": [
-                location_payload(assignment) for assignment in collection_locations(organization)
-            ],
-            "countries": list(ISO_3166_ALPHA2_CODES),
-        })
+        return Response(
+            {
+                "collection_locations": [
+                    location_payload(assignment)
+                    for assignment in collection_locations(organization)
+                ],
+                "countries": list(ISO_3166_ALPHA2_CODES),
+            }
+        )
 
 
 class HistoricalSpeciesDetailAPIView(APIView):
@@ -348,12 +433,17 @@ class HistoricalSpeciesDetailAPIView(APIView):
 
         def edit():
             profile, changed = edit_existing_species(
-                user=request.user, organization=organization, species_id=species_id, data=request.data,
+                user=request.user,
+                organization=organization,
+                species_id=species_id,
+                data=request.data,
             )
             if not changed:
                 # Unchanged prefill: nothing was associated, audited or written.
                 return self.get(request, species_id)
-            return Response(_profile_response(organization, profile), status=status.HTTP_201_CREATED)
+            return Response(
+                _profile_response(organization, profile), status=status.HTTP_201_CREATED
+            )
 
         return _service_errors(edit)
 
@@ -366,20 +456,28 @@ class HistoricalSpeciesDetailAPIView(APIView):
         codes, issues = resolve_institution_species_codes(organization, [species_id])
         strains = _strains(organization, species_id)
         aphia_id = profile.worms_aphia_id if profile else species.worms_aphia_id
-        return Response({
-            "species_id": species.pk,
-            "shared_scientific_name": species.scientific_name,
-            "institution_species_id": profile.pk if profile else None,
-            "scientific_name": profile.scientific_name if profile else species.scientific_name,
-            "worms_aphia_id": aphia_id,
-            "worms_url": worms.record_url(aphia_id) if aphia_id else None,
-            **_strain_creation_payload(organization, species_id),
-            "species_code": codes.get(species_id),
-            **({"species_code_issue": issues[species_id]} if species_id in issues else {}),
-            "strain_count": len(strains),
-            "requires_historical_adoption": profile is None,
-            "strains": strains,
-        })
+        return Response(
+            {
+                "species_id": species.pk,
+                "shared_scientific_name": species.scientific_name,
+                "institution_species_id": profile.pk if profile else None,
+                "scientific_name": profile.scientific_name
+                if profile
+                else species.scientific_name,
+                "worms_aphia_id": aphia_id,
+                "worms_url": worms.record_url(aphia_id) if aphia_id else None,
+                **_strain_creation_payload(organization, species_id),
+                "species_code": codes.get(species_id),
+                **(
+                    {"species_code_issue": issues[species_id]}
+                    if species_id in issues
+                    else {}
+                ),
+                "strain_count": len(strains),
+                "requires_historical_adoption": profile is None,
+                "strains": strains,
+            }
+        )
 
 
 class HistoricalSpeciesStrainsAPIView(APIView):
@@ -394,8 +492,14 @@ class HistoricalSpeciesStrainsAPIView(APIView):
 
     def post(self, request, species_id):
         organization, _profiles = _authorized(request)
-        return _service_errors(lambda: _strain_creation_response(
-            organization, *create_institution_strain(
-                user=request.user, organization=organization, species_id=species_id, data=request.data,
-            ),
-        ))
+        return _service_errors(
+            lambda: _strain_creation_response(
+                organization,
+                *create_institution_strain(
+                    user=request.user,
+                    organization=organization,
+                    species_id=species_id,
+                    data=request.data,
+                ),
+            )
+        )

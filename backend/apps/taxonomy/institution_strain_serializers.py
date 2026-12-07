@@ -13,11 +13,20 @@ from .models import Origin
 
 # Same three-letter grammar as box_identity.py.
 SEGMENT = re.compile(r"^[A-Z]{3}$")
-CLASSIFICATION_FIELDS = frozenset({"location_label", "country_unknown", "location_unknown"})
+CLASSIFICATION_FIELDS = frozenset(
+    {"location_label", "country_unknown", "location_unknown"}
+)
 PROVENANCE_FIELDS = CLASSIFICATION_FIELDS | {"country", "bbb_code"}
 CREATION_FIELDS = PROVENANCE_FIELDS | {
-    "request_id", "country_name", "link_collection_location",
-    "acquisition_type", "donor_institution", "latitude", "longitude", "name", "name_language",
+    "request_id",
+    "country_name",
+    "link_collection_location",
+    "acquisition_type",
+    "donor_institution",
+    "latitude",
+    "longitude",
+    "name",
+    "name_language",
 }
 ACQUISITION_TYPES = (
     Origin.SourceType.DONATION,
@@ -96,7 +105,10 @@ def _clean_creation(data):
         errors["country"] = ["invalid"]
     country_name = _clean_text(data.get("country_name"), errors, "country_name")
     location_label = _clean_text(data.get("location_label"), errors, "location_label")
-    flags = {field: data.get(field, False) for field in ("country_unknown", "location_unknown")}
+    flags = {
+        field: data.get(field, False)
+        for field in ("country_unknown", "location_unknown")
+    }
     for field, value in flags.items():
         if type(value) is not bool:
             errors[field] = ["invalid"]
@@ -104,7 +116,9 @@ def _clean_creation(data):
     bbb_code = data.get("bbb_code")
     if bbb_code in (None, ""):
         bbb_code = None
-    elif not isinstance(bbb_code, str) or not SEGMENT.fullmatch(bbb_code.strip().upper()):
+    elif not isinstance(bbb_code, str) or not SEGMENT.fullmatch(
+        bbb_code.strip().upper()
+    ):
         errors["bbb_code"] = ["invalid_format"]
         bbb_code = None
     else:
@@ -120,12 +134,20 @@ def _clean_creation(data):
         errors["acquisition_type"] = ["invalid"]
         acquisition = None
     donor = _clean_text(data.get("donor_institution"), errors, "donor_institution")
-    if donor is not None and acquisition != Origin.SourceType.DONATION and "acquisition_type" not in errors:
+    if (
+        donor is not None
+        and acquisition != Origin.SourceType.DONATION
+        and "acquisition_type" not in errors
+    ):
         errors["donor_institution"] = ["donation_only"]
 
     latitude = _clean_coordinate(data.get("latitude"), errors, "latitude", 90)
     longitude = _clean_coordinate(data.get("longitude"), errors, "longitude", 180)
-    if "latitude" not in errors and "longitude" not in errors and (latitude is None) != (longitude is None):
+    if (
+        "latitude" not in errors
+        and "longitude" not in errors
+        and (latitude is None) != (longitude is None)
+    ):
         errors["latitude" if latitude is None else "longitude"] = ["required_pair"]
 
     name = _clean_text(data.get("name"), errors, "name")
@@ -137,10 +159,19 @@ def _clean_creation(data):
     if errors:
         raise serializers.ValidationError(errors)
     return {
-        "request_id": request_id, "country": country, "country_name": country_name, "bbb_code": bbb_code,
-        "link_collection_location": link, "location_label": location_label, **flags,
-        "acquisition_type": acquisition, "donor_institution": donor,
-        "latitude": latitude, "longitude": longitude, "name": name, "name_language": name_language,
+        "request_id": request_id,
+        "country": country,
+        "country_name": country_name,
+        "bbb_code": bbb_code,
+        "link_collection_location": link,
+        "location_label": location_label,
+        **flags,
+        "acquisition_type": acquisition,
+        "donor_institution": donor,
+        "latitude": latitude,
+        "longitude": longitude,
+        "name": name,
+        "name_language": name_language,
     }
 
 
@@ -157,11 +188,16 @@ class InstitutionStrainCreationSerializer(serializers.BaseSerializer):
             errors["country_name"] = ["not_allowed"]
         if cleaned["link_collection_location"] is not None:
             if PROVENANCE_FIELDS & supplied:
-                errors["link_collection_location"] = ["exclusive_with_provenance_fields"]
+                errors["link_collection_location"] = [
+                    "exclusive_with_provenance_fields"
+                ]
         else:
             if cleaned["bbb_code"] is None:
                 errors["bbb_code"] = ["required"]
-            for field, flag in (("country", "country_unknown"), ("location_label", "location_unknown")):
+            for field, flag in (
+                ("country", "country_unknown"),
+                ("location_label", "location_unknown"),
+            ):
                 if cleaned[flag] and field in supplied:
                     errors[field] = ["exclusive_with_unknown"]
                 elif not cleaned[flag] and cleaned[field] is None:
@@ -176,5 +212,12 @@ class InstitutionStrainCreationSerializer(serializers.BaseSerializer):
         # cannot assign provenance on any new request.
         if CLASSIFICATION_FIELDS & self.initial_data.keys():
             return False
-        legacy_intent = {field: value for field, value in intent.items() if field not in CLASSIFICATION_FIELDS}
-        return previous == {**legacy_intent, "country_name": self.validated_data["country_name"]}
+        legacy_intent = {
+            field: value
+            for field, value in intent.items()
+            if field not in CLASSIFICATION_FIELDS
+        }
+        return previous == {
+            **legacy_intent,
+            "country_name": self.validated_data["country_name"],
+        }
