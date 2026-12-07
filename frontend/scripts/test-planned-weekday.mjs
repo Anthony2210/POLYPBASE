@@ -6,12 +6,6 @@ import test from 'node:test';
 
 import vm from 'node:vm';
 
-import React from 'react';
-
-import { renderToStaticMarkup } from 'react-dom/server';
-
-import { CirclePause, CirclePlay, GitFork, Route } from 'lucide-react';
-
 import ts from 'typescript';
 
 import {
@@ -42,27 +36,30 @@ const boxPageAst = ts.createSourceFile(
 );
 const boxBody = functionNode('BoxPage').getText(boxPageAst);
 
-let headerJsx;
-function findHeader(node) {
+let plannedWeekdayProp;
+function findHeaderProp(node) {
   if (
-    ts.isJsxElement(node) &&
-    node.openingElement.tagName.getText(boxPageAst) === 'header' &&
-    node.getText(boxPageAst).includes('box-sheet-hero')
-  )
-    headerJsx = node;
-  ts.forEachChild(node, findHeader);
+    ts.isJsxSelfClosingElement(node) &&
+    node.tagName.getText(boxPageAst) === 'BoxHeader'
+  ) {
+    plannedWeekdayProp = node.attributes.properties.find(
+      (attribute) =>
+        ts.isJsxAttribute(attribute) &&
+        attribute.name.getText(boxPageAst) === 'plannedWeekday',
+    );
+  }
+  ts.forEachChild(node, findHeaderProp);
 }
-findHeader(boxPageAst);
-assert.ok(headerJsx, 'BoxPage must keep its box-sheet-hero header');
+findHeaderProp(boxPageAst);
+assert.ok(
+  plannedWeekdayProp?.initializer?.expression,
+  'BoxPage must pass the planned weekday field to BoxHeader',
+);
 
 // The real computation block between the status gate and the action list.
 const computationSource = boxBody.slice(
   boxBody.indexOf('const canEditPlannedWeekday'),
   boxBody.indexOf('type BoxAction'),
-);
-const actionsSource = boxBody.slice(
-  boxBody.indexOf('type BoxAction'),
-  boxBody.indexOf('async function saveMeasurement'),
 );
 
 function evaluate(code, context) {
@@ -116,69 +113,13 @@ function computePlannedWeekday({
   return context.result;
 }
 
-function renderHeader({
-  profile,
-  planned_weekday = null,
-  language = 'fr',
-  layout = 'tablet',
-}) {
-  const t = createTranslator(language);
+// The record day field BoxPage hands to BoxHeader; BoxHeader renders a button
+// only when `onActivate` is set (src/components/BoxHeader.test.tsx).
+function renderHeader({ profile, planned_weekday = null, language = 'fr' }) {
   const calls = [];
-  // biome-ignore lint/correctness/noComponentHookFactories: Test stub rendering the real header JSX in the current context.
-  const InfoPill = ({ label, value, strong }) =>
-    React.createElement(
-      'span',
-      { className: strong ? 'info-pill is-strong' : 'info-pill' },
-      React.createElement('small', null, label),
-      React.createElement('strong', null, value),
-    );
   const context = {
-    React,
-    CirclePause,
-    CirclePlay,
-    GitFork,
-    Route,
-    isDesktopApp: layout === 'desktop',
-    isPhoneLayout: layout === 'phone',
-    isTabletLayout: layout === 'tablet',
-    canWriteLabData: true,
-    canShowStatusButton: false,
-    isBoxActive: true,
-    isChangingBoxStatus: false,
-    box: {
-      id: 7,
-      global_code: 'BOX-7',
-      organization,
-      species: { scientific_name: 'Aurelia aurita' },
-      thermal_zone: null,
-      latest_salinity_psu: null,
-      planned_weekday,
-      status: 'active',
-    },
-    qr: null,
-    statusPresentation: { tone: 'active' },
-    displayDate: { labelKey: 'createdOn', date: null },
-    currentZone: null,
-    t,
-    formatDisplayDate: (value) => value,
-    formatSalinity: () => '-',
-    formatTemperature: () => '-',
-    buildQrLabelItem: (box, imageUrl) => ({
-      globalCode: box.global_code,
-      qrImageUrl: imageUrl,
-    }),
-    InfoPill,
-    // biome-ignore lint/correctness/noComponentHookFactories: Test stubs capturing props in the current context.
-    PolypbaseIcon: () => React.createElement('svg'),
-    // biome-ignore lint/correctness/noComponentHookFactories: Test stub capturing menu props in the current context.
-    RowActionMenu: () => React.createElement('button', { type: 'button' }),
-    onOpenZone: () => {},
-    setIsQrLabelOpen: (value) => calls.push(['qr', value]),
-    setIsMoveOpen: (value) => calls.push(['move', value]),
-    setSubcultureError: (value) => calls.push(['subculture-error', value]),
-    setIsSubcultureOpen: (value) => calls.push(['subculture', value]),
-    setStatusError: (value) => calls.push(['status-error', value]),
-    setLifecycleAction: (value) => calls.push(['lifecycle', value]),
+    box: { id: 7, organization, planned_weekday },
+    t: createTranslator(language),
     setPlannedWeekdayError: (value) => calls.push(['weekday-error', value]),
     setIsPlannedWeekdayOpen: (value) => calls.push(['weekday-open', value]),
     profile,
@@ -188,16 +129,10 @@ function renderHeader({
     getLanguageLocale,
   };
   evaluate(
-    `${computationSource}\n${actionsSource}\nglobalThis.renderHeader = () => (${headerJsx.getText(boxPageAst)});`,
+    `${computationSource}\nglobalThis.field = (${plannedWeekdayProp.initializer.expression.getText(boxPageAst)});`,
     context,
   );
-  return {
-    tree: context.renderHeader(),
-    calls,
-    markup: renderToStaticMarkup(React.createElement(context.renderHeader)),
-    context,
-    InfoPill,
-  };
+  return { field: context.field, calls };
 }
 
 function walk(node, visit) {
@@ -235,90 +170,69 @@ test('weekday util lists ISO days 1..7 and formats names through Intl per locale
 
 for (const language of ['fr', 'en', 'ja']) {
   test(`header shows the planned day from the locale in ${language}`, () => {
-    const { tree, InfoPill } = renderHeader({
+    const { field } = renderHeader({
       profile: viewerProfile,
       planned_weekday: 3,
       language,
     });
-    const pills = [];
-    walk(tree, (node) => {
-      if (node.type === InfoPill) pills.push(node);
-    });
-    const pill = pills.find(
-      (node) => node.props.label === translations[language].plannedWeekdayLabel,
-    );
-    assert.ok(pill, 'planned weekday pill must be rendered');
+    assert.equal(field.label, translations[language].plannedWeekdayLabel);
     assert.equal(
-      pill.props.value,
+      field.value,
       weekday.formatWeekdayName(3, getLanguageLocale(language)),
     );
   });
 
   test(`header shows the no-day text in ${language} when planned_weekday is null`, () => {
-    const { tree, InfoPill } = renderHeader({
+    const { field } = renderHeader({
       profile: viewerProfile,
       planned_weekday: null,
       language,
     });
-    const pills = [];
-    walk(tree, (node) => {
-      if (node.type === InfoPill) pills.push(node);
-    });
-    const pill = pills.find(
-      (node) => node.props.label === translations[language].plannedWeekdayLabel,
-    );
-    assert.ok(pill, 'planned weekday pill must be rendered');
-    assert.equal(pill.props.value, translations[language].noPlannedWeekday);
+    assert.equal(field.label, translations[language].plannedWeekdayLabel);
+    assert.equal(field.value, translations[language].plannedWeekdayValueNone);
   });
 }
 
-test('admin header pill is a button that opens the editor; others get a read-only pill', () => {
+test('the empty record day value reads "Aucun" / "None"', () => {
+  assert.equal(translations.fr.plannedWeekdayValueNone, 'Aucun');
+  assert.equal(translations.en.plannedWeekdayValueNone, 'None');
+  assert.ok(translations.ja.plannedWeekdayValueNone);
+});
+
+test('admin header field opens the editor; others get a read-only field', () => {
   for (const [profile, canEdit] of [
     [adminProfile, true],
     [{ ...adminProfile, is_superuser: true }, true],
     [technicianProfile, false],
     [viewerProfile, false],
   ]) {
-    const { tree, calls, InfoPill } = renderHeader({
+    const { field, calls } = renderHeader({
       profile,
       planned_weekday: 3,
       language: 'fr',
     });
-    const buttons = [];
-    const pills = [];
-    walk(tree, (node) => {
-      if (
-        node.type === 'button' &&
-        String(node.props.className).includes('box-planned-weekday-link')
-      )
-        buttons.push(node);
-      if (node.type === InfoPill && node.props.label === 'Jour de relevé')
-        pills.push(node);
-    });
+    assert.equal(field.label, 'Jour de relevé');
+    assert.equal(field.value, 'mercredi');
     assert.equal(
-      buttons.length,
-      canEdit ? 1 : 0,
-      `button for ${JSON.stringify(profile.memberships ?? 'superuser')}`,
-    );
-    assert.equal(
-      pills.length,
-      canEdit ? 0 : 1,
-      `read-only pill for ${JSON.stringify(profile.memberships ?? 'superuser')}`,
+      typeof field.onActivate,
+      canEdit ? 'function' : 'undefined',
+      `editor for ${JSON.stringify(profile.memberships ?? 'superuser')}`,
     );
     if (canEdit) {
-      assert.equal(buttons[0].props.type, 'button');
-      assert.equal(
-        buttons[0].props.children[0].props.children,
-        'Jour de relevé',
-      );
-      assert.equal(buttons[0].props.children[1].props.children, 'mercredi');
-      buttons[0].props.onClick();
+      field.onActivate();
       assert.deepEqual(calls, [
         ['weekday-error', null],
         ['weekday-open', true],
       ]);
     }
   }
+  assert.match(
+    readFileSync(
+      new URL('../src/components/BoxHeader.tsx', import.meta.url),
+      'utf8',
+    ),
+    /\{ \.\.\.plannedWeekday, hook: 'box-planned-weekday-link' \}/,
+  );
 });
 
 test('admin gate uses the existing permission data scoped to the box organization', () => {
@@ -372,7 +286,7 @@ test('admin gate uses the existing permission data scoped to the box organizatio
       planned_weekday: null,
       language: 'fr',
     }).plannedWeekdayValue,
-    'Aucun jour de relevé',
+    'Aucun',
   );
 });
 

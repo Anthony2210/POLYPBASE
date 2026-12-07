@@ -52,6 +52,7 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
     'pages/box-detail.css',
     'responsive/phone.css',
     'responsive/tablet.css',
+    '../components/BoxHeader.module.css',
   ]) {
     const css = readFileSync(
       new URL(`../src/styles/${path}`, import.meta.url),
@@ -65,23 +66,20 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
   }
   const boxPage = functionNode('BoxPage');
   const body = boxPage.getText(ast);
-  let menuExpression;
-  function visit(node) {
-    if (
-      ts.isJsxSelfClosingElement(node) &&
-      node.tagName.getText(ast) === 'RowActionMenu'
-    ) {
-      assert.equal(menuExpression, undefined, 'Expected one Box phone menu');
-      let enclosing = node.parent;
-      while (enclosing && !ts.isJsxExpression(enclosing))
-        enclosing = enclosing.parent;
-      assert.ok(enclosing?.expression, 'Missing layout-gated menu expression');
-      menuExpression = enclosing.expression;
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(boxPage);
-  assert.ok(menuExpression, 'Box phone menu must be rendered by the real JSX');
+  // BoxPage owns the action list and dispatcher; BoxHeader renders the phone
+  // menu from them (rendering is covered in src/components/BoxHeader.test.tsx).
+  assert.match(
+    body,
+    /<BoxHeader[\s\S]*?actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}/,
+  );
+  const header = readFileSync(
+    new URL('../src/components/BoxHeader.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    header,
+    /\{layout === 'phone' && actions\.length > 0 \? \(\s*<RowActionMenu\s+actions=\{actions\}\s+onAction=\{onAction\}\s+ariaLabel=\{`\$\{t\('boxInventoryActions'\)\} \$\{code\}`\}/,
+  );
   const actions = body.slice(
     body.indexOf('type BoxAction'),
     body.indexOf('async function saveMeasurement'),
@@ -94,40 +92,25 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
   ]) {
     const calls = [];
     const context = {
-      React: { createElement: (type, props) => ({ type, props }) },
-      RowActionMenu: 'menu',
-      isPhoneLayout: true,
       canWriteLabData: write,
       canShowStatusButton: false,
       isBoxActive: active,
       qr: null,
-      box: { global_code: 'BOX-17' },
       t: (key) => `translated:${key}`,
       setIsMoveOpen: (value) => calls.push(['move', value]),
       setSubcultureError: (value) => calls.push(['subculture-error', value]),
       setIsSubcultureOpen: (value) => calls.push(['subculture', value]),
     };
-    const code = `${actions}\nglobalThis.menu = (${menuExpression.getText(ast)});`;
+    const code = `${actions}\nglobalThis.menuActions = boxActions;`;
     vm.runInNewContext(
       ts.transpileModule(code, {
-        compilerOptions: {
-          target: ts.ScriptTarget.ES2022,
-          jsx: ts.JsxEmit.React,
-        },
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
       }).outputText,
       context,
     );
     if (write) {
-      assert.equal(context.menu.type, 'menu');
-      assert.equal(
-        context.menu.props.ariaLabel,
-        'translated:boxInventoryActions BOX-17',
-      );
       assert.deepEqual(
-        Array.from(context.menu.props.actions, (item) => [
-          item.action,
-          item.label,
-        ]),
+        Array.from(context.menuActions, (item) => [item.action, item.label]),
         active
           ? [
               ['move', 'translated:moveAction'],
@@ -135,8 +118,8 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
             ]
           : [['move', 'translated:moveAction']],
       );
-      for (const item of context.menu.props.actions)
-        context.menu.props.onAction(item.action);
+      for (const item of context.menuActions)
+        context.dispatchBoxAction(item.action);
       if (!active) context.dispatchBoxAction('subculture');
       assert.deepEqual(
         calls,
@@ -150,8 +133,8 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
       );
     } else {
       assert.equal(
-        context.menu,
-        null,
+        context.menuActions.length,
+        0,
         'No mutation menu for a read-only account',
       );
       context.dispatchBoxAction('move');

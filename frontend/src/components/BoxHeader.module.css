@@ -1,0 +1,281 @@
+/* Box page header. Field and track layout follow the header's own width, so
+   navigation, zoom and device size are handled alike; only the action
+   pattern (buttons, icon buttons or menu) depends on the layout attribute. */
+@layer components {
+  .header {
+    --box-header-accent: var(--color-primary);
+    container: box-header / inline-size;
+    position: relative;
+    min-width: 0;
+    padding: var(--space-4);
+    overflow: hidden;
+    background: linear-gradient(
+      108deg,
+      var(--color-surface) 0%,
+      var(--color-primary-faint) 100%
+    );
+    border: 1px solid var(--color-line);
+    border-left: 4px solid var(--box-header-accent);
+    border-radius: var(--radius-md);
+  }
+
+  .header::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%));
+  }
+
+  .header[data-layout="desktop"] {
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .header[data-status="alive"] {
+    --box-header-accent: var(--color-success);
+  }
+
+  .header[data-status="dead"] {
+    --box-header-accent: var(--color-danger);
+  }
+
+  .grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity tools"
+      "fields fields"
+      "actions actions";
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  /* Tablet icon buttons need a row of their own on a narrow header. */
+  .header[data-layout="tablet"] .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "tools" "fields";
+  }
+
+  .identity {
+    grid-area: identity;
+    min-width: 0;
+  }
+
+  .codeLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* Identifiers stay upright; italic is kept for the Latin species name. */
+  .code {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.5rem;
+    font-style: normal;
+    font-weight: var(--font-weight-heavy);
+    line-height: var(--line-height-single);
+    white-space: normal;
+  }
+
+  .species {
+    margin: var(--space-2) 0 0;
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+  }
+
+  .tools {
+    grid-area: tools;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .header[data-layout="tablet"] .tools {
+    justify-content: flex-start;
+  }
+
+  .tools :global(.row-action-menu-trigger) {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .qr {
+    display: grid;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .qr:hover :global(.qr-label) {
+    background: var(--color-primary-faint);
+    border-color: var(--color-primary);
+  }
+
+  .header[data-layout="tablet"] .qr {
+    width: 64px;
+    min-width: 64px;
+    flex: 0 0 auto;
+  }
+
+  .header[data-layout="tablet"] .qr :global(.qr-label) {
+    --qr-label-image-size: 54px;
+    --qr-label-padding: 4px;
+    width: 64px;
+    min-height: 64px;
+    background: #fff;
+  }
+
+  .header[data-layout="tablet"] .qr:hover :global(.qr-label) {
+    background: #fff;
+  }
+
+  .header[data-layout="tablet"] .qr :global(.qr-label__image) {
+    width: 54px;
+    height: 54px;
+  }
+
+  .tabletActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .compactAction {
+    width: 64px;
+    min-width: 64px;
+    height: 64px;
+    min-height: 64px;
+    padding: 0;
+    color: var(--color-primary-hover);
+    border-radius: var(--radius-md);
+  }
+
+  .compactActionLabeled {
+    width: auto;
+    flex: 0 0 auto;
+    grid-auto-flow: row;
+    align-content: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-3);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+  }
+
+  .subcultureGlyph {
+    transform: rotate(90deg);
+  }
+
+  /* Two columns on a narrow header, one aligned row once five fit. */
+  .fields {
+    grid-area: fields;
+    display: grid;
+    min-width: 0;
+    padding-top: var(--space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-line);
+  }
+
+  .field {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-half);
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .fieldButton {
+    min-height: var(--touch-target);
+    color: var(--color-primary-hover);
+    cursor: pointer;
+  }
+
+  .fieldButton:hover {
+    background: var(--color-primary-soft);
+  }
+
+  .label {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .value {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+  }
+
+  .fieldButton .value {
+    color: inherit;
+  }
+
+  .actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+    align-content: center;
+    gap: var(--space-2);
+  }
+
+  .actions > button {
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  @container box-header (width >= 36rem) {
+    .code {
+      font-size: 2.2rem;
+    }
+
+    .fields {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .header[data-layout="tablet"] .grid {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "identity tools" "fields fields";
+    }
+  }
+
+  /* Desktop buttons join the identity row once their column fits. */
+  @container box-header (width >= 56rem) {
+    .code {
+      font-size: 2.5rem;
+    }
+
+    .header[data-layout="desktop"] .grid {
+      grid-template-columns: minmax(0, 1fr) auto minmax(156px, auto);
+      grid-template-areas: "identity tools actions" "fields fields fields";
+      align-items: center;
+      column-gap: var(--space-5);
+    }
+
+    .header[data-layout="desktop"] .actions {
+      grid-template-columns: minmax(156px, auto);
+    }
+  }
+}

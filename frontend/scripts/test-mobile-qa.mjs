@@ -176,18 +176,19 @@ test('salinity utility repeated fractional steps never display binary drift or m
   assert.match(app, /const SALINITY_STEP = 1;/);
   assert.match(app, /SALINITY_STEP\.toLocaleString\(language\)/);
 });
-test('metadata shares a responsive grid while desktop keeps the original date location', () => {
-  assert.match(app, /\{isDesktopApp \? \(\s*<div className="box-small-facts"/);
-  assert.match(app, /box-summary-metadata is-compact/);
-
+test('header fields use two columns when narrow and one aligned row when wide', () => {
+  const header = read('components/BoxHeader.module.css');
+  assert.doesNotMatch(app, /box-small-facts|box-summary-metadata/);
   assert.match(
-    boxCss,
-    /\.box-summary-metadata\.is-compact\s*\{[^}]*repeat\(auto-fit, minmax\(min\(100%, 128px\), 1fr\)\)/,
+    header,
+    /\.fields \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
   );
   assert.match(
-    boxCss,
-    /\.box-zone-summary \.box-summary-metadata\.is-compact \.info-pill\s*\{[^}]*overflow-wrap: anywhere;[^}]*white-space: normal;/,
+    header,
+    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.fields \{\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/,
   );
+  assert.match(header, /\.field \{[^}]*overflow-wrap: anywhere;/);
+  assert.doesNotMatch(header, /display: none/);
 });
 test('phone scan uses a reserved larger button track and shared navigation clearance', () => {
   assert.match(phoneCss, /--phone-qr-size: 76px;/);

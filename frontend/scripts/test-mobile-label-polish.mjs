@@ -26,6 +26,10 @@ function evaluate(source, imports = {}, globals = {}) {
     {
       exports,
       require(name) {
+        if (/\.module\.css$/.test(name))
+          return {
+            default: new Proxy({}, { get: (_, key) => String(key) }),
+          };
         if (/^\.{1,2}\/.*\.css$/.test(name)) return {};
         assert.ok(
           Object.hasOwn(imports, name),
@@ -484,66 +488,81 @@ for (const language of ['fr', 'en']) {
   });
 }
 
-// Extract the real tools JSX and shared dispatcher so each layout exercises
-// the current permission/resource gates and modal callbacks, not a lookalike.
-let boxTools;
-function findQrTrigger(node) {
-  if (
-    ts.isJsxElement(node) &&
-    node.openingElement.tagName.getText(boxAst) === 'div' &&
-    node.openingElement.attributes.properties.some(
-      (attribute) =>
-        ts.isJsxAttribute(attribute) &&
-        attribute.name.text === 'className' &&
-        attribute.initializer &&
-        ts.isStringLiteral(attribute.initializer) &&
-        attribute.initializer.text === 'box-header-tools',
-    )
-  ) {
-    assert.equal(boxTools, undefined, 'Expected a single box tools block');
-    boxTools = node;
-  }
-  ts.forEachChild(node, findQrTrigger);
-}
-findQrTrigger(functionNode('BoxPage'));
-assert.ok(boxTools, 'Missing box tools JSX');
-const boxBody = functionNode('BoxPage').getText(boxAst);
-const boxActionSource = boxBody.slice(
-  boxBody.indexOf('type BoxAction'),
-  boxBody.indexOf('async function saveMeasurement'),
-);
+// Render the real BoxHeader with the props BoxPage actually passes, so each
+// layout exercises the current permission/resource gates and modal callbacks,
+// not a lookalike.
 const RowActionMenu = ({ ariaLabel }) =>
   React.createElement('button', {
     type: 'button',
     className: 'row-action-menu-trigger',
     'aria-label': ariaLabel,
   });
-function boxQrTree(globals) {
-  return evaluate(
-    `${boxActionSource}\nexports.result = (${boxTools.getText(boxAst)});`,
+const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
+  'react/jsx-runtime': jsxRuntime,
+  'lucide-react': { CirclePause, CirclePlay, GitFork, Route },
+  '../utils/environmentFormat': {
+    formatSalinity: (value) => String(value ?? '-'),
+    formatTemperature: (value) => String(value ?? '-'),
+  },
+  './PolypbaseIcon': { default: PolypbaseIcon },
+  './QrLabel': { default: QrLabel },
+  './RowActionMenu': { RowActionMenu },
+}).default;
+const headerProps = {};
+function findHeaderProps(node) {
+  if (
+    ts.isJsxSelfClosingElement(node) &&
+    node.tagName.getText(boxAst) === 'BoxHeader'
+  ) {
+    for (const attribute of node.attributes.properties)
+      if (ts.isJsxAttribute(attribute))
+        headerProps[attribute.name.getText(boxAst)] =
+          attribute.initializer.expression.getText(boxAst);
+  }
+  ts.forEachChild(node, findHeaderProps);
+}
+findHeaderProps(functionNode('BoxPage'));
+for (const name of ['qr', 'actions', 'onAction'])
+  assert.ok(headerProps[name], `BoxPage must pass ${name} to BoxHeader`);
+const boxBody = functionNode('BoxPage').getText(boxAst);
+const boxActionSource = boxBody.slice(
+  boxBody.indexOf('type BoxAction'),
+  boxBody.indexOf('async function saveMeasurement'),
+);
+function boxQrTree({ layout, box, t, ...globals }) {
+  const props = evaluate(
+    `${boxActionSource}\nexports.result = { qr: ${headerProps.qr}, actions: ${headerProps.actions}, onAction: ${headerProps.onAction} };`,
+    {},
     {
-      'react/jsx-runtime': jsxRuntime,
-    },
-    {
-      QrLabel,
-      PolypbaseIcon,
-      RowActionMenu,
-      CirclePause,
-      CirclePlay,
-      GitFork,
-      Route,
       canShowStatusButton: false,
       isBoxActive: true,
       isChangingBoxStatus: false,
+      box,
+      t,
       ...globals,
     },
   ).result;
+  const field = { label: 'label', value: 'value' };
+  return BoxHeader({
+    layout,
+    code: box.global_code,
+    speciesName: 'Aurelia aurita',
+    statusTone: 'alive',
+    isBoxActive: true,
+    isChangingBoxStatus: false,
+    date: field,
+    location: field,
+    plannedWeekday: field,
+    salinityPsu: null,
+    temperatureC: null,
+    t,
+    ...props,
+  });
 }
 for (const language of ['fr', 'en']) {
   for (const layout of ['desktop', 'tablet', 'phone']) {
-    const isDesktopApp = layout === 'desktop';
     const isPhoneLayout = layout === 'phone';
-    test(`real box tools JSX ${language} ${layout} preserves gates, dispatcher, and label identity`, () => {
+    test(`real box header ${language} ${layout} preserves gates, dispatcher, and label identity`, () => {
       const t = translator(language);
       const box = boxes[0];
       for (const qr of [
@@ -554,12 +573,10 @@ for (const language of ['fr', 'en']) {
           const opened = [],
             built = [];
           const tree = boxQrTree({
+            layout,
             box,
             qr,
             canWriteLabData,
-            isDesktopApp,
-            isPhoneLayout,
-            isTabletLayout: layout === 'tablet',
             t,
             setIsQrLabelOpen: (value) => opened.push(['qr', value]),
             setIsMoveOpen: (value) => opened.push(['move', value]),
@@ -587,14 +604,17 @@ for (const language of ['fr', 'en']) {
             /<img\b/.test(html),
             !isPhoneLayout && Boolean(qr) && canWriteLabData,
           );
+          // BoxPage builds the QR item once whenever the QR is available; the
+          // phone opens it through the menu without an inline image.
+          assert.equal(built.length, qr && canWriteLabData ? 1 : 0);
           if (isPhoneLayout) {
             assert.equal(
-              built.length,
-              0,
+              nodes(tree).some((node) => node.type === QrLabel),
+              false,
               'Phone opens the QR modal through the menu, without an inline image',
             );
             assert.equal(
-              nodes(tree).some((node) => hasClass(node, 'box-compact-action')),
+              nodes(tree).some((node) => hasClass(node, 'compactAction')),
               false,
             );
             if (canWriteLabData) {
@@ -636,7 +656,6 @@ for (const language of ['fr', 'en']) {
             assert.equal(label.props.variant, 'trigger');
             assert.equal(label.props.showMetadata, false);
             assert.equal(label.props.altLabel, t('qrCode'));
-            assert.equal(built.length, 1);
             assert.equal(built[0][0], box);
             assert.equal(built[0][1], qr.imageUrl);
             assert.deepEqual(
@@ -645,12 +664,11 @@ for (const language of ['fr', 'en']) {
             );
             assert.ok(html.includes(box.global_code));
           } else {
-            assert.equal(built.length, 0);
             assert.equal(opened.length, 0);
           }
           if (layout === 'tablet' && canWriteLabData) {
             const buttons = nodes(tree).filter((node) =>
-              hasClass(node, 'box-compact-action'),
+              hasClass(node, 'compactAction'),
             );
             assert.deepEqual(
               buttons.map((button) => button.props['aria-label']),
@@ -674,13 +692,10 @@ for (const language of ['fr', 'en']) {
             }
             assert.equal(
               subcultureGlyphs[0].props.className,
-              'box-subculture-glyph',
+              'subcultureGlyph',
             );
             for (const button of buttons) {
-              assert.equal(
-                hasClass(button, 'box-compact-action--labeled'),
-                true,
-              );
+              assert.equal(hasClass(button, 'compactActionLabeled'), true);
               assert.equal(
                 text(nodes(button).find((node) => node.type === 'span')),
                 button.props['aria-label'],
@@ -996,10 +1011,11 @@ function areaRows(value) {
   return rows;
 }
 test('Box keeps tablet and phone touch targets, visible tools, and container fallbacks', () => {
-  for (const rule of allRules) {
+  const headerRules = cssRules(read('components/BoxHeader.module.css'));
+  for (const rule of [...allRules, ...headerRules]) {
     if (
       rule.selectors.some((selector) =>
-        /\.box-(?:hero-qr|header-tools)\b/.test(selector),
+        /\.box-(?:hero-qr|header-tools)\b|\.(?:qr|tools)\b/.test(selector),
       )
     ) {
       assert.notEqual(
@@ -1009,85 +1025,61 @@ test('Box keeps tablet and phone touch targets, visible tools, and container fal
       );
     }
   }
-  const tabletRules = styles['responsive/tablet.css'];
   const compactQr = declarations(
-    tabletRules,
-    '.is-tablet .box-hero-qr',
+    headerRules,
+    '.header[data-layout="tablet"] .qr',
     tablet,
   );
   for (const property of ['width', 'min-width'])
     assert.equal(pixels(compactQr[property], tablet), 64);
   const qrLabel = declarations(
-    tabletRules,
-    '.is-tablet .box-hero-qr .qr-label',
+    headerRules,
+    '.header[data-layout="tablet"] .qr :global(.qr-label)',
     tablet,
   );
   assert.equal(pixels(qrLabel['min-height'], tablet), 64);
-  const square = declarations(
-    tabletRules,
-    '.is-tablet .box-compact-action',
-    tablet,
-  );
+  const square = declarations(headerRules, '.compactAction', tablet);
   for (const property of ['width', 'min-width', 'height', 'min-height'])
     assert.equal(pixels(square[property], tablet), 64);
-
   assert.equal(pixels(square.width, tablet), pixels(qrLabel.width, tablet));
   assert.equal(
     pixels(square.height, tablet),
     pixels(qrLabel['min-height'], tablet),
   );
 
-  const phoneRules = styles['responsive/phone.css'];
   const menu = declarations(
-    phoneRules,
-    '.is-phone .box-header-tools .row-action-menu-trigger',
+    headerRules,
+    '.tools :global(.row-action-menu-trigger)',
     phone,
   );
   for (const property of ['width', 'min-width', 'height', 'min-height'])
     assert.equal(pixels(menu[property], phone), 48);
 
-  const tabletHeader = declarations(
-    tabletRules,
-    '.entity-header--box.is-tablet',
+  const wide = declarations(
+    headerRules,
+    '.header[data-layout="tablet"] .grid',
     tablet,
     (rule) =>
-      !rule.conditions.some((condition) =>
-        condition.startsWith('@container box-detail (width <'),
-      ),
+      rule.conditions.includes('@container box-header (width >= 36rem)'),
   );
-  const tabletRows = areaRows(tabletHeader['--entity-areas']);
-  assert.equal(tabletRows[0].at(-1), 'tools');
-  assert.ok(tabletRows[0].includes('identity'));
-  assert.ok(
-    tabletRows.flat().every((area) => area !== 'actions'),
-    'Tablet actions share the QR tools group',
-  );
-  assert.ok(
-    tabletRows.slice(1).some((row) => row.every((area) => area === 'summary')),
-  );
-  assert.match(tabletHeader['--entity-columns'], /max-content\s*$/);
-  const tools = declarations(
-    tabletRules,
-    '.is-tablet .box-header-tools',
-    tablet,
-    (rule) =>
-      !rule.conditions.some((condition) =>
-        condition.startsWith('@container box-detail (width <'),
-      ),
-  );
-  assert.equal(tools.display, 'flex');
-  assert.equal(tools['align-self'], 'start');
-  assert.equal(tools['align-items'], 'center');
-
+  const wideRows = areaRows(wide['grid-template-areas']);
+  assert.deepEqual(wideRows, [
+    ['identity', 'tools'],
+    ['fields', 'fields'],
+  ]);
   const narrow = declarations(
-    tabletRules,
-    '.entity-header--box.is-tablet',
+    headerRules,
+    '.header[data-layout="tablet"] .grid',
     tablet,
-    (rule) => rule.conditions.includes('@container box-detail (width < 680px)'),
+    (rule) => rule.conditions.length === 1,
   );
-  assert.deepEqual(areaRows(narrow['--entity-areas']), [
+  assert.deepEqual(areaRows(narrow['grid-template-areas']), [
     ['identity'],
     ['tools'],
-    ['summary'],
+    ['fields'],
   ]);
+  const tools = declarations(headerRules, '.tools', tablet);
+  assert.equal(tools.display, 'flex');
+  assert.equal(tools['flex-wrap'], 'wrap');
+  assert.equal(tools['align-items'], 'center');
 });

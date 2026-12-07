@@ -1,4 +1,4 @@
-import { CirclePause, CirclePlay, GitFork, Pencil, Route } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import {
   lazy,
   type FormEvent,
@@ -29,20 +29,19 @@ type HistoryMeasurementPrefill = EditableMeasurement;
 import type { BoxInsightTab } from './BoxInsights';
 import type { ConfirmActionOptions } from './ConfirmActionModal';
 import DetailBackButton from './DetailBackButton';
+import BoxHeader, { type BoxHeaderAction } from './BoxHeader';
 import DnaValidationBadge from './DnaValidationBadge';
-import InfoPill from './InfoPill';
 import Metric from './Metric';
 import LatestMovementBanner from './LatestMovementBanner';
 import { correctableLifecycleMovement } from '../utils/boxMovementCorrection';
 import StepperButton from './StepperButton';
-import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
+import type { RowActionMenuItem } from './RowActionMenu';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
 import PlannedWeekdayDialog from './PlannedWeekdayDialog';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
-import QrLabel from './QrLabel';
 import QrLabelModal from './QrLabelModal';
 import SubcultureModal from './SubcultureModal';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
@@ -84,7 +83,6 @@ import {
   formatDisplayDate,
   parseIsoCalendarDate,
 } from '../utils/dateFormat';
-import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
 import { getErrorMessage } from '../utils/errors';
 
 import { formatWeekdayName } from '../utils/weekday';
@@ -220,7 +218,6 @@ export default function BoxPage({
   const [isSaving, setIsSaving] = useState(false);
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
-  const isTabletLayout = !isDesktopApp && !isPhoneLayout;
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [movementCorrectionRequest, setMovementCorrectionRequest] = useState<{
     movementId: number;
@@ -523,9 +520,9 @@ export default function BoxPage({
   const plannedWeekday = box.planned_weekday ?? null;
   const plannedWeekdayValue =
     plannedWeekday == null
-      ? t('noPlannedWeekday')
+      ? t('plannedWeekdayValueNone')
       : formatWeekdayName(plannedWeekday, getLanguageLocale(language));
-  type BoxAction = 'qr' | 'move' | 'subculture' | 'tracking';
+  type BoxAction = BoxHeaderAction;
   const boxActions: RowActionMenuItem<BoxAction>[] = [
     ...(qr && canWriteLabData
       ? [{ action: 'qr' as const, label: t('qrLabelTitle') }]
@@ -860,211 +857,63 @@ export default function BoxPage({
         <DetailBackButton label={t('back')} onBack={onBack} />
       ) : null}
 
-      <header
-        className={`entity-header entity-header--box box-sheet-hero is-status-${statusPresentation.tone}${isTabletLayout ? ' is-tablet' : isPhoneLayout ? ' is-phone' : ''}`}
-      >
-        <div className="entity-header__identity box-sheet-identity">
-          <div>
-            <p className="box-page-label">{t('boxSheet')}</p>
-            <div className="box-code-line">
-              <h2 data-box-page-focus-target tabIndex={-1}>
-                {box.global_code}
-              </h2>
-              {'dna_validation' in box ? (
-                <DnaValidationBadge
-                  validation={box.dna_validation}
-                  canEdit={box.can_edit_dna_validation === true}
-                  onMutate={(mutation) =>
-                    onMutateDnaValidation(box.id, mutation)
-                  }
-                  onReload={() => onRefreshDnaValidation(box.id)}
-                  isOperationCurrent={isOperationCurrent}
-                  confirmAction={confirmAction}
-                  t={t}
-                />
-              ) : null}
-            </div>
-            <p className="box-species-name">{box.species.scientific_name}</p>
-          </div>
-
-          {isDesktopApp ? (
-            <div className="box-small-facts">
-              <InfoPill
-                label={t(displayDate.labelKey)}
-                value={
-                  displayDate.date
-                    ? formatDisplayDate(displayDate.date)
-                    : t('noDate')
-                }
-              />
-            </div>
-          ) : null}
-        </div>
-
-        <div className="box-header-tools">
-          {!isPhoneLayout && qr && canWriteLabData ? (
-            <button
-              className="box-hero-qr"
-              type="button"
-              aria-label={`${t('qrLabelTitle')} ${box.global_code}`}
-              title={qr.scanUrl}
-              onClick={() => dispatchBoxAction('qr')}
-            >
-              <QrLabel
-                altLabel={t('qrCode')}
-                item={buildQrLabelItem(box, qr.imageUrl)}
-                showMetadata={false}
-                variant="trigger"
-              />
-            </button>
-          ) : null}
-          {isTabletLayout ? (
-            <div className="box-tablet-actions">
-              {boxActions
-                .filter((item) => item.action !== 'qr')
-                .map((item) => (
-                  <button
-                    key={item.action}
-                    className={`icon-button box-compact-action${item.action === 'move' || item.action === 'subculture' ? ' box-compact-action--labeled' : ''}`}
-                    type="button"
-                    aria-label={item.label}
-                    title={item.label}
-                    disabled={item.disabled}
-                    onClick={() => dispatchBoxAction(item.action)}
-                  >
-                    {item.action === 'move' ? (
-                      <>
-                        <Route aria-hidden="true" size={20} />
-                        <span>{item.label}</span>
-                      </>
-                    ) : item.action === 'subculture' ? (
-                      <>
-                        <GitFork
-                          className="box-subculture-glyph"
-                          aria-hidden="true"
-                          size={20}
-                        />
-                        <span>{item.label}</span>
-                      </>
-                    ) : isBoxActive ? (
-                      <CirclePause aria-hidden="true" size={36} />
-                    ) : (
-                      <CirclePlay aria-hidden="true" size={36} />
-                    )}
-                  </button>
-                ))}
-            </div>
-          ) : null}
-          {isPhoneLayout && boxActions.length > 0 ? (
-            <RowActionMenu
-              actions={boxActions}
-              onAction={dispatchBoxAction}
-              ariaLabel={`${t('boxInventoryActions')} ${box.global_code}`}
+      <BoxHeader
+        layout={isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : 'tablet'}
+        code={box.global_code}
+        speciesName={box.species.scientific_name}
+        statusTone={statusPresentation.tone}
+        dnaBadge={
+          'dna_validation' in box ? (
+            <DnaValidationBadge
+              validation={box.dna_validation}
+              canEdit={box.can_edit_dna_validation === true}
+              onMutate={(mutation) => onMutateDnaValidation(box.id, mutation)}
+              onReload={() => onRefreshDnaValidation(box.id)}
+              isOperationCurrent={isOperationCurrent}
+              confirmAction={confirmAction}
+              t={t}
             />
-          ) : null}
-        </div>
-
-        <div className="entity-header__summary box-zone-summary">
-          <div
-            className={
-              isDesktopApp
-                ? 'box-summary-metadata'
-                : 'box-summary-metadata is-compact'
-            }
-          >
-            {!isDesktopApp ? (
-              <InfoPill
-                label={t(displayDate.labelKey)}
-                value={
-                  displayDate.date
-                    ? formatDisplayDate(displayDate.date)
-                    : t('noDate')
-                }
-              />
-            ) : null}
-            {box.thermal_zone ? (
-              <button
-                className="info-pill is-strong box-zone-link"
-                type="button"
-                onClick={() => {
-                  const zoneId = box.thermal_zone?.id;
-                  if (zoneId != null) onOpenZone(zoneId);
-                }}
-              >
-                <small>{t('zones')}</small>
-                <strong>{box.thermal_zone.name}</strong>
-              </button>
-            ) : (
-              <InfoPill label={t('zones')} value={t('noZone')} strong />
-            )}
-            {canEditPlannedWeekday ? (
-              <button
-                className="info-pill is-strong box-planned-weekday-link"
-                type="button"
-                onClick={() => {
-                  setPlannedWeekdayError(null);
-                  setIsPlannedWeekdayOpen(true);
-                }}
-              >
-                <small>{t('plannedWeekdayLabel')}</small>
-                <strong>{plannedWeekdayValue}</strong>
-              </button>
-            ) : (
-              <InfoPill
-                label={t('plannedWeekdayLabel')}
-                value={plannedWeekdayValue}
-              />
-            )}
-          </div>
-          {/* Salinity recorded for this box (the last measurement's PSU). */}
-          <InfoPill
-            label={t('boxSalinityShort')}
-            value={formatSalinity(box.latest_salinity_psu)}
-          />
-          <InfoPill
-            label={t('temperatureShort')}
-            value={formatTemperature(
-              currentZone?.latest_temperature?.average_temperature_c,
-            )}
-          />
-        </div>
-
-        {isDesktopApp ? (
-          <div className="entity-header__actions box-action-stack">
-            {boxActions
-              .filter((item) => item.action !== 'qr')
-              .map((item) => (
-                <button
-                  key={item.action}
-                  className={
-                    item.action === 'tracking'
-                      ? isBoxActive
-                        ? 'archive-box-trigger'
-                        : 'activate-box-trigger'
-                      : `${item.action}-trigger`
-                  }
-                  type="button"
-                  disabled={item.disabled}
-                  onClick={() => dispatchBoxAction(item.action)}
-                >
-                  {item.action === 'tracking' ? (
-                    <span className="button-icon-label">
-                      {!isChangingBoxStatus ? (
-                        <PolypbaseIcon
-                          name={isBoxActive ? 'archive' : 'restore'}
-                          size={17}
-                        />
-                      ) : null}
-                      {item.label}
-                    </span>
-                  ) : (
-                    item.label
-                  )}
-                </button>
-              ))}
-          </div>
-        ) : null}
-      </header>
+          ) : null
+        }
+        qr={
+          qr && canWriteLabData
+            ? { item: buildQrLabelItem(box, qr.imageUrl), scanUrl: qr.scanUrl }
+            : null
+        }
+        actions={boxActions}
+        onAction={dispatchBoxAction}
+        isBoxActive={isBoxActive}
+        isChangingBoxStatus={isChangingBoxStatus}
+        date={{
+          label: t(displayDate.labelKey),
+          value: displayDate.date
+            ? formatDisplayDate(displayDate.date)
+            : t('noDate'),
+        }}
+        location={{
+          label: t('zoneLabel'),
+          value: box.thermal_zone ? box.thermal_zone.name : t('noZone'),
+          onActivate: box.thermal_zone
+            ? () => {
+                const zoneId = box.thermal_zone?.id;
+                if (zoneId != null) onOpenZone(zoneId);
+              }
+            : undefined,
+        }}
+        plannedWeekday={{
+          label: t('plannedWeekdayLabel'),
+          value: plannedWeekdayValue,
+          onActivate: canEditPlannedWeekday
+            ? () => {
+                setPlannedWeekdayError(null);
+                setIsPlannedWeekdayOpen(true);
+              }
+            : undefined,
+        }}
+        salinityPsu={box.latest_salinity_psu}
+        temperatureC={currentZone?.latest_temperature?.average_temperature_c}
+        t={t}
+      />
 
       {statusError ? (
         <p className="inline-error box-action-feedback">{statusError}</p>

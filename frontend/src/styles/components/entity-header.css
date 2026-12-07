@@ -36,14 +36,6 @@
   min-width: 0;
 }
 
-.entity-header--box.is-status-alive {
-  --entity-accent: var(--color-success);
-}
-
-.entity-header--box.is-status-dead {
-  --entity-accent: var(--color-danger);
-}
-
 .entity-header__identity {
   grid-area: identity;
 }

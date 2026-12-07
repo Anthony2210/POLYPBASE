@@ -169,7 +169,7 @@ function renderBoxPage({
   return waitFor(
     () => {
       const header = container.querySelector<HTMLElement>(
-        'header.entity-header',
+        'header[data-layout]',
       );
       if (!header) throw new Error('the box header must render');
       return within(header);
@@ -186,10 +186,11 @@ describe('BoxPage header', () => {
     // The rest of the header summary still renders.
     expect(header.getByText('ATL-AAU-1.001')).toBeDefined();
     expect(header.getByText('Aurelia aurita')).toBeDefined();
+    expect(header.getByText('Emplacement')).toBeDefined();
     expect(header.getByText('Armoire 4')).toBeDefined();
-    expect(header.getByText('Sal. boîte')).toBeDefined();
+    expect(header.getByText('Salinité')).toBeDefined();
     expect(header.getByText('31.0')).toBeDefined();
-    expect(header.getByText('Temp.')).toBeDefined();
+    expect(header.getByText('Température')).toBeDefined();
     expect(header.getByText('24.5°C')).toBeDefined();
   });
 
@@ -200,11 +201,23 @@ describe('BoxPage header', () => {
     });
     expect(header.queryByText('Sal. armoire')).toBeNull();
     expect(header.getByText('Sans emplacement')).toBeDefined();
-    expect(header.getByText('Sal. boîte')).toBeDefined();
-    const boxSalinityPill = header
-      .getByText('Sal. boîte')
-      .closest('.info-pill');
-    expect(boxSalinityPill).not.toBeNull();
-    expect(within(boxSalinityPill as HTMLElement).getByText('-')).toBeDefined();
+    const salinityField = header.getByText('Salinité').parentElement;
+    expect(salinityField).not.toBeNull();
+    expect(within(salinityField as HTMLElement).getByText('-')).toBeDefined();
+  });
+
+  it('shows "Aucun" as the record day value when no day is planned', async () => {
+    const header = await renderBoxPage({
+      box: makeBox({ planned_weekday: null }),
+    });
+    const dayField = header.getByText('Jour de relevé').parentElement;
+    expect(within(dayField as HTMLElement).getByText('Aucun')).toBeDefined();
+  });
+
+  it('drops the small "Fiche de la boîte" label and keeps the code as the focus heading', async () => {
+    const header = await renderBoxPage();
+    expect(header.queryByText('Fiche de la boîte')).toBeNull();
+    const heading = header.getByRole('heading', { name: 'ATL-AAU-1.001' });
+    expect(heading.hasAttribute('data-box-page-focus-target')).toBe(true);
   });
 });

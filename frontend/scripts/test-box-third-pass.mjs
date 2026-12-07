@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { boxAst as ast, functionNode } from './app-operation-test-harness.mjs';
+import { functionNode } from './app-operation-test-harness.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const body = functionNode('BoxPage').getText();
@@ -29,21 +29,9 @@ function evaluate(code, context) {
     context,
   );
 }
-let header;
-function visit(node) {
-  if (
-    ts.isJsxElement(node) &&
-    node.openingElement.tagName.getText(ast) === 'header' &&
-    node.getText(ast).includes('box-sheet-hero')
-  )
-    header = node;
-  ts.forEachChild(node, visit);
-}
-visit(functionNode('BoxPage'));
-assert.ok(header);
+// BoxPage owns the action list and its dispatcher; BoxHeader only renders
+// them per layout (see src/components/BoxHeader.test.tsx).
 function render({
-  desktop = false,
-  phone = false,
   write = true,
   status = true,
   active = true,
@@ -52,33 +40,12 @@ function render({
 } = {}) {
   const calls = [];
   const context = {
-    React,
-    isDesktopApp: desktop,
-    isPhoneLayout: phone,
-    isTabletLayout: !desktop && !phone,
     canWriteLabData: write,
     canShowStatusButton: status,
-    canEditPlannedWeekday: false,
-    plannedWeekdayValue: 'noPlannedWeekday',
     isBoxActive: active,
     isChangingBoxStatus: busy,
     qr: qr ? { imageUrl: '/same-qr.svg', scanUrl: '/bac/7' } : null,
-    box: {
-      global_code: 'LONG-BOX-7',
-      species: { scientific_name: 'Aurelia aurita' },
-      thermal_zone: null,
-    },
-    statusPresentation: { tone: 'active' },
-    displayDate: { labelKey: 'created', date: null },
-    currentZone: null,
     t: (key) => key,
-    formatSalinity: (value) => value ?? '-',
-    formatTemperature: (value) => value ?? '-',
-    formatDisplayDate: (value) => value,
-    buildQrLabelItem: (box, imageUrl) => ({
-      globalCode: box.global_code,
-      qrImageUrl: imageUrl,
-    }),
     setIsQrLabelOpen: (value) => calls.push(['qr', value]),
     setIsMoveOpen: (value) => calls.push(['move', value]),
     setSubcultureError: (value) => calls.push(['subculture-error', value]),
@@ -86,150 +53,42 @@ function render({
     setStatusError: (value) => calls.push(['error', value]),
     setLifecycleAction: (value) => calls.push(['tracking', value]),
   };
-  for (const component of [
-    'QrLabel',
-    'RowActionMenu',
-    'InfoPill',
-    'PolypbaseIcon',
-    'Route',
-    'GitFork',
-    'CirclePause',
-    'CirclePlay',
-  ])
-    context[component] = component;
   evaluate(
-    `${body.slice(body.indexOf('type BoxAction'), body.indexOf('async function saveMeasurement'))}\n globalThis.tree = ${header.getText(ast)};`,
+    `${body.slice(body.indexOf('type BoxAction'), body.indexOf('async function saveMeasurement'))}\n globalThis.actions = boxActions;`,
     context,
   );
-  return { elements: nodes(context.tree), calls, context };
+  return { actions: context.actions, calls, context };
 }
 
-for (const active of [true, false]) {
-  test(`tablet shows real QR left of move, ${active ? 'subculture and pause' : 'no subculture and play'} tracking icons`, () => {
-    const { elements, calls, context } = render({ active });
-    const tools = elements.find(
-      (node) => node.props.className === 'box-header-tools',
-    );
-    assert.equal(tools.children[0].props.className, 'box-hero-qr');
-    assert.equal(tools.children[1].props.className, 'box-tablet-actions');
-    const label = elements.find((node) => node.type === 'QrLabel');
-    assert.equal(label.props.item.qrImageUrl, '/same-qr.svg');
-    assert.equal(label.props.showMetadata, false);
-    assert.equal(
-      elements.some((node) => node.type === 'RowActionMenu'),
-      false,
-    );
-    assert.equal(
-      elements.some(
-        (node) =>
-          node.props.className === 'entity-header__actions box-action-stack',
-      ),
-      false,
-    );
-    const buttons = elements.filter(
-      (node) =>
-        node.type === 'button' &&
-        node.props.className?.split(' ').includes('box-compact-action'),
-    );
-    const glyphs = buttons.map((button) =>
-      nodes(button).find((node) =>
-        ['Route', 'GitFork', 'CirclePause', 'CirclePlay'].includes(node.type),
-      ),
-    );
-    assert.deepEqual(
-      glyphs.map((node) => node.type),
-      active ? ['Route', 'GitFork', 'CirclePause'] : ['Route', 'CirclePlay'],
-    );
-    for (const [index, button] of buttons.entries()) {
-      const labeled = index < buttons.length - 1;
-      assert.equal(
-        button.props.className
-          .split(' ')
-          .includes('box-compact-action--labeled'),
-        labeled,
-      );
-      assert.equal(glyphs[index].props.size, labeled ? 20 : 36);
-      assert.equal(glyphs[index].props['aria-hidden'], 'true');
-      const labels = nodes(button).filter((node) => node.type === 'span');
-      assert.deepEqual(
-        labels.map((node) => node.children.join('')),
-        labeled ? [button.props['aria-label']] : [],
-      );
-    }
-    if (active) assert.equal(glyphs[1].props.className, 'box-subculture-glyph');
-    else
-      assert.equal(
-        elements.some(
-          (node) =>
-            node.type === 'GitFork' ||
-            node.props['aria-label'] === 'subcultureAction',
-        ),
-        false,
-      );
-    for (const button of buttons) {
-      assert.ok(button.props['aria-label']);
-      button.props.onClick();
-    }
-    assert.deepEqual(
-      calls,
-      active
-        ? [
-            ['move', true],
-            ['subculture-error', null],
-            ['subculture', true],
-            ['error', null],
-            ['tracking', 'deactivate'],
-          ]
-        : [
-            ['move', true],
-            ['error', null],
-            ['tracking', 'reactivate'],
-          ],
-    );
-    if (!active) {
-      const callCount = calls.length;
-      context.dispatchBoxAction('subculture');
-      assert.equal(
-        calls.length,
-        callCount,
-        'Inactive boxes cannot dispatch subculture',
-      );
-    }
-    tools.children[0].props.onClick();
-    assert.deepEqual(calls.at(-1), ['qr', true]);
-  });
-}
+test('BoxPage hands the shared action list, dispatcher and QR to BoxHeader', () => {
+  assert.match(
+    body,
+    /<BoxHeader[\s\S]*?layout=\{isDesktopApp \? 'desktop' : isPhoneLayout \? 'phone' : 'tablet'\}/,
+  );
+  assert.match(
+    body,
+    /qr=\{\s*qr && canWriteLabData\s*\?\s*\{ item: buildQrLabelItem\(box, qr\.imageUrl\), scanUrl: qr\.scanUrl \}\s*:\s*null\s*\}/,
+  );
+  assert.match(
+    body,
+    /actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}\s*isBoxActive=\{isBoxActive\}\s*isChangingBoxStatus=\{isChangingBoxStatus\}/,
+  );
+});
 
 for (const active of [true, false]) {
-  test(`phone has only the contextual menu and dispatches the same operations (${active ? 'active' : 'inactive'})`, () => {
-    const { elements, calls } = render({ phone: true, active });
-    const menu = elements.find((node) => node.type === 'RowActionMenu');
+  test(`every action dispatches its operation (${active ? 'active' : 'inactive'})`, () => {
+    const { actions, calls, context } = render({ active });
     assert.deepEqual(
-      Array.from(menu.props.actions, (item) => item.action),
+      Array.from(actions, (item) => item.action),
       active
         ? ['qr', 'move', 'subculture', 'tracking']
         : ['qr', 'move', 'tracking'],
     );
     assert.equal(
-      menu.props.actions.at(-1).label,
+      actions.at(-1).label,
       active ? 'boxArchiveAction' : 'boxActivateAction',
     );
-    assert.equal(
-      elements.some((node) =>
-        ['QrLabel', 'CirclePause', 'CirclePlay', 'Route', 'GitFork'].includes(
-          node.type,
-        ),
-      ),
-      false,
-    );
-    assert.equal(
-      elements.some(
-        (node) =>
-          node.props.className === 'entity-header__actions box-action-stack',
-      ),
-      false,
-    );
-    for (const item of menu.props.actions) menu.props.onAction(item.action);
+    for (const item of actions) context.dispatchBoxAction(item.action);
     assert.deepEqual(
       calls,
       active
@@ -249,95 +108,54 @@ for (const active of [true, false]) {
           ],
     );
     const callCount = calls.length;
-    if (!active) menu.props.onAction('subculture');
+    if (!active) context.dispatchBoxAction('subculture');
     assert.equal(calls.length, callCount);
   });
 }
 
 test('busy tracking remains visible but disabled without disabling QR or move', () => {
-  for (const phone of [true, false]) {
-    const { elements, context, calls } = render({ phone, busy: true });
-    const tracking = phone
-      ? elements
-          .find((node) => node.type === 'RowActionMenu')
-          .props.actions.at(-1)
-      : elements.find((node) => node.props['aria-label'] === 'saving');
-    assert.equal(phone ? tracking.disabled : tracking.props.disabled, true);
-    context.dispatchBoxAction('tracking');
-    assert.deepEqual(calls, []);
-    context.dispatchBoxAction('move');
-    context.dispatchBoxAction('qr');
-    assert.deepEqual(calls, [
-      ['move', true],
-      ['qr', true],
-    ]);
-  }
+  const { actions, context, calls } = render({ busy: true });
+  const tracking = actions.at(-1);
+  assert.equal(tracking.action, 'tracking');
+  assert.equal(tracking.label, 'saving');
+  assert.equal(tracking.disabled, true);
+  context.dispatchBoxAction('tracking');
+  assert.deepEqual(calls, []);
+  context.dispatchBoxAction('move');
+  context.dispatchBoxAction('qr');
+  assert.deepEqual(calls, [
+    ['move', true],
+    ['qr', true],
+  ]);
 });
 
 test('read-only and status permissions independently gate every action', () => {
-  const { elements, context, calls } = render({
-    phone: true,
-    write: false,
-    status: false,
-  });
-  assert.equal(
-    elements.some(
-      (node) => node.type === 'RowActionMenu' || node.type === 'QrLabel',
-    ),
-    false,
-  );
+  const { actions, context, calls } = render({ write: false, status: false });
+  assert.equal(actions.length, 0);
   for (const action of ['qr', 'move', 'subculture', 'tracking'])
     context.dispatchBoxAction(action);
   assert.deepEqual(calls, []);
-  const statusOnly = render({ phone: true, write: false, status: true });
   assert.deepEqual(
     Array.from(
-      statusOnly.elements.find((node) => node.type === 'RowActionMenu').props
-        .actions,
+      render({ write: false, status: true }).actions,
       (item) => item.action,
     ),
     ['tracking'],
   );
-  const noStatus = render({ phone: true, status: false, qr: false });
   assert.deepEqual(
     Array.from(
-      noStatus.elements.find((node) => node.type === 'RowActionMenu').props
-        .actions,
+      render({ status: false, qr: false }).actions,
       (item) => item.action,
     ),
     ['move', 'subculture'],
   );
 });
 
-test('desktop retains full labeled actions, status disabled state and actual QR', () => {
-  const { elements, calls } = render({ desktop: true, busy: true });
-  assert.ok(elements.find((node) => node.type === 'QrLabel'));
-  assert.equal(
-    elements.some(
-      (node) =>
-        node.type === 'RowActionMenu' ||
-        node.props.className === 'box-tablet-actions',
-    ),
-    false,
-  );
-  const actions = elements.find(
-    (node) =>
-      node.props.className === 'entity-header__actions box-action-stack',
-  );
-  const buttons = nodes(actions).filter((node) => node.type === 'button');
-  assert.equal(buttons.length, 3);
-  assert.equal(buttons.at(-1).props.disabled, true);
-  buttons[0].props.onClick();
-  buttons[1].props.onClick();
-  assert.deepEqual(calls, [
-    ['move', true],
-    ['subculture-error', null],
-    ['subculture', true],
-  ]);
-});
-
 test('Box preserves capability expressions, shared back control and QR modal resource', () => {
-  assert.match(body, /const isTabletLayout = !isDesktopApp && !isPhoneLayout/);
+  assert.match(
+    body,
+    /const isDesktopApp = useIsDesktopApp\(\);\s*const isPhoneLayout = useIsPhoneLayout\(\);/,
+  );
   assert.match(body, /userCanWriteLabData\(profile, box.organization.id\)/);
   assert.match(
     body,
@@ -355,14 +173,14 @@ test('Box preserves capability expressions, shared back control and QR modal res
     body,
     /<QrLabelModal[\s\S]*box=\{box\}[\s\S]*qrImageUrl=\{qr.imageUrl\}/,
   );
-  const tablet = read('../src/styles/responsive/tablet.css');
-  assert.match(tablet, /\.is-tablet \.box-hero-qr \{[^}]*min-width: 64px/);
-  assert.match(tablet, /"identity tools" "summary summary"/);
-  assert.match(tablet, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  const header = read('../src/components/BoxHeader.module.css');
   assert.match(
-    read('../src/styles/responsive/phone.css'),
-    /\.is-phone \.box-species-name \{\s*overflow-wrap: anywhere;\s*\}/,
+    header,
+    /\.header\[data-layout="tablet"\] \.qr \{[^}]*min-width: 64px/,
   );
+  assert.match(header, /"identity tools" "fields fields"/);
+  assert.match(header, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(header, /\.species \{[^}]*overflow-wrap: anywhere;/);
 });
 
 test('RowActionMenu skips disabled items for initial and arrow/Home/End focus and blocks their callback', () => {
