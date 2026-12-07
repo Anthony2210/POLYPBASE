@@ -1076,10 +1076,16 @@ export default function App() {
         );
         if (!isCurrentRequest()) return;
 
+        // `overview` starts null on a first load (initial state or logout), and
+        // only the overview effect sets it, gated by this same request
+        // generation. So any non-null value belongs to the organization just
+        // resolved: keep it rather than restoring the template's null, which
+        // would discard the concurrent load and strand the loader.
         setData((current) =>
           isCurrentRequest()
             ? {
                 ...nextData,
+                overview: current.overview,
                 zones: zoneRead.isCurrent() ? nextData.zones : current.zones,
               }
             : current,
