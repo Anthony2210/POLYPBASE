@@ -139,7 +139,7 @@ DJANGO_ALLOWED_HOSTS=polypbase.org,www.polypbase.org,<IP_VM>,127.0.0.1
 DJANGO_CSRF_TRUSTED_ORIGINS=https://polypbase.org,https://www.polypbase.org
 PUBLIC_BASE_URL=https://polypbase.org
 DJANGO_SECURE_SSL_REDIRECT=1
-DJANGO_SECURE_HSTS_SECONDS=86400
+DJANGO_SECURE_HSTS_SECONDS=0
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_DELIVERY_ENABLED=1
 DEFAULT_FROM_EMAIL=Polypbase <noreply@polypbase.org>
@@ -152,17 +152,13 @@ EMAIL_USE_SSL=0
 EMAIL_TIMEOUT=10
 ```
 
-**Unresolved HSTS discrepancy (2026-11-04).** The 2026-11-03 CCA-EOB closeout
-reports `HSTS_SECONDS=0` / `security.W004` in production, although both the
-expected value above and the code default (`backend/config/settings.py`) are
-`86400`. The `deploy/nginx/polypbase.conf` template also contains
-`add_header Strict-Transport-Security "max-age=86400" always;`. The Django
-warning describes the Django setting: it does not establish that the public
-HTTPS response lacks the HSTS header, because Nginx may add it. The active HTTPS
-configuration and the headers actually served were not rechecked here; the
-template does not prove their current state. The cause and decision are still
-undetermined: no configuration change is decided here. `check --deploy`
-reports it as a warning without stopping the release.
+**HSTS is sent by nginx only (decision 2026-12-04).** The HTTPS server in
+`deploy/nginx/polypbase.conf` sends `Strict-Transport-Security`, asserted by
+`deploy/tests/test_nginx_config.py`. Django silences only `security.W004` in
+`backend/config/settings.py` (`SILENCED_SYSTEM_CHECKS`), so `check --deploy`
+no longer reports it. Do not also enable HSTS in Django: the header would be
+sent twice. `DJANGO_SECURE_HSTS_SECONDS` defaults to `0` in code and above;
+do not set a non-zero value.
 
 ### Error emails on unhandled 500 errors and security events
 
