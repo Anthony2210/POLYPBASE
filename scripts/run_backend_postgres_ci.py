@@ -96,10 +96,13 @@ PLANNED_WEEKDAY_LABELS = (
     "apps.cultures.test_box_planned_weekday.PlannedWeekdayConstraintTests",
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_is_refused_while_any_box_has_one",
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_reverses_when_every_value_is_null",
+    f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_history_rollback_is_refused_with_a_dated_change",
+    "apps.cultures.test_planned_weekday_history_migrations",
 )
 PLANNING_STATUS_LABELS = (
     "apps.cultures.test_overview_weekly_planning",
     "apps.cultures.test_box_planned_weekday_bulk",
+    "apps.cultures.test_planned_weekday_history",
 )
 # Migration 0020: the weekly slot frees bonus initial counts on PostgreSQL, and
 # its rollback guard refuses a week mixing a bonus and a regular record.
@@ -114,7 +117,16 @@ BONUS_RECORD_REQUIRED = {
     ),
 }
 PLANNED_WEEKDAY_REQUIRED = {
-    *PLANNED_WEEKDAY_LABELS[2:],
+    *PLANNED_WEEKDAY_LABELS[2:5],
+    (
+        "apps.cultures.test_planned_weekday_history_migrations."
+        "BoxPlannedWeekdayHistoryMigrationTests."
+        "test_backfills_once_keeps_boxes_and_reverses_only_without_dated_rows"
+    ),
+    (
+        "apps.cultures.test_planned_weekday_history.PlannedWeekdayHistoryTests."
+        "test_dst_change_dates_on_the_local_day"
+    ),
     (
         f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
         "test_misses_require_an_existing_active_box_on_the_planned_day"

@@ -12,7 +12,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from config.disposable_postgres import DisposablePostgresFlushMixin
 
-from .models import Box, ThermalZone
+from .models import Box, BoxPlannedWeekdayChange, ThermalZone
 from .services import set_box_planned_weekday, set_boxes_planned_weekday
 from .test_box_planned_weekday import PlannedWeekdayTestBase, Role
 
@@ -133,6 +133,7 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         self.box.refresh_from_db()
         self.assertIsNone(self.box.planned_weekday)
         self.assertFalse(self.audits().exists())
+        self.assertFalse(BoxPlannedWeekdayChange.objects.exists())
 
 
 @skipUnless(
@@ -262,3 +263,15 @@ class BulkPlannedWeekdayConcurrencyTests(
         self.assertEqual(chain[1]["avant"], chain[0]["apres"])
         self.assertIn(chain[1]["apres"], (3, 5))
         self.assertEqual(shared.planned_weekday, chain[1]["apres"])
+        # The dated history follows the same chain, in commit order (DM-026).
+        history = list(
+            BoxPlannedWeekdayChange.objects.filter(box=shared)
+            .order_by("pk")
+            .values_list("previous_weekday", "planned_weekday", "effective_at")
+        )
+        self.assertEqual(
+            [row[:2] for row in history],
+            [(change["avant"], change["apres"]) for change in chain],
+        )
+        self.assertLessEqual(history[0][2], history[1][2])
+        self.assertEqual(BoxPlannedWeekdayChange.objects.count(), 4)

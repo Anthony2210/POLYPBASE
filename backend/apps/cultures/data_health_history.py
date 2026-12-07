@@ -19,6 +19,7 @@ from django.db.models import (
     F,
     OuterRef,
     Q,
+    Subquery,
     TextField,
     Value,
     Window,
@@ -32,6 +33,7 @@ from apps.measurements.models import BiologicalMeasurement
 
 from .data_health import ERROR, WARNING, _boxes, _finish, _ids
 from .models import (
+    BoxPlannedWeekdayChange,
     BoxLocation,
     BoxMovement,
     HistoricalBoxMovement,
@@ -555,6 +557,42 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
     )
 
 
+def check_planned_weekday_history_mismatch(*, organization_id, example_limit):
+    """Warning: box whose current planned weekday differs from its latest history.
+
+    A box with a planned weekday and no history row counts too. Weekly planning
+    rolls back from the current value, so such a box may show past obligations
+    with the wrong day. The likely cause is a change written by code without
+    the history, for example between migration 0027 and the deploy. The time
+    of the change can be recovered from its audit entry (event
+    ``box_planned_weekday_updated``). Reported only: never repaired
+    automatically. Source: DM-026 and Overview weekly planning.
+    """
+    history = BoxPlannedWeekdayChange.objects.filter(box_id=OuterRef("pk"))
+    latest = history.order_by(F("effective_at").desc(nulls_last=True), "-pk")
+    qs = (
+        _boxes(organization_id)
+        .annotate(
+            has_history=Exists(history),
+            latest_weekday=Subquery(latest.values("planned_weekday")[:1]),
+        )
+        .filter(
+            Q(has_history=False, planned_weekday__isnull=False)
+            | Q(
+                has_history=True,
+                planned_weekday__isnull=False,
+                latest_weekday__isnull=True,
+            )
+            | Q(planned_weekday__isnull=True, latest_weekday__isnull=False)
+            | (
+                Q(planned_weekday__isnull=False, latest_weekday__isnull=False)
+                & ~Q(planned_weekday=F("latest_weekday"))
+            )
+        )
+    )
+    return _ids("planned_weekday_history_mismatch", qs, example_limit, severity=WARNING)
+
+
 HISTORY_CHECKS = (
     check_weekly_movement_candidates,
     check_legacy_weekly_movement_candidates,
@@ -571,4 +609,5 @@ HISTORY_CHECKS = (
     check_legacy_movement_without_audit,
     check_audit_dangling_movement_reference,
     check_audit_dangling_location_reference,
+    check_planned_weekday_history_mismatch,
 )
