@@ -3,10 +3,9 @@
    pattern (buttons, icon buttons or menu) depends on the layout attribute. */
 @layer components {
   .header {
-    /* Component values with no global token; keep them local to the header. */
+    /* Sizes with no global token; colors always come from tokens. */
     --box-header-accent: var(--color-primary);
     --box-header-band-width: 4px;
-    --box-header-sheen: rgb(13 120 144 / 3%);
     --box-header-code-size: 1.5rem;
     --box-header-code-size-medium: 2.2rem;
     --box-header-code-size-large: 2.5rem;
@@ -37,7 +36,7 @@
     background: linear-gradient(
       90deg,
       transparent 65%,
-      var(--box-header-sheen)
+      color-mix(in srgb, var(--color-primary) 3%, transparent)
     );
   }
 
