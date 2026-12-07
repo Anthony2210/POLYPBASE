@@ -3,10 +3,9 @@ import path from 'node:path';
 import postcss from 'postcss';
 
 // CSS ownership ratchet. Parses every first-party stylesheet under src/ with
-// the postcss copy already installed through vite (package-lock.json), flags
-// rules and values that break the ownership rules, and lets a committed
-// allowlist (file + property + value, never line numbers) carry today's debt
-// so only new violations fail.
+// the postcss copy already installed through vite (package-lock.json); a
+// committed allowlist (file + property + value, never line numbers) carries
+// today's debt so only new violations fail.
 
 export const LAYER_PROPERTY = '@layer';
 export const GLOBAL_PROPERTY = '@global';
@@ -15,77 +14,25 @@ export const ALLOWLIST_VERSION = 1;
 const TOKENS_FILE = 'src/styles/tokens.css';
 const STYLES_INDEX = 'src/styles/index.css';
 
-const CONDITIONAL_AT_RULES = new Set([
-  'media',
-  'supports',
-  'container',
-  'document',
-  'scope',
-  'starting-style',
-]);
-const STATEMENT_AT_RULES = new Set([
-  'keyframes',
-  '-webkit-keyframes',
-  '-moz-keyframes',
-  'font-face',
-  'page',
-  'property',
-  'counter-style',
-  'viewport',
-  'namespace',
-]);
+const CONDITIONAL_AT_RULES = new Set(
+  `media supports container document scope starting-style`.split(' '),
+);
+const STATEMENT_AT_RULES = new Set(
+  `keyframes -webkit-keyframes -moz-keyframes font-face page property counter-style viewport namespace`.split(
+    ' ',
+  ),
+);
 const SKIPPED_AT_RULES = new Set(['import', 'charset', 'layer']);
 
-const COLOR_PROPERTIES = new Set([
-  'color',
-  'background',
-  'background-color',
-  'border',
-  'border-top',
-  'border-right',
-  'border-bottom',
-  'border-left',
-  'border-color',
-  'border-top-color',
-  'border-right-color',
-  'border-bottom-color',
-  'border-left-color',
-  'outline',
-  'outline-color',
-  'text-decoration',
-  'text-decoration-color',
-  'column-rule',
-  'column-rule-color',
-  'fill',
-  'stroke',
-  'caret-color',
-  'accent-color',
-]);
+const COLOR_PROPERTIES = new Set(
+  `color background background-color border border-top border-right border-bottom border-left border-color border-top-color border-right-color border-bottom-color border-left-color outline outline-color text-decoration text-decoration-color column-rule column-rule-color fill stroke caret-color accent-color`.split(
+    ' ',
+  ),
+);
 const NAMED_COLORS = new Set(
-  (
-    'aliceblue antiquewhite aqua aquamarine azure beige bisque black ' +
-    'blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse ' +
-    'chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan ' +
-    'darkgoldenrod darkgray darkgrey darkgreen darkkhaki darkmagenta ' +
-    'darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen ' +
-    'darkslateblue darkslategray darkslategrey darkturquoise darkviolet ' +
-    'deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite ' +
-    'forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray grey green ' +
-    'greenyellow honeydew hotpink indianred indigo ivory khaki lavender ' +
-    'lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
-    'lightgoldenrodyellow lightgray lightgrey lightgreen lightpink lightsalmon ' +
-    'lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue ' +
-    'lightyellow lime limegreen linen magenta maroon mediumaquamarine ' +
-    'mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue ' +
-    'mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream ' +
-    'mistyrose moccasin navajowhite navy oldlace olive olivedrab orange ' +
-    'orangered orchid palegoldenrod palegreen paleturquoise palevioletred ' +
-    'papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red ' +
-    'rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell ' +
-    'sienna silver skyblue slateblue slategray slategrey snow springgreen ' +
-    'steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke ' +
-    'yellow yellowgreen'
-  ).split(' '),
+  `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgrey darkgreen darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray grey green greenyellow honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgrey lightgreen lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen`.split(
+    ' ',
+  ),
 );
 const NAMED_COLOR_PATTERN = new RegExp(
   `(^|[^\\w-])(${[...NAMED_COLORS].join('|')})([^\\w-]|$)`,
@@ -97,28 +44,15 @@ const COLOR_FUNCTION_PATTERN =
 const PRINT_UNIT_PATTERN = /^\d*\.?\d+(mm|cm|in|pt|pc|q)$/i;
 const SIZE_UNIT_PATTERN =
   /\d*\.?\d+(px|rem|em|%|pt|pc|in|cm|mm|q|ex|ch|lh|vh|vw|dvh|svh)\b/i;
-const KEYWORDS = new Set([
-  'inherit',
-  'initial',
-  'unset',
-  'revert',
-  'revert-layer',
-  'auto',
-]);
+const KEYWORDS = new Set(
+  `inherit initial unset revert revert-layer auto`.split(' '),
+);
 const ZERO_PATTERN = /^0(\.0+)?[a-z%]*$/i;
 // Type selectors that make a selector global even inside :is()/:where() lists.
 const ELEMENT_NAMES = new Set(
-  (
-    'a abbr address area article aside audio b base blockquote body br button ' +
-    'canvas caption cite code col colgroup data datalist dd del details dfn ' +
-    'dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 ' +
-    'h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend ' +
-    'li link main map mark menu meta meter nav noscript object ol optgroup ' +
-    'option output picture pre progress q rp rt ruby s samp script section ' +
-    'select slot small source span strong style sub summary sup svg table ' +
-    'tbody td template textarea tfoot th thead time title tr track u ul var ' +
-    'video wbr'
-  ).split(' '),
+  `a abbr address area article aside audio b base blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output picture pre progress q rp rt ruby s samp script section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video wbr`.split(
+    ' ',
+  ),
 );
 const TYPE_SELECTOR_PATTERN = /(^|[\s>+~,(:])(\*|[a-zA-Z][\w-]*)/g;
 const FONT_SIZE_PROPERTIES = new Set(['font-size', 'font']);
