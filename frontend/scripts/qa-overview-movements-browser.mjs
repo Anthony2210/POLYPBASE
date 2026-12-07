@@ -126,6 +126,10 @@ function overviewBox(isAlpha, partial, redacted) {
     global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
     species_name: 'Synthetic species',
     strain_code: 'QA-STRAIN',
+    planned_weekday: null,
+    weekly_status: 'no_day',
+    recorded_current_week: true,
+    missed_weeks: [],
     tracked_in_app: true,
     current_polyp_state: {
       polyp_count: 9,
@@ -137,6 +141,29 @@ function overviewBox(isAlpha, partial, redacted) {
     movements: isAlpha ? visibleMoves : [],
     measurements: partial ? measurements.slice(1) : measurements,
     temperatures: [],
+  };
+}
+
+function weeklyBox(
+  template,
+  id,
+  planned_weekday,
+  weekly_status,
+  missed_weeks = [],
+) {
+  return {
+    ...template,
+    id,
+    global_code: `QA-ALPHA-${id}`,
+    planned_weekday,
+    weekly_status,
+    missed_weeks,
+    recorded_current_week: false,
+    earliest_biological_measurement_on: null,
+    thermal_zone: null,
+    locations: [],
+    movements: [],
+    measurements: [],
   };
 }
 
@@ -191,13 +218,21 @@ after(async () => {
 
 async function openOverview(
   t,
-  { tablet = false, partial = false, redacted = false } = {},
+  {
+    tablet = false,
+    phone = false,
+    partial = false,
+    redacted = false,
+    weekly = false,
+  } = {},
 ) {
   const context = await browser.newContext({
-    viewport: tablet
-      ? { width: 960, height: 600 }
-      : { width: 1440, height: 1000 },
-    hasTouch: tablet,
+    viewport: phone
+      ? { width: 390, height: 844 }
+      : tablet
+        ? { width: 960, height: 600 }
+        : { width: 1440, height: 1000 },
+    hasTouch: tablet || phone,
     locale: 'en-US',
     timezoneId: 'Europe/Paris',
     serviceWorkers: 'block',
@@ -268,12 +303,29 @@ async function openOverview(
         )
           return reject();
         overviewRequests.push(orgId);
+        const box = overviewBox(orgId === alpha.id, partial, redacted);
+        const results = [box];
+        const counters = { to_record: 0, done: 1, anomalies: 0 };
+        if (weekly && orgId === alpha.id) {
+          results.push(
+            weeklyBox(box, 902, 6, 'due_today'),
+            weeklyBox(box, 903, 1, 'missed', ['2026-W40', '2026-W39']),
+            weeklyBox(box, 904, 7, 'upcoming'),
+          );
+          counters.to_record = 1;
+          counters.anomalies = 2;
+        }
         return json({
           months: 3,
           history_start_date: cutoff,
           history_end_date: today,
           complete_history: !partial,
-          results: [overviewBox(orgId === alpha.id, partial, redacted)],
+          planning: {
+            current_week: '2026-W40',
+            previous_week: '2026-W39',
+            counters,
+          },
+          results,
         });
       }
       if (path === '/api/boxes/901/' && partial && orgId === alpha.id) {
@@ -325,7 +377,16 @@ async function openOverview(
               : [],
         });
       }
-      if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
+      if (
+        weekly &&
+        /^\/api\/boxes\/90[2-4]\/temperature-setpoints\/$/.test(path)
+      )
+        return json({ results: [] });
+      if (
+        /^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path) ||
+        (weekly &&
+          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path))
+      )
         return json(emptyPage);
       return reject();
     }
@@ -378,6 +439,43 @@ async function expectMoves(card, count) {
 async function screenshot(card, name) {
   if (evidenceDir)
     await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
+}
+
+for (const [device, options] of [
+  ['desktop', {}],
+  ['tablet', { tablet: true }],
+  ['phone', { phone: true }],
+]) {
+  test(`Overview groups weekly status without replacing its charts on ${device}`, async (t) => {
+    const { page, card } = await openOverview(t, { ...options, weekly: true });
+    await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Sunday', exact: true }).waitFor();
+    const summary = page.getByRole('group', { name: 'Filters' });
+    await summary.getByRole('button', { name: 'To record: 1' }).waitFor();
+    await summary.getByRole('button', { name: 'Done: 1' }).waitFor();
+    const anomalies = summary.getByRole('button', { name: 'Anomalies: 2' });
+    if (device !== 'phone') await screenshot(page, `weekly-${device}`);
+    if (device === 'desktop') await anomalies.press('Enter');
+    else await anomalies.tap();
+    await page.getByText('Weeks: 2026-W40, 2026-W39').waitFor();
+    assert.equal(await page.getByRole('article').count(), 1);
+    const grouping = page.getByRole('combobox', { name: 'Group by' });
+    await grouping.selectOption('species');
+    await page.getByRole('heading', { name: 'Synthetic species' }).waitFor();
+    await grouping.selectOption('none');
+    assert.equal(
+      await page.getByRole('heading', { name: 'Synthetic species' }).count(),
+      0,
+    );
+    await summary.getByRole('button', { name: 'Anomalies: 2' }).click();
+    await plot(card).waitFor();
+    assert.equal(await page.getByRole('article').count(), 4);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+  });
 }
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {

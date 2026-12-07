@@ -3,7 +3,7 @@
 `GET /api/overview/active-boxes/` returns active, unmerged boxes in the selected
 institution. Inactive and pending-review boxes are not in the result or counters.
 The `months` and `history=full` options affect the existing chart data, not weekly
-planning. The current frontend does not consume the new planning fields yet.
+planning.
 
 ## Recorded movements
 
@@ -81,9 +81,9 @@ active state through later dated lifecycle audits (including reactivation and
 qualification); it does not infer activity from a location. If the recent audit
 sequence is inconsistent, it does not establish a miss. Reactivation starts a
 new obligation: a planned date before the latest reactivation cannot be missed.
-The box's **current**
-weekday applies to both weeks. Changing or clearing it can recalculate or remove
-an anomaly; historical schedules and older anomalies are outside this API.
+The box's **current** weekday applies to both weeks. Changing or clearing it
+can recalculate or remove an anomaly; historical schedules and older anomalies
+are outside this API.
 
 Each result includes `recorded_current_week`, including boxes whose status is
 `no_day`. This separates completion from scheduling without using chart history.
@@ -114,5 +114,12 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 The two record checks use the canonical box/week index in the box query. One
 additional query loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
+
+The Overview displays the server counters and filters charts by the associated
+per-box fields. Anomalies show both missed week IDs on one card when applicable.
+The default grouping follows the planned weekday, Monday to Sunday, with an
+unscheduled group last. Users can switch to location, species, or no grouping;
+the choice is not persisted. Chart dates affect chart display and record-date
+sorting only, not weekly status.
 
 To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).

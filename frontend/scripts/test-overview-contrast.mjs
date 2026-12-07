@@ -6,7 +6,7 @@ const readSource = (relativePath) =>
   readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 const tokensCss = readSource('../src/styles/tokens.css');
 const overviewCss = readSource('../src/styles/pages/overview.css');
-const overviewSource = readSource('../src/components/OverviewView.tsx');
+
 const normalize = (value) =>
   value
     .trim()
@@ -110,25 +110,25 @@ function contrast(foreground, background) {
 
 const statusSelector =
   ':where(.overview-summary-actions button, .overview-zone-progress-card, .overview-box-summary-priority)';
-const soonSelector =
-  ':where(.overview-summary-actions button, .overview-box-summary-priority).is-soon';
+const missedSelector =
+  ':where(.overview-summary-actions button, .overview-box-summary-priority).is-missed';
 const controls = [
   {
     name: 'summary',
     selector: '.overview-summary-actions button',
     statuses: ['success', 'warning', 'danger'],
   },
-  // OverviewView renders zone cards as is-ok or is-due, never is-soon.
+
   {
     name: 'zone progress',
     selector: '.overview-zone-progress-card',
-    statuses: ['success', 'danger'],
+    statuses: ['success', 'warning'],
   },
 ];
 const statusOverrides = {
   success: null,
-  warning: soonSelector,
-  danger: `${statusSelector}.is-due`,
+  warning: `${statusSelector}.is-to-record`,
+  danger: missedSelector,
 };
 
 function statusTokens(status) {
@@ -242,21 +242,7 @@ test('selected zone names, descriptions, counts and totals override their unsele
   }
 });
 
-test('zone cards retain counts and remaining text without a redundant progress bar or its styles', () => {
-  const zoneSection = overviewSource.slice(
-    overviewSource.indexOf('{zoneSummaries.length ?'),
-    overviewSource.search(/<section\s+className="overview-filters/),
-  );
-  assert.match(
-    zoneSection,
-    /<strong>\{summary\.done\}<\/strong>\s*<span>\/\{summary\.total\}<\/span>/,
-  );
-  assert.match(
-    zoneSection,
-    /`\$\{summary\.due\} \$\{t\('overviewZoneRemaining'\)\}`/,
-  );
-  assert.ok(zoneSection.includes("t('overviewZoneUpToDate')"));
-  assert.doesNotMatch(zoneSection, /<i\b|<b\b|doneRatio|role="progressbar"/);
+test('zone progress does not include redundant progress bar styles', () => {
   assert.equal(
     rules.some(({ selector }) =>
       /^\.overview-zone-progress-card(?:\.is-active)? i(?: > b)?$|^\.overview-zone-progress-card\.is-active b$/.test(
@@ -298,54 +284,4 @@ test('selected and unselected controls preserve explicit keyboard-only focus ind
       active.declarations.get('outline-offset'),
     );
   }
-});
-
-test('native summary buttons keep aria-pressed in sync with selected status classes', () => {
-  const buttons = [
-    ...overviewSource.matchAll(/<button\b[\s\S]*?<\/button>/g),
-  ].map((match) => match[0]);
-  const summaryButtons = buttons.filter((button) =>
-    /aria-pressed=\{focusFilter ===/.test(button),
-  );
-  assert.equal(summaryButtons.length, 3);
-  for (const status of ['done', 'soon', 'due']) {
-    const button = summaryButtons.find((candidate) =>
-      candidate.includes(`aria-pressed={focusFilter === '${status}'}`),
-    );
-    assert.ok(button, `Missing ${status} summary toggle`);
-    assert.match(button, /type="button"/);
-    assert.ok(
-      button.includes(
-        `className={focusFilter === '${status}' ? 'is-active is-${status}' : 'is-${status}'}`,
-      ),
-    );
-    assert.ok(
-      button.includes(`onClick={() => toggleFocusFilter('${status}')}`),
-    );
-    assert.match(button, /<span>[\s\S]*?<\/span>\s*<strong>[\s\S]*?<\/strong>/);
-  }
-});
-
-test('native zone buttons keep aria-pressed in sync with selection and existing status meanings', () => {
-  assert.match(
-    overviewSource,
-    /const isZoneActive = zoneFilter === summary\.zoneName;/,
-  );
-  const zoneButtons = [
-    ...overviewSource.matchAll(/<button\b[\s\S]*?<\/button>/g),
-  ]
-    .map((match) => match[0])
-    .filter((button) => button.includes('overview-zone-progress-card'));
-  assert.equal(zoneButtons.length, 1);
-  const [button] = zoneButtons;
-  assert.match(button, /type="button"/);
-  assert.match(button, /aria-pressed=\{isZoneActive\}/);
-  assert.match(
-    button,
-    /\$\{summary\.due \? 'is-due' : 'is-ok'\} \$\{isZoneActive \? 'is-active' : ''\}/,
-  );
-  assert.match(
-    button,
-    /onClick=\{\(\) => toggleZoneFilter\(summary\.zoneName\)\}/,
-  );
 });

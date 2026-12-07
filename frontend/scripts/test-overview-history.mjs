@@ -944,7 +944,18 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   let renderingCard = false;
   const [card] = jsxNodes(
     overview({
-      boxes: [box],
+      overview: {
+        planning: { counters: { done: 0, to_record: 0, anomalies: 0 } },
+        results: [
+          {
+            planned_weekday: null,
+            weekly_status: 'no_day',
+            recorded_current_week: false,
+            missed_weeks: [],
+            ...box,
+          },
+        ],
+      },
       isLoading: false,
       language: 'en',
       t,
@@ -2606,6 +2617,10 @@ function loadOverview(overrides = {}) {
     './ChartWindowControls': { default: ChartWindowControls },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
+    './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
+      '../i18n': { getLanguageLocale: () => 'en-GB' },
+      '../utils/weekday': loadModule('../src/utils/weekday.ts'),
+    }),
     '../utils/chartBiology': loadModule('../src/utils/chartBiology.ts', {
       './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
     }),
@@ -2613,23 +2628,28 @@ function loadOverview(overrides = {}) {
   }).default;
 }
 
-test('overview freshness, weekly counters and sorting remain based on readings, not current stock', () => {
+test('overview uses server weekly status and sorts by record date regardless of current stock', () => {
   const overview = loadOverview();
-  const today = new Date();
-  const date = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
+  const date = '2026-06-03';
   const point = { date, polyp_count: 0, ephyrae_count: 0, salinity_psu: null };
   const base = {
     ...componentBox([]),
     species_name: 'Aurelia aurita',
     strain_code: 'ALA',
     thermal_zone: { id: 1, name: 'Zone 1' },
+    planned_weekday: null,
+    weekly_status: 'no_day',
+    recorded_current_week: false,
+    missed_weeks: [],
   };
   const boxes = [
-    { ...base, id: 1, global_code: 'ALA-1', measurements: [point] },
+    {
+      ...base,
+      id: 1,
+      global_code: 'ALA-1',
+      measurements: [point],
+      recorded_current_week: true,
+    },
     {
       ...base,
       id: 2,
@@ -2646,19 +2666,24 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
     [18, 'subculture_initialization'],
   ]) {
     const tree = overview({
-      boxes: boxes.map((box) => ({
-        ...box,
-        current_polyp_state: {
-          polyp_count: count,
-          revision: `box:${box.id}:1`,
-          source: kind ? { kind, id: 1, timestamp: `${date}T12:00:00Z` } : null,
-        },
-      })),
+      overview: {
+        planning: { counters: { done: 1, to_record: 0, anomalies: 0 } },
+        results: boxes.map((box) => ({
+          ...box,
+          current_polyp_state: {
+            polyp_count: count,
+            revision: `box:${box.id}:1`,
+            source: kind
+              ? { kind, id: 1, timestamp: `${date}T12:00:00Z` }
+              : null,
+          },
+        })),
+      },
       isLoading: false,
       language: 'en',
       t: (key) => key,
       loadHistory() {
-        assert.fail('Freshness must not load history');
+        assert.fail('Weekly status must not load history');
       },
       onSelectBox() {},
       onOpenZone() {},
@@ -2681,27 +2706,24 @@ test('overview freshness, weekly counters and sorting remain based on readings, 
       articles.map((node) => Number(node.key)),
       [3, 2, 1],
     );
-    assert.ok(articles[0].props.className.endsWith('is-due'));
-    assert.ok(articles[1].props.className.endsWith('is-due'));
-    assert.ok(
-      articles[2].props.className.endsWith('is-ok'),
-      'A measured zero is still a fresh reading',
-    );
+    assert.ok(articles[0].props.className.endsWith('is-neutral'));
+    assert.ok(articles[1].props.className.endsWith('is-neutral'));
+    assert.ok(articles[2].props.className.endsWith('is-done'));
     const counters = jsxNodes(
       tree,
       (node) => node.type === 'button' && node.props['aria-label'],
     ).map((node) => node.props['aria-label']);
     assert.deepEqual(counters, [
-      'overviewRecordedBoxes : 1 boxes',
-      'weeklyDueSoon : 0 boxes',
-      'weeklyDueNow : 2 boxes',
+      'overviewToRecord: 0',
+      'overviewDone: 1',
+      'overviewAnomalies: 0',
     ]);
     const snapshot = plain({
       order: articles.map((node) => [node.key, node.props.className]),
       counters,
-      ages: jsxNodes(
+      statuses: jsxNodes(
         tree,
-        (node) => node.props.className === 'overview-reading-age',
+        (node) => node.props.className === 'overview-weekly-status',
       ).map((node) => node.props),
       zones: jsxNodes(tree, (node) =>
         node.props.className?.startsWith('overview-zone-progress-card'),
