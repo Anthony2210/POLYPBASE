@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -125,7 +126,7 @@ test('the header QR resolves its image in the organization context', () => {
 });
 
 test('Box tablet actions preserve minimum targets and long-label safeguards', () => {
-  const header = read('../src/components/BoxHeader.module.css');
+  const header = readBoxHeaderCss();
   const qrCss = read('../src/styles/components/qr-label.css');
   const compact = header.match(/\.compactAction \{([^}]+)\}/)?.[1];
   assert.ok(compact);

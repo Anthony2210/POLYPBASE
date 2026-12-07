@@ -1,5 +1,6 @@
 import { resolveStyleValues } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -177,7 +178,7 @@ test('salinity utility repeated fractional steps never display binary drift or m
   assert.match(app, /SALINITY_STEP\.toLocaleString\(language\)/);
 });
 test('header fields use two columns when narrow and one aligned row when wide', () => {
-  const header = read('components/BoxHeader.module.css');
+  const header = readBoxHeaderCss();
   assert.doesNotMatch(app, /box-small-facts|box-summary-metadata/);
   assert.match(
     header,

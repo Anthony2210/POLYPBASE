@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -158,7 +159,7 @@ test('quick buttons expose the salinity accessible label and never submit the fo
   assert.deepEqual(additions, [20, 33]);
 });
 test('tablet header keeps its touch targets and moves its tools under the identity when narrow', () => {
-  const header = read('../src/components/BoxHeader.module.css');
+  const header = readBoxHeaderCss();
   const tablet = read('../src/styles/responsive/tablet.css');
   assert.doesNotMatch(
     tablet,

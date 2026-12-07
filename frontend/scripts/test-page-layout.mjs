@@ -1,5 +1,6 @@
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -670,7 +671,7 @@ test('salinity summary reserves intrinsic space for separate create and correcti
   );
 });
 
-const boxHeaderCss = readSource('src/components/BoxHeader.module.css');
+const boxHeaderCss = readBoxHeaderCss();
 
 test('Box header adapts to its own width inside the box page container', () => {
   assert.match(
@@ -684,7 +685,7 @@ test('Box header adapts to its own width inside the box page container', () => {
   assert.match(boxHeaderCss, /^@layer components \{/m);
   assert.match(
     cssRule(boxHeaderCss, '.actions'),
-    /repeat\(auto-fit,\s*minmax\(min\(100%,\s*156px\),\s*1fr\)\)/,
+    /repeat\(\s*auto-fit,\s*minmax\(min\(100%,\s*156px\),\s*1fr\)\s*\)/,
   );
   assert.doesNotMatch(boxHeaderCss, /display:\s*none/);
   // Only the decorative frame clips; the grid and its fields never do.

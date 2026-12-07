@@ -3,7 +3,16 @@
    pattern (buttons, icon buttons or menu) depends on the layout attribute. */
 @layer components {
   .header {
+    /* Component values with no global token; keep them local to the header. */
     --box-header-accent: var(--color-primary);
+    --box-header-band-width: 4px;
+    --box-header-sheen: rgb(13 120 144 / 3%);
+    --box-header-code-size: 1.5rem;
+    --box-header-code-size-medium: 2.2rem;
+    --box-header-code-size-large: 2.5rem;
+    --box-header-tablet-target: 64px;
+    --box-header-tablet-qr-image: 54px;
+    --box-header-action-min-width: 156px;
     container: box-header / inline-size;
     position: relative;
     min-width: 0;
@@ -15,7 +24,7 @@
       var(--color-primary-faint) 100%
     );
     border: 1px solid var(--color-line);
-    border-left: 4px solid var(--box-header-accent);
+    border-left: var(--box-header-band-width) solid var(--box-header-accent);
     border-radius: var(--radius-md);
   }
 
@@ -25,7 +34,11 @@
     z-index: 0;
     pointer-events: none;
     content: "";
-    background: linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%));
+    background: linear-gradient(
+      90deg,
+      transparent 65%,
+      var(--box-header-sheen)
+    );
   }
 
   .header[data-layout="desktop"] {
@@ -77,7 +90,7 @@
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1.5rem;
+    font-size: var(--box-header-code-size);
     font-style: normal;
     font-weight: var(--font-weight-heavy);
     line-height: var(--line-height-single);
@@ -130,26 +143,26 @@
   }
 
   .header[data-layout="tablet"] .qr {
-    width: 64px;
-    min-width: 64px;
+    width: var(--box-header-tablet-target);
+    min-width: var(--box-header-tablet-target);
     flex: 0 0 auto;
   }
 
   .header[data-layout="tablet"] .qr :global(.qr-label) {
-    --qr-label-image-size: 54px;
-    --qr-label-padding: 4px;
-    width: 64px;
-    min-height: 64px;
-    background: #fff;
+    --qr-label-image-size: var(--box-header-tablet-qr-image);
+    --qr-label-padding: var(--space-1);
+    width: var(--box-header-tablet-target);
+    min-height: var(--box-header-tablet-target);
+    background: var(--color-surface);
   }
 
   .header[data-layout="tablet"] .qr:hover :global(.qr-label) {
-    background: #fff;
+    background: var(--color-surface);
   }
 
   .header[data-layout="tablet"] .qr :global(.qr-label__image) {
-    width: 54px;
-    height: 54px;
+    width: var(--box-header-tablet-qr-image);
+    height: var(--box-header-tablet-qr-image);
   }
 
   .tabletActions {
@@ -159,10 +172,10 @@
   }
 
   .compactAction {
-    width: 64px;
-    min-width: 64px;
-    height: 64px;
-    min-height: 64px;
+    width: var(--box-header-tablet-target);
+    min-width: var(--box-header-tablet-target);
+    height: var(--box-header-tablet-target);
+    min-height: var(--box-header-tablet-target);
     padding: 0;
     color: var(--color-primary-hover);
     border-radius: var(--radius-md);
@@ -236,7 +249,10 @@
   .actions {
     grid-area: actions;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, var(--box-header-action-min-width)), 1fr)
+      );
     align-content: center;
     gap: var(--space-2);
   }
@@ -248,7 +264,7 @@
 
   @container box-header (width >= 36rem) {
     .code {
-      font-size: 2.2rem;
+      font-size: var(--box-header-code-size-medium);
     }
 
     .fields {
@@ -264,18 +280,21 @@
   /* Desktop buttons join the identity row once their column fits. */
   @container box-header (width >= 56rem) {
     .code {
-      font-size: 2.5rem;
+      font-size: var(--box-header-code-size-large);
     }
 
     .header[data-layout="desktop"] .grid {
-      grid-template-columns: minmax(0, 1fr) auto minmax(156px, auto);
+      grid-template-columns: minmax(0, 1fr) auto minmax(
+          var(--box-header-action-min-width),
+          auto
+        );
       grid-template-areas: "identity tools actions" "fields fields fields";
       align-items: center;
       column-gap: var(--space-5);
     }
 
     .header[data-layout="desktop"] .actions {
-      grid-template-columns: minmax(156px, auto);
+      grid-template-columns: minmax(var(--box-header-action-min-width), auto);
     }
   }
 }

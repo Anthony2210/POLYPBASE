@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -173,7 +174,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
     body,
     /<QrLabelModal[\s\S]*box=\{box\}[\s\S]*qrImageUrl=\{qr.imageUrl\}/,
   );
-  const header = read('../src/components/BoxHeader.module.css');
+  const header = readBoxHeaderCss();
   assert.match(
     header,
     /\.header\[data-layout="tablet"\] \.qr \{[^}]*min-width: 64px/,

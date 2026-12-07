@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -1011,7 +1012,7 @@ function areaRows(value) {
   return rows;
 }
 test('Box keeps tablet and phone touch targets, visible tools, and container fallbacks', () => {
-  const headerRules = cssRules(read('components/BoxHeader.module.css'));
+  const headerRules = cssRules(readBoxHeaderCss());
   for (const rule of [...allRules, ...headerRules]) {
     if (
       rule.selectors.some((selector) =>
