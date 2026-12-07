@@ -110,11 +110,13 @@ Naming: a component exposes custom properties as `--<component>-<role>` (for exa
 
 Tokens have three levels, in order:
 
-1. **Palette primitives** `--palette-<hue>-<step>` — raw hues and steps. Components never reference them; only the theme maps them onto semantic roles.
-2. **Semantic roles** `--color-<role>` — text, surface, border, accent/action, focus, business states (success, warning, danger), and scientific data (polyps, ephyrae, temperature). Components and pages use semantic roles only.
+1. **Palette primitives** `--palette-<hue>-<step>` — private color values in `tokens.css`. A primitive can back multiple roles with the same default color. Components and pages never reference it directly.
+2. **Semantic roles** — the public app tokens. Color roles (`--color-<role>`) map to the palette; non-color roles and scales (such as spacing and typography) keep their own values. Components and pages use these public tokens.
 3. **Component-local** `--<component>-<role>` — defined and documented by the owning component module for its own slots and state.
 
-The current light theme is the default and the only theme that ships: it is defined on `:root` in `tokens.css` with today's exact values. A future theme overrides semantic roles only, under `[data-theme="..."]`; it never redefines palette primitives per component, and scientific data colors stay fixed across themes under dedicated `--color-data-*` roles (planned in the mapping plan below: `--color-data-polyps` takes today's `--color-primary` value `#0d7890`, alongside `--color-data-ephyrae` and `--color-data-temperature`), so the accent `--color-primary` is free to change per theme. Until a second theme is approved, do not add `[data-theme]` rules to app CSS. `npm run check:css` flags any `--palette-*` reference outside the tokens layer.
+The default light theme on `:root` in `tokens.css` is the only theme that ships. To add an approved theme later, set `data-theme` on the document root and place a matching `[data-theme="<name>"]` rule in the tokens layer after the defaults. Override only the semantic roles that should change, using the existing palette where appropriate. Leave the primitives and untargeted roles alone. Custom properties resolve on the element where they are declared, so apply the attribute to the root and review dependent roles such as focus and elevation shadows alongside any accent or surface override.
+
+Use `--color-data-polyps`, `--color-data-ephyrae`, and `--color-data-temperature` for scientific data marks and their readouts. Themes must not override these roles or their palette values. For example, `--color-data-polyps` and `--color-primary` share a default primitive, but the data role does not depend on the themeable accent. Until a second theme is approved, do not add a `[data-theme]` rule or theme switch. `npm run check:css` flags `--palette-*` references outside the tokens layer.
 
 ## Simplification phases
 
@@ -127,7 +129,7 @@ Print `mm`/`pt` geometry stays a separate domain in both phases: the label print
 
 ## Token mapping plan
 
-Documentation only — no token is renamed or moved by this plan. Every current token in [`tokens.css`](../../frontend/src/styles/tokens.css) maps to a target level (palette / semantic / component-local) and a target name; the Phase B flag marks values that consolidation could merge. One row is marked *(planned)*: `--color-data-polyps` does not exist yet — it takes today's `--color-primary` value so the accent can theme freely. No `--palette-*` primitives exist yet: when the palette level ships, each `--color-*` literal moves to a `--palette-<hue>-<step>` primitive and the semantic role keeps its name and value.
+The table tracks the public tokens in [`tokens.css`](../../frontend/src/styles/tokens.css), their default values, and any remaining consolidation candidates. The stylesheet is the source of truth for the private palette. The original data names `--color-ephyrae` and `--color-temperature` are retained for compatibility; new consumers use `--color-data-*`.
 
 | Token | Value today | Target level | Target name | Phase B flag |
 | --- | --- | --- | --- | --- |
@@ -174,36 +176,38 @@ Documentation only — no token is renamed or moved by this plan. Every current 
 | `--line-height-body` | 1.4 | semantic scale | keep `--line-height-body` | phase B: merge onto fewer leadings |
 | `--line-height-body-relaxed` | 1.45 | semantic scale | keep `--line-height-body-relaxed` | phase B: merge onto fewer leadings |
 | `--line-height-prose` | 1.5 | semantic scale | keep `--line-height-prose` | phase B: merge onto fewer leadings |
-| `--color-ink` | #101923 | semantic role | keep `--color-ink` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
-| `--color-ink-soft` | #344451 | semantic role | keep `--color-ink-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
-| `--color-muted` | #697886 | semantic role | keep `--color-muted` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
-| `--color-page` | #f4f7f9 | semantic role | keep `--color-page` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-surface` | #ffffff | semantic role | keep `--color-surface` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-surface-subtle` | #f7fafb | semantic role | keep `--color-surface-subtle` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-primary-faint` |
-| `--color-surface-info` | #edf7fa | semantic role | keep `--color-surface-info` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-primary-soft` / `--color-primary-faint` |
-| `--color-line` | #d8e3e8 | semantic role | keep `--color-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
-| `--color-line-soft` | #e7eef1 | semantic role | keep `--color-line-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
-| `--color-line-strong` | #bfd1d8 | semantic role | keep `--color-line-strong` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
-| `--color-primary` | #0d7890 | semantic role | keep `--color-primary` (themeable accent/action) | split the dual use: the polyps chart series moves to the planned fixed `--color-data-polyps` (same value `#0d7890`); literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-primary-hover` | #08667b | semantic role | keep `--color-primary-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-primary-soft` | #e2f3f7 | semantic role | keep `--color-primary-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-faint` |
-| `--color-primary-faint` | #f1fafc | semantic role | keep `--color-primary-faint` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-soft` |
-| `--color-success` | #258756 | semantic role | keep `--color-success` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-success-soft` | #e6f5ec | semantic role | keep `--color-success-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-warning` | #c68a12 | semantic role | keep `--color-warning` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-warning-soft` | #fff4d8 | semantic role | keep `--color-warning-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-danger` | #d45545 | semantic role | keep `--color-danger` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-danger-hover` | #b94336 | semantic role | keep `--color-danger-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-danger-soft` | #fff0ec | semantic role | keep `--color-danger-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-temperature` | #657d4f | semantic role (scientific data) | rename target `--color-data-temperature` (value unchanged) | theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-ephyrae` | #e9664d | semantic role (scientific data) | rename target `--color-data-ephyrae` (value unchanged) | theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| *(planned)* `--color-data-polyps` | #0d7890 (today's `--color-primary`) | semantic role (scientific data) | new fixed role for the polyps series | theme-invariant; frees `--color-primary` to change per theme; no CSS change until the split PR |
-| `--color-on-solid` | #fff | semantic role | keep `--color-on-solid` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-nav-selected-ink` | #075d72 | semantic role | keep `--color-nav-selected-ink` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-danger-control-line` | #ef9e8c | semantic role | keep `--color-danger-control-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: review against `--color-danger` / `--color-danger-hover` |
-| `--color-danger-control-hover` | #ffe5de | semantic role | keep `--color-danger-control-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-danger-soft` |
-| `--color-feedback-error` | #8f3028 | semantic role | keep `--color-feedback-error` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-feedback-success` | #17673f | semantic role | keep `--color-feedback-success` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-ink` | #101923 | semantic role | keep `--color-ink` | three-step ink scale |
+| `--color-ink-soft` | #344451 | semantic role | keep `--color-ink-soft` | three-step ink scale |
+| `--color-muted` | #697886 | semantic role | keep `--color-muted` | three-step ink scale |
+| `--color-page` | #f4f7f9 | semantic role | keep `--color-page` | keep |
+| `--color-surface` | #ffffff | semantic role | keep `--color-surface` | keep |
+| `--color-surface-subtle` | #f7fafb | semantic role | keep `--color-surface-subtle` | near-duplicate of `--color-primary-faint` |
+| `--color-surface-info` | #edf7fa | semantic role | keep `--color-surface-info` | near-duplicate of `--color-primary-soft` / `--color-primary-faint` |
+| `--color-line` | #d8e3e8 | semantic role | keep `--color-line` | three-step line scale |
+| `--color-line-soft` | #e7eef1 | semantic role | keep `--color-line-soft` | three-step line scale |
+| `--color-line-strong` | #bfd1d8 | semantic role | keep `--color-line-strong` | three-step line scale |
+| `--color-primary` | #0d7890 | semantic role | keep `--color-primary` (themeable accent/action) | keep |
+| `--color-primary-hover` | #08667b | semantic role | keep `--color-primary-hover` | keep |
+| `--color-primary-soft` | #e2f3f7 | semantic role | keep `--color-primary-soft` | near-duplicate of `--color-surface-info` / `--color-primary-faint` |
+| `--color-primary-faint` | #f1fafc | semantic role | keep `--color-primary-faint` | near-duplicate of `--color-surface-info` / `--color-primary-soft` |
+| `--color-success` | #258756 | semantic role | keep `--color-success` | keep |
+| `--color-success-soft` | #e6f5ec | semantic role | keep `--color-success-soft` | keep |
+| `--color-warning` | #c68a12 | semantic role | keep `--color-warning` | keep |
+| `--color-warning-soft` | #fff4d8 | semantic role | keep `--color-warning-soft` | keep |
+| `--color-danger` | #d45545 | semantic role | keep `--color-danger` | keep |
+| `--color-danger-hover` | #b94336 | semantic role | keep `--color-danger-hover` | keep |
+| `--color-danger-soft` | #fff0ec | semantic role | keep `--color-danger-soft` | keep |
+| `--color-data-polyps` | #0d7890 | semantic role (scientific data) | keep `--color-data-polyps` | fixed across themes |
+| `--color-data-ephyrae` | #e9664d | semantic role (scientific data) | keep `--color-data-ephyrae` | fixed across themes |
+| `--color-data-temperature` | #657d4f | semantic role (scientific data) | keep `--color-data-temperature` | fixed across themes |
+| `--color-temperature` | #657d4f | compatibility role | use `--color-data-temperature` | keep existing name |
+| `--color-ephyrae` | #e9664d | compatibility role | use `--color-data-ephyrae` | keep existing name |
+| `--color-on-solid` | #ffffff | semantic role | keep `--color-on-solid` | keep |
+| `--color-nav-selected-ink` | #075d72 | semantic role | keep `--color-nav-selected-ink` | keep |
+| `--color-danger-control-line` | #ef9e8c | semantic role | keep `--color-danger-control-line` | review against `--color-danger` / `--color-danger-hover` |
+| `--color-danger-control-hover` | #ffe5de | semantic role | keep `--color-danger-control-hover` | near-duplicate of `--color-danger-soft` |
+| `--color-feedback-error` | #8f3028 | semantic role | keep `--color-feedback-error` | keep |
+| `--color-feedback-success` | #17673f | semantic role | keep `--color-feedback-success` | keep |
 | `--radius-xs` | 4px | semantic scale | keep `--radius-xs` | phase B: review merging xs/sm/md steps |
 | `--radius-sm` | 6px | semantic scale | keep `--radius-sm` | phase B: review merging xs/sm/md steps |
 | `--radius-md` | 8px | semantic scale | keep `--radius-md` | phase B: review merging xs/sm/md steps |
