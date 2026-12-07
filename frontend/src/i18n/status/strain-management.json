@@ -660,5 +660,115 @@
       "status": "ai",
       "source_sha256": "07e5e449dab4e9810b1db4cef7933323f4b754c19843c6e474082881130dab4e"
     }
+  },
+  "strainProvenanceChoiceRequired": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "a8d7c2794ee35afc6529a84b6c9542295e25c3f223af3905e59a862bff85e901"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e3f446756f7428159c50440302f914de1a345834e4e63da72db729b021666e87"
+    }
+  },
+  "strainProvenanceCodeTaken": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "1f29ba1ccf5e4ddf2f22105fae4c67e7990b1aefe9569e7df91cc0b9d228c894"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2b6d2de7cc81fcd1990c1448f0b683736d40882326ae642263f8cddd5652ddfc"
+    }
+  },
+  "strainProvenanceCountryInvalid": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "c13692c5c7886ed230389b4ab69de24bd10f000c3108256be92b77ce786290b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a6db281888c773c75a478da5bdc7953bd02276107d2bb066e8ed17aae59275d2"
+    }
+  },
+  "strainProvenanceCountryUnknown": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "6fa75bad3e933b3a5467389c03beae13f9ab20124925cd5c3be8046a1465b2b3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e2eb4ebb77b6e7aa2f0704e48f4607a8915d61a23c0f7246a61637e1db8349fd"
+    }
+  },
+  "strainProvenanceCreate": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "5f135688df1cf3d6a6568552033103df616084dada1b607596be7cf80c07d27f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a54cc9817e564c5ce5379b20b5f0173dd138318c7b8a6d40c992dd6c3c1be076"
+    }
+  },
+  "strainProvenanceLabel": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "01ad6e3916b28c07735b2d144b71c583d9de9b8ebbf16cf6571580ddadf61b0b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "98196f01447ea6e6970906a121b230e53498ea903e2926fb98c51d313782f346"
+    }
+  },
+  "strainProvenanceLabelInvalid": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "d0239a037160bd2e4e25b3e5f2aac1d318e8484f9e756c8e3e3724c86bc27663"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9a5226afba2d7d1d78849f6354d4735bbbfe04bc27212be8f1b1cbabbfef0633"
+    }
+  },
+  "strainProvenanceLocationUnknown": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ec42ca7b4215e9fbb36fd8c5d2478b8ade66355043ba74f13c68dbc4f22aa27b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2fad2d87e767ac0421919d6336baf645733297327bc460f716c605d84add012e"
+    }
+  },
+  "strainProvenanceNoMatches": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "586f727589288b5360a00ec3f07d812b63a882290634183cac58e404645315ad"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b1cc879400e0a663eccb27e1cc970452870cfbb9965bff06fa9b253de9307ce"
+    }
+  },
+  "strainProvenanceUnclassified": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "af0e5e0169e89064c33be6a6ad87f134ff73e2bd5196c67a8f75b67c085efb0f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "eb4933ee416a339c1cf9f26df33ce8d16126b320bcba990cb12f6d0740f7ca60"
+    }
+  },
+  "strainProvenanceUseCode": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "76c9da0be92883ddc7f22ebc6f2af4b9b973f60c118a3e1104349d7cefa05d03"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5dd0ade0f8300a42829617531c37dbc1785dabd72c9069fccf869e983e694aa1"
+    }
   }
 }

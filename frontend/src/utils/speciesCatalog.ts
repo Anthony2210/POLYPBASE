@@ -72,13 +72,16 @@ export type SpeciesActionReadiness = {
 export type InstitutionSpeciesDetail = InstitutionSpecies &
   SpeciesActionReadiness & { strains: SpeciesStrain[] };
 
-// A coded geographical collection location of the active institution (BBB) and
-// its recorded country (ISO 3166-1 alpha-2), null when none is recorded.
+// Unclassified records retain their stored names and are not enriched on link.
 export type CollectionLocation = {
   id: number;
   code: string;
   name: string;
-  country?: string | null;
+  country: string | null;
+  location_label: string | null;
+  country_unknown: boolean;
+  location_unknown: boolean;
+  is_classified: boolean;
 };
 export type CollectionLocationsResponse = {
   collection_locations: CollectionLocation[];
@@ -180,11 +183,17 @@ export function coordinateProblems(latitude: string, longitude: string) {
   return problems;
 }
 
+export type StrainLocationIntent =
+  | { kind: 'link'; id: number }
+  | {
+      kind: 'create';
+      country: string | null;
+      label: string | null;
+      bbbCode: string;
+    };
+
 export type StrainForm = {
-  country: string;
-  // Only for a country without a BBB here: either a new code or an explicit link.
-  bbbCode: string;
-  linkLocationId: number | null;
+  location: StrainLocationIntent;
   acquisitionType: AcquisitionType | '';
   donor: string;
   latitude: string;
@@ -194,19 +203,20 @@ export type StrainForm = {
 
 // Request body of POST .../strains/ (without its idempotency key). Optional
 // values are omitted rather than sent empty; 0 coordinates are kept.
-export function buildStrainPayload(
-  form: StrainForm,
-  { mapped, language }: { mapped: boolean; language: string },
-) {
-  const payload: Record<string, string | number> = { country: form.country };
-  if (!mapped) {
-    if (form.linkLocationId !== null)
-      payload.link_collection_location = form.linkLocationId;
-    else {
-      payload.bbb_code = normalizeLocationCode(form.bbbCode);
-      payload.country_name = countryName(form.country, language);
-    }
-  }
+export function buildStrainPayload(form: StrainForm, language: string) {
+  const location = form.location;
+  const payload: Record<string, string | number | boolean | null> =
+    location.kind === 'link'
+      ? { link_collection_location: location.id }
+      : {
+          ...(location.country !== null ? { country: location.country } : {}),
+          country_unknown: location.country === null,
+          ...(location.label !== null
+            ? { location_label: location.label }
+            : {}),
+          location_unknown: location.label === null,
+          bbb_code: normalizeLocationCode(location.bbbCode),
+        };
   if (form.acquisitionType) payload.acquisition_type = form.acquisitionType;
   const donor = collapse(form.donor);
   if (form.acquisitionType === 'donation' && donor)

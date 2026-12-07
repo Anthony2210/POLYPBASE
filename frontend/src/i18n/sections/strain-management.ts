@@ -328,4 +328,59 @@ export const strainManagement = {
     en: 'Would you like to create a box?',
     ja: '容器を作成しますか？',
   },
+  strainProvenanceChoiceRequired: {
+    fr: 'Choisissez un lieu existant ou créez-en un.',
+    en: 'Choose an existing location or create one.',
+    ja: '既存の採集地を選ぶか、新しく登録してください。',
+  },
+  strainProvenanceCodeTaken: {
+    fr: 'Ce code est déjà utilisé. Saisissez un autre code.',
+    en: 'This code is already in use. Enter a different code.',
+    ja: 'このコードは使用済みです。別のコードを入力してください。',
+  },
+  strainProvenanceCountryInvalid: {
+    fr: 'Choisissez un pays de la liste ou « Pays inconnu ».',
+    en: 'Choose a country from the list or “Unknown country”.',
+    ja: '一覧から国を選ぶか、「国不明」を選んでください。',
+  },
+  strainProvenanceCountryUnknown: {
+    fr: 'Pays inconnu',
+    en: 'Unknown country',
+    ja: '国不明',
+  },
+  strainProvenanceCreate: {
+    fr: 'Créer un nouveau lieu',
+    en: 'Create a new location',
+    ja: '新しい採集地を登録',
+  },
+  strainProvenanceLabel: {
+    fr: 'Nom du lieu de collecte',
+    en: 'Collection location name',
+    ja: '採集地名',
+  },
+  strainProvenanceLabelInvalid: {
+    fr: 'Vérifiez le nom du lieu ou cochez « Lieu inconnu ».',
+    en: 'Check the location name or select “Unknown location”.',
+    ja: '採集地名を確認するか、「採集地不明」を選んでください。',
+  },
+  strainProvenanceLocationUnknown: {
+    fr: 'Lieu inconnu',
+    en: 'Unknown location',
+    ja: '採集地不明',
+  },
+  strainProvenanceNoMatches: {
+    fr: 'Aucun lieu classé ne correspond à ce choix.',
+    en: 'No classified locations match this choice.',
+    ja: 'この条件に一致する分類済みの採集地はありません。',
+  },
+  strainProvenanceUnclassified: {
+    fr: 'Lieux non classés',
+    en: 'Unclassified locations',
+    ja: '未分類の採集地',
+  },
+  strainProvenanceUseCode: {
+    fr: 'Utiliser le lieu existant ({code})',
+    en: 'Use existing location ({code})',
+    ja: '既存の採集地（{code}）を使用',
+  },
 };
