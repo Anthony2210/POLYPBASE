@@ -216,8 +216,12 @@ test('desktop and tablet create boxes from the shared page header and reused mod
     /onSelectBox\(box\.id\);\s*if \(presentation === 'modal'\) \{[\s\S]*?requestAnimationFrame[\s\S]*?\[data-box-page-focus-target\]/,
   );
   assert.match(
+    readSource('../src/components/BoxHeader.tsx'),
+    /<h2\s+className=\{styles\.code\}\s+data-box-page-focus-target\s+tabIndex=\{-1\}\s*>\s*\{code\}\s*<\/h2>/,
+  );
+  assert.match(
     readSource('../src/components/BoxPage.tsx'),
-    /<h2 data-box-page-focus-target tabIndex=\{-1\}>\s*\{box\.global_code\}\s*<\/h2>/,
+    /<BoxHeader[\s\S]*?code=\{box\.global_code\}/,
   );
 });
 

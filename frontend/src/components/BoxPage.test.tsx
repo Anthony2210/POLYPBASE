@@ -1,6 +1,13 @@
-import { render, waitFor, within } from '@testing-library/react';
-import { Suspense } from 'react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { type ComponentProps, Suspense } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
 import type { BoxDetail, BoxItem, ThermalZone, UserProfile } from '../types';
@@ -11,11 +18,19 @@ import BoxPage from './BoxPage';
 // jsdom also lacks ResizeObserver, which the insights lineage graph observes.
 // The insights module is preloaded so the header commits without waiting for
 // a cold dynamic-import transform.
+// Tests pick a layout; the default answers no media query (tablet layout).
+let layout: 'tablet' | 'desktop' | 'phone' = 'tablet';
+function matchesLayout(query: string) {
+  if (layout === 'desktop') return query.includes('pointer: fine');
+  if (layout === 'phone') return !query.includes('pointer: fine');
+  return false;
+}
+
 beforeAll(async () => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: false,
+      matches: matchesLayout(query),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -125,9 +140,15 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 function renderBoxPage({
   box = makeBox(),
   zones = [makeZone()],
+  profile = makeProfile(),
+  onDeactivateBox = vi.fn(async () => {}),
+  onReactivateBox = vi.fn(async () => {}),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
+  profile?: UserProfile;
+  onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
+  onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
 } = {}) {
   const { container } = render(
     // App mounts BoxPage inside a Suspense boundary for its lazy insights
@@ -136,7 +157,7 @@ function renderBoxPage({
       <BoxPage
         box={box}
         zones={zones}
-        profile={makeProfile()}
+        profile={profile}
         language="fr"
         qrLabelSelection={[]}
         isLoading={false}
@@ -151,8 +172,8 @@ function renderBoxPage({
         onUpdatePlannedWeekday={vi.fn()}
         onCreateSubculture={vi.fn()}
         onMoveBox={vi.fn(async () => makeBoxDetail())}
-        onDeactivateBox={vi.fn()}
-        onReactivateBox={vi.fn()}
+        onDeactivateBox={onDeactivateBox}
+        onReactivateBox={onReactivateBox}
         onLoadLineageGraph={vi.fn()}
         measurementPrefill={null}
         onMeasurementPrefillConsumed={vi.fn()}
@@ -169,7 +190,7 @@ function renderBoxPage({
   return waitFor(
     () => {
       const header = container.querySelector<HTMLElement>(
-        'header.entity-header',
+        'header[data-layout]',
       );
       if (!header) throw new Error('the box header must render');
       return within(header);
@@ -186,10 +207,11 @@ describe('BoxPage header', () => {
     // The rest of the header summary still renders.
     expect(header.getByText('ATL-AAU-1.001')).toBeDefined();
     expect(header.getByText('Aurelia aurita')).toBeDefined();
+    expect(header.getByText('Emplacement')).toBeDefined();
     expect(header.getByText('Armoire 4')).toBeDefined();
-    expect(header.getByText('Sal. boîte')).toBeDefined();
+    expect(header.getByText('Salinité')).toBeDefined();
     expect(header.getByText('31.0')).toBeDefined();
-    expect(header.getByText('Temp.')).toBeDefined();
+    expect(header.getByText('Température')).toBeDefined();
     expect(header.getByText('24.5°C')).toBeDefined();
   });
 
@@ -200,11 +222,128 @@ describe('BoxPage header', () => {
     });
     expect(header.queryByText('Sal. armoire')).toBeNull();
     expect(header.getByText('Sans emplacement')).toBeDefined();
-    expect(header.getByText('Sal. boîte')).toBeDefined();
-    const boxSalinityPill = header
-      .getByText('Sal. boîte')
-      .closest('.info-pill');
-    expect(boxSalinityPill).not.toBeNull();
-    expect(within(boxSalinityPill as HTMLElement).getByText('-')).toBeDefined();
+    const salinityField = header.getByText('Salinité').parentElement;
+    expect(salinityField).not.toBeNull();
+    expect(within(salinityField as HTMLElement).getByText('-')).toBeDefined();
+  });
+
+  it('shows "Aucun" as the record day value when no day is planned', async () => {
+    const header = await renderBoxPage({
+      box: makeBox({ planned_weekday: null }),
+    });
+    const dayField = header.getByText('Jour de relevé').parentElement;
+    expect(within(dayField as HTMLElement).getByText('Aucun')).toBeDefined();
+  });
+
+  it('drops the small "Fiche de la boîte" label and keeps the code as the focus heading', async () => {
+    const header = await renderBoxPage();
+    expect(header.queryByText('Fiche de la boîte')).toBeNull();
+    const heading = header.getByRole('heading', { name: 'ATL-AAU-1.001' });
+    expect(heading.hasAttribute('data-box-page-focus-target')).toBe(true);
+  });
+});
+
+describe('BoxPage header actions by layout', () => {
+  const admin = () =>
+    makeProfile({
+      memberships: [
+        {
+          organization: { id: 1, name: 'Demo Lab', slug: 'demo-lab' },
+          role: 'admin',
+          role_label: 'Administrateur',
+          is_responsable: false,
+        },
+      ],
+    });
+
+  afterEach(() => {
+    layout = 'tablet';
+    cleanup();
+  });
+
+  it('desktop deactivation asks for confirmation before calling the API', async () => {
+    layout = 'desktop';
+    const onDeactivateBox = vi.fn(async () => {});
+    const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    fireEvent.click(
+      header.getByRole('button', { name: 'Désactiver le suivi' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Désactiver la boîte')).toBeDefined();
+    const submit = within(dialog).getByRole('button', {
+      name: 'Confirmer la désactivation',
+    }) as HTMLButtonElement;
+    // A reason is required; nothing is sent before the explicit confirmation.
+    expect(submit.disabled).toBe(true);
+    expect(onDeactivateBox).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Justification'), {
+      target: { value: 'Demo stop' },
+    });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(onDeactivateBox).toHaveBeenCalledWith(17, { reason: 'Demo stop' }),
+    );
+  });
+
+  it('desktop deactivation cancelled from the dialog sends nothing', async () => {
+    layout = 'desktop';
+    const onDeactivateBox = vi.fn(async () => {});
+    const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    fireEvent.click(
+      header.getByRole('button', { name: 'Désactiver le suivi' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onDeactivateBox).not.toHaveBeenCalled();
+  });
+
+  it('desktop reactivation keeps its own treatment and confirmation', async () => {
+    layout = 'desktop';
+    const onReactivateBox = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeBox({ status: 'inactive' }),
+      profile: admin(),
+      onReactivateBox,
+    });
+    const reactivate = header.getByRole('button', {
+      name: 'Réactiver le suivi',
+    });
+    expect(reactivate.className).toBe('activate-box-trigger');
+    fireEvent.click(reactivate);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Réactiver la boîte')).toBeDefined();
+    expect(
+      within(dialog).getByRole('button', { name: 'Confirmer la réactivation' }),
+    ).toBeDefined();
+    expect(onReactivateBox).not.toHaveBeenCalled();
+  });
+
+  it('phone read-only viewers get no menu, QR or mutation control in the header', async () => {
+    layout = 'phone';
+    const header = await renderBoxPage({
+      profile: makeProfile({
+        memberships: [
+          {
+            organization: { id: 1, name: 'Demo Lab', slug: 'demo-lab' },
+            role: 'viewer',
+            role_label: 'Lecteur',
+            is_responsable: false,
+          },
+        ],
+      }),
+    });
+    // Only the location link stays: it navigates and changes nothing.
+    expect(
+      header.queryAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['EmplacementArmoire 4']);
+    // Every field is still visible.
+    for (const label of [
+      'Emplacement',
+      'Jour de relevé',
+      'Salinité',
+      'Température',
+    ])
+      expect(header.getByText(label)).toBeDefined();
   });
 });

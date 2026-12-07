@@ -431,8 +431,10 @@ function evaluateExpression(source, context) {
   return vm.runInNewContext(`${outputText}\nresult;`, { ...context });
 }
 
+// The header fields moved to BoxHeader, which covers their labels, zero and
+// missing values in src/components/BoxHeader.test.tsx.
 test('BoxPage imports default primitives and uses them without retained local implementations', () => {
-  for (const name of ['InfoPill', 'Metric', 'StepperButton']) {
+  for (const name of ['Metric', 'StepperButton']) {
     const imports = ast.statements.filter(
       (node) =>
         ts.isImportDeclaration(node) &&
@@ -515,52 +517,6 @@ test('all six BoxPage stepper consumers retain their count/salinity updater wiri
       expression(elements[i], 'aria-label'),
       new RegExp(i % 2 ? '\\+' : '-'),
     );
-  }
-});
-
-test('all six BoxPage InfoPill consumers pass their labels, values and emphasis to the extracted component', () => {
-  const elements = uses('InfoPill');
-  assert.equal(elements.length, 6);
-  const Component = loadComponent('InfoPill', modules);
-  for (const missing of [false, true]) {
-    const context = {
-      t: (key) => key,
-      displayDate: {
-        labelKey: 'createdOn',
-        date: missing ? null : '2026-10-12',
-      },
-      formatDisplayDate: (value) => `date:${value}`,
-      currentZone: missing
-        ? undefined
-        : { salinity_psu: 0, latest_temperature: { average_temperature_c: 0 } },
-      box: { latest_salinity_psu: missing ? null : 0 },
-      plannedWeekdayValue: 'planned-day-value',
-      formatSalinity: (value) => (value == null ? '—' : `${value} PSU`),
-      formatTemperature: (value) => (value == null ? '—' : `${value} °C`),
-    };
-    const expected = [
-      ['createdOn', missing ? 'noDate' : 'date:2026-10-12'],
-      ['createdOn', missing ? 'noDate' : 'date:2026-10-12'],
-      ['zones', 'noZone'],
-      ['plannedWeekdayLabel', 'planned-day-value'],
-      ['boxSalinityShort', missing ? '—' : '0 PSU'],
-      ['temperatureShort', missing ? '—' : '0 °C'],
-    ];
-    for (const [i, element] of elements.entries()) {
-      const label = evaluateExpression(expression(element, 'label'), context);
-      const value = evaluateExpression(expression(element, 'value'), context);
-      const strong = element.attributes.properties.some(
-        (attr) => ts.isJsxAttribute(attr) && attr.name.text === 'strong',
-      );
-      assert.deepEqual([label, value], expected[i]);
-      assert.equal(strong, i === 2);
-      assert.equal(
-        renderToStaticMarkup(
-          React.createElement(Component, { label, value, strong }),
-        ),
-        `<span class="info-pill${strong ? ' is-strong' : ''}"><small>${label}</small><strong>${value}</strong></span>`,
-      );
-    }
   }
 });
 
