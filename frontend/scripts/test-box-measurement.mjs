@@ -129,6 +129,8 @@ function measurement(overrides = {}) {
     notes: '',
     user: 'tech',
     created_at: '2026-09-16T08:00:00Z',
+    origin: 'direct_entry',
+    duplicate_of: null,
     can_edit: true,
     edit_deadline: '2026-09-17T08:00:00Z',
     edit_restriction: null,
@@ -174,7 +176,51 @@ test('ISO weeks run Monday through Sunday across year boundaries', () => {
   assert.equal(exports.getIsoWeekStart('2021-01-04'), '2021-01-04');
 });
 
-test('finds the weekly measurement and treats zero-zero as recorded', () => {
+test('a bonus-only week leaves the weekly editor in create mode', () => {
+  const bonus = measurement({ origin: 'box_creation' });
+  const weeklyMeasurement = exports.findMeasurementForWeek(
+    [bonus],
+    '2026-09-20',
+  );
+  assert.equal(weeklyMeasurement, null);
+  assert.equal(
+    exports.getMeasurementEditorMode({
+      measurement: weeklyMeasurement,
+      canCreateMeasurement: true,
+    }),
+    'create',
+  );
+});
+
+test('the ordinary record occupies the weekly slot regardless of bonus order', () => {
+  const ordinary = measurement();
+  const bonus = measurement({
+    id: 2,
+    measured_on: '2026-09-17',
+    origin: 'box_creation',
+  });
+  for (const history of [
+    [bonus, ordinary],
+    [ordinary, bonus],
+  ]) {
+    assert.equal(
+      exports.findMeasurementForWeek(history, '2026-09-20'),
+      ordinary,
+    );
+  }
+});
+
+test('duplicate evidence cannot occupy the weekly slot', () => {
+  const ordinary = measurement();
+  const evidence = measurement({ id: 2, duplicate_of: ordinary.id });
+  assert.equal(exports.findMeasurementForWeek([evidence], '2026-09-20'), null);
+  assert.equal(
+    exports.findMeasurementForWeek([evidence, ordinary], '2026-09-20'),
+    ordinary,
+  );
+});
+
+test('finds an ordinary-only weekly measurement and keeps real zero counts', () => {
   const zero = measurement({
     measured_on: '2026-09-14',
     polyp_count: 0,
