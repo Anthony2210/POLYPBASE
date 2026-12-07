@@ -33,14 +33,10 @@
     z-index: 0;
     pointer-events: none;
     content: "";
-    /* A 3% primary tint. Chromium stores the alpha of a parsed color in 8 bits
-       (3% of 255 rounds to 8), while a color derived from a token keeps a float
-       alpha. Using 8/255 keeps the token-derived tint pixel-identical to the
-       original literal tint. */
     background: linear-gradient(
       90deg,
       transparent 65%,
-      rgb(from var(--color-primary) r g b / calc(8 / 255))
+      color-mix(in srgb, var(--color-primary) 3%, transparent)
     );
   }
 
