@@ -73,6 +73,17 @@ def box_temperature_queryset(box, start, end):
             date__range=(start, end),
         )
         .filter(Exists(occupancy))
+        # Days on or after the zone's first probe-derived day belong to the
+        # probe era: a missing day there is an outage, never bridged.
+        .annotate(
+            probe_started=Exists(
+                DailyTemperature.objects.filter(
+                    thermal_zone_id=OuterRef("thermal_zone_id"),
+                    computed_from_probes=True,
+                    date__lte=OuterRef("date"),
+                )
+            )
+        )
         .select_related("thermal_zone")
         .order_by("date", "thermal_zone_id")
     )
@@ -177,6 +188,8 @@ def has_merged_identity(box):
 def temperature_history_point(temperature, support_periods=None):
     point = temperature_history_point_values(temperature)
     point["computed_from_probes"] = temperature.computed_from_probes
+    if hasattr(temperature, "probe_started"):
+        point["probe_started"] = temperature.probe_started
     if support_periods is not None:
         point["supported_by"] = [
             {

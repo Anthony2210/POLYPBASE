@@ -134,6 +134,8 @@ export type BoxTemperaturePoint = {
   min_temperature_c: number | null;
   max_temperature_c: number | null;
   computed_from_probes?: boolean;
+  // True from the zone's first probe-derived day: a missing day there is an outage.
+  probe_started?: boolean;
   zone_id: number;
   zone_name: string;
   // Recorded periods supporting this zone temperature; absent for ordinary boxes.
