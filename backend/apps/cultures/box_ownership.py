@@ -44,9 +44,15 @@ def _enroll_origin_box(*, organization, box):
     The Box row lock serializes every enroller of this Box (and PCA alias
     conversion), so exactly one caller observes "no episode" and creates it.
     """
-    locked = Box.objects.select_for_update().filter(
-        pk=box.pk, organization_id=organization.pk,
-    ).only("id", "organization_id", "merged_into_id").first()
+    locked = (
+        Box.objects.select_for_update()
+        .filter(
+            pk=box.pk,
+            organization_id=organization.pk,
+        )
+        .only("id", "organization_id", "merged_into_id")
+        .first()
+    )
     if locked is None:
         _refuse("Box is not in the active institution.", code="box_not_in_organization")
     existing = BoxOwnershipEpisode.objects.filter(local_box_id=locked.pk).first()
@@ -63,7 +69,10 @@ def _enroll_origin_box(*, organization, box):
         )
     identity = GlobalBoxIdentity.objects.create()
     return BoxOwnershipEpisode.objects.create(
-        identity=identity, sequence=1, organization_id=organization.pk, local_box=locked,
+        identity=identity,
+        sequence=1,
+        organization_id=organization.pk,
+        local_box=locked,
     ), True
 
 
@@ -78,12 +87,19 @@ def enroll_origin_box_as_admin(*, actor, organization, box):
     its identity and writes no audit; a new identity is never allocated for it.
     """
     if not connection.in_atomic_block:
-        raise RuntimeError("Origin enrollment must run inside the caller's transaction.")
+        raise RuntimeError(
+            "Origin enrollment must run inside the caller's transaction."
+        )
     if (
-        actor is None or not getattr(actor, "is_authenticated", False) or not actor.is_active
+        actor is None
+        or not getattr(actor, "is_authenticated", False)
+        or not actor.is_active
         or not OrganizationMembership.objects.filter(
-            user_id=actor.pk, organization_id=organization.pk, is_active=True,
-            role=OrganizationMembership.Role.ADMIN, organization__is_active=True,
+            user_id=actor.pk,
+            organization_id=organization.pk,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+            organization__is_active=True,
         ).exists()
     ):
         raise PermissionDenied("Source organization Admin authority is required.")
@@ -117,8 +133,9 @@ def boxes_with_ownership_history(box_ids):
     lock first, so enrollment and alias conversion cannot both succeed.
     """
     return set(
-        BoxOwnershipEpisode.objects.filter(local_box_id__in=list(box_ids))
-        .values_list("local_box_id", flat=True)
+        BoxOwnershipEpisode.objects.filter(local_box_id__in=list(box_ids)).values_list(
+            "local_box_id", flat=True
+        )
     )
 
 
@@ -130,7 +147,8 @@ def verify_ownership_chain(identity):
     """
     episodes = list(
         BoxOwnershipEpisode.objects.filter(identity=identity)
-        .select_related("local_box").order_by("sequence")
+        .select_related("local_box")
+        .order_by("sequence")
     )
     problems = []
     if not episodes:
