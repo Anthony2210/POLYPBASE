@@ -15,8 +15,9 @@ the cascade contract: `tokens`, `base`, `layout`, `components`, `pages`,
 
 Where to change spacing: the scale (`--space-*`) lives in
 [`tokens.css`](tokens.css); a page's spacing in its `pages/<page>.css`; a
-component's padding or gap in its module; device spacing in
-`responsive/phone.css` / `tablet.css`; print spacing in `responsive/print.css`.
+component's padding or gap in its module; shell/primitive device spacing in
+`responsive/phone.css` / `tablet.css`, a component's device spacing in its
+module's `@layer responsive` block; print spacing in `responsive/print.css`.
 
 Rules of thumb: use semantic tokens only (`var(--color-…)`), never
 `--palette-*` primitives or raw values — see

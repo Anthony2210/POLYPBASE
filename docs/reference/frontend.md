@@ -80,15 +80,15 @@ A species already used by the institution offers the same actions with or withou
 
 ## CSS cascade
 
-`frontend/src/styles/index.css` defines the `tokens`, `base`, `layout`, `components`, `pages`, `responsive`, and `print` layers in that order. Put shared variables in `tokens.css`, reusable patterns in `components/`, and view-specific compositions in `pages/`. Device-specific adjustments belong in the `responsive` or `print` layers; do not create an unlayered stylesheet to override a component. Use the existing color, spacing, and text tokens before introducing a variant.
+`frontend/src/styles/index.css` defines the `tokens`, `base`, `layout`, `components`, `pages`, `responsive`, and `print` layers in that order. Put shared variables in `tokens.css`, reusable patterns in `components/`, and view-specific compositions in `pages/`. Device-specific adjustments for the shell and shared primitives belong in `styles/responsive/` (the `responsive` layer); a component's own device variants live in its CSS Module, inside `@layer responsive` in that same file so the layer precedence is preserved. Print stays in the `print` layer. Do not create an unlayered stylesheet to override a component. Use the existing color, spacing, and text tokens before introducing a variant.
 
 ## CSS ownership
 
 Every rule has exactly one owner, in one of three homes:
 
-- **Component module.** A co-located `*.module.css` next to its component, wrapped in `@layer components`, owns the component's styles and their device variants. A page never reaches into a component's internals: it uses the component's props or the custom properties the component documents.
+- **Component module.** A co-located `*.module.css` next to its component, wrapped in `@layer components`, owns the component's styles and its device variants (the device variants inside `@layer responsive` in that same module). A page never reaches into a component's internals: it uses the component's props or the custom properties the component documents.
 - **Page.** `styles/pages/<page>.css` in the `pages` layer styles that page's own layout and composition; co-located page styles live beside the page and use the same layer. Pages compose, they do not restyle components.
-- **Global CSS.** Only `tokens.css` (the app tokens), `base.css`, `layout.css` (the shell), `styles/components/*` (shared primitives), `styles/responsive/*` (device variants) and the `print` layer stay global. A new global rule is the exception and needs a reason.
+- **Global CSS.** Only `tokens.css` (the app tokens), `base.css`, `layout.css` (the shell), `styles/components/*` (shared primitives), `styles/responsive/*` (shell and shared-primitive device rules only) and the `print` layer stay global. A new global rule is the exception and needs a reason.
 
 The app tokens in [`tokens.css`](../../frontend/src/styles/tokens.css) are the only canonical palette, type scale, spacing scale, radii, shadows, and stacking values. Raw colors, literal font sizes, non-zero radii, shadows, and literal `z-index` values belong in `tokens.css` only; everywhere else use `var(--…)` (`0`, `auto`, layout percentages, hairline borders, breakpoint literals, and print `mm`/`pt` units excepted). `npm run check:css` from `frontend/` enforces this with a committed legacy allowlist (`frontend/scripts/css-ownership-allowlist.json`) that only shrinks: it reports today's exceptions and blocks new ones.
 
@@ -100,7 +100,8 @@ Where to change spacing:
 | One page's layout spacing | that page's `styles/pages/<page>.css` |
 | A component's internal padding or gap | the owning component module |
 | A shared primitive's spacing | `styles/components/<primitive>.css` |
-| Device-specific spacing | `styles/responsive/phone.css` or `tablet.css` (`responsive` layer) |
+| Shell or shared-primitive device spacing | `styles/responsive/phone.css` or `tablet.css` (`responsive` layer) |
+| A component's device spacing | the `@layer responsive` block in its own CSS Module |
 | Print spacing | `styles/responsive/print.css` (`print` layer) |
 
 Naming: a component exposes custom properties as `--<component>-<role>` (for example `--segmented-control-height`); state classes are `is-*` (`.is-selected`, `.is-sidebar-collapsed`), and slots that must survive printing opt in with a `print-keep` class. Do not use `!important` for ordinary overrides; the only accepted exceptions are the accessibility and print rules already allow-listed in `frontend/scripts/check-css.mjs`.
@@ -113,7 +114,7 @@ Tokens have three levels, in order:
 2. **Semantic roles** `--color-<role>` — text, surface, border, accent/action, focus, business states (success, warning, danger), and scientific data (polyps, ephyrae, temperature). Components and pages use semantic roles only.
 3. **Component-local** `--<component>-<role>` — defined and documented by the owning component module for its own slots and state.
 
-The current light theme is the default and the only theme that ships: it is defined on `:root` in `tokens.css` with today's exact values. A future theme overrides semantic roles only, under `[data-theme="..."]`; it never redefines palette primitives per component, and scientific data colors stay fixed across themes — polyps, ephyrae and temperature (today `--color-primary` as the polyps series, `--color-ephyrae`, `--color-temperature`). Until a second theme is approved, do not add `[data-theme]` rules to app CSS. `npm run check:css` flags any `--palette-*` reference outside the tokens layer.
+The current light theme is the default and the only theme that ships: it is defined on `:root` in `tokens.css` with today's exact values. A future theme overrides semantic roles only, under `[data-theme="..."]`; it never redefines palette primitives per component, and scientific data colors stay fixed across themes under dedicated `--color-data-*` roles (planned in the mapping plan below: `--color-data-polyps` takes today's `--color-primary` value `#0d7890`, alongside `--color-data-ephyrae` and `--color-data-temperature`), so the accent `--color-primary` is free to change per theme. Until a second theme is approved, do not add `[data-theme]` rules to app CSS. `npm run check:css` flags any `--palette-*` reference outside the tokens layer.
 
 ## Simplification phases
 
@@ -126,7 +127,7 @@ Print `mm`/`pt` geometry stays a separate domain in both phases: the label print
 
 ## Token mapping plan
 
-Documentation only — no token is renamed or moved by this plan. Every current token in [`tokens.css`](../../frontend/src/styles/tokens.css) maps to a target level (palette / semantic / component-local) and a target name; the Phase B flag marks values that consolidation could merge. No `--palette-*` primitives exist yet: when the palette level ships, each `--color-*` literal moves to a `--palette-<hue>-<step>` primitive and the semantic role keeps its name and value.
+Documentation only — no token is renamed or moved by this plan. Every current token in [`tokens.css`](../../frontend/src/styles/tokens.css) maps to a target level (palette / semantic / component-local) and a target name; the Phase B flag marks values that consolidation could merge. One row is marked *(planned)*: `--color-data-polyps` does not exist yet — it takes today's `--color-primary` value so the accent can theme freely. No `--palette-*` primitives exist yet: when the palette level ships, each `--color-*` literal moves to a `--palette-<hue>-<step>` primitive and the semantic role keeps its name and value.
 
 | Token | Value today | Target level | Target name | Phase B flag |
 | --- | --- | --- | --- | --- |
@@ -183,7 +184,7 @@ Documentation only — no token is renamed or moved by this plan. Every current 
 | `--color-line` | #d8e3e8 | semantic role | keep `--color-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
 | `--color-line-soft` | #e7eef1 | semantic role | keep `--color-line-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
 | `--color-line-strong` | #bfd1d8 | semantic role | keep `--color-line-strong` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
-| `--color-primary` | #0d7890 | semantic role | keep `--color-primary` | scientific data: theme-invariant, fixed across themes; also the polyps series color; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-primary` | #0d7890 | semantic role | keep `--color-primary` (themeable accent/action) | split the dual use: the polyps chart series moves to the planned fixed `--color-data-polyps` (same value `#0d7890`); literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-primary-hover` | #08667b | semantic role | keep `--color-primary-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-primary-soft` | #e2f3f7 | semantic role | keep `--color-primary-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-faint` |
 | `--color-primary-faint` | #f1fafc | semantic role | keep `--color-primary-faint` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-soft` |
@@ -194,8 +195,9 @@ Documentation only — no token is renamed or moved by this plan. Every current 
 | `--color-danger` | #d45545 | semantic role | keep `--color-danger` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-danger-hover` | #b94336 | semantic role | keep `--color-danger-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-danger-soft` | #fff0ec | semantic role | keep `--color-danger-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-temperature` | #657d4f | semantic role | keep `--color-temperature` | scientific data: theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
-| `--color-ephyrae` | #e9664d | semantic role | keep `--color-ephyrae` | scientific data: theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-temperature` | #657d4f | semantic role (scientific data) | rename target `--color-data-temperature` (value unchanged) | theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-ephyrae` | #e9664d | semantic role (scientific data) | rename target `--color-data-ephyrae` (value unchanged) | theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| *(planned)* `--color-data-polyps` | #0d7890 (today's `--color-primary`) | semantic role (scientific data) | new fixed role for the polyps series | theme-invariant; frees `--color-primary` to change per theme; no CSS change until the split PR |
 | `--color-on-solid` | #fff | semantic role | keep `--color-on-solid` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-nav-selected-ink` | #075d72 | semantic role | keep `--color-nav-selected-ink` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
 | `--color-danger-control-line` | #ef9e8c | semantic role | keep `--color-danger-control-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: review against `--color-danger` / `--color-danger-hover` |
