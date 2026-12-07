@@ -78,7 +78,7 @@ export default function BoxHeader({
       data-status={statusTone}
     >
       <div className={styles.grid}>
-        <div className={styles.identity}>
+        <div className={`${styles.identity} box-sheet-identity`}>
           <div className={`${styles.codeLine} box-code-line`}>
             <h2
               className={styles.code}
