@@ -121,6 +121,31 @@ const ELEMENT_NAMES = new Set(
   ).split(' '),
 );
 const TYPE_SELECTOR_PATTERN = /(^|[\s>+~,(:])(\*|[a-zA-Z][\w-]*)/g;
+const FONT_SIZE_PROPERTIES = new Set(['font-size', 'font']);
+const SHADOW_PROPERTIES = new Set(['box-shadow', 'text-shadow']);
+const RADIUS_PROPERTY_PATTERN = /^border(-[a-z]+)?-radius$/;
+const SPACING_PROPERTY_PATTERN =
+  /^(margin|padding|gap|row-gap|column-gap|scroll-margin|scroll-padding)(-[a-z]+)?$/;
+const PALETTE_REFERENCE_PATTERN = /var\(\s*--palette-[\w-]+/i;
+export const METRIC_BUCKETS = [
+  'lines',
+  'fontSizes',
+  'colors',
+  'radii',
+  'shadows',
+  'zIndexes',
+  'spacings',
+];
+
+function metricBucket(property) {
+  if (FONT_SIZE_PROPERTIES.has(property)) return 'fontSizes';
+  if (COLOR_PROPERTIES.has(property)) return 'colors';
+  if (RADIUS_PROPERTY_PATTERN.test(property)) return 'radii';
+  if (SHADOW_PROPERTIES.has(property)) return 'shadows';
+  if (property === 'z-index') return 'zIndexes';
+  if (SPACING_PROPERTY_PATTERN.test(property)) return 'spacings';
+  return null;
+}
 
 const normalize = (value) => value.replace(/\s+/g, ' ').trim();
 const keyOf = (violation) =>
@@ -396,22 +421,56 @@ export async function analyzeCssOwnership({ frontendRoot, allowlistKeys }) {
   const { declaredLayers, fileLayers } = await readLayerContext(frontendRoot);
   const files = (await listCssFiles(path.join(frontendRoot, 'src'))).sort();
   const violations = [];
+  const metricsPerFile = {};
   for (const absolute of files) {
     const file = path
       .relative(frontendRoot, absolute)
       .split(path.sep)
       .join('/');
-    const root = postcss.parse(await readFile(absolute, 'utf8'), {
-      from: absolute,
-    });
+    const source = await readFile(absolute, 'utf8');
+    const root = postcss.parse(source, { from: absolute });
     const context = {
       file,
       fileLayer: fileLayers.get(file) ?? null,
       declaredLayers,
     };
+    const fileMetrics = {
+      lines: source.split(/\r?\n/).filter((line) => line.trim()).length,
+      fontSizes: new Set(),
+      colors: new Set(),
+      radii: new Set(),
+      shadows: new Set(),
+      zIndexes: new Set(),
+      spacings: new Set(),
+    };
+    metricsPerFile[file] = fileMetrics;
     visitLayerRules(root, context, violations);
-    if (file === TOKENS_FILE) continue;
     root.walkDecls((decl) => {
+      const property = decl.prop.toLowerCase();
+      const value = normalize(decl.value);
+      const bucket = metricBucket(property);
+      if (bucket && bucket !== 'lines') fileMetrics[bucket].add(value);
+      // Palette primitives are theme-only: references and definitions are
+      // allowed solely in the tokens layer, never in component or page CSS.
+      const layer = layerOf(decl, context.fileLayer, declaredLayers);
+      if (layer !== 'tokens') {
+        if (property.startsWith('--palette-')) {
+          violations.push({
+            file,
+            property,
+            value,
+            kind: 'palette-definition',
+          });
+        } else if (PALETTE_REFERENCE_PATTERN.test(decl.value)) {
+          violations.push({
+            file,
+            property,
+            value,
+            kind: 'palette-reference',
+          });
+        }
+      }
+      if (file === TOKENS_FILE) return;
       const printContext = isPrintContext(
         decl,
         context.fileLayer,
@@ -421,6 +480,33 @@ export async function analyzeCssOwnership({ frontendRoot, allowlistKeys }) {
       if (violation) violations.push(violation);
     });
   }
+  const metrics = {
+    perFile: Object.fromEntries(
+      Object.entries(metricsPerFile).map(([file, m]) => [
+        file,
+        {
+          lines: m.lines,
+          fontSizes: [...m.fontSizes].sort(),
+          colors: [...m.colors].sort(),
+          radii: [...m.radii].sort(),
+          shadows: [...m.shadows].sort(),
+          zIndexes: [...m.zIndexes].sort(),
+          spacings: [...m.spacings].sort(),
+        },
+      ]),
+    ),
+    totals: null,
+  };
+  const totals = { files: files.length, lines: 0 };
+  for (const bucket of METRIC_BUCKETS.slice(1)) {
+    const union = new Set();
+    for (const m of Object.values(metricsPerFile)) {
+      for (const value of m[bucket]) union.add(value);
+    }
+    totals[bucket] = union.size;
+  }
+  for (const m of Object.values(metricsPerFile)) totals.lines += m.lines;
+  metrics.totals = totals;
   const fresh = [];
   const legacy = [];
   const matched = new Set();
@@ -442,6 +528,7 @@ export async function analyzeCssOwnership({ frontendRoot, allowlistKeys }) {
     files: files.map((absolute) =>
       path.relative(frontendRoot, absolute).split(path.sep).join('/'),
     ),
+    metrics,
     violations: fresh,
     legacy,
     stale,
@@ -458,6 +545,10 @@ const HINTS = {
   radius: 'use var(--radius-…) from tokens.css',
   shadow: 'use var(--shadow-…) from tokens.css',
   'z-index': 'add a stacking token in tokens.css and use var(--…)',
+  'palette-reference':
+    'components use semantic roles (var(--color-…)); --palette-* is theme-only (tokens layer)',
+  'palette-definition':
+    'palette primitives are defined only in the tokens layer (the theme)',
 };
 
 export function formatViolation(violation) {

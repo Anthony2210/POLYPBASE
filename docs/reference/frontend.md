@@ -105,6 +105,133 @@ Where to change spacing:
 
 Naming: a component exposes custom properties as `--<component>-<role>` (for example `--segmented-control-height`); state classes are `is-*` (`.is-selected`, `.is-sidebar-collapsed`), and slots that must survive printing opt in with a `print-keep` class. Do not use `!important` for ordinary overrides; the only accepted exceptions are the accessibility and print rules already allow-listed in `frontend/scripts/check-css.mjs`.
 
+## Token levels and themes
+
+Tokens have three levels, in order:
+
+1. **Palette primitives** `--palette-<hue>-<step>` — raw hues and steps. Components never reference them; only the theme maps them onto semantic roles.
+2. **Semantic roles** `--color-<role>` — text, surface, border, accent/action, focus, business states (success, warning, danger), and scientific data (polyps, ephyrae, temperature). Components and pages use semantic roles only.
+3. **Component-local** `--<component>-<role>` — defined and documented by the owning component module for its own slots and state.
+
+The current light theme is the default and the only theme that ships: it is defined on `:root` in `tokens.css` with today's exact values. A future theme overrides semantic roles only, under `[data-theme="..."]`; it never redefines palette primitives per component, and scientific data colors stay fixed across themes — polyps, ephyrae and temperature (today `--color-primary` as the polyps series, `--color-ephyrae`, `--color-temperature`). Until a second theme is approved, do not add `[data-theme]` rules to app CSS. `npm run check:css` flags any `--palette-*` reference outside the tokens layer.
+
+## Simplification phases
+
+CSS simplification runs in two phases:
+
+- **Phase A — pixel-identical.** Deduplicate rules, merge identical rule sets, remove dead CSS, and co-locate device variants with their owning component. Every phase A PR must match current main in the extended pixel suite, including print.
+- **Phase B — near-identical consolidation.** Consolidate onto small scales: type sizes, radii, shadows, spacing, and near-duplicate colors. Each phase B PR ships before/after captures approved by the product owner; apart from such an approved phase B consolidation, CSS-only refactors must still match current main in the extended pixel suite, including print.
+
+Print `mm`/`pt` geometry stays a separate domain in both phases: the label print paths are never "simplified" into screen values.
+
+## Token mapping plan
+
+Documentation only — no token is renamed or moved by this plan. Every current token in [`tokens.css`](../../frontend/src/styles/tokens.css) maps to a target level (palette / semantic / component-local) and a target name; the Phase B flag marks values that consolidation could merge. No `--palette-*` primitives exist yet: when the palette level ships, each `--color-*` literal moves to a `--palette-<hue>-<step>` primitive and the semantic role keeps its name and value.
+
+| Token | Value today | Target level | Target name | Phase B flag |
+| --- | --- | --- | --- | --- |
+| `--font-body` | "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif | semantic (font stack) | keep `--font-body` | keep — brand font stacks |
+| `--font-display` | "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif | semantic (font stack) | keep `--font-display` | keep — brand font stacks |
+| `--font-size-mobile-input` | 16px | semantic | keep `--font-size-mobile-input` | keep — mobile input zoom guard |
+| `--font-size-ui-062` | 0.62rem | semantic scale | keep `--font-size-ui-062` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-066` | 0.66rem | semantic scale | keep `--font-size-ui-066` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-068` | 0.68rem | semantic scale | keep `--font-size-ui-068` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-070` | 0.7rem | semantic scale | keep `--font-size-ui-070` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-072` | 0.72rem | semantic scale | keep `--font-size-ui-072` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-074` | 0.74rem | semantic scale | keep `--font-size-ui-074` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-075` | 0.75rem | semantic scale | keep `--font-size-ui-075` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-076` | 0.76rem | semantic scale | keep `--font-size-ui-076` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-078` | 0.78rem | semantic scale | keep `--font-size-ui-078` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-080` | 0.8rem | semantic scale | keep `--font-size-ui-080` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-082` | 0.82rem | semantic scale | keep `--font-size-ui-082` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-084` | 0.84rem | semantic scale | keep `--font-size-ui-084` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-086` | 0.86rem | semantic scale | keep `--font-size-ui-086` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-088` | 0.88rem | semantic scale | keep `--font-size-ui-088` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-090` | 0.9rem | semantic scale | keep `--font-size-ui-090` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-092` | 0.92rem | semantic scale | keep `--font-size-ui-092` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-100` | 1rem | semantic scale | keep `--font-size-ui-100` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-105` | 1.05rem | semantic scale | keep `--font-size-ui-105` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-110` | 1.1rem | semantic scale | keep `--font-size-ui-110` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-120` | 1.2rem | semantic scale | keep `--font-size-ui-120` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-125` | 1.25rem | semantic scale | keep `--font-size-ui-125` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-135` | 1.35rem | semantic scale | keep `--font-size-ui-135` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-size-ui-200` | 2rem | semantic scale | keep `--font-size-ui-200` | phase B: merge the 23 ui sizes onto a small type scale |
+| `--font-weight-regular` | 400 | semantic (weight) | keep `--font-weight-regular` | keep — weight scale |
+| `--font-weight-medium` | 500 | semantic (weight) | keep `--font-weight-medium` | keep — weight scale |
+| `--font-weight-semibold` | 600 | semantic (weight) | keep `--font-weight-semibold` | keep — weight scale |
+| `--font-weight-semibold-strong` | 650 | semantic (weight) | keep `--font-weight-semibold-strong` | keep — weight scale |
+| `--font-weight-bold` | 700 | semantic (weight) | keep `--font-weight-bold` | keep — weight scale |
+| `--font-weight-bold-strong` | 750 | semantic (weight) | keep `--font-weight-bold-strong` | keep — weight scale |
+| `--font-weight-heavy` | 800 | semantic (weight) | keep `--font-weight-heavy` | keep — weight scale |
+| `--font-weight-heavy-strong` | 850 | semantic (weight) | keep `--font-weight-heavy-strong` | keep — weight scale |
+| `--line-height-single` | 1 | semantic scale | keep `--line-height-single` | phase B: merge onto fewer leadings |
+| `--line-height-heading-tight` | 1.1 | semantic scale | keep `--line-height-heading-tight` | phase B: merge onto fewer leadings |
+| `--line-height-heading` | 1.15 | semantic scale | keep `--line-height-heading` | phase B: merge onto fewer leadings |
+| `--line-height-compact` | 1.2 | semantic scale | keep `--line-height-compact` | phase B: merge onto fewer leadings |
+| `--line-height-compact-relaxed` | 1.25 | semantic scale | keep `--line-height-compact-relaxed` | phase B: merge onto fewer leadings |
+| `--line-height-ui` | 1.3 | semantic scale | keep `--line-height-ui` | phase B: merge onto fewer leadings |
+| `--line-height-body` | 1.4 | semantic scale | keep `--line-height-body` | phase B: merge onto fewer leadings |
+| `--line-height-body-relaxed` | 1.45 | semantic scale | keep `--line-height-body-relaxed` | phase B: merge onto fewer leadings |
+| `--line-height-prose` | 1.5 | semantic scale | keep `--line-height-prose` | phase B: merge onto fewer leadings |
+| `--color-ink` | #101923 | semantic role | keep `--color-ink` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
+| `--color-ink-soft` | #344451 | semantic role | keep `--color-ink-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
+| `--color-muted` | #697886 | semantic role | keep `--color-muted` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step ink scale |
+| `--color-page` | #f4f7f9 | semantic role | keep `--color-page` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-surface` | #ffffff | semantic role | keep `--color-surface` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-surface-subtle` | #f7fafb | semantic role | keep `--color-surface-subtle` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-primary-faint` |
+| `--color-surface-info` | #edf7fa | semantic role | keep `--color-surface-info` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-primary-soft` / `--color-primary-faint` |
+| `--color-line` | #d8e3e8 | semantic role | keep `--color-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
+| `--color-line-soft` | #e7eef1 | semantic role | keep `--color-line-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
+| `--color-line-strong` | #bfd1d8 | semantic role | keep `--color-line-strong` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: three-step line scale |
+| `--color-primary` | #0d7890 | semantic role | keep `--color-primary` | scientific data: theme-invariant, fixed across themes; also the polyps series color; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-primary-hover` | #08667b | semantic role | keep `--color-primary-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-primary-soft` | #e2f3f7 | semantic role | keep `--color-primary-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-faint` |
+| `--color-primary-faint` | #f1fafc | semantic role | keep `--color-primary-faint` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-surface-info` / `--color-primary-soft` |
+| `--color-success` | #258756 | semantic role | keep `--color-success` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-success-soft` | #e6f5ec | semantic role | keep `--color-success-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-warning` | #c68a12 | semantic role | keep `--color-warning` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-warning-soft` | #fff4d8 | semantic role | keep `--color-warning-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-danger` | #d45545 | semantic role | keep `--color-danger` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-danger-hover` | #b94336 | semantic role | keep `--color-danger-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-danger-soft` | #fff0ec | semantic role | keep `--color-danger-soft` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-temperature` | #657d4f | semantic role | keep `--color-temperature` | scientific data: theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-ephyrae` | #e9664d | semantic role | keep `--color-ephyrae` | scientific data: theme-invariant, fixed across themes; literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-on-solid` | #fff | semantic role | keep `--color-on-solid` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-nav-selected-ink` | #075d72 | semantic role | keep `--color-nav-selected-ink` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-danger-control-line` | #ef9e8c | semantic role | keep `--color-danger-control-line` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: review against `--color-danger` / `--color-danger-hover` |
+| `--color-danger-control-hover` | #ffe5de | semantic role | keep `--color-danger-control-hover` | literal moves to a `--palette-<hue>-<step>` when the palette level ships; phase B merge candidate: near-duplicate of `--color-danger-soft` |
+| `--color-feedback-error` | #8f3028 | semantic role | keep `--color-feedback-error` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--color-feedback-success` | #17673f | semantic role | keep `--color-feedback-success` | literal moves to a `--palette-<hue>-<step>` when the palette level ships |
+| `--radius-xs` | 4px | semantic scale | keep `--radius-xs` | phase B: review merging xs/sm/md steps |
+| `--radius-sm` | 6px | semantic scale | keep `--radius-sm` | phase B: review merging xs/sm/md steps |
+| `--radius-md` | 8px | semantic scale | keep `--radius-md` | phase B: review merging xs/sm/md steps |
+| `--radius-pill` | 999px | semantic scale | keep `--radius-pill` | phase B: review merging xs/sm/md steps |
+| `--radius-circle` | 50% | semantic scale | keep `--radius-circle` | phase B: review merging xs/sm/md steps |
+| `--shadow-float` | 0 18px 45px rgb(16 35 45 / 16%) | semantic | keep `--shadow-float` | phase B: review consolidating the 3 shadow roles |
+| `--shadow-focus` | 0 0 0 3px rgb(13 120 144 / 16%) | semantic | keep `--shadow-focus` | phase B: review consolidating the 3 shadow roles |
+| `--shadow-selected-inset` | inset 3px 0 0 var(--color-primary) | semantic | keep `--shadow-selected-inset` | phase B: review consolidating the 3 shadow roles |
+| `--space-half` | 2px | semantic scale | keep `--space-half` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-1` | 4px | semantic scale | keep `--space-1` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-1-5` | 6px | semantic scale | keep `--space-1-5` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-2` | 8px | semantic scale | keep `--space-2` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-2-5` | 10px | semantic scale | keep `--space-2-5` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-3` | 12px | semantic scale | keep `--space-3` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-3-5` | 14px | semantic scale | keep `--space-3-5` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-4` | 16px | semantic scale | keep `--space-4` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-5` | 20px | semantic scale | keep `--space-5` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-6` | 24px | semantic scale | keep `--space-6` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-8` | 32px | semantic scale | keep `--space-8` | phase B: compress the 12 steps onto a smaller scale |
+| `--space-10` | 40px | semantic scale | keep `--space-10` | phase B: compress the 12 steps onto a smaller scale |
+| `--sidebar-width` | 216px | semantic (shell) | keep `--sidebar-width` | keep — shell contract |
+| `--sidebar-collapsed-width` | 68px | semantic (shell) | keep `--sidebar-collapsed-width` | keep — shell contract |
+| `--page-width` | 1480px | semantic (shell) | keep `--page-width` | keep — shell contract |
+| `--control-height-base` | 44px | semantic (shared controls) | keep `--control-height-base` | keep |
+| `--control-height` | var(--control-height-base) | semantic (shared controls) | keep `--control-height` | keep |
+| `--touch-target` | 48px | semantic (shared controls) | keep `--touch-target` | keep |
+| `--transition-fast` | 150ms ease | semantic | keep `--transition-fast` | keep |
+| `--transition-page` | 220ms ease | semantic | keep `--transition-page` | keep |
+| `--chart-tooltip-detail-size` | 0.75rem | component-local | move to the owning chart module in phase A (pixel-identical) | single consumer today |
+
 ## Labo net foundation
 
 > **Superseded.** The Labo net direction below is not the app's token strategy anymore: the app tokens in `frontend/src/styles/tokens.css` are canonical, and the `--ln-*` roles are dev-only and frozen inside the `/styleguide` specimen (`frontend/src/labo/`). Do not extend the Labo library, migrate app tokens to `--ln-*`, or rename tokens; the dev-only styleguide stays as is.

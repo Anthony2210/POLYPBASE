@@ -34,7 +34,7 @@
 - Preserve loading, empty, error, disabled, and focus states, keyboard and touch access, and the distinction between an empty value and zero.
 - Do not use the middle dot in the interface. Find frontend copy with `npm run i18n:find --` from `frontend/`. Update the owning section and its review status together; never overwrite approved Japanese translations or mark unreviewed text as validated.
 - See the [frontend reference](docs/reference/frontend.md) for frontend and CSS architecture and the [terminology and i18n reference](docs/reference/terminology-i18n.md) for user-facing text, translations, and domain terms.
-- Put component styles and their device variants in the owning layered CSS Module; pages style their own layout and use component props or documented custom properties. Use current app tokens; keep global CSS for base, shell, shared primitives and print. CSS-only refactors must match current main in the extended pixel suite, including print.
+- Put component styles and their device variants in the owning layered CSS Module; pages style their own layout and use component props or documented custom properties. Components use semantic tokens only, never palette primitives or raw values. Keep global CSS for base, shell, shared primitives, themes and print. CSS-only refactors must match current main in the extended pixel suite, including print, unless the PR is an approved phase B consolidation.
 
 ## Git and multiple agents
 

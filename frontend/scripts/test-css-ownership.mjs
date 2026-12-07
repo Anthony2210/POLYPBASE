@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
@@ -8,6 +10,11 @@ import {
   analyzeCssOwnership,
   buildAllowlist,
 } from './css-ownership.mjs';
+
+const frontendRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
 
 const fixturesRoot = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -87,4 +94,86 @@ test('violations fixture: allowlisted values stay legacy, not violations', async
     ),
   );
   assert.equal(result.stale.length, 4);
+});
+
+test('metrics: per-file and total lines and distinct values', async () => {
+  const result = await runCase('valid');
+  const card = result.metrics.perFile['src/styles/components/card.css'];
+  assert.ok(card.lines > 0);
+  assert.deepEqual(card.fontSizes, ['var(--font-size-ui-100)']);
+  assert.deepEqual(card.colors.sort(), [
+    '1px solid var(--color-line)',
+    'var(--color-ink)',
+    'var(--color-surface)',
+  ]);
+  assert.deepEqual(card.radii.sort(), ['0', 'var(--radius-md)']);
+  assert.deepEqual(card.shadows, ['var(--shadow-float)']);
+  assert.deepEqual(card.zIndexes, ['0']);
+  assert.deepEqual(card.spacings, ['var(--space-2)']);
+  const print = result.metrics.perFile['src/styles/responsive/print.css'];
+  assert.deepEqual(print.fontSizes, ['9pt']);
+  const totals = result.metrics.totals;
+  assert.equal(totals.files, 5);
+  assert.equal(totals.fontSizes, 2);
+  assert.equal(totals.colors, 4);
+  assert.equal(totals.radii, 3);
+  assert.equal(totals.shadows, 1);
+  assert.equal(totals.zIndexes, 1);
+  assert.equal(totals.spacings, 2);
+  assert.ok(totals.lines >= 49);
+});
+
+test('palette fixture: --palette-* outside the tokens layer is flagged', async () => {
+  const result = await runCase('palette');
+  const flagged = result.violations.map(
+    (violation) => `${violation.kind}:${violation.property}=${violation.value}`,
+  );
+  assert.deepEqual(flagged.sort(), [
+    'palette-definition:--palette-oops=10px',
+    'palette-reference:color=var(--palette-blue-500)',
+  ]);
+  // The theme itself may map palette primitives onto semantic roles.
+  assert.ok(
+    !result.violations.some(
+      (violation) => violation.file === 'src/styles/tokens.css',
+    ),
+  );
+});
+
+test('check-css.mjs --json prints a machine-readable report and passes', () => {
+  const run = spawnSync(
+    process.execPath,
+    [path.join('scripts', 'check-css.mjs'), '--json'],
+    { cwd: frontendRoot, encoding: 'utf8' },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert.equal(report.violations.length, 0);
+  assert.equal(report.files, Object.keys(report.metrics.perFile).length);
+  assert.ok(report.files > 0);
+  for (const bucket of [
+    'lines',
+    'fontSizes',
+    'colors',
+    'radii',
+    'shadows',
+    'zIndexes',
+    'spacings',
+  ]) {
+    assert.ok(bucket in report.metrics.totals, `missing total ${bucket}`);
+  }
+  const allowlist = JSON.parse(
+    readFileSync(
+      path.join(frontendRoot, 'scripts', 'css-ownership-allowlist.json'),
+      'utf8',
+    ),
+  );
+  const entries = Object.values(allowlist.entries).reduce(
+    (total, properties) =>
+      total +
+      Object.values(properties).reduce((sum, values) => sum + values.length, 0),
+    0,
+  );
+  assert.equal(report.allowlist.entries, entries);
+  assert.equal(report.legacy.total, entries);
 });

@@ -18,10 +18,13 @@ Where to change spacing: the scale (`--space-*`) lives in
 component's padding or gap in its module; device spacing in
 `responsive/phone.css` / `tablet.css`; print spacing in `responsive/print.css`.
 
-Rules of thumb: use current app tokens (`var(--…)`), never raw colors, literal
-font sizes, non-zero radii, shadows or literal `z-index` outside `tokens.css`;
-state classes are `is-*`, print slots opt in with `print-keep`; no `!important`
-for ordinary overrides; keep every rule in an existing layer.
+Rules of thumb: use semantic tokens only (`var(--color-…)`), never
+`--palette-*` primitives or raw values — see
+[token levels and themes](../../../docs/reference/frontend.md#token-levels-and-themes);
+never raw colors, literal font sizes, non-zero radii, shadows or literal
+`z-index` outside `tokens.css`; state classes are `is-*`, print slots opt in
+with `print-keep`; no `!important` for ordinary overrides; keep every rule in
+an existing layer.
 
 From `frontend/`, run `npm run check:css` after a change: it reports the
 committed legacy allowlist (`../../scripts/css-ownership-allowlist.json`) per
