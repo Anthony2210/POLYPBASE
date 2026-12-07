@@ -1139,6 +1139,27 @@ trail. Keep `/var/lib/polypbase/deploy.lock`: the deploy uses it.
   gains nothing.
 - The backup broker is unchanged and called exactly as the deploy calls it.
 
+#### Planned weekday history (`cultures.0027`)
+
+The code running before the deploy changes `Box.planned_weekday` without
+writing the dated history that weekly planning now reads. There is no writer
+pause, so:
+
+- Run the migration and the deploy back to back, outside laboratory hours.
+- Make no planned-day change between them (single, bulk, or transplant).
+- After the deploy, run `check_data_health`: `planned_weekday_history_mismatch`
+  must be `0`. A non-zero count lists box ids only; find the time of each
+  change in its `box_planned_weekday_updated` audit entry. Nothing is repaired
+  automatically.
+
+Locks and duration: the migration runs in one transaction. It creates the
+empty table, backfills one row per box with a planned weekday in keyset batches
+of 1,000 (bounded memory), then Django adds the foreign key to `cultures_box`
+at the end of the migration. Validating that key takes a `SHARE ROW EXCLUSIVE`
+lock on `cultures_box` until commit: box writes wait, reads continue. The
+backfill inserts and the key validation scale with the number of boxes that
+have a planned weekday; nothing scales with measurements or audit rows.
+
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 
 Installing `measurements.0018_box_1902_preservation` is separate from application
