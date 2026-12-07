@@ -228,6 +228,19 @@ class NginxConfigTests(unittest.TestCase):
         self.assertEqual(site.count("ipv6only=on"), 1)
         self.assertIn("listen [::]:443 ssl ipv6only=on;", https)
 
+    def test_https_server_sends_hsts(self):
+        # SECURITY: nginx is the only HSTS sender; backend/config/settings.py
+        # silences Django's security.W004 because of this header.
+        blocks = server_blocks(SITE_CONFIG.read_text(encoding="utf-8"))
+        https_blocks = [
+            block for block in blocks if re.search(r"(?m)^\s*listen 443 ssl;", block)
+        ]
+        self.assertEqual(len(https_blocks), 1)
+        self.assertRegex(
+            https_blocks[0],
+            r'(?m)^\s*add_header Strict-Transport-Security "max-age=[1-9]\d*" always;$',
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

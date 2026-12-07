@@ -152,17 +152,13 @@ EMAIL_USE_SSL=0
 EMAIL_TIMEOUT=10
 ```
 
-**Unresolved HSTS discrepancy (2026-11-04).** The 2026-11-03 CCA-EOB closeout
-reports `HSTS_SECONDS=0` / `security.W004` in production, although both the
-expected value above and the code default (`backend/config/settings.py`) are
-`86400`. The `deploy/nginx/polypbase.conf` template also contains
-`add_header Strict-Transport-Security "max-age=86400" always;`. The Django
-warning describes the Django setting: it does not establish that the public
-HTTPS response lacks the HSTS header, because Nginx may add it. The active HTTPS
-configuration and the headers actually served were not rechecked here; the
-template does not prove their current state. The cause and decision are still
-undetermined: no configuration change is decided here. `check --deploy`
-reports it as a warning without stopping the release.
+**HSTS is sent by nginx only (decision 2026-12-04).** The HTTPS server in
+`deploy/nginx/polypbase.conf` sends `Strict-Transport-Security`, asserted by
+`deploy/tests/test_nginx_config.py`. Django silences only `security.W004` in
+`backend/config/settings.py` (`SILENCED_SYSTEM_CHECKS`), so `check --deploy`
+no longer reports it. Do not also enable HSTS in Django: the header would be
+sent twice. Production reports `HSTS_SECONDS=0`; the `86400` value above and
+the code default were not changed by this decision.
 
 ### Error emails on unhandled 500 errors and security events
 

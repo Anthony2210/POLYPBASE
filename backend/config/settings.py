@@ -180,6 +180,12 @@ CSRF_COOKIE_HTTPONLY = False
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 
+# SECURITY: nginx is the only HSTS sender: the HTTPS server in
+# deploy/nginx/polypbase.conf adds Strict-Transport-Security (asserted by
+# deploy/tests/test_nginx_config.py). Sending it from Django too would
+# duplicate the header, so only security.W004 (HSTS unset) is silenced.
+SILENCED_SYSTEM_CHECKS = ["security.W004"]
+
 # Production only. In development everything is served over plain HTTP on
 # localhost, so forcing HTTPS would make the app unreachable.
 if not DEBUG and not RUNNING_TESTS:
