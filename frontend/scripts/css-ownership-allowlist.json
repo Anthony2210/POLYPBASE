@@ -8,6 +8,12 @@
       ]
     },
     "src/components/box-utility-dialogs.css": {
+      "--box-dialog-width": [
+        "620px"
+      ],
+      "--control-height": [
+        "44px"
+      ],
       "@global": [
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move .move-destination select",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move label",
@@ -95,6 +101,12 @@
       ]
     },
     "src/components/quantitative-subculture.css": {
+      "--box-dialog-width": [
+        "620px"
+      ],
+      "--control-height": [
+        "44px"
+      ],
       "@global": [
         ".box-dialog.quantitative-subculture .box-dialog-heading h2",
         ".quantitative-subculture .box-dialog-actions button",
@@ -254,6 +266,80 @@
         "#fff4d8"
       ]
     },
+    "src/labo/tokens.css": {
+      "--ln-focus-offset": [
+        "2px"
+      ],
+      "--ln-focus-width": [
+        "2px"
+      ],
+      "--ln-radius-control": [
+        "6px"
+      ],
+      "--ln-radius-panel": [
+        "8px"
+      ],
+      "--ln-radius-pill": [
+        "999px"
+      ],
+      "--ln-radius-small": [
+        "4px"
+      ],
+      "--ln-space-1": [
+        "4px"
+      ],
+      "--ln-space-12": [
+        "48px"
+      ],
+      "--ln-space-2": [
+        "8px"
+      ],
+      "--ln-space-3": [
+        "12px"
+      ],
+      "--ln-space-4": [
+        "16px"
+      ],
+      "--ln-space-6": [
+        "24px"
+      ],
+      "--ln-space-8": [
+        "32px"
+      ],
+      "--ln-target-standard": [
+        "40px"
+      ],
+      "--ln-target-touch": [
+        "48px"
+      ],
+      "--ln-type-body": [
+        "1rem"
+      ],
+      "--ln-type-caption": [
+        "0.75rem"
+      ],
+      "--ln-type-heading": [
+        "1.25rem"
+      ],
+      "--ln-type-label": [
+        "0.875rem"
+      ],
+      "--ln-type-title": [
+        "1.75rem"
+      ],
+      "--ln-z-dialog": [
+        "30"
+      ],
+      "--ln-z-notice": [
+        "40"
+      ],
+      "--ln-z-popover": [
+        "20"
+      ],
+      "--ln-z-sticky": [
+        "10"
+      ]
+    },
     "src/styles/base.css": {
       "background": [
         "#bfe7ef"
@@ -269,6 +355,26 @@
       ]
     },
     "src/styles/components/biological-trend-chart.css": {
+      "--chart-axis-size": [
+        "0.64rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "--chart-date-size": [
+        "0.58rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "--chart-legend-size": [
+        "0.66rem",
+        "0.7rem",
+        "0.8125rem"
+      ],
+      "--chart-location-size": [
+        "0.59rem",
+        "0.62rem",
+        "0.75rem"
+      ],
       "border-radius": [
         "50%"
       ],
@@ -300,6 +406,9 @@
       ]
     },
     "src/styles/components/entity-header.css": {
+      "--entity-columns": [
+        "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
+      ],
       "background": [
         "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
       ],
@@ -308,6 +417,13 @@
       ],
       "z-index": [
         "1"
+      ]
+    },
+    "src/styles/components/lab-dialogs.css": {
+      "--box-dialog-width": [
+        "480px",
+        "640px",
+        "760px"
       ]
     },
     "src/styles/components/modals.css": {
@@ -354,6 +470,14 @@
       "--qr-label-border": [
         "#111"
       ],
+      "--qr-label-image-size": [
+        "112px",
+        "48px",
+        "58px"
+      ],
+      "--qr-label-padding": [
+        "6px"
+      ],
       "background": [
         "#fff"
       ],
@@ -379,6 +503,15 @@
       ]
     },
     "src/styles/layout.css": {
+      "--sidebar-border-width": [
+        "1px"
+      ],
+      "--sidebar-icon-axis": [
+        "34px"
+      ],
+      "--sidebar-icon-slot": [
+        "38px"
+      ],
       "font-size": [
         "1.65rem"
       ],
@@ -389,6 +522,20 @@
       ]
     },
     "src/styles/pages/administration.css": {
+      "--box-dialog-width": [
+        "520px",
+        "620px"
+      ],
+      "--inventory-columns": [
+        "32px minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px",
+        "minmax(140px, 1fr) minmax(190px, 1.45fr) minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px",
+        "minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px"
+      ],
+      "--inventory-min-width": [
+        "660px",
+        "692px",
+        "710px"
+      ],
       "background": [
         "rgb(22 39 46 / 32%)"
       ],
@@ -414,6 +561,10 @@
       ]
     },
     "src/styles/pages/box-detail.css": {
+      "--entity-columns": [
+        "minmax(0, 1fr) 48px",
+        "minmax(300px, 1.25fr) 92px minmax(330px, 1fr) minmax(156px, auto)"
+      ],
       "--metric-background": [
         "rgb(255 255 255 / 72%)"
       ],
@@ -431,6 +582,9 @@
       ]
     },
     "src/styles/pages/exports-labels.css": {
+      "--label-selection-clearance": [
+        "calc( 150px + var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) )"
+      ],
       "border-radius": [
         "calc(var(--radius-md) * 2)"
       ],
@@ -464,6 +618,22 @@
       ]
     },
     "src/styles/pages/pilotage.css": {
+      "--scan-frame-height": [
+        "110px"
+      ],
+      "--scan-frame-width": [
+        "150px"
+      ],
+      "--scan-height": [
+        "150px",
+        "174px",
+        "min(58vw, 214px)"
+      ],
+      "--scan-width": [
+        "190px",
+        "220px",
+        "min(76vw, 280px)"
+      ],
       "background": [
         "#29abcd",
         "rgb(16 25 35 / 76%)",
@@ -519,6 +689,18 @@
       ]
     },
     "src/styles/responsive/phone.css": {
+      "--control-height": [
+        "50px"
+      ],
+      "--entity-columns": [
+        "minmax(0, 1fr) 48px"
+      ],
+      "--phone-nav-clearance": [
+        "calc(100px + env(safe-area-inset-bottom))"
+      ],
+      "--phone-qr-size": [
+        "76px"
+      ],
       "background": [
         "rgb(255 255 255 / 96%)"
       ],
@@ -542,6 +724,26 @@
       ]
     },
     "src/styles/responsive/tablet.css": {
+      "--control-height": [
+        "48px"
+      ],
+      "--entity-columns": [
+        "minmax(0, 1fr) 92px",
+        "minmax(250px, 1.15fr) 76px minmax(260px, 0.95fr) 126px",
+        "minmax(280px, 1fr) minmax(320px, 1fr) 130px"
+      ],
+      "--qr-label-image-size": [
+        "54px"
+      ],
+      "--qr-label-padding": [
+        "4px"
+      ],
+      "--tablet-rail-target": [
+        "56px"
+      ],
+      "--tablet-rail-width": [
+        "88px"
+      ],
       "background": [
         "#fff"
       ],

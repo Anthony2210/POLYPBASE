@@ -129,13 +129,56 @@ test('palette fixture: --palette-* outside the tokens layer is flagged', async (
     (violation) => `${violation.kind}:${violation.property}=${violation.value}`,
   );
   assert.deepEqual(flagged.sort(), [
-    'palette-definition:--palette-oops=10px',
+    'palette-definition:--palette-oops=auto',
     'palette-reference:color=var(--palette-blue-500)',
   ]);
   // The theme itself may map palette primitives onto semantic roles.
   assert.ok(
     !result.violations.some(
       (violation) => violation.file === 'src/styles/tokens.css',
+    ),
+  );
+});
+
+test('bypass fixture: custom properties and var() fallbacks are inspected', async () => {
+  const result = await runCase('bypass');
+  const flagged = result.violations
+    .filter(
+      (violation) => violation.file === 'src/styles/components/bypass.css',
+    )
+    .map(
+      (violation) =>
+        `${violation.kind}:${violation.property}=${violation.value}`,
+    )
+    .sort();
+  assert.deepEqual(flagged, [
+    'custom-size:--card-radius=8px',
+    'font-size:--card-font-size=14px',
+    'radius:border-radius=var(--card-radius, 8px)',
+    'raw-color:--card-accent=#f00',
+    'raw-color:--card-tint=color-mix(in srgb, #f00 50%, white)',
+    'raw-color:--fallback-accent=var(--card-accent, #0f0)',
+    'raw-color:background-image=linear-gradient(#f00, #00f)',
+    'raw-color:color=var(--color-ink, #f00)',
+    'shadow:--card-shadow=0 2px 4px',
+    'z-index:--card-z=5',
+  ]);
+});
+
+test('bypass fixture: token-only values and module-local sizes pass', async () => {
+  const result = await runCase('bypass');
+  assert.deepEqual(
+    result.violations.filter(
+      (violation) => violation.file === 'src/components/card.module.css',
+    ),
+    [],
+  );
+  // The var-only gradient and token-based shorthands in bypass.css pass.
+  assert.ok(
+    !result.violations.some(
+      (violation) =>
+        violation.property === 'background-image' &&
+        violation.value.includes('var(--color-primary)'),
     ),
   );
 });

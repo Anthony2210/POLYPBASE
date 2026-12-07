@@ -1,0 +1,11 @@
+@layer components {
+  .card {
+    border-radius: var(--card-radius);
+    --card-radius: 8px;
+    --card-tint: color-mix(
+      in srgb,
+      var(--color-primary) 50%,
+      var(--color-surface)
+    );
+  }
+}
