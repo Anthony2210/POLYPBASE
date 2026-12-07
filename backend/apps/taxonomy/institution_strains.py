@@ -16,6 +16,7 @@ Strain or Box code, and no country is inferred from other data.
 """
 
 import re
+import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -146,7 +147,9 @@ def _resolve_location(*, user, organization, cleaned):
     label = cleaned["location_label"]
     metadata = {
         "country_code": cleaned["country"],
-        "location_key": label.casefold() if label is not None else None,
+        "location_key": unicodedata.normalize("NFKC", label).casefold()
+        if label is not None
+        else None,
         "country_unknown": cleaned["country_unknown"],
         "location_unknown": cleaned["location_unknown"],
     }

@@ -254,6 +254,44 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
         location.refresh_from_db()
         self.assertEqual(location.location_label, "Brest Harbor")
 
+    def test_unicode_equivalent_labels_reuse_the_code_without_changing_display(self):
+        for country, label, equivalent, code, alternate, key in (
+            ("FR", "Sète", "Se\u0300te", "SET", "STE", "sète"),
+            ("FR", "ＢＲＥＳＴ", "BREST", "BRS", "BST", "brest"),
+            ("JP", "東京湾", "東京湾", "TKY", "TYO", "東京湾"),
+        ):
+            with self.subTest(label=label):
+                payload = {
+                    "country": country,
+                    "location_label": label,
+                    "bbb_code": code,
+                }
+                created = self.create(payload)
+                self.assertEqual(created.status_code, 201, created.content)
+                reused = self.create({**payload, "location_label": equivalent})
+                self.assertEqual(reused.status_code, 201, reused.content)
+                self.assertEqual(reused.json()["strain"]["code"], f"AAU-{code}-2")
+                conflict = self.create(
+                    {**payload, "location_label": equivalent, "bbb_code": alternate}
+                )
+                self.assertEqual(conflict.status_code, 409, conflict.content)
+                self.assertEqual(
+                    conflict.json()["code"], "collection_location_name_taken"
+                )
+                self.assertEqual(
+                    conflict.json()["collection_location"]["location_label"], label
+                )
+                assignment = OrganizationProvenanceCode.objects.get(code=code)
+                self.assertEqual(
+                    (assignment.location_key, assignment.location_label), (key, label)
+                )
+                self.assertEqual(assignment.biological_provenance.name, label)
+        self.assertEqual(OrganizationProvenanceCode.objects.count(), 3)
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="organization_provenance_code").count(),
+            3,
+        )
+
     def test_location_conflicts_return_the_existing_row_without_writes(self):
         self.assertEqual(self.france().status_code, 201)
         (existing,) = self.client.get(
