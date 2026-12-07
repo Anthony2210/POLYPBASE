@@ -27,11 +27,6 @@
     cursor: pointer;
   }
 
-  /* Segment separators keep the tray reading as one control. */
-  .control button + button {
-    border-inline-start: 1px solid var(--color-line);
-  }
-
   .compact {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -44,6 +39,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* Segment separators keep the tray reading as one control. */
+  .control button + button {
+    border-inline-start: 1px solid var(--color-line);
+  }
+
   .compact button:nth-child(4n + 1) {
     border-inline-start: 0;
   }
@@ -52,7 +52,7 @@
     border-block-start: 1px solid var(--color-line);
   }
 
-  .control button:hover:enabled {
+  .control button:hover:where(:enabled) {
     background: var(--color-primary-faint);
     color: var(--color-primary-hover);
   }
