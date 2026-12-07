@@ -1,0 +1,21 @@
+@layer components {
+  .card {
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    font-size: var(--font-size-ui-100);
+    z-index: 0;
+  }
+
+  .card.is-selected {
+    border-radius: 0;
+  }
+
+  @media (min-width: 760px) {
+    .card {
+      padding: var(--space-2);
+    }
+  }
+}

@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "note": "Legacy CSS debt keyed by file + property + value (never line numbers). Regenerate with `node scripts/check-css.mjs --update-allowlist` after moving styles to their owner; the check fails only on new violations.",
+  "entries": {
+    "src/components/SegmentedControl.module.css": {
+      "border-radius": [
+        "calc(var(--radius-sm) - 1px)"
+      ]
+    },
+    "src/components/box-utility-dialogs.css": {
+      "--box-dialog-width": [
+        "620px"
+      ],
+      "--control-height": [
+        "44px"
+      ],
+      "@global": [
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move .move-destination select",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move label",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-actions button",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-actions button:last-child",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions button",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions button:not(:disabled):hover",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .move-location-history summary",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions button",
+        "@media (max-width: 639px) >> @media screen >> .box-dialog--move :is(input, select, textarea)",
+        "@media (max-width: 639px) >> @media screen >> .move-current-zone small",
+        "@media (max-width: 639px) >> @media screen >> .move-current-zone strong",
+        "@media screen >> .box-dialog--move .box-dialog-actions button",
+        "@media screen >> .box-dialog--move .box-dialog-heading h2",
+        "@media screen >> .box-dialog--move .move-current-zone strong",
+        "@media screen >> .box-dialog--move .move-destination select",
+        "@media screen >> .box-dialog--move .utility-dialog-identity small",
+        "@media screen >> .box-dialog--move .utility-dialog-identity strong",
+        "@media screen >> .box-dialog--move :is(input, textarea)",
+        "@media screen >> .box-dialog--move label",
+        "@media screen >> .box-dialog--move textarea",
+        "@media screen >> .box-dialog--qr .qr-label-modal-actions button",
+        "@media screen >> .box-dialog--qr .qr-label-selection-actions button",
+        "@media screen >> .box-dialog--qr .qr-label-selection-panel > div:first-child span",
+        "@media screen >> .box-dialog--qr .qr-label-selection-panel > div:first-child strong",
+        "@media screen >> .move-current-zone > span",
+        "@media screen >> .move-current-zone small",
+        "@media screen >> .move-location-dates > div",
+        "@media screen >> .move-location-dates dd",
+        "@media screen >> .move-location-dates dt",
+        "@media screen >> .move-location-history summary",
+        "@media screen >> .move-location-history summary[aria-disabled=\"true\"]",
+        "@media screen >> .move-location-row :is(strong, small)",
+        "@media screen >> .move-location-row strong",
+        "@media screen >> .utility-dialog-identity small",
+        "@media screen >> .utility-dialog-identity strong",
+        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading h2",
+        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) :is(button, input, select, textarea):disabled",
+        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) :is(button, input, select, textarea, summary):focus-visible"
+      ],
+      "@layer": [
+        "@media (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move .move-fields",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-status:empty",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-panel",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .move-current-zone",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .move-location-row",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .utility-dialog-identity",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr)",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading",
+        "@media (max-width: 639px) >> @media screen >> .box-dialog--move .box-dialog-location-flow",
+        "@media (max-width: 639px) >> @media screen >> .box-dialog--move .move-fields",
+        "@media (max-width: 639px) >> @media screen >> .box-dialog--move .move-subject-panel",
+        "@media (max-width: 639px) >> @media screen >> .move-current-zone",
+        "@media (max-width: 639px) >> @media screen >> .move-location-row",
+        "@media screen >> .box-dialog--move",
+        "@media screen >> .box-dialog--move .box-dialog-actions",
+        "@media screen >> .box-dialog--move .box-dialog-body",
+        "@media screen >> .box-dialog--move .box-dialog-close",
+        "@media screen >> .box-dialog--move .box-dialog-heading",
+        "@media screen >> .box-dialog--move .box-dialog-location-flow",
+        "@media screen >> .box-dialog--move .inline-error",
+        "@media screen >> .box-dialog--move .move-destination",
+        "@media screen >> .box-dialog--move .move-fields",
+        "@media screen >> .box-dialog--move .move-subject-panel",
+        "@media screen >> .box-dialog--move .utility-dialog-identity",
+        "@media screen >> .box-dialog--qr .qr-label-selection-actions",
+        "@media screen >> .box-dialog--qr .qr-label-selection-panel",
+        "@media screen >> .box-dialog-backdrop:has(> :is(.box-dialog--move, .box-dialog--qr))",
+        "@media screen >> .move-current-zone",
+        "@media screen >> .move-history-count",
+        "@media screen >> .move-location-dates",
+        "@media screen >> .move-location-history",
+        "@media screen >> .move-location-history > p",
+        "@media screen >> .move-location-row",
+        "@media screen >> .move-location-row p",
+        "@media screen >> .utility-dialog-identity",
+        "@media screen >> .utility-qr-error",
+        "@media screen >> .utility-qr-error .inline-error",
+        "@media screen >> .utility-qr-physical",
+        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body"
+      ]
+    },
+    "src/components/quantitative-subculture.css": {
+      "--box-dialog-width": [
+        "620px"
+      ],
+      "--control-height": [
+        "44px"
+      ],
+      "@global": [
+        ".box-dialog.quantitative-subculture .box-dialog-heading h2",
+        ".quantitative-subculture .box-dialog-actions button",
+        ".quantitative-subculture .quantitative-subculture-child-heading button",
+        ".quantitative-subculture .quantitative-subculture-summary dl",
+        ".quantitative-subculture :is(button, input, select, textarea):disabled",
+        ".quantitative-subculture :is(button, input, select, textarea):focus-visible",
+        ".quantitative-subculture :is(input, select, textarea)",
+        ".quantitative-subculture input[aria-invalid=\"true\"]",
+        ".quantitative-subculture label",
+        ".quantitative-subculture textarea",
+        ".quantitative-subculture-add small",
+        ".quantitative-subculture-child-heading > div",
+        ".quantitative-subculture-child-heading h4",
+        ".quantitative-subculture-parent > span",
+        ".quantitative-subculture-parent small",
+        ".quantitative-subculture-parent strong",
+        ".quantitative-subculture-summary dd",
+        ".quantitative-subculture-summary dl > div",
+        ".quantitative-subculture-summary dt",
+        "@media (max-width: 639px) >> .quantitative-subculture :is(input, select, textarea)",
+        "@media (max-width: 639px) >> .quantitative-subculture-summary dl > div"
+      ],
+      "@layer": [
+        ".box-dialog-backdrop.quantitative-subculture-backdrop",
+        ".box-dialog.quantitative-subculture",
+        ".box-dialog.quantitative-subculture .box-dialog-form",
+        ".box-dialog.quantitative-subculture .box-dialog-heading",
+        ".box-dialog.quantitative-subculture .quantitative-subculture-body",
+        ".quantitative-subculture .box-dialog-actions",
+        ".quantitative-subculture .box-dialog-close",
+        ".quantitative-subculture .inline-error",
+        ".quantitative-subculture .quantitative-subculture-add",
+        ".quantitative-subculture .quantitative-subculture-add-button",
+        ".quantitative-subculture .quantitative-subculture-add-button:not(:disabled):active",
+        ".quantitative-subculture .quantitative-subculture-add-button:not(:disabled):hover",
+        ".quantitative-subculture .quantitative-subculture-child-heading",
+        ".quantitative-subculture .quantitative-subculture-children",
+        ".quantitative-subculture .quantitative-subculture-count",
+        ".quantitative-subculture .quantitative-subculture-help",
+        ".quantitative-subculture .quantitative-subculture-note",
+        ".quantitative-subculture .quantitative-subculture-parent",
+        ".quantitative-subculture .quantitative-subculture-row",
+        ".quantitative-subculture .quantitative-subculture-row + .quantitative-subculture-row",
+        ".quantitative-subculture .quantitative-subculture-rows",
+        ".quantitative-subculture .quantitative-subculture-zone",
+        ".quantitative-subculture-add-icon",
+        "@media (max-height: 600px) >> .box-dialog.quantitative-subculture .quantitative-subculture-body",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> .box-dialog.quantitative-subculture",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> .box-dialog.quantitative-subculture .box-dialog-heading",
+        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> .box-dialog.quantitative-subculture .quantitative-subculture-body",
+        "@media (max-width: 639px) >> .box-dialog-backdrop.quantitative-subculture-backdrop",
+        "@media (max-width: 639px) >> .box-dialog.quantitative-subculture",
+        "@media (max-width: 639px) >> .quantitative-subculture .quantitative-subculture-parent",
+        "@media (max-width: 639px) >> .quantitative-subculture .quantitative-subculture-row"
+      ]
+    },
+    "src/labo/colors.css": {
+      "--ln-accent": [
+        "#056d80",
+        "#77d0e0"
+      ],
+      "--ln-alive": [
+        "#17673f",
+        "#91dcb0"
+      ],
+      "--ln-alive-surface": [
+        "#203d31",
+        "#e6f5ec"
+      ],
+      "--ln-control-border": [
+        "#697783",
+        "#96a5b2"
+      ],
+      "--ln-dead": [
+        "#8f3028",
+        "#ffb1a5"
+      ],
+      "--ln-dead-surface": [
+        "#492d2d",
+        "#fff0ec"
+      ],
+      "--ln-divider": [
+        "#7d8b98",
+        "#858f99"
+      ],
+      "--ln-elevation-overlay": [
+        "0 12px 32px rgb(0 0 0 / 48%)",
+        "0 12px 32px rgb(23 33 43 / 16%)"
+      ],
+      "--ln-ephyrae": [
+        "#993d27",
+        "#ffbdab"
+      ],
+      "--ln-ephyrae-surface": [
+        "#48312a",
+        "#fff0e9"
+      ],
+      "--ln-focus": [
+        "#006f99",
+        "#82d9ff"
+      ],
+      "--ln-info": [
+        "#075d72",
+        "#92d8ea"
+      ],
+      "--ln-info-surface": [
+        "#213d49",
+        "#edf7fa"
+      ],
+      "--ln-neutral": [
+        "#4c5965",
+        "#c4cfda"
+      ],
+      "--ln-neutral-surface": [
+        "#303b48",
+        "#edf1f3"
+      ],
+      "--ln-on-accent": [
+        "#10232b",
+        "#ffffff"
+      ],
+      "--ln-surface-canvas": [
+        "#111820",
+        "#ffffff"
+      ],
+      "--ln-surface-overlay": [
+        "#24313d",
+        "#ffffff"
+      ],
+      "--ln-surface-panel": [
+        "#1b2530",
+        "#f7f9fa"
+      ],
+      "--ln-temperature": [
+        "#485e35",
+        "#b9d69f"
+      ],
+      "--ln-temperature-surface": [
+        "#313e29",
+        "#ecf2e7"
+      ],
+      "--ln-text": [
+        "#17212b",
+        "#f1f5f8"
+      ],
+      "--ln-text-secondary": [
+        "#4c5965",
+        "#b6c4cf"
+      ],
+      "--ln-warning": [
+        "#805100",
+        "#f8cf82"
+      ],
+      "--ln-warning-surface": [
+        "#43351e",
+        "#fff4d8"
+      ]
+    },
+    "src/labo/tokens.css": {
+      "--ln-focus-offset": [
+        "2px"
+      ],
+      "--ln-focus-width": [
+        "2px"
+      ],
+      "--ln-radius-control": [
+        "6px"
+      ],
+      "--ln-radius-panel": [
+        "8px"
+      ],
+      "--ln-radius-pill": [
+        "999px"
+      ],
+      "--ln-radius-small": [
+        "4px"
+      ],
+      "--ln-space-1": [
+        "4px"
+      ],
+      "--ln-space-12": [
+        "48px"
+      ],
+      "--ln-space-2": [
+        "8px"
+      ],
+      "--ln-space-3": [
+        "12px"
+      ],
+      "--ln-space-4": [
+        "16px"
+      ],
+      "--ln-space-6": [
+        "24px"
+      ],
+      "--ln-space-8": [
+        "32px"
+      ],
+      "--ln-target-standard": [
+        "40px"
+      ],
+      "--ln-target-touch": [
+        "48px"
+      ],
+      "--ln-type-body": [
+        "1rem"
+      ],
+      "--ln-type-caption": [
+        "0.75rem"
+      ],
+      "--ln-type-heading": [
+        "1.25rem"
+      ],
+      "--ln-type-label": [
+        "0.875rem"
+      ],
+      "--ln-type-title": [
+        "1.75rem"
+      ],
+      "--ln-z-dialog": [
+        "30"
+      ],
+      "--ln-z-notice": [
+        "40"
+      ],
+      "--ln-z-popover": [
+        "20"
+      ],
+      "--ln-z-sticky": [
+        "10"
+      ]
+    },
+    "src/styles/base.css": {
+      "background": [
+        "#bfe7ef"
+      ],
+      "font-size": [
+        "15px",
+        "2.25rem"
+      ]
+    },
+    "src/styles/components/audit-timeline.css": {
+      "border-radius": [
+        "2px"
+      ]
+    },
+    "src/styles/components/biological-trend-chart.css": {
+      "--chart-axis-size": [
+        "0.64rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "--chart-date-size": [
+        "0.58rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "--chart-legend-size": [
+        "0.66rem",
+        "0.7rem",
+        "0.8125rem"
+      ],
+      "--chart-location-size": [
+        "0.59rem",
+        "0.62rem",
+        "0.75rem"
+      ],
+      "border-radius": [
+        "50%"
+      ],
+      "fill": [
+        "rgb(0 0 0 / 4%)"
+      ],
+      "font-size": [
+        "0.52rem"
+      ],
+      "stroke": [
+        "rgb(16 25 35 / 30%)"
+      ],
+      "z-index": [
+        "3"
+      ]
+    },
+    "src/styles/components/buttons.css": {
+      "border-radius": [
+        "10px"
+      ],
+      "z-index": [
+        "-1"
+      ]
+    },
+    "src/styles/components/chart-window-controls.css": {
+      "z-index": [
+        "1",
+        "2"
+      ]
+    },
+    "src/styles/components/entity-header.css": {
+      "--entity-columns": [
+        "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
+      ],
+      "background": [
+        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
+      ],
+      "font-size": [
+        "2.5rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
+    "src/styles/components/lab-dialogs.css": {
+      "--box-dialog-width": [
+        "480px",
+        "640px",
+        "760px"
+      ]
+    },
+    "src/styles/components/modals.css": {
+      "background": [
+        "rgb(12 32 41 / 76%)",
+        "rgb(236 243 247 / 78%)",
+        "rgb(236 243 247 / 82%)"
+      ],
+      "box-shadow": [
+        "inset 0 -2px 0 var(--color-primary)"
+      ],
+      "z-index": [
+        "1000"
+      ]
+    },
+    "src/styles/components/popovers.css": {
+      "font-size": [
+        "0.95rem"
+      ],
+      "z-index": [
+        "180"
+      ]
+    },
+    "src/styles/components/probe-charts.css": {
+      "--series-color": [
+        "#008300",
+        "#1baf7a",
+        "#2a78d6",
+        "#6250d6",
+        "#e34948",
+        "#e87ba4",
+        "#eb6834",
+        "#eda100"
+      ],
+      "border-radius": [
+        "2px",
+        "50%"
+      ],
+      "z-index": [
+        "2"
+      ]
+    },
+    "src/styles/components/qr-label.css": {
+      "--qr-label-border": [
+        "#111"
+      ],
+      "--qr-label-image-size": [
+        "112px",
+        "48px",
+        "58px"
+      ],
+      "--qr-label-padding": [
+        "6px"
+      ],
+      "background": [
+        "#fff"
+      ],
+      "color": [
+        "#000",
+        "#111",
+        "#4b5563"
+      ],
+      "font-size": [
+        "0.62rem",
+        "0.8rem",
+        "max(4px, var(--label-preview-font-size))",
+        "max(4px, var(--label-preview-species-font-size))"
+      ]
+    },
+    "src/styles/components/states.css": {
+      "background": [
+        "#e8f0f3",
+        "linear-gradient( 100deg, transparent 20%, rgb(255 255 255 / 68%) 42%, transparent 64% )"
+      ],
+      "font-size": [
+        "1.6rem"
+      ]
+    },
+    "src/styles/layout.css": {
+      "--sidebar-border-width": [
+        "1px"
+      ],
+      "--sidebar-icon-axis": [
+        "34px"
+      ],
+      "--sidebar-icon-slot": [
+        "38px"
+      ],
+      "font-size": [
+        "1.65rem"
+      ],
+      "z-index": [
+        "25",
+        "30",
+        "80"
+      ]
+    },
+    "src/styles/pages/administration.css": {
+      "--box-dialog-width": [
+        "520px",
+        "620px"
+      ],
+      "--inventory-columns": [
+        "32px minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px",
+        "minmax(140px, 1fr) minmax(190px, 1.45fr) minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px",
+        "minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px"
+      ],
+      "--inventory-min-width": [
+        "660px",
+        "692px",
+        "710px"
+      ],
+      "background": [
+        "rgb(22 39 46 / 32%)"
+      ],
+      "border-radius": [
+        "10px"
+      ],
+      "box-shadow": [
+        "0 1px 2px rgb(20 45 55 / 20%)",
+        "inset 2px 0 0 var(--color-muted)",
+        "inset 2px 0 0 var(--color-primary)",
+        "inset 2px 0 0 var(--inventory-state-color)"
+      ],
+      "font-size": [
+        "0.56rem",
+        "0.62em",
+        "0.6rem",
+        "0.96rem",
+        "1.15rem",
+        "1.18rem"
+      ],
+      "z-index": [
+        "260"
+      ]
+    },
+    "src/styles/pages/box-detail.css": {
+      "--entity-columns": [
+        "minmax(0, 1fr) 48px",
+        "minmax(300px, 1.25fr) 92px minmax(330px, 1fr) minmax(156px, auto)"
+      ],
+      "--metric-background": [
+        "rgb(255 255 255 / 72%)"
+      ],
+      "font-size": [
+        "0.85rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
+    "src/styles/pages/box-insights.css": {
+      "z-index": [
+        "2",
+        "5"
+      ]
+    },
+    "src/styles/pages/exports-labels.css": {
+      "--label-selection-clearance": [
+        "calc( 150px + var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) )"
+      ],
+      "border-radius": [
+        "calc(var(--radius-md) * 2)"
+      ],
+      "font-size": [
+        "0.69rem",
+        "0.71rem",
+        "0.94rem",
+        "0.98rem",
+        "1.04rem",
+        "1.15rem"
+      ],
+      "z-index": [
+        "-1",
+        "16",
+        "90"
+      ]
+    },
+    "src/styles/pages/login.css": {
+      "font-size": [
+        "2.5rem"
+      ]
+    },
+    "src/styles/pages/overview.css": {
+      "border-radius": [
+        "5px"
+      ],
+      "font-size": [
+        "0.96rem",
+        "0.98rem",
+        "1.6rem"
+      ]
+    },
+    "src/styles/pages/pilotage.css": {
+      "--scan-frame-height": [
+        "110px"
+      ],
+      "--scan-frame-width": [
+        "150px"
+      ],
+      "--scan-height": [
+        "150px",
+        "174px",
+        "min(58vw, 214px)"
+      ],
+      "--scan-width": [
+        "190px",
+        "220px",
+        "min(76vw, 280px)"
+      ],
+      "background": [
+        "#29abcd",
+        "rgb(16 25 35 / 76%)",
+        "rgb(255 255 255 / 72%)",
+        "rgb(255 255 255 / 90%)"
+      ],
+      "border-color": [
+        "rgb(13 120 144 / 18%)"
+      ],
+      "box-shadow": [
+        "0 0 14px rgb(41 171 205 / 90%)"
+      ],
+      "outline": [
+        "2px solid rgb(13 120 144 / 34%)"
+      ],
+      "z-index": [
+        "1",
+        "2",
+        "220",
+        "221",
+        "230",
+        "3"
+      ]
+    },
+    "src/styles/pages/profile.css": {
+      "font-size": [
+        "1.45rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
+    "src/styles/pages/zones.css": {
+      "background": [
+        "#dcebef",
+        "rgb(255 255 255 / 88%)"
+      ],
+      "border-radius": [
+        "calc(var(--radius-sm) - 2px)"
+      ],
+      "box-shadow": [
+        "0 8px 22px rgb(15 55 68 / 7%)"
+      ],
+      "font-size": [
+        "0.64rem",
+        "0.67rem",
+        "0.87rem",
+        "1.08rem",
+        "1.16rem",
+        "1.22rem",
+        "11px",
+        "smaller"
+      ]
+    },
+    "src/styles/responsive/phone.css": {
+      "--control-height": [
+        "50px"
+      ],
+      "--entity-columns": [
+        "minmax(0, 1fr) 48px"
+      ],
+      "--phone-nav-clearance": [
+        "calc(100px + env(safe-area-inset-bottom))"
+      ],
+      "--phone-qr-size": [
+        "76px"
+      ],
+      "background": [
+        "rgb(255 255 255 / 96%)"
+      ],
+      "font-size": [
+        "1.5rem",
+        "1.7rem",
+        "14px"
+      ],
+      "z-index": [
+        "1",
+        "100"
+      ]
+    },
+    "src/styles/responsive/print.css": {
+      "background": [
+        "#fff",
+        "white"
+      ],
+      "color": [
+        "#000"
+      ]
+    },
+    "src/styles/responsive/tablet.css": {
+      "--control-height": [
+        "48px"
+      ],
+      "--entity-columns": [
+        "minmax(0, 1fr) 92px",
+        "minmax(250px, 1.15fr) 76px minmax(260px, 0.95fr) 126px",
+        "minmax(280px, 1fr) minmax(320px, 1fr) 130px"
+      ],
+      "--qr-label-image-size": [
+        "54px"
+      ],
+      "--qr-label-padding": [
+        "4px"
+      ],
+      "--tablet-rail-target": [
+        "56px"
+      ],
+      "--tablet-rail-width": [
+        "88px"
+      ],
+      "background": [
+        "#fff"
+      ],
+      "font-size": [
+        "1.65rem",
+        "2.2rem"
+      ],
+      "z-index": [
+        "50"
+      ]
+    }
+  }
+}

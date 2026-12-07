@@ -1,0 +1,6 @@
+@layer components {
+  .card {
+    border-radius: var(--card-radius);
+    --card-radius: 8px;
+  }
+}

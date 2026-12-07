@@ -1,0 +1,6 @@
+@layer components {
+  .palette-user {
+    color: var(--palette-blue-500);
+    --palette-oops: auto;
+  }
+}

@@ -1,0 +1,16 @@
+.legacy-panel {
+  color: #fff;
+  font-size: 13px;
+}
+
+.new-panel {
+  color: #123456;
+  font-size: 14px;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 30%);
+  z-index: 50;
+}
+
+body {
+  margin: 0;
+}
