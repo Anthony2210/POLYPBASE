@@ -247,9 +247,22 @@ jobs:
 
       - name: Run required Chromium regressions
         id: browser
+        env:
+          POLYPBASE_OVERVIEW_EVIDENCE_DIR: ${{ runner.temp }}/overview-demo
         run: |
           node scripts/run-browser-regressions.mjs
           echo 'verified=true' >> "$GITHUB_OUTPUT"
+
+      - name: Upload Overview demo evidence
+        if: steps.browser.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: overview-planning-demo
+          path: |
+            ${{ runner.temp }}/overview-demo/planning-desktop.png
+            ${{ runner.temp }}/overview-demo/planning-tablet.png
+            ${{ runner.temp }}/overview-demo/planning-print.pdf
+          if-no-files-found: error
 
   backend:
     name: Backend checks

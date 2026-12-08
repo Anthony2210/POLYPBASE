@@ -1,6 +1,6 @@
 // From frontend/: node --test scripts/qa-overview-movements-browser.mjs
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -125,6 +125,7 @@ function overviewBox(isAlpha, partial, redacted) {
     earliest_biological_measurement_on: earliest,
     global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
     species_name: 'Synthetic species',
+    species_id: 14,
     strain_code: 'QA-STRAIN',
     planned_weekday: null,
     weekly_status: 'no_day',
@@ -170,7 +171,10 @@ function weeklyBox(
 let vite, server, cacheDir, evidenceDir, browser, origin;
 before(async () => {
   cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-vite-'));
-  if (process.env.POLYPBASE_OVERVIEW_SCREENSHOTS === '1') {
+  if (process.env.POLYPBASE_OVERVIEW_EVIDENCE_DIR) {
+    evidenceDir = process.env.POLYPBASE_OVERVIEW_EVIDENCE_DIR;
+    await mkdir(evidenceDir, { recursive: true });
+  } else if (process.env.POLYPBASE_OVERVIEW_SCREENSHOTS === '1') {
     evidenceDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-evidence-'));
     console.log(`Overview screenshots: ${evidenceDir}`);
   }
@@ -508,9 +512,8 @@ for (const [device, options] of [
     if (device !== 'phone') await screenshot(page, `weekly-${device}`);
     if (device === 'desktop') await anomalies.press('Enter');
     else await anomalies.tap();
-    await page
-      .getByText('Missing records: weeks of 28 Sept and 21 Sept')
-      .waitFor();
+    await page.locator('article.is-missed').waitFor();
+    assert.equal(await page.getByText(/Missing records?:/).count(), 0);
     assert.equal(await page.getByText(/\d{4}-W\d{2}/).count(), 0);
     assert.equal(
       await page.getByRole('button', { name: 'Edit planning' }).count(),
@@ -547,7 +550,8 @@ for (const tablet of [false, true]) {
     const toggle = page.getByRole('button', { name: 'Edit planning' });
     await toggle.waitFor();
     const requestsBefore = overviewRequests.length;
-    await screenshot(page, `planning-before-${device}`);
+    assert.equal(await cardSpeciesLinks(page), tablet ? 0 : 4);
+    if (!tablet) await screenshot(page, 'planning-desktop');
     if (tablet) await toggle.tap();
     else await toggle.press('Enter');
     const toolbar = page.getByRole('region', { name: 'Edit planning' });
@@ -556,7 +560,10 @@ for (const tablet of [false, true]) {
     });
     if (tablet) await selectGroup.tap();
     else await selectGroup.press('Enter');
-    await toolbar.getByText('Selected: 2').waitFor();
+    await toolbar.getByText('2 boxes selected').waitFor();
+    assert.equal(await page.getByRole('article').count(), 0);
+    assert.equal(await page.locator('.overview-mini-chart').count(), 0);
+    if (tablet) await screenshot(page, 'planning-tablet');
     await toolbar.getByRole('combobox').selectOption('6');
     await toolbar.getByRole('button', { name: 'Apply' }).click();
     let confirmation = page.getByRole('dialog', { name: 'Confirm record day' });
@@ -565,9 +572,9 @@ for (const tablet of [false, true]) {
       .waitFor();
     assert.deepEqual(planningWrites, []);
     await confirmation.getByRole('button', { name: 'Apply' }).click();
-    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+    await toolbar.getByText('0 boxes selected').waitFor();
     assert.deepEqual(planningWrites, [
-      { box_ids: [903, 901], planned_weekday: 6 },
+      { box_ids: [901, 903], planned_weekday: 6 },
     ]);
     assert.equal(overviewRequests.length, requestsBefore + 1);
     assert.equal(
@@ -599,8 +606,6 @@ for (const tablet of [false, true]) {
       .getByText('Set the record day for 1 box to No day?')
       .waitFor();
     await confirmation.getByRole('button', { name: 'Apply' }).click();
-    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-    await page.getByRole('button', { name: 'Anomalies: 2' }).waitFor();
     await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
     await picker
       .getByRole('button', { name: 'No day', pressed: true })
@@ -611,17 +616,66 @@ for (const tablet of [false, true]) {
     });
     assert.equal(planningWrites.length, 2);
     assert.equal(overviewRequests.length, requestsBefore + 2);
-    const missedCard = page.getByRole('article').filter({ has: picker });
-    await missedCard
-      .getByText('Missing records: weeks of 28 Sept and 21 Sept')
+    if (tablet) await toggle.tap();
+    else await toggle.press('Enter');
+    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
+    await page.getByRole('button', { name: 'Anomalies: 2' }).waitFor();
+    await page
+      .locator('article.is-missed')
+      .filter({ hasText: 'QA-ALPHA-903' })
       .waitFor();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     );
-    await screenshot(missedCard, `planning-after-${device}`);
+    if (!tablet) await verifyPlanningPdf(page);
   });
+}
+
+function cardSpeciesLinks(page) {
+  return page
+    .getByRole('article')
+    .getByRole('link', { name: 'Synthetic species' })
+    .count();
+}
+
+async function verifyPlanningPdf(page) {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-print-called', 'yes');
+  });
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  assert.equal(
+    await page.locator('body').getAttribute('data-print-called'),
+    'yes',
+  );
+  await page.emulateMedia({ media: 'print' });
+  const sheet = page.locator('.overview-print-plan');
+  await sheet
+    .getByRole('heading', { name: 'Weekly record schedule' })
+    .waitFor();
+  assert.equal(await sheet.getByRole('columnheader').count(), 7);
+  assert.match(
+    await sheet.textContent(),
+    /Synthetic Alpha Lab.*28 September.*4 October 2026/,
+  );
+  assert.equal(await sheet.getByText('QA-ALPHA-903').count(), 0);
+  assert.equal(await sheet.getByText('QA-ALPHA-901').count(), 1);
+  assert.equal(await page.getByRole('article').count(), 0);
+  const pdf = await page.pdf({
+    preferCSSPageSize: true,
+    ...(evidenceDir ? { path: join(evidenceDir, 'planning-print.pdf') } : {}),
+  });
+  const size = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(
+    pdf.toString('latin1'),
+  );
+  assert.ok(
+    size &&
+      Math.abs(Number(size[1]) - 842) < 3 &&
+      Math.abs(Number(size[2]) - 595) < 3,
+    'A4 landscape page size',
+  );
+  await page.emulateMedia({ media: 'screen' });
 }
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {
