@@ -1049,7 +1049,7 @@ test('Box keeps tablet and phone touch targets, visible tools, and container fal
 
   const wide = declarations(
     headerRules,
-    '.header[data-layout="tablet"] .grid',
+    '.header[data-layout="tablet"] .grid:has(> .tools)',
     tablet,
     (rule) =>
       rule.conditions.includes('@container box-header (width >= 36rem)'),

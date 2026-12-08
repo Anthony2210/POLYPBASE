@@ -42,7 +42,9 @@ function actionsFor(
   return [
     ...(write
       ? [
-          { action: 'qr' as const, label: t('qrLabelTitle') },
+          ...(active
+            ? [{ action: 'qr' as const, label: t('qrLabelTitle') }]
+            : []),
           { action: 'move' as const, label: t('moveAction') },
           ...(active
             ? [{ action: 'subculture' as const, label: t('subcultureAction') }]
@@ -87,19 +89,20 @@ function renderHeader({
     speciesHref: null,
     statusTone: active ? 'alive' : 'dead',
     statusLabel: active ? t('boxHeaderTrackingActive') : 'Inactive',
-    qr: write
-      ? {
-          item: {
-            globalCode: 'DEMO-AAU-1.001',
-            qrImageUrl: '/api/boxes/7/qr.svg',
-          } as BoxHeaderProps['qr'] extends infer Q
-            ? Q extends { item: infer I }
-              ? I
-              : never
-            : never,
-          scanUrl: '/bac/7',
-        }
-      : null,
+    qr:
+      write && active
+        ? {
+            item: {
+              globalCode: 'DEMO-AAU-1.001',
+              qrImageUrl: '/api/boxes/7/qr.svg',
+            } as BoxHeaderProps['qr'] extends infer Q
+              ? Q extends { item: infer I }
+                ? I
+                : never
+              : never,
+            scanUrl: '/bac/7',
+          }
+        : null,
     actions: actionsFor(t, { active, busy, write, status }),
     onAction,
     isBoxActive: active,
@@ -141,53 +144,35 @@ describe('BoxHeader fields', () => {
     });
   }
 
-  for (const layout of ['desktop', 'tablet'] as const) {
-    it(`starts the ${layout} info row with tracking, in product order`, () => {
+  it.each(layouts)(
+    'starts the %s info row with location and no tracking field',
+    (layout) => {
       const { container } = renderHeader({ layout });
       expect(labels(container)).toEqual([
-        'Suivi',
         'Emplacement',
         'Jour de relevé',
         'Température (°C)',
         'Salinité (PSU)',
         'Premier relevé',
       ]);
-      const tracking = screen.getByText('Actif');
-      expect(tracking.tagName).toBe('DD');
-      expect(tracking.dataset.tone).toBe('alive');
-    });
-  }
+      expect(screen.queryByText('Suivi actif')).toBeNull();
+    },
+  );
 
-  it('shows the existing word and tone for an inactive box', () => {
-    renderHeader({ active: false });
-    expect(fieldValue('Suivi')).toBe('Inactive');
-    expect(screen.getByText('Inactive').dataset.tone).toBe('dead');
-  });
-
-  it('phone uses short labels with units and retains tracking and first record', () => {
+  it('phone uses short labels with units', () => {
     const { container } = renderHeader({ layout: 'phone' });
-    expect(labels(container)).toEqual([
-      'Suivi',
-      'Emplacement',
-      'Jour de relevé',
-      'Température (°C)',
-      'Salinité (PSU)',
-      'Premier relevé',
-    ]);
     const visible = Array.from(
       container.querySelectorAll('dt'),
       (term) =>
         (term.querySelector('[aria-hidden="true"]') ?? term).textContent,
     );
     expect(visible).toEqual([
-      'Suivi',
       'Empl.',
       'Jour',
       'Temp. (°C)',
       'Salin. (PSU)',
       'Premier relevé',
     ]);
-    expect(fieldValue('Suivi')).toBe('Actif');
   });
 
   it.each([
@@ -195,13 +180,14 @@ describe('BoxHeader fields', () => {
     ['warning', 'À vérifier'],
     ['dead', 'Inactive'],
   ] as const)(
-    'gives the tracking rule the same %s tone as the tracking word',
+    'keeps the %s tracking rule with a text alternative',
     (statusTone, statusLabel) => {
       const { container } = renderHeader({ statusTone, statusLabel });
       const rule = container.querySelector('.box-tracking-rule');
-      expect(rule?.getAttribute('aria-hidden')).toBe('true');
       expect(rule?.getAttribute('data-tone')).toBe(statusTone);
-      expect(screen.getByText(statusLabel).dataset.tone).toBe(statusTone);
+      expect(rule?.querySelector('.sr-only')?.textContent).toBe(
+        `Suivi : ${statusLabel}`,
+      );
     },
   );
 
@@ -360,7 +346,7 @@ describe('BoxHeader QR and actions', () => {
       ).toEqual(
         active
           ? ['QR code label', 'Move', 'Transplanting', 'Disable tracking']
-          : ['QR code label', 'Move', 'Enable tracking'],
+          : ['Move', 'Enable tracking'],
       );
     });
   }

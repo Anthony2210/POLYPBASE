@@ -403,6 +403,45 @@ describe('BoxPage header actions by layout', () => {
     },
   );
 
+  it.each(['active', 'pending_review', 'inactive'])(
+    'shows the desktop QR only for an active or pending box (%s)',
+    async (status) => {
+      layout = 'desktop';
+      const box = {
+        ...makeBox({ status }),
+        qr_image_url: '/api/boxes/17/qr.svg',
+        scan_url: '/bac/demo-box',
+      };
+      const header = await renderBoxPage({ box, profile: admin() });
+      const qr = header.queryByRole('button', { name: /QR.*ATL-AAU-1\.001/ });
+      if (status === 'inactive') {
+        expect(qr).toBeNull();
+        expect(
+          header
+            .getByRole('heading', { name: 'ATL-AAU-1.001' })
+            .closest('header')
+            ?.querySelector('.box-header-tools'),
+        ).toBeNull();
+      } else {
+        expect(qr?.classList.contains('box-hero-qr')).toBe(true);
+      }
+    },
+  );
+
+  it('offers no QR action for an inactive box on the phone', async () => {
+    layout = 'phone';
+    const box = {
+      ...makeBox({ status: 'inactive' }),
+      qr_image_url: '/api/boxes/17/qr.svg',
+      scan_url: '/bac/demo-box',
+    };
+    const header = await renderBoxPage({ box, profile: admin() });
+    fireEvent.click(header.getByRole('button', { name: /ATL-AAU-1\.001$/ }));
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Déplacer', 'Réactiver le suivi']);
+  });
+
   it('desktop deactivation asks for confirmation before calling the API', async () => {
     layout = 'desktop';
     const onDeactivateBox = vi.fn(async () => {});

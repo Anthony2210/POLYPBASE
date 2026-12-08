@@ -499,7 +499,7 @@ export default function BoxPage({
   const lastComment = getLatestComment(measurements, box);
   const summaryComment = weeklyMeasurement?.notes?.trim() || lastComment;
   const qr =
-    'qr_image_url' in box
+    box.status !== 'inactive' && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
       : null;
   const lineage = getBoxLineage(box);

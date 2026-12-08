@@ -11,7 +11,7 @@
     container: box-header / inline-size;
     position: relative;
     min-width: 0;
-    padding: var(--space-4);
+    padding: var(--space-5);
     background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -23,7 +23,7 @@
   }
 
   .header[data-layout="desktop"] {
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-5) var(--space-6);
   }
 
   .header[data-layout="phone"] {
@@ -39,11 +39,11 @@
       "identity tools"
       "fields fields";
     align-items: start;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   .header[data-layout="phone"] .grid {
-    gap: var(--space-1) var(--space-2);
+    gap: var(--space-2);
   }
 
   /* Tablet icon buttons need a row of their own on a narrow header. */
@@ -55,12 +55,23 @@
   /* Desktop: small QR, code and species on the left, actions on the right,
      and the info row across the full width. */
   .header[data-layout="desktop"] .grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity actions"
+      "fields fields";
+    align-items: center;
+  }
+
+  .header[data-layout="desktop"] .grid:has(> .tools) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "tools identity actions"
       "fields fields fields";
-    align-items: center;
-    column-gap: var(--space-4);
+  }
+
+  .header:not([data-layout="desktop"]) .grid:not(:has(> .tools)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "fields";
   }
 
   .identity {
@@ -81,7 +92,7 @@
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--color-ink);
-    font-size: var(--font-size-ui-150);
+    font-size: var(--font-size-ui-135);
     font-style: italic;
     font-weight: var(--font-weight-heavy);
     line-height: var(--line-height-single);
@@ -98,7 +109,7 @@
 
   .species {
     overflow-wrap: anywhere;
-    font-size: var(--font-size-ui-100);
+    font-size: var(--font-size-ui-090);
     font-style: italic;
   }
 
@@ -249,9 +260,9 @@
   }
 
   .header[data-layout="phone"] .fields {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    align-items: baseline;
+    gap: var(--space-2);
     line-height: var(--line-height-compact);
   }
 
@@ -260,7 +271,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
-    column-gap: var(--space-6);
+    column-gap: var(--space-8);
     row-gap: var(--space-2);
   }
 
@@ -283,10 +294,6 @@
     gap: var(--space-1);
   }
 
-  .header[data-layout="phone"] .value {
-    font-size: var(--font-size-ui-090);
-  }
-
   .label {
     color: var(--color-muted);
     font-size: var(--font-size-ui-078);
@@ -300,19 +307,19 @@
   .value {
     margin: 0;
     color: var(--color-ink);
-    font-size: var(--font-size-ui-100);
-    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-ui-090);
+    font-weight: var(--font-weight-semibold-strong);
   }
 
-  :is(.value, .statusRule)[data-tone="alive"] {
+  .statusRule[data-tone="alive"] {
     color: var(--color-success);
   }
 
-  :is(.value, .statusRule)[data-tone="warning"] {
+  .statusRule[data-tone="warning"] {
     color: var(--color-warning);
   }
 
-  :is(.value, .statusRule)[data-tone="dead"] {
+  .statusRule[data-tone="dead"] {
     color: var(--color-muted);
   }
 
@@ -331,16 +338,16 @@
 
   @container box-header (width >= 36rem) {
     .code {
-      font-size: var(--font-size-ui-220);
+      font-size: var(--font-size-ui-150);
     }
 
     /* One row of content-sized columns spread across the header. */
     .fields {
-      grid-template-columns: repeat(6, auto);
+      grid-template-columns: repeat(5, auto);
       justify-content: space-between;
     }
 
-    .header[data-layout="tablet"] .grid {
+    .header[data-layout="tablet"] .grid:has(> .tools) {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "identity tools" "fields fields";
     }
@@ -348,13 +355,18 @@
 
   @container box-header (width >= 56rem) {
     .code {
-      font-size: var(--font-size-ui-250);
+      font-size: var(--font-size-ui-200);
     }
   }
 
   /* Narrow desktop: actions move under the identity instead of squeezing it. */
   @container box-header (width < 48rem) {
     .header[data-layout="desktop"] .grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "identity" "actions" "fields";
+    }
+
+    .header[data-layout="desktop"] .grid:has(> .tools) {
       grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas:
         "tools identity"

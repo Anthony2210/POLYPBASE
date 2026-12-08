@@ -31,7 +31,7 @@ export interface BoxHeaderProps {
   speciesHref: string | null;
   onOpenSpecies?: () => void;
   statusTone: BoxStatusTone;
-  /** The tracking value shown in the info row ("Actif", "Inactive", ...). */
+  /** Text alternative for the colored tracking rule. */
   statusLabel: string;
   /** The DNA proof control or read-only state, next to the code. */
   dnaBadge?: ReactNode;
@@ -63,7 +63,6 @@ type HeaderField = BoxHeaderField & {
   /** Phone label; the full label stays available to assistive technology. */
   shortLabel?: string;
   hook?: string;
-  tone?: BoxStatusTone;
   controlId?: string;
   content?: ReactNode;
 };
@@ -116,14 +115,7 @@ export default function BoxHeader({
   const menuActions = actions
     .filter((item) => item.action === 'tracking' && isBoxActive)
     .map((item) => ({ ...item, danger: true }));
-  const trackingField: HeaderField = {
-    key: 'tracking',
-    label: t('boxHeaderTracking'),
-    value: statusLabel,
-    tone: statusTone,
-  };
   const fields: HeaderField[] = [
-    trackingField,
     {
       ...location,
       key: 'location',
@@ -213,6 +205,13 @@ export default function BoxHeader({
     );
   });
 
+  const hasTabletActions =
+    layout === 'tablet' && (actionButtons.length > 0 || moreMenu !== null);
+  const hasTools = isPhone
+    ? actions.length > 0
+    : qr != null || hasTabletActions;
+  const trackingText = `${t('boxHeaderTracking')} : ${statusLabel}`;
+
   return (
     <header className={styles.header} data-layout={layout}>
       <div className={styles.grid}>
@@ -234,41 +233,45 @@ export default function BoxHeader({
           <div
             className={`${styles.statusRule} box-tracking-rule`}
             data-tone={statusTone}
-            aria-hidden="true"
-          />
+            title={trackingText}
+          >
+            <span className="sr-only">{trackingText}</span>
+          </div>
         </div>
 
-        <div className={`${styles.tools} box-header-tools`}>
-          {!isPhone && qr ? (
-            <button
-              className={`${styles.qr} box-hero-qr`}
-              type="button"
-              aria-label={`${t('qrLabelTitle')} ${code}`}
-              title={qr.scanUrl}
-              onClick={() => onAction('qr')}
-            >
-              <QrLabel
-                altLabel={t('qrCode')}
-                item={qr.item}
-                showMetadata={false}
-                variant="trigger"
+        {hasTools ? (
+          <div className={`${styles.tools} box-header-tools`}>
+            {!isPhone && qr ? (
+              <button
+                className={`${styles.qr} box-hero-qr`}
+                type="button"
+                aria-label={`${t('qrLabelTitle')} ${code}`}
+                title={qr.scanUrl}
+                onClick={() => onAction('qr')}
+              >
+                <QrLabel
+                  altLabel={t('qrCode')}
+                  item={qr.item}
+                  showMetadata={false}
+                  variant="trigger"
+                />
+              </button>
+            ) : null}
+            {hasTabletActions ? (
+              <div className={`${styles.tabletActions} box-tablet-actions`}>
+                {actionButtons}
+                {moreMenu}
+              </div>
+            ) : null}
+            {isPhone && actions.length > 0 ? (
+              <RowActionMenu
+                actions={actions}
+                onAction={onAction}
+                ariaLabel={`${t('boxInventoryActions')} ${code}`}
               />
-            </button>
-          ) : null}
-          {layout === 'tablet' && (actionButtons.length > 0 || moreMenu) ? (
-            <div className={`${styles.tabletActions} box-tablet-actions`}>
-              {actionButtons}
-              {moreMenu}
-            </div>
-          ) : null}
-          {isPhone && actions.length > 0 ? (
-            <RowActionMenu
-              actions={actions}
-              onAction={onAction}
-              ariaLabel={`${t('boxInventoryActions')} ${code}`}
-            />
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <dl className={styles.fields}>
           {fields.map((field) => {
@@ -291,7 +294,7 @@ export default function BoxHeader({
                     label
                   )}
                 </dt>
-                <dd className={styles.value} data-tone={field.tone}>
+                <dd className={styles.value}>
                   {field.href ? (
                     <a
                       className={`entity-link${hook}`}

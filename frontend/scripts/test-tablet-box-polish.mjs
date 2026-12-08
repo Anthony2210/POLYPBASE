@@ -171,7 +171,7 @@ test('tablet header keeps its touch targets and moves its tools under the identi
   );
   assert.match(
     header,
-    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.header\[data-layout="tablet"\] \.grid \{[^}]*"identity tools" "fields fields"/,
+    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.header\[data-layout="tablet"\] \.grid:has\(> \.tools\) \{[^}]*"identity tools" "fields fields"/,
   );
   assert.match(
     header,
@@ -191,7 +191,7 @@ test('tablet header keeps its touch targets and moves its tools under the identi
   );
   // Tablet actions are text-only: the rotated subculture glyph is gone.
   assert.doesNotMatch(header, /\.subcultureGlyph/);
-  assert.match(header, /grid-template-columns: repeat\(6, auto\)/);
+  assert.match(header, /grid-template-columns: repeat\(5, auto\)/);
   assert.doesNotMatch(header, /display: none/);
   assert.match(
     resolveControlSizes(header),
