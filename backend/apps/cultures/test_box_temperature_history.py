@@ -116,6 +116,7 @@ class BoxTemperatureHistoryTests(TestCase):
                 "date": "2024-01-02",
                 "average_temperature_c": 0.0,
                 "computed_from_probes": False,
+                "probe_started": False,
                 "min_temperature_c": None,
                 "max_temperature_c": 0.0,
                 "zone_id": self.zone.pk,
@@ -123,6 +124,20 @@ class BoxTemperatureHistoryTests(TestCase):
             },
         )
         self.assertEqual(self.get("2024-01-03", "2024-01-03").json()["count"], 1)
+
+    def test_probe_started_marks_days_from_the_first_probe_day(self):
+        self.location(self.zone, "2024-01-01T00:00:00")
+        self.reading(self.zone, date(2024, 1, 2))
+        probe = self.reading(self.zone, date(2024, 1, 3))
+        probe.computed_from_probes = True
+        probe.save(update_fields=["computed_from_probes"])
+        # A later manual day sits in the probe era: a gap before it is an outage.
+        self.reading(self.zone, date(2024, 1, 5))
+        results = self.get("2024-01-01", "2024-01-06").json()["results"]
+        self.assertEqual(
+            [(p["date"], p["probe_started"]) for p in results],
+            [("2024-01-02", False), ("2024-01-03", True), ("2024-01-05", True)],
+        )
 
     def test_same_day_movement_both_zones_and_revisits_deduplicated(self):
         self.location(self.zone, "2024-01-01T12:00:00", "2024-01-03T12:00:00")

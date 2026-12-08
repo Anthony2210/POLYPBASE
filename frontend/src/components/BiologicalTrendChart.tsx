@@ -32,6 +32,7 @@ import type {
   TemperatureDisplayBounds,
 } from '../types';
 import {
+  bridgesToManualValue,
   resolveTemperatureGeometry,
   temperatureSpanPath,
 } from '../utils/temperatureGeometry';
@@ -82,6 +83,8 @@ export type TrendTemperature = TemperatureDisplayBounds & {
   zone_id?: number;
   zone_name?: string;
   computed_from_probes?: boolean;
+  // Server flag: on or after the zone's first probe-derived day (outage era).
+  probe_started?: boolean;
   source_kind?: string;
   // Week-only observation: `date` positions the marker and is never displayed as a day.
   // `id` is a reading id or a server setpoint key; synthetic setpoint weeks never
@@ -268,6 +271,8 @@ type TemperatureConnectionPoint = {
   stepX?: number;
   // Zone-change step: the movement instant, positioned by the renderer.
   stepDate?: string;
+  // Joins a manual value across days without data: no min/max band.
+  bridge?: boolean;
 };
 
 export function buildTemperatureConnections(
@@ -339,13 +344,13 @@ export function buildTemperatureConnections(
   return points.slice(1).flatMap<TemperatureConnectionPoint>((to, index) => {
     const from = points[index];
     // Like the probe curves, never draw across a period without data: a day
-    // covered by neither reading (its own day, or its whole ISO week) breaks the line.
-    if (
+    // covered by neither reading (its own day, or its whole ISO week) breaks the
+    // line, unless it reaches a manual value within one stay before probes.
+    const bridge =
       calendarDayNumber(to.week?.start ?? to.date) -
         calendarDayNumber(from.week?.end ?? from.date) >
-      1
-    )
-      return [];
+      1;
+    if (bridge && !bridgesToManualValue(from, to, locations, events)) return [];
     // Date-only and weekly samples cannot establish an instant within a gap day.
     const start = instant(from.week?.start ?? from.date);
     const endDate = to.week?.end ?? to.date;
@@ -359,7 +364,7 @@ export function buildTemperatureConnections(
       from.week && to.week
         ? steps.get(`${from.week.id}:${to.week.id}`)
         : undefined;
-    if (stepX != null) return [{ from, to, stepX }];
+    if (stepX != null) return [{ from, to, stepX, bridge }];
 
     // The temperature series is a step line: within one location it holds each
     // value horizontally and rises at the next reading; a move between different
@@ -369,7 +374,7 @@ export function buildTemperatureConnections(
     const stepDate = zoneChange
       ? lastMoveInstant(moveInstants, from.date, to.date)
       : undefined;
-    return [{ from, to, stepDate }];
+    return [{ from, to, stepDate, bridge }];
   });
 }
 
@@ -887,10 +892,10 @@ export default function BiologicalTrendChart({
   const temperatureBand = buildTemperatureBand(
     temperatureVisible && resolvedTemperatureGeometry
       ? resolvedTemperatureGeometry.connections.filter(
-          ({ from, to }) =>
-            from.zone_id === to.zone_id && !from.week && !to.week,
+          ({ from, to, bridge }) =>
+            from.zone_id === to.zone_id && !from.week && !to.week && !bridge,
         )
-      : temperatureConnections,
+      : temperatureConnections.filter(({ bridge }) => !bridge),
     xPosition,
     yTemperature,
   );

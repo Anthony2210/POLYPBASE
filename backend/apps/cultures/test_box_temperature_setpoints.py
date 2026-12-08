@@ -179,25 +179,30 @@ class BoxTemperatureSetpointTests(TestCase):
                 )
             previous = point
 
-    def test_fill_covers_the_gap_between_history_and_first_probe_data(self):
+    def test_fill_covers_historical_gaps_and_the_gap_before_probe_data(self):
         self.location(self.zone, "2026-01-01T12:00:00")
-        # The historical series ends with ISO week 6 (2026-02-02 to 02-08).
+        # Historical ISO weeks 2 (01-05 to 01-11) and 6 (02-02 to 02-08).
         self.reading(date(2026, 1, 7), "15.0")
         self.reading(date(2026, 2, 4), "15.0")
         self.daily(self.zone, date(2026, 3, 1), computed_from_probes=True)
         response = self.get()
         self.assertEqual(response.status_code, 200)
         points = response.json()["results"]
+        # December 7, 2026: the gap between two historical weeks shows the
+        # stay's setpoint; the historical weeks themselves stay untouched.
         self.assertEqual(
             [(point["interval_start"], point["interval_end"]) for point in points],
             [
+                ("2026-01-01", "2026-01-04"),
+                ("2026-01-12", "2026-01-18"),
+                ("2026-01-19", "2026-01-25"),
+                ("2026-01-26", "2026-02-01"),
                 ("2026-02-09", "2026-02-15"),
                 ("2026-02-16", "2026-02-22"),
                 ("2026-02-23", "2026-02-28"),
             ],
         )
-        self.assert_contiguous(points)
-        self.assertTrue(points)
+        self.assert_contiguous(points[4:])
         for point in points:
             self.assertEqual(point["source_kind"], "zone_setpoint")
             self.assertEqual(point["temperature_c"], "15.0")
@@ -206,7 +211,15 @@ class BoxTemperatureSetpointTests(TestCase):
             self.assertNotIn("evidence_count", point)
         self.assertEqual(
             [(point["iso_year"], point["iso_week"]) for point in points],
-            [(2026, 7), (2026, 8), (2026, 9)],
+            [
+                (2026, 1),
+                (2026, 3),
+                (2026, 4),
+                (2026, 5),
+                (2026, 7),
+                (2026, 8),
+                (2026, 9),
+            ],
         )
 
     def test_location_without_probe_data_keeps_its_setpoint_up_to_today(self):
@@ -273,12 +286,96 @@ class BoxTemperatureSetpointTests(TestCase):
         warm = [point for point in points if point["zone_id"] == self.warm_zone.pk]
         self.assertTrue(cabinet)
         self.assertTrue(warm)
-        self.assertEqual(cabinet[0]["interval_start"], "2026-02-09")
+        self.assertEqual(cabinet[0]["interval_start"], "2026-01-01")
         self.assertEqual(cabinet[-1]["interval_end"], "2026-03-31")
+        # The confirmed week (02-02 to 02-08) keeps its own value.
+        self.assertFalse(
+            [
+                point
+                for point in cabinet
+                if point["interval_start"] <= "2026-02-08"
+                and point["interval_end"] >= "2026-02-02"
+            ]
+        )
         self.assertTrue(all(point["temperature_c"] == "15.0" for point in cabinet))
         self.assertEqual(warm[0]["interval_start"], "2026-04-01")
         self.assertEqual(warm[-1]["interval_end"], "2026-10-15")
         self.assertTrue(all(point["temperature_c"] == "20.0" for point in warm))
+
+    def test_reconstructed_move_switches_setpoint_on_the_marker_day(self):
+        self.location(self.zone, "2026-01-01T00:00:00", "2026-02-23T00:00:00")
+        # Weeks 2 (15.0) and 8 (20.0) reconstruct a move 15 -> 20 between them.
+        self.reading(date(2026, 1, 7), "15.0")
+        self.reading(date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        ):
+            points = self.get().json()["results"]
+        gap = [
+            (point["zone_id"], point["interval_start"], point["interval_end"])
+            for point in points
+            if "2026-01-12" <= point["interval_start"] <= "2026-02-15"
+        ]
+        # The chart marker sits on 2026-01-29 (historicalMovementMarkerDate).
+        self.assertEqual(
+            gap,
+            [
+                (self.zone.pk, "2026-01-12", "2026-01-18"),
+                (self.zone.pk, "2026-01-19", "2026-01-25"),
+                (self.zone.pk, "2026-01-26", "2026-01-28"),
+                (self.warm_zone.pk, "2026-01-29", "2026-02-01"),
+                (self.warm_zone.pk, "2026-02-02", "2026-02-08"),
+                (self.warm_zone.pk, "2026-02-09", "2026-02-15"),
+            ],
+        )
+        switch = next(p for p in points if p["zone_id"] == self.warm_zone.pk)
+        self.assertEqual(switch["temperature_c"], "20.0")
+        self.assertFalse(
+            [p for p in points if "2026-02-16" <= p["interval_start"] <= "2026-02-22"]
+        )
+
+    def test_reconstructed_destination_holds_until_the_next_recorded_change(self):
+        # December 7, 2026: after the destination week, keep the reconstructed
+        # location's setpoint, never the recorded stay's, until a recorded change.
+        self.location(self.zone, "2026-01-01T00:00:00", "2026-03-16T00:00:00")
+        self.location(self.zero_zone, "2026-03-16T00:00:00", "2026-03-30T00:00:00")
+        self.reading(date(2026, 1, 7), "15.0")
+        self.reading(date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        ):
+            points = self.get().json()["results"]
+        after = [
+            (p["zone_id"], p["interval_start"], p["interval_end"])
+            for p in points
+            if p["interval_start"] >= "2026-02-23"
+        ]
+        self.assertEqual(
+            after,
+            [
+                (self.warm_zone.pk, "2026-02-23", "2026-03-01"),
+                (self.warm_zone.pk, "2026-03-02", "2026-03-08"),
+                (self.warm_zone.pk, "2026-03-09", "2026-03-15"),
+                # The next recorded stay keeps its own location's setpoint.
+                (self.zero_zone.pk, "2026-03-16", "2026-03-22"),
+                (self.zero_zone.pk, "2026-03-23", "2026-03-29"),
+            ],
+        )
+        self.assertEqual(after[0][0], self.warm_zone.pk)
+
+    def test_reconstructed_move_needs_the_institution_rule(self):
+        self.location(self.zone, "2026-01-01T00:00:00", "2026-02-23T00:00:00")
+        self.reading(date(2026, 1, 7), "15.0")
+        self.reading(date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.other.pk,
+        ):
+            points = self.get().json()["results"]
+        # Without a reconstructed move the gap keeps the stay's own setpoint.
+        self.assertEqual({p["zone_id"] for p in points}, {self.zone.pk})
 
     def test_zero_setpoint_is_displayed_and_a_blank_setpoint_fills_nothing(self):
         # Distinct recorded starts keep both open periods, like the bands.
@@ -619,13 +716,21 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual({point["zone_id"] for point in points}, {self.zone.pk})
 
     def test_query_count_stays_bounded_when_history_grows(self):
+        # Pin the institution rule: database ids differ between SQLite and PostgreSQL.
+        rule = patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        )
+        rule.start()
+        self.addCleanup(rule.stop)
         self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
         self.location(self.warm_zone, "2026-04-01T12:00:00")
         for index in range(3):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
         # A first request establishes the session outside the measurement.
         self.get()
-        with self.assertNumQueries(13):
+        # The reconstructed-move projection adds a fixed number of queries.
+        with self.assertNumQueries(20):
             self.assertTrue(self.get().json()["results"])
         for index in range(3, 12):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
@@ -635,5 +740,5 @@ class BoxTemperatureSetpointTests(TestCase):
                 computed_from_probes=index % 2 == 0,
             )
         self.location(self.zero_zone, "2026-09-01T12:00:00", unknown=True)
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(20):
             self.assertTrue(self.get().json()["results"])
