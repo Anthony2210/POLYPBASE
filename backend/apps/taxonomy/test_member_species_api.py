@@ -454,3 +454,224 @@ class AdminRoutesStayAdminOnlyTests(MemberSpeciesApiBase):
         self.login(self.admin)
         response = self.client.get(reverse(ADMIN_LIST_URL), **self.headers(self.a))
         self.assertEqual(response.status_code, 200)
+
+
+class MemberSpeciesMembershipEdgeCaseTests(MemberSpeciesApiBase):
+    def test_inactive_membership_is_refused_on_every_endpoint_and_write(self):
+        users = get_user_model().objects
+        inactive = users.create_user(
+            username="ms_inactive", email="ms_inactive@example.org", password="secret"
+        )
+        OrganizationMembership.objects.create(
+            user=inactive,
+            organization=self.a,
+            role=OrganizationMembership.Role.ADMIN,
+            is_active=False,
+        )
+        for name in (DETAIL_URL, STRAINS_URL, BOXES_URL):
+            with self.subTest(endpoint=name):
+                response = self.get(name, self.species.pk, inactive, self.a)
+                self.assertEqual(response.status_code, 403, response.content)
+        before = Box.objects.count()
+        response = self.create_box(self.species.pk, self.a_strain.pk, inactive, self.a)
+        self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(Box.objects.count(), before)
+
+    def test_superuser_without_membership_never_returns_500(self):
+        # The shared authorization helpers admit a platform superuser to every
+        # active institution, exactly like the ordinary box list and
+        # /api/boxes/automatic/; what matters here is that no endpoint 500s.
+        users = get_user_model().objects
+        root = users.create_user(
+            username="ms_root",
+            email="ms_root@example.org",
+            password="secret",
+            is_superuser=True,
+        )
+        self.assertFalse(OrganizationMembership.objects.filter(user=root).exists())
+        for name in (DETAIL_URL, STRAINS_URL, BOXES_URL):
+            with self.subTest(endpoint=name):
+                response = self.get(name, self.species.pk, root, self.a)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertNotEqual(response.status_code, 500)
+        detail = self.get(DETAIL_URL, self.species.pk, root, self.a).json()
+        self.assertEqual(
+            detail["capabilities"],
+            {
+                "can_add_box": True,
+                "can_add_strain": True,
+                "can_edit_species": True,
+                "can_use_worms": True,
+            },
+        )
+        # The write never 500s. It is refused with 403 exactly like the
+        # Administration path (/api/boxes/automatic/): the initial measurement
+        # role check requires an active membership, so both paths agree.
+        response = self.create_box(self.species.pk, self.a_strain.pk, root, self.a)
+        self.assertNotEqual(response.status_code, 500)
+        self.assertEqual(response.status_code, 403, response.content)
+        self.login(root)
+        automatic = self.client.post(
+            reverse("api_box_automatic"),
+            data=json.dumps(
+                {
+                    "request_id": str(uuid.uuid4()),
+                    "strain": self.a_strain.pk,
+                    "thermal_zone": self.zone.pk,
+                    "entered_on": "2026-12-08",
+                    "initial_polyp_count": 5,
+                }
+            ),
+            content_type="application/json",
+            **self.headers(self.a),
+        )
+        self.assertEqual(automatic.status_code, response.status_code)
+        self.assertEqual(Box.objects.count(), 3)
+
+    def test_box_list_keeps_foreign_zone_masking(self):
+        # Legacy inconsistent state: a box of A referencing a zone of B.
+        masked = Box.objects.create(
+            organization=self.a,
+            strain=self.a_strain,
+            thermal_zone=self.b_zone,
+            global_code="AUR-LOC-1.002",
+            box_number="002",
+            local_code="",
+            status=Box.Status.ACTIVE,
+        )
+        own_zone_box = Box.objects.create(
+            organization=self.a,
+            strain=self.a_strain,
+            thermal_zone=self.zone,
+            global_code="AUR-LOC-1.003",
+            box_number="003",
+            local_code="",
+            status=Box.Status.ACTIVE,
+        )
+        response = self.get(BOXES_URL, self.species.pk, self.viewer, self.a)
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {box["id"]: box for box in response.json()["boxes"]}
+        self.assertIsNone(
+            rows[masked.pk]["thermal_zone"],
+            "a zone of another institution is never revealed, nor its temperature",
+        )
+        self.assertNotIn("target_temperature_c", str(rows[masked.pk]))
+        # The institution's own zone stays visible: the masking is selective.
+        self.assertEqual(rows[own_zone_box.pk]["thermal_zone"]["id"], self.zone.pk)
+
+
+class MemberSpeciesHistoricalBoxCreationParityTests(MemberSpeciesApiBase):
+    """Box creation for a historical species follows exactly the Administration rule.
+
+    The member species path and /api/boxes/automatic/ (the route the
+    Administration species page's "Nouvelle boîte" uses) both delegate to the
+    same ``create_automatic_box`` service; these tests prove both paths behave
+    identically for a species that is no longer in the institution profile.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # A shared reference used by A only through a legacy unowned strain:
+        # no InstitutionSpecies profile, no code assignment.
+        self.historical_species = Species.objects.create(
+            scientific_name="Legacy medusa", genus_species_code="LEG"
+        )
+        self.historical_strain = Strain.objects.create(
+            organization=None,
+            species=self.historical_species,
+            code="LEG-OLD-1",
+            number=1,
+            origin_code="OLD",
+        )
+        Box.objects.create(
+            organization=self.a,
+            strain=self.historical_strain,
+            global_code="LEG-OLD-1.001",
+            box_number="001",
+            local_code="",
+            status=Box.Status.ACTIVE,
+        )
+        # A second historical species whose strain code cannot number a box.
+        self.unusable_species = Species.objects.create(
+            scientific_name="Broken legacy", genus_species_code="BRK"
+        )
+        self.unusable_strain = Strain.objects.create(
+            organization=self.a,
+            species=self.unusable_species,
+            code="not-a-canonical-code",
+        )
+
+    def automatic_box(self, user, organization, strain, payload):
+        self.login(user)
+        return self.client.post(
+            reverse("api_box_automatic"),
+            data=json.dumps(payload),
+            content_type="application/json",
+            **self.headers(organization),
+        )
+
+    def test_historical_species_is_readable_without_profile(self):
+        response = self.get(DETAIL_URL, self.historical_species.pk, self.viewer, self.a)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertIsNone(body["institution_species_id"])
+        self.assertTrue(body["requires_historical_adoption"])
+        self.assertEqual(
+            [s["id"] for s in body["strains"]], [self.historical_strain.pk]
+        )
+
+    def test_usable_historical_strain_creates_on_both_paths_with_the_same_rule(self):
+        member_payload = {
+            "request_id": str(uuid.uuid4()),
+            "thermal_zone": self.zone.pk,
+            "entered_on": "2026-12-08",
+            "initial_polyp_count": 5,
+        }
+        member = self.create_box(
+            self.historical_species.pk,
+            self.historical_strain.pk,
+            self.tech,
+            self.a,
+            payload=member_payload,
+        )
+        admin_path = self.automatic_box(
+            self.tech,
+            self.a,
+            self.historical_strain,
+            {
+                **member_payload,
+                "strain": self.historical_strain.pk,
+                "request_id": str(uuid.uuid4()),
+            },
+        )
+        self.assertEqual(member.status_code, 201, member.content)
+        self.assertEqual(admin_path.status_code, 201, admin_path.content)
+        # Both number from the same AAA-BBB-X namespace of the strain code.
+        codes = sorted(
+            Box.objects.filter(strain=self.historical_strain).values_list(
+                "global_code", flat=True
+            )
+        )
+        self.assertEqual(codes, ["LEG-OLD-1.001", "LEG-OLD-1.002", "LEG-OLD-1.003"])
+
+    def test_unusable_historical_strain_is_refused_identically_on_both_paths(self):
+        member = self.create_box(
+            self.unusable_species.pk, self.unusable_strain.pk, self.tech, self.a
+        )
+        admin_path = self.automatic_box(
+            self.tech,
+            self.a,
+            self.unusable_strain,
+            {
+                "request_id": str(uuid.uuid4()),
+                "strain": self.unusable_strain.pk,
+                "thermal_zone": self.zone.pk,
+                "entered_on": "2026-12-08",
+                "initial_polyp_count": 5,
+            },
+        )
+        self.assertEqual(member.status_code, 400, member.content)
+        self.assertEqual(admin_path.status_code, 400, admin_path.content)
+        self.assertIn("strain", member.json())
+        self.assertIn("strain", admin_path.json())
+        self.assertFalse(Box.objects.filter(strain=self.unusable_strain).exists())
