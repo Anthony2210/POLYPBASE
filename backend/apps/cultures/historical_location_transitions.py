@@ -463,6 +463,33 @@ def _starting_observation(
     return week_only[0] if week_only else group[0]
 
 
+def _follows_earlier_location(box, periods, anchor_end):
+    """True when a later stay of the box began before the anchor ends.
+
+    The anchor is then not the start of the box's location history (for
+    example the first record after a reactivation), so it is not shown as the
+    starting location. Stored periods are only read.
+    """
+    starts = sorted(period.starts_at for period in periods if period.box_id == box.pk)
+    return any(starts[0] < start < anchor_end for start in starts[1:])
+
+
+def _week_initial_movement_id(box, zone, week_start, week_end):
+    """Pair a week-only start with the one stored initial location of that week."""
+    candidates = list(
+        BoxMovement.objects.filter(
+            box_id=box.pk,
+            box__organization_id=box.organization_id,
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+            from_thermal_zone__isnull=True,
+            to_thermal_zone_id=zone["id"],
+            moved_at__gte=week_start,
+            moved_at__lt=week_end,
+        ).values_list("pk", flat=True)[:2]
+    )
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def project_starting_location(*, box, periods, zones):
     """Anchor the earliest eligible historical environment, else a proven exact day."""
     if box.merged_into_id is not None:
@@ -533,13 +560,20 @@ def project_starting_location(*, box, periods, zones):
                 reading["biological_measurement__temporal_precision"]
                 == BiologicalMeasurement.TemporalPrecision.LEGACY_UNVERIFIED
             ):
+                monday = _week_monday(reading["iso_year"], reading["iso_week"])
+                week_start = _monday_instant(monday)
+                week_end = _monday_instant(monday + timedelta(days=7))
+                if _follows_earlier_location(box, periods, week_end):
+                    return None
                 return {
                     "observed_on": None,
                     "temporal_precision": "iso_week",
                     "iso_year": reading["iso_year"],
                     "iso_week": reading["iso_week"],
                     "thermal_zone": zone,
-                    "represented_movement_id": None,
+                    "represented_movement_id": _week_initial_movement_id(
+                        box, zone, week_start, week_end
+                    ),
                 }
             first = biology.get(pk=reading["biological_measurement_id"])
         elif readings:
@@ -556,6 +590,8 @@ def project_starting_location(*, box, periods, zones):
         return None
     start = _monday_instant(first.measured_on)
     end = _monday_instant(first.measured_on + timedelta(days=1))
+    if _follows_earlier_location(box, periods, end):
+        return None
     # Partial, overlapping and unknown-ended periods cannot locate a whole day.
     touching = [
         period
