@@ -103,7 +103,7 @@ function renderHeader({
     actions: actionsFor(t, { active, busy, write, status }),
     onAction,
     isBoxActive: active,
-    date: { label: 'Créée le', value: '01/11/2026' },
+    date: { label: 'Premier relevé', value: '01/11/2026' },
     location: { label: t('zoneLabel'), value: 'Demo rack 4' },
     plannedWeekday: {
       label: t('plannedWeekdayLabel'),
@@ -133,13 +133,11 @@ describe('BoxHeader fields', () => {
   for (const layout of layouts) {
     it(`shows every field on ${layout}`, () => {
       renderHeader({ layout });
-      // The phone keeps four short-labeled fields; the date is wider-screen only.
-      if (layout === 'phone') expect(screen.queryByText('Créée le')).toBeNull();
-      else expect(fieldValue('Créée le')).toBe('01/11/2026');
+      expect(fieldValue('Premier relevé')).toBe('01/11/2026');
       expect(fieldValue('Emplacement')).toBe('Demo rack 4');
       expect(fieldValue('Jour de relevé')).toBe('Aucun');
-      expect(fieldValue('Salinité')).toBe('31.0');
-      expect(fieldValue('Température')).toBe('24.5°C');
+      expect(fieldValue('Salinité (PSU)')).toBe('31.0');
+      expect(fieldValue('Température (°C)')).toBe('24.5');
     });
   }
 
@@ -150,9 +148,9 @@ describe('BoxHeader fields', () => {
         'Suivi',
         'Emplacement',
         'Jour de relevé',
-        'Température',
-        'Salinité',
-        'Créée le',
+        'Température (°C)',
+        'Salinité (PSU)',
+        'Premier relevé',
       ]);
       const tracking = screen.getByText('Actif');
       expect(tracking.tagName).toBe('DD');
@@ -166,38 +164,55 @@ describe('BoxHeader fields', () => {
     expect(screen.getByText('Inactive').dataset.tone).toBe('dead');
   });
 
-  it('phone uses short visible labels and moves tracking beside the species', () => {
+  it('phone uses short labels with units and retains tracking and first record', () => {
     const { container } = renderHeader({ layout: 'phone' });
     expect(labels(container)).toEqual([
+      'Suivi',
       'Emplacement',
       'Jour de relevé',
-      'Température',
-      'Salinité',
+      'Température (°C)',
+      'Salinité (PSU)',
+      'Premier relevé',
     ]);
     const visible = Array.from(
       container.querySelectorAll('dt'),
       (term) =>
         (term.querySelector('[aria-hidden="true"]') ?? term).textContent,
     );
-    expect(visible).toEqual(['Empl.', 'Jour', 'Temp.', 'Salin.']);
-    const summary = container.querySelector('.box-tracking-summary');
-    expect(summary?.textContent).toBe('Suivi actif');
-    expect((summary as HTMLElement).dataset.tone).toBe('alive');
-    cleanup();
-    renderHeader({ layout: 'phone', active: false });
-    expect(document.querySelector('.box-tracking-summary')?.textContent).toBe(
-      'Inactive',
-    );
+    expect(visible).toEqual([
+      'Suivi',
+      'Empl.',
+      'Jour',
+      'Temp. (°C)',
+      'Salin. (PSU)',
+      'Premier relevé',
+    ]);
+    expect(fieldValue('Suivi')).toBe('Actif');
   });
+
+  it.each([
+    ['alive', 'Actif'],
+    ['warning', 'À vérifier'],
+    ['dead', 'Inactive'],
+  ] as const)(
+    'gives the tracking rule the same %s tone as the tracking word',
+    (statusTone, statusLabel) => {
+      const { container } = renderHeader({ statusTone, statusLabel });
+      const rule = container.querySelector('.box-tracking-rule');
+      expect(rule?.getAttribute('aria-hidden')).toBe('true');
+      expect(rule?.getAttribute('data-tone')).toBe(statusTone);
+      expect(screen.getByText(statusLabel).dataset.tone).toBe(statusTone);
+    },
+  );
 
   it('keeps recorded zero distinct from a missing reading', () => {
     renderHeader({ salinityPsu: 0, temperatureC: 0 });
-    expect(fieldValue('Salinité')).toBe('0.0');
-    expect(fieldValue('Température')).toBe('0.0°C');
+    expect(fieldValue('Salinité (PSU)')).toBe('0.0');
+    expect(fieldValue('Température (°C)')).toBe('0.0');
     cleanup();
     renderHeader({ salinityPsu: null, temperatureC: undefined });
-    expect(fieldValue('Salinité')).toBe('-');
-    expect(fieldValue('Température')).toBe('-');
+    expect(fieldValue('Salinité (PSU)')).toBe('-');
+    expect(fieldValue('Température (°C)')).toBe('-');
   });
 
   for (const [language, none] of [
@@ -218,20 +233,14 @@ describe('BoxHeader fields', () => {
     });
   }
 
-  it('links the location and opens the record day with the shared link style', () => {
+  it('applies the shared link style only to the zone name', () => {
     const openZone = vi.fn();
-    const editDay = vi.fn();
     renderHeader({
       location: {
         label: 'Emplacement',
         value: 'Rack',
         href: '/zones/4',
         onNavigate: openZone,
-      },
-      plannedWeekday: {
-        label: 'Jour de relevé',
-        value: 'mercredi',
-        onActivate: editDay,
       },
     });
     const zone = screen.getByRole('link', { name: 'Rack' });
@@ -242,14 +251,10 @@ describe('BoxHeader fields', () => {
     expect(openZone).not.toHaveBeenCalled();
     expect(fireEvent.click(zone)).toBe(false);
     expect(openZone).toHaveBeenCalledTimes(1);
-    const day = screen.getByRole('button', { name: 'mercredi' });
-    expect(day.classList.contains('entity-link')).toBe(true);
-    fireEvent.click(day);
-    expect(editDay).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /Salinité/ })).toBeNull();
+    expect(screen.getByText('Emplacement').closest('a')).toBeNull();
   });
 
-  it('keeps the code as an upright heading without the old page label', () => {
+  it('keeps the code as a focusable heading without the old page label', () => {
     renderHeader();
     const heading = screen.getByRole('heading', { name: 'DEMO-AAU-1.001' });
     expect(heading.tabIndex).toBe(-1);
@@ -311,6 +316,8 @@ describe('BoxHeader species and DNA', () => {
       );
       expect(badge?.tagName).toBe('BUTTON');
       expect(badge?.disabled).toBe(false);
+      expect(badge?.classList.contains('entity-link')).toBe(true);
+      expect(badge?.getAttribute('aria-label')).toContain('À vérifier');
       fireEvent.click(badge as HTMLButtonElement);
       expect(screen.getByRole('dialog')).toBeDefined();
     });

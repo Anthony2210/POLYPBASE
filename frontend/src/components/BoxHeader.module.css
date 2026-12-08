@@ -12,28 +12,9 @@
     position: relative;
     min-width: 0;
     padding: var(--space-4);
-    overflow: hidden;
-    background: linear-gradient(
-      108deg,
-      var(--color-surface) 0%,
-      var(--color-primary-faint) 100%
-    );
+    background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
-  }
-
-  /* The tint is painted before the positioned grid in tree order, so it sits
-     under the content without a z-index. */
-  .header::before {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: "";
-    background: linear-gradient(
-      90deg,
-      transparent 65%,
-      color-mix(in srgb, var(--color-primary) 3%, transparent)
-    );
   }
 
   .header[data-layout="desktop"] {
@@ -41,7 +22,8 @@
   }
 
   .header[data-layout="phone"] {
-    padding: var(--space-3);
+    --dna-proof-control-height: var(--space-8);
+    padding: var(--space-2) var(--space-3);
   }
 
   .grid {
@@ -56,7 +38,7 @@
   }
 
   .header[data-layout="phone"] .grid {
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
   }
 
   /* Tablet icon buttons need a row of their own on a narrow header. */
@@ -66,7 +48,7 @@
   }
 
   /* Desktop: small QR, code and species on the left, actions on the right,
-     and the info row across the full width under a divider. */
+     and the info row across the full width. */
   .header[data-layout="desktop"] .grid {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -89,26 +71,20 @@
     min-width: 0;
   }
 
-  /* Identifiers stay upright; italic is kept for the Latin species name. */
   .code {
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
+    color: var(--color-ink);
     font-size: var(--font-size-ui-150);
-    font-style: normal;
+    font-style: italic;
     font-weight: var(--font-weight-heavy);
     line-height: var(--line-height-single);
     white-space: normal;
   }
 
   .speciesLine {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
     margin: var(--space-1) 0 0;
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-100);
   }
 
   .header[data-layout="phone"] .speciesLine {
@@ -117,12 +93,19 @@
 
   .species {
     overflow-wrap: anywhere;
+    font-size: var(--font-size-ui-100);
     font-style: italic;
   }
 
-  .trackingSummary {
-    font-size: var(--font-size-ui-078);
-    font-weight: var(--font-weight-bold);
+  .statusRule {
+    inline-size: calc(var(--space-8) * 2 + var(--space-2));
+    block-size: var(--space-half);
+    margin-block-start: var(--space-2);
+    background: currentColor;
+  }
+
+  .header[data-layout="phone"] .statusRule {
+    margin-block-start: var(--space-1);
   }
 
   .tools {
@@ -255,18 +238,16 @@
     display: grid;
     min-width: 0;
     margin: 0;
-    padding-top: var(--space-3);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: var(--space-2) var(--space-3);
-    border-top: 1px solid var(--color-line);
   }
 
-  /* Phone: the first column fits its content so values rarely wrap. */
   .header[data-layout="phone"] .fields {
-    padding-top: var(--space-2);
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-1) var(--space-4);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    line-height: var(--line-height-compact);
   }
 
   /* Desktop keeps each field at its content width, left-aligned. */
@@ -294,12 +275,21 @@
   .header[data-layout="phone"] .field {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
-    gap: var(--space-2);
+    gap: var(--space-1);
+  }
+
+  .header[data-layout="phone"] .value {
+    font-size: var(--font-size-ui-090);
   }
 
   .label {
     color: var(--color-muted);
     font-size: var(--font-size-ui-078);
+  }
+
+  .label label {
+    color: inherit;
+    font-weight: inherit;
   }
 
   .value {
@@ -309,15 +299,15 @@
     font-weight: var(--font-weight-bold);
   }
 
-  [data-tone="alive"] {
+  :is(.value, .statusRule)[data-tone="alive"] {
     color: var(--color-success);
   }
 
-  [data-tone="warning"] {
+  :is(.value, .statusRule)[data-tone="warning"] {
     color: var(--color-warning);
   }
 
-  [data-tone="dead"] {
+  :is(.value, .statusRule)[data-tone="dead"] {
     color: var(--color-muted);
   }
 

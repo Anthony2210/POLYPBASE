@@ -687,9 +687,8 @@ test('Box header adapts to its own width inside the box page container', () => {
   assert.match(cssRule(boxHeaderCss, '.actions'), /display:\s*flex/);
   assert.match(cssRule(boxHeaderCss, '.actions'), /flex-wrap:\s*wrap/);
   assert.doesNotMatch(boxHeaderCss, /display:\s*none/);
-  // Only the decorative frame clips; the grid and its fields never do.
-  assert.equal((boxHeaderCss.match(/overflow:\s*hidden/g) ?? []).length, 1);
-  assert.match(cssRule(boxHeaderCss, '.header'), /overflow:\s*hidden/);
+  // Header controls must keep their focus indicators outside their bounds.
+  assert.doesNotMatch(boxHeaderCss, /overflow:\s*hidden/);
 
   const phoneMenu = cssRule(
     boxHeaderCss,
@@ -713,7 +712,7 @@ test('Box header adapts to its own width inside the box page container', () => {
 test('compact Box header wraps identity and facts instead of clipping them', () => {
   assert.match(cssRule(boxHeaderCss, '.code'), /white-space:\s*normal/);
   assert.match(cssRule(boxHeaderCss, '.code'), /overflow-wrap:\s*anywhere/);
-  assert.match(cssRule(boxHeaderCss, '.code'), /font-style:\s*normal/);
+
   assert.match(cssRule(boxHeaderCss, '.species'), /overflow-wrap:\s*anywhere/);
   assert.match(cssRule(boxHeaderCss, '.field'), /overflow-wrap:\s*anywhere/);
   assert.match(cssRule(boxHeaderCss, '.field'), /min-width:\s*0/);

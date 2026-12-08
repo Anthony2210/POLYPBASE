@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,6 +10,7 @@ import {
 import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { BoxDetail, BoxItem, ThermalZone, UserProfile } from '../types';
 import BoxPage from './BoxPage';
@@ -144,6 +146,7 @@ function renderBoxPage({
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
   onOpenSpecies = vi.fn(),
+  onUpdatePlannedWeekday = vi.fn(),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -151,6 +154,9 @@ function renderBoxPage({
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
   onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
+  onUpdatePlannedWeekday?: ComponentProps<
+    typeof BoxPage
+  >['onUpdatePlannedWeekday'];
 } = {}) {
   const { container } = render(
     // App mounts BoxPage inside a Suspense boundary for its lazy insights
@@ -171,7 +177,7 @@ function renderBoxPage({
         onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
         onMutateDnaValidation={vi.fn()}
         onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
-        onUpdatePlannedWeekday={vi.fn()}
+        onUpdatePlannedWeekday={onUpdatePlannedWeekday}
         onCreateSubculture={vi.fn()}
         onMoveBox={vi.fn(async () => makeBoxDetail())}
         onDeactivateBox={onDeactivateBox}
@@ -212,10 +218,10 @@ describe('BoxPage header', () => {
     expect(header.getByText('Aurelia aurita')).toBeDefined();
     expect(header.getByText('Emplacement')).toBeDefined();
     expect(header.getByText('Armoire 4')).toBeDefined();
-    expect(header.getByText('Salinité')).toBeDefined();
+    expect(header.getByText('Salinité (PSU)')).toBeDefined();
     expect(header.getByText('31.0')).toBeDefined();
-    expect(header.getByText('Température')).toBeDefined();
-    expect(header.getByText('24.5°C')).toBeDefined();
+    expect(header.getByText('Température (°C)')).toBeDefined();
+    expect(header.getByText('24.5')).toBeDefined();
   });
 
   it('renders the summary without a zone and still no zone salinity', async () => {
@@ -225,7 +231,7 @@ describe('BoxPage header', () => {
     });
     expect(header.queryByText('Sal. armoire')).toBeNull();
     expect(header.getByText('Sans emplacement')).toBeDefined();
-    const salinityField = header.getByText('Salinité').parentElement;
+    const salinityField = header.getByText('Salinité (PSU)').parentElement;
     expect(salinityField).not.toBeNull();
     expect(within(salinityField as HTMLElement).getByText('-')).toBeDefined();
   });
@@ -236,6 +242,15 @@ describe('BoxPage header', () => {
     });
     const dayField = header.getByText('Jour de relevé').parentElement;
     expect(within(dayField as HTMLElement).getByText('Aucun')).toBeDefined();
+  });
+
+  it('shows the server’s first record date, not the creation date', async () => {
+    const header = await renderBoxPage({
+      box: makeBox({ first_measurement_on: '2026-11-07' }),
+    });
+    const dateField = header.getByText('Premier relevé')
+      .parentElement as HTMLElement;
+    expect(dateField.querySelector('dd')?.textContent).toBe('7 nov. 2026');
   });
 
   it('drops the small "Fiche de la boîte" label and keeps the code as the focus heading', async () => {
@@ -263,6 +278,130 @@ describe('BoxPage header actions by layout', () => {
     layout = 'tablet';
     cleanup();
   });
+
+  it.each(['admin', 'lab_technician', 'viewer'] as const)(
+    'uses the server DNA capability for a %s with existing proof',
+    async (role) => {
+      const profile = makeProfile();
+      profile.memberships[0].role = role;
+      const box = {
+        ...makeBox(),
+        can_edit_dna_validation: role !== 'viewer',
+        dna_validation: {
+          id: 1,
+          evidence_url: 'https://example.test/demo-proof',
+          revision: 1,
+          created_by: 'Demo account',
+          created_at: '2026-11-01T10:00:00Z',
+        },
+      };
+      const header = await renderBoxPage({ box, profile });
+      const proof = header.queryByRole('button', { name: /ADN.*validée/i });
+      if (role === 'viewer') {
+        expect(proof).toBeNull();
+        expect(header.getByText('Validée').tagName).toBe('SPAN');
+        return;
+      }
+      fireEvent.click(proof as HTMLButtonElement);
+      expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe(
+        'true',
+      );
+      expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+        'https://example.test/demo-proof',
+      );
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'offers the weekday select in the %s admin header',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        profile: admin(),
+        box: makeBox({ planned_weekday: 3 }),
+      });
+      const select = header.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Jour de relevé',
+      });
+      expect(select.value).toBe('3');
+      expect(Array.from(select.options, (option) => option.label)).toEqual([
+        'Aucun',
+        'lundi',
+        'mardi',
+        'mercredi',
+        'jeudi',
+        'vendredi',
+        'samedi',
+        'dimanche',
+      ]);
+    },
+  );
+
+  it.each(['lab_technician', 'viewer', 'foreign_admin'] as const)(
+    'renders plain weekday text for %s',
+    async (role) => {
+      const profile = role === 'foreign_admin' ? admin() : makeProfile();
+      if (role === 'foreign_admin')
+        profile.active_organization = { ...organization, id: 2 };
+      else profile.memberships[0].role = role;
+      const header = await renderBoxPage({
+        profile,
+        box: makeBox({ planned_weekday: 3 }),
+      });
+      expect(header.queryByRole('combobox')).toBeNull();
+      expect(header.getByText('mercredi').tagName).toBe('DD');
+    },
+  );
+
+  it('saves a selection once and announces saving and confirmation', async () => {
+    let complete!: () => void;
+    const onUpdatePlannedWeekday = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve;
+        }),
+    );
+    const header = await renderBoxPage({
+      profile: admin(),
+      box: makeBox({ planned_weekday: 3 }),
+      onUpdatePlannedWeekday,
+    });
+    const select = header.getByRole<HTMLSelectElement>('combobox');
+    fireEvent.change(select, { target: { value: '5' } });
+    expect(select.value).toBe('5');
+    expect(select.disabled).toBe(true);
+    expect(header.getByRole('status').textContent).toBe('Enregistrement...');
+    fireEvent.change(select, { target: { value: '7' } });
+    expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, 5);
+    await act(async () => complete());
+    expect(select.disabled).toBe(false);
+    expect(header.getByRole('status').textContent).toBe(
+      'Jour de relevé enregistré.',
+    );
+  });
+
+  it.each([
+    [new Error('Offline'), 'Impossible d’enregistrer le jour de relevé.'],
+    [new ApiError(403, 'Forbidden'), /Merci de contacter un administrateur/],
+  ] as const)(
+    'restores the previous day and reports a translated error (%s)',
+    async (error, message) => {
+      const onUpdatePlannedWeekday = vi.fn().mockRejectedValue(error);
+      const header = await renderBoxPage({
+        profile: admin(),
+        box: makeBox({ planned_weekday: 3 }),
+        onUpdatePlannedWeekday,
+      });
+      const select = header.getByRole<HTMLSelectElement>('combobox');
+      fireEvent.change(select, { target: { value: '' } });
+      expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, null);
+      await waitFor(() =>
+        expect(header.getByRole('status').textContent).toMatch(message),
+      );
+      expect(select.value).toBe('3');
+      expect(select.disabled).toBe(false);
+    },
+  );
 
   it('desktop deactivation asks for confirmation before calling the API', async () => {
     layout = 'desktop';
@@ -375,8 +514,8 @@ describe('BoxPage header actions by layout', () => {
     for (const label of [
       'Emplacement',
       'Jour de relevé',
-      'Salinité',
-      'Température',
+      'Salinité (PSU)',
+      'Température (°C)',
     ])
       expect(header.getByText(label)).toBeDefined();
   });

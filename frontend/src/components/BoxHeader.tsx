@@ -1,9 +1,11 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, useId } from 'react';
 
 import type { BoxStatusTone } from '../boxStatus';
 import type { Translator } from '../i18n';
+import type { PlannedWeekday } from '../types';
 import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
 import type { QrLabelItem } from '../utils/qrLabels';
+import PlannedWeekdaySelect from './PlannedWeekdaySelect';
 import QrLabel from './QrLabel';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import styles from './BoxHeader.module.css';
@@ -14,8 +16,7 @@ export type BoxHeaderLayout = 'desktop' | 'tablet' | 'phone';
 export interface BoxHeaderField {
   label: string;
   value: string;
-  /** Opens a dialog (planned day). */
-  onActivate?: () => void;
+
   /** Same-origin page the field links to (location). */
   href?: string;
   /** Client-side navigation for a plain click on `href`. */
@@ -32,7 +33,7 @@ export interface BoxHeaderProps {
   statusTone: BoxStatusTone;
   /** The tracking value shown in the info row ("Actif", "Inactive", ...). */
   statusLabel: string;
-  /** The DNA validation badge, rendered unchanged next to the code. */
+  /** The DNA proof control or read-only state, next to the code. */
   dnaBadge?: ReactNode;
   /** The QR to show in the header; null when the QR action is unavailable. */
   qr: { item: QrLabelItem; scanUrl: string } | null;
@@ -41,7 +42,16 @@ export interface BoxHeaderProps {
   isBoxActive: boolean;
   date: BoxHeaderField;
   location: BoxHeaderField;
-  plannedWeekday: BoxHeaderField;
+  plannedWeekday: {
+    label: string;
+    value: string;
+    editor?: {
+      boxId: number;
+      value: PlannedWeekday | null;
+      locale: string;
+      onSave: (weekday: PlannedWeekday | null) => Promise<void>;
+    };
+  };
   /** Raw values: `0` is a measurement, null or undefined is no reading. */
   salinityPsu: string | number | null | undefined;
   temperatureC: string | number | null | undefined;
@@ -54,6 +64,8 @@ type HeaderField = BoxHeaderField & {
   shortLabel?: string;
   hook?: string;
   tone?: BoxStatusTone;
+  controlId?: string;
+  content?: ReactNode;
 };
 
 /** Keep browser behavior for modified clicks; navigate in-app otherwise. */
@@ -94,6 +106,8 @@ export default function BoxHeader({
   t,
 }: BoxHeaderProps) {
   const isPhone = layout === 'phone';
+  const weekdayId = useId();
+  const weekdayEditor = plannedWeekday.editor;
   const buttonActions = actions.filter(
     (item) =>
       item.action !== 'qr' && !(item.action === 'tracking' && isBoxActive),
@@ -109,7 +123,7 @@ export default function BoxHeader({
     tone: statusTone,
   };
   const fields: HeaderField[] = [
-    ...(isPhone ? [] : [trackingField]),
+    trackingField,
     {
       ...location,
       key: 'location',
@@ -120,22 +134,29 @@ export default function BoxHeader({
       ...plannedWeekday,
       key: 'planned-weekday',
       shortLabel: t('boxHeaderRecordDayShort'),
-      hook: 'box-planned-weekday-link',
+      controlId: weekdayEditor ? weekdayId : undefined,
+      content: weekdayEditor ? (
+        <PlannedWeekdaySelect
+          key={weekdayEditor.boxId}
+          id={weekdayId}
+          {...weekdayEditor}
+          t={t}
+        />
+      ) : undefined,
     },
     {
       key: 'temperature',
-      label: t('temperature'),
-      shortLabel: t('temperatureShort'),
-      value: formatTemperature(temperatureC),
+      label: t('boxHeaderTemperature'),
+      shortLabel: t('boxHeaderTemperatureShort'),
+      value: formatTemperature(temperatureC, { includeUnit: false }),
     },
     {
       key: 'salinity',
-      label: t('zoneSalinity'),
+      label: t('boxHeaderSalinity'),
       shortLabel: t('boxHeaderSalinityShort'),
       value: formatSalinity(salinityPsu),
     },
-    // The phone keeps the four short-labeled fields; the date stays on wider screens.
-    ...(isPhone ? [] : [{ ...date, key: 'date' }]),
+    { ...date, key: 'date' },
   ];
 
   const species = speciesHref ? (
@@ -205,20 +226,16 @@ export default function BoxHeader({
               {code}
             </h2>
             {dnaBadge}
+            {layout === 'desktop' ? species : null}
           </div>
-          <p className={styles.speciesLine}>
-            {species}
-            {isPhone ? (
-              <span
-                className={`${styles.trackingSummary} box-tracking-summary`}
-                data-tone={statusTone}
-              >
-                {isBoxActive
-                  ? t('boxHeaderTrackingActiveSummary')
-                  : statusLabel}
-              </span>
-            ) : null}
-          </p>
+          {layout !== 'desktop' ? (
+            <p className={styles.speciesLine}>{species}</p>
+          ) : null}
+          <div
+            className={`${styles.statusRule} box-tracking-rule`}
+            data-tone={statusTone}
+            aria-hidden="true"
+          />
         </div>
 
         <div className={`${styles.tools} box-header-tools`}>
@@ -267,7 +284,13 @@ export default function BoxHeader({
             const hook = field.hook ? ` ${field.hook}` : '';
             return (
               <div key={field.key} className={styles.field}>
-                <dt className={styles.label}>{label}</dt>
+                <dt className={styles.label}>
+                  {field.controlId ? (
+                    <label htmlFor={field.controlId}>{label}</label>
+                  ) : (
+                    label
+                  )}
+                </dt>
                 <dd className={styles.value} data-tone={field.tone}>
                   {field.href ? (
                     <a
@@ -279,16 +302,8 @@ export default function BoxHeader({
                     >
                       {field.value}
                     </a>
-                  ) : field.onActivate ? (
-                    <button
-                      className={`entity-link${hook}`}
-                      type="button"
-                      onClick={field.onActivate}
-                    >
-                      {field.value}
-                    </button>
                   ) : (
-                    field.value
+                    (field.content ?? field.value)
                   )}
                 </dd>
               </div>

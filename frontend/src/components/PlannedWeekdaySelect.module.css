@@ -1,0 +1,24 @@
+@layer components {
+  .select {
+    max-width: 100%;
+    min-height: var(--control-height-base);
+    padding: 0 var(--space-2);
+    color: var(--color-ink);
+    font-size: var(--font-size-mobile-input);
+  }
+
+  .feedback:not(:empty) {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .feedback[data-state="saved"] {
+    color: var(--color-success);
+  }
+
+  .feedback[data-state="error"] {
+    color: var(--color-danger-hover);
+  }
+}

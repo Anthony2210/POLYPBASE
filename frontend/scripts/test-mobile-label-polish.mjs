@@ -499,6 +499,7 @@ const RowActionMenu = ({ ariaLabel }) =>
     'aria-label': ariaLabel,
   });
 const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
+  react: { useId: () => 'weekday-select' },
   'react/jsx-runtime': jsxRuntime,
   'lucide-react': { CirclePause, CirclePlay, GitFork, Route },
   '../utils/environmentFormat': {
@@ -506,6 +507,7 @@ const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
     formatTemperature: (value) => String(value ?? '-'),
   },
   './PolypbaseIcon': { default: PolypbaseIcon },
+  './PlannedWeekdaySelect': { default: EmptyIcon },
   './QrLabel': { default: QrLabel },
   './RowActionMenu': { RowActionMenu },
 }).default;

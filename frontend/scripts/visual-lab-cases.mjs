@@ -118,9 +118,9 @@ async function captureBoxCases({ page, goBox, capture, layout }) {
   }
 
   await goBox();
-  await page.locator('.box-planned-weekday-link').click();
-  await page.locator('[aria-labelledby="planned-weekday-title"]').waitFor();
-  await capture('box-planned-weekday-dialog');
+  const weekdaySelect = page.locator('.box-planned-weekday-select');
+  await weekdaySelect.focus();
+  await capture('box-planned-weekday-select');
 
   await goBox();
   await page.locator('.box-sheet-identity button.dna-validation-badge').click();

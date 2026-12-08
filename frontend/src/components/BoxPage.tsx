@@ -14,7 +14,6 @@ import {
   getLanguageLocale,
   selectPluralForm,
   type Language,
-  type TranslationKey,
   type Translator,
 } from '../i18n';
 import type { DnaValidationMutation, EditableMeasurement } from '../types';
@@ -39,7 +38,6 @@ import type { RowActionMenuItem } from './RowActionMenu';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
-import PlannedWeekdayDialog from './PlannedWeekdayDialog';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
@@ -64,6 +62,7 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  getActiveOrganizationId,
   userCanWriteLabData,
   userHasAdminRole,
 } from '../utils/profilePermissions';
@@ -261,11 +260,6 @@ export default function BoxPage({
   // button can say "correct" rather than "record": the technician is fixing an
   // existing measurement, not adding one.
   const [isCorrectingFromHistory, setIsCorrectingFromHistory] = useState(false);
-  const [isPlannedWeekdayOpen, setIsPlannedWeekdayOpen] = useState(false);
-  const [isSavingPlannedWeekday, setIsSavingPlannedWeekday] = useState(false);
-  const [plannedWeekdayError, setPlannedWeekdayError] = useState<string | null>(
-    null,
-  );
   const [subcultureError, setSubcultureError] = useState<string | null>(null);
   const [subcultureSuccess, setSubcultureSuccess] =
     useState<SubcultureResult | null>(null);
@@ -383,9 +377,6 @@ export default function BoxPage({
     setMeasurementReferenceDate(getTodayDateValue());
     setSubcultureError(null);
     setSubcultureSuccess(null);
-    setIsPlannedWeekdayOpen(false);
-    setIsSavingPlannedWeekday(false);
-    setPlannedWeekdayError(null);
     setActiveInsightTab('measurements');
     setIsCorrectingFromHistory(false);
   }, [box?.id]);
@@ -522,18 +513,21 @@ export default function BoxPage({
         isDesktopApp,
       })
     : null;
-  const displayDate = getBoxDisplayDate(box, measurements);
+
   const statusPresentation = getBoxStatusPresentation(box.status, language);
   const canChangeBoxStatus = userCanArchiveBox(profile, box.organization.id);
   const canShowStatusButton =
     canChangeBoxStatus && ['active', 'inactive'].includes(box.status);
   // The interface hides the editor for non-admins; Django still rejects a 403.
-  const canEditPlannedWeekday = userHasAdminRole(profile, box.organization.id);
+  const canEditPlannedWeekday =
+    getActiveOrganizationId(profile) === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
+  const weekdayLocale = getLanguageLocale(language);
   const plannedWeekday = box.planned_weekday ?? null;
   const plannedWeekdayValue =
     plannedWeekday == null
       ? t('plannedWeekdayValueNone')
-      : formatWeekdayName(plannedWeekday, getLanguageLocale(language));
+      : formatWeekdayName(plannedWeekday, weekdayLocale);
   type BoxAction = BoxHeaderAction;
   const boxActions: RowActionMenuItem<BoxAction>[] = [
     ...(qr && canWriteLabData
@@ -731,30 +725,6 @@ export default function BoxPage({
     }
   }
 
-  async function handleUpdatePlannedWeekday(
-    plannedWeekday: PlannedWeekday | null,
-  ) {
-    if (!box || isSavingPlannedWeekday) return;
-    setIsSavingPlannedWeekday(true);
-    setPlannedWeekdayError(null);
-    try {
-      await onUpdatePlannedWeekday(box.id, plannedWeekday);
-      if (!operationLifetimeRef.current || !isOperationCurrent()) return;
-      setIsPlannedWeekdayOpen(false);
-    } catch (requestError) {
-      if (
-        !operationLifetimeRef.current ||
-        !isOperationCurrent() ||
-        requestError instanceof ApiResourceCancelledError
-      )
-        return;
-      setPlannedWeekdayError(getPlannedWeekdayError(requestError, t));
-    } finally {
-      if (operationLifetimeRef.current && isOperationCurrent())
-        setIsSavingPlannedWeekday(false);
-    }
-  }
-
   async function handleMove(payload: BoxMovePayload) {
     if (!box || isSavingMove) return;
     const targetZone =
@@ -907,9 +877,9 @@ export default function BoxPage({
         onAction={dispatchBoxAction}
         isBoxActive={isBoxActive}
         date={{
-          label: t(displayDate.labelKey),
-          value: displayDate.date
-            ? formatDisplayDate(displayDate.date)
+          label: t('firstMeasurementOn'),
+          value: box.first_measurement_on
+            ? formatDisplayDate(box.first_measurement_on)
             : t('noDate'),
         }}
         location={{
@@ -926,10 +896,12 @@ export default function BoxPage({
         plannedWeekday={{
           label: t('plannedWeekdayLabel'),
           value: plannedWeekdayValue,
-          onActivate: canEditPlannedWeekday
-            ? () => {
-                setPlannedWeekdayError(null);
-                setIsPlannedWeekdayOpen(true);
+          editor: canEditPlannedWeekday
+            ? {
+                boxId: box.id,
+                value: plannedWeekday,
+                locale: weekdayLocale,
+                onSave: (weekday) => onUpdatePlannedWeekday(box.id, weekday),
               }
             : undefined,
         }}
@@ -1435,17 +1407,6 @@ export default function BoxPage({
           />
         ) : null}
 
-        {isPlannedWeekdayOpen ? (
-          <PlannedWeekdayDialog
-            box={box}
-            language={language}
-            isSaving={isSavingPlannedWeekday}
-            error={plannedWeekdayError}
-            onClose={() => setIsPlannedWeekdayOpen(false)}
-            onSubmit={handleUpdatePlannedWeekday}
-          />
-        ) : null}
-
         {lifecycleAction &&
         (lifecycleAction === 'deactivate' ||
           lifecycleAction === 'reactivate') ? (
@@ -1581,37 +1542,6 @@ function getLatestComment(
   );
 }
 
-function getBoxCreatedDate(box: BoxItem | BoxDetail) {
-  if ('created_on' in box) {
-    return box.created_on ?? null;
-  }
-  return box.entered_on;
-}
-
-function getFirstMeasurementDate(measurements: BiologicalMeasurement[]) {
-  if (!measurements.length) return null;
-  return (
-    measurements
-      .map((measurement) => measurement.measured_on)
-      .filter((date) => parseIsoCalendarDate(date) !== null)
-      .sort((first, second) => first.localeCompare(second))[0] ?? null
-  );
-}
-
-function getBoxDisplayDate(
-  box: BoxItem | BoxDetail,
-  measurements: BiologicalMeasurement[],
-): { labelKey: TranslationKey; date: string | null } {
-  const createdOn = getBoxCreatedDate(box);
-  const firstMeasurementOn = getFirstMeasurementDate(measurements);
-
-  if (firstMeasurementOn && (!createdOn || firstMeasurementOn < createdOn)) {
-    return { labelKey: 'firstMeasurementOn', date: firstMeasurementOn };
-  }
-
-  return { labelKey: 'createdOn', date: createdOn };
-}
-
 // Builds the payload sent to the API. Kept in one place so the dirty-state
 // check compares exactly what a save would send.
 function buildMeasurementPayload(form: {
@@ -1713,13 +1643,6 @@ function getSubcultureSaveError(error: unknown, t: TFunction) {
     error.data.code === 'subculture_current_state_changed'
   ) {
     return t('subcultureStateChanged');
-  }
-  return getErrorMessage(error);
-}
-
-function getPlannedWeekdayError(error: unknown, t: TFunction) {
-  if (error instanceof ApiError && error.status === 403) {
-    return t('plannedWeekdayForbidden');
   }
   return getErrorMessage(error);
 }

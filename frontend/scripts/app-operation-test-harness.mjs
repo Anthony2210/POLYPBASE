@@ -53,9 +53,7 @@ export const boxFunctionNames = [
   'getTodayDateValue',
   'getMeasurementHistory',
   'getLatestComment',
-  'getBoxCreatedDate',
-  'getFirstMeasurementDate',
-  'getBoxDisplayDate',
+
   'buildMeasurementPayload',
   'parsePositiveInteger',
   'incrementCountValue',
