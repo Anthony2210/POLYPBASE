@@ -20,10 +20,18 @@ from django.db.models import (
     Q,
     Subquery,
     Sum,
+    TextField,
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, ExtractYear, TruncDate, TruncWeek
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import (
+    Cast,
+    Coalesce,
+    ExtractYear,
+    TruncDate,
+    TruncWeek,
+)
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -46,7 +54,6 @@ from apps.accounts.permissions import (
     user_can_administer_organization,
     user_can_write_lab_data,
 )
-from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import (
     BiologicalMeasurement,
@@ -731,8 +738,14 @@ class OverviewActiveBoxesAPIView(APIView):
                         object_type="box",
                         metadata__transition="active->inactive",
                     )
-                    .alias(box_identity=AuditBoxId("metadata"))
-                    .filter(box_identity=OuterRef("pk"))
+                    # Text on both sides: jsonb cannot compare with bigint on
+                    # PostgreSQL, and a text cast never fails on legacy values.
+                    .alias(
+                        box_identity=Cast(
+                            KeyTextTransform("box_id", "metadata"), TextField()
+                        )
+                    )
+                    .filter(box_identity=Cast(OuterRef("pk"), TextField()))
                 ),
             )
             .select_related("strain__species", "thermal_zone")
