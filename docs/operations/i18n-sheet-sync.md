@@ -10,7 +10,7 @@ copy checks below are complete.
 
 | Tab | What sync does | What reviewers edit |
 |---|---|---|
-| `Traductions i18n` | Rebuilds the frontend catalog with one row per key. This is the only translation review tab. The main tab freezes the header and the first two columns, groups rows by section, and provides EN and JA status dropdowns. | EN (`D`) or JA (`G`) for wording, `E` or `H` for its status, and `F` (`Correction`) for free remarks. |
+| `Traductions i18n` | Rebuilds the frontend catalog with one row per key. This is the only translation review tab. The main tab freezes the header and the first two columns, groups rows by section, and provides FR, EN, and JA status dropdowns. | FR (`C`), EN (`E`), or JA (`H`) for wording; `D`, `F`, or `I` for its status; `G` (`Correction`) for free remarks. |
 | `Sections` | Rebuilds descriptions, ranges, and progress. Progress counts non-empty translations marked `Fait` against all keys in the section. Empty sections have blank ranges and `0%` progress. | `Remarques` only. Sync matches them by exact French section name, not row number. |
 | `Traductions i18n (sauvegarde)` | Keeps one hidden generation: a copy of the main tab immediately before the latest rebuild, when a main tab already exists. The next sync replaces it. It stays in the private workbook. | Nothing. |
 
@@ -32,25 +32,32 @@ conflict or reviewer work cannot be matched safely, reconcile them before
 retrying. Pending text is kept by key; if its source changes, the status resets
 to `À vérifier` so a reviewer can check that text against the new source.
 
-Sync re-reads the inputs before writing and aborts if they changed. One atomic
-Sheets batch updates the layout, backs up the old main tab, and removes the
-legacy review tabs after the migration checks. Cell text is written as literal
-text; only the generated `Sections` progress cells are formulas. The re-read is
-not a lock: ask reviewers to pause edits during the first rebuild. If recovery
-is needed, pause automation and inspect the hidden backup before another sync
-replaces it. Preserve cell notes when recovering pending reviews; a values-only
-copy drops their baseline.
+Sync protects the working tab for the bot alone, rechecks its inputs, and
+aborts if protection cannot be acquired or the inputs changed. It releases the
+protection even on failure. The next Actions run removes protections left by a
+crashed Actions run; local runs wait 30 minutes before taking over a leftover
+lock. Do not overlap local applies with automation. Workbook owners still bypass
+Sheets protection and must pause edits during sync; so should anyone editing
+`Sections` or the legacy tabs during migration.
+
+One atomic batch backs up the old main tab, rebuilds the layout, and removes the
+legacy review tabs. Only generated progress cells are formulas. Removed keys
+with reviewer work or an unknown review history move to `Retirées de l'app` and
+are never imported or deleted by the bot. If recovery is needed, pause
+sync and inspect the hidden backup before it is replaced. Preserve cell notes
+when recovering pending reviews; a values-only copy drops their baseline.
 
 ## Reviewer workflow
 
-1. In `Traductions i18n`, approve the wording as shown or correct it directly in EN (`D`) or JA (`G`).
-2. In the matching validation column (`E` or `H`), switch an approved cell to `À vérifier` before making an unfinished edit; import treats any current `Fait` as approval. Use `Fait` after review or `Refusé` to decline.
-3. Use `F` (`Correction`) only for free remarks. Sync preserves them by key; they stay in the workbook and are never imported.
-4. Keep the French text, keys, and bot notes in `D` and `G` intact. Preserve the French placeholders exactly; do not enter formulas, text starting with `=`, or middle dots.
+1. In `Traductions i18n`, review or correct wording directly in FR (`C`), EN (`E`), or JA (`H`); keep keys and bot notes intact.
+2. Set the matching status (`D`, `F`, or `I`) to `À vérifier` before an unfinished edit, `Fait` after review, or `Refusé` to decline.
+3. A French correction imported as `Fait` sends that key’s EN and JA back to `À vérifier`.
+4. Use `G` (`Correction`) for remarks only. Remarks stay in the workbook and are never imported.
+5. Keep placeholders unchanged; do not enter formulas, text starting with `=`, or middle dots.
 
 ## Import and publication
 
-The bot's private notes on `D` and `G` store the baseline for each key and
+The bot's private notes on `C`, `E`, and `H` store the baseline for each key and
 language: exact source and translation hashes, plus the exported status. EN is
 reviewed against FR and JA against EN. Import rejects approval against an old
 source; a missing or invalid baseline cannot authorize an import. When the
@@ -60,7 +67,7 @@ applied to its replacement. Review the replacement on its own row.
 
 1. **i18n sheet import** runs Mondays at 07:23 UTC or on manual dispatch from
    `main` when automation is enabled. It reads `Traductions i18n` using the
-   read-only Sheets scope, skips column `F`, and runs `import --sheet --apply`
+   read-only Sheets scope, skips column `G`, and runs `import --sheet --apply`
    against the checkout. If rows are refused, it publishes nothing.
 2. If there are Git changes, it pushes `i18n/import-YYYYMMDD` (UTC), records
    bot provenance on the exact commit, and opens a **draft** PR against `main`
@@ -94,7 +101,7 @@ applied to its replacement. Review the replacement on its own row.
    ID in the local process only. Run `npm run i18n:sheet-sync -- export --apply`.
    Check key order, widths, grouping, progress formulas, pending texts and
    remarks, the hidden backup, legacy tab removal, and the untouched archive
-   and glossary. Edit a test EN or JA cell, mark it `Fait`, and run
+   and glossary. Edit a test FR, EN, or JA cell, mark it `Fait`, and run
    `npm run i18n:sheet-sync -- import --sheet --dry-run` privately. Check that
    the planned import does not take remarks and does not change the workbook.
    Use a disposable checkout to test import `--apply`. Do not commit trial data,
