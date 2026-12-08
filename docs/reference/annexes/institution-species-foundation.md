@@ -109,9 +109,22 @@ Read payloads carry `capabilities` computed from the membership role:
 | lab_technician | true | false | false | false |
 | admin | true | true | true | true |
 
+The detail payload also carries `can_create_strain` / `strain_creation_issue`,
+the same read-only readiness the Administration detail reports, so both page
+entries show the same "Ajouter une souche" state. Strain payloads include the
+institution-scoped `recorded_country_unknown` / `recorded_location_unknown`
+flags of the recorded BBB: "inconnu" is only ever one of those recorded
+markers, never a guess about missing data.
+
 The frontend shows actions only from these capabilities; every write still
 checks the role server-side. Species, strains, rename and WoRMS mutations stay
 Admin-only on the `/api/admin/` routes above, which are unchanged.
+
+Box creation applies exactly the Administration rule, with no new rule: the
+member path and `/api/boxes/automatic/` (the route the Administration species
+page uses) both delegate to the same `create_automatic_box` service, so a
+historical species no longer in the institution profile is accepted or refused
+identically on both paths (covered by parity tests).
 
 | Route | Behavior |
 |---|---|
