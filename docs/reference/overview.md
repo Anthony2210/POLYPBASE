@@ -39,12 +39,17 @@ of queries. The frontend maps it with the shared `applyHistoricalTransitions()`
 of represented movements. Outside the institution rule, the list is `[]`.
 
 **Deactivation markers (December 7, 2026 follow-up).** The Overview also draws
-the box page's "Deactivation" markers. The box query flags boxes with an
-`active->inactive` audit in the same query; for those boxes only, the server
-runs the box history projection and returns its `lifecycle_audit` deactivation
-events as `lifecycle_events`. The frontend draws them with `projectBoxHistory()`,
-the box page projection. A box without such an audit gets `[]` and no extra
-query.
+the box page's "Deactivation" markers. One read finds the boxes with an
+`active->inactive` audit whose JSON `box_id` is an integer equal to the box id,
+in the same institution: it uses the typed `AuditBoxId` expression and its
+index, so a legacy text id is never a candidate. For those boxes,
+`box_deactivation_events()` (`backend/apps/cultures/box_history.py`) reads each
+box history source once for all of them, then runs the box page's own lifecycle
+projection, and the server returns its `lifecycle_audit` deactivation events as
+`lifecycle_events`. The query count is fixed: one read without a candidate,
+seven more with one or with many. The frontend draws these events with
+`projectBoxHistory()`, the box page projection. A box without such an audit
+gets `[]`.
 
 
 ## Temperature charts

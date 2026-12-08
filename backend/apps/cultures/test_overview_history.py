@@ -658,7 +658,8 @@ class OverviewHistoryTests(TestCase):
 
     def test_query_budget_is_constant_as_boxes_and_history_grow(self):
         # Pin the institution rule: ids differ between SQLite and PostgreSQL.
-        # The historical transition projection adds one read per institution.
+        # The historical transition projection adds one read per institution;
+        # the deactivation marker lookup adds one read, whatever the box count.
         rule = patch(
             "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
             self.organization.pk,
@@ -692,11 +693,11 @@ class OverviewHistoryTests(TestCase):
         self.get_overview(
             params=params
         )  # Initialize user preferences outside the budget.
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(20):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
         self.assertEqual(sum(len(box["movements"]) for box in small["results"]), 2)
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(22):
             small_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in small_windowed["results"]), 1
@@ -729,11 +730,11 @@ class OverviewHistoryTests(TestCase):
                     polyp_count=week,
                 )
 
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(20):
             large = self.get_overview(params=params)
         self.assertEqual(len(large["results"]), 8)
         self.assertEqual(sum(len(box["movements"]) for box in large["results"]), 20)
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(22):
             large_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in large_windowed["results"]), 13

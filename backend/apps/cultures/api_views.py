@@ -20,18 +20,10 @@ from django.db.models import (
     Q,
     Subquery,
     Sum,
-    TextField,
     Value,
     When,
 )
-from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import (
-    Cast,
-    Coalesce,
-    ExtractYear,
-    TruncDate,
-    TruncWeek,
-)
+from django.db.models.functions import Coalesce, ExtractYear, TruncDate, TruncWeek
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -88,7 +80,7 @@ from .location_deletion import (
     delete_unused_thermal_zone,
     thermal_zone_usage_reasons,
 )
-from .box_history import box_history
+from .box_history import box_deactivation_events
 from .historical_location_transitions import (
     merge_zone_history,
     project_historical_transitions,
@@ -729,28 +721,11 @@ class OverviewActiveBoxesAPIView(APIView):
                 status=Box.Status.ACTIVE,
                 merged_into__isnull=True,
             )
-            .annotate(
-                **weekly_record_annotations(reference_date, server_tz),
-                # Only these boxes can carry a box page deactivation marker.
-                has_deactivation_audit=Exists(
-                    AuditLog.objects.filter(
-                        organization_id=OuterRef("organization_id"),
-                        object_type="box",
-                        metadata__transition="active->inactive",
-                    )
-                    # Text on both sides: jsonb cannot compare with bigint on
-                    # PostgreSQL, and a text cast never fails on legacy values.
-                    .alias(
-                        box_identity=Cast(
-                            KeyTextTransform("box_id", "metadata"), TextField()
-                        )
-                    )
-                    .filter(box_identity=Cast(OuterRef("pk"), TextField()))
-                ),
-            )
+            .annotate(**weekly_record_annotations(reference_date, server_tz))
             .select_related("strain__species", "thermal_zone")
             .only(
                 "global_code",
+                "previous_global_code",
                 "strain__code",
                 "strain__species__scientific_name",
                 "thermal_zone__name",
@@ -793,19 +768,9 @@ class OverviewActiveBoxesAPIView(APIView):
             ):
                 transitions_by_box[transition["box_id"]].append(transition)
         # December 7, 2026: the Overview draws the box page's markers, including
-        # deactivations. Reuse the box history projection itself rather than a
-        # second interpretation of lifecycle audits.
-        lifecycle_by_box = {}
-        stopped_ids = [box.id for box in boxes if box.has_deactivation_audit]
-        for stopped in Box.objects.filter(pk__in=stopped_ids).select_related(
-            "organization"
-        ):
-            lifecycle_by_box[stopped.pk] = [
-                event
-                for event in box_history(box=stopped, user=request.user)["events"]
-                if event["kind"] == "deactivation"
-                and event["provenance"] == "lifecycle_audit"
-            ]
+        # deactivations. The box history projection itself runs for every box
+        # in a fixed number of queries, never once per box.
+        lifecycle_by_box = box_deactivation_events(boxes=boxes)
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}
