@@ -1,5 +1,10 @@
 {
   "analysisTabLineage": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d398fa8b37748f0a31bdb553e20f7cc54d987aa4783b4f8c7e5e1530d7a44752",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "d398fa8b37748f0a31bdb553e20f7cc54d987aa4783b4f8c7e5e1530d7a44752",
@@ -12,6 +17,11 @@
     }
   },
   "analysisTabMeasurements": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "30aa3d27b552801e07c11a7a66208453b8368ff68a61ac33166ce5cfb5faf30a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "30aa3d27b552801e07c11a7a66208453b8368ff68a61ac33166ce5cfb5faf30a",
@@ -24,6 +34,11 @@
     }
   },
   "analysisTabMovements": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "44d935add1c016ac765b4eaefe3ec4a82d0a12b6082bd47d3e529ed49bbdba5d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "44d935add1c016ac765b4eaefe3ec4a82d0a12b6082bd47d3e529ed49bbdba5d",
@@ -36,6 +51,11 @@
     }
   },
   "boxNotFound": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "850e9f57e1c12a863b7d294ae2945d1e57db8e58b6702fd9484655b467794aa6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "850e9f57e1c12a863b7d294ae2945d1e57db8e58b6702fd9484655b467794aa6",
@@ -48,6 +68,11 @@
     }
   },
   "boxNotFoundText": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "661d826dd2f3ae9c4197207c8507d90da40510cd0d767b427740570a24173bb2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "661d826dd2f3ae9c4197207c8507d90da40510cd0d767b427740570a24173bb2",
@@ -60,6 +85,11 @@
     }
   },
   "boxRecordsTrend": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "adae4da0dfc4a84ea8b1b395623f431f928aa14824dd2058962034f1aa052d9f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "adae4da0dfc4a84ea8b1b395623f431f928aa14824dd2058962034f1aa052d9f"
@@ -71,6 +101,11 @@
     }
   },
   "boxSalinityShort": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "37d57640cd125f87e5018e84e96256c33da4f2a8edb99d6245a7fd36e953481b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "37d57640cd125f87e5018e84e96256c33da4f2a8edb99d6245a7fd36e953481b",
@@ -83,6 +118,11 @@
     }
   },
   "boxSheet": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3285be7bce305430450f5c072d805d03d82d69cd5666e50e65e8c81f833d32e5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "3285be7bce305430450f5c072d805d03d82d69cd5666e50e65e8c81f833d32e5",
@@ -95,6 +135,11 @@
     }
   },
   "chartEmpty": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "9c5746bf3a9323cf24a85f4284d9a029ba687c87413971a97767a05b49d76211",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "9c5746bf3a9323cf24a85f4284d9a029ba687c87413971a97767a05b49d76211"
@@ -106,6 +151,11 @@
     }
   },
   "chartEndPeriod": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "7b6e9df13e74702ec117462f162f1fc79a8b4b31b43d4ab2da81e3b30506852f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "7b6e9df13e74702ec117462f162f1fc79a8b4b31b43d4ab2da81e3b30506852f",
@@ -118,6 +168,11 @@
     }
   },
   "chartFullHistory": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0dd29de4afba65c03f47178ca1c7af913c82cfcb8b964b159c2a4aa6260a9377",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0dd29de4afba65c03f47178ca1c7af913c82cfcb8b964b159c2a4aa6260a9377",
@@ -130,6 +185,11 @@
     }
   },
   "chartMissingReading": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c9cef2cf9bd9d31df489d12198e594f992e5f2e0bf9c8ffcd22f2433e84f35a1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c9cef2cf9bd9d31df489d12198e594f992e5f2e0bf9c8ffcd22f2433e84f35a1",
@@ -142,6 +202,11 @@
     }
   },
   "chartMovePeriod": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ad651f83538ad2861bcd2c4a3e63f390bb7f6d196124028756b4ddd27d425892",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ad651f83538ad2861bcd2c4a3e63f390bb7f6d196124028756b4ddd27d425892",
@@ -154,6 +219,11 @@
     }
   },
   "chartPeriodTo": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "632cd2fea71dcde005af4e07f14b8bc1f68b63d9c1b373dc6048fb87e90af22b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "632cd2fea71dcde005af4e07f14b8bc1f68b63d9c1b373dc6048fb87e90af22b",
@@ -166,6 +236,11 @@
     }
   },
   "chartStartPeriod": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "6e7ed233481a08ea9bb4d8921d100c8f5e240d1cd782fcd20794985dfcde4809",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "6e7ed233481a08ea9bb4d8921d100c8f5e240d1cd782fcd20794985dfcde4809",
@@ -178,6 +253,11 @@
     }
   },
   "chartTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "adae4da0dfc4a84ea8b1b395623f431f928aa14824dd2058962034f1aa052d9f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "adae4da0dfc4a84ea8b1b395623f431f928aa14824dd2058962034f1aa052d9f",
@@ -190,6 +270,11 @@
     }
   },
   "chartTotalPeriod": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ef1178bc5326c1c3d57720a6497a8a573feae58d473a69d181ead3ac83f504e1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ef1178bc5326c1c3d57720a6497a8a573feae58d473a69d181ead3ac83f504e1",
@@ -202,6 +287,11 @@
     }
   },
   "confirmDetailTargetLocation": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0a521abd47fc58b5d9b9e6a8c6d58335c9737699bdce03a95b5103e0ece02554",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0a521abd47fc58b5d9b9e6a8c6d58335c9737699bdce03a95b5103e0ece02554",
@@ -214,6 +304,11 @@
     }
   },
   "correctMeasurement": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b65050f30b82a8e3f7edf79f949ddee92fd94a922a5a8e14578bbe186c4e23a2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "b65050f30b82a8e3f7edf79f949ddee92fd94a922a5a8e14578bbe186c4e23a2",
@@ -226,6 +321,11 @@
     }
   },
   "firstMeasurementOn": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2a96b8586b6568d9bc76b35f396eeb3acf059a46f49ca085e5af1fdb9857f7a3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2a96b8586b6568d9bc76b35f396eeb3acf059a46f49ca085e5af1fdb9857f7a3"
@@ -237,6 +337,11 @@
     }
   },
   "historicalTemperatureFailed": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3f45dd5f75bbe0a9df2d751008ad5fb3d59336a0aaed761c645df76feae1feca",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "3f45dd5f75bbe0a9df2d751008ad5fb3d59336a0aaed761c645df76feae1feca"
@@ -248,6 +353,11 @@
     }
   },
   "historicalTemperatureLoading": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "44faa5103ac48ef2aad7d4b47b6b0e43a875783818b06c6216ff75add97d5c16",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "44faa5103ac48ef2aad7d4b47b6b0e43a875783818b06c6216ff75add97d5c16",
@@ -260,6 +370,11 @@
     }
   },
   "historicalTemperaturePeriod": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "50353733116bddbb44468aac282c6744d5c9226d62405d34f492e86216578a71",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "50353733116bddbb44468aac282c6744d5c9226d62405d34f492e86216578a71"
@@ -270,6 +385,11 @@
     }
   },
   "historicalTemperatureWeek": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0934d42938492db46f5f936e5a2f94e74e314c7f054c6af4bb1c100deca005d6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0934d42938492db46f5f936e5a2f94e74e314c7f054c6af4bb1c100deca005d6",
@@ -282,6 +402,11 @@
     }
   },
   "historyAllYears": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "6656ad0dc45f33385a95ff6865d615fd0c3db08062ca35f8294493704b399d96",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "6656ad0dc45f33385a95ff6865d615fd0c3db08062ca35f8294493704b399d96",
@@ -294,6 +419,11 @@
     }
   },
   "historyButton": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "84bf7ea9ef36f72e160ca654bb1301b297b8b7c5fd773d4ff468db44fff2a101",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "84bf7ea9ef36f72e160ca654bb1301b297b8b7c5fd773d4ff468db44fff2a101",
@@ -306,6 +436,11 @@
     }
   },
   "historyDate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "99c40ab405926cb5ad1def9cff4d7ce624f8f8abfff4e85f655347fcb949d08e"
@@ -316,6 +451,11 @@
     }
   },
   "historyEnteredBy": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "63648650a0ce851d0feb9c5a6417d08f1f65d57a9c8bb43ccc0ce0a1da9b03d2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "63648650a0ce851d0feb9c5a6417d08f1f65d57a9c8bb43ccc0ce0a1da9b03d2",
@@ -328,6 +468,11 @@
     }
   },
   "historyHideComment": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2896a21cf4751e4b709d6f2a5ba56ee06ad6dc8edbda7ae9dfe78347929cd251",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "2896a21cf4751e4b709d6f2a5ba56ee06ad6dc8edbda7ae9dfe78347929cd251",
@@ -340,6 +485,11 @@
     }
   },
   "historyReadComment": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c465ac2ee86228b10c3edc500ed75868a233332dcd95bed2971095cc4f0f24de",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c465ac2ee86228b10c3edc500ed75868a233332dcd95bed2971095cc4f0f24de",
@@ -352,6 +502,11 @@
     }
   },
   "historyShowMore": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "23aebc4552a0ca1bb97ddb010512dbd83a5f76bf30f4b3b6165d08c73be401a1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "23aebc4552a0ca1bb97ddb010512dbd83a5f76bf30f4b3b6165d08c73be401a1",
@@ -364,6 +519,11 @@
     }
   },
   "historyVisibleCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b768fb3b4612fcca699fdee311e14810664b7e04deead61f3c5319417fdc49e1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "b768fb3b4612fcca699fdee311e14810664b7e04deead61f3c5319417fdc49e1",
@@ -376,6 +536,11 @@
     }
   },
   "historyYearFilter": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "561408ffca77b32b2c313ed5a97c6da5e45f93948dde12bbbbc9a61a3f790292",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "561408ffca77b32b2c313ed5a97c6da5e45f93948dde12bbbbc9a61a3f790292",
@@ -388,6 +553,11 @@
     }
   },
   "holdToSave": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1fe9148f31af5028a04f4c0d7bd343cd8d5edc121c8366bab7be72809f5f1f77",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "1fe9148f31af5028a04f4c0d7bd343cd8d5edc121c8366bab7be72809f5f1f77",
@@ -400,6 +570,11 @@
     }
   },
   "holdToUpdate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f7b0dfa532dd1cf3cf27f179ef8745de2934543882bf5dab01fb890a2108c8a8",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f7b0dfa532dd1cf3cf27f179ef8745de2934543882bf5dab01fb890a2108c8a8",
@@ -412,6 +587,11 @@
     }
   },
   "lastMeasurement": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
@@ -424,6 +604,11 @@
     }
   },
   "lineageEmptyGraph": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "77e28f2e15623c30b659aebbfdad1bdfc6ebb902390c61fa8aca7b9fd9a04005",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "77e28f2e15623c30b659aebbfdad1bdfc6ebb902390c61fa8aca7b9fd9a04005",
@@ -436,6 +621,11 @@
     }
   },
   "lineageLoading": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ce7428e64596bbe7cdd94ee094ae8207bf65401b23c21ff584c4f87cd1c98a5f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ce7428e64596bbe7cdd94ee094ae8207bf65401b23c21ff584c4f87cd1c98a5f",
@@ -448,6 +638,11 @@
     }
   },
   "measurementCountsInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "553b259444df6340447951983a16c0a9cb7038f6be5ac882772217f06e2e3ee2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "553b259444df6340447951983a16c0a9cb7038f6be5ac882772217f06e2e3ee2"
@@ -458,6 +653,11 @@
     }
   },
   "measurementCountsRequired": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "738c8f1783d64091d2a13e705685a360206d090a001deea4d5bf2fb899140bcc",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "738c8f1783d64091d2a13e705685a360206d090a001deea4d5bf2fb899140bcc",
@@ -470,6 +670,11 @@
     }
   },
   "measurementDate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "432382e6267698f446eb488fd4c659fb7da68c0ae36ad7c8be246a15f9d69381",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "432382e6267698f446eb488fd4c659fb7da68c0ae36ad7c8be246a15f9d69381",
@@ -482,6 +687,11 @@
     }
   },
   "measurementForbidden": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0fe83ee35f2c9e6c9451795f0fa3b2b8448d4ddf8adcdb3601f078627b777349",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0fe83ee35f2c9e6c9451795f0fa3b2b8448d4ddf8adcdb3601f078627b777349",
@@ -494,6 +704,11 @@
     }
   },
   "measurementHistory": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3d10836ea8f6e4b0f2b15fd2f3d5e2360a7bcd41e1be0d101570a1449e513578",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "3d10836ea8f6e4b0f2b15fd2f3d5e2360a7bcd41e1be0d101570a1449e513578",
@@ -506,6 +721,11 @@
     }
   },
   "measurementWeekConflict": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "702d99774addd380f4c0fb317be97642076b9875d24c7d9cb0a1cfd233762c3e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "702d99774addd380f4c0fb317be97642076b9875d24c7d9cb0a1cfd233762c3e",
@@ -518,6 +738,11 @@
     }
   },
   "modifyWeeklyMeasurement": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ceb8209b501daeaf139016aace098f33fd99830cdd151a7295e948618d3dd520",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ceb8209b501daeaf139016aace098f33fd99830cdd151a7295e948618d3dd520",
@@ -530,6 +755,11 @@
     }
   },
   "newMeasurement": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2d53fe6a1abb051eecba160cc9572f19c96aa4a5a3ef2472a04be6c6890587e3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "2d53fe6a1abb051eecba160cc9572f19c96aa4a5a3ef2472a04be6c6890587e3",
@@ -542,6 +772,11 @@
     }
   },
   "noDate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f8bd969254b5d5c89a3401e4d0a4d2195f0ecee9de84d5df49ae96f9640ab814",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f8bd969254b5d5c89a3401e4d0a4d2195f0ecee9de84d5df49ae96f9640ab814",
@@ -554,6 +789,11 @@
     }
   },
   "noMeasurementHistory": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0a2b3ec4f8fed300003769c601a709511d66976bc60770ca8d41a0d12db90f5a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0a2b3ec4f8fed300003769c601a709511d66976bc60770ca8d41a0d12db90f5a",
@@ -566,6 +806,11 @@
     }
   },
   "noPlannedWeekday": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "06086c2281731aeeb2e41636240c66a134323ac955c4139e3d5d5429a14321a6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "06086c2281731aeeb2e41636240c66a134323ac955c4139e3d5d5429a14321a6"
@@ -576,6 +821,11 @@
     }
   },
   "observationPlaceholder": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "989b42d37fa94c864c0b6cc3006c5840a1fc4f304821a6de217f8ad657667ff4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "989b42d37fa94c864c0b6cc3006c5840a1fc4f304821a6de217f8ad657667ff4",
@@ -588,6 +838,11 @@
     }
   },
   "plannedWeekdayDialogHelp": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ec5c22b99c311baec2f1d6a682720e2d940d2accb683034577bd8c518f5e1517",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "ec5c22b99c311baec2f1d6a682720e2d940d2accb683034577bd8c518f5e1517"
@@ -598,6 +853,11 @@
     }
   },
   "plannedWeekdayDialogTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "812e4e721d4712a1e0ce13ec1f5a77e6cd2a9efe1bf1e9fd06aa4d14c2c3dd4d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "812e4e721d4712a1e0ce13ec1f5a77e6cd2a9efe1bf1e9fd06aa4d14c2c3dd4d"
@@ -608,6 +868,11 @@
     }
   },
   "plannedWeekdayForbidden": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0ad57fbc307acf170b463474877f26e0090cae3374261c22dd59fa571ce81681",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "0ad57fbc307acf170b463474877f26e0090cae3374261c22dd59fa571ce81681"
@@ -618,6 +883,11 @@
     }
   },
   "plannedWeekdayLabel": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "01f10a44830253f0b66da846b44dcd12a5029f917d45dc458e79b80bf3d653fb",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "01f10a44830253f0b66da846b44dcd12a5029f917d45dc458e79b80bf3d653fb"
@@ -628,6 +898,11 @@
     }
   },
   "plannedWeekdayNone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "14cd6c0df75362d6248984d052ab9b974393ccd2665029a7d470c7c1e1233706",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "14cd6c0df75362d6248984d052ab9b974393ccd2665029a7d470c7c1e1233706"
@@ -638,6 +913,11 @@
     }
   },
   "saveMeasurement": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e33b8656d5331bb3a5afd1abd538e912782c8f9140b2213552e6bb1a2b3b61c6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "e33b8656d5331bb3a5afd1abd538e912782c8f9140b2213552e6bb1a2b3b61c6",
@@ -650,6 +930,11 @@
     }
   },
   "saveMeasurementEdit": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "45951f6ac18435ae2d2cb098a99ff741c34afbff0d26d3273a61a6b9ab95d0b6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "45951f6ac18435ae2d2cb098a99ff741c34afbff0d26d3273a61a6b9ab95d0b6",

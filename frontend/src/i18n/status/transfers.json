@@ -1,5 +1,10 @@
 {
   "adminPrepareTransfer": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "a119d1dd65f1cf555a7f8ea140046de91ca37018a7dd4044f05836a413646ba5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "a119d1dd65f1cf555a7f8ea140046de91ca37018a7dd4044f05836a413646ba5",
@@ -12,6 +17,11 @@
     }
   },
   "adminTabTransfers": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4be5a5a237205094fef19b3b7f490111aecd2563911cc247a10200a0b0599453",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "4be5a5a237205094fef19b3b7f490111aecd2563911cc247a10200a0b0599453"
@@ -23,6 +33,11 @@
     }
   },
   "adminTransferActiveZones": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d23ee95012c46097bb8cd43779178fedf65240da9004ec1c362d1ae970ad513b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "d23ee95012c46097bb8cd43779178fedf65240da9004ec1c362d1ae970ad513b",
@@ -35,6 +50,11 @@
     }
   },
   "adminTransferBox": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ae546d775b075cec2089d6de8471fc898de764f624b465b3655da2cca80bad49",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ae546d775b075cec2089d6de8471fc898de764f624b465b3655da2cca80bad49",
@@ -47,6 +67,11 @@
     }
   },
   "adminTransferBoxSearchEmpty": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2e110f8520ce8551759d939dc3296fc5542f21cddf0e1211a3a7d42a0d8b530b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "2e110f8520ce8551759d939dc3296fc5542f21cddf0e1211a3a7d42a0d8b530b",
@@ -59,6 +84,11 @@
     }
   },
   "adminTransferBoxSearchPlaceholder": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "6def59066a3af140df31a6150e74e3ae1c358b52099005cb27ae19cb4eaf691b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "6def59066a3af140df31a6150e74e3ae1c358b52099005cb27ae19cb4eaf691b",
@@ -71,6 +101,11 @@
     }
   },
   "adminTransferBoxesAvailable": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3a4c5968704255f8997edc119783636fafa5eb45d781bd949d9946727273b2b7",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "3a4c5968704255f8997edc119783636fafa5eb45d781bd949d9946727273b2b7",
@@ -83,6 +118,11 @@
     }
   },
   "adminTransferCsvTemplate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "78840c45200a672247877772f791a4be74f02e8660dee286faecb831437cd220",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "78840c45200a672247877772f791a4be74f02e8660dee286faecb831437cd220",
@@ -95,6 +135,11 @@
     }
   },
   "adminTransferCurrentOrganization": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "763fa35b785bd8d2d0cf84759bdfc4b23f9dba0335b60487d8221b1a47a156a4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "763fa35b785bd8d2d0cf84759bdfc4b23f9dba0335b60487d8221b1a47a156a4",
@@ -107,6 +152,11 @@
     }
   },
   "adminTransferCurrentZone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015",
@@ -119,6 +169,11 @@
     }
   },
   "adminTransferDownloadData": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8867015a58600d3cdd04b57521f4a3dc92a72d2f36de097dd7262e90a2a1237f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "8867015a58600d3cdd04b57521f4a3dc92a72d2f36de097dd7262e90a2a1237f",
@@ -131,6 +186,11 @@
     }
   },
   "adminTransferImportAction": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8141286180d80d4949f2ec76a8db2fa4c9f834ca9e615cea8aa6e15983d33635",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "8141286180d80d4949f2ec76a8db2fa4c9f834ca9e615cea8aa6e15983d33635",
@@ -143,6 +203,11 @@
     }
   },
   "adminTransferImportCode": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c176362ae3bb082645885cdf13a6aefa7da01259f0139c3e6fb7e2840f573e8b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c176362ae3bb082645885cdf13a6aefa7da01259f0139c3e6fb7e2840f573e8b",
@@ -155,6 +220,11 @@
     }
   },
   "adminTransferImportCodeExists": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "938ddb42df67744a33c69c8fe2514c1c8ac24bfb448504bcab4f16d152509172",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "938ddb42df67744a33c69c8fe2514c1c8ac24bfb448504bcab4f16d152509172",
@@ -167,6 +237,11 @@
     }
   },
   "adminTransferImportCodeHint": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d2ac9565887bffdf2573ff2a053f9a488865f3da825e0cef283ee9a48165905e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "d2ac9565887bffdf2573ff2a053f9a488865f3da825e0cef283ee9a48165905e",
@@ -179,6 +254,11 @@
     }
   },
   "adminTransferImportConfirmMessage": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "62cdd7e6b77e6c69f34466d0cb2fd7c034e525fc689518ed8407d2ca839ebc71",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "62cdd7e6b77e6c69f34466d0cb2fd7c034e525fc689518ed8407d2ca839ebc71",
@@ -191,6 +271,11 @@
     }
   },
   "adminTransferImportConfirmTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "439cf8231373494ace499025c6844bba992ff44c5e141967664838fdb855eb0d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "439cf8231373494ace499025c6844bba992ff44c5e141967664838fdb855eb0d",
@@ -203,6 +288,11 @@
     }
   },
   "adminTransferImportExample": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5f2c93829b6e6c1da974107a0f58b72c183612dfc8745418f3d18773e27ee21f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "5f2c93829b6e6c1da974107a0f58b72c183612dfc8745418f3d18773e27ee21f",
@@ -215,6 +305,11 @@
     }
   },
   "adminTransferImportFile": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "60945a48ea83de47cbffb09d4dbabc85df0ee575f3e26c4fca51f3aae1c992da",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "60945a48ea83de47cbffb09d4dbabc85df0ee575f3e26c4fca51f3aae1c992da",
@@ -227,6 +322,11 @@
     }
   },
   "adminTransferImportInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "325fc5ed0cdcb483fcab744b366c3dd3f8b0ed06a7b1a53c55df8d7e4eb30533",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "325fc5ed0cdcb483fcab744b366c3dd3f8b0ed06a7b1a53c55df8d7e4eb30533",
@@ -239,6 +339,11 @@
     }
   },
   "adminTransferImportMissing": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f6068a05f5c190b0aff839120eb8cb10f563be06c4952ec004e492145209666f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f6068a05f5c190b0aff839120eb8cb10f563be06c4952ec004e492145209666f",
@@ -251,6 +356,11 @@
     }
   },
   "adminTransferImportOpenBox": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c378b59f3f7ae15c711c97068718bdbbab7a5c6426e70e151bebe4bd9164a1ef",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c378b59f3f7ae15c711c97068718bdbbab7a5c6426e70e151bebe4bd9164a1ef",
@@ -263,6 +373,11 @@
     }
   },
   "adminTransferImportOrganization": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
@@ -275,6 +390,11 @@
     }
   },
   "adminTransferImportPreview": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2cbd517f5edec5b5fe41cd6f63a493d116dd7ab6e81ab9952696b5d178f11470",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "2cbd517f5edec5b5fe41cd6f63a493d116dd7ab6e81ab9952696b5d178f11470",
@@ -287,6 +407,11 @@
     }
   },
   "adminTransferImportTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "180a8e7b3ed9f8076c62c9360e5863eec8767ce43d5245b9caa41b1bddf48514",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "180a8e7b3ed9f8076c62c9360e5863eec8767ce43d5245b9caa41b1bddf48514",
@@ -299,6 +424,11 @@
     }
   },
   "adminTransferImportUseSuggestion": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "eec2db21c1d73affc6a3e8759c809222ddfed87da952a8a1beb37e791c789d1c",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "eec2db21c1d73affc6a3e8759c809222ddfed87da952a8a1beb37e791c789d1c",
@@ -311,6 +441,11 @@
     }
   },
   "adminTransferImportZone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f28c2293035f18603ed41471746061e334bd1cb00e2c5f65090c7f92f8d87be6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f28c2293035f18603ed41471746061e334bd1cb00e2c5f65090c7f92f8d87be6",
@@ -323,6 +458,11 @@
     }
   },
   "adminTransferIncomingTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "682e9e8fedcf6056210a1f6dea530b68ec76589d00e6ba81945c27781c4f8506",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "682e9e8fedcf6056210a1f6dea530b68ec76589d00e6ba81945c27781c4f8506",
@@ -335,6 +475,11 @@
     }
   },
   "adminTransferKnownInstitutions": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0d9283b8fc72ed789a4b6267dbbc0a22e831250bed53e28f181fdcd0e595bfe4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0d9283b8fc72ed789a4b6267dbbc0a22e831250bed53e28f181fdcd0e595bfe4",
@@ -347,6 +492,11 @@
     }
   },
   "adminTransferNoBox": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "714e0b41c877c462739de0b32093370c07e749ec706af4c83b6a72d3f65ce478",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "714e0b41c877c462739de0b32093370c07e749ec706af4c83b6a72d3f65ce478",
@@ -359,6 +509,11 @@
     }
   },
   "adminTransferOutgoingTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "aedd10e758bebe74778312abe9c0229f961d72569def098c3109d88c2ec1298a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "aedd10e758bebe74778312abe9c0229f961d72569def098c3109d88c2ec1298a",
@@ -371,6 +526,11 @@
     }
   },
   "adminTransferPackageTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d149582f17b1d5b7132251066872022c5cd3de7a314261cad743383dbe9c4ec3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "d149582f17b1d5b7132251066872022c5cd3de7a314261cad743383dbe9c4ec3",
@@ -383,6 +543,11 @@
     }
   },
   "adminTransferPolyps": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5724ac85f762db2f485d416207d85614673a7e69df7746245ea5451ec72e8cfc",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "5724ac85f762db2f485d416207d85614673a7e69df7746245ea5451ec72e8cfc",
@@ -395,6 +560,11 @@
     }
   },
   "adminTransferPrintLabel": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4e8bb67a2030f181f0f3d4280ef30006cbd671c17e1d14be51f8d77ab67c0add",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "4e8bb67a2030f181f0f3d4280ef30006cbd671c17e1d14be51f8d77ab67c0add",
@@ -407,6 +577,11 @@
     }
   },
   "adminTransferSelectedBox": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c4c89fd28fc04f36f41f2fb0651b2c5215bdae2ed552ba8189f721b1ba54231f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c4c89fd28fc04f36f41f2fb0651b2c5215bdae2ed552ba8189f721b1ba54231f",
@@ -419,6 +594,11 @@
     }
   },
   "adminTransferTarget": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
@@ -431,6 +611,11 @@
     }
   },
   "adminTransferText": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5de12883eb29ad0f21cb0a3d7bb272b98fb34e176eaebcd34ec08df78c1998e9",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "5de12883eb29ad0f21cb0a3d7bb272b98fb34e176eaebcd34ec08df78c1998e9",
@@ -438,6 +623,11 @@
     }
   },
   "adminTransferTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "a9f3c4acadf4c51e3d7e33c0a67655fe87c6534ff967ff8fe92c33803b44b057",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "a9f3c4acadf4c51e3d7e33c0a67655fe87c6534ff967ff8fe92c33803b44b057",

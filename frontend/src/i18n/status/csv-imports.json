@@ -1,5 +1,10 @@
 {
   "csvErrorPermission": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "38978ba6413fb336cd672dc0f631208757f4cfdf4aa1b399775fb1826a852990",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "38978ba6413fb336cd672dc0f631208757f4cfdf4aa1b399775fb1826a852990"

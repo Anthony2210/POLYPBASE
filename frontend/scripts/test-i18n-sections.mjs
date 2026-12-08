@@ -10,11 +10,13 @@ import {
   ciImportBase,
   importStatusContext,
   readMergeBase,
+  readRevision,
   validatedChanges,
 } from './check-i18n-sections.mjs';
 import { findTranslations, formatTranslation } from './i18n-find.mjs';
 import { retirementFingerprint } from './i18n-key-retirements.mjs';
 import {
+  parseHistoricalSections,
   parseSections,
   readSections,
   sectionsDirectory,
@@ -25,13 +27,19 @@ import {
 const pathOf = (name) => `${sectionsDirectory}/${name}`;
 const statusPath = (slug) => `${statusDirectory}/${slug}.json`;
 const values = { fr: 'Café {x}', en: 'Coffee {x}', ja: 'コーヒー {x}' };
-const statuses = (copy, en = 'validated', ja = 'validated') => {
+const statuses = (
+  copy,
+  en = 'validated',
+  ja = 'validated',
+  fr = 'validated',
+) => {
   const record = (source, status, reviewer) => ({
     status,
     source_sha256: sha256(copy[source]),
     ...(status === 'validated' ? { reviewer } : {}),
   });
   return {
+    fr: record('fr', fr, 'french-reviewer'),
     en: record('fr', en, 'english-reviewer'),
     ...(Object.hasOwn(copy, 'ja')
       ? { ja: record('en', ja, 'japanese-reviewer') }
@@ -137,7 +145,7 @@ test('finds an exact key or a literal localized fragment and prints missing Japa
     formatTranslation(result.entries.get('coffee')).split('\n'),
     [
       'coffee src/i18n/sections/labels.ts:2',
-      '  fr: "Café {x}"',
+      '  fr: "Café {x}" [validated: french-reviewer]',
       '  en: "Coffee {x}" [validated: english-reviewer]',
       '  ja: "コーヒー {x}" [validated: japanese-reviewer]',
     ],
@@ -288,6 +296,8 @@ test('enforces the section/sidecar, key, and present-language bijections', () =>
     /unexpected tea/,
   );
   const noJapanese = { fr: values.fr, en: values.en };
+  const legacy = { en: statuses(noJapanese).en };
+  assert.throws(() => inventory(noJapanese, legacy), /missing fr/);
   assert.throws(() => inventory(noJapanese, statuses(values)), /unexpected ja/);
   assert.throws(() => inventory(values, statuses(noJapanese)), /missing ja/);
   const record = JSON.stringify(statuses(values));
@@ -300,6 +310,14 @@ test('enforces the section/sidecar, key, and present-language bijections', () =>
 
 test('requires valid status, the correct role, and properly shaped fingerprints', () => {
   const review = statuses(values);
+  assert.throws(
+    () =>
+      inventory(values, {
+        ...review,
+        fr: { ...review.fr, reviewer: 'english-reviewer' },
+      }),
+    /expected reviewer french-reviewer/,
+  );
   assert.throws(
     () =>
       inventory(values, { ...review, en: { ...review.en, status: 'draft' } }),
@@ -354,6 +372,7 @@ test('fingerprints use exact decoded UTF-8, and only a stale source is advisory'
   );
   const { warnings, entries } = inventory(copy, review);
   assert.deepEqual(warnings, [
+    `${statusPath('labels')}: coffee.fr: stale source_sha256`,
     `${statusPath('labels')}: coffee.en: stale source_sha256`,
     `${statusPath('labels')}: coffee.ja: stale source_sha256`,
   ]);
@@ -370,7 +389,13 @@ test('fingerprints use exact decoded UTF-8, and only a stale source is advisory'
   assert.deepEqual(
     validatedChanges(
       inventory(),
-      inventory({ ...values, fr: copy.fr }, review),
+      inventory(
+        { ...values, fr: copy.fr },
+        {
+          ...review,
+          fr: { status: 'ai', source_sha256: sha256(copy.fr) },
+        },
+      ),
     ),
     [],
   );
@@ -385,38 +410,100 @@ test('preserves surrounding whitespace in values and hashes it as-is', () => {
   const result = inventory(copy);
   assert.deepEqual(result.entries.get('coffee').values, copy);
   assert.deepEqual(result.warnings, []);
-  assert.equal(inventory(copy, statuses(values)).warnings.length, 2);
+  assert.equal(inventory(copy, statuses(values)).warnings.length, 3);
 });
 
 test('changed validated targets must move to ai even if their source hash is fresh', () => {
   const base = inventory();
   const edited = { fr: 'Thé {x}', en: 'Tea {x}', ja: 'お茶 {x}' };
-  assert.equal(validatedChanges(base, inventory(edited)).length, 2);
+  assert.equal(validatedChanges(base, inventory(edited)).length, 3);
   assert.deepEqual(
     validatedChanges(base, inventory(values, statuses(values), 'moved')),
     [],
   );
   assert.deepEqual(
     validatedChanges(
-      inventory(values, statuses(values, 'ai', 'ai')),
-      inventory(edited, statuses(edited, 'ai', 'ai')),
+      inventory(values, statuses(values, 'ai', 'ai', 'ai')),
+      inventory(edited, statuses(edited, 'ai', 'ai', 'ai')),
     ),
     [],
   );
   assert.deepEqual(
-    validatedChanges(base, inventory(edited, statuses(edited, 'ai', 'ai'))),
-    [],
-  );
-  assert.deepEqual(
-    validatedChanges(base, inventory(edited, statuses(values, 'ai', 'ai'))),
+    validatedChanges(
+      base,
+      inventory(edited, statuses(edited, 'ai', 'ai', 'ai')),
+    ),
     [],
   );
   assert.match(
     validatedChanges(
       base,
-      inventory(edited, statuses(edited, 'ai', 'validated')),
+      inventory(edited, statuses(values, 'ai', 'ai', 'ai')),
+    ).join('\n'),
+    /coffee.fr: .*current source_sha256/,
+  );
+  assert.match(
+    validatedChanges(
+      base,
+      inventory(edited, statuses(edited, 'ai', 'validated', 'ai')),
     ).join('\n'),
     /coffee.ja: changed validated value must be set to ai/,
+  );
+});
+
+test('French drafts must be ai until the exact existing key and wording are sheet reviewed', () => {
+  const draft = inventory(values, statuses(values, 'ai', 'ai', 'ai'));
+  const empty = { entries: new Map() };
+  const allowFrench = (key, language) => key === 'coffee' && language === 'fr';
+  assert.deepEqual(validatedChanges(empty, draft), []);
+  assert.match(
+    validatedChanges(empty, inventory(), undefined, allowFrench)[0],
+    /coffee.fr: .*set to ai/,
+  );
+  assert.match(
+    validatedChanges(draft, inventory())[0],
+    /coffee.fr: .*set to ai/,
+  );
+  assert.deepEqual(
+    validatedChanges(draft, inventory(), undefined, allowFrench),
+    [],
+  );
+
+  const edit = { ...values, fr: ' Café frais {x}' };
+  const reviews = statuses(edit, 'ai', 'ai');
+  const delta = (allow) =>
+    validatedChanges(draft, inventory(edit, reviews), undefined, allow);
+  assert.match(delta(allowFrench)[0], /coffee.fr:/);
+  reviews.fr.sheet_text_sha256 = sha256(edit.fr.trim());
+  assert.match(delta(allowFrench)[0], /coffee.fr:/);
+  reviews.fr.sheet_text_sha256 = sha256(edit.fr);
+  assert.match(delta()[0], /coffee.fr:/);
+  assert.deepEqual(delta(allowFrench), []);
+  reviews.fr.source_sha256 = sha256(values.fr);
+  assert.match(delta(allowFrench)[0], /coffee.fr:/);
+});
+
+test('historical baselines reject partial backfills and preserve exact legacy retirement fingerprints', () => {
+  const legacy = { en: statuses(values).en, ja: statuses(values).ja };
+  const files = section('labels', { coffee: values }, { coffee: legacy });
+  const before = parseHistoricalSections(files);
+  assert.throws(() => parseSections(files), /missing fr/);
+  assert.throws(
+    () =>
+      parseHistoricalSections(
+        new Map([...files, ...section('more', { tea: values })]),
+      ),
+    /mixes records with and without fr status/,
+  );
+  assert.deepEqual(validatedChanges(before, inventory()), []);
+  assert.deepEqual(
+    validatedChanges(before, parseSections(section('labels', {})), {
+      keys: { coffee: 'removed' },
+      removalFingerprints: {
+        coffee: sha256(JSON.stringify(['coffee', values, legacy])),
+      },
+    }),
+    [],
   );
 });
 
@@ -517,10 +604,24 @@ test('removals are detected by key and language, permitting removal of unvalidat
     validatedChanges(base, inventory(noJapanese)).join('\n'),
     /coffee.ja: previously validated value was removed/,
   );
-  const keyRemoved = parseSections(section('labels', { tea: noJapanese }));
-  assert.equal(validatedChanges(base, keyRemoved).length, 2);
-  const ai = inventory(values, statuses(values, 'ai', 'ai'));
-  assert.deepEqual(validatedChanges(ai, inventory(noJapanese)), []);
+  const keyRemoved = parseSections(
+    section(
+      'labels',
+      { tea: noJapanese },
+      {
+        tea: statuses(noJapanese, 'ai', 'ai', 'ai'),
+      },
+    ),
+  );
+  assert.equal(validatedChanges(base, keyRemoved).length, 3);
+  const ai = inventory(values, statuses(values, 'ai', 'ai', 'ai'));
+  assert.deepEqual(
+    validatedChanges(
+      ai,
+      inventory(noJapanese, statuses(noJapanese, 'ai', 'ai', 'ai')),
+    ),
+    [],
+  );
   assert.deepEqual(validatedChanges(ai, keyRemoved), []);
 });
 
@@ -635,8 +736,10 @@ test('delta uses origin/main merge base, not origin/main tip or HEAD, and reads 
     git('config', 'user.email', 'reviewer@example.test');
     mkdirSync(join(root, 'no-hooks'));
     git('config', 'core.hooksPath', 'no-hooks');
-    write(values, statuses(values));
+    const { en, ja } = statuses(values);
+    write(values, { en, ja });
     const fork = commit('baseline');
+    assert.throws(() => readRevision(fork, directory), /missing fr/);
     assert.throws(
       () => readMergeBase(directory),
       /Could not resolve the merge base/,
@@ -675,6 +778,13 @@ test('delta uses origin/main merge base, not origin/main tip or HEAD, and reads 
       statusPath('drink-labels'),
     ]);
     assert.equal(previous.entries.get('coffee').values.en, values.en);
+    const frenchEdit = { ...values, fr: 'Café révisé {x}' };
+    write(frenchEdit, statuses(frenchEdit));
+    assert.match(
+      validatedChanges(previous, readSections(directory))[0],
+      /coffee.fr: .*set to ai/,
+    );
+    write(values, statuses(values));
     assert.equal(
       previous.entries.get('coffee').statuses.en.status,
       'validated',
@@ -718,16 +828,16 @@ test('preflight and CI distinguish a published import from an untrusted or modif
     git('update-ref', 'refs/remotes/origin/main', base);
     const branch = 'i18n/import-20261202';
     git('switch', '-qc', branch);
-    const edit = { ...values, ja: '新しいコーヒー {x}' };
-    const reviews = statuses(edit);
+    const edit = { ...values, fr: 'Nouveau café {x}' };
+    const reviews = statuses(edit, 'ai', 'ai');
     write(edit, reviews);
-    const pairs = new Set(['coffee (ja)']);
-    assert.throws(() => checkImportDelta(directory, pairs), /coffee.ja:/);
-    reviews.ja.sheet_text_sha256 = sha256(edit.ja);
+    const pairs = new Set(['coffee (fr)']);
+    assert.throws(() => checkImportDelta(directory, pairs), /coffee.fr:/);
+    reviews.fr.sheet_text_sha256 = sha256(edit.fr);
     write(edit, reviews);
     assert.throws(
       () => checkImportDelta(directory, new Set(['coffee (en)'])),
-      /coffee.ja:/,
+      /coffee.fr:/,
     );
     checkImportDelta(directory, pairs);
     assert.match(
@@ -735,7 +845,7 @@ test('preflight and CI distinguish a published import from an untrusted or modif
         readMergeBase(directory).inventory,
         readSections(directory),
       ).join('\n'),
-      /coffee.ja:/,
+      /coffee.fr:/,
     );
     const head = commit();
     git('switch', '-q', 'main');
@@ -785,6 +895,15 @@ test('preflight and CI distinguish a published import from an untrusted or modif
         },
       });
     assert.equal(check(), base);
+    assert.deepEqual(
+      validatedChanges(
+        readRevision(check(), directory),
+        readRevision('HEAD', directory),
+        undefined,
+        () => true,
+      ),
+      [],
+    );
     assert.equal(
       check({
         payload: { ...event, action: 'opened', sender: { login: bot } },

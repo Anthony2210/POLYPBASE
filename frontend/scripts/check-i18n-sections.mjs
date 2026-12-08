@@ -7,9 +7,11 @@ import {
   readRetirements,
 } from './i18n-key-retirements.mjs';
 import {
+  baselineFrenchReview,
   frontendDirectory,
   isInventoryPath,
   isStaleReview,
+  parseHistoricalSections,
   parseSections,
   readSections,
   roles,
@@ -58,20 +60,33 @@ function isApprovedJapaneseRevision(key, before, after, status) {
   );
 }
 
-/** Compare values, not source layout or metadata alone, with the reviewed baseline. */
+function matchesSheetReview(entry, language, isSheetPair, changed = true) {
+  const record = entry.statuses[language];
+  return (
+    isSheetPair(entry.key, language) &&
+    record.status === 'validated' &&
+    record.reviewer === roles[language] &&
+    !isStaleReview(entry, language) &&
+    ((!changed && record.sheet_text_sha256 === undefined) ||
+      record.sheet_text_sha256 === sha256(entry.values[language]))
+  );
+}
+
+/** Compare wording and French review transitions with the reviewed baseline. */
 export function validatedChanges(
   previous,
   current,
   batch,
   isSheetPair = () => false,
 ) {
-  const { allowed, errors } = batch
+  const { allowed, errors, mergedTargets } = batch
     ? analyzeRetirements(previous, current, batch)
-    : { allowed: new Set(), errors: [] };
+    : { allowed: new Set(), errors: [], mergedTargets: new Set() };
   for (const [key, before] of previous.entries) {
     if (allowed.has(key)) continue;
     const after = current.entries.get(key);
-    for (const [language, record] of Object.entries(before.statuses)) {
+    const reviews = { ...before.statuses, fr: baselineFrenchReview(before) };
+    for (const [language, record] of Object.entries(reviews)) {
       if (record.status !== 'validated') continue;
       if (before.values[language] === after?.values[language]) continue;
       const location = after ?? before;
@@ -80,6 +95,7 @@ export function validatedChanges(
         errors.push(`${label}: previously validated value was removed`);
         continue;
       }
+      if (language === 'fr') continue;
       const status = after.statuses?.[language];
       if (!status) {
         errors.push(
@@ -91,16 +107,37 @@ export function validatedChanges(
           language === 'ja' &&
           isApprovedJapaneseRevision(key, before.values, after.values, status)
         ) &&
-        !(
-          isSheetPair(key, language) &&
-          status.status === 'validated' &&
-          status.reviewer === roles[language] &&
-          status.sheet_text_sha256 === sha256(after.values[language]) &&
-          !isStaleReview(after, language)
-        )
+        !matchesSheetReview(after, language, isSheetPair)
       ) {
         errors.push(`${label}: changed validated value must be set to ai`);
       }
+    }
+  }
+  for (const [key, after] of current.entries) {
+    if (mergedTargets.has(key)) continue;
+    const before = previous.entries.get(key);
+    const changed = before?.values.fr !== after.values.fr;
+    const review = after.statuses.fr;
+    const promoted =
+      review?.status === 'validated' &&
+      before &&
+      baselineFrenchReview(before).status !== 'validated';
+    if (!changed && !promoted) continue;
+
+    const label = `${after.path}:${after.line}: ${key}.fr`;
+    if (review?.status === 'ai') {
+      if (isStaleReview(after, 'fr'))
+        errors.push(
+          `${label}: new or changed French value requires a current source_sha256`,
+        );
+    } else if (
+      !review ||
+      !before ||
+      !matchesSheetReview(after, 'fr', isSheetPair, changed)
+    ) {
+      errors.push(
+        `${label}: new or changed French value must be set to ai unless reviewed through the sheet import`,
+      );
     }
   }
   return errors;
@@ -271,10 +308,21 @@ export function readMergeBase(directory = frontendDirectory) {
       { cause: error },
     );
   }
-  return { base, inventory: readRevision(base, directory) };
+  return { base, inventory: readHistoricalRevision(base, directory) };
 }
 
-export function readRevision(revision, directory = frontendDirectory) {
+export function readHistoricalRevision(
+  revision,
+  directory = frontendDirectory,
+) {
+  return readRevision(revision, directory, parseHistoricalSections);
+}
+
+export function readRevision(
+  revision,
+  directory = frontendDirectory,
+  parse = parseSections,
+) {
   const filenames = git(
     directory,
     'ls-tree',
@@ -295,7 +343,7 @@ export function readRevision(revision, directory = frontendDirectory) {
     ]),
   );
   // The initial sections migration has no sidecar approvals on its legacy base.
-  return files.size ? parseSections(files) : { entries: new Map() };
+  return files.size ? parse(files) : { entries: new Map() };
 }
 
 if (

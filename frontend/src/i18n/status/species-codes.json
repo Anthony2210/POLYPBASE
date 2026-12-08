@@ -1,11 +1,21 @@
 {
   "speciesCodeChangeForbidden": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3271f12004d79579ab67b616952f727365d77826f5654f2bbf36223a1f742d74",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "3271f12004d79579ab67b616952f727365d77826f5654f2bbf36223a1f742d74"
     }
   },
   "speciesCodeChangeShowAllBoxes": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "7604df87a441589f2f6fe29613eee33ff4b8f15b4305f78b7432f328f5477c2d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "7604df87a441589f2f6fe29613eee33ff4b8f15b4305f78b7432f328f5477c2d"
@@ -16,6 +26,11 @@
     }
   },
   "speciesCodeDataIssue": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e2aba87637d51ee2cfde2c570a51025fac9bd3e309a9f27c94394a602853cc60",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "e2aba87637d51ee2cfde2c570a51025fac9bd3e309a9f27c94394a602853cc60"
@@ -26,6 +41,11 @@
     }
   },
   "speciesCodeExhausted": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0b3259ad1393e37718a22dd905cd3fb2e337b4a8e944d8f18be5cea4c0df9288",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "0b3259ad1393e37718a22dd905cd3fb2e337b4a8e944d8f18be5cea4c0df9288"
@@ -36,6 +56,11 @@
     }
   },
   "speciesCodeHistoricalConflict": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "678ea296d6b34171f7cdf99ac088ccad7fcd5a0914b54fb3d807c1ce06f922f9",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "678ea296d6b34171f7cdf99ac088ccad7fcd5a0914b54fb3d807c1ce06f922f9"
@@ -46,6 +71,11 @@
     }
   },
   "speciesCodeNameNotDerivable": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "756e7b1670185534872389561ba943b36a7486e229ccb25eb07261424f6de00a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "756e7b1670185534872389561ba943b36a7486e229ccb25eb07261424f6de00a"
