@@ -8,7 +8,10 @@ import {
   scopeOverviewTemperatures,
   type OverviewHistoryState,
 } from '../utils/overviewHistory';
-import { projectRecordedMovements } from '../utils/boxHistory';
+import {
+  applyHistoricalTransitions,
+  projectRecordedMovements,
+} from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader from './PageLoader';
@@ -617,8 +620,13 @@ function OverviewMiniChart({
   );
 
   const events = useMemo(
-    () => projectRecordedMovements(history.movements, t),
-    [history.movements, t],
+    () =>
+      applyHistoricalTransitions(
+        projectRecordedMovements(history.movements, t),
+        box.historical_transitions ?? [],
+        t,
+      ),
+    [history.movements, box.historical_transitions, t],
   );
   const locations = history.locations.map((location) => ({
     id: location.id,

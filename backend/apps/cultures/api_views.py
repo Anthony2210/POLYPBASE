@@ -82,6 +82,7 @@ from .location_deletion import (
 )
 from .historical_location_transitions import (
     merge_zone_history,
+    project_historical_transitions,
     rule_applies,
     zone_history_rows,
 )
@@ -751,6 +752,19 @@ class OverviewActiveBoxesAPIView(APIView):
             for box in boxes
             if visible_zone(box.thermal_zone, box.organization_id) is not None
         }
+        # Same historical transitions as box history, batched per institution, so
+        # the Overview draws the same reconstructed movement markers.
+        transitions_by_box = defaultdict(list)
+        for organization_id in organization_ids:
+            if not rule_applies(organization_id):
+                continue
+            for transition in project_historical_transitions(
+                organization_id=organization_id,
+                box_ids=[
+                    box.id for box in boxes if box.organization_id == organization_id
+                ],
+            ):
+                transitions_by_box[transition["box_id"]].append(transition)
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}
@@ -876,6 +890,7 @@ class OverviewActiveBoxesAPIView(APIView):
                             earliest_measurement_by_box.get(box.id),
                         ),
                         **per_box_status[box.id],
+                        "historical_transitions": transitions_by_box.get(box.id, []),
                     }
                     for box in boxes
                 ],

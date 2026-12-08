@@ -981,6 +981,27 @@ test('each displayed temperature change adds one reconstructed row unless a reco
   assert.equal(JSON.stringify([shown, hidden]), before);
 });
 
+test('the Overview and box page draw the same reconstructed movement markers', () => {
+  // December 7, 2026: marker parity between both charts, from one shared mapper.
+  const transitions = [
+    sourceTransition('established'),
+    sourceTransition('review', {
+      blockers: ['observation_measurement_not_canonical'],
+    }),
+  ];
+  const boxPage = history.projectBoxHistory([], [], [], t, transitions).events;
+  const overview = history.applyHistoricalTransitions(
+    history.projectRecordedMovements([], t),
+    transitions,
+    t,
+  );
+  assert.equal(boxPage.length, 1);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(overview)),
+    JSON.parse(JSON.stringify(boxPage)),
+  );
+});
+
 test('the chart marks each reconstructed movement between its weeks and steps the temperature there', () => {
   const transition = sourceTransition('established');
   const { events } = history.projectBoxHistory([], [], [], t, [transition]);
