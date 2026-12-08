@@ -65,6 +65,9 @@ viewport-activated charts. The daily and historical reads use the selected
 range and reuse completed coverage. The setpoint read runs once per box
 projection rather than per zoom, and a failure leaves the measured series
 available. Changing the institution or disposing a chart cancels its requests.
+The shared period selector shows the selected dates next to the slider. It
+keeps the accessible period label but no longer displays a caption; the unused
+`chartFullHistory` translation was retired.
 
 ## Weekly planning
 
