@@ -75,10 +75,11 @@ class PlannedWeekdayTestBase(TestCase):
             **fields,
         )
 
-    def patch(self, user, value, *, box=None, org=None, raw=None):
+    def patch(self, user, value, *, box=None, org=None, raw=None, minimal=False):
         self.client.force_login(user)
+        path = reverse("api_box_planned_weekday", args=[(box or self.box).pk])
         return self.client.patch(
-            reverse("api_box_planned_weekday", args=[(box or self.box).pk]),
+            path + ("?return=minimal" if minimal else ""),
             data=raw if raw is not None else {"planned_weekday": value},
             content_type="application/json",
             HTTP_X_ORGANIZATION_ID=str((org or self.org).pk),
@@ -196,6 +197,15 @@ class PlannedWeekdayEditTests(PlannedWeekdayTestBase):
                 ),
             )
             self.assertEqual(audit.metadata["box_id"], self.box.pk)
+
+    def test_minimal_response_keeps_permissions_and_audit(self):
+        self.assertEqual(self.patch(self.viewer, 3, minimal=True).status_code, 403)
+        response = self.patch(self.admin, 3, minimal=True)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.planned_weekday, 3)
+        self.assertEqual(len(self.audits()), 1)
 
     def test_audit_appears_in_box_history_with_before_and_after(self):
         self.patch(self.admin, 2)

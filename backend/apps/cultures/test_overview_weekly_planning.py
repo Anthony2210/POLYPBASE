@@ -58,6 +58,32 @@ class OverviewPlanningTestBase(PlannedWeekdayTestBase):
 
 
 class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
+    def test_planning_only_preserves_server_status_without_chart_reads(self):
+        instant = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        planning, full_rows = self.overview(instant, history="full")
+        with patch(
+            "apps.cultures.api_views.OverviewActiveBoxesAPIView._box_payload",
+            side_effect=AssertionError("Unexpected chart payload"),
+        ):
+            compact_planning, compact_rows = self.overview(instant, planning_only=1)
+        self.assertEqual(compact_planning, planning)
+        self.assertEqual(
+            compact_rows,
+            {
+                box_id: {
+                    key: row[key]
+                    for key in (
+                        "id",
+                        "planned_weekday",
+                        "weekly_status",
+                        "recorded_current_week",
+                        "missed_weeks",
+                    )
+                }
+                for box_id, row in full_rows.items()
+            },
+        )
+
     def test_sunday_rolls_to_monday_in_server_timezone_and_iso_year(self):
         sunday_box = self.planned_box(2, 7)
         sunday = datetime(2025, 12, 28, 22, 59, tzinfo=utc_timezone.utc)
