@@ -87,6 +87,26 @@ function resolveTokens(value, localTokens = new Map(), seen = new Set()) {
   });
 }
 
+function resolveTint(value, localTokens) {
+  const resolved = resolveTokens(value, localTokens);
+  const mix =
+    /^color-mix\(in srgb, (#[a-f\d]{6}) (\d+)%, (#[a-f\d]{6})\)$/i.exec(
+      resolved,
+    );
+  if (!mix) return resolved;
+  const weight = Number(mix[2]) / 100;
+  return `#${[1, 3, 5]
+    .map((offset) =>
+      Math.round(
+        Number.parseInt(mix[1].slice(offset, offset + 2), 16) * weight +
+          Number.parseInt(mix[3].slice(offset, offset + 2), 16) * (1 - weight),
+      )
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
 function luminance(hex) {
   assert.match(
     hex,
@@ -109,37 +129,27 @@ function contrast(foreground, background) {
 }
 
 const statusSelector =
-  ':where(.overview-summary-actions button, .overview-zone-progress-card, .overview-box-summary-priority)';
-const missedSelector =
-  ':where(.overview-summary-actions button, .overview-box-summary-priority).is-missed';
+  ':where(.overview-summary-actions button, .overview-box-summary-priority)';
 const controls = [
   {
     name: 'summary',
     selector: '.overview-summary-actions button',
-    statuses: ['success', 'primary', 'danger'],
-  },
-
-  {
-    name: 'zone progress',
-    selector: '.overview-zone-progress-card',
-    statuses: ['success', 'primary'],
+    statuses: ['success', 'warning', 'danger'],
   },
 ];
-const statusOverrides = {
-  success: null,
-  primary: `${statusSelector}.is-to-record`,
-  danger: missedSelector,
-};
 
 function statusTokens(status) {
   const result = new Map(rule(statusSelector).declarations);
-  const override = statusOverrides[status];
-  if (override) {
+  const override =
+    status === 'warning'
+      ? `${statusSelector}.is-to-record`
+      : status === 'danger'
+        ? `${statusSelector}.is-missed`
+        : null;
+  if (override)
     for (const [name, value] of rule(override).declarations)
       result.set(name, value);
-  }
   assert.equal(result.get('--status-color'), `var(--color-${status})`);
-  assert.equal(result.get('--status-soft'), `var(--color-${status}-soft)`);
   return result;
 }
 
@@ -188,7 +198,7 @@ for (const control of controls) {
       const selected = rule(`${control.selector}.is-active`).declarations;
       const localTokens = statusTokens(status);
       const foreground = resolveTokens(selected.get('color'), localTokens);
-      const background = resolveTokens(selected.get('background'), localTokens);
+      const background = resolveTint(selected.get('background'), localTokens);
       const ratio = contrast(foreground, background);
       context.diagnostic(
         `${control.name} ${status}: ${foreground} on ${background} = ${ratio.toFixed(12)}:1 (minimum 4.5:1)`,
@@ -222,39 +232,9 @@ test('all selected summary labels and counts use ink', () => {
   );
 });
 
-test('selected zone names, descriptions, counts and totals override their unselected text colors with ink', () => {
-  const selectedText = expectDeclarations(
-    '.overview-zone-progress-card.is-active :is(strong, small, em, span)',
-    {
-      color: 'var(--color-ink)',
-    },
-  );
-  for (const selector of [
-    '.overview-zone-progress-card :is(strong, small, em)',
-    '.overview-zone-progress-copy > strong',
-    '.overview-zone-progress-copy > small',
-    '.overview-zone-progress-count strong',
-    '.overview-zone-progress-count span',
-  ]) {
-    // The exact selected selector has higher specificity than each base rule.
-    expectLater(selectedText, rule(selector));
-  }
-});
-
-test('zone progress does not include redundant progress bar styles', () => {
-  assert.equal(
-    rules.some(({ selector }) =>
-      /^\.overview-zone-progress-card(?:\.is-active)? i(?: > b)?$|^\.overview-zone-progress-card\.is-active b$/.test(
-        selector,
-      ),
-    ),
-    false,
-  );
-});
-
 test('selected and unselected controls preserve explicit keyboard-only focus indicators', () => {
   const focused = expectDeclarations(
-    ':is(.overview-summary-actions button, .overview-zone-progress-card).is-active:focus-visible',
+    ':is(.overview-summary-actions button).is-active:focus-visible',
     {
       outline: '2px solid var(--color-primary)',
       'outline-offset': '2px',

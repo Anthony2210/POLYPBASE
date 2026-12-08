@@ -67,45 +67,15 @@ export const overview = {
     en: 'Add a filter',
     ja: 'フィルターを追加',
   },
-  overviewPlanningApply: {
-    fr: 'Appliquer',
-    en: 'Apply',
-    ja: '適用',
-  },
   overviewPlanningBoxDay: {
     fr: 'Jour de relevé : {box}',
     en: 'Record day: {box}',
     ja: '記録日：{box}',
   },
-  overviewPlanningChooseDay: {
-    fr: 'Choisir un jour',
-    en: 'Choose a day',
-    ja: '曜日を選択',
-  },
-  overviewPlanningConfirmMany: {
-    fr: 'Modifier le jour de relevé de {count} boîtes : {day} ?',
-    en: 'Set the record day for {count} boxes to {day}?',
-    ja: '{count}個の容器の記録日を「{day}」に変更しますか？',
-  },
-  overviewPlanningConfirmOne: {
-    fr: 'Modifier le jour de relevé de {count} boîte : {day} ?',
-    en: 'Set the record day for {count} box to {day}?',
-    ja: '{count}個の容器の記録日を「{day}」に変更しますか？',
-  },
-  overviewPlanningConfirmTitle: {
-    fr: 'Confirmer le jour de relevé',
-    en: 'Confirm record day',
-    ja: '記録日の変更を確認',
-  },
   overviewPlanningEdit: {
     fr: 'Modifier le planning',
     en: 'Edit planning',
     ja: '記録予定を編集',
-  },
-  overviewPlanningLimitError: {
-    fr: 'Sélectionnez au maximum {max} boîtes avant d’appliquer.',
-    en: 'Select at most {max} boxes before applying.',
-    ja: '適用するには、選択する容器を{max}個以下にしてください。',
   },
   overviewPlanningPrint: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
   overviewPlanningPrintTitle: {
@@ -127,31 +97,6 @@ export const overview = {
     fr: 'Impossible de confirmer la modification. Rechargez la page pour vérifier le planning avant de réessayer.',
     en: 'Could not confirm the change. Reload the page to check the schedule before trying again.',
     ja: '変更を確認できませんでした。再試行する前にページを再読み込みし、記録予定を確認してください。',
-  },
-  overviewPlanningSelectAll: {
-    fr: 'Tout sélectionner',
-    en: 'Select all',
-    ja: 'すべて選択',
-  },
-  overviewPlanningSelectBox: {
-    fr: 'Sélectionner {box}',
-    en: 'Select {box}',
-    ja: '{box}を選択',
-  },
-  overviewPlanningSelectGroup: {
-    fr: 'Sélectionner le groupe : {group}',
-    en: 'Select group: {group}',
-    ja: 'グループを選択：{group}',
-  },
-  overviewPlanningSelected: {
-    fr: '{count} boîtes sélectionnées',
-    en: '{count} boxes selected',
-    ja: '{count}個の容器を選択中',
-  },
-  overviewPlanningSelectedOne: {
-    fr: '{count} boîte sélectionnée',
-    en: '{count} box selected',
-    ja: '{count}個の容器を選択中',
   },
   overviewRefineList: {
     fr: 'Rechercher et filtrer',
@@ -178,11 +123,4 @@ export const overview = {
     ja: '最も古い測定記録',
   },
   overviewToRecord: { fr: 'À relever', en: 'To record', ja: '未記録' },
-
-  overviewZoneRemaining: {
-    fr: 'reste à relever',
-    en: 'left to record',
-    ja: '記録待ち',
-  },
-  overviewZoneUpToDate: { fr: 'à jour', en: 'up to date', ja: '記録完了' },
 };

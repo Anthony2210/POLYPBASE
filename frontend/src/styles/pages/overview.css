@@ -4,13 +4,13 @@
   gap: var(--space-4);
 }
 
-:where(
-  .overview-summary-actions button,
-  .overview-zone-progress-card,
-  .overview-box-summary-priority
-) {
+:where(.overview-summary-actions button, .overview-box-summary-priority) {
   --status-color: var(--color-success);
-  --status-soft: var(--color-success-soft);
+  --status-soft: color-mix(
+    in srgb,
+    var(--color-success) 17%,
+    var(--color-surface)
+  );
 }
 
 :where(
@@ -18,16 +18,23 @@
   .overview-box-summary-priority
 ).is-missed {
   --status-color: var(--color-danger);
-  --status-soft: var(--color-danger-soft);
+  --status-soft: color-mix(
+    in srgb,
+    var(--color-danger) 17%,
+    var(--color-surface)
+  );
 }
 
 :where(
   .overview-summary-actions button,
-  .overview-zone-progress-card,
   .overview-box-summary-priority
 ).is-to-record {
-  --status-color: var(--color-primary);
-  --status-soft: var(--color-primary-soft);
+  --status-color: var(--color-warning);
+  --status-soft: color-mix(
+    in srgb,
+    var(--color-warning) 22%,
+    var(--color-surface)
+  );
 }
 
 .overview-intro-priority {
@@ -59,7 +66,7 @@
     border-color var(--transition-fast);
 }
 
-:where(.overview-summary-actions button, .overview-zone-progress-card):hover {
+:where(.overview-summary-actions button):hover {
   border-color: var(--status-color);
 }
 
@@ -84,148 +91,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.overview-zone-progress,
 .overview-filters,
 .overview-box-summary {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-}
-
-.overview-zone-progress {
-  display: grid;
-  padding: var(--space-3);
-  gap: var(--space-2);
-}
-
-.overview-zone-progress > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.overview-zone-progress h2 {
-  margin: 0;
-  font-size: 0.96rem;
-  font-style: italic;
-}
-
-.overview-zone-progress-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-  gap: var(--space-2-5);
-}
-
-.overview-zone-progress-list[data-layout="1"] {
-  grid-template-columns: minmax(260px, 360px);
-}
-
-.overview-zone-progress-list[data-layout="2"] {
-  grid-template-columns: repeat(2, minmax(240px, 360px));
-}
-
-.overview-zone-progress-list[data-layout="3"] {
-  max-width: 1000px;
-  grid-template-columns: repeat(3, minmax(220px, 1fr));
-}
-
-.overview-zone-progress-list[data-layout="4"] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.overview-zone-progress-list[data-layout="5"] {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.overview-zone-progress-list[data-layout="many"] {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-}
-
-.overview-zone-progress-card {
-  display: grid;
-  min-height: 78px;
-  padding: var(--space-3) var(--space-3) var(--space-2-5) 17px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  color: var(--color-ink);
-  text-align: left;
-  background: var(--status-soft);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.overview-zone-progress-card:hover {
-  background: var(--status-soft);
-}
-
-.overview-zone-progress-card:focus-visible {
-  outline: 2px solid var(--status-color);
-  outline-offset: 2px;
-}
-
-.overview-zone-progress-card.is-active {
-  color: var(--color-ink);
-  background: var(--status-soft);
-  border-color: var(--color-ink);
-}
-
-.overview-zone-progress-copy {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.overview-zone-progress-card :is(strong, small, em) {
-  color: inherit;
-}
-
-.overview-zone-progress-copy > strong {
-  overflow: hidden;
-  color: var(--color-primary-hover);
-  font-size: var(--font-size-ui-088);
-  font-weight: var(--font-weight-heavy);
-  line-height: var(--line-height-heading);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.overview-zone-progress-copy > small {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-072);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-compact);
-}
-
-.overview-zone-progress-count {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: end;
-  gap: 1px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-zone-progress-count strong {
-  color: var(--status-color);
-  font-size: var(--font-size-ui-125);
-  font-weight: var(--font-weight-heavy-strong);
-  line-height: var(--line-height-single);
-}
-
-.overview-zone-progress-count span {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-076);
-  font-weight: var(--font-weight-heavy);
-}
-
-.overview-zone-progress-card.is-active :is(strong, small, em, span) {
-  color: var(--color-ink);
 }
 
 .overview-filters {
@@ -343,10 +213,7 @@
   outline-offset: -2px;
 }
 
-:is(
-  .overview-summary-actions button,
-  .overview-zone-progress-card
-).is-active:focus-visible {
+:is(.overview-summary-actions button).is-active:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -386,6 +253,13 @@
   margin: 0;
   overflow-wrap: anywhere;
   font-size: var(--font-size-ui-100);
+}
+
+.overview-group-progress {
+  margin-inline-start: var(--space-2);
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-ui-076);
+  font-variant-numeric: tabular-nums;
 }
 
 .overview-box-summary {
@@ -512,13 +386,6 @@
   .overview-summary-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .overview-zone-progress-list[data-layout] {
-    max-width: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-zone-progress-list[data-layout="1"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .overview-show-more {
     width: 100%;
   }
@@ -544,8 +411,5 @@
 
   .overview-summary-actions strong {
     font-size: var(--font-size-ui-135);
-  }
-  .overview-zone-progress-list[data-layout] {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

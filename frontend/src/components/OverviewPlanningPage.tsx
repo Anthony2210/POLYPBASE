@@ -2,13 +2,9 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { getLanguageLocale, type Translator } from '../i18n';
 import type { OverviewBox } from '../types';
 import { groupOverviewEntries } from './overviewPlanning';
-import {
-  OverviewPlanningCard,
-  OverviewPlanningGroup,
-  OverviewPlanningToolbar,
-  type SaveOverviewPlanning,
-  useOverviewPlanningEditor,
-} from './OverviewPlanningEditor';
+import OverviewWeekdayBadge, {
+  type SaveOverviewWeekday,
+} from './OverviewWeekdayBadge';
 import styles from './OverviewPlanningEditor.module.css';
 
 export function OverviewBoxLink({
@@ -113,7 +109,7 @@ export default function OverviewPlanningPage({
   t,
 }: {
   boxes: readonly OverviewBox[];
-  save: SaveOverviewPlanning;
+  save: SaveOverviewWeekday;
   awaitingRefresh: boolean;
   onOpen: (id: number) => void;
   speciesLabel: (box: OverviewBox) => ReactNode;
@@ -143,7 +139,6 @@ export default function OverviewPlanningPage({
     .sort((a, b) =>
       a.global_code.localeCompare(b.global_code, locale, { numeric: true }),
     );
-  const editor = useOverviewPlanningEditor(filtered, save, awaitingRefresh, t);
   const groups = groupOverviewEntries(
     filtered.map((box) => ({ box })),
     'weekday',
@@ -156,20 +151,14 @@ export default function OverviewPlanningPage({
           label={t('commonSpecies')}
           options={speciesOptions}
           selected={species}
-          onChange={(value) => {
-            editor.clearSelection();
-            setSpecies(value);
-          }}
+          onChange={setSpecies}
           t={t}
         />
         <PlanningFilter
           label={t('zoneLabel')}
           options={locationOptions}
           selected={locations}
-          onChange={(value) => {
-            editor.clearSelection();
-            setLocations(value);
-          }}
+          onChange={setLocations}
           t={t}
         />
       </div>
@@ -177,30 +166,19 @@ export default function OverviewPlanningPage({
         <section key={id} className={styles.group}>
           <header className={styles.groupHeader}>
             <h2>{heading}</h2>
-            <OverviewPlanningGroup
-              boxes={entries.map(({ box }) => box)}
-              heading={heading}
-              editor={editor}
-              t={t}
-            />
           </header>
           <ul className={styles.rows}>
             {entries.map(({ box }) => (
               <li key={box.id} className={styles.row}>
-                <input
-                  type="checkbox"
-                  aria-label={t('overviewPlanningSelectBox').replace(
-                    '{box}',
-                    box.global_code,
-                  )}
-                  checked={editor.selected.has(box.id)}
-                  onChange={() => editor.toggleBoxes([box])}
-                  disabled={editor.disabled}
-                />
                 <OverviewBoxLink box={box} onOpen={onOpen} />
                 <span>{speciesLabel(box)}</span>
                 <span>{box.thermal_zone?.name ?? t('noZone')}</span>
-                <OverviewPlanningCard box={box} editor={editor} t={t} />
+                <OverviewWeekdayBadge
+                  box={box}
+                  save={save}
+                  disabled={awaitingRefresh}
+                  t={t}
+                />
               </li>
             ))}
           </ul>
@@ -209,8 +187,6 @@ export default function OverviewPlanningPage({
       {!groups.length && (
         <p>{t(boxes.length ? 'overviewEmpty' : 'weeklyNoActiveBoxes')}</p>
       )}
-      <OverviewPlanningToolbar editor={editor} t={t} />
-      {editor.confirmActionModal}
     </>
   );
 }

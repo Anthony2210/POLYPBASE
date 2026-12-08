@@ -107,20 +107,14 @@ function visibleCodes() {
 
 function headingNames() {
   return screen
-    .getAllByRole('heading', { level: 2 })
-    .map((node) => node.textContent);
+    .queryAllByRole('heading', { level: 2 })
+    .map((node) => node.firstChild?.textContent);
 }
 
 it('filters by server status and counts box–week anomalies, not distinct cards', async () => {
   const user = userEvent.setup();
   render(<OverviewView {...props} overview={overview} />);
-  expect(headingNames()).toEqual([
-    'Par emplacement',
-    'lundi',
-    'mardi',
-    'dimanche',
-    'Sans jour',
-  ]);
+  expect(headingNames()).toEqual(['lundi', 'mardi', 'dimanche', 'Sans jour']);
   expect(visibleCodes()).toEqual([
     'DEMO-6',
     'DEMO-2',
@@ -129,27 +123,12 @@ it('filters by server status and counts box–week anomalies, not distinct cards
     'DEMO-4',
     'DEMO-5',
   ]);
+  expect(screen.getByRole('heading', { name: /^lundi/ }).textContent).toContain(
+    '(1/1)',
+  );
   expect(screen.queryByText('Prévu')).toBeNull();
   expect(screen.getAllByText('Sans jour')).toHaveLength(1);
   expect(screen.queryByText(/\d{4}-W\d{2}/)).toBeNull();
-  const zoneProgress = screen.getByRole('region', { name: 'Par emplacement' });
-  const rackProgress = within(zoneProgress).getByRole('button', {
-    name: /^Demo rack/,
-  });
-  expect(rackProgress.textContent).toContain(
-    `1 ${props.t('overviewZoneRemaining')}`,
-  );
-  expect(rackProgress.textContent).toContain('1/4');
-  expect(
-    within(zoneProgress).queryByText(props.t('overviewZoneUpToDate')),
-  ).not.toBeNull();
-  const coldRackProgress = within(zoneProgress).getByRole('button', {
-    name: /^Demo cold rack/,
-  });
-  expect(coldRackProgress.textContent).not.toContain(
-    props.t('overviewZoneUpToDate'),
-  );
-
   await user.click(
     screen.getByRole('button', { name: 'Fait: 2', pressed: false }),
   );
@@ -178,11 +157,6 @@ it('filters by server status and counts box–week anomalies, not distinct cards
   await user.click(
     screen.getByRole('button', { name: 'À relever: 1', pressed: true }),
   );
-  await user.click(coldRackProgress);
-  expect(coldRackProgress.getAttribute('aria-pressed')).toBe('true');
-  expect(visibleCodes()).toEqual(['DEMO-3']);
-  await user.click(coldRackProgress);
-  expect(coldRackProgress.getAttribute('aria-pressed')).toBe('false');
   expect(visibleCodes()).toHaveLength(6);
 });
 
@@ -192,24 +166,22 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
   const control = screen.getByRole('combobox', { name: 'Regrouper' });
   await user.selectOptions(control, 'location');
   expect(headingNames()).toEqual([
-    'Par emplacement',
     'Demo cold rack',
     'Demo rack',
     props.t('noZone'),
   ]);
+  expect(
+    screen.getByRole('heading', { name: /^Demo rack/ }).textContent,
+  ).toContain('(1/4)');
   expect(visibleCodes()[0]).toBe('DEMO-3');
   expect(visibleCodes().slice(-1)).toEqual(['DEMO-4']);
 
   await user.selectOptions(control, 'species');
-  expect(headingNames()).toEqual([
-    'Par emplacement',
-    'Demo species A',
-    'Demo species B',
-  ]);
+  expect(headingNames()).toEqual(['Demo species A', 'Demo species B']);
   expect(visibleCodes().slice(-1)).toEqual(['DEMO-3']);
 
   await user.selectOptions(control, 'none');
-  expect(headingNames()).toEqual(['Par emplacement']);
+  expect(headingNames()).toEqual([]);
   expect(visibleCodes()).toHaveLength(6);
   await user.click(screen.getByRole('button', { name: 'Réinitialiser' }));
   expect(headingNames()).toContain('Sans jour');
@@ -237,53 +209,6 @@ it('shows plain-text weekdays only in location grouping for a non-admin', async 
   expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
   expect(cardFor('DEMO-2').queryByRole('button', { name: /mardi/ })).toBeNull();
   expect(cardFor('DEMO-2').queryByText('Demo rack')).toBeNull();
-});
-
-it('opens an admin weekday picker and saves once on keyboard activation without confirmation', async () => {
-  const user = userEvent.setup();
-  const save = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  const view = render(
-    <OverviewView {...props} overview={overview} onQuickSavePlanning={save} />,
-  );
-  try {
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Regrouper' }),
-      'location',
-    );
-    const badge = cardFor('DEMO-4').getByRole('button', {
-      name: /^Aucun jour/,
-    });
-    badge.focus();
-    await user.keyboard('{Enter}');
-    const picker = within(
-      screen.getByRole('dialog', { name: 'Jour de relevé : DEMO-4' }),
-    );
-    expect(picker.getAllByRole('button')).toHaveLength(8);
-    expect(document.activeElement).toBe(
-      picker.getByRole('button', { name: 'Aucun jour' }),
-    );
-    await user.keyboard('{Home}');
-    expect(save).not.toHaveBeenCalled();
-    await user.keyboard('{Enter}');
-    expect(save).toHaveBeenCalledExactlyOnceWith(4, 1);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(badge);
-    expect(
-      (await cardFor('DEMO-4').findByText('Jour enregistré.')).getAttribute(
-        'role',
-      ),
-    ).toBe('status');
-  } finally {
-    view.unmount();
-    vi.unstubAllGlobals();
-  }
 });
 
 it('drops an inactive box and its misses when the server omits it from the active overview', async () => {
@@ -314,131 +239,49 @@ it('drops an inactive box and its misses when the server omits it from the activ
 async function openEditor(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
     screen.getByRole('button', {
-      name: 'Modifier le planning',
+      name: /modifier le planning/i,
       pressed: false,
     }),
   );
-  return within(screen.getByRole('region', { name: 'Modifier le planning' }));
 }
 
-it('only offers planning controls to an admin and only shows pickers in edit mode', async () => {
+it('saves a single day directly and highlights it before the request returns', async () => {
   const user = userEvent.setup();
-  const { rerender } = render(<OverviewView {...props} overview={overview} />);
-  expect(
-    screen.queryByRole('button', { name: 'Modifier le planning' }),
-  ).toBeNull();
-  const save = vi.fn();
-  rerender(
-    <OverviewView {...props} overview={overview} onSavePlanning={save} />,
+  let reject = (_error: Error) => {};
+  const save = vi.fn(
+    () =>
+      new Promise<void>((_resolve, fail) => {
+        reject = fail;
+      }),
   );
-  expect(
-    screen.queryByRole('group', { name: 'Jour de relevé : DEMO-1' }),
-  ).toBeNull();
+  render(
+    <OverviewView {...props} overview={overview} onQuickSavePlanning={save} />,
+  );
   await openEditor(user);
-  const picker = within(
-    screen.getByRole('group', { name: 'Jour de relevé : DEMO-1' }),
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  const picker = within(screen.getByRole('group', { name: /DEMO-1/ }));
+  const monday = picker.getByRole('button', { name: 'lundi' });
+  await user.click(monday);
+  expect(save).toHaveBeenCalledExactlyOnceWith(1, 1);
+  expect(monday.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  reject(new ApiError(403, 'Denied'));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    props.t('plannedWeekdayForbidden'),
   );
-  expect(picker.getAllByRole('button')).toHaveLength(8);
   expect(
     picker.getByRole('button', { name: 'Aucun jour', pressed: true }),
   ).toBeTruthy();
-  const none = picker.getByRole('button', { name: 'Aucun jour' });
-  none.focus();
-  await user.keyboard('{ArrowRight}');
-  expect(document.activeElement).toBe(
-    picker.getByRole('button', { name: 'lundi' }),
-  );
-  expect(screen.queryByRole('dialog')).toBeNull();
-  await user.keyboard('{Enter}');
-  const dialog = within(screen.getByRole('dialog'));
-  expect(
-    dialog.getByText('Modifier le jour de relevé de 1 boîte : lundi ?'),
-  ).toBeTruthy();
-  expect(save).not.toHaveBeenCalled();
-  await user.keyboard('{Escape}');
-  expect(document.activeElement).toBe(
-    picker.getByRole('button', { name: 'lundi' }),
-  );
-  await user.click(picker.getByRole('button', { name: 'mardi' }));
-  await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Appliquer',
-    }),
-  );
-  expect(save).toHaveBeenCalledExactlyOnceWith([1], 2);
-});
-
-it('confirms the number of actual changes before sending one bulk request', async () => {
-  const user = userEvent.setup();
-  const save = vi.fn().mockResolvedValue(undefined);
-  render(<OverviewView {...props} overview={overview} onSavePlanning={save} />);
-  const toolbar = await openEditor(user);
-  const group = screen.getByRole('button', {
-    name: 'Sélectionner le groupe : Sans jour',
-  });
-  await user.click(group);
-  expect(toolbar.getByRole('status').textContent).toBe(
-    '3 boîtes sélectionnées',
-  );
-  expect(group.getAttribute('aria-pressed')).toBe('true');
-  await user.click(
-    screen.getByRole('checkbox', { name: 'Sélectionner DEMO-4' }),
-  );
-  expect(group.getAttribute('aria-pressed')).toBe('mixed');
-  await user.click(
-    screen.getByRole('checkbox', { name: 'Sélectionner DEMO-2' }),
-  );
-  await user.click(
-    screen.getByRole('checkbox', { name: 'Sélectionner DEMO-6' }),
-  );
-  await user.selectOptions(toolbar.getByRole('combobox'), 'none');
-  await user.click(toolbar.getByRole('button', { name: 'Appliquer' }));
-  const dialog = within(screen.getByRole('dialog'));
-  expect(
-    dialog.getByText('Modifier le jour de relevé de 2 boîtes : Aucun jour ?'),
-  ).toBeTruthy();
-  expect(save).not.toHaveBeenCalled();
-  await user.click(dialog.getByRole('button', { name: 'Appliquer' }));
-  expect(save).toHaveBeenCalledExactlyOnceWith([2, 6], null);
-});
-
-it('includes all group members and blocks over 500 without splitting', async () => {
-  const user = userEvent.setup();
-  const save = vi.fn();
-  const results = Array.from({ length: 501 }, (_, index) => box(index + 1, {}));
-  render(
-    <OverviewView
-      {...props}
-      overview={{ ...overview, results }}
-      onSavePlanning={save}
-    />,
-  );
-  const toolbar = await openEditor(user);
-  await user.click(
-    screen.getByRole('button', { name: 'Sélectionner le groupe : Sans jour' }),
-  );
-  await user.selectOptions(toolbar.getByRole('combobox'), '1');
-  expect(toolbar.getByRole('status').textContent).toBe(
-    '501 boîtes sélectionnées',
-  );
-  expect(toolbar.getByRole('alert').textContent).toContain('500');
-  const apply = toolbar.getByRole<HTMLButtonElement>('button', {
-    name: 'Appliquer',
-  });
-  expect(apply.disabled).toBe(true);
-  await user.click(apply);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(save).not.toHaveBeenCalled();
-  await user.click(
-    screen.getByRole('checkbox', { name: 'Sélectionner DEMO-1' }),
-  );
-  expect(apply.disabled).toBe(false);
 });
 
 it('combines multiple species and locations and removes filters by chip', async () => {
   const user = userEvent.setup();
   render(
-    <OverviewView {...props} overview={overview} onSavePlanning={vi.fn()} />,
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={vi.fn()}
+    />,
   );
   await openEditor(user);
   const species = screen.getByRole('combobox', {
@@ -460,31 +303,4 @@ it('combines multiple species and locations and removes filters by chip', async 
     screen.getByRole('button', { name: 'Retirer le filtre : Demo rack' }),
   );
   expect(visibleCodes()).toEqual([]);
-});
-
-it('shows a permission error without losing the batch or moving the card', async () => {
-  const user = userEvent.setup();
-  const save = vi.fn().mockRejectedValue(new ApiError(403, 'Denied'));
-  render(<OverviewView {...props} overview={overview} onSavePlanning={save} />);
-  const toolbar = await openEditor(user);
-  await user.click(
-    screen.getByRole('checkbox', { name: 'Sélectionner DEMO-1' }),
-  );
-  await user.selectOptions(toolbar.getByRole('combobox'), '1');
-  await user.click(toolbar.getByRole('button', { name: 'Appliquer' }));
-  await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Appliquer',
-    }),
-  );
-  expect((await toolbar.findByRole('alert')).textContent).toBe(
-    props.t('plannedWeekdayForbidden'),
-  );
-  expect(toolbar.getByRole('status').textContent).toBe('1 boîte sélectionnée');
-  const picker = within(
-    screen.getByRole('group', { name: 'Jour de relevé : DEMO-1' }),
-  );
-  expect(
-    picker.getByRole('button', { name: 'Aucun jour', pressed: true }),
-  ).toBeTruthy();
 });

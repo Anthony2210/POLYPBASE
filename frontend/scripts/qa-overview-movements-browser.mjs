@@ -256,7 +256,6 @@ async function openOverview(
     errors = [],
     overviewRequests = [],
     detailRequests = [],
-    planningWrites = [],
     weekdayPatches = [];
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
@@ -293,18 +292,6 @@ async function openOverview(
       return route.abort();
     };
     if (url.origin !== origin) return reject();
-    if (
-      path === '/api/boxes/planned-weekday/bulk/' &&
-      request.method() === 'POST' &&
-      admin &&
-      orgId === alpha.id
-    ) {
-      const payload = request.postDataJSON();
-      planningWrites.push(payload);
-      for (const id of payload.box_ids)
-        plannedDays.set(id, payload.planned_weekday);
-      return json(payload);
-    }
     const weekdayPatch = /^\/api\/boxes\/(90[1-4])\/planned-weekday\/$/.exec(
       path,
     );
@@ -318,7 +305,8 @@ async function openOverview(
       const payload = request.postDataJSON();
       weekdayPatches.push({ boxId, payload });
       plannedDays.set(boxId, payload.planned_weekday);
-      return json({ id: boxId, ...payload });
+      assert.equal(url.searchParams.get('return'), 'minimal');
+      return route.fulfill({ status: 204 });
     }
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
@@ -349,9 +337,11 @@ async function openOverview(
       if (path === '/api/thermal-zones/')
         return delayScoped().then(() => json(emptyPage));
       if (path === '/api/overview/active-boxes/') {
+        const planningOnly = url.searchParams.get('planning_only') === '1';
         if (
-          url.searchParams.get('months') !== '3' ||
-          url.searchParams.get('history') !== 'full'
+          !planningOnly &&
+          (url.searchParams.get('months') !== '3' ||
+            url.searchParams.get('history') !== 'full')
         )
           return reject();
         overviewRequests.push(orgId);
@@ -377,6 +367,29 @@ async function openOverview(
               entry.weekly_status = 'missed';
           }
         }
+        if (planningOnly)
+          return json({
+            planning: {
+              current_week: '2026-W40',
+              previous_week: '2026-W39',
+              counters,
+            },
+            results: results.map(
+              ({
+                id,
+                planned_weekday,
+                weekly_status,
+                missed_weeks,
+                recorded_current_week,
+              }) => ({
+                id,
+                planned_weekday,
+                weekly_status,
+                missed_weeks,
+                recorded_current_week,
+              }),
+            ),
+          });
         return json({
           months: 3,
           history_start_date: cutoff,
@@ -489,7 +502,6 @@ async function openOverview(
     card,
     overviewRequests,
     detailRequests,
-    planningWrites,
     weekdayPatches,
   };
 }
@@ -526,8 +538,8 @@ for (const [device, options] of [
 ]) {
   test(`Overview groups weekly status without replacing its charts on ${device}`, async (t) => {
     const { page, card } = await openOverview(t, { ...options, weekly: true });
-    await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
-    await page.getByRole('heading', { name: 'Sunday', exact: true }).waitFor();
+    await page.getByRole('heading', { name: /^No day/ }).waitFor();
+    await page.getByRole('heading', { name: /^Sunday/ }).waitFor();
     const summary = page.getByRole('group', { name: 'Filters' });
     await summary.getByRole('button', { name: 'To record: 1' }).waitFor();
     await summary.getByRole('button', { name: 'Done: 1' }).waitFor();
@@ -564,140 +576,62 @@ for (const [device, options] of [
 
 for (const tablet of [false, true]) {
   const device = tablet ? 'tablet' : 'desktop';
-  test(`Overview admin saves a group and clears a box directly on ${device}`, async (t) => {
-    const { page, overviewRequests, planningWrites } = await openOverview(t, {
+  test(`Overview assigns directly without a popup on ${device}`, async (t) => {
+    const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
       admin: true,
       tablet,
       weekly: true,
     });
     const toggle = page.getByRole('button', { name: 'Edit planning' });
     await toggle.waitFor();
-    const requestsBefore = overviewRequests.length;
     assert.equal(await cardSpeciesLinks(page), tablet ? 0 : 4);
     if (!tablet) await screenshot(page, 'planning-desktop');
     if (tablet) await toggle.tap();
     else await toggle.press('Enter');
-    const toolbar = page.getByRole('region', { name: 'Edit planning' });
-    const selectGroup = page.getByRole('button', {
-      name: 'Select group: No day',
-    });
-    if (tablet) await selectGroup.tap();
-    else await selectGroup.press('Enter');
-    await toolbar.getByText('2 boxes selected').waitFor();
-    assert.equal(await page.getByRole('article').count(), 0);
-    assert.equal(await page.locator('.overview-mini-chart').count(), 0);
-    if (tablet) await screenshot(page, 'planning-tablet');
-    await toolbar.getByRole('combobox').selectOption('6');
-    await toolbar.getByRole('button', { name: 'Apply' }).click();
-    let confirmation = page.getByRole('dialog', { name: 'Confirm record day' });
-    await confirmation
-      .getByText('Set the record day for 2 boxes to Saturday?')
-      .waitFor();
-    assert.deepEqual(planningWrites, []);
-    await confirmation.getByRole('button', { name: 'Apply' }).click();
-    await toolbar.getByText('0 boxes selected').waitFor();
-    assert.deepEqual(planningWrites, [
-      { box_ids: [901, 903], planned_weekday: 6 },
-    ]);
-    assert.equal(overviewRequests.length, requestsBefore + 1);
-    assert.equal(
-      await page.getByRole('heading', { name: 'No day', exact: true }).count(),
-      0,
-    );
-
     const picker = page.getByRole('group', {
-      name: 'Record day: QA-ALPHA-903',
+      name: 'Record day: QA-ALPHA-901',
     });
-    await picker
-      .getByRole('button', { name: 'Saturday', pressed: true })
-      .waitFor();
-    const clear = picker.getByRole('button', { name: 'No day' });
-    if (tablet) {
-      await clear.tap();
-    } else {
-      const saturday = picker.getByRole('button', { name: 'Saturday' });
-      await saturday.press('End');
-      assert.equal(
-        await clear.evaluate((button) => button.matches(':focus-visible')),
-        true,
-      );
-      assert.equal(await page.getByRole('dialog').count(), 0);
+    await picker.waitFor();
+    assert.equal(await page.getByRole('checkbox').count(), 0);
+    assert.equal(await page.getByRole('article').count(), 0);
+    if (tablet) await screenshot(page, 'planning-tablet');
+    const requestsBefore = overviewRequests.length;
+    if (tablet) await picker.getByRole('button', { name: 'Saturday' }).tap();
+    else {
+      await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      assert.deepEqual(weekdayPatches, []);
       await page.keyboard.press('Enter');
     }
-    confirmation = page.getByRole('dialog', { name: 'Confirm record day' });
-    await confirmation
-      .getByText('Set the record day for 1 box to No day?')
-      .waitFor();
-    await confirmation.getByRole('button', { name: 'Apply' }).click();
-    await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
     await picker
-      .getByRole('button', { name: 'No day', pressed: true })
+      .getByRole('button', { name: 'Saturday', pressed: true })
+      .and(page.locator('button:enabled'))
       .waitFor();
-    assert.deepEqual(planningWrites[1], {
-      box_ids: [903],
-      planned_weekday: null,
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.deepEqual(weekdayPatches, [
+      { boxId: 901, payload: { planned_weekday: 6 } },
+    ]);
+    assert.equal(overviewRequests.length, requestsBefore + 1);
+    await toggle.click();
+    await page
+      .getByRole('combobox', { name: 'Group by' })
+      .selectOption('location');
+    const quickPicker = page.getByRole('group', {
+      name: 'Record day: QA-ALPHA-903',
     });
-    assert.equal(planningWrites.length, 2);
-    assert.equal(overviewRequests.length, requestsBefore + 2);
-    if (tablet) await toggle.tap();
-    else await toggle.press('Enter');
+    const saturday = quickPicker.getByRole('button', { name: 'Saturday' });
+    if (tablet) await saturday.tap();
+    else await saturday.press('Enter');
+    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+    await quickPicker.getByRole('button', { name: 'No day' }).click();
     await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-    await page.getByRole('button', { name: 'Anomalies: 2' }).waitFor();
     await page
       .locator('article.is-missed')
       .filter({ hasText: 'QA-ALPHA-903' })
       .waitFor();
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    );
+    assert.equal(weekdayPatches.length, 3);
+    assert.equal(overviewRequests.length, requestsBefore + 3);
     if (!tablet) await verifyPlanningPdf(page);
-  });
-}
-
-for (const tablet of [false, true]) {
-  test(`Overview day badge saves through the single-box endpoint on ${tablet ? 'tablet' : 'desktop'}`, async (t) => {
-    const { page, overviewRequests, planningWrites, weekdayPatches } =
-      await openOverview(t, { admin: true, tablet, weekly: true });
-    const requestsBefore = overviewRequests.length;
-    await page
-      .getByRole('combobox', { name: 'Group by' })
-      .selectOption('location');
-    const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-903' });
-    const trigger = card.getByRole('button', { name: /^No day.*QA-ALPHA-903/ });
-    if (tablet) await trigger.tap();
-    else await trigger.press('Enter');
-    const dialog = page.getByRole('dialog', {
-      name: 'Record day: QA-ALPHA-903',
-    });
-    const saturday = dialog.getByRole('button', { name: 'Saturday' });
-    if (tablet) await saturday.tap();
-    else {
-      const selected = dialog.getByRole('button', { name: 'No day' });
-      assert.equal(
-        await selected.evaluate((button) => button === document.activeElement),
-        true,
-      );
-      await selected.press('ArrowLeft');
-      await page.keyboard.press('ArrowLeft');
-      assert.equal(
-        await saturday.evaluate((button) => button.matches(':focus-visible')),
-        true,
-      );
-      assert.deepEqual(weekdayPatches, []);
-      await page.keyboard.press('Enter');
-    }
-    await card.getByRole('status').getByText('Day saved.').waitFor();
-    await card
-      .getByRole('button', { name: /^Saturday.*QA-ALPHA-903/ })
-      .waitFor();
-    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
-    assert.deepEqual(weekdayPatches, [
-      { boxId: 903, payload: { planned_weekday: 6 } },
-    ]);
-    assert.deepEqual(planningWrites, []);
-    assert.equal(overviewRequests.length, requestsBefore + 1);
   });
 }
 
@@ -734,6 +668,11 @@ async function verifyPlanningPdf(page) {
     preferCSSPageSize: true,
     ...(evidenceDir ? { path: join(evidenceDir, 'planning-print.pdf') } : {}),
   });
+  assert.equal(
+    (pdf.toString('latin1').match(/\/Type\s+\/Page\b/g) ?? []).length,
+    1,
+    'One printed sheet',
+  );
   const size = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(
     pdf.toString('latin1'),
   );

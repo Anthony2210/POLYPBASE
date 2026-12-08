@@ -1,3 +1,4 @@
+import { Printer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Language, Translator } from '../i18n';
 
@@ -30,7 +31,6 @@ import {
 } from '../utils/setpointTemperature';
 
 import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
-import type { SaveOverviewPlanning } from './OverviewPlanningEditor';
 import OverviewPlanningPage, {
   followOverviewLink,
   OverviewBoxLink,
@@ -57,21 +57,11 @@ type OverviewTemperatureLoaders = {
 };
 
 type OverviewSortOrder = 'oldest' | 'newest';
-type ZoneKey = number | 'no-location';
 type OverviewEntry = {
   box: OverviewBox;
   latestDate: string;
-  zoneKey: ZoneKey;
   zoneName: string;
   searchText: string;
-};
-
-type OverviewZoneSummary = {
-  zoneKey: ZoneKey;
-  zoneName: string;
-  total: number;
-  done: number;
-  toRecord: number;
 };
 
 export default function OverviewView({
@@ -81,7 +71,6 @@ export default function OverviewView({
   language,
   onSelectBox,
   onOpenZone,
-  onSavePlanning,
   onQuickSavePlanning,
   institutionName = '',
   speciesTarget,
@@ -95,7 +84,6 @@ export default function OverviewView({
   language: Language;
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
-  onSavePlanning?: SaveOverviewPlanning;
   onQuickSavePlanning?: SaveOverviewWeekday;
   institutionName?: string;
   speciesTarget?: (id: number | undefined) => AdminSpeciesTarget | null;
@@ -104,7 +92,6 @@ export default function OverviewView({
   t: Translator;
 }) {
   const [speciesFilter, setSpeciesFilter] = useState('');
-  const [zoneFilter, setZoneFilter] = useState<ZoneKey | null>(null);
   const [grouping, setGrouping] = useState<OverviewGrouping>('weekday');
   const [sortOrder, setSortOrder] = useState<OverviewSortOrder>('oldest');
   const [focusFilter, setFocusFilter] = useState<OverviewFocusFilter>('all');
@@ -135,7 +122,6 @@ export default function OverviewView({
         return {
           box,
           latestDate: box.measurements[box.measurements.length - 1]?.date ?? '',
-          zoneKey: box.thermal_zone?.id ?? 'no-location',
           zoneName,
           searchText: [
             box.global_code,
@@ -164,18 +150,10 @@ export default function OverviewView({
           if (!matchesOverviewFocus(entry.box, focusFilter)) return false;
           if (speciesFilter && entry.box.species_name !== speciesFilter)
             return false;
-          if (zoneFilter != null && entry.zoneKey !== zoneFilter) return false;
           return !normalizedQuery || entry.searchText.includes(normalizedQuery);
         })
         .sort((first, second) => sortOverviewEntries(first, second, sortOrder)),
-    [
-      focusFilter,
-      normalizedQuery,
-      sortOrder,
-      speciesFilter,
-      trackedEntries,
-      zoneFilter,
-    ],
+    [focusFilter, normalizedQuery, sortOrder, speciesFilter, trackedEntries],
   );
   const groups = useMemo(
     () => groupOverviewEntries(filteredEntries, grouping, t),
@@ -190,10 +168,6 @@ export default function OverviewView({
     remaining -= visibleEntries.length;
     return [{ ...group, visibleEntries }];
   });
-  const zoneSummaries = useMemo(
-    () => buildOverviewZoneSummaries(trackedEntries),
-    [trackedEntries],
-  );
   const toggleFocusFilter = (
     targetFilter: Exclude<OverviewFocusFilter, 'all'>,
   ) => {
@@ -201,13 +175,9 @@ export default function OverviewView({
       currentFilter === targetFilter ? 'all' : targetFilter,
     );
   };
-  const toggleZoneFilter = (targetZone: ZoneKey) => {
-    setZoneFilter((current) => (current === targetZone ? null : targetZone));
-  };
   const hasCustomizedOverview = Boolean(
     focusFilter !== 'all' ||
       speciesFilter ||
-      zoneFilter != null ||
       grouping !== 'weekday' ||
       normalizedQuery ||
       sortOrder !== 'oldest',
@@ -215,7 +185,6 @@ export default function OverviewView({
   const resetOverview = () => {
     setFocusFilter('all');
     setSpeciesFilter('');
-    setZoneFilter(null);
     setGrouping('weekday');
     setQuery('');
     setSortOrder('oldest');
@@ -224,14 +193,7 @@ export default function OverviewView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Restart pagination when a filter changes.
   useEffect(() => {
     setVisibleCount(12);
-  }, [
-    focusFilter,
-    grouping,
-    normalizedQuery,
-    sortOrder,
-    speciesFilter,
-    zoneFilter,
-  ]);
+  }, [focusFilter, grouping, normalizedQuery, sortOrder, speciesFilter]);
 
   if (isLoading) {
     return <PageLoader variant="overview" label={t('overview')} />;
@@ -268,15 +230,17 @@ export default function OverviewView({
     <div className="overview-page-actions">
       <button
         type="button"
-        className="text-button"
+        className="icon-button"
+        aria-label={t('overviewPlanningPrint')}
+        title={t('overviewPlanningPrint')}
         onClick={() => window.print()}
       >
-        {t('overviewPlanningPrint')}
+        <Printer aria-hidden="true" />
       </button>
-      {onSavePlanning && (
+      {onQuickSavePlanning && (
         <button
           type="button"
-          className="secondary-button"
+          className="text-button"
           aria-pressed={isEditingPlanning}
           disabled={awaitingPlanningRefresh}
           onClick={() => setIsEditingPlanning(!isEditingPlanning)}
@@ -299,10 +263,10 @@ export default function OverviewView({
     <>
       <section className="overview-page overview-screen">
         {actions}
-        {isEditingPlanning && onSavePlanning ? (
+        {isEditingPlanning && onQuickSavePlanning ? (
           <OverviewPlanningPage
             boxes={overview.results}
-            save={onSavePlanning}
+            save={onQuickSavePlanning}
             awaitingRefresh={awaitingPlanningRefresh}
             onOpen={onSelectBox}
             speciesLabel={renderSpecies}
@@ -334,52 +298,6 @@ export default function OverviewView({
                 ))}
               </div>
             </header>
-
-            {zoneSummaries.length ? (
-              <section
-                className="overview-zone-progress"
-                aria-label={t('overviewByZone')}
-              >
-                <header>
-                  <h2>{t('overviewByZone')}</h2>
-                </header>
-                <div
-                  className="overview-zone-progress-list"
-                  data-layout={
-                    zoneSummaries.length > 5 ? 'many' : zoneSummaries.length
-                  }
-                >
-                  {zoneSummaries.map((summary) => {
-                    const isZoneActive = zoneFilter === summary.zoneKey;
-
-                    return (
-                      <button
-                        type="button"
-                        key={summary.zoneKey}
-                        aria-pressed={isZoneActive}
-                        className={`overview-zone-progress-card ${summary.toRecord ? 'is-to-record' : ''} ${isZoneActive ? 'is-active' : ''}`}
-                        onClick={() => toggleZoneFilter(summary.zoneKey)}
-                      >
-                        <span className="overview-zone-progress-copy">
-                          <strong>{summary.zoneName}</strong>
-                          {summary.toRecord > 0 ? (
-                            <small>
-                              {summary.toRecord} {t('overviewZoneRemaining')}
-                            </small>
-                          ) : summary.done === summary.total ? (
-                            <small>{t('overviewZoneUpToDate')}</small>
-                          ) : null}
-                        </span>
-                        <em className="overview-zone-progress-count">
-                          <strong>{summary.done}</strong>
-                          <span>/{summary.total}</span>
-                        </em>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null}
 
             <section
               className="overview-filters overview-filters-priority"
@@ -464,65 +382,87 @@ export default function OverviewView({
 
             {trackedEntries.length > 0 && filteredEntries.length > 0 ? (
               <div className="overview-list">
-                {visibleGroups.map(({ id, heading, visibleEntries }) => (
-                  <div className="overview-box-list" key={id}>
-                    {heading != null && (
-                      <h2 className="overview-group-heading">{heading}</h2>
-                    )}
-                    {visibleEntries.map((entry) => (
-                      <article
-                        className={`overview-box-summary overview-box-summary-priority ${overviewCardTone(entry.box)}`}
-                        key={entry.box.id}
-                      >
-                        <header>
-                          <div className="overview-box-identity">
-                            <OverviewBoxLink
-                              box={entry.box}
-                              onOpen={onSelectBox}
-                            />
-                            <span>{renderSpecies(entry.box)}</span>
-                          </div>
-                          <span className="sr-only">
-                            {overviewCardStatus(entry.box, t)}
-                          </span>
-                          <div className="overview-zone-context">
-                            {grouping === 'location' ? (
-                              <OverviewWeekdayBadge
+                {visibleGroups.map(
+                  ({ id, heading, entries, visibleEntries }) => (
+                    <div className="overview-box-list" key={id}>
+                      {heading != null && (
+                        <h2 className="overview-group-heading">
+                          {heading}
+                          {(grouping === 'weekday' ||
+                            grouping === 'location') && (
+                            <small
+                              className="overview-group-progress"
+                              title={t('overviewDone')}
+                            >
+                              <span className="sr-only">
+                                {t('overviewDone')}{' '}
+                              </span>
+                              (
+                              {
+                                entries.filter(
+                                  ({ box }) => box.recorded_current_week,
+                                ).length
+                              }
+                              /{entries.length})
+                            </small>
+                          )}
+                        </h2>
+                      )}
+                      {visibleEntries.map((entry) => (
+                        <article
+                          className={`overview-box-summary overview-box-summary-priority ${overviewCardTone(entry.box)}`}
+                          key={entry.box.id}
+                        >
+                          <header>
+                            <div className="overview-box-identity">
+                              <OverviewBoxLink
                                 box={entry.box}
-                                save={onQuickSavePlanning}
-                                disabled={awaitingPlanningRefresh}
-                                t={t}
+                                onOpen={onSelectBox}
                               />
-                            ) : entry.box.thermal_zone ? (
-                              <button
-                                type="button"
-                                className="overview-zone-button"
-                                onClick={() => {
-                                  const zone = entry.box.thermal_zone;
-                                  if (zone) onOpenZone(zone.id);
-                                }}
-                              >
-                                {entry.zoneName}
-                              </button>
-                            ) : (
-                              <small className="overview-zone-label">
-                                {entry.zoneName}
-                              </small>
-                            )}
-                          </div>
-                        </header>
+                              <span>{renderSpecies(entry.box)}</span>
+                            </div>
+                            <span className="sr-only">
+                              {overviewCardStatus(entry.box, t)}
+                            </span>
+                            <div className="overview-zone-context">
+                              {grouping === 'location' ? (
+                                <OverviewWeekdayBadge
+                                  box={entry.box}
+                                  save={onQuickSavePlanning}
+                                  disabled={awaitingPlanningRefresh}
+                                  t={t}
+                                />
+                              ) : entry.box.thermal_zone ? (
+                                <button
+                                  type="button"
+                                  className="overview-zone-button"
+                                  onClick={() => {
+                                    const zone = entry.box.thermal_zone;
+                                    if (zone) onOpenZone(zone.id);
+                                  }}
+                                >
+                                  {entry.zoneName}
+                                </button>
+                              ) : (
+                                <small className="overview-zone-label">
+                                  {entry.zoneName}
+                                </small>
+                              )}
+                            </div>
+                          </header>
 
-                        <OverviewMiniChart
-                          box={entry.box}
-                          loadHistory={loadHistory}
-                          temperatureLoaders={temperatureLoaders}
-                          language={language}
-                          t={t}
-                        />
-                      </article>
-                    ))}
-                  </div>
-                ))}
+                          <OverviewMiniChart
+                            box={entry.box}
+                            loadHistory={loadHistory}
+                            temperatureLoaders={temperatureLoaders}
+                            language={language}
+                            t={t}
+                          />
+                        </article>
+                      ))}
+                    </div>
+                  ),
+                )}
                 {shownCount < filteredEntries.length ? (
                   <button
                     type="button"
@@ -565,39 +505,6 @@ function overviewCardTone(box: OverviewBox) {
   if (box.missed_weeks.length > 0) return 'is-missed';
   if (box.weekly_status === 'due_today') return 'is-to-record';
   return box.weekly_status === 'recorded' ? 'is-done' : 'is-neutral';
-}
-
-function buildOverviewZoneSummaries(entries: OverviewEntry[]) {
-  const summaries = new Map<ZoneKey, OverviewZoneSummary>();
-
-  entries.forEach(({ box, zoneKey, zoneName }) => {
-    const summary = summaries.get(zoneKey) ?? {
-      zoneKey,
-      zoneName,
-      total: 0,
-      done: 0,
-      toRecord: 0,
-    };
-    summary.total += 1;
-    if (box.recorded_current_week) summary.done += 1;
-    if (box.weekly_status === 'due_today') summary.toRecord += 1;
-    summaries.set(zoneKey, summary);
-  });
-
-  return Array.from(summaries.values()).sort(
-    (first, second) =>
-      getOverviewZoneTemperature(first.zoneName) -
-        getOverviewZoneTemperature(second.zoneName) ||
-      first.zoneName.localeCompare(second.zoneName),
-  );
-}
-
-function getOverviewZoneTemperature(zoneName: string) {
-  const temperatureMatch = zoneName.match(/-?\d+(?:[.,]\d+)?/);
-  if (!temperatureMatch) return Number.POSITIVE_INFINITY;
-
-  const temperature = Number.parseFloat(temperatureMatch[0].replace(',', '.'));
-  return Number.isFinite(temperature) ? temperature : Number.POSITIVE_INFINITY;
 }
 
 function sortOverviewEntries(

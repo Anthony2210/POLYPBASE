@@ -8,6 +8,14 @@
     margin: 8mm;
   }
 
+  body:has(.overview-print-plan) {
+    page: overview-plan;
+  }
+
+  body:has(.overview-print-plan) :is(.app-shell, .workspace, .workspace-page) {
+    min-height: 0;
+  }
+
   body:has(.overview-print-plan)
     :is(.overview-screen, .demo-mode-banner, .login-notice) {
     display: none;
@@ -29,6 +37,12 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
+    font-size: 8pt;
+    line-height: var(--line-height-compact);
+  }
+
+  .overview-print-plan table:has(tbody tr:nth-child(53)) {
+    font-size: 6.5pt;
   }
 
   .overview-print-plan :is(th, td) {

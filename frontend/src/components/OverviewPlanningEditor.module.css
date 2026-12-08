@@ -1,55 +1,21 @@
 @layer components {
-  .toolbar {
-    position: sticky;
-    inset-block-end: 0;
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: var(--space-3);
-  }
-
-  .actions p {
-    margin: 0;
-    align-self: center;
-  }
-
-  .field,
-  .cardControls {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .cardControls {
-    padding-block: var(--space-2);
-    min-inline-size: 0;
-  }
-
   .filters,
-  .chips,
-  .groupHeader {
+  .chips {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: var(--space-2);
   }
 
   .filters {
     align-items: start;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
-  .filter {
+  .filter,
+  .field {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
+    font-size: var(--font-size-ui-080);
   }
 
   .chip {
@@ -58,7 +24,7 @@
 
   .groupHeader h2 {
     margin: 0;
-    font-size: var(--font-size-ui-100);
+    font-size: var(--font-size-ui-090);
   }
 
   .rows {
@@ -70,14 +36,15 @@
 
   .row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(
         0,
         2fr
       );
     align-items: center;
-    gap: var(--space-3);
-    padding: 0 var(--space-2);
+    gap: var(--space-2);
+    padding: var(--space-half) var(--space-2);
     border-block-end: 1px solid var(--color-line-soft);
+    font-size: var(--font-size-ui-080);
     overflow-wrap: anywhere;
   }
 }
@@ -85,14 +52,11 @@
 @layer responsive {
   @media (max-width: 760px) {
     .row {
-      grid-template-columns: auto repeat(3, minmax(0, 1fr));
-      gap: var(--space-2);
-      padding-block: var(--space-2);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .cardControls {
+    .row > :last-child {
       grid-column: 1 / -1;
-      padding: 0;
     }
   }
 }

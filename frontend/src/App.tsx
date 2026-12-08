@@ -80,6 +80,7 @@ import type {
   LineageGraph,
   Organization,
   OverviewResponse,
+  OverviewBox,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -2199,37 +2200,54 @@ export default function App() {
   }
 
   async function updateOverviewPlanning(
-    target: { boxId: number } | { boxIds: number[] },
+    boxId: number,
     plannedWeekday: PlannedWeekday | null,
   ) {
-    const { apiPatch, apiPost, apiGet, assertCurrent, setData } =
+    const { apiPatch, apiGet, assertCurrent, setData } =
       getOperationRequests(operationGeneration);
     const previousOverview = data.overview;
     assertCurrent();
     setOverviewPlanningWrite(operationGeneration);
     try {
-      const payload = { planned_weekday: plannedWeekday };
-      if ('boxId' in target) {
-        await apiPatch(`/api/boxes/${target.boxId}/planned-weekday/`, payload);
-      } else {
-        await apiPost('/api/boxes/planned-weekday/bulk/', {
-          ...payload,
-          box_ids: target.boxIds,
-        });
-      }
+      await apiPatch(`/api/boxes/${boxId}/planned-weekday/?return=minimal`, {
+        planned_weekday: plannedWeekday,
+      });
       assertCurrent();
-      const boxIds = 'boxId' in target ? [target.boxId] : target.boxIds;
-      for (const id of boxIds) invalidateBoxDetail(id, operationGeneration);
+      invalidateBoxDetail(boxId, operationGeneration);
       setData((current) => {
         const boxDetails = { ...current.boxDetails };
-        for (const id of boxIds) delete boxDetails[id];
+        delete boxDetails[boxId];
         return { ...current, boxDetails };
       });
 
       await refreshAfterMutation(async () => {
-        const overview = withOverviewHistory(
-          await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
-        );
+        const update = await apiGet<{
+          planning: OverviewResponse['planning'];
+          results: Pick<
+            OverviewBox,
+            | 'id'
+            | 'planned_weekday'
+            | 'weekly_status'
+            | 'recorded_current_week'
+            | 'missed_weeks'
+          >[];
+        }>('/api/overview/active-boxes/?planning_only=1', true);
+        const byId = new Map(update.results.map((box) => [box.id, box]));
+        const overview =
+          previousOverview &&
+          previousOverview.results.length === byId.size &&
+          previousOverview.results.every((box) => byId.has(box.id))
+            ? {
+                ...previousOverview,
+                planning: update.planning,
+                results: previousOverview.results.map((box) => ({
+                  ...box,
+                  ...byId.get(box.id),
+                })),
+              }
+            : withOverviewHistory(
+                await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+              );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>
           current.overview === previousOverview
@@ -3276,15 +3294,8 @@ export default function App() {
                     boxSpeciesTarget(canUseAdmin && isDesktopApp, id)
                   }
                   onOpenSpecies={openAdminSpecies}
-                  onSavePlanning={
-                    hasAdminRole
-                      ? (boxIds, day) => updateOverviewPlanning({ boxIds }, day)
-                      : undefined
-                  }
                   onQuickSavePlanning={
-                    hasAdminRole
-                      ? (boxId, day) => updateOverviewPlanning({ boxId }, day)
-                      : undefined
+                    hasAdminRole ? updateOverviewPlanning : undefined
                   }
                   awaitingPlanningRefresh={
                     refreshRecovery != null ||

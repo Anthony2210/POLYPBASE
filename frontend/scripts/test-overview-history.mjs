@@ -2621,6 +2621,7 @@ function loadOverview(overrides = {}) {
     './OverviewPlanningPrint': { default() {} },
     './OverviewWeekdayBadge': { default() {} },
     '../utils/speciesCatalog': {},
+    'lucide-react': { Printer() {} },
     './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
       '../i18n': { getLanguageLocale: () => 'en-GB' },
       '../utils/weekday': loadModule('../src/utils/weekday.ts'),
@@ -2717,7 +2718,8 @@ test('overview uses server weekly status and sorts by record date regardless of 
     assert.ok(articles[2].props.className.endsWith('is-neutral'));
     const counters = jsxNodes(
       tree,
-      (node) => node.type === 'button' && node.props['aria-label'],
+      (node) =>
+        node.type === 'button' && node.props['aria-pressed'] !== undefined,
     ).map((node) => node.props['aria-label']);
     assert.deepEqual(counters, [
       'overviewToRecord: 0',
@@ -2727,9 +2729,6 @@ test('overview uses server weekly status and sorts by record date regardless of 
     const snapshot = plain({
       order: articles.map((node) => [node.key, node.props.className]),
       counters,
-      zones: jsxNodes(tree, (node) =>
-        node.props.className?.startsWith('overview-zone-progress-card'),
-      ).map((node) => node.props.children),
     });
     if (expected)
       assert.deepEqual(
