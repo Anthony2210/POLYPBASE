@@ -177,9 +177,7 @@ class MemberSpeciesBoxesAPIView(APIView):
         if species is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
         boxes = list(
-            box_list_queryset_for_user(
-                request.user, organization_ids=[organization.pk]
-            )
+            box_list_queryset_for_user(request.user, organization_ids=[organization.pk])
             .filter(strain__species_id=species_id)
             .order_by("global_code")
         )
@@ -191,7 +189,9 @@ class MemberSpeciesBoxesAPIView(APIView):
         return Response(
             {
                 "species_id": species.pk,
-                "boxes": ScopedBoxListSerializer(boxes, many=True, context=context).data,
+                "boxes": ScopedBoxListSerializer(
+                    boxes, many=True, context=context
+                ).data,
             }
         )
 
@@ -216,9 +216,11 @@ class MemberSpeciesStrainBoxesAPIView(APIView):
         species, _profile = _species_for_member(organization, species_id)
         if species is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
-        strain = eligible_strains(organization).filter(
-            pk=strain_id, species_id=species_id
-        ).first()
+        strain = (
+            eligible_strains(organization)
+            .filter(pk=strain_id, species_id=species_id)
+            .first()
+        )
         if strain is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
 

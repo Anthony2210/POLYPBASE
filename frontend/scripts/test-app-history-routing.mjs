@@ -315,7 +315,10 @@ test('member species route parses to the Pilotage species page on every device',
   });
   // Recognition does not depend on the desktop/admin access policy.
   assert.equal(h.context.isRecognizedAppPath('/species/7', false, false), true);
-  assert.equal(h.context.isRecognizedAppPath('/species/8/', false, false), true);
+  assert.equal(
+    h.context.isRecognizedAppPath('/species/8/', false, false),
+    true,
+  );
 });
 
 test('actual replaceRoute rejects decoded dot segments without changing the route or trusted history', () => {
