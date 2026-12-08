@@ -186,6 +186,22 @@ describe('BoxHeader fields', () => {
     expect(heading.hasAttribute('data-box-page-focus-target')).toBe(true);
     expect(screen.queryByText('Fiche de la boîte')).toBeNull();
   });
+
+  it('links the species name to the member species page with the shared box-link class', () => {
+    const onOpenSpecies = vi.fn();
+    renderHeader({ speciesId: 7, onOpenSpecies });
+    const link = screen.getByRole('link', { name: 'Aurelia aurita' });
+    expect(link.getAttribute('href')).toBe('/species/7');
+    expect(link.classList.contains('box-tracking-preview-link')).toBe(true);
+    fireEvent.click(link);
+    expect(onOpenSpecies).toHaveBeenCalledWith(7);
+  });
+
+  it('keeps the species name as plain text without a species id', () => {
+    renderHeader();
+    expect(screen.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
+    expect(screen.getByText('Aurelia aurita')).toBeTruthy();
+  });
 });
 
 describe('BoxHeader QR and actions', () => {

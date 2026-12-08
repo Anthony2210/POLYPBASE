@@ -238,6 +238,8 @@ test('App classifier positively recognizes parser routes and respects access pol
     '/zones/3/history/?direction=departure#reading',
     '/bac/42/',
     '/?scan_box=42',
+    '/species/7/',
+    '/species/7',
     '/administration/',
     ...Object.values(h.context.ADMIN_SECTION_PATHS),
   ]) {
@@ -266,6 +268,11 @@ test('App classifier positively recognizes parser routes and respects access pol
     '/boxes/A%2FB//',
     '/zones/3%2Fhistory',
     '/administration%2Fteam',
+    '/species/abc',
+    '/species/0',
+    '/species/-1',
+    '/species/7/extra',
+    '/species/9007199254740992',
     '/unknown/A%2FB',
     '/boxes/A/../B',
     '/boxes/%2e%2e',
@@ -282,6 +289,33 @@ test('App classifier positively recognizes parser routes and respects access pol
   assert.equal(classify('/administration/team', false, true), false);
   assert.equal(classify('/administration/team', true, false), false);
   assert.equal(classify('/exports', false, true), false);
+  // The member-facing species page is recognized on every device, unlike Administration.
+  assert.equal(classify('/species/7', true, true), true);
+  assert.equal(classify('/species/7', false, false), true);
+  assert.equal(classify('/species/7', false, true), true);
+});
+
+test('member species route parses to the Pilotage species page on every device', () => {
+  const h = harness('/species/7');
+  const route = (path) => {
+    h.context.window.location.pathname = path;
+    return JSON.parse(JSON.stringify(h.context.getCurrentRoute()));
+  };
+  assert.deepEqual(route('/species/7'), {
+    tab: 'pilotage',
+    boxCode: null,
+    boxId: null,
+    speciesId: 7,
+  });
+  assert.deepEqual(route('/species/42/'), {
+    tab: 'pilotage',
+    boxCode: null,
+    boxId: null,
+    speciesId: 42,
+  });
+  // Recognition does not depend on the desktop/admin access policy.
+  assert.equal(h.context.isRecognizedAppPath('/species/7', false, false), true);
+  assert.equal(h.context.isRecognizedAppPath('/species/8/', false, false), true);
 });
 
 test('actual replaceRoute rejects decoded dot segments without changing the route or trusted history', () => {

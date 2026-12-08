@@ -34,6 +34,11 @@ import {
   adminSpeciesPath,
   type AdminSpeciesTarget,
 } from './utils/speciesCatalog';
+import {
+  memberSpeciesPath,
+  memberSpeciesStrainBoxesPath,
+  parseMemberSpeciesPath,
+} from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
 import BoxPage from './components/BoxPage';
 
@@ -141,6 +146,7 @@ const AdminView = lazy(() => import('./components/AdminView'));
 const ExportsView = lazy(() => import('./components/ExportsView'));
 const LabelsView = lazy(() => import('./components/LabelsView'));
 const OverviewView = lazy(() => import('./components/OverviewView'));
+const SpeciesPage = lazy(() => import('./components/SpeciesPage'));
 const ZoneDetailPage = lazy(() =>
   import('./components/ZonesView').then((module) => ({
     default: module.ZoneDetailPage,
@@ -242,6 +248,8 @@ type RouteState = {
   zoneHistoryDirection?: 'arrival' | 'departure';
   adminSection?: AdminSectionKey;
   adminSpecies?: AdminSpeciesTarget | null;
+  // Member-facing species page (/species/<id>), outside /administration.
+  speciesId?: number | null;
 };
 
 const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
@@ -309,6 +317,10 @@ export default function App() {
   const [isCreateBoxOpen, setIsCreateBoxOpen] = useState(false);
   // New Box form opened from an Administration Strain context.
   const [adminBoxStrainId, setAdminBoxStrainId] = useState<number | null>(null);
+  // New Box form opened from a member-facing species page Strain context.
+  const [speciesBoxStrainId, setSpeciesBoxStrainId] = useState<number | null>(
+    null,
+  );
   // Values carried over when the history sends the user to correct a
   // measurement; consumed once by the box sheet, then cleared.
   const [measurementPrefill, setMeasurementPrefill] =
@@ -375,6 +387,7 @@ export default function App() {
   const activeTab = route.tab;
   const isBoxRoute =
     route.boxCode != null || route.boxId != null || route.globalBoxId != null;
+  const isSpeciesRoute = route.speciesId != null;
   const isZoneRoute = activeTab === 'zones' && route.zoneId != null;
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
@@ -429,7 +442,12 @@ export default function App() {
     : route.zoneBoxes
       ? 'boxes'
       : 'detail';
-  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${route.boxCode ?? route.boxId ?? route.globalBoxId ?? 'list'}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
+  const routeSubject =
+    route.boxCode ??
+    route.boxId ??
+    route.globalBoxId ??
+    (route.speciesId != null ? `species-${route.speciesId}` : 'list');
+  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
   const brandOrganizationName = getBrandOrganizationName(data.profile, t);
   const selectableOrganizations = useMemo(
     () => getSelectableOrganizations(data.profile),
@@ -1759,6 +1777,18 @@ export default function App() {
     );
   }
 
+  // Member-facing species page (/species/<id>): every active member, every device.
+  function openSpecies(speciesId: number) {
+    navigateTo(
+      { tab: 'pilotage', boxCode: null, boxId: null, speciesId },
+      memberSpeciesPath(speciesId),
+    );
+  }
+
+  function closeSpeciesPage() {
+    goBack('/');
+  }
+
   function closeAdminSpecies() {
     goBack(ADMIN_SECTION_PATHS.species);
   }
@@ -2298,6 +2328,38 @@ export default function App() {
     const detail = result.box;
     const publication = commit(detail.id);
 
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      boxes: upsertBoxes(current.boxes, [detail]),
+      overview: null,
+      exportOptions: null,
+    }));
+    await publication.reconcile();
+    assertCurrent();
+    return detail;
+  }
+
+  // Box creation from a member-facing species page ("Nouvelle boîte" on a
+  // strain): member-level write path scoped to the species and strain, with
+  // the server-side role check. It reuses the ordinary creation service, so
+  // the request_id stays idempotent and the automatic resolve keeps working.
+  async function createBoxFromStrain(
+    speciesId: number,
+    strainId: number,
+    payload: BoxCreationIntent,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    // The strain-scoped endpoint takes the plain creation payload; the
+    // recovery token belongs to the intents flow, not to this route.
+    const { resume_token: _resumeToken, ...body } = payload;
+    const detail = await apiPost<BoxDetail>(
+      memberSpeciesStrainBoxesPath(speciesId, strainId),
+      body,
+    );
+    assertCurrent();
+    const publication = commit(detail.id);
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
@@ -3062,6 +3124,7 @@ export default function App() {
         {demoBanner}
         {!isBoxRoute &&
         !isZoneRoute &&
+        !isSpeciesRoute &&
         !(
           activeTab === 'admin' &&
           route.adminSection === 'species' &&
@@ -3175,6 +3238,7 @@ export default function App() {
                   }
                   onOpenBox={openBox}
                   onOpenZone={openZone}
+                  onOpenSpecies={openSpecies}
                   onAddQrLabel={addQrLabelToSelection}
                   onBack={closeBoxPage}
                   onOpenQrLabelSelection={openQrLabelSelection}
@@ -3183,7 +3247,25 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'pilotage' && !isBoxRoute && (
+              {isSpeciesRoute && route.speciesId != null && (
+                <SpeciesPage
+                  key={`${activeOrganizationId ?? 'none'}:${route.speciesId}`}
+                  speciesId={route.speciesId}
+                  organizationId={activeOrganizationId ?? -1}
+                  language={language}
+                  onOpenBox={openBox}
+                  onOpenZone={openZone}
+                  onCreateBox={
+                    canCreateBox
+                      ? (strainId) => setSpeciesBoxStrainId(strainId)
+                      : undefined
+                  }
+                  onBack={closeSpeciesPage}
+                  t={t}
+                />
+              )}
+
+              {activeTab === 'pilotage' && !isBoxRoute && !isSpeciesRoute && (
                 <PilotageView
                   activeOrganizationId={activeOrganizationId}
                   boxes={data.boxes}
@@ -3222,6 +3304,7 @@ export default function App() {
                   language={language}
                   onSelectBox={openBox}
                   onOpenZone={openZone}
+                  onOpenSpecies={openSpecies}
                   t={t}
                 />
               )}
@@ -3358,6 +3441,40 @@ export default function App() {
                   }
                   onOpenChange={(isOpen) => {
                     if (!isOpen) setAdminBoxStrainId(null);
+                  }}
+                  onRequestOptions={() => setExportOptionsRequested(true)}
+                  onSelectBox={openBox}
+                />
+              ) : null}
+
+              {isSpeciesRoute &&
+              canCreateBox &&
+              speciesBoxStrainId != null &&
+              route.speciesId != null ? (
+                <CreateBoxPanel
+                  key={`species:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${route.speciesId}:${speciesBoxStrainId}`}
+                  exportOptions={data.exportOptions}
+                  initialStrainId={speciesBoxStrainId}
+                  lockStrain
+                  isOpen
+                  isOptionsLoading={isExportOptionsLoading}
+                  presentation="modal"
+                  profile={data.profile}
+                  t={t}
+                  onCreateBox={(payload) =>
+                    createBoxFromStrain(
+                      route.speciesId as number,
+                      speciesBoxStrainId,
+                      payload,
+                    )
+                  }
+                  onResolveBoxCreation={resolveBoxCreation}
+                  isOperationCurrent={() =>
+                    operationGeneration ===
+                    organizationRequestGenerationRef.current
+                  }
+                  onOpenChange={(isOpen) => {
+                    if (!isOpen) setSpeciesBoxStrainId(null);
                   }}
                   onRequestOptions={() => setExportOptionsRequested(true)}
                   onSelectBox={openBox}
@@ -3762,6 +3879,8 @@ function isRecognizedAppPath(
       return false;
     if (['/', '/zones', '/overview', '/labels', '/profile'].includes(pathname))
       return true;
+    // The member-facing species page is available on every device, unlike Administration.
+    if (parseMemberSpeciesPath(pathname) !== null) return true;
     if (
       /^\/shared-boxes(?:\/(?:accept|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}))?\/?$/i.test(
         pathname,
@@ -3835,6 +3954,17 @@ function getCurrentRoute(): RouteState {
         path.replace('/boxes/', '').replace(/\/$/, ''),
       ),
       boxId: null,
+    };
+  }
+
+  // Member-facing species page, parented under Pilotage like a box detail page.
+  const speciesRouteId = parseMemberSpeciesPath(path);
+  if (speciesRouteId !== null) {
+    return {
+      tab: 'pilotage',
+      boxCode: null,
+      boxId: null,
+      speciesId: speciesRouteId,
     };
   }
 

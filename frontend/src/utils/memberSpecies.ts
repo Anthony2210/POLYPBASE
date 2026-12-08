@@ -1,0 +1,76 @@
+// Member-facing species page: route and API helpers. The page lives outside
+// /administration and is available to every active member of the active
+// institution on every device; the server computes the capabilities and owns
+// every permission check.
+
+import type { BoxItem } from '../types';
+import type { SpeciesStrain } from './speciesCatalog';
+
+// Server-computed capabilities of the member-facing species page, by role:
+// viewer has none, technician only can_add_box, admin has all of them.
+export type MemberSpeciesCapabilities = {
+  can_add_box: boolean;
+  can_add_strain: boolean;
+  can_edit_species: boolean;
+  can_use_worms: boolean;
+};
+
+export type MemberSpeciesDetail = {
+  species_id: number;
+  shared_scientific_name: string;
+  institution_species_id: number | null;
+  scientific_name: string;
+  worms_aphia_id: number | null;
+  worms_url: string | null;
+  species_code: string | null;
+  requires_historical_adoption: boolean;
+  strain_count: number;
+  box_count: number;
+  active_box_count: number;
+  capabilities: MemberSpeciesCapabilities;
+  strains: SpeciesStrain[];
+};
+
+export type MemberSpeciesStrainsResponse = {
+  species_id: number;
+  institution_species_id: number | null;
+  capabilities: MemberSpeciesCapabilities;
+  strains: SpeciesStrain[];
+};
+
+export type MemberSpeciesBoxesResponse = {
+  species_id: number;
+  boxes: BoxItem[];
+};
+
+export function memberSpeciesPath(speciesId: number) {
+  return `/species/${speciesId}`;
+}
+
+// The member-facing species page route, by shared Species reference ID.
+export function parseMemberSpeciesPath(pathname: string): number | null {
+  const match = pathname.match(/^\/species\/(\d+)\/?$/);
+  if (!match) return null;
+  const id = Number(match[1]);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  return id;
+}
+
+export function memberSpeciesDetailPath(speciesId: number) {
+  return `/api/species/${speciesId}/`;
+}
+
+export function memberSpeciesStrainsPath(speciesId: number) {
+  return `/api/species/${speciesId}/strains/`;
+}
+
+export function memberSpeciesBoxesPath(speciesId: number) {
+  return `/api/species/${speciesId}/boxes/`;
+}
+
+export function memberSpeciesStrainBoxesPath(
+  speciesId: number,
+  strainId: number,
+) {
+  return `/api/species/${speciesId}/strains/${strainId}/boxes/`;
+}

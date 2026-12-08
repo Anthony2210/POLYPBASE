@@ -1,14 +1,32 @@
 import { CirclePause, CirclePlay, GitFork, Route } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import type { BoxStatusTone } from '../boxStatus';
 import type { Translator } from '../i18n';
 import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
+import { memberSpeciesPath } from '../utils/memberSpecies';
 import type { QrLabelItem } from '../utils/qrLabels';
 import PolypbaseIcon from './PolypbaseIcon';
 import QrLabel from './QrLabel';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import styles from './BoxHeader.module.css';
+
+// Plain left-clicks stay in the app; modified clicks keep the browser behavior.
+function followInApp(
+  event: MouseEvent<HTMLAnchorElement>,
+  navigate: () => void,
+) {
+  if (
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  navigate();
+}
 
 export type BoxHeaderAction = 'qr' | 'move' | 'subculture' | 'tracking';
 export type BoxHeaderLayout = 'desktop' | 'tablet' | 'phone';
@@ -24,6 +42,9 @@ export interface BoxHeaderProps {
   layout: BoxHeaderLayout;
   code: string;
   speciesName: string;
+  /** Shared Species reference; when set with onOpenSpecies, the name links to the member species page. */
+  speciesId?: number | null;
+  onOpenSpecies?: (speciesId: number) => void;
   statusTone: BoxStatusTone;
   /** The DNA validation badge, rendered unchanged next to the code. */
   dnaBadge?: ReactNode;
@@ -48,6 +69,8 @@ export default function BoxHeader({
   layout,
   code,
   speciesName,
+  speciesId,
+  onOpenSpecies,
   statusTone,
   dnaBadge,
   qr,
@@ -89,7 +112,22 @@ export default function BoxHeader({
             </h2>
             {dnaBadge}
           </div>
-          <p className={styles.species}>{speciesName}</p>
+          <p className={styles.species}>
+            {speciesId != null && onOpenSpecies ? (
+              // Same shared class as the box links in Administration > Inventaire.
+              <a
+                className="box-tracking-preview-link"
+                href={memberSpeciesPath(speciesId)}
+                onClick={(event) =>
+                  followInApp(event, () => onOpenSpecies(speciesId))
+                }
+              >
+                {speciesName}
+              </a>
+            ) : (
+              speciesName
+            )}
+          </p>
         </div>
 
         <div className={`${styles.tools} box-header-tools`}>

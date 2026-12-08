@@ -1124,6 +1124,34 @@
       "source_sha256": "2622958e2b4dcc9869fae86aa4f9f460cf579b445c2392f4495e82334b81f71a"
     }
   },
+  "speciesPageActiveOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "236c95c7c7b0da626796483633ee8e4b2df41916cf35538acae5790533d61484"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "236c95c7c7b0da626796483633ee8e4b2df41916cf35538acae5790533d61484"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3e1416cadac8604b128bd1782967204a34ec3464afb7ffd9e75d2a6084f97965"
+    }
+  },
+  "speciesPageActiveOther": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d5e49dc62c0b81f43583cc9fb3cd75e6fdbf159316155a38c390fad1c5739a4b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d5e49dc62c0b81f43583cc9fb3cd75e6fdbf159316155a38c390fad1c5739a4b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3e1416cadac8604b128bd1782967204a34ec3464afb7ffd9e75d2a6084f97965"
+    }
+  },
   "speciesSearchChange": {
     "fr": {
       "status": "validated",

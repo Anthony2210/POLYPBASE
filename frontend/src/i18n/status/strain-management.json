@@ -466,17 +466,16 @@
   },
   "speciesStrainNoProvenance": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "89e86283c85feaf76aee5b3c8bd32946f7fe466eb9196349f7183eb834bb94d3",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "d5b7f78a77e704ed2d3ec3780a2cc255c3f8cf182a784d8b03a61033638941fd"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "89e86283c85feaf76aee5b3c8bd32946f7fe466eb9196349f7183eb834bb94d3"
+      "source_sha256": "d5b7f78a77e704ed2d3ec3780a2cc255c3f8cf182a784d8b03a61033638941fd"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "b37c7879f6c359f633ed1c478dc9ffac47ad7aac648653bb4a4d509a25fdb3b0"
+      "source_sha256": "b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc"
     }
   },
   "speciesStrainNumberAutomatic": {

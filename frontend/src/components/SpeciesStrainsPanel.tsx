@@ -145,6 +145,16 @@ function StrainItem({
   const legacyLocation = !strain.recorded_country_code
     ? strain.recorded_provenance_name
     : null;
+  // Provenance line: recorded country and location, or "inconnu" when none.
+  const country = strain.recorded_country_code
+    ? countryName(strain.recorded_country_code, language)
+    : null;
+  const provenanceParts = [country, strain.recorded_provenance_name].filter(
+    (part): part is string => Boolean(part),
+  );
+  const provenanceLabel = provenanceParts.length
+    ? provenanceParts.join(', ')
+    : t('speciesStrainNoProvenance');
   const originTypeKey = {
     // The four product-approved acquisition types use the creation form labels.
     field_collection: 'strainAcquisitionFieldCollection',
@@ -170,7 +180,7 @@ function StrainItem({
         <span className="species-strain-summary">
           <strong className="species-strain-name">{`${title} (${strain.code})`}</strong>
           <span className="species-strain-provenance">
-            {`${t('commonCountry')} : ${strain.recorded_country_code ? countryName(strain.recorded_country_code, language) : t('speciesStrainNoProvenance')}`}
+            {provenanceLabel}
             {originType
               ? t('speciesStrainAcquisitionVia').replace(
                   '{acquisition}',

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Language, Translator } from '../i18n';
 
 import type { BoxDetail, OverviewBox, OverviewResponse } from '../types';
+import { memberSpeciesPath } from '../utils/memberSpecies';
 import {
   createOverviewHistory,
   overviewDefaultRange,
@@ -69,6 +70,7 @@ export default function OverviewView({
   language,
   onSelectBox,
   onOpenZone,
+  onOpenSpecies,
   t,
 }: {
   loadHistory: (boxId: number) => Promise<BoxDetail>;
@@ -77,6 +79,7 @@ export default function OverviewView({
   language: Language;
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
+  onOpenSpecies: (speciesId: number) => void;
   t: Translator;
 }) {
   const [speciesFilter, setSpeciesFilter] = useState('');
@@ -399,14 +402,38 @@ export default function OverviewView({
                         </small>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="overview-box-identity"
-                      onClick={() => onSelectBox(entry.box.id)}
-                    >
-                      <strong>{entry.box.global_code}</strong>
-                      <span>{entry.box.species_name}</span>
-                    </button>
+                    <div className="overview-box-identity">
+                      <button
+                        type="button"
+                        className="overview-box-code"
+                        onClick={() => onSelectBox(entry.box.id)}
+                      >
+                        <strong>{entry.box.global_code}</strong>
+                      </button>
+                      {entry.box.species_id != null ? (
+                        // Same shared class as the box links in Administration > Inventaire.
+                        <a
+                          className="box-tracking-preview-link"
+                          href={memberSpeciesPath(entry.box.species_id)}
+                          onClick={(event) => {
+                            if (
+                              event.button !== 0 ||
+                              event.ctrlKey ||
+                              event.metaKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            onOpenSpecies(entry.box.species_id as number);
+                          }}
+                        >
+                          {entry.box.species_name}
+                        </a>
+                      ) : (
+                        <span>{entry.box.species_name}</span>
+                      )}
+                    </div>
                     <div className="overview-zone-context">
                       {entry.box.thermal_zone ? (
                         <button

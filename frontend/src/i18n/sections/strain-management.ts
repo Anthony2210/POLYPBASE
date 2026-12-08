@@ -151,9 +151,9 @@ export const strainManagement = {
     ja: '記録なし',
   },
   speciesStrainNoProvenance: {
-    fr: 'Non enregistré',
-    en: 'Not recorded',
-    ja: '未記録',
+    fr: 'inconnu',
+    en: 'unknown',
+    ja: '不明',
   },
   speciesStrainNumberAutomatic: {
     fr: 'Le numéro de souche est attribué automatiquement à la création.',

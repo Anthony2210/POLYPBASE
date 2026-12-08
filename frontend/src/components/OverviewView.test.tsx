@@ -24,6 +24,7 @@ function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
     history_complete: true,
     earliest_biological_measurement_on: null,
     global_code: `DEMO-${id}`,
+    species_id: 41,
     species_name: 'Demo species A',
     strain_code: 'DEMO',
     planned_weekday: null,
@@ -96,6 +97,7 @@ const props = {
   loadHistory: vi.fn(),
   onSelectBox: vi.fn(),
   onOpenZone: vi.fn(),
+  onOpenSpecies: vi.fn(),
 } as const;
 
 function visibleCodes() {
@@ -229,4 +231,24 @@ it('drops an inactive box and its misses when the server omits it from the activ
     screen.getByRole('button', { name: 'Anomalies: 1', pressed: true }),
   ).toBeTruthy();
   expect(visibleCodes()).toEqual(['DEMO-6']);
+});
+
+it('links each box card species name to the member species page with the shared class', async () => {
+  const onOpenSpecies = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <OverviewView
+      {...props}
+      onOpenSpecies={onOpenSpecies}
+      overview={overview}
+    />,
+  );
+  const links = screen.getAllByRole('link', { name: 'Demo species A' });
+  expect(links.length).toBeGreaterThan(0);
+  for (const link of links) {
+    expect(link.classList.contains('box-tracking-preview-link')).toBe(true);
+    expect(link.getAttribute('href')).toBe('/species/41');
+  }
+  await user.click(links[0]);
+  expect(onOpenSpecies).toHaveBeenCalledWith(41);
 });

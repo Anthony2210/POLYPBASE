@@ -204,7 +204,7 @@ export function installAppRouting(context, evaluate, organization = 1) {
       node.name?.text === 'BoxDetailSupersededError',
   );
   evaluate(supersededError.getText(ast));
-  for (const name of ['inAppHistory', 'authRouting', 'routeSafety']) {
+  for (const name of ['inAppHistory', 'authRouting', 'routeSafety', 'memberSpecies']) {
     const moduleSource = readFileSync(
       new URL(`../src/utils/${name}.ts`, import.meta.url),
       'utf8',

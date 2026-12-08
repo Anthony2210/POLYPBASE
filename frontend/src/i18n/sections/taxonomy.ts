@@ -400,6 +400,16 @@ export const taxonomy = {
     en: 'Selected species',
     ja: '選択した種',
   },
+  speciesPageActiveOne: {
+    fr: 'dont {count} active',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
+  },
+  speciesPageActiveOther: {
+    fr: 'dont {count} actives',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
+  },
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',
     en: 'The WoRMS reference no longer matches this name. Remove it or choose a result.',

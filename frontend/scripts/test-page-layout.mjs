@@ -790,7 +790,10 @@ test('narrow Overview result headers keep identity and location controls in flow
     /min-width:\s*0/,
   );
   assert.match(
-    cssRule(overviewCss, '.overview-box-identity span, .overview-zone-label'),
+    cssRule(
+      overviewCss,
+      '.overview-box-identity span, .overview-box-identity .box-tracking-preview-link, .overview-zone-label',
+    ),
     /overflow-wrap:\s*anywhere/,
   );
   assert.match(

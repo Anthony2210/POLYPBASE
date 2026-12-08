@@ -896,6 +896,8 @@ class OverviewActiveBoxesAPIView(APIView):
         return {
             "id": box.id,
             "global_code": box.global_code,
+            # Shared Species reference, so the card can link to the member species page.
+            "species_id": box.strain.species_id,
             "species_name": box.strain.species.scientific_name,
             "strain_code": box.strain.code,
             "planned_weekday": box.planned_weekday,
