@@ -4,6 +4,16 @@ name: i18n sheet sync
 on:
   push:
     branches: [main]
+    paths:
+      - 'frontend/src/i18n/sections/**'
+      - 'frontend/src/i18n/status/**'
+      - 'frontend/src/i18n/key-retirements.json'
+      - 'frontend/src/i18n/sheet-section-order.json'
+      - 'frontend/src/i18n/sheet-sections.json'
+      - 'frontend/scripts/i18n-sheet-*.mjs'
+      - 'frontend/scripts/i18n-sections.mjs'
+      - 'frontend/scripts/i18n-key-retirements.mjs'
+
   workflow_dispatch:
 
 permissions:
@@ -42,14 +52,14 @@ jobs:
         run: node --test scripts/test-i18n-sheet-sync*.mjs scripts/test-i18n-sheet-import-pr.mjs
 
       # Must pass with no Google credentials: dry-run never calls Google.
-      - name: Dry-run the export without credentials
+      - name: Preview the sheet layout without credentials
         env:
           I18N_SHEET_SPREADSHEET_ID: ""
           GOOGLE_APPLICATION_CREDENTIALS: ""
         run: node scripts/i18n-sheet-sync-cli.mjs export --dry-run
 
   sync:
-    name: Sync bot-owned tabs
+    name: Rebuild translation review and progress tabs
     needs: test
     if: >-
       github.ref == 'refs/heads/main' &&

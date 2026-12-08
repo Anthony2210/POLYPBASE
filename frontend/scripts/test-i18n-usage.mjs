@@ -242,6 +242,7 @@ test('repository traversal includes unmounted components but not catalogs or tes
       keys.map((key) => [
         key,
         {
+          fr: { status: 'ai', source_sha256: sha256(key) },
           en: { status: 'ai', source_sha256: sha256(key) },
         },
       ]),

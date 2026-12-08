@@ -1,5 +1,10 @@
 {
   "demoAlphaA": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b1a96dd646bccaa24cef7a3db22a6f995f05658f4f1c3272913e258c03e6fb24",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "b1a96dd646bccaa24cef7a3db22a6f995f05658f4f1c3272913e258c03e6fb24",
@@ -7,6 +12,11 @@
     }
   },
   "demoAlphaZ": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f0ac255c776f4378eecea4afa3f73c73415ec7f9b8faee1fa35e21c4e2827441",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f0ac255c776f4378eecea4afa3f73c73415ec7f9b8faee1fa35e21c4e2827441",

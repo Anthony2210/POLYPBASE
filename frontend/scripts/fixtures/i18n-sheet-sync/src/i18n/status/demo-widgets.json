@@ -1,5 +1,10 @@
 {
   "demoWidgetCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3d37e60f5eb7e3f2f9b104005b2abebd911bc26491f12df16bc07bb66b555c0e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "3d37e60f5eb7e3f2f9b104005b2abebd911bc26491f12df16bc07bb66b555c0e"
@@ -10,6 +15,11 @@
     }
   },
   "demoWidgetDone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "010d8fda2403270f58d9c6388516ef45945c49eba78312b14d9cf1f0a1c6c96a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "010d8fda2403270f58d9c6388516ef45945c49eba78312b14d9cf1f0a1c6c96a",
@@ -22,12 +32,22 @@
     }
   },
   "demoWidgetEnOnly": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c168d444471c8bd40c1984cdf441b7c0b8c5761755fd03063e71460730e72b5f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "c168d444471c8bd40c1984cdf441b7c0b8c5761755fd03063e71460730e72b5f"
     }
   },
   "demoWidgetFormula": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "55e94261ee640304ddcd4c9770c584360ea803732463058e88147ac826aa0ca5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "55e94261ee640304ddcd4c9770c584360ea803732463058e88147ac826aa0ca5"
@@ -38,6 +58,11 @@
     }
   },
   "demoWidgetHint": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ffcd9b2a4f619a7d5a3fd9324a6701f90c99b3531f683b6b3c1fa167349fe4fd",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "ffcd9b2a4f619a7d5a3fd9324a6701f90c99b3531f683b6b3c1fa167349fe4fd"
@@ -48,6 +73,11 @@
     }
   },
   "demoWidgetNotice": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e89cdbecc156fc8f0cb7f7cbeb8630cc7fa1ebe246959afb09e1867ee7460d91",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "e021d58deabca2c16c8ad9ca7e263abe7460157837e5f43ffeef2b4bcfa8123a",

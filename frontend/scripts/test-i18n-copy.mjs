@@ -59,6 +59,7 @@ const statuses = (copy, en = 'validated', ja = 'validated') => {
     ...(status === 'validated' ? { reviewer } : {}),
   });
   return {
+    fr: record('fr', 'validated', 'french-reviewer'),
     en: record('fr', en, 'english-reviewer'),
     ...(Object.hasOwn(copy, 'ja')
       ? { ja: record('en', ja, 'japanese-reviewer') }

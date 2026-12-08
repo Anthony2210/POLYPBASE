@@ -1,5 +1,10 @@
 {
   "children": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "539e43e51fbfe3f195a03b8b03d277477612e8d7f259b4fdc28908e6e692ef24",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "539e43e51fbfe3f195a03b8b03d277477612e8d7f259b4fdc28908e6e692ef24",
@@ -12,6 +17,11 @@
     }
   },
   "confirmSubcultureAction": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8c56300e168a65469e9c420bcfd7a170b05e74a7a5ff17f74100f70987f0071b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "8c56300e168a65469e9c420bcfd7a170b05e74a7a5ff17f74100f70987f0071b"
@@ -23,6 +33,11 @@
     }
   },
   "confirmSubcultureMessage": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4271b91a201c08c5ef9859d40fa3f0218eae70e63c7b30022f1f0743770c5a14",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "4271b91a201c08c5ef9859d40fa3f0218eae70e63c7b30022f1f0743770c5a14",
@@ -35,6 +50,11 @@
     }
   },
   "confirmSubcultureTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5480a955bc805661f31b6a0a1b55c80cb024812d8298941e6d24b76a9224671d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "5480a955bc805661f31b6a0a1b55c80cb024812d8298941e6d24b76a9224671d"
@@ -46,6 +66,11 @@
     }
   },
   "parents": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c8b2999ed42d0d90895c4ebeea482a6fa8b3834d7faae60b843d0812be33cbb0",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "c8b2999ed42d0d90895c4ebeea482a6fa8b3834d7faae60b843d0812be33cbb0",
@@ -58,6 +83,11 @@
     }
   },
   "subcultureAction": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
@@ -70,6 +100,11 @@
     }
   },
   "subcultureAddChild": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ab50307b0f807058795bd50eccbbe5d2d88eda0205003a03aa2566be0eb9847a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ab50307b0f807058795bd50eccbbe5d2d88eda0205003a03aa2566be0eb9847a",
@@ -82,6 +117,11 @@
     }
   },
   "subcultureAllocated": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8032fc8829cf9452b246a696b706990daf6f178b5bf853345d20e1a16703786b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "8032fc8829cf9452b246a696b706990daf6f178b5bf853345d20e1a16703786b",
@@ -94,6 +134,11 @@
     }
   },
   "subcultureAllocatedPolyps": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "95e44eacbaa45d642ec382d403500d4a8855405c10b8dc2c4d137ec9df9a0694",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "95e44eacbaa45d642ec382d403500d4a8855405c10b8dc2c4d137ec9df9a0694",
@@ -106,6 +151,11 @@
     }
   },
   "subcultureAvailable": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f4e4f699637be88f2791dfbf9cdd596b9b29fa2692f3db5d3d5634076a684e5a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f4e4f699637be88f2791dfbf9cdd596b9b29fa2692f3db5d3d5634076a684e5a",
@@ -118,6 +168,11 @@
     }
   },
   "subcultureChild": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
@@ -130,6 +185,11 @@
     }
   },
   "subcultureChildLimit": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "00cca5ae3bc04791c86dc9463a101c09853c34cc84907dc3756aa1272276caa2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "00cca5ae3bc04791c86dc9463a101c09853c34cc84907dc3756aa1272276caa2",
@@ -142,6 +202,11 @@
     }
   },
   "subcultureCodePreviewHint": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f30002fcd736bb3dde0e46abe3dbb6f4bf999e22f643ab5c72c0330224c868ad",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "f30002fcd736bb3dde0e46abe3dbb6f4bf999e22f643ab5c72c0330224c868ad"
@@ -152,6 +217,11 @@
     }
   },
   "subcultureCompleted": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "619e90b2fee425511d88d3d9c84fa17774fe85c2e686b402bbf607506082f4ce",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "619e90b2fee425511d88d3d9c84fa17774fe85c2e686b402bbf607506082f4ce"
@@ -163,6 +233,11 @@
     }
   },
   "subcultureCopyPlannedWeekday": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "dbbc1bfe987a584eb48597158533d4bdb8008a782edab2d7e36a3d9e737318fe",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "dbbc1bfe987a584eb48597158533d4bdb8008a782edab2d7e36a3d9e737318fe"
@@ -173,6 +248,11 @@
     }
   },
   "subcultureCreating": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "460546519e568d26e494855a5b7d8780053e8544ff3ca5ce204e9842a1689303",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "460546519e568d26e494855a5b7d8780053e8544ff3ca5ce204e9842a1689303",
@@ -185,6 +265,11 @@
     }
   },
   "subcultureDeactivateParentMessage": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c53cc993b5e2bf28fbc14331c8931a59341b220b72057ff7048ce9c5730a84e7",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "c53cc993b5e2bf28fbc14331c8931a59341b220b72057ff7048ce9c5730a84e7"
@@ -196,6 +281,11 @@
     }
   },
   "subcultureDeactivateParentTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4ced0ba03f6288cf8136b87159bc7baec0a9b3b8860df6f92185da4e7ebe8b6d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "4ced0ba03f6288cf8136b87159bc7baec0a9b3b8860df6f92185da4e7ebe8b6d",
@@ -208,6 +298,11 @@
     }
   },
   "subcultureEvent": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5090bd240b47bc83d09c4e9df734fa159927c5b8545021ca59e0a7af28897a6d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "5090bd240b47bc83d09c4e9df734fa159927c5b8545021ca59e0a7af28897a6d",
@@ -220,6 +315,11 @@
     }
   },
   "subcultureForbidden": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "bb845dfdf75bca61f20605cd47fe0641f7fa843fb658777d9d8f1adf9bcd3ad9",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "bb845dfdf75bca61f20605cd47fe0641f7fa843fb658777d9d8f1adf9bcd3ad9",
@@ -232,6 +332,11 @@
     }
   },
   "subcultureInvalidCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5cf2a2aa5fdc9ab817d42dfe2bc83f542e4c151b737bee76c97651af94e40850",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "5cf2a2aa5fdc9ab817d42dfe2bc83f542e4c151b737bee76c97651af94e40850",
@@ -244,6 +349,11 @@
     }
   },
   "subcultureKeepParentActive": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0f9f232454d022dfcd2a422248fa738da32e9e873934e8cc3c44be6d13989810",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0f9f232454d022dfcd2a422248fa738da32e9e873934e8cc3c44be6d13989810",
@@ -256,6 +366,11 @@
     }
   },
   "subcultureNoZones": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2c1ca50c03f542b35212b65c41f40dfee2f73588c9aa305007fcfc09ed85f6ee",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2c1ca50c03f542b35212b65c41f40dfee2f73588c9aa305007fcfc09ed85f6ee"
@@ -266,6 +381,11 @@
     }
   },
   "subcultureNote": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d09b4f59df98652530373ba7ef6c3739c17765c7d0c7aeda039b405451508ec6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d09b4f59df98652530373ba7ef6c3739c17765c7d0c7aeda039b405451508ec6"
@@ -277,6 +397,11 @@
     }
   },
   "subcultureNotePlaceholder": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "45db2c2d03d08654be03625fd4ba8e350172e64604124a791c3fed03723784b2",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "45db2c2d03d08654be03625fd4ba8e350172e64604124a791c3fed03723784b2",
@@ -289,6 +414,11 @@
     }
   },
   "subcultureOverAllocated": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "7895c0d8330e96181a90abae5f60fa60fa802b6f3b70572e57665ee04d3b7499",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "7895c0d8330e96181a90abae5f60fa60fa802b6f3b70572e57665ee04d3b7499",
@@ -301,6 +431,11 @@
     }
   },
   "subculturePolypsToAllocate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e67ff60b8cd398e8912ce3c06d7e247b65e94903258ca6aa51d920dca13b9baa",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "e67ff60b8cd398e8912ce3c06d7e247b65e94903258ca6aa51d920dca13b9baa",
@@ -313,6 +448,11 @@
     }
   },
   "subcultureRemaining": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "dac6da075f3c5670191e1ebb276d91aacfa224bf86c4ed711c967abb2d4848e3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "dac6da075f3c5670191e1ebb276d91aacfa224bf86c4ed711c967abb2d4848e3",
@@ -325,6 +465,11 @@
     }
   },
   "subcultureRemoveChild": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ec3e63615a68d0ccab0243f27d78ab34e9b42e0388e12c4961142c2db68f834a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ec3e63615a68d0ccab0243f27d78ab34e9b42e0388e12c4961142c2db68f834a",
@@ -337,6 +482,11 @@
     }
   },
   "subcultureReviewState": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "6f895c2b546e01fa06efbd0db822e1ba4fbfc0fe1cb6d03361d5093107317488",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "6f895c2b546e01fa06efbd0db822e1ba4fbfc0fe1cb6d03361d5093107317488",
@@ -349,6 +499,11 @@
     }
   },
   "subcultureStateChanged": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "52895ad8b5d80cd1fe58ef13fce5df892a79429a62590e17c210349880d13ceb",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "52895ad8b5d80cd1fe58ef13fce5df892a79429a62590e17c210349880d13ceb",
@@ -361,6 +516,11 @@
     }
   },
   "subcultureTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
@@ -373,6 +533,11 @@
     }
   },
   "subcultureUnknown": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3b986a55bf84917c35dcb6fae3826e3c14fe03ca9f6b400515439122d4a8810f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "3b986a55bf84917c35dcb6fae3826e3c14fe03ca9f6b400515439122d4a8810f",
@@ -385,6 +550,11 @@
     }
   },
   "subcultureUnknownCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0af7af01776b1d3a8e88e254d0799dc9da6f5aef50e8ebfd0b27bacef10ac056",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "0af7af01776b1d3a8e88e254d0799dc9da6f5aef50e8ebfd0b27bacef10ac056",

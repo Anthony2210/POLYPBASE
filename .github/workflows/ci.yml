@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    # Drafts are not filtered out. Review readiness gives bot-created drafts another CI trigger.
+    # A maintainer can trigger CI by marking the bot's draft ready for review.
     types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_dispatch:
 
@@ -140,6 +140,9 @@ jobs:
   # production build no longer serialize behind one another.
   frontend:
     name: Frontend checks
+    permissions:
+      contents: read
+      statuses: read
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -166,8 +169,15 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Check i18n delta and import provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-i18n-sections.mjs --ci-delta
+
       - name: Run frontend tests
-        run: npm run test:all
+        run: |
+          npm run test:unit
+          node scripts/run-tests.mjs
 
   frontend-build:
     name: Frontend build checks
