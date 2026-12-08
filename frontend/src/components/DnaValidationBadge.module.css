@@ -1,0 +1,38 @@
+@layer components {
+  .badge {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .badge:global(.entity-link) {
+    /* Dense hosts can shorten the proof control without changing the icon. */
+    min-height: var(--dna-proof-control-height, var(--control-height-base));
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .badge svg {
+    flex: none;
+  }
+
+  .facts {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .facts dt {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .facts dd {
+    margin: 0;
+    font-size: var(--font-size-ui-090);
+  }
+}
