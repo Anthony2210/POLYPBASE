@@ -1,5 +1,5 @@
 import type { ReadableUserIdentity } from './utils/userIdentity';
-import type { HistoricalTransition } from './utils/boxHistory';
+import type { HistoricalTransition, HistoryEvent } from './utils/boxHistory';
 export type { ReadableUserIdentity } from './utils/userIdentity';
 
 export type PaginatedResponse<T> = {
@@ -385,6 +385,8 @@ export type OverviewBox = {
   movements: BoxMovement[];
   // Same projection as box history; drives the shared reconstructed markers.
   historical_transitions?: HistoricalTransition[];
+  // Box history deactivation events, drawn through the same projection.
+  lifecycle_events?: HistoryEvent[];
   measurements: OverviewMeasurementPoint[];
   temperatures: OverviewTemperaturePoint[];
 };

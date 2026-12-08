@@ -20,6 +20,7 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .historical_location_transitions import project_historical_transitions
+from .services import deactivate_box, reactivate_box
 from .models import Box, BoxLocation, BoxMovement, HistoricalBoxMovement, ThermalZone
 from .serializers import BoxLocationSerializer
 
@@ -985,3 +986,37 @@ class OverviewHistoryTests(TestCase):
             payload = self.get_overview()
         for row in payload["results"]:
             self.assertEqual(row["historical_transitions"], [])
+
+    def test_overview_returns_the_box_page_deactivation_events(self):
+        # December 7, 2026: same markers as the box page, deactivation included.
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        )
+        warm = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Overview reactivation zone",
+            zone_type=ThermalZone.ZoneType.CABINET,
+        )
+        with patch("django.utils.timezone.now") as now:
+            now.return_value = datetime(2026, 8, 3, 9, tzinfo=timezone.utc)
+            deactivate_box(box=self.box, user=self.user, reason="Synthetic stop")
+            now.return_value = datetime(2026, 9, 1, 9, tzinfo=timezone.utc)
+            self.box.refresh_from_db()
+            reactivate_box(box=self.box, thermal_zone=warm, user=self.user)
+        rows = {row["id"]: row for row in self.get_overview()["results"]}
+        history = self.client.get(
+            reverse("api_box_history", args=[self.box.pk]),
+            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        ).json()
+        expected = [
+            event
+            for event in history["events"]
+            if event["kind"] == "deactivation"
+            and event["provenance"] == "lifecycle_audit"
+        ]
+        self.assertEqual(len(expected), 1)
+        self.assertEqual(rows[self.box.pk]["lifecycle_events"], expected)
+        self.assertEqual(expected[0]["occurred_at"], "2026-08-03T09:00:00+00:00")
+        self.assertEqual(rows[self.empty_box.pk]["lifecycle_events"], [])

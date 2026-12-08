@@ -148,6 +148,25 @@ const historicalTransition = {
   adds_location_history: true,
 };
 
+// Box history deactivation event, as GET /history/ returns it.
+const deactivationEvent = {
+  id: 'lifecycle:9001',
+  kind: 'deactivation',
+  temporal_precision: 'exact',
+  occurred_at: '2026-02-20T08:00:00Z',
+  iso_year: 2026,
+  iso_week: 8,
+  from_thermal_zone: { id: oldZone.id, name: oldZone.name },
+  to_thermal_zone: null,
+  actor: null,
+  provenance: 'lifecycle_audit',
+  evidence: { paired_movement_id: null, lifecycle_pairing_reliable: false },
+  reconciliation_status: 'recorded',
+  recorded_movement_id: null,
+  can_correct: false,
+  notes: '',
+};
+
 function overviewBox(isAlpha, partial, redacted, historical = false) {
   const visibleMoves = (partial ? recentMoves : movements).map((movement) => {
     if (!redacted) return movement;
@@ -178,6 +197,7 @@ function overviewBox(isAlpha, partial, redacted, historical = false) {
     locations: isAlpha ? locations : [],
     movements: isAlpha ? visibleMoves : [],
     historical_transitions: isAlpha && historical ? [historicalTransition] : [],
+    lifecycle_events: isAlpha && historical ? [deactivationEvent] : [],
     measurements: partial ? measurements.slice(1) : measurements,
     temperatures: [],
   };
@@ -729,6 +749,10 @@ test('Overview draws the reconstructed historical move like the box page', async
   await screenshot(card, 'desktop-historical-movement');
   // Recorded markers are unchanged next to the reconstructed one.
   await marker(card, '10:00:00', 'Reactivation').waitFor();
+  // The box page deactivation marker is drawn on the Overview too.
+  await plot(card)
+    .getByRole('button', { name: /^Deactivation - .*08:00:00 UTC$/ })
+    .waitFor();
   await reconstructed.press('Enter');
   await card
     .getByText('Synthetic Intake → Synthetic Origin', { exact: true })

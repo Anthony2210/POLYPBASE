@@ -10,6 +10,7 @@ import {
 } from '../utils/overviewHistory';
 import {
   applyHistoricalTransitions,
+  projectBoxHistory,
   projectRecordedMovements,
 } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
@@ -622,11 +623,15 @@ function OverviewMiniChart({
   const events = useMemo(
     () =>
       applyHistoricalTransitions(
-        projectRecordedMovements(history.movements, t),
+        [
+          ...projectRecordedMovements(history.movements, t),
+          // Same projection as the box page, so deactivations look identical.
+          ...projectBoxHistory(box.lifecycle_events ?? [], [], [], t).events,
+        ],
         box.historical_transitions ?? [],
         t,
       ),
-    [history.movements, box.historical_transitions, t],
+    [history.movements, box.lifecycle_events, box.historical_transitions, t],
   );
   const locations = history.locations.map((location) => ({
     id: location.id,

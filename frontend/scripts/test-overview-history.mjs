@@ -80,9 +80,11 @@ function loadTrendChart(reactOverrides = {}) {
   });
 }
 const trendChart = loadTrendChart();
-const { applyHistoricalTransitions, projectRecordedMovements } = loadModule(
-  '../src/utils/boxHistory.ts',
-);
+const {
+  applyHistoricalTransitions,
+  projectBoxHistory,
+  projectRecordedMovements,
+} = loadModule('../src/utils/boxHistory.ts');
 const chartWindow = loadModule('../src/utils/chartWindow.ts');
 const chartLocations = loadModule('../src/utils/chartLocations.ts');
 const {
@@ -2591,6 +2593,7 @@ function loadOverview(overrides = {}) {
     },
     '../utils/boxHistory': {
       applyHistoricalTransitions,
+      projectBoxHistory,
       projectRecordedMovements,
     },
     '../hooks/useTemperatureHistory': {

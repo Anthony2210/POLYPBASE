@@ -38,6 +38,14 @@ of queries. The frontend maps it with the shared `applyHistoricalTransitions()`
 (`frontend/src/utils/boxHistory.ts`), which also attaches the temperature steps
 of represented movements. Outside the institution rule, the list is `[]`.
 
+**Deactivation markers (December 7, 2026 follow-up).** The Overview also draws
+the box page's "Deactivation" markers. The box query flags boxes with an
+`active->inactive` audit in the same query; for those boxes only, the server
+runs the box history projection and returns its `lifecycle_audit` deactivation
+events as `lifecycle_events`. The frontend draws them with `projectBoxHistory()`,
+the box page projection. A box without such an audit gets `[]` and no extra
+query.
+
 
 ## Temperature charts
 

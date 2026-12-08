@@ -46,6 +46,7 @@ from apps.accounts.permissions import (
     user_can_administer_organization,
     user_can_write_lab_data,
 )
+from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import (
     BiologicalMeasurement,
@@ -80,6 +81,7 @@ from .location_deletion import (
     delete_unused_thermal_zone,
     thermal_zone_usage_reasons,
 )
+from .box_history import box_history
 from .historical_location_transitions import (
     merge_zone_history,
     project_historical_transitions,
@@ -720,7 +722,19 @@ class OverviewActiveBoxesAPIView(APIView):
                 status=Box.Status.ACTIVE,
                 merged_into__isnull=True,
             )
-            .annotate(**weekly_record_annotations(reference_date))
+            .annotate(
+                **weekly_record_annotations(reference_date),
+                # Only these boxes can carry a box page deactivation marker.
+                has_deactivation_audit=Exists(
+                    AuditLog.objects.filter(
+                        organization_id=OuterRef("organization_id"),
+                        object_type="box",
+                        metadata__transition="active->inactive",
+                    )
+                    .alias(box_identity=AuditBoxId("metadata"))
+                    .filter(box_identity=OuterRef("pk"))
+                ),
+            )
             .select_related("strain__species", "thermal_zone")
             .only(
                 "global_code",
@@ -765,6 +779,20 @@ class OverviewActiveBoxesAPIView(APIView):
                 ],
             ):
                 transitions_by_box[transition["box_id"]].append(transition)
+        # December 7, 2026: the Overview draws the box page's markers, including
+        # deactivations. Reuse the box history projection itself rather than a
+        # second interpretation of lifecycle audits.
+        lifecycle_by_box = {}
+        stopped_ids = [box.id for box in boxes if box.has_deactivation_audit]
+        for stopped in Box.objects.filter(pk__in=stopped_ids).select_related(
+            "organization"
+        ):
+            lifecycle_by_box[stopped.pk] = [
+                event
+                for event in box_history(box=stopped, user=request.user)["events"]
+                if event["kind"] == "deactivation"
+                and event["provenance"] == "lifecycle_audit"
+            ]
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}
@@ -891,6 +919,7 @@ class OverviewActiveBoxesAPIView(APIView):
                         ),
                         **per_box_status[box.id],
                         "historical_transitions": transitions_by_box.get(box.id, []),
+                        "lifecycle_events": lifecycle_by_box.get(box.id, []),
                     }
                     for box in boxes
                 ],
