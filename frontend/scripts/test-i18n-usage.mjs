@@ -311,8 +311,33 @@ test('deferred copy still needs exact retention exceptions', () => {
 });
 
 test('Species retention is exact, justified and expires when a consumer returns', () => {
-  assert.equal(Object.keys(retainedSpeciesCopy).length, 33);
+  const retiredCountryKeys = [
+    'strainCountryAlreadyCoded',
+    'strainCountryCodeInvalid',
+    'strainCountryCodeLabel',
+    'strainCountryCodeRecorded',
+    'strainCountryCodeTaken',
+    'strainCountryLinkCancel',
+    'strainCountryLinkOffer',
+    'strainCountryLinked',
+    'strainCountryLocationConflict',
+    'strainCountryNameTaken',
+  ];
+  assert.deepEqual(
+    Object.keys(retainedSpeciesCopy)
+      .filter((key) => key.startsWith('strainCountry'))
+      .sort(),
+    retiredCountryKeys,
+  );
   for (const key of [
+    'speciesStrainLocationChoose',
+    'speciesStrainLocationCode',
+    'speciesStrainLocationCodeInvalid',
+    'speciesStrainLocationCodeTaken',
+    'speciesStrainLocationExisting',
+    'speciesStrainLocationNameRequired',
+    'speciesStrainLocationNameTaken',
+    'speciesStrainLocationNameTooLong',
     'taxonomyCreateSpeciesFirst',
     'taxonomyGoToSharedReferences',
     'taxonomyNewStrain',
@@ -321,7 +346,12 @@ test('Species retention is exact, justified and expires when a consumer returns'
     assert.equal(Object.hasOwn(usageExceptions, key), false, key);
   }
   for (const [key, reason] of Object.entries(retainedSpeciesCopy)) {
-    assert.match(reason, /Species integration \(2026-11-17\)/);
+    assert.match(
+      reason,
+      retiredCountryKeys.includes(key)
+        ? /Provenance locations replaced the country-to-code workflow/
+        : /Species integration \(2026-11-17\)/,
+    );
     assert.match(
       analyze([key], `t('${key}')`, { [key]: reason }).errors.join('\n'),
       /stale exception/,

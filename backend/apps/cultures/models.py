@@ -443,6 +443,51 @@ class Box(models.Model):
         return f"{self.global_code} - {self.box_number}"
 
 
+class BoxPlannedWeekdayChange(models.Model):
+    """One dated change of a box's planned weekday (DM-026).
+
+    ``Box.planned_weekday`` stays the current value. These rows let weekly
+    planning use the day in force at the end of each past local day, so a
+    change never rewrites an obligation that was already due. A NULL
+    ``effective_at`` marks the backfilled value, in force since the beginning.
+    Every later row is written under the Box lock by the service that changes
+    the field, in the same transaction. ``previous_weekday`` repeats the value
+    replaced, so a reader rolls back from the current value with recent rows only.
+    """
+
+    box = models.ForeignKey(
+        Box, on_delete=models.CASCADE, related_name="planned_weekday_changes"
+    )
+    previous_weekday = models.PositiveSmallIntegerField(null=True, blank=True)
+    planned_weekday = models.PositiveSmallIntegerField(null=True, blank=True)
+    effective_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(previous_weekday__isnull=True)
+                    | Q(previous_weekday__in=[1, 2, 3, 4, 5, 6, 7])
+                )
+                & (
+                    Q(planned_weekday__isnull=True)
+                    | Q(planned_weekday__in=[1, 2, 3, 4, 5, 6, 7])
+                ),
+                name="box_planned_weekday_change_iso_range",
+            ),
+            # At most one backfilled "since the beginning" value per box.
+            models.UniqueConstraint(
+                fields=["box"],
+                condition=Q(effective_at__isnull=True),
+                name="unique_initial_planned_weekday_per_box",
+            ),
+        ]
+        indexes = [models.Index(fields=["box", "effective_at"])]
+
+    def __str__(self):
+        return f"{self.box_id}: {self.previous_weekday} -> {self.planned_weekday}"
+
+
 class BoxLocalIdAliasQuerySet(models.QuerySet):
     def update(self, **kwargs):
         raise ValidationError("Box Local ID aliases are immutable.")

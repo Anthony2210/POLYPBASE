@@ -38,6 +38,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "ab50307b0f807058795bd50eccbbe5d2d88eda0205003a03aa2566be0eb9847a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a4ebd0524e223194b11b40847cebf5c0ad771c43fdab641012f694c43f1ccb0a"
     }
   },
   "speciesStrainBoxColumn": {
@@ -49,6 +53,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "512fd3c6042cd1d9150d46fa59b5911a1f97b8275d73eb0a841daa31e93bd349"
     }
   },
   "speciesStrainBoxesLoading": {
@@ -75,6 +83,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "366fff129c5532f9fb1dab4cf5b03e1a24aa6f9b1d3bc9085a436da7d3d6068c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "274c77b74deec359dad35f74e1b81c058e18fed0f1934a1c6a7cb35be74bba20"
     }
   },
   "speciesStrainConflict": {
@@ -131,6 +143,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "1ea76ec088a0b7e15d86d1b0ae8db8450df0858290145486dc043ebef8297093"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4e01792589d40cf7e736d6111786cd778ead3044db04d27760b60078b5e87dd6"
     }
   },
   "speciesStrainLatitude": {
@@ -172,6 +188,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "bd156d86b9305384897518b8df886a82467d87d22636812bd730d2bcb1d479c5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9c96b1df63e4c26565a5eca1023888c19958eb12e43ace20e8053d8454ae1dc7"
     }
   },
   "speciesStrainLocationCode": {
@@ -183,6 +203,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "9a6390f43d5801d1d2bbffe1781e8cf62382513323198642a4b8f10d2bd9846f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "69a04ffdf4dd059c592a1aa6abc919c115ceaad2c7d6853a0306523da8b98c3c"
     }
   },
   "speciesStrainLocationCodeInvalid": {
@@ -194,6 +218,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "cd15f4481d538726902be7b20afd3e7fa4497f7ff2fa20568be8d0e4440df105"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0fae0861fc45aec66dc7daed109d7c2acc2d7947e0b41becf6302497cf69794f"
     }
   },
   "speciesStrainLocationCodeTaken": {
@@ -205,6 +233,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "e6d4ab93b3670357c3d5ca9c7caa960d914ba6240e227d586cac4867b069c208"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "008867d88f6604a858faf16873420f89ebc854beda43f7ae872b445db9cc02da"
     }
   },
   "speciesStrainLocationCodeUnusable": {
@@ -231,6 +263,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "6c91fdd31b3fecd9f36480597479def69f1ecb6fb1f8a50530809cbc35d6f265"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e7abc11812e9b342182da522368dac4962a3bfdc33678ef86783b20c98b528dd"
     }
   },
   "speciesStrainLocationHint": {
@@ -242,6 +278,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "a86878f034cf3cd77d68ab4ad928bb34d2d568624670424d10839c44ffa7b422"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "be6a5d3cced3ef0dea95bc4db6227607f2e8e93d4d479372364821e0c936e976"
     }
   },
   "speciesStrainLocationName": {
@@ -253,6 +293,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "1bcb206afbd0470df5944d8e82af280774c6cf5ae33a28c298fd4497a4cd33c5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "eab349b2861c7e3d171105c25a383a1cf5eedfe38bdaa76e41732556b60c3869"
     }
   },
   "speciesStrainLocationNameRequired": {
@@ -264,6 +308,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "c9512921b95f6b4502ba055bb5adc5d32c19cac1244e3a912bafc5ff42d584a1"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "034825b9579eb692fb3ac45db0393cbc866b9be54d0a81b905a6c99decb8c40c"
     }
   },
   "speciesStrainLocationNameTaken": {
@@ -275,6 +323,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "468a3579c126aa61594db5ed92a1411e7e711d8134f63168f713f1defc9536bd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6e8c99375a81947afe60ee48b1b610f8fd2aa7bffd90c8a0bf150a042e882767"
     }
   },
   "speciesStrainLocationNameTooLong": {
@@ -286,6 +338,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "afb7ccebc58276a851173acd23484a643247a9739671cd531f79963ff2b38b52"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1ae53e65d9999de87f253fea1aadd74878a846742171c4c616d3cda1ac351b03"
     }
   },
   "speciesStrainLocationNew": {
@@ -297,6 +353,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "33134e3584c8848f15ab51c0205fb75c4fe85a86a4cb5dcda78cf687afa6713e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9a234df4269ae19523bf1a1cae73cbcc70fdf5734c051c078dfd0f2068930766"
     }
   },
   "speciesStrainLocationNotFound": {
@@ -383,6 +443,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "1d25afc6608131965347d504a4f33c22695e956ecdc3584105ac8fc886f590e8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6f0cc03eb66a3bd5b9c964e5656eb6f0b9c85c5fcb4303e1abdad34d7a3c1f5f"
     }
   },
   "speciesStrainNoMeasurement": {
@@ -394,6 +458,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "0f32371167f49e5f8a2543517b995d83c7e1efc8e6397d25e8b7268414541a69"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0a570fe64c95402af5f6cba47d450ac6c3a90e9fa3741263015f0d208db778fd"
     }
   },
   "speciesStrainNoProvenance": {
@@ -420,6 +488,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "b637f7bc81f9e6c45e5c7005eb9f05cc3da3367e56140eeb7e9b0f103a991a5b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "700d83979b9d6d601262a8c58116abb6be288142a1b93e1f1abaa5476f73591a"
     }
   },
   "speciesStrainNumberUnavailable": {
@@ -461,6 +533,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "24b6bef25e6e1efd34fdef52e772b39bfd818a77b5eea88f1badfe790361b7e5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8826a14f573a7a41bf4969c29d4a8b0da67f4534cbee54eb86d41ba3d3b13273"
     }
   },
   "speciesStrainOriginExchange": {
@@ -487,6 +563,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "5e458f7750de0ffa3bcc8678c6dc7f14a2cadb22f240503569c3978ef25653d0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1188f4614da7c1704c512d2f37d73146125f327bf1dd12be2edc55b6fbabb050"
     }
   },
   "speciesStrainOriginInstitution": {
@@ -528,6 +608,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "77d184ef82ef38685d6dc71b450de651a62b5bdbcce0cc67e48eeff5cb0d2a92"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c3b8c9d3041fa347c7d8f25b7b97dab0af79f58fc44752390a3e06f59d866aed"
     }
   },
   "speciesStrainOriginUnknown": {
@@ -614,6 +698,10 @@
     "en": {
       "status": "ai",
       "source_sha256": "d17e64734d92d6f65a39043a48b27952756267a83e40ffba84a48a9e4b3b54fd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "69d62e1893a1d79afb01c27a77791af8c83d80fcb2c82061746a39dcfb262e25"
     }
   },
   "strainAcquisitionDonation": {
@@ -1034,6 +1122,116 @@
     "ja": {
       "status": "ai",
       "source_sha256": "07e5e449dab4e9810b1db4cef7933323f4b754c19843c6e474082881130dab4e"
+    }
+  },
+  "strainProvenanceChoiceRequired": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "a8d7c2794ee35afc6529a84b6c9542295e25c3f223af3905e59a862bff85e901"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e3f446756f7428159c50440302f914de1a345834e4e63da72db729b021666e87"
+    }
+  },
+  "strainProvenanceCodeTaken": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "1f29ba1ccf5e4ddf2f22105fae4c67e7990b1aefe9569e7df91cc0b9d228c894"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2b6d2de7cc81fcd1990c1448f0b683736d40882326ae642263f8cddd5652ddfc"
+    }
+  },
+  "strainProvenanceCountryInvalid": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "c13692c5c7886ed230389b4ab69de24bd10f000c3108256be92b77ce786290b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a6db281888c773c75a478da5bdc7953bd02276107d2bb066e8ed17aae59275d2"
+    }
+  },
+  "strainProvenanceCountryUnknown": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "6fa75bad3e933b3a5467389c03beae13f9ab20124925cd5c3be8046a1465b2b3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e2eb4ebb77b6e7aa2f0704e48f4607a8915d61a23c0f7246a61637e1db8349fd"
+    }
+  },
+  "strainProvenanceCreate": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "5f135688df1cf3d6a6568552033103df616084dada1b607596be7cf80c07d27f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a54cc9817e564c5ce5379b20b5f0173dd138318c7b8a6d40c992dd6c3c1be076"
+    }
+  },
+  "strainProvenanceLabel": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "01ad6e3916b28c07735b2d144b71c583d9de9b8ebbf16cf6571580ddadf61b0b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "98196f01447ea6e6970906a121b230e53498ea903e2926fb98c51d313782f346"
+    }
+  },
+  "strainProvenanceLabelInvalid": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "d0239a037160bd2e4e25b3e5f2aac1d318e8484f9e756c8e3e3724c86bc27663"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9a5226afba2d7d1d78849f6354d4735bbbfe04bc27212be8f1b1cbabbfef0633"
+    }
+  },
+  "strainProvenanceLocationUnknown": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ec42ca7b4215e9fbb36fd8c5d2478b8ade66355043ba74f13c68dbc4f22aa27b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2fad2d87e767ac0421919d6336baf645733297327bc460f716c605d84add012e"
+    }
+  },
+  "strainProvenanceNoMatches": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "586f727589288b5360a00ec3f07d812b63a882290634183cac58e404645315ad"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b1cc879400e0a663eccb27e1cc970452870cfbb9965bff06fa9b253de9307ce"
+    }
+  },
+  "strainProvenanceUnclassified": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "af0e5e0169e89064c33be6a6ad87f134ff73e2bd5196c67a8f75b67c085efb0f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "eb4933ee416a339c1cf9f26df33ce8d16126b320bcba990cb12f6d0740f7ca60"
+    }
+  },
+  "strainProvenanceUseCode": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "76c9da0be92883ddc7f22ebc6f2af4b9b973f60c118a3e1104349d7cefa05d03"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5dd0ade0f8300a42829617531c37dbc1785dabd72c9069fccf869e983e694aa1"
     }
   }
 }

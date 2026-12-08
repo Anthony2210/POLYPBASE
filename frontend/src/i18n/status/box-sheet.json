@@ -912,6 +912,16 @@
       "source_sha256": "006cf50532d45565da883d9f41723dcf056b3826833dcb55c89259004500072c"
     }
   },
+  "plannedWeekdayValueNone": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "4679b3b12de0b53ab1cf09d1072580aac0e1f6e16b1185d109c3a70565b006bb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91"
+    }
+  },
   "saveMeasurement": {
     "fr": {
       "status": "validated",

@@ -15,6 +15,8 @@ SETTINGS = "config.backend_postgres_ci_settings"
 SPECIES_LABELS = (
     "apps.taxonomy.test_species_resolution_retirement",
     "apps.taxonomy.test_existing_species_actions",
+    "apps.taxonomy.test_institution_strains.InstitutionStrainConcurrencyTests",
+    "apps.taxonomy.test_provenance_location_migration",
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
@@ -56,6 +58,9 @@ BOX_TEMPERATURE_LABELS = (
     "apps.cultures.test_box_temperature_setpoints",
 )
 SPECIES_REQUIRED = {
+    f"{SPECIES_LABELS[2]}.test_concurrent_conflicting_bbbs_for_one_location_never_create_two",
+    f"{SPECIES_LABELS[2]}.test_concurrent_same_bbb_for_distinct_locations_has_one_winner",
+    f"{SPECIES_LABELS[3]}.ProvenanceLocationMigrationTests.test_forward_preserves_rows_and_safe_reverse",
     f"{SPECIES_LABELS[0]}.RetiredResolutionTests.test_retired_resolve_never_creates_profile_code_or_audit",
     *(
         f"{SPECIES_LABELS[1]}.ExistingSpeciesConcurrencyTests.{method}"
@@ -91,10 +96,13 @@ PLANNED_WEEKDAY_LABELS = (
     "apps.cultures.test_box_planned_weekday.PlannedWeekdayConstraintTests",
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_is_refused_while_any_box_has_one",
     f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_rollback_reverses_when_every_value_is_null",
+    f"{PLANNED_WEEKDAY_PREFLIGHT}.test_planned_weekday_history_rollback_is_refused_with_a_dated_change",
+    "apps.cultures.test_planned_weekday_history_migrations",
 )
 PLANNING_STATUS_LABELS = (
     "apps.cultures.test_overview_weekly_planning",
     "apps.cultures.test_box_planned_weekday_bulk",
+    "apps.cultures.test_planned_weekday_history",
 )
 # Migration 0020: the weekly slot frees bonus initial counts on PostgreSQL, and
 # its rollback guard refuses a week mixing a bonus and a regular record.
@@ -109,7 +117,16 @@ BONUS_RECORD_REQUIRED = {
     ),
 }
 PLANNED_WEEKDAY_REQUIRED = {
-    *PLANNED_WEEKDAY_LABELS[2:],
+    *PLANNED_WEEKDAY_LABELS[2:5],
+    (
+        "apps.cultures.test_planned_weekday_history_migrations."
+        "BoxPlannedWeekdayHistoryMigrationTests."
+        "test_backfills_once_keeps_boxes_and_reverses_only_without_dated_rows"
+    ),
+    (
+        "apps.cultures.test_planned_weekday_history.PlannedWeekdayHistoryTests."
+        "test_dst_change_dates_on_the_local_day"
+    ),
     (
         f"{PLANNING_STATUS_LABELS[0]}.OverviewWeeklyPlanningTests."
         "test_misses_require_an_existing_active_box_on_the_planned_day"

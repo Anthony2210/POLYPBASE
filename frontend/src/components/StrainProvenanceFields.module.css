@@ -1,0 +1,23 @@
+@layer pages {
+  .select {
+    min-width: 0;
+  }
+
+  .select:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .unknownToggle > label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-ui-082);
+  }
+
+  .unknownToggle input[type="checkbox"] {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+  }
+}

@@ -139,7 +139,7 @@ DJANGO_ALLOWED_HOSTS=polypbase.org,www.polypbase.org,<IP_VM>,127.0.0.1
 DJANGO_CSRF_TRUSTED_ORIGINS=https://polypbase.org,https://www.polypbase.org
 PUBLIC_BASE_URL=https://polypbase.org
 DJANGO_SECURE_SSL_REDIRECT=1
-DJANGO_SECURE_HSTS_SECONDS=86400
+DJANGO_SECURE_HSTS_SECONDS=0
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_DELIVERY_ENABLED=1
 DEFAULT_FROM_EMAIL=Polypbase <noreply@polypbase.org>
@@ -152,17 +152,13 @@ EMAIL_USE_SSL=0
 EMAIL_TIMEOUT=10
 ```
 
-**Unresolved HSTS discrepancy (2026-11-04).** The 2026-11-03 CCA-EOB closeout
-reports `HSTS_SECONDS=0` / `security.W004` in production, although both the
-expected value above and the code default (`backend/config/settings.py`) are
-`86400`. The `deploy/nginx/polypbase.conf` template also contains
-`add_header Strict-Transport-Security "max-age=86400" always;`. The Django
-warning describes the Django setting: it does not establish that the public
-HTTPS response lacks the HSTS header, because Nginx may add it. The active HTTPS
-configuration and the headers actually served were not rechecked here; the
-template does not prove their current state. The cause and decision are still
-undetermined: no configuration change is decided here. `check --deploy`
-reports it as a warning without stopping the release.
+**HSTS is sent by nginx only (decision 2026-12-04).** The HTTPS server in
+`deploy/nginx/polypbase.conf` sends `Strict-Transport-Security`, asserted by
+`deploy/tests/test_nginx_config.py`. Django silences only `security.W004` in
+`backend/config/settings.py` (`SILENCED_SYSTEM_CHECKS`), so `check --deploy`
+no longer reports it. Do not also enable HSTS in Django: the header would be
+sent twice. `DJANGO_SECURE_HSTS_SECONDS` defaults to `0` in code and above;
+do not set a non-zero value.
 
 ### Error emails on unhandled 500 errors and security events
 
@@ -1138,6 +1134,53 @@ trail. Keep `/var/lib/polypbase/deploy.lock`: the deploy uses it.
   only; the existing authentication of that role is unchanged. The web account
   gains nothing.
 - The backup broker is unchanged and called exactly as the deploy calls it.
+
+#### Planned weekday history (`cultures.0027`)
+
+The code running before the deploy changes `Box.planned_weekday` without
+writing the dated history that weekly planning now reads. There is no writer
+pause, so:
+
+- Run the migration and the deploy back to back, outside laboratory hours.
+- Make no planned-day change between them (single, bulk, or transplant).
+- After the deploy, run `check_data_health`: `planned_weekday_history_mismatch`
+  must be `0`. A non-zero count lists box ids only; find the time of each
+  change in its `box_planned_weekday_updated` audit entry. Nothing is repaired
+  automatically.
+- A zero count does not prove that no change was lost: if old code set Monday
+  to Friday and new code then set Friday to Thursday, the box and its history
+  both say Thursday, but the first change has no history row. So also review
+  the audit between the migration and the end of the deploy. Note both times
+  from your terminal (the `MIGRATION_START` line and the end of the deploy),
+  then run this read-only query:
+
+  ```bash
+  sudo -u polypbase /srv/polypbase/app/.venv/bin/python /srv/polypbase/app/backend/manage.py shell -c '
+  from apps.audit.models import AuditLog
+  start, end = "2026-12-08T07:00:00+01:00", "2026-12-08T07:30:00+01:00"  # edit both
+  window = AuditLog.objects.filter(created_at__gte=start, created_at__lte=end).order_by("created_at")
+  for a in window.filter(metadata__event="box_planned_weekday_updated"):
+      print("weekday", a.created_at.isoformat(), a.metadata["box_id"], a.metadata["modifications"]["planned_weekday"])
+  for a in window.filter(action=AuditLog.Action.SUBCULTURE):
+      print("transplant", a.created_at.isoformat(), a.metadata["child_box_ids"])
+  '
+  ```
+
+  A transplant child's inherited day emits no `box_planned_weekday_updated`
+  event, so the second loop lists the children of every transplant in the
+  window. Each printed line is a change that the old code may have written
+  without history. Review it by hand; nothing is repaired automatically. The
+  same entries are visible in the Django admin under Audit logs: search
+  `Box planned weekday updated`, or filter Action `Subculture`, and narrow the
+  date with the date hierarchy.
+
+Locks and duration: the migration runs in one transaction. It creates the
+empty table, backfills one row per box with a planned weekday in keyset batches
+of 1,000 (bounded memory), then Django adds the foreign key to `cultures_box`
+at the end of the migration. Validating that key takes a `SHARE ROW EXCLUSIVE`
+lock on `cultures_box` until commit: box writes wait, reads continue. The
+backfill inserts and the key validation scale with the number of boxes that
+have a planned weekday; nothing scales with measurements or audit rows.
 
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 

@@ -206,6 +206,7 @@ export const boxSheet = {
   },
   plannedWeekdayLabel: { fr: 'Jour de relevé', en: 'Record day', ja: '記録日' },
   plannedWeekdayNone: { fr: 'Aucun jour', en: 'No day', ja: '曜日なし' },
+  plannedWeekdayValueNone: { fr: 'Aucun', en: 'None', ja: 'なし' },
   saveMeasurement: {
     fr: 'Enregistrer le relevé',
     en: 'Save this record',

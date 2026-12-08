@@ -14,6 +14,8 @@ const required = new Set([
   'Overview touch tablet reveals a recorded move without an origin',
   'Overview movement controls follow the selected organization',
   'Overview partial history restores older moves from box detail',
+  'Overview keeps its data across the organization switch',
+  'Overview keeps its data on a resolved first load',
 ]);
 let summary;
 

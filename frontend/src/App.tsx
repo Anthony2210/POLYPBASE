@@ -933,10 +933,16 @@ export default function App() {
       );
       if (requestGeneration !== organizationRequestGenerationRef.current)
         return;
+      // This switch reset `overview` to null when it started, and only the
+      // overview effect can set it again, gated by this same request
+      // generation. So any non-null value here belongs to the organization
+      // just selected: keep it instead of restoring the fresh-read template's
+      // null, which would discard a concurrent load and strand the loader.
       setData((current) =>
         requestGeneration === organizationRequestGenerationRef.current
           ? {
               ...nextData,
+              overview: current.overview,
               zones: zoneRead.isCurrent() ? nextData.zones : current.zones,
             }
           : current,
@@ -1070,10 +1076,16 @@ export default function App() {
         );
         if (!isCurrentRequest()) return;
 
+        // `overview` starts null on a first load (initial state or logout), and
+        // only the overview effect sets it, gated by this same request
+        // generation. So any non-null value belongs to the organization just
+        // resolved: keep it rather than restoring the template's null, which
+        // would discard the concurrent load and strand the loader.
         setData((current) =>
           isCurrentRequest()
             ? {
                 ...nextData,
+                overview: current.overview,
                 zones: zoneRead.isCurrent() ? nextData.zones : current.zones,
               }
             : current,

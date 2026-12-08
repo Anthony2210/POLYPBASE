@@ -180,6 +180,13 @@ CSRF_COOKIE_HTTPONLY = False
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 
+# SECURITY: nginx is the only HSTS sender: the HTTPS server in
+# deploy/nginx/polypbase.conf adds Strict-Transport-Security (asserted by
+# deploy/tests/test_nginx_config.py). Sending it from Django too would
+# duplicate the header, so only security.W004 (HSTS unset) is silenced.
+# Do not set a non-zero value: nginx already sends HSTS; Django would duplicate the header.
+SILENCED_SYSTEM_CHECKS = ["security.W004"]
+
 # Production only. In development everything is served over plain HTTP on
 # localhost, so forcing HTTPS would make the app unreachable.
 if not DEBUG and not RUNNING_TESTS:
@@ -193,10 +200,9 @@ if not DEBUG and not RUNNING_TESTS:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
-    # HSTS tells browsers to only ever use HTTPS for this domain. It is cached
-    # by the browser, so a too-long value is hard to undo: start at one day and
-    # raise it (via the env var) once HTTPS is proven stable.
-    SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "86400"))
+    # SECURITY: HSTS is off in Django by default; see SILENCED_SYSTEM_CHECKS.
+    # Do not set a non-zero value: nginx already sends HSTS; Django would duplicate the header.
+    SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0"))
     # Off by default: it would also force HTTPS on every sibling subdomain of
     # the organisation, which we do not control.
     SECURE_HSTS_INCLUDE_SUBDOMAINS = env_flag(

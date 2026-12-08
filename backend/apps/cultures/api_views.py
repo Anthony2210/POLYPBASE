@@ -719,7 +719,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 status=Box.Status.ACTIVE,
                 merged_into__isnull=True,
             )
-            .annotate(**weekly_record_annotations(reference_date))
+            .annotate(**weekly_record_annotations(reference_date, server_tz))
             .select_related("strain__species", "thermal_zone")
             .only(
                 "global_code",
