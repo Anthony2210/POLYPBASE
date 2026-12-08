@@ -110,7 +110,45 @@ const locations = [
   },
 ].map((location) => ({ ...location, end_date_unknown: false, notes: '' }));
 
-function overviewBox(isAlpha, partial, redacted) {
+// Synthetic reconstructed move between ISO weeks 7 and 12 of 2026 (December 7,
+// 2026 decision: the Overview draws the box page's markers).
+const observation = (reading_id, iso_week, week_start, temperature) => ({
+  reading_id,
+  biological_measurement_id: reading_id,
+  iso_year: 2026,
+  iso_week,
+  week_start,
+  environment_temperature_c: temperature,
+  association_status: 'confirmed',
+  sources: [],
+});
+const historicalTransition = {
+  id: 'historical-transition:synthetic',
+  policy: 'synthetic',
+  provenance: 'historical_tracking_environment_observations',
+  status: 'established',
+  box_id: 901,
+  box_code: 'QA-ALPHA-901',
+  box_status: 'active',
+  source_box_labels: [],
+  from_environment_c: '15.0',
+  to_environment_c: '20.0',
+  from_thermal_zone: { id: oldZone.id, name: oldZone.name },
+  to_thermal_zone: { id: originZone.id, name: originZone.name },
+  origin_observation: observation(7001, 7, '2026-02-09', '15.0'),
+  destination_observation: observation(7002, 12, '2026-03-16', '20.0'),
+  interval: {
+    starts_on: '2026-02-09',
+    ends_before: '2026-03-23',
+    observation_week_gap: 5,
+  },
+  physical_occurrence_known: false,
+  representation: null,
+  blockers: [],
+  adds_location_history: true,
+};
+
+function overviewBox(isAlpha, partial, redacted, historical = false) {
   const visibleMoves = (partial ? recentMoves : movements).map((movement) => {
     if (!redacted) return movement;
     if (movement === morningMove) return { ...movement, to_thermal_zone: null };
@@ -139,6 +177,7 @@ function overviewBox(isAlpha, partial, redacted) {
     thermal_zone: isAlpha ? derivedZone : null,
     locations: isAlpha ? locations : [],
     movements: isAlpha ? visibleMoves : [],
+    historical_transitions: isAlpha && historical ? [historicalTransition] : [],
     measurements: partial ? measurements.slice(1) : measurements,
     temperatures: [],
   };
@@ -223,6 +262,7 @@ async function openOverview(
     phone = false,
     partial = false,
     redacted = false,
+    historical = false,
     weekly = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
@@ -319,7 +359,12 @@ async function openOverview(
         )
           return reject();
         overviewRequests.push(orgId);
-        const box = overviewBox(orgId === alpha.id, partial, redacted);
+        const box = overviewBox(
+          orgId === alpha.id,
+          partial,
+          redacted,
+          historical,
+        );
         const results = [box];
         const counters = { to_record: 0, done: 1, anomalies: 0 };
         if (weekly && orgId === alpha.id) {
@@ -672,4 +717,21 @@ test('Overview keeps its data on a resolved first load', async (t) => {
   });
   await expectMoves(card, 3);
   assert.deepEqual(overviewRequests, [alpha.id]);
+});
+
+test('Overview draws the reconstructed historical move like the box page', async (t) => {
+  const { card } = await openOverview(t, { historical: true });
+  const reconstructed = plot(card).getByRole('button', {
+    name: /^Move - .*weeks 7 and 12 of 2026/,
+  });
+  await reconstructed.waitFor();
+  assert.equal(await reconstructed.count(), 1);
+  await screenshot(card, 'desktop-historical-movement');
+  // Recorded markers are unchanged next to the reconstructed one.
+  await marker(card, '10:00:00', 'Reactivation').waitFor();
+  await reconstructed.press('Enter');
+  await card
+    .getByText('Synthetic Intake → Synthetic Origin', { exact: true })
+    .first()
+    .waitFor();
 });

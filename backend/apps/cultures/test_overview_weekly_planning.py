@@ -285,6 +285,14 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
     def test_query_budget_with_misses_is_constant_across_box_count_and_chart_window(
         self,
     ):
+        # Pin the institution rule: ids differ between SQLite and PostgreSQL.
+        # The historical transition projection adds one read per institution.
+        rule = patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.org.pk,
+        )
+        rule.start()
+        self.addCleanup(rule.stop)
         today = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
         # The measured page holds a record like the grown one, so the period
         # computation runs in the same shape at every size.
@@ -292,7 +300,7 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
             box=self.box, measured_on=date(2025, 1, 1), polyp_count=0
         )
         self.overview(today)  # Initialize preferences before measuring.
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             _, rows = self.overview(today, months=1)
         self.assertEqual(len(rows), 1)
         for number in range(2, 9):
@@ -300,10 +308,10 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
             BiologicalMeasurement.objects.create(
                 box=box, measured_on=date(2025, 1, 1), polyp_count=0
             )
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             _, rows = self.overview(today, months=12)
         self.assertEqual(len(rows), 8)
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(19):
             self.overview(today, history="full")
 
     def test_dst_spring_forward_keeps_the_weekly_status_on_local_days(self):
