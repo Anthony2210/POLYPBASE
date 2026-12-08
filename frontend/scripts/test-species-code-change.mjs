@@ -8,7 +8,12 @@ const section = read('../src/components/SpeciesStrainsAdminSection.tsx');
 const adminView = read('../src/components/AdminView.tsx');
 const app = read('../src/App.tsx');
 const DETAIL_PATH = '/api/admin/institution-species/1/';
-const NESTED = new Set(['SpeciesDetail', 'SpeciesStrainsPanel', 'StrainItem']);
+const NESTED = new Set([
+  'SpeciesDetail',
+  'SpeciesPageView',
+  'SpeciesStrainsPanel',
+  'StrainItem',
+]);
 
 const profile = {
   id: 1,

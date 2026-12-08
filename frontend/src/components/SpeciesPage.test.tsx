@@ -19,6 +19,7 @@ vi.mock('../api/client', () => {
     apiGet: vi.fn(async (path: string) => {
       if (path.startsWith('/api/boxes/'))
         throw new Error('the tracking preview fetches only when opened');
+      if (failure) throw failure;
       return responses[path as keyof typeof responses] as never;
     }),
     apiGetResource: vi.fn(async () => {
@@ -141,6 +142,8 @@ function makeDetail(
     strain_count: 2,
     box_count: 3,
     active_box_count: 2,
+    can_create_strain: true,
+    strain_creation_issue: null,
     capabilities: capabilities(),
     strains: [
       makeStrain(),
@@ -178,6 +181,7 @@ const boxesResponse: MemberSpeciesBoxesResponse = {
 };
 
 let responses: Record<string, unknown> = {};
+let failure: unknown = null;
 
 function renderPage({
   detail = makeDetail(),
@@ -186,6 +190,7 @@ function renderPage({
   detail?: MemberSpeciesDetail;
   onCreateBox?: (strainId: number) => void;
 } = {}) {
+  failure = null;
   responses = {
     '/api/species/7/': detail,
     '/api/species/7/boxes/': boxesResponse,
@@ -229,10 +234,44 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(headings[0].textContent).toContain(
       'Prélèvement dans le milieu naturel',
     );
-    // No recorded provenance: "inconnu", never "Pays : Non enregistré".
+    // Nothing recorded: "non renseigné"; an explicit unknown marker would be
+    // shown as such ("Pays inconnu" / "Lieu inconnu"), never guessed.
     expect(headings[1].textContent).toContain('AAU-ATL-2');
-    expect(headings[1].textContent).toContain('inconnu');
+    expect(headings[1].textContent).toContain('non renseigné');
     expect(headings[1].textContent).not.toContain('Non enregistré');
+    expect(headings[1].textContent).not.toContain('inconnu');
+  });
+
+  it('shows explicit unknown markers and both parts on partial unknown', async () => {
+    renderPage({
+      detail: makeDetail({
+        strains: [
+          makeStrain({
+            id: 13,
+            code: 'AAU-ATL-3',
+            strain_number: 3,
+            recorded_provenance_name: null,
+            recorded_country_code: null,
+            recorded_country_unknown: true,
+            recorded_location_unknown: false,
+            origin: null,
+          }),
+          makeStrain({
+            id: 14,
+            code: 'AAU-ATL-4',
+            strain_number: 4,
+            recorded_provenance_name: null,
+            recorded_country_code: 'FR',
+            recorded_location_unknown: true,
+            origin: null,
+          }),
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const headings = screen.getAllByRole('heading', { level: 4 });
+    expect(headings[0].textContent).toContain('Pays inconnu');
+    expect(headings[1].textContent).toContain('France, Lieu inconnu');
   });
 
   it('renders the box tables with the shared box-link class', async () => {
@@ -283,5 +322,77 @@ describe('SpeciesPage (member-facing species page)', () => {
       expect(document.querySelectorAll('.species-strain').length).toBe(1),
     );
     expect(screen.queryByRole('button', { name: /Nouvelle boîte/ })).toBeNull();
+  });
+
+  it('shows both header actions for an admin capability payload, in the secondary-button style', async () => {
+    renderPage({
+      detail: makeDetail({
+        capabilities: capabilities({
+          can_add_box: true,
+          can_add_strain: true,
+          can_edit_species: true,
+          can_use_worms: true,
+        }),
+      }),
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const addStrain = screen.getByRole('button', {
+      name: /Ajouter une souche/,
+    });
+    const editSpecies = screen.getByRole('button', {
+      name: /Nom scientifique et WoRMS/,
+    });
+    expect(addStrain.className).toContain('secondary-button');
+    expect(editSpecies.className).toContain('secondary-button');
+    // The actions sit in the header's right-side action area.
+    expect(addStrain.closest('.species-page-actions')).not.toBeNull();
+    expect(editSpecies.closest('.species-page-actions')).not.toBeNull();
+    // "Nouvelle boîte" stays per strain.
+    expect(
+      screen.getAllByRole('button', { name: /Nouvelle boîte/ }).length,
+    ).toBe(2);
+  });
+
+  it('technician capabilities show only the per-strain box action, no header actions', async () => {
+    renderPage({
+      detail: makeDetail({ capabilities: capabilities({ can_add_box: true }) }),
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.querySelectorAll('.species-strain').length).toBe(2),
+    );
+    expect(
+      screen.getAllByRole('button', { name: /Nouvelle boîte/ }).length,
+    ).toBe(2);
+    expect(
+      screen.queryByRole('button', { name: /Ajouter une souche/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Nom scientifique et WoRMS/ }),
+    ).toBeNull();
+    expect(document.querySelector('.species-page-actions')).toBeNull();
+  });
+
+  it('a 403 shows the member-access denial copy, not the administrator one', async () => {
+    failure = new (await import('../api/client')).ApiError(403, 'no');
+    render(
+      <SpeciesPage
+        speciesId={7}
+        organizationId={1}
+        language="fr"
+        onOpenBox={vi.fn()}
+        onOpenZone={vi.fn()}
+        onBack={vi.fn()}
+        t={createTranslator('fr')}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        'Cette page est réservée aux membres actifs de cette structure.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/réservée aux administrateurs/)).toBeNull();
   });
 });

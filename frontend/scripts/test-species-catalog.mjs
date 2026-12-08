@@ -585,6 +585,7 @@ test('all section keys exist in FR and EN, without middle dots or technical AAA 
 const NESTED = new Set([
   'SpeciesRow',
   'SpeciesDetail',
+  'SpeciesPageView',
   'SpeciesStrainsPanel',
   'StrainItem',
   'SpeciesFormDialog',
@@ -1026,17 +1027,20 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
       }),
     ]),
   );
-  const header = h.view.byClass('entity-header');
-  assert.match(header.props.className, /entity-header--species/);
-  assert.equal(
-    nodeText(header.querySelector('.box-page-label')),
-    'speciesDetailLabel',
-  );
+  // The Administration entry renders the same page component as /species/<id>.
+  const page = h.view.byClass('species-page');
+  const header = h.view.byClass('species-page-header');
+  assert.ok(page && header, 'the shared SpeciesPageView header is rendered');
+  // The old entity-header markup and its eyebrow are gone.
+  assert.equal(h.view.byClass('entity-header'), undefined);
+  assert.equal(h.view.byClass('box-page-label'), undefined);
+  assert.equal(h.view.byClass('species-sheet-hero'), undefined);
   // The institutional code sits beside the scientific name, in the title itself.
-  const title = h.view.nodes.find((node) => node.type === 'h2');
+  const title = h.view.nodes.find((node) => node.type === 'h1');
   assert.equal(flatText(title), 'Cassiopea andromeda (CAN)');
   assert.equal(
-    h.view.nodes.find((node) => node.type === 'a').props.href,
+    header.querySelectorAll('*').filter((node) => node.type === 'a')[0].props
+      .href,
     listResponse.institution_species[0].worms_url,
   );
   // No separate identification card, definition list or code row in the header.
@@ -1071,6 +1075,18 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
   assert.equal(h.backs, 1);
 });
 
+test('both entries render the same SpeciesPageView page component', () => {
+  const memberPage = read('../src/components/SpeciesPage.tsx');
+  assert.match(memberPage, /<SpeciesPageView\b/);
+  assert.match(section, /<SpeciesPageView\b/);
+  // The old Administration-only header markup is gone from the section.
+  assert.doesNotMatch(
+    section,
+    /species-sheet-hero|species-sheet-context|species-action-stack/,
+  );
+  assert.doesNotMatch(section, /speciesDetailLabel/);
+});
+
 test('a strain shows its recorded biological provenance only when the server provides it', async () => {
   const t = (key) =>
     key === 'speciesStrainRecordedProvenance' ? 'Provenance: {name}' : key;
@@ -1097,7 +1113,10 @@ test('a strain shows its recorded biological provenance only when the server pro
     'legacy place is retained, never presented as a country',
   );
   // Distinct locations are never merged into one origin in the header.
-  assert.doesNotMatch(nodeText(h.view.byClass('entity-header')), /Provenance/);
+  assert.doesNotMatch(
+    nodeText(h.view.byClass('species-page-header')),
+    /Provenance/,
+  );
   // Every section is already visible; an absent country stays explicitly unrecorded.
   assert.match(
     nodeText(h.strainHeading('CAN-FRA-2')),
@@ -1366,7 +1385,7 @@ test('existing species: explicit identification save associates and updates the 
   );
   assert.equal(h.input, undefined, 'dialog closed');
   assert.equal(
-    flatText(h.view.nodes.find((node) => node.type === 'h2')),
+    flatText(h.view.nodes.find((node) => node.type === 'h1')),
     'Acromitus maculosus (AFL)',
   );
   assert.match(h.text(), /AFL-TAI-1/, 'strains are kept');
@@ -1447,7 +1466,7 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
   });
   assert.match(h.text(), /speciesEditStale/);
   assert.equal(
-    flatText(h.view.nodes.find((node) => node.type === 'h2')),
+    flatText(h.view.nodes.find((node) => node.type === 'h1')),
     'Aurelia aurita (AUR)',
     'no partial update',
   );
@@ -1480,7 +1499,7 @@ for (const [status, body, key] of [
     assert.match(h.text(), key);
     assert.ok(h.input, 'values kept after a refusal');
     assert.equal(
-      flatText(h.view.nodes.find((node) => node.type === 'h2')),
+      flatText(h.view.nodes.find((node) => node.type === 'h1')),
       'Aurelia aurita (AUR)',
     );
   });
@@ -1511,7 +1530,7 @@ test('existing species: a late save after an institution change cannot publish i
     profile(41, 'Aurelia coerulea', { species_id: 7, species_code: 'AUR' }),
   );
   assert.equal(
-    flatText(h.view.nodes.find((node) => node.type === 'h2')),
+    flatText(h.view.nodes.find((node) => node.type === 'h1')),
     'Other institution name (OTH)',
   );
   assert.doesNotMatch(h.text(), /Aurelia coerulea/);
@@ -1652,7 +1671,7 @@ test('a foreign or missing detail is not found, without data', async () => {
   });
   assert.match(h.text(), /speciesDetailNotFound/);
   assert.equal(
-    h.view.nodes.find((node) => node.type === 'h2'),
+    h.view.nodes.find((node) => node.type === 'h1'),
     undefined,
   );
 });
@@ -2198,7 +2217,7 @@ test('edit: prefilled, unchanged cannot be saved, manual correction requires rem
     profile(1, 'Aurelia coerulea', { species_code: 'AUR', revision: 5 }),
   );
   assert.equal(
-    flatText(h.view.nodes.find((node) => node.type === 'h2')),
+    flatText(h.view.nodes.find((node) => node.type === 'h1')),
     'Aurelia coerulea (AUR)',
   );
   assert.doesNotMatch(h.text(), /speciesDetailUpdated/);
@@ -2496,7 +2515,7 @@ test('old URL reload fetches the linked profile before showing its local name an
   assert.equal(h.input, undefined);
   assert.equal(h.button('speciesDetailIdentification'), undefined);
   assert.equal(
-    h.view.nodes.find((node) => node.type === 'h2'),
+    h.view.nodes.find((node) => node.type === 'h1'),
     undefined,
   );
   await h.respond(
@@ -2504,7 +2523,7 @@ test('old URL reload fetches the linked profile before showing its local name an
     resolvedProfile({ scientific_name: 'Aurelia localis', revision: 12 }),
   );
   assert.equal(
-    flatText(h.view.nodes.find((node) => node.type === 'h2')),
+    flatText(h.view.nodes.find((node) => node.type === 'h1')),
     'Aurelia localis (AUR)',
   );
   assert.equal(h.writes.length, 0, 'following an alias is read-only');
@@ -3227,7 +3246,7 @@ test('species creation asks once "add a strain?": yes opens the form with the sp
     } else {
       assert.equal(strainDialog(h), undefined);
       assert.ok(
-        h.view.nodes.some((node) => node.props.id === 'species-detail-title'),
+        h.view.nodes.some((node) => node.props.id === 'species-page-title'),
         'the Species page stays open',
       );
     }
@@ -3921,9 +3940,10 @@ test('the header keeps counts but never promotes shared strain provenance to the
       box(3, 'CAN-BRE-2.002', 11),
     ],
   });
-  const context = flatText(h.view.byClass('species-sheet-context'));
+  const context = flatText(h.view.byClass('species-page-summary'));
   assert.match(context, /2 speciesCatalogStrains/);
   assert.match(context, /3 commonBoxCountPlural/);
+  assert.match(context, /speciesPageActiveOther/);
   assert.doesNotMatch(
     context,
     /Origin:|Rade de Brest|speciesStrainRecordedProvenance/,
@@ -3938,9 +3958,9 @@ test('the header keeps counts but never promotes shared strain provenance to the
     'Rade de Brest',
     'Rade de Brest',
   ]);
-  // Header actions: one primary creation, then identification; preview is temporarily hidden.
+  // Header actions on the right, both in the existing secondary-button style.
   const actions = h.view
-    .byClass('entity-header__actions')
+    .byClass('species-page-actions')
     .querySelectorAll('*')
     .filter((node) => node.type === 'button');
   assert.deepEqual(actions.map(nodeText), [
@@ -3949,7 +3969,7 @@ test('the header keeps counts but never promotes shared strain provenance to the
   ]);
   assert.deepEqual(
     actions.map((node) => node.props.className.split(' ')[0]),
-    ['primary-button', 'secondary-button'],
+    ['secondary-button', 'secondary-button'],
   );
 });
 
@@ -4070,7 +4090,7 @@ test('boxes are never listed from an incomplete collection; a failure is retryab
   assert.doesNotMatch(h.text(), /4 createBoxActiveBoxes/);
   assert.equal(h.all('box-inventory-row').length, 0);
   assert.doesNotMatch(
-    nodeText(h.view.byClass('species-sheet-context')),
+    nodeText(h.view.byClass('species-page-summary')),
     /speciesDetailBox/,
   );
   h = await openPage({
@@ -4110,7 +4130,13 @@ test('the Species page offers no unsupported control and no mutation of strains 
   assert.match(adminView, /\{isSpeciesPage \? null : \(\s*<AdminFlowNav/);
   assert.equal(fr.commonSpeciesCatalog, 'Espèces');
   assert.equal(en.commonSpeciesCatalog, 'Species');
-  assert.equal(fr.speciesDetailLabel, 'Fiche de l’espèce');
+  // The old "Fiche de l’espèce" eyebrow key is retired; the member page has its
+  // own access-denial copy.
+  assert.equal('speciesDetailLabel' in fr, false);
+  assert.equal(
+    fr.speciesPageForbidden,
+    'Cette page est réservée aux membres actifs de cette structure.',
+  );
   assert.equal(fr.speciesDetailStrainsAndBoxes, 'Souches et boîtes');
   assert.doesNotMatch(
     [...Object.keys(fr), ...Object.keys(en)].join('\n'),

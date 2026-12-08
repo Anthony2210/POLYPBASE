@@ -510,6 +510,82 @@ for (const language of ['fr', 'en']) {
   });
 }
 
+test('provenance line: explicit unknown flags, partial unknown, not recorded, legacy and known cases', () => {
+  const t = (key) => key;
+  const provenanceOf = (extra) => {
+    const h = mount({ t, strains: [strain(1, 1, extra)] });
+    return text(h.all('species-strain-provenance')[0]).trim();
+  };
+  // Nothing recorded at all: "non renseigné", never a guessed "inconnu".
+  assert.equal(provenanceOf({}), 'speciesStrainNoProvenance');
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: null,
+      recorded_provenance_name: null,
+    }),
+    'speciesStrainNoProvenance',
+  );
+  // Explicitly unknown on both halves: both markers are shown.
+  assert.equal(
+    provenanceOf({
+      recorded_country_unknown: true,
+      recorded_location_unknown: true,
+    }),
+    'strainProvenanceCountryUnknown, strainProvenanceLocationUnknown',
+  );
+  // Partial unknown: both parts, the recorded half and the unknown marker.
+  assert.equal(
+    provenanceOf({
+      recorded_country_unknown: true,
+      recorded_provenance_name: 'Brest',
+    }),
+    'strainProvenanceCountryUnknown, Brest',
+  );
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: 'FR',
+      recorded_location_unknown: true,
+    }),
+    'France, strainProvenanceLocationUnknown',
+  );
+  // Only one half explicitly unknown, the other simply not recorded.
+  assert.equal(
+    provenanceOf({ recorded_country_unknown: true }),
+    'strainProvenanceCountryUnknown',
+  );
+  assert.equal(
+    provenanceOf({ recorded_location_unknown: true }),
+    'strainProvenanceLocationUnknown',
+  );
+  // Legacy code: recorded location without a country stays the location alone.
+  assert.equal(provenanceOf({ recorded_provenance_name: 'Brest' }), 'Brest');
+  // Known country and location.
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: 'FR',
+      recorded_provenance_name: 'Brest',
+    }),
+    'France, Brest',
+  );
+  // The acquisition type is appended when recorded, in every case.
+  const en = localizedTranslator('en');
+  const h = mount({
+    language: 'en',
+    t: en,
+    strains: [
+      strain(1, 1, {
+        recorded_country_code: 'FR',
+        recorded_location_unknown: true,
+        origin: { source_type: 'donation' },
+      }),
+    ],
+  });
+  assert.equal(
+    text(h.all('species-strain-provenance')[0]),
+    'France, Unknown location , via Donation from another institution',
+  );
+});
+
 test('species and collection code helpers share normalization without accepting malformed saved codes', () => {
   const helpers = createSpeciesEnvironment().load(
     '../src/utils/speciesCatalog.ts',

@@ -141,13 +141,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
     .locator('.species-catalog-list')
     .getByRole('link', { name: /^Chrysaora colorata(?: \(CCO\))?$/ })
     .click();
-  await page.locator('.species-sheet-identity h2').waitFor();
+  await page.locator('.species-page-title').waitFor();
   await capture('admin-species-detail');
-  await page.locator('.species-action-stack .secondary-button').click();
+  await page.locator('.species-page-actions .secondary-button').last().click();
   await recordDialog('admin-species-identification', '.species-form-dialog');
   // The standard seed has no verified species-code evidence for a new strain.
   await page
-    .locator('.species-action-stack .primary-button:disabled')
+    .locator('.species-page-actions .secondary-button:disabled')
     .waitFor();
 
   const locationTable = '.lab-location-table';
