@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
 
 const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
 const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
@@ -284,21 +285,19 @@ async function openOverview(
   {
     tablet = false,
     phone = false,
+    width = phone ? 390 : tablet ? 960 : 1440,
     partial = false,
     redacted = false,
     historical = false,
     weekly = false,
+    printVolume = false,
     admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
   } = {},
 ) {
   const context = await browser.newContext({
-    viewport: phone
-      ? { width: 390, height: 844 }
-      : tablet
-        ? { width: 960, height: 600 }
-        : { width: 1440, height: 1000 },
+    viewport: { width, height: phone ? 844 : tablet ? 600 : 1000 },
     hasTouch: tablet || phone,
     locale: 'en-US',
     timezoneId: 'Europe/Paris',
@@ -353,6 +352,18 @@ async function openOverview(
           entry.weekly_status = 'due_today';
           counters.to_record++;
         } else if (entry.missed_weeks.length) entry.weekly_status = 'missed';
+      }
+    }
+    if (printVolume && orgId === alpha.id) {
+      for (let location = 1; location <= 3; location++) {
+        for (let index = 1; index <= 42; index++) {
+          const id = 1000 + location * 100 + index;
+          results.push({
+            ...weeklyBox(box, id, index === 42 ? 7 : 6, 'upcoming'),
+            global_code: `DEMO-${location}-${String(index).padStart(2, '0')}`,
+            thermal_zone: zone(20 + location, `Demo Rack ${location}`),
+          });
+        }
       }
     }
     return {
@@ -524,6 +535,11 @@ async function openOverview(
         });
       }
       if (
+        printVolume &&
+        /^\/api\/boxes\/1[1-3]\d{2}\/temperature-setpoints\/$/.test(path)
+      )
+        return json({ results: [] });
+      if (
         weekly &&
         /^\/api\/boxes\/90[2-4]\/temperature-setpoints\/$/.test(path)
       )
@@ -531,7 +547,11 @@ async function openOverview(
       if (
         /^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path) ||
         (weekly &&
-          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path))
+          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path)) ||
+        (printVolume &&
+          /^\/api\/boxes\/1[1-3]\d{2}\/(historical-)?temperatures\/$/.test(
+            path,
+          ))
       )
         return json(emptyPage);
       return reject();
@@ -547,7 +567,9 @@ async function openOverview(
     .locator('main.app-shell, main.organization-choice-page')
     .first()
     .waitFor({ timeout: startupTimeout });
-  const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-901' });
+  const card = page
+    .getByRole('article')
+    .filter({ hasText: printVolume ? 'DEMO-1-01' : 'QA-ALPHA-901' });
   try {
     await Promise.all([
       partial
@@ -600,6 +622,15 @@ async function expectMoves(card, count) {
 async function screenshot(card, name) {
   if (evidenceDir)
     await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
+}
+
+for (const width of chartViewports) {
+  test(`Overview chart period works at ${width}px`, async (t) => {
+    const tablet = width === 768 || width === 1024;
+    const phone = width === 390;
+    const { page, card } = await openOverview(t, { width, tablet, phone });
+    await assertChartWindow(page, card, { touch: tablet || phone });
+  });
 }
 
 for (const [device, options] of [
@@ -750,7 +781,7 @@ function cardSpeciesLinks(page) {
     .count();
 }
 
-async function verifyPlanningPdf(page) {
+async function openPlanningPrint(page) {
   await page.evaluate(() => {
     window.print = () => document.body.setAttribute('data-print-called', 'yes');
   });
@@ -764,7 +795,28 @@ async function verifyPlanningPdf(page) {
   await sheet
     .getByRole('heading', { name: 'Weekly record schedule' })
     .waitFor();
-  assert.equal(await sheet.getByRole('columnheader').count(), 7);
+  return sheet;
+}
+
+async function verifyPlanningPdf(page) {
+  const sheet = await openPlanningPrint(page);
+  assert.deepEqual(await sheet.getByRole('columnheader').allTextContents(), [
+    'Saturday',
+    'Sunday',
+  ]);
+  assert.deepEqual(await sheet.getByRole('rowheader').allTextContents(), [
+    'Synthetic Location Only',
+    'No location',
+  ]);
+  const [located, unlocated] = (await sheet.getByRole('row').all()).slice(1);
+  assert.deepEqual(await located.getByRole('listitem').allTextContents(), [
+    'QA-ALPHA-901',
+  ]);
+  assert.deepEqual(await unlocated.getByRole('listitem').allTextContents(), [
+    'QA-ALPHA-902',
+    'QA-ALPHA-904',
+  ]);
+  assert.equal(await located.getByRole('cell').last().textContent(), '');
   assert.match(
     await sheet.textContent(),
     /Synthetic Alpha Lab.*28 September.*4 October 2026/,
@@ -772,26 +824,60 @@ async function verifyPlanningPdf(page) {
   assert.equal(await sheet.getByText('QA-ALPHA-903').count(), 0);
   assert.equal(await sheet.getByText('QA-ALPHA-901').count(), 1);
   assert.equal(await page.getByRole('article').count(), 0);
-  const pdf = await page.pdf({
-    preferCSSPageSize: true,
-    ...(evidenceDir ? { path: join(evidenceDir, 'planning-print.pdf') } : {}),
-  });
-  assert.equal(
-    (pdf.toString('latin1').match(/\/Type\s+\/Page\b/g) ?? []).length,
-    1,
-    'One printed sheet',
-  );
-  const size = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(
-    pdf.toString('latin1'),
-  );
-  assert.ok(
-    size &&
-      Math.abs(Number(size[1]) - 842) < 3 &&
-      Math.abs(Number(size[2]) - 595) < 3,
-    'A4 landscape page size',
-  );
+  await sheet.getByText(/^Printed on 3 Oct 2026$/).waitFor();
+  assert.equal(await planningPdfPages(page, 'planning-print.pdf'), 1);
   await page.emulateMedia({ media: 'screen' });
 }
+
+async function planningPdfPages(page, filename) {
+  const pdf = await page.pdf({
+    preferCSSPageSize: true,
+    displayHeaderFooter: true,
+    ...(evidenceDir ? { path: join(evidenceDir, filename) } : {}),
+  });
+  const source = pdf.toString('latin1');
+  const sizes = [...source.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  const pages = (source.match(/\/Type\s+\/Page\b/g) ?? []).length;
+  assert.equal(sizes.length, pages);
+  for (const [, width, height] of sizes) {
+    assert.ok(
+      Math.abs(Number(width) - 842) < 3 && Math.abs(Number(height) - 595) < 3,
+      'A4 landscape page size',
+    );
+  }
+  return pages;
+}
+
+test('Overview print paginates a dense planning on A4 landscape', async (t) => {
+  const { page } = await openOverview(t, { admin: true, printVolume: true });
+  const sheet = await openPlanningPrint(page);
+  assert.deepEqual(await sheet.getByRole('columnheader').allTextContents(), [
+    'Saturday',
+    'Sunday',
+  ]);
+  assert.deepEqual(await sheet.getByRole('rowheader').allTextContents(), [
+    'Demo Rack 1',
+    'Demo Rack 2',
+    'Demo Rack 3',
+  ]);
+  for (const row of (await sheet.getByRole('row').all()).slice(1)) {
+    assert.equal(
+      await row.getByRole('cell').first().getByRole('listitem').count(),
+      41,
+    );
+    assert.equal(
+      await row.evaluate((node) => getComputedStyle(node).breakInside),
+      'avoid',
+    );
+  }
+  assert.equal(
+    await sheet
+      .locator('thead')
+      .evaluate((node) => getComputedStyle(node).display),
+    'table-header-group',
+  );
+  assert.equal(await planningPdfPages(page, 'planning-print-multipage.pdf'), 3);
+});
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {
   const { card } = await openOverview(t);

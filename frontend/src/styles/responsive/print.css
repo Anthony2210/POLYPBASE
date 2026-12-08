@@ -5,7 +5,7 @@
 
   @page overview-plan {
     size: A4 landscape;
-    margin: 8mm;
+    margin: 0;
   }
 
   body:has(.overview-print-plan) {
@@ -30,35 +30,87 @@
     display: block;
     page: overview-plan;
     color: var(--color-print-ink);
+    padding: 8mm;
     background: none;
+    font-size: 8pt;
+    line-height: var(--line-height-compact);
+  }
+
+  .overview-print-plan header,
+  .overview-print-plan header p {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .overview-print-plan header {
+    justify-content: space-between;
+    break-after: avoid;
   }
 
   .overview-print-plan :is(h1, p) {
-    margin: 0 0 var(--space-2);
+    margin: 0;
     color: inherit;
+  }
+
+  .overview-print-plan h1 {
+    font-size: 11pt;
+    white-space: nowrap;
   }
 
   .overview-print-plan table {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    font-size: 8pt;
-    line-height: var(--line-height-compact);
+    font-size: inherit;
   }
 
-  .overview-print-plan table:has(tbody tr:nth-child(53)) {
-    font-size: 6.5pt;
+  .overview-print-plan thead {
+    display: table-header-group;
+    break-inside: avoid;
+    border-block-end: 1px solid currentColor;
+  }
+
+  .overview-print-plan tfoot {
+    display: table-footer-group;
+    break-inside: avoid;
+  }
+
+  .overview-print-plan tbody tr {
+    break-inside: avoid;
+  }
+
+  .overview-print-plan tbody tr + tr {
+    border-block-start: 1px solid var(--color-line-strong);
   }
 
   .overview-print-plan :is(th, td) {
-    padding-inline: var(--space-1);
+    padding: var(--space-half) var(--space-1);
     text-align: start;
     vertical-align: top;
     overflow-wrap: anywhere;
   }
 
   .overview-print-plan th {
-    border-block-end: 1px solid currentColor;
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .overview-print-plan thead :is(th, td) {
+    padding-block-start: 4mm;
+  }
+
+  .overview-print-plan tfoot td {
+    padding-block-end: 4mm;
+  }
+
+  .overview-print-plan td ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .overview-print-plan td li {
+    break-inside: avoid;
   }
 
   .sidebar,

@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { OverviewBox, OverviewResponse } from '../types';
 import OverviewView from './OverviewView';
+import OverviewPlanningPrint from './OverviewPlanningPrint';
 
 vi.mock('./BiologicalTrendChart', () => ({ default: () => null }));
 vi.mock('../hooks/useTemperatureChartActivation', () => ({
@@ -185,6 +186,107 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
   expect(visibleCodes()).toHaveLength(6);
   await user.click(screen.getByRole('button', { name: 'Réinitialiser' }));
   expect(headingNames()).toContain('Sans jour');
+});
+
+it('prints populated location rows and day columns with codes sorted in each cell', () => {
+  render(
+    <OverviewPlanningPrint
+      week="2026-W01"
+      institution="Demo Lab"
+      t={props.t}
+      boxes={[
+        box(10, { planned_weekday: 1, thermal_zone: rack }),
+        box(2, { planned_weekday: 1, thermal_zone: rack }),
+        box(3, { planned_weekday: 1, thermal_zone: null }),
+        box(4, { planned_weekday: 1, thermal_zone: coldRack }),
+        box(5, { planned_weekday: 7, thermal_zone: coldRack }),
+        box(6, {
+          planned_weekday: null,
+          thermal_zone: { id: 8, name: 'Only unscheduled' },
+        }),
+      ]}
+    />,
+  );
+  expect(
+    screen.getAllByRole('columnheader').map((header) => header.textContent),
+  ).toEqual(['lundi', 'dimanche']);
+  expect(
+    screen.getAllByRole('rowheader').map((header) => header.textContent),
+  ).toEqual(['Demo cold rack', 'Demo rack', 'Sans emplacement']);
+  const cellsByLocation = screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) =>
+          within(cell)
+            .queryAllByRole('listitem')
+            .map((item) => item.textContent),
+        ),
+    );
+  expect(cellsByLocation).toEqual([
+    [['DEMO-4'], ['DEMO-5']],
+    [['DEMO-2', 'DEMO-10'], []],
+    [['DEMO-3'], []],
+  ]);
+  expect(screen.queryByText('Only unscheduled')).toBeNull();
+  expect(screen.queryByText('DEMO-6')).toBeNull();
+});
+
+it('prints many codes in one cell without an unneeded no-location row', () => {
+  const boxes = Array.from({ length: 60 }, (_, i) =>
+    box(60 - i, { planned_weekday: 3, thermal_zone: rack }),
+  );
+  render(
+    <OverviewPlanningPrint
+      week="2026-W01"
+      institution="Demo Lab"
+      t={props.t}
+      boxes={[...boxes, box(61, { planned_weekday: null, thermal_zone: null })]}
+    />,
+  );
+  expect(
+    screen.getAllByRole('columnheader').map((header) => header.textContent),
+  ).toEqual(['mercredi']);
+  expect(
+    screen.getAllByRole('rowheader').map((header) => header.textContent),
+  ).toEqual(['Demo rack']);
+  const cell = within(screen.getAllByRole('row')[1]).getByRole('cell');
+  expect(
+    within(cell)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(Array.from({ length: 60 }, (_, i) => `DEMO-${i + 1}`));
+  expect(screen.getByText(/^Imprimé le /)).toBeTruthy();
+});
+
+it('keeps status text screen-reader only and shares species link styling between modes', async () => {
+  const user = userEvent.setup();
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={vi.fn()}
+      speciesTarget={() => ({ kind: 'historical', id: 8 })}
+      onOpenSpecies={vi.fn()}
+    />,
+  );
+  expect(
+    cardFor('DEMO-1')
+      .getByText(props.t('overviewAnomalies'))
+      .classList.contains('sr-only'),
+  ).toBe(true);
+  const linkClass = cardFor('DEMO-1').getByRole('link', {
+    name: 'Demo species A',
+  }).className;
+  expect(linkClass).toBe('overview-species-link');
+  await openEditor(user);
+  expect(
+    screen
+      .getAllByRole('link', { name: 'Demo species A' })
+      .every((node) => node.className === linkClass),
+  ).toBe(true);
 });
 
 function cardFor(code: string) {

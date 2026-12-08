@@ -162,8 +162,10 @@ has some, and one loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated
-per-box fields. Card headers and counters share flat tints for anomalies, due
-records, and completed weeks. An anomaly can tint a card in the no-day group.
+per-box fields. Counters use horizontal status gradients. Cards keep a neutral
+header and use a matching border for an anomaly, a due record, or a completed
+week. An anomaly can mark a card in the no-day group. Affected cards include a
+visually hidden status label.
 The default grouping follows the planned weekday, Monday to Sunday, with an
 unscheduled group last. Users can switch to location, species, or no grouping;
 the choice is not persisted. Chart dates affect chart display and record-date
@@ -182,5 +184,9 @@ snapshot's active box IDs changed.
 If only the refresh fails, retry the read, not the write.
 See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
 
-The admin-only print action uses the loaded server week and institution, with
-seven weekday columns in A4 landscape. Unscheduled boxes are omitted.
+The admin-only print action uses the loaded server week and institution and
+prints an A4 landscape table with populated weekdays as columns and populated
+locations as rows. The rows follow Overview location order, with unlocated
+boxes last. Each cell lists sorted box codes, and unscheduled boxes are
+omitted. On additional pages, the day header repeats and rows that fit on a
+page stay together.

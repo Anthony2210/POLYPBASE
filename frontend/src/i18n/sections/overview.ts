@@ -78,6 +78,11 @@ export const overview = {
     en: 'Weekly record schedule',
     ja: '週間記録予定',
   },
+  overviewPlanningPrintedOn: {
+    fr: 'Imprimé le {date}',
+    en: 'Printed on {date}',
+    ja: '印刷日：{date}',
+  },
   overviewPlanningQuickSaved: {
     fr: 'Jour enregistré.',
     en: 'Day saved.',
