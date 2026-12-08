@@ -195,9 +195,8 @@ export default function ChartWindowControls({
           {action ? <div className="chart-window-action">{action}</div> : null}
         </div>
       ) : null}
-      <div
+      <fieldset
         className="chart-scrubber"
-        role="group"
         aria-label={text.commonDisplayedPeriod}
       >
         <span className="sr-only">
@@ -258,7 +257,7 @@ export default function ChartWindowControls({
         >
           {formatDay(range.end)}
         </time>
-      </div>
+      </fieldset>
       {compact && action ? (
         <div className="chart-window-action">{action}</div>
       ) : null}
