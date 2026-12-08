@@ -1,15 +1,16 @@
 """Authorized callers project facts without rewriting or deduplicating sources."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 
-from django.db.models import Q
+from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.utils.dateparse import parse_datetime
 
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import user_can_write_lab_data
 from apps.audit.box_lookup import box_audits, numeric_box_audit_values
+from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
@@ -19,7 +20,13 @@ from .historical_location_transitions import (
 )
 from .historical_movements import PROVENANCE, _plan
 from .location_history_diagnostics import _read_only_snapshot
-from .models import MOVEMENT_WEEK_TIME_ZONE, BoxMovement, ThermalZone
+from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
+    BoxLocation,
+    BoxMovement,
+    HistoricalBoxMovement,
+    ThermalZone,
+)
 from .zone_visibility import visible_zone
 
 
@@ -28,36 +35,181 @@ def box_history(*, box, user):
         return _box_history(box=box, user=user)
 
 
-def _box_history(*, box, user):
-    organization_id = box.organization_id
-    zones = {
-        zone.pk: {"id": zone.pk, "name": zone.name}
-        for zone in ThermalZone.objects.filter(organization_id=organization_id)
+def box_deactivation_events(*, boxes):
+    """Return the box page deactivation events of many boxes, keyed by box id.
+
+    The query count is fixed, whatever the number of boxes: one read finds the
+    boxes with a deactivation audit, then each source is read once for all of
+    them. Each box is projected by the same code as ``box_history``, so the
+    events are identical to the box page's. Boxes need ``organization_id``,
+    ``global_code`` and ``previous_global_code``.
+    """
+    with _read_only_snapshot():
+        return _box_deactivation_events(boxes)
+
+
+def _event_order(event):
+    return (
+        event["occurred_at"] or "",
+        event["iso_year"] or 0,
+        event["iso_week"] or 0,
+        event["id"],
+    )
+
+
+def _matched_box(box_ids):
+    """The box whose typed numeric id an audit matches, compared in the database."""
+    return Case(
+        *(When(box_identity=box_id, then=Value(box_id)) for box_id in box_ids),
+        default=None,
+        output_field=IntegerField(),
+    )
+
+
+def _box_deactivation_events(boxes):
+    by_id = {box.pk: box for box in boxes}
+    if not by_id:
+        return {}
+    organization_ids = {box.organization_id for box in boxes}
+    # Typed identity with the audit box index, as on the box page: a legacy
+    # string id is never a candidate. The database matches the number; only an
+    # integer JSON id is kept, the only kind a lifecycle event accepts.
+    candidates = (
+        AuditLog.objects.filter(
+            organization_id__in=organization_ids,
+            object_type="box",
+            metadata__transition="active->inactive",
+        )
+        .annotate(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=list(by_id))
+        .annotate(matched_box=_matched_box(list(by_id)))
+        .order_by()
+        .values_list("organization_id", "matched_box", "box_identity")
+    )
+    stopped = sorted(
+        {
+            box_id
+            for organization_id, box_id, identity in candidates
+            if type(identity) is int
+            and by_id[box_id].organization_id == organization_id
+        }
+    )
+    if not stopped:
+        return {}
+    stopped_ids = set(stopped)
+    zones_by_org = defaultdict(dict)
+    for zone in ThermalZone.objects.filter(organization_id__in=organization_ids):
+        zones_by_org[zone.organization_id][zone.pk] = {"id": zone.pk, "name": zone.name}
+    members_by_org = defaultdict(set)
+    for organization_id, user_id in OrganizationMembership.objects.filter(
+        organization_id__in=organization_ids
+    ).values_list("organization_id", "user_id"):
+        members_by_org[organization_id].add(user_id)
+    periods_by_box = defaultdict(list)
+    for period in BoxLocation.objects.filter(box_id__in=stopped).order_by(
+        "starts_at", "pk"
+    ):
+        periods_by_box[period.box_id].append(period)
+    movements_by_box = defaultdict(list)
+    for movement in (
+        BoxMovement.objects.filter(box_id__in=stopped)
+        .select_related("from_thermal_zone", "to_thermal_zone", "user")
+        .order_by("moved_at", "pk")
+    ):
+        movements_by_box[movement.box_id].append(movement)
+    codes_by_box = {
+        box_id: [
+            code
+            for code in (by_id[box_id].global_code, by_id[box_id].previous_global_code)
+            if code
+        ]
+        for box_id in stopped
     }
-    member_ids = set(
-        OrganizationMembership.objects.filter(
-            organization_id=organization_id
-        ).values_list("user_id", flat=True)
+    scoped = AuditLog.objects.filter(
+        organization_id__in=organization_ids, object_type="box"
     )
-    periods = list(box.locations.order_by("starts_at", "pk"))
-    by_period = {p.pk: p for p in periods if p.thermal_zone_id in zones}
-    movements = list(
-        box.movements.select_related(
-            "from_thermal_zone", "to_thermal_zone", "user"
-        ).order_by("moved_at", "pk")
+    # Same membership as box_audits(): typed numeric identity or a legacy code.
+    numeric_ids = (
+        scoped.alias(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=stopped)
+        .order_by()
+        .values("pk")
     )
-    by_movement = {m.pk: m for m in movements}
-    codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    audits = list(
-        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
+    legacy_ids = (
+        scoped.filter(
+            object_id__in=[code for codes in codes_by_box.values() for code in codes]
+        )
+        .order_by()
+        .values("pk")
+    )
+    audits_by_box = defaultdict(list)
+    for audit in (
+        AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids))
+        .alias(box_identity=AuditBoxId("metadata"))
+        .annotate(matched_box=_matched_box(stopped))
         .select_related("user")
         .order_by("created_at", "pk")
-    )
-    recorded_movement_ids = _service_recorded_movement_ids(
-        box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
-    )
-    events = []
-    writable = user.is_active and user_can_write_lab_data(user, box.organization)
+    ):
+        for box_id in stopped:
+            if audit.organization_id == by_id[box_id].organization_id and (
+                audit.matched_box == box_id or audit.object_id in codes_by_box[box_id]
+            ):
+                audits_by_box[box_id].append(audit)
+    measurements_by_box = defaultdict(list)
+    for measurement in BiologicalMeasurement.objects.filter(
+        Q(box_id__in=stopped) | Q(environment_source_box_id__in=stopped),
+        box__organization_id__in=organization_ids,
+    ).annotate(box_organization_id=F("box__organization_id")):
+        for box_id in {measurement.box_id, measurement.environment_source_box_id}:
+            if (
+                box_id in stopped_ids
+                and measurement.box_organization_id == by_id[box_id].organization_id
+            ):
+                measurements_by_box[box_id].append(measurement)
+    historical_by_box = defaultdict(list)
+    for historical in HistoricalBoxMovement.objects.filter(box_id__in=stopped):
+        historical_by_box[historical.box_id].append(historical)
+
+    events_by_box = {}
+    for box_id in stopped:
+        box = by_id[box_id]
+        zones = zones_by_org[box.organization_id]
+        periods = periods_by_box[box_id]
+        movements = movements_by_box[box_id]
+        by_movement = {m.pk: m for m in movements}
+        audits = audits_by_box[box_id]
+        _, event = _event_factory(
+            zones=zones, member_ids=members_by_org[box.organization_id]
+        )
+        events, _ = _lifecycle_events(
+            box=box,
+            audits=audits,
+            periods=periods,
+            by_period={p.pk: p for p in periods if p.thermal_zone_id in zones},
+            movements=movements,
+            by_movement=by_movement,
+            recorded_movement_ids=_service_recorded_movement_ids(
+                box=box,
+                audits=audits,
+                by_movement=by_movement,
+                zones=zones,
+                codes=codes_by_box[box_id],
+            ),
+            zones=zones,
+            measurements=measurements_by_box[box_id],
+            historical=historical_by_box[box_id],
+            event=event,
+        )
+        events_by_box[box_id] = sorted(
+            (event for event in events if event["kind"] == "deactivation"),
+            key=_event_order,
+            reverse=True,
+        )
+    return events_by_box
+
+
+def _event_factory(*, zones, member_ids):
+    """Build history events; identities are shown only for current members."""
 
     def identity(actor):
         return (
@@ -103,94 +255,28 @@ def _box_history(*, box, user):
             "notes": notes,
         }
 
-    for movement in movements:
-        origin = by_period.get(movement.origin_location_id)
-        destination = by_period.get(movement.destination_location_id)
-        origin_matches = bool(
-            origin
-            and origin.ends_at == movement.moved_at
-            and not origin.end_date_unknown
-            and origin.thermal_zone_id == movement.from_thermal_zone_id
-        )
-        destination_matches = bool(
-            destination
-            and destination.starts_at == movement.moved_at
-            and destination.thermal_zone_id == movement.to_thermal_zone_id
-        )
-        reliable = destination_matches and (
-            movement.from_thermal_zone_id is None or origin_matches
-        )
-        year, week, _ = BoxMovement.week_start_for(movement.moved_at).isocalendar()
-        from_zone = visible_zone(movement.from_thermal_zone, organization_id)
-        to_zone = visible_zone(movement.to_thermal_zone, organization_id)
-        events.append(
-            event(
-                f"movement:{movement.pk}",
-                movement.kind,
-                occurred_at=movement.moved_at,
-                year=year,
-                week=week,
-                origin=from_zone.pk if from_zone else None,
-                destination=to_zone.pk if to_zone else None,
-                actor=movement.user,
-                provenance="box_movement",
-                evidence={
-                    "revision": movement.revision,
-                    "recorded_via_polypbase": movement.pk in recorded_movement_ids,
-                    "origin_location_id": origin.pk if origin_matches else None,
-                    "destination_location_id": destination.pk
-                    if destination_matches
-                    else None,
-                    "period_pairing_reliable": reliable,
-                    "has_origin_link": origin_matches,
-                    "has_destination_link": destination_matches,
-                },
-                movement_id=movement.pk,
-                can_correct=writable,
-                notes=movement.notes,
-            )
-        )
+    return identity, event
 
-    plan = _plan(
-        organization_id=organization_id,
-        box_ids=[box.pk],
-        audit_rows=numeric_box_audit_values(audits),
-    )
-    candidates_by_id = {candidate["id"]: candidate for candidate in plan["candidates"]}
-    for historical in box.historical_movements.select_related("accepted_by").order_by(
-        "iso_year", "iso_week", "pk"
-    ):
-        candidate = candidates_by_id.get(historical.candidate_key)
-        established = bool(
-            candidate
-            and candidate["reconciliation_status"] == "accepted"
-            and not candidate["blockers"]
-            and candidate["evidence"]["basis"] == PROVENANCE
-        )
-        events.append(
-            event(
-                f"historical:{historical.pk}",
-                "historical_reconstruction",
-                year=historical.iso_year if established else None,
-                week=historical.iso_week if established else None,
-                origin=historical.from_thermal_zone_id,
-                destination=historical.to_thermal_zone_id,
-                provenance=PROVENANCE
-                if established
-                else "unverified_week_reconstruction",
-                evidence={
-                    **historical.evidence,
-                    "stored_iso_year": historical.iso_year,
-                    "stored_iso_week": historical.iso_week,
-                    "period_pairing_reliable": False,
-                    "accepted_by": identity(historical.accepted_by),
-                    "accepted_at": historical.accepted_at.isoformat(),
-                },
-                status="accepted" if established else "unresolved",
-                notes=historical.notes,
-            )
-        )
 
+def _lifecycle_events(
+    *,
+    box,
+    audits,
+    periods,
+    by_period,
+    movements,
+    by_movement,
+    recorded_movement_ids,
+    zones,
+    measurements,
+    historical,
+    event,
+):
+    """Project lifecycle audits from loaded facts, without any query.
+
+    The box page and the Overview batch both call this, so a deactivation
+    marker is the same wherever it is drawn.
+    """
     # Numeric identity establishes lifecycle facts; legacy codes remain barriers.
     audits = [
         audit
@@ -215,6 +301,7 @@ def _box_history(*, box, user):
         if type(location_id) is int
     )
     lifecycle_period_pairs = {}
+    events = []
     for audit in audits:
         metadata = audit.metadata
         if (
@@ -316,7 +403,152 @@ def _box_history(*, box, user):
         periods=periods,
         by_period=by_period,
         movements=movements,
+        measurements=measurements,
+        historical=historical,
     )
+    return events, lifecycle_period_pairs
+
+
+def _box_history(*, box, user):
+    organization_id = box.organization_id
+    zones = {
+        zone.pk: {"id": zone.pk, "name": zone.name}
+        for zone in ThermalZone.objects.filter(organization_id=organization_id)
+    }
+    member_ids = set(
+        OrganizationMembership.objects.filter(
+            organization_id=organization_id
+        ).values_list("user_id", flat=True)
+    )
+    periods = list(box.locations.order_by("starts_at", "pk"))
+    by_period = {p.pk: p for p in periods if p.thermal_zone_id in zones}
+    movements = list(
+        box.movements.select_related(
+            "from_thermal_zone", "to_thermal_zone", "user"
+        ).order_by("moved_at", "pk")
+    )
+    by_movement = {m.pk: m for m in movements}
+    codes = [code for code in (box.global_code, box.previous_global_code) if code]
+    audits = list(
+        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
+        .select_related("user")
+        .order_by("created_at", "pk")
+    )
+    recorded_movement_ids = _service_recorded_movement_ids(
+        box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
+    )
+    events = []
+    writable = user.is_active and user_can_write_lab_data(user, box.organization)
+    identity, event = _event_factory(zones=zones, member_ids=member_ids)
+
+    for movement in movements:
+        origin = by_period.get(movement.origin_location_id)
+        destination = by_period.get(movement.destination_location_id)
+        origin_matches = bool(
+            origin
+            and origin.ends_at == movement.moved_at
+            and not origin.end_date_unknown
+            and origin.thermal_zone_id == movement.from_thermal_zone_id
+        )
+        destination_matches = bool(
+            destination
+            and destination.starts_at == movement.moved_at
+            and destination.thermal_zone_id == movement.to_thermal_zone_id
+        )
+        reliable = destination_matches and (
+            movement.from_thermal_zone_id is None or origin_matches
+        )
+        year, week, _ = BoxMovement.week_start_for(movement.moved_at).isocalendar()
+        from_zone = visible_zone(movement.from_thermal_zone, organization_id)
+        to_zone = visible_zone(movement.to_thermal_zone, organization_id)
+        events.append(
+            event(
+                f"movement:{movement.pk}",
+                movement.kind,
+                occurred_at=movement.moved_at,
+                year=year,
+                week=week,
+                origin=from_zone.pk if from_zone else None,
+                destination=to_zone.pk if to_zone else None,
+                actor=movement.user,
+                provenance="box_movement",
+                evidence={
+                    "revision": movement.revision,
+                    "recorded_via_polypbase": movement.pk in recorded_movement_ids,
+                    "origin_location_id": origin.pk if origin_matches else None,
+                    "destination_location_id": destination.pk
+                    if destination_matches
+                    else None,
+                    "period_pairing_reliable": reliable,
+                    "has_origin_link": origin_matches,
+                    "has_destination_link": destination_matches,
+                },
+                movement_id=movement.pk,
+                can_correct=writable,
+                notes=movement.notes,
+            )
+        )
+
+    plan = _plan(
+        organization_id=organization_id,
+        box_ids=[box.pk],
+        audit_rows=numeric_box_audit_values(audits),
+    )
+    candidates_by_id = {candidate["id"]: candidate for candidate in plan["candidates"]}
+    for historical in box.historical_movements.select_related("accepted_by").order_by(
+        "iso_year", "iso_week", "pk"
+    ):
+        candidate = candidates_by_id.get(historical.candidate_key)
+        established = bool(
+            candidate
+            and candidate["reconciliation_status"] == "accepted"
+            and not candidate["blockers"]
+            and candidate["evidence"]["basis"] == PROVENANCE
+        )
+        events.append(
+            event(
+                f"historical:{historical.pk}",
+                "historical_reconstruction",
+                year=historical.iso_year if established else None,
+                week=historical.iso_week if established else None,
+                origin=historical.from_thermal_zone_id,
+                destination=historical.to_thermal_zone_id,
+                provenance=PROVENANCE
+                if established
+                else "unverified_week_reconstruction",
+                evidence={
+                    **historical.evidence,
+                    "stored_iso_year": historical.iso_year,
+                    "stored_iso_week": historical.iso_week,
+                    "period_pairing_reliable": False,
+                    "accepted_by": identity(historical.accepted_by),
+                    "accepted_at": historical.accepted_at.isoformat(),
+                },
+                status="accepted" if established else "unresolved",
+                notes=historical.notes,
+            )
+        )
+
+    measurements = list(
+        BiologicalMeasurement.objects.filter(
+            Q(box_id=box.pk) | Q(environment_source_box_id=box.pk),
+            box__organization_id=box.organization_id,
+        )
+    )
+    lifecycle_events, lifecycle_period_pairs = _lifecycle_events(
+        box=box,
+        audits=audits,
+        periods=periods,
+        by_period=by_period,
+        movements=movements,
+        by_movement=by_movement,
+        recorded_movement_ids=recorded_movement_ids,
+        zones=zones,
+        measurements=measurements,
+        historical=list(box.historical_movements.all()),
+        event=event,
+    )
+    events.extend(lifecycle_events)
 
     # Period boundaries are evidence, not additional physical moves. Keep them
     # even when paired; the consumer decides whether to collapse reliable pairs.
@@ -375,15 +607,7 @@ def _box_history(*, box, user):
                 )
             )
 
-    events.sort(
-        key=lambda e: (
-            e["occurred_at"] or "",
-            e["iso_year"] or 0,
-            e["iso_week"] or 0,
-            e["id"],
-        ),
-        reverse=True,
-    )
+    events.sort(key=_event_order, reverse=True)
     transitions = project_historical_transitions(
         organization_id=organization_id, box_ids=[box.pk]
     )
@@ -652,7 +876,9 @@ def _is_planned_weekday_only_audit(audit, *, box):
     )
 
 
-def _pair_inactive_intervals(*, box, events, audits, periods, by_period, movements):
+def _pair_inactive_intervals(
+    *, box, events, audits, periods, by_period, movements, measurements, historical
+):
     """Pair only proven recorded inactive gaps, not short active location periods."""
     lifecycle = [
         audit
@@ -665,13 +891,6 @@ def _pair_inactive_intervals(*, box, events, audits, periods, by_period, movemen
         if event["provenance"] == "lifecycle_audit"
     }
     by_movement = {movement.pk: movement for movement in movements}
-    measurements = list(
-        BiologicalMeasurement.objects.filter(
-            Q(box_id=box.pk) | Q(environment_source_box_id=box.pk),
-            box__organization_id=box.organization_id,
-        )
-    )
-    historical = list(box.historical_movements.all())
 
     def state(audit, field, status, zone_id):
         value = audit.metadata.get(field)

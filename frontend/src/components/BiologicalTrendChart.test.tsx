@@ -746,3 +746,131 @@ describe('BiologicalTrendChart temperature step line', () => {
     ).toBe('4 3');
   });
 });
+
+describe('BiologicalTrendChart manual temperature values', () => {
+  // December 7, 2026: a manual daily value is part of the curve.
+  const day = (
+    date: string,
+    value: number,
+    computed_from_probes: boolean,
+    probe_started: boolean,
+    zone_id = 1,
+  ): TrendTemperature => ({
+    date,
+    zone_id,
+    average_temperature_c: value,
+    min_temperature_c: value,
+    max_temperature_c: value,
+    computed_from_probes,
+    probe_started,
+  });
+  const stay = (
+    id: number,
+    zoneId: number | null,
+    startsAt: string,
+    endsAt: string | null,
+  ): TrendLocation => ({
+    id,
+    zoneId: zoneId ?? undefined,
+    name: `Zone ${zoneId}`,
+    startsAt,
+    endsAt,
+    endDateUnknown: false,
+  });
+  const segments = (
+    temperatures: TrendTemperature[],
+    locations: TrendLocation[],
+  ) => {
+    const view = render(
+      <BiologicalTrendChart
+        {...{
+          startDate: '2026-01-05',
+          endDate: '2026-02-02',
+          labels,
+          temperatures,
+          measurements: [],
+          events: [],
+          locations,
+        }}
+      />,
+    );
+    const paths = Array.from(
+      view.container.querySelectorAll('.bio-trend-line.is-temperature'),
+      (path) => path.getAttribute('d') ?? '',
+    ).filter(Boolean);
+    view.unmount();
+    return paths;
+  };
+
+  it('connects manual values separated by days without data in one stay', () => {
+    const paths = segments(
+      [
+        day('2026-01-08', 14, false, false),
+        day('2026-01-15', 18, false, false),
+      ],
+      [stay(1, 1, '2026-01-01T00:00:00Z', null)],
+    );
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toMatch(/^M[0-9.]+,[0-9.]+H[0-9.]+V[0-9.]+$/);
+  });
+
+  it('connects a historical week to a later manual value in one stay', () => {
+    const paths = segments(
+      [
+        syntheticWeek(7, '2026-01-08', '2026-01-05', '2026-01-11', 12, 1),
+        day('2026-01-15', 18, false, false),
+      ],
+      [stay(1, 1, '2026-01-01T00:00:00Z', null)],
+    );
+    expect(paths).toHaveLength(1);
+    expect(paths[0].match(/M/g)).toHaveLength(1);
+  });
+
+  it('keeps a probe outage a gap even next to a manual value', () => {
+    expect(
+      segments(
+        [day('2026-01-08', 14, true, true), day('2026-01-15', 18, false, true)],
+        [stay(1, 1, '2026-01-01T00:00:00Z', null)],
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps a stay elsewhere a gap', () => {
+    expect(
+      segments(
+        [
+          day('2026-01-08', 14, false, false),
+          day('2026-01-15', 18, false, false),
+        ],
+        [
+          stay(1, 1, '2026-01-01T00:00:00Z', '2026-01-10T00:00:00Z'),
+          stay(2, null, '2026-01-10T00:00:00Z', '2026-01-12T00:00:00Z'),
+          stay(3, 1, '2026-01-12T00:00:00Z', null),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  it('shows the manual day temperature in its tooltip', () => {
+    render(
+      <BiologicalTrendChart
+        {...{
+          startDate: '2026-01-05',
+          endDate: '2026-02-02',
+          labels,
+          temperatures: [day('2026-01-15', 18, false, false)],
+          measurements: [],
+          events: [],
+          locations: [stay(1, 1, '2026-01-01T00:00:00Z', null)],
+        }}
+      />,
+    );
+    const point = screen.getByRole('button', {
+      name: /15 janv\. 2026, .*18,0 °C/,
+    });
+    fireEvent.mouseEnter(point);
+    expect(
+      within(tooltip() as HTMLElement).getAllByText(/18,0 °C/).length,
+    ).toBeGreaterThan(0);
+  });
+});

@@ -846,6 +846,65 @@ export function projectRecordedMovements(
   return [...events.values()];
 }
 
+/**
+ * Attach represented temperature steps and add reconstructed historical
+ * movement markers. Box detail and the Overview share this so both charts
+ * draw exactly the same movement markers.
+ */
+export function applyHistoricalTransitions(
+  events: readonly TrendEvent[],
+  transitions: readonly HistoricalTransition[],
+  t: Translator,
+): TrendEvent[] {
+  const chartEvents = [...events];
+  const step = (transition: HistoricalTransition) => ({
+    fromReadingId: transition.origin_observation.reading_id,
+    toReadingId: transition.destination_observation.reading_id,
+  });
+  for (const transition of transitions) {
+    // The explicit representation, not review status or time proximity, owns the step.
+    const representation = transition.representation;
+    if (
+      !representation?.event_id ||
+      !['box_movement', 'historical_box_movement'].includes(
+        representation.kind,
+      ) ||
+      !supportsRepresentedTemperatureStep(transition) ||
+      transitions.filter(
+        (item) => item.representation?.event_id === representation.event_id,
+      ).length !== 1
+    )
+      continue;
+    const owners = chartEvents.filter(
+      (event) => event.id === representation.event_id,
+    );
+    if (owners.length !== 1) continue;
+    const owner = chartEvents.indexOf(owners[0]);
+    chartEvents[owner] = {
+      ...chartEvents[owner],
+      temperatureStep: step(transition),
+    };
+  }
+  for (const transition of reconstructedHistoricalMovements(transitions)) {
+    const route = historicalTransitionRoute(transition),
+      interval = historicalTransitionInterval(transition, t);
+    chartEvents.push({
+      id: transition.id,
+      kind: 'historical_movement',
+      date: historicalMovementMarkerDate(transition),
+      title: t('movementEvent'),
+      detail: route,
+      temporalLabel: interval,
+      temperatureStep: step(transition),
+      detailLines: [
+        { label: t('historyHistoricalMovement'), value: route },
+        { label: '', value: interval },
+      ],
+    });
+  }
+  return chartEvents;
+}
+
 export function projectBoxHistory(
   events: readonly HistoryEvent[],
   locations: readonly BoxLocation[],
@@ -917,53 +976,13 @@ export function projectBoxHistory(
       );
     }
   }
-  const step = (transition: HistoricalTransition) => ({
-    fromReadingId: transition.origin_observation.reading_id,
-    toReadingId: transition.destination_observation.reading_id,
-  });
-  for (const transition of transitions) {
-    // The explicit representation, not review status or time proximity, owns the step.
-    const representation = transition.representation;
-    if (
-      !representation?.event_id ||
-      !['box_movement', 'historical_box_movement'].includes(
-        representation.kind,
-      ) ||
-      !supportsRepresentedTemperatureStep(transition) ||
-      transitions.filter(
-        (item) => item.representation?.event_id === representation.event_id,
-      ).length !== 1
-    )
-      continue;
-    const owners = chartEvents.filter(
-      (event) => event.id === representation.event_id,
-    );
-    if (owners.length !== 1) continue;
-    const owner = chartEvents.indexOf(owners[0]);
-    chartEvents[owner] = {
-      ...chartEvents[owner],
-      temperatureStep: step(transition),
-    };
-  }
-  for (const transition of reconstructedHistoricalMovements(transitions)) {
-    const route = historicalTransitionRoute(transition),
-      interval = historicalTransitionInterval(transition, t);
-    chartEvents.push({
-      id: transition.id,
-      kind: 'historical_movement',
-      date: historicalMovementMarkerDate(transition),
-      title: t('movementEvent'),
-      detail: route,
-      temporalLabel: interval,
-      temperatureStep: step(transition),
-      detailLines: [
-        { label: t('historyHistoricalMovement'), value: route },
-        { label: '', value: interval },
-      ],
-    });
-  }
+  const withTransitions = applyHistoricalTransitions(
+    chartEvents,
+    transitions,
+    t,
+  );
   return {
-    events: chartEvents,
+    events: withTransitions,
     maskedLocationIds,
     locations: locations.map((location) => ({
       id: location.id,
