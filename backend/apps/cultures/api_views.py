@@ -897,6 +897,7 @@ class OverviewActiveBoxesAPIView(APIView):
             "id": box.id,
             "global_code": box.global_code,
             "species_name": box.strain.species.scientific_name,
+            "species_id": box.strain.species_id,
             "strain_code": box.strain.code,
             "planned_weekday": box.planned_weekday,
             "tracked_in_app": tracked_in_app,
