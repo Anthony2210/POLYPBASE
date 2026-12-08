@@ -36,6 +36,9 @@ import OverviewPlanningPage, {
   OverviewBoxLink,
 } from './OverviewPlanningPage';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
+import OverviewWeekdayBadge, {
+  type SaveOverviewWeekday,
+} from './OverviewWeekdayBadge';
 import {
   adminSpeciesPath,
   type AdminSpeciesTarget,
@@ -79,6 +82,7 @@ export default function OverviewView({
   onSelectBox,
   onOpenZone,
   onSavePlanning,
+  onQuickSavePlanning,
   institutionName = '',
   speciesTarget,
   onOpenSpecies,
@@ -92,6 +96,7 @@ export default function OverviewView({
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
   onSavePlanning?: SaveOverviewPlanning;
+  onQuickSavePlanning?: SaveOverviewWeekday;
   institutionName?: string;
   speciesTarget?: (id: number | undefined) => AdminSpeciesTarget | null;
   onOpenSpecies?: (target: AdminSpeciesTarget) => void;
@@ -481,7 +486,14 @@ export default function OverviewView({
                             {overviewCardStatus(entry.box, t)}
                           </span>
                           <div className="overview-zone-context">
-                            {entry.box.thermal_zone ? (
+                            {grouping === 'location' ? (
+                              <OverviewWeekdayBadge
+                                box={entry.box}
+                                save={onQuickSavePlanning}
+                                disabled={awaitingPlanningRefresh}
+                                t={t}
+                              />
+                            ) : entry.box.thermal_zone ? (
                               <button
                                 type="button"
                                 className="overview-zone-button"

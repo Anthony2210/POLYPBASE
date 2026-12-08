@@ -215,6 +215,77 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
   expect(headingNames()).toContain('Sans jour');
 });
 
+function cardFor(code: string) {
+  return within(
+    screen.getByRole('link', { name: code }).closest('article') as HTMLElement,
+  );
+}
+
+it('shows plain-text weekdays only in location grouping for a non-admin', async () => {
+  const user = userEvent.setup();
+  render(<OverviewView {...props} overview={overview} />);
+  const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
+  for (const mode of ['weekday', 'species', 'none']) {
+    await user.selectOptions(grouping, mode);
+    expect(
+      cardFor('DEMO-2').getByRole('button', { name: 'Demo rack' }),
+    ).toBeTruthy();
+    expect(cardFor('DEMO-4').getByText(props.t('noZone'))).toBeTruthy();
+  }
+  await user.selectOptions(grouping, 'location');
+  expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
+  expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
+  expect(cardFor('DEMO-2').queryByRole('button', { name: /mardi/ })).toBeNull();
+  expect(cardFor('DEMO-2').queryByText('Demo rack')).toBeNull();
+});
+
+it('opens an admin weekday picker and saves once on keyboard activation without confirmation', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const view = render(
+    <OverviewView {...props} overview={overview} onQuickSavePlanning={save} />,
+  );
+  try {
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Regrouper' }),
+      'location',
+    );
+    const badge = cardFor('DEMO-4').getByRole('button', {
+      name: /^Aucun jour/,
+    });
+    badge.focus();
+    await user.keyboard('{Enter}');
+    const picker = within(
+      screen.getByRole('dialog', { name: 'Jour de relevé : DEMO-4' }),
+    );
+    expect(picker.getAllByRole('button')).toHaveLength(8);
+    expect(document.activeElement).toBe(
+      picker.getByRole('button', { name: 'Aucun jour' }),
+    );
+    await user.keyboard('{Home}');
+    expect(save).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(save).toHaveBeenCalledExactlyOnceWith(4, 1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(badge);
+    expect(
+      (await cardFor('DEMO-4').findByText('Jour enregistré.')).getAttribute(
+        'role',
+      ),
+    ).toBe('status');
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('drops an inactive box and its misses when the server omits it from the active overview', async () => {
   const user = userEvent.setup();
   const { rerender } = render(<OverviewView {...props} overview={overview} />);

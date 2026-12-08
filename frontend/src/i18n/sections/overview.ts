@@ -113,6 +113,11 @@ export const overview = {
     en: 'Weekly record schedule',
     ja: '週間記録予定',
   },
+  overviewPlanningQuickSaved: {
+    fr: 'Jour enregistré.',
+    en: 'Day saved.',
+    ja: '曜日を保存しました。',
+  },
   overviewPlanningRemoveFilter: {
     fr: 'Retirer le filtre : {filter}',
     en: 'Remove filter: {filter}',

@@ -2199,20 +2199,26 @@ export default function App() {
   }
 
   async function updateOverviewPlanning(
-    boxIds: number[],
+    target: { boxId: number } | { boxIds: number[] },
     plannedWeekday: PlannedWeekday | null,
   ) {
-    const { apiPost, apiGet, assertCurrent, setData } =
+    const { apiPatch, apiPost, apiGet, assertCurrent, setData } =
       getOperationRequests(operationGeneration);
     const previousOverview = data.overview;
     assertCurrent();
     setOverviewPlanningWrite(operationGeneration);
     try {
-      await apiPost('/api/boxes/planned-weekday/bulk/', {
-        box_ids: boxIds,
-        planned_weekday: plannedWeekday,
-      });
+      const payload = { planned_weekday: plannedWeekday };
+      if ('boxId' in target) {
+        await apiPatch(`/api/boxes/${target.boxId}/planned-weekday/`, payload);
+      } else {
+        await apiPost('/api/boxes/planned-weekday/bulk/', {
+          ...payload,
+          box_ids: target.boxIds,
+        });
+      }
       assertCurrent();
+      const boxIds = 'boxId' in target ? [target.boxId] : target.boxIds;
       for (const id of boxIds) invalidateBoxDetail(id, operationGeneration);
       setData((current) => {
         const boxDetails = { ...current.boxDetails };
@@ -3271,7 +3277,14 @@ export default function App() {
                   }
                   onOpenSpecies={openAdminSpecies}
                   onSavePlanning={
-                    hasAdminRole ? updateOverviewPlanning : undefined
+                    hasAdminRole
+                      ? (boxIds, day) => updateOverviewPlanning({ boxIds }, day)
+                      : undefined
+                  }
+                  onQuickSavePlanning={
+                    hasAdminRole
+                      ? (boxId, day) => updateOverviewPlanning({ boxId }, day)
+                      : undefined
                   }
                   awaitingPlanningRefresh={
                     refreshRecovery != null ||

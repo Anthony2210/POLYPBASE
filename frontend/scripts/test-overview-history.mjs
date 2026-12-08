@@ -2619,6 +2619,7 @@ function loadOverview(overrides = {}) {
     './PolypbaseIcon': { default() {} },
     './OverviewPlanningPage': { default() {}, OverviewBoxLink() {} },
     './OverviewPlanningPrint': { default() {} },
+    './OverviewWeekdayBadge': { default() {} },
     '../utils/speciesCatalog': {},
     './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
       '../i18n': { getLanguageLocale: () => 'en-GB' },

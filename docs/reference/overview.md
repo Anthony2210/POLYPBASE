@@ -146,7 +146,10 @@ records, and completed weeks. An anomaly can tint a card in the no-day group.
 The default grouping follows the planned weekday, Monday to Sunday, with an
 unscheduled group last. Users can switch to location, species, or no grouping;
 the choice is not persisted. Chart dates affect chart display and record-date
-sorting only, not weekly status.
+sorting only, not weekly status. Cards show the planned day when grouped by
+location and the location in all other groupings. In location grouping, admins
+can set or clear the planned day from that badge without entering edit mode.
+This uses the existing audited single-box endpoint and reloads server counters.
 
 Institution admins can turn on **Edit planning** wherever they use Overview.
 The compact editor includes every active box. Species and location filters

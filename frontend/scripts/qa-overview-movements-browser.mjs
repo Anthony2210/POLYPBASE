@@ -256,7 +256,8 @@ async function openOverview(
     errors = [],
     overviewRequests = [],
     detailRequests = [],
-    planningWrites = [];
+    planningWrites = [],
+    weekdayPatches = [];
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -303,6 +304,21 @@ async function openOverview(
       for (const id of payload.box_ids)
         plannedDays.set(id, payload.planned_weekday);
       return json(payload);
+    }
+    const weekdayPatch = /^\/api\/boxes\/(90[1-4])\/planned-weekday\/$/.exec(
+      path,
+    );
+    if (
+      weekdayPatch &&
+      request.method() === 'PATCH' &&
+      admin &&
+      orgId === alpha.id
+    ) {
+      const boxId = Number(weekdayPatch[1]);
+      const payload = request.postDataJSON();
+      weekdayPatches.push({ boxId, payload });
+      plannedDays.set(boxId, payload.planned_weekday);
+      return json({ id: boxId, ...payload });
     }
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
@@ -468,7 +484,14 @@ async function openOverview(
       { cause: error },
     );
   }
-  return { page, card, overviewRequests, detailRequests, planningWrites };
+  return {
+    page,
+    card,
+    overviewRequests,
+    detailRequests,
+    planningWrites,
+    weekdayPatches,
+  };
 }
 
 const plot = (card) =>
@@ -630,6 +653,51 @@ for (const tablet of [false, true]) {
       ),
     );
     if (!tablet) await verifyPlanningPdf(page);
+  });
+}
+
+for (const tablet of [false, true]) {
+  test(`Overview day badge saves through the single-box endpoint on ${tablet ? 'tablet' : 'desktop'}`, async (t) => {
+    const { page, overviewRequests, planningWrites, weekdayPatches } =
+      await openOverview(t, { admin: true, tablet, weekly: true });
+    const requestsBefore = overviewRequests.length;
+    await page
+      .getByRole('combobox', { name: 'Group by' })
+      .selectOption('location');
+    const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-903' });
+    const trigger = card.getByRole('button', { name: /^No day.*QA-ALPHA-903/ });
+    if (tablet) await trigger.tap();
+    else await trigger.press('Enter');
+    const dialog = page.getByRole('dialog', {
+      name: 'Record day: QA-ALPHA-903',
+    });
+    const saturday = dialog.getByRole('button', { name: 'Saturday' });
+    if (tablet) await saturday.tap();
+    else {
+      const selected = dialog.getByRole('button', { name: 'No day' });
+      assert.equal(
+        await selected.evaluate((button) => button === document.activeElement),
+        true,
+      );
+      await selected.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(
+        await saturday.evaluate((button) => button.matches(':focus-visible')),
+        true,
+      );
+      assert.deepEqual(weekdayPatches, []);
+      await page.keyboard.press('Enter');
+    }
+    await card.getByRole('status').getByText('Day saved.').waitFor();
+    await card
+      .getByRole('button', { name: /^Saturday.*QA-ALPHA-903/ })
+      .waitFor();
+    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+    assert.deepEqual(weekdayPatches, [
+      { boxId: 903, payload: { planned_weekday: 6 } },
+    ]);
+    assert.deepEqual(planningWrites, []);
+    assert.equal(overviewRequests.length, requestsBefore + 1);
   });
 }
 

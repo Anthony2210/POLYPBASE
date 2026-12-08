@@ -427,6 +427,20 @@
       "source_sha256": "442ebeb0704aecc575c8568597383dc68473909fd7da056b16f1239aa9925c90"
     }
   },
+  "overviewPlanningQuickSaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0ba15a79ee17a225e2cd083cfe98c2580910680909fe233f4d97e4261dc2aeb8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0ba15a79ee17a225e2cd083cfe98c2580910680909fe233f4d97e4261dc2aeb8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "35c0eba6817b7efaa0224569759c9d05b03ba5ad1fcf4b059c91c15db5603604"
+    }
+  },
   "overviewPlanningRemoveFilter": {
     "fr": {
       "status": "ai",

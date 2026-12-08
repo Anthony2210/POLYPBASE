@@ -4,7 +4,7 @@ import { getLanguageLocale, type Translator } from '../i18n';
 import type { OverviewBox, PlannedWeekday } from '../types';
 import { formatWeekdayName, PLANNED_WEEKDAYS } from '../utils/weekday';
 import { useConfirmAction } from './ConfirmActionModal';
-import SegmentedControl from './SegmentedControl';
+import OverviewWeekdayPicker from './OverviewWeekdayPicker';
 import styles from './OverviewPlanningEditor.module.css';
 
 const MAX_BOXES = 500;
@@ -215,38 +215,14 @@ export function OverviewPlanningCard({
   editor: Editor;
   t: Translator;
 }) {
-  const locale = getLanguageLocale(t.language);
-  const options = [
-    ...PLANNED_WEEKDAYS.map((weekday) => ({
-      value: String(weekday),
-      label: formatWeekdayName(weekday, locale, 'narrow'),
-      ariaLabel: formatWeekdayName(weekday, locale),
-    })),
-    {
-      value: NO_DAY,
-      label: t('plannedWeekdayValueNone'),
-      ariaLabel: t('plannedWeekdayNone'),
-    },
-  ];
   return (
     <div className={styles.cardControls}>
-      <SegmentedControl
-        compact
-        manual
-        inline
+      <OverviewWeekdayPicker
+        boxCode={box.global_code}
+        weekday={box.planned_weekday}
         disabled={editor.disabled}
-        label={t('overviewPlanningBoxDay').replace('{box}', box.global_code)}
-        value={
-          box.planned_weekday == null ? NO_DAY : String(box.planned_weekday)
-        }
-        options={options}
-        onChange={(value) => {
-          const day = PLANNED_WEEKDAYS.find(
-            (weekday) => String(weekday) === value,
-          );
-          if (value === NO_DAY || day !== undefined)
-            editor.applyOne(box, day ?? null);
-        }}
+        t={t}
+        onChange={(day) => editor.applyOne(box, day)}
       />
       {editor.error?.boxId === box.id && (
         <p className="inline-error" role="alert">
