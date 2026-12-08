@@ -62,11 +62,6 @@ export const overview = {
     en: 'No reading history yet.',
     ja: '測定記録の履歴はありません。',
   },
-  overviewPlanningAddFilter: {
-    fr: 'Ajouter un filtre',
-    en: 'Add a filter',
-    ja: 'フィルターを追加',
-  },
   overviewPlanningBoxDay: {
     fr: 'Jour de relevé : {box}',
     en: 'Record day: {box}',
@@ -87,11 +82,6 @@ export const overview = {
     fr: 'Jour enregistré.',
     en: 'Day saved.',
     ja: '曜日を保存しました。',
-  },
-  overviewPlanningRemoveFilter: {
-    fr: 'Retirer le filtre : {filter}',
-    en: 'Remove filter: {filter}',
-    ja: 'フィルターを削除：{filter}',
   },
   overviewPlanningSaveError: {
     fr: 'Impossible de confirmer la modification. Rechargez la page pour vérifier le planning avant de réessayer.',

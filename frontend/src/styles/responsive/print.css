@@ -17,7 +17,12 @@
   }
 
   body:has(.overview-print-plan)
-    :is(.overview-screen, .demo-mode-banner, .login-notice) {
+    :is(
+      .overview-screen,
+      .demo-mode-banner,
+      .login-notice,
+      .box-tracking-preview
+    ) {
     display: none;
   }
 

@@ -273,6 +273,57 @@ async function openOverview(
     unexpected.push(`WebSocket ${route.url()}`);
     return route.close();
   });
+  function overviewSnapshot(orgId) {
+    const box = overviewBox(orgId === alpha.id, partial, redacted);
+    const results = [box];
+    const counters = { to_record: 0, done: 1, anomalies: 0 };
+    if (weekly && orgId === alpha.id) {
+      results.push(
+        weeklyBox(box, 902, 6, 'due_today'),
+        weeklyBox(box, 903, null, 'missed', ['2026-W40', '2026-W39']),
+        weeklyBox(box, 904, 7, 'upcoming'),
+      );
+      counters.to_record = 1;
+      counters.anomalies = 2;
+      for (const entry of results) {
+        if (!plannedDays.has(entry.id)) continue;
+        entry.planned_weekday = plannedDays.get(entry.id);
+        if (entry.recorded_current_week) entry.weekly_status = 'recorded';
+        else if (entry.planned_weekday === 6) {
+          entry.weekly_status = 'due_today';
+          counters.to_record++;
+        } else if (entry.missed_weeks.length) entry.weekly_status = 'missed';
+      }
+    }
+    return {
+      planning: {
+        current_week: '2026-W40',
+        previous_week: '2026-W39',
+        counters,
+      },
+      results,
+    };
+  }
+  function compactPlanning(planning, results) {
+    return {
+      planning,
+      results: results.map(
+        ({
+          id,
+          planned_weekday,
+          weekly_status,
+          missed_weeks,
+          recorded_current_week,
+        }) => ({
+          id,
+          planned_weekday,
+          weekly_status,
+          missed_weeks,
+          recorded_current_week,
+        }),
+      ),
+    };
+  }
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -305,8 +356,9 @@ async function openOverview(
       const payload = request.postDataJSON();
       weekdayPatches.push({ boxId, payload });
       plannedDays.set(boxId, payload.planned_weekday);
-      assert.equal(url.searchParams.get('return'), 'minimal');
-      return route.fulfill({ status: 204 });
+      assert.equal(url.searchParams.get('return'), 'planning');
+      const { planning, results } = overviewSnapshot(orgId);
+      return json(compactPlanning(planning, results));
     }
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
@@ -345,69 +397,28 @@ async function openOverview(
         )
           return reject();
         overviewRequests.push(orgId);
-        const box = overviewBox(orgId === alpha.id, partial, redacted);
-        const results = [box];
-        const counters = { to_record: 0, done: 1, anomalies: 0 };
-        if (weekly && orgId === alpha.id) {
-          results.push(
-            weeklyBox(box, 902, 6, 'due_today'),
-            weeklyBox(box, 903, null, 'missed', ['2026-W40', '2026-W39']),
-            weeklyBox(box, 904, 7, 'upcoming'),
-          );
-          counters.to_record = 1;
-          counters.anomalies = 2;
-          for (const entry of results) {
-            if (!plannedDays.has(entry.id)) continue;
-            entry.planned_weekday = plannedDays.get(entry.id);
-            if (entry.recorded_current_week) entry.weekly_status = 'recorded';
-            else if (entry.planned_weekday === 6) {
-              entry.weekly_status = 'due_today';
-              counters.to_record++;
-            } else if (entry.missed_weeks.length)
-              entry.weekly_status = 'missed';
-          }
-        }
-        if (planningOnly)
-          return json({
-            planning: {
-              current_week: '2026-W40',
-              previous_week: '2026-W39',
-              counters,
-            },
-            results: results.map(
-              ({
-                id,
-                planned_weekday,
-                weekly_status,
-                missed_weeks,
-                recorded_current_week,
-              }) => ({
-                id,
-                planned_weekday,
-                weekly_status,
-                missed_weeks,
-                recorded_current_week,
-              }),
-            ),
-          });
+        const { planning, results } = overviewSnapshot(orgId);
+        if (planningOnly) return json(compactPlanning(planning, results));
         return json({
           months: 3,
           history_start_date: cutoff,
           history_end_date: today,
           complete_history: !partial,
-          planning: {
-            current_week: '2026-W40',
-            previous_week: '2026-W39',
-            counters,
-          },
+          planning,
           results,
         });
       }
-      if (path === '/api/boxes/901/' && partial && orgId === alpha.id) {
+      if (
+        path === '/api/boxes/901/' &&
+        (partial || admin) &&
+        orgId === alpha.id
+      ) {
         detailRequests.push(orgId);
         return json({
           id: 901,
-          biological_measurements: measurements.map(
+          species: { scientific_name: 'Synthetic species' },
+          lineage: { parents: [], children: [] },
+          biological_measurements: (partial ? measurements : []).map(
             ({ date, ...point }, index) => ({
               id: index + 1,
               measured_on: date,
@@ -554,6 +565,11 @@ for (const [device, options] of [
       await page.getByRole('button', { name: 'Edit planning' }).count(),
       0,
     );
+    assert.equal(
+      await page.getByRole('button', { name: 'Print', exact: true }).count(),
+      0,
+    );
+    assert.equal(await page.locator('.overview-print-plan').count(), 0);
     assert.equal(await page.getByRole('article').count(), 1);
     const grouping = page.getByRole('combobox', { name: 'Group by' });
     await grouping.selectOption('species');
@@ -582,7 +598,10 @@ for (const tablet of [false, true]) {
       tablet,
       weekly: true,
     });
-    const toggle = page.getByRole('button', { name: 'Edit planning' });
+    const heading = page.locator('.overview-heading');
+    const toggle = heading.getByRole('button', { name: 'Edit planning' });
+    await heading.getByRole('heading', { level: 1 }).waitFor();
+    await heading.getByRole('button', { name: 'Print' }).waitFor();
     await toggle.waitFor();
     assert.equal(await cardSpeciesLinks(page), tablet ? 0 : 4);
     if (!tablet) await screenshot(page, 'planning-desktop');
@@ -592,6 +611,18 @@ for (const tablet of [false, true]) {
       name: 'Record day: QA-ALPHA-901',
     });
     await picker.waitFor();
+    const filters = page.getByRole('region', { name: 'Filters' });
+    await filters.getByRole('searchbox').waitFor();
+    if (!tablet) {
+      await page
+        .getByRole('link', { name: 'QA-ALPHA-901', exact: true })
+        .hover();
+      await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
+      await page.keyboard.press('Escape');
+      await page
+        .getByRole('dialog', { name: 'QA-ALPHA-901' })
+        .waitFor({ state: 'hidden' });
+    }
     assert.equal(await page.getByRole('checkbox').count(), 0);
     assert.equal(await page.getByRole('article').count(), 0);
     if (tablet) await screenshot(page, 'planning-tablet');
@@ -611,26 +642,43 @@ for (const tablet of [false, true]) {
     assert.deepEqual(weekdayPatches, [
       { boxId: 901, payload: { planned_weekday: 6 } },
     ]);
-    assert.equal(overviewRequests.length, requestsBefore + 1);
+    assert.equal(overviewRequests.length, requestsBefore);
+    const secondPicker = page.getByRole('group', {
+      name: 'Record day: QA-ALPHA-903',
+    });
+    const saturday = secondPicker.getByRole('button', { name: 'Saturday' });
+    if (tablet) await saturday.tap();
+    else await saturday.press('Enter');
+    await secondPicker
+      .getByRole('button', { name: 'Saturday', pressed: true })
+      .and(page.locator('button:enabled'))
+      .waitFor();
     await toggle.click();
+    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
     await page
       .getByRole('combobox', { name: 'Group by' })
       .selectOption('location');
-    const quickPicker = page.getByRole('group', {
-      name: 'Record day: QA-ALPHA-903',
-    });
-    const saturday = quickPicker.getByRole('button', { name: 'Saturday' });
-    if (tablet) await saturday.tap();
-    else await saturday.press('Enter');
-    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
-    await quickPicker.getByRole('button', { name: 'No day' }).click();
-    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-    await page
+    const groupedCard = page
       .locator('article.is-missed')
-      .filter({ hasText: 'QA-ALPHA-903' })
+      .filter({ hasText: 'QA-ALPHA-903' });
+    await groupedCard.getByText('Saturday', { exact: true }).waitFor();
+    assert.equal(
+      await groupedCard
+        .getByRole('group', { name: 'Record day: QA-ALPHA-903' })
+        .count(),
+      0,
+    );
+    await toggle.click();
+    await secondPicker.getByRole('button', { name: 'No day' }).click();
+    await secondPicker
+      .getByRole('button', { name: 'No day', pressed: true })
+      .and(page.locator('button:enabled'))
       .waitFor();
+    await toggle.click();
+    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
+    await groupedCard.getByText('No day', { exact: true }).waitFor();
     assert.equal(weekdayPatches.length, 3);
-    assert.equal(overviewRequests.length, requestsBefore + 3);
+    assert.equal(overviewRequests.length, requestsBefore);
     if (!tablet) await verifyPlanningPdf(page);
   });
 }

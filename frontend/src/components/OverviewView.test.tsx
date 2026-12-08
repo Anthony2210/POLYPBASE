@@ -193,23 +193,54 @@ function cardFor(code: string) {
   );
 }
 
-it('shows plain-text weekdays only in location grouping for a non-admin', async () => {
-  const user = userEvent.setup();
-  render(<OverviewView {...props} overview={overview} />);
-  const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
-  for (const mode of ['weekday', 'species', 'none']) {
-    await user.selectOptions(grouping, mode);
+it.each([false, true])(
+  'shows read-only weekdays in the normal view (admin: %s)',
+  async (admin) => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <OverviewView
+        {...props}
+        overview={overview}
+        onQuickSavePlanning={admin ? vi.fn() : undefined}
+      />,
+    );
     expect(
-      cardFor('DEMO-2').getByRole('button', { name: 'Demo rack' }),
-    ).toBeTruthy();
-    expect(cardFor('DEMO-4').getByText(props.t('noZone'))).toBeTruthy();
-  }
-  await user.selectOptions(grouping, 'location');
-  expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
-  expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
-  expect(cardFor('DEMO-2').queryByRole('button', { name: /mardi/ })).toBeNull();
-  expect(cardFor('DEMO-2').queryByText('Demo rack')).toBeNull();
-});
+      Boolean(
+        screen.queryByRole('button', { name: props.t('overviewPlanningEdit') }),
+      ),
+    ).toBe(admin);
+    expect(
+      Boolean(
+        screen.queryByRole('button', {
+          name: props.t('overviewPlanningPrint'),
+        }),
+      ),
+    ).toBe(admin);
+    expect(Boolean(container.querySelector('.overview-print-plan'))).toBe(
+      admin,
+    );
+    const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
+    for (const mode of ['weekday', 'species', 'none']) {
+      await user.selectOptions(grouping, mode);
+      expect(
+        cardFor('DEMO-2').getByRole('button', { name: 'Demo rack' }),
+      ).toBeTruthy();
+      expect(cardFor('DEMO-4').getByText(props.t('noZone'))).toBeTruthy();
+    }
+    await user.selectOptions(grouping, 'location');
+    expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
+    expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
+    expect(
+      cardFor('DEMO-2').queryByRole('button', { name: /mardi/ }),
+    ).toBeNull();
+    expect(cardFor('DEMO-2').queryByText('Demo rack')).toBeNull();
+    expect(
+      cardFor('DEMO-2').queryByRole('group', {
+        name: props.t('overviewPlanningBoxDay').replace('{box}', 'DEMO-2'),
+      }),
+    ).toBeNull();
+  },
+);
 
 it('drops an inactive box and its misses when the server omits it from the active overview', async () => {
   const user = userEvent.setup();
@@ -274,7 +305,7 @@ it('saves a single day directly and highlights it before the request returns', a
   ).toBeTruthy();
 });
 
-it('combines multiple species and locations and removes filters by chip', async () => {
+it('combines species, location and search with plain select values', async () => {
   const user = userEvent.setup();
   render(
     <OverviewView
@@ -284,23 +315,25 @@ it('combines multiple species and locations and removes filters by chip', async 
     />,
   );
   await openEditor(user);
-  const species = screen.getByRole('combobox', {
+  const species = screen.getByRole<HTMLSelectElement>('combobox', {
     name: props.t('commonSpecies'),
   });
-  const location = screen.getByRole('combobox', { name: props.t('zoneLabel') });
-  await user.selectOptions(species, 'Demo species A');
+  const location = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: props.t('zoneLabel'),
+  });
   await user.selectOptions(species, 'Demo species B');
   await user.selectOptions(location, '2');
   expect(visibleCodes()).toEqual(['DEMO-3']);
-  await user.selectOptions(location, '1');
-  expect(visibleCodes()).toContain('DEMO-2');
-  expect(visibleCodes()).not.toContain('DEMO-4');
-  await user.click(
-    screen.getByRole('button', { name: 'Retirer le filtre : Demo species B' }),
-  );
-  expect(visibleCodes()).not.toContain('DEMO-3');
-  await user.click(
-    screen.getByRole('button', { name: 'Retirer le filtre : Demo rack' }),
-  );
+  expect(species.value).toBe('Demo species B');
+  expect(location.value).toBe('2');
+  expect(
+    screen.queryByRole('button', { name: /Demo species B|Demo cold rack/ }),
+  ).toBeNull();
+  const search = screen.getByRole('searchbox');
+  await user.type(search, 'DEMO-2');
   expect(visibleCodes()).toEqual([]);
+  await user.click(
+    screen.getByRole('button', { name: props.t('overviewResetFilters') }),
+  );
+  expect(visibleCodes()).toHaveLength(6);
 });

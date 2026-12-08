@@ -760,8 +760,11 @@ test('Overview filters stack before their tracks exceed the container', () => {
     /overflow-wrap:\s*anywhere/,
   );
   assert.equal(
-    (overviewViewSource.match(/className="overview-sort-buttons"/g) ?? [])
-      .length,
+    (
+      readSource('src/components/OverviewFilterBar.tsx').match(
+        /className="overview-sort-buttons"/g,
+      ) ?? []
+    ).length,
     1,
   );
 });

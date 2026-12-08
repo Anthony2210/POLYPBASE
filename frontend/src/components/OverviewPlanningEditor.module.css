@@ -1,27 +1,4 @@
 @layer components {
-  .filters,
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .filters {
-    align-items: start;
-    gap: var(--space-3);
-  }
-
-  .filter,
-  .field {
-    display: grid;
-    gap: var(--space-1);
-    font-size: var(--font-size-ui-080);
-  }
-
-  .chip {
-    border-radius: var(--radius-pill);
-  }
-
   .groupHeader h2 {
     margin: 0;
     font-size: var(--font-size-ui-090);

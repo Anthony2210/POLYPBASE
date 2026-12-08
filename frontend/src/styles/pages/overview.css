@@ -6,10 +6,11 @@
 
 :where(.overview-summary-actions button, .overview-box-summary-priority) {
   --status-color: var(--color-success);
+  --status-ink: color-mix(in srgb, var(--status-color) 45%, var(--color-ink));
   --status-soft: color-mix(
     in srgb,
-    var(--color-success) 17%,
-    var(--color-surface)
+    var(--color-success) 13%,
+    var(--color-success-soft)
   );
 }
 
@@ -20,8 +21,8 @@
   --status-color: var(--color-danger);
   --status-soft: color-mix(
     in srgb,
-    var(--color-danger) 17%,
-    var(--color-surface)
+    var(--color-danger) 14%,
+    var(--color-danger-soft)
   );
 }
 
@@ -32,8 +33,8 @@
   --status-color: var(--color-warning);
   --status-soft: color-mix(
     in srgb,
-    var(--color-warning) 22%,
-    var(--color-surface)
+    var(--color-warning) 15%,
+    var(--color-warning-soft)
   );
 }
 
@@ -49,25 +50,21 @@
 
 .overview-summary-actions button {
   display: grid;
-  min-height: 72px;
-  padding: 13px var(--space-4) var(--space-3) 18px;
+  min-height: calc(var(--space-10) + var(--space-8));
+  padding: var(--space-3) var(--space-4);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
-  color: var(--color-ink);
+  color: var(--status-ink);
   text-align: left;
   background: var(--status-soft);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--status-ink);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:
     color var(--transition-fast),
     background-color var(--transition-fast),
     border-color var(--transition-fast);
-}
-
-:where(.overview-summary-actions button):hover {
-  border-color: var(--status-color);
 }
 
 .overview-summary-actions :is(span, strong) {
@@ -85,8 +82,8 @@
 }
 
 .overview-summary-actions strong {
-  color: var(--status-color);
-  font-size: 1.6rem;
+  color: var(--status-ink);
+  font-size: var(--font-size-ui-200);
   line-height: var(--line-height-single);
   font-variant-numeric: tabular-nums;
 }
@@ -197,11 +194,11 @@
 }
 
 .overview-summary-actions button:hover {
-  background: var(--status-soft);
+  background: color-mix(in srgb, var(--status-soft) 88%, var(--status-color));
 }
 
 .overview-summary-actions button:focus-visible {
-  outline: 2px solid var(--status-color);
+  outline: 2px solid var(--status-ink);
   outline-offset: 2px;
 }
 
@@ -236,12 +233,55 @@
   gap: var(--space-2-5);
 }
 
+.overview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overview-heading h1 {
+  margin: 0;
+}
+
 .overview-page-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+:is(.overview-print-action, .overview-edit-action) {
+  min-block-size: var(--space-10);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-primary-hover);
+}
+
+:is(.overview-print-action, .overview-edit-action):is(
+  :hover,
+  [aria-pressed="true"]
+) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-hover);
+}
+
+.overview-print-action {
+  inline-size: var(--space-10);
+}
+
+.overview-edit-action {
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-ui-080);
+  font-weight: var(--font-weight-bold);
+}
+
+.overview-page-actions svg {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
 }
 
 .overview-print-plan {
@@ -287,24 +327,26 @@
 .overview-box-summary > header {
   display: grid;
   margin-inline: calc(-1 * var(--space-3-5));
-  padding-block: var(--space-2);
+  padding: var(--space-3) var(--space-3-5);
   grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: center;
-  gap: var(--space-2-5);
+  gap: var(--space-3);
   background: var(--status-soft, var(--color-surface));
-  border-bottom: 1px solid var(--color-line-soft);
+  border-block-end: 1px solid var(--color-line);
+  border-start-start-radius: var(--radius-sm);
+  border-start-end-radius: var(--radius-sm);
 }
 
 .overview-box-identity {
   display: grid;
   min-width: 0;
   justify-items: start;
-  padding-inline: var(--space-3);
+  gap: var(--space-half);
 }
 
 .overview-box-identity span,
 .overview-zone-label {
-  color: var(--color-muted);
+  color: var(--color-ink-soft);
   font-size: var(--font-size-ui-076);
   line-height: var(--line-height-heading);
   overflow-wrap: anywhere;
@@ -313,9 +355,24 @@
 .overview-zone-context {
   display: grid;
   min-width: 0;
-  padding-right: var(--space-3);
   justify-items: end;
-  text-align: right;
+  text-align: end;
+  gap: var(--space-half);
+}
+
+.overview-box-identity span {
+  font-style: italic;
+}
+
+.overview-box-identity span a {
+  color: inherit;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: var(--space-half);
+}
+
+.overview-box-identity span a:is(:hover, :focus-visible) {
+  color: var(--color-primary-hover);
+  text-decoration-color: currentColor;
 }
 
 .overview-box-summary-priority.is-neutral {
@@ -364,7 +421,14 @@
   }
 }
 
-/* Keep the four filter controls readable on narrow containers. */
+:where(.overview-filters-with-location) .overview-filter-fields {
+  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)) minmax(
+      0,
+      1.4fr
+    );
+}
+
+/* Keep filter controls readable on narrow containers. */
 @container overview-filters (width < 778px) {
   .overview-filter-fields {
     grid-template-columns: minmax(0, 1fr);
@@ -383,9 +447,6 @@
 }
 
 @media (max-width: 840px) {
-  .overview-summary-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .overview-show-more {
     width: 100%;
   }

@@ -5,6 +5,14 @@ import { groupOverviewEntries } from './overviewPlanning';
 import OverviewWeekdayBadge, {
   type SaveOverviewWeekday,
 } from './OverviewWeekdayBadge';
+import BoxTrackingPreview from './BoxTrackingPreview';
+import OverviewFilterBar, {
+  OverviewSearchField,
+  OverviewGroupField,
+  OverviewSortField,
+  type OverviewSortOrder,
+} from './OverviewFilterBar';
+import type { OverviewGrouping } from './overviewPlanning';
 import styles from './OverviewPlanningEditor.module.css';
 
 export function OverviewBoxLink({
@@ -45,56 +53,32 @@ type Choice = { id: string; label: string };
 
 function PlanningFilter({
   label,
+  all,
   options,
   selected,
   onChange,
-  t,
 }: {
   label: string;
+  all: string;
   options: Choice[];
-  selected: string[];
-  onChange: (selection: string[]) => void;
-  t: Translator;
+  selected: string;
+  onChange: (selection: string) => void;
 }) {
   return (
-    <div className={styles.filter}>
-      <label className={styles.field}>
-        {label}
-        <select
-          value=""
-          onChange={(event) => onChange([...selected, event.target.value])}
-        >
-          <option value="" disabled>
-            {t('overviewPlanningAddFilter')}
+    <label>
+      <span>{label}</span>
+      <select
+        value={selected}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">{all}</option>
+        {options.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
           </option>
-          {options
-            .filter(({ id }) => !selected.includes(id))
-            .map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-        </select>
-      </label>
-      <div className={styles.chips}>
-        {options
-          .filter(({ id }) => selected.includes(id))
-          .map(({ id, label }) => (
-            <button
-              type="button"
-              className={`secondary-button ${styles.chip}`}
-              key={id}
-              aria-label={t('overviewPlanningRemoveFilter').replace(
-                '{filter}',
-                label,
-              )}
-              onClick={() => onChange(selected.filter((value) => value !== id))}
-            >
-              {label} <span aria-hidden="true">×</span>
-            </button>
-          ))}
-      </div>
-    </div>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -115,8 +99,11 @@ export default function OverviewPlanningPage({
   speciesLabel: (box: OverviewBox) => ReactNode;
   t: Translator;
 }) {
-  const [species, setSpecies] = useState<string[]>([]);
-  const [locations, setLocations] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [grouping, setGrouping] = useState<OverviewGrouping>('weekday');
+  const [sort, setSort] = useState<OverviewSortOrder>('oldest');
+  const [species, setSpecies] = useState('');
+  const [locations, setLocations] = useState('');
   const locale = getLanguageLocale(t.language);
   const byLabel = (a: Choice, b: Choice) =>
     a.label.localeCompare(b.label, locale);
@@ -130,47 +117,98 @@ export default function OverviewPlanningPage({
   ]
     .map(([id, label]) => ({ id, label }))
     .sort(byLabel);
+  const search = query.trim().toLocaleLowerCase(locale);
+  const compareCode = new Intl.Collator(locale, { numeric: true }).compare;
   const filtered = boxes
     .filter(
       (box) =>
-        (!species.length || species.includes(box.species_name)) &&
-        (!locations.length || locations.includes(zoneKey(box))),
+        (!species || species === box.species_name) &&
+        (!locations || locations === zoneKey(box)) &&
+        (!search ||
+          [
+            box.global_code,
+            box.species_name,
+            box.strain_code,
+            box.thermal_zone?.name,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLocaleLowerCase(locale)
+            .includes(search)),
     )
-    .sort((a, b) =>
-      a.global_code.localeCompare(b.global_code, locale, { numeric: true }),
-    );
+    .sort((a, b) => {
+      const aDate = a.measurements[a.measurements.length - 1]?.date ?? '';
+      const bDate = b.measurements[b.measurements.length - 1]?.date ?? '';
+      return (
+        (sort === 'oldest'
+          ? aDate.localeCompare(bDate)
+          : bDate.localeCompare(aDate)) ||
+        compareCode(a.global_code, b.global_code)
+      );
+    });
   const groups = groupOverviewEntries(
     filtered.map((box) => ({ box })),
-    'weekday',
+    grouping,
     t,
   );
   return (
     <>
-      <div className={styles.filters}>
+      <OverviewFilterBar
+        includeLocation
+        shown={filtered.length}
+        total={boxes.length}
+        t={t}
+        onReset={
+          query ||
+          species ||
+          locations ||
+          sort !== 'oldest' ||
+          grouping !== 'weekday'
+            ? () => {
+                setQuery('');
+                setSpecies('');
+                setLocations('');
+                setGrouping('weekday');
+                setSort('oldest');
+              }
+            : undefined
+        }
+      >
+        <OverviewSearchField query={query} onChange={setQuery} t={t} />
         <PlanningFilter
           label={t('commonSpecies')}
+          all={t('overviewFilterAllSpecies')}
           options={speciesOptions}
           selected={species}
           onChange={setSpecies}
-          t={t}
         />
         <PlanningFilter
           label={t('zoneLabel')}
+          all={t('boxInventoryLocationAll')}
           options={locationOptions}
           selected={locations}
           onChange={setLocations}
-          t={t}
         />
-      </div>
+        <OverviewGroupField grouping={grouping} onChange={setGrouping} t={t} />
+        <OverviewSortField sort={sort} onChange={setSort} t={t} />
+      </OverviewFilterBar>
       {groups.map(({ id, heading, entries }) => (
         <section key={id} className={styles.group}>
           <header className={styles.groupHeader}>
-            <h2>{heading}</h2>
+            {heading && <h2>{heading}</h2>}
           </header>
           <ul className={styles.rows}>
             {entries.map(({ box }) => (
               <li key={box.id} className={styles.row}>
-                <OverviewBoxLink box={box} onOpen={onOpen} />
+                <BoxTrackingPreview
+                  boxId={box.id}
+                  code={box.global_code}
+                  inventoryLink
+                  speciesName={box.species_name}
+                  language={t.language}
+                  onOpenBox={onOpen}
+                  t={t}
+                />
                 <span>{speciesLabel(box)}</span>
                 <span>{box.thermal_zone?.name ?? t('noZone')}</span>
                 <OverviewWeekdayBadge

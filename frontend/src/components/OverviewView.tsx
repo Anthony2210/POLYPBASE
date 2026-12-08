@@ -1,6 +1,6 @@
-import { Printer } from 'lucide-react';
+import { CalendarDays, Printer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Language, Translator } from '../i18n';
+import { getLanguageLocale, type Language, type Translator } from '../i18n';
 
 import type { BoxDetail, OverviewBox, OverviewResponse } from '../types';
 import {
@@ -13,7 +13,7 @@ import { projectRecordedMovements } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader from './PageLoader';
-import PolypbaseIcon from './PolypbaseIcon';
+
 import { useTemperatureHistory } from '../hooks/useTemperatureHistory';
 import TemperatureHistoryStatus from './TemperatureHistoryStatus';
 import { useHistoricalTemperatures } from '../hooks/useHistoricalTemperatures';
@@ -35,10 +35,15 @@ import OverviewPlanningPage, {
   followOverviewLink,
   OverviewBoxLink,
 } from './OverviewPlanningPage';
+import OverviewFilterBar, {
+  OverviewSearchField,
+  OverviewGroupField,
+  OverviewSortField,
+  type OverviewSortOrder,
+} from './OverviewFilterBar';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
-import OverviewWeekdayBadge, {
-  type SaveOverviewWeekday,
-} from './OverviewWeekdayBadge';
+import type { SaveOverviewWeekday } from './OverviewWeekdayBadge';
+import { formatWeekdayName } from '../utils/weekday';
 import {
   adminSpeciesPath,
   type AdminSpeciesTarget,
@@ -56,7 +61,6 @@ type OverviewTemperatureLoaders = {
   setpoints: typeof loadTemperatureSetpoints;
 };
 
-type OverviewSortOrder = 'oldest' | 'newest';
 type OverviewEntry = {
   box: OverviewBox;
   latestDate: string;
@@ -226,43 +230,45 @@ export default function OverviewView({
       box.species_name
     );
   }
-  const actions = (
+  const actions = onQuickSavePlanning ? (
     <div className="overview-page-actions">
       <button
         type="button"
-        className="icon-button"
+        className="icon-button overview-print-action"
         aria-label={t('overviewPlanningPrint')}
         title={t('overviewPlanningPrint')}
         onClick={() => window.print()}
       >
         <Printer aria-hidden="true" />
       </button>
-      {onQuickSavePlanning && (
-        <button
-          type="button"
-          className="text-button"
-          aria-pressed={isEditingPlanning}
-          disabled={awaitingPlanningRefresh}
-          onClick={() => setIsEditingPlanning(!isEditingPlanning)}
-        >
-          {t('overviewPlanningEdit')}
-        </button>
-      )}
+      <button
+        type="button"
+        className="overview-edit-action button-icon-label"
+        aria-pressed={isEditingPlanning}
+        disabled={awaitingPlanningRefresh}
+        onClick={() => setIsEditingPlanning(!isEditingPlanning)}
+      >
+        <CalendarDays aria-hidden="true" />
+        {t('overviewPlanningEdit')}
+      </button>
     </div>
-  );
-  const print = (
+  ) : null;
+  const print = onQuickSavePlanning ? (
     <OverviewPlanningPrint
       boxes={overview.results}
       week={overview.planning.current_week}
       institution={institutionName}
       t={t}
     />
-  );
+  ) : null;
 
   return (
     <>
       <section className="overview-page overview-screen">
-        {actions}
+        <header className="overview-heading">
+          <h1>{t('overview')}</h1>
+          {actions}
+        </header>
         {isEditingPlanning && onQuickSavePlanning ? (
           <OverviewPlanningPage
             boxes={overview.results}
@@ -299,86 +305,38 @@ export default function OverviewView({
               </div>
             </header>
 
-            <section
-              className="overview-filters overview-filters-priority"
-              aria-label={t('overviewFilters')}
+            <OverviewFilterBar
+              shown={shownCount}
+              total={filteredEntries.length}
+              onReset={hasCustomizedOverview ? resetOverview : undefined}
+              t={t}
             >
-              <header className="overview-filters-header">
-                <div>
-                  <strong>{t('overviewRefineList')}</strong>
-                  <span>
-                    <b>{shownCount}</b>/{filteredEntries.length}{' '}
-                    {t('overviewShowing')}
-                  </span>
-                </div>
-                {hasCustomizedOverview ? (
-                  <button type="button" onClick={resetOverview}>
-                    <span className="button-icon-label">
-                      <PolypbaseIcon name="reset-filter" size={15} />
-                      {t('overviewResetFilters')}
-                    </span>
-                  </button>
-                ) : null}
-              </header>
-              <div className="overview-filter-fields">
-                <label>
-                  <span>{t('commonBoxSearch')}</span>
-                  <input
-                    type="search"
-                    placeholder={t('overviewSearchPlaceholder')}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>{t('commonSpecies')}</span>
-                  <select
-                    value={speciesFilter}
-                    onChange={(event) => setSpeciesFilter(event.target.value)}
-                  >
-                    <option value="">{t('overviewFilterAllSpecies')}</option>
-                    {speciesOptions.map((speciesName) => (
-                      <option key={speciesName} value={speciesName}>
-                        {speciesName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>{t('overviewGroupBy')}</span>
-                  <select
-                    value={grouping}
-                    onChange={(event) =>
-                      setGrouping(event.target.value as OverviewGrouping)
-                    }
-                  >
-                    <option value="weekday">{t('overviewByWeekday')}</option>
-                    <option value="location">{t('overviewByZone')}</option>
-                    <option value="species">{t('overviewBySpecies')}</option>
-                    <option value="none">{t('overviewNoGrouping')}</option>
-                  </select>
-                </label>
-                <div className="overview-sort-control">
-                  <span>{t('overviewSort')}</span>
-                  <div className="overview-sort-buttons">
-                    <button
-                      type="button"
-                      className={sortOrder === 'oldest' ? 'is-active' : ''}
-                      onClick={() => setSortOrder('oldest')}
-                    >
-                      {t('overviewSortOldest')}
-                    </button>
-                    <button
-                      type="button"
-                      className={sortOrder === 'newest' ? 'is-active' : ''}
-                      onClick={() => setSortOrder('newest')}
-                    >
-                      {t('overviewSortNewest')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+              <OverviewSearchField query={query} onChange={setQuery} t={t} />
+              <label>
+                <span>{t('commonSpecies')}</span>
+                <select
+                  value={speciesFilter}
+                  onChange={(event) => setSpeciesFilter(event.target.value)}
+                >
+                  <option value="">{t('overviewFilterAllSpecies')}</option>
+                  {speciesOptions.map((speciesName) => (
+                    <option key={speciesName} value={speciesName}>
+                      {speciesName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <OverviewGroupField
+                grouping={grouping}
+                onChange={setGrouping}
+                t={t}
+              />
+              <OverviewSortField
+                sort={sortOrder}
+                onChange={setSortOrder}
+                t={t}
+              />
+            </OverviewFilterBar>
 
             {trackedEntries.length > 0 && filteredEntries.length > 0 ? (
               <div className="overview-list">
@@ -421,17 +379,19 @@ export default function OverviewView({
                               />
                               <span>{renderSpecies(entry.box)}</span>
                             </div>
-                            <span className="sr-only">
-                              {overviewCardStatus(entry.box, t)}
-                            </span>
                             <div className="overview-zone-context">
+                              <small className="sr-only">
+                                {overviewCardStatus(entry.box, t)}
+                              </small>
                               {grouping === 'location' ? (
-                                <OverviewWeekdayBadge
-                                  box={entry.box}
-                                  save={onQuickSavePlanning}
-                                  disabled={awaitingPlanningRefresh}
-                                  t={t}
-                                />
+                                <small className="overview-zone-label">
+                                  {entry.box.planned_weekday == null
+                                    ? t('plannedWeekdayNone')
+                                    : formatWeekdayName(
+                                        entry.box.planned_weekday,
+                                        getLanguageLocale(language),
+                                      )}
+                                </small>
                               ) : entry.box.thermal_zone ? (
                                 <button
                                   type="button"

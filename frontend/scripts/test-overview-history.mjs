@@ -2619,9 +2619,16 @@ function loadOverview(overrides = {}) {
     './PolypbaseIcon': { default() {} },
     './OverviewPlanningPage': { default() {}, OverviewBoxLink() {} },
     './OverviewPlanningPrint': { default() {} },
-    './OverviewWeekdayBadge': { default() {} },
+    '../i18n': { getLanguageLocale: () => 'en-GB' },
+    '../utils/weekday': loadModule('../src/utils/weekday.ts'),
     '../utils/speciesCatalog': {},
-    'lucide-react': { Printer() {} },
+    'lucide-react': { Printer() {}, CalendarDays() {} },
+    './OverviewFilterBar': {
+      default() {},
+      OverviewSearchField() {},
+      OverviewGroupField() {},
+      OverviewSortField() {},
+    },
     './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
       '../i18n': { getLanguageLocale: () => 'en-GB' },
       '../utils/weekday': loadModule('../src/utils/weekday.ts'),

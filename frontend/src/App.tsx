@@ -2209,7 +2209,17 @@ export default function App() {
     assertCurrent();
     setOverviewPlanningWrite(operationGeneration);
     try {
-      await apiPatch(`/api/boxes/${boxId}/planned-weekday/?return=minimal`, {
+      const update = await apiPatch<{
+        planning: OverviewResponse['planning'];
+        results: Pick<
+          OverviewBox,
+          | 'id'
+          | 'planned_weekday'
+          | 'weekly_status'
+          | 'recorded_current_week'
+          | 'missed_weeks'
+        >[];
+      }>(`/api/boxes/${boxId}/planned-weekday/?return=planning`, {
         planned_weekday: plannedWeekday,
       });
       assertCurrent();
@@ -2221,20 +2231,12 @@ export default function App() {
       });
 
       await refreshAfterMutation(async () => {
-        const update = await apiGet<{
-          planning: OverviewResponse['planning'];
-          results: Pick<
-            OverviewBox,
-            | 'id'
-            | 'planned_weekday'
-            | 'weekly_status'
-            | 'recorded_current_week'
-            | 'missed_weeks'
-          >[];
-        }>('/api/overview/active-boxes/?planning_only=1', true);
-        const byId = new Map(update.results.map((box) => [box.id, box]));
+        const byId = new Map(
+          (update.results ?? []).map((box) => [box.id, box]),
+        );
         const overview =
           previousOverview &&
+          update.planning &&
           previousOverview.results.length === byId.size &&
           previousOverview.results.every((box) => byId.has(box.id))
             ? {
@@ -3134,6 +3136,7 @@ export default function App() {
         {demoBanner}
         {!isBoxRoute &&
         !isZoneRoute &&
+        activeTab !== 'overview' &&
         !(
           activeTab === 'admin' &&
           route.adminSection === 'species' &&

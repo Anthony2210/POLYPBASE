@@ -146,19 +146,20 @@ records, and completed weeks. An anomaly can tint a card in the no-day group.
 The default grouping follows the planned weekday, Monday to Sunday, with an
 unscheduled group last. Users can switch to location, species, or no grouping;
 the choice is not persisted. Chart dates affect chart display and record-date
-sorting only, not weekly status. Cards show the planned day when grouped by
-location and the location in all other groupings. In location grouping, admins
-can set or clear the planned day directly without entering edit mode. Day and
-location group headings show recorded boxes over the number of boxes in the group.
+sorting only, not weekly status. Cards show the planned day as text when grouped
+by location and show the location in all other groupings. Day and location group
+headings show recorded boxes over the number of boxes in the group.
 
 Institution admins can turn on **Edit planning** wherever they use Overview.
-The compact editor includes every active box and combines species and location
-filters. Clicking a weekday or no day applies it to that box immediately, with
-no confirmation or bulk selector. The audited single-box PATCH requests a minimal
-response; a planning-only Overview read refreshes statuses and counters without
-rebuilding charts. The full Overview only reloads if its active box IDs changed.
+The compact editor includes every active box and reuses the Overview filter bar.
+Species and location selections appear directly in their dropdowns and combine
+with search. Clicking a weekday or no day applies it to that box immediately, with
+no confirmation or bulk selector. The audited single-box PATCH returns the compact
+planning snapshot for the active institution, including statuses and counters.
+The client reuses loaded chart data and only reloads the full Overview if the
+snapshot's active box IDs changed.
 If only the refresh fails, retry the read, not the write.
 See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
 
-Print uses the loaded server week and institution, with seven weekday columns
-in A4 landscape. Unscheduled boxes are omitted.
+The admin-only print action uses the loaded server week and institution, with
+seven weekday columns in A4 landscape. Unscheduled boxes are omitted.

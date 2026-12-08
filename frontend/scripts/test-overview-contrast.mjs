@@ -172,7 +172,7 @@ test('WCAG contrast calculation uses linearized sRGB and known reference pairs',
 for (const control of controls) {
   test(`selected ${control.name} retains ink on status-soft and its intended selection cue`, () => {
     const base = expectDeclarations(control.selector, {
-      border: '1px solid var(--color-line)',
+      border: '1px solid var(--status-ink)',
       background: 'var(--status-soft)',
     });
     assert.equal(base.declarations.has('border-left'), false);
@@ -244,7 +244,7 @@ test('selected and unselected controls preserve explicit keyboard-only focus ind
     const unselectedFocus = expectDeclarations(
       `${control.selector}:focus-visible`,
       {
-        outline: '2px solid var(--status-color)',
+        outline: '2px solid var(--status-ink)',
         'outline-offset': '2px',
       },
     );

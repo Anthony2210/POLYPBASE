@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
-import { getLanguageLocale, type Translator } from '../i18n';
+import type { Translator } from '../i18n';
 import type { OverviewBox, PlannedWeekday } from '../types';
-import { formatWeekdayName } from '../utils/weekday';
+
 import OverviewWeekdayPicker from './OverviewWeekdayPicker';
 import styles from './OverviewWeekdayBadge.module.css';
 
@@ -18,7 +18,7 @@ export default function OverviewWeekdayBadge({
   t,
 }: {
   box: OverviewBox;
-  save?: SaveOverviewWeekday;
+  save: SaveOverviewWeekday;
   disabled: boolean;
   t: Translator;
 }) {
@@ -28,26 +28,9 @@ export default function OverviewWeekdayBadge({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
-  if (!save)
-    return (
-      <small className="overview-zone-label">
-        {box.planned_weekday == null
-          ? t('plannedWeekdayNone')
-          : formatWeekdayName(
-              box.planned_weekday,
-              getLanguageLocale(t.language),
-            )}
-      </small>
-    );
 
   async function apply(weekday: PlannedWeekday | null) {
-    if (
-      !save ||
-      disabled ||
-      inFlight.current ||
-      box.planned_weekday === weekday
-    )
-      return;
+    if (disabled || inFlight.current || box.planned_weekday === weekday) return;
     inFlight.current = true;
     setPending({ day: weekday });
     setError(null);
