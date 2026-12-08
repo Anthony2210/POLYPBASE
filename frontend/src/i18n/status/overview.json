@@ -14,34 +14,6 @@
       "source_sha256": "ac2064ecc29b9f28aad2ec70593b35cc35ce0e72b916797d830d681300eb3c44"
     }
   },
-  "overviewAnomalyWeek": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "499020906dfbd1cee72046544e90c28f1d0cd561ee128f98e33ef4200d4eb131"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "499020906dfbd1cee72046544e90c28f1d0cd561ee128f98e33ef4200d4eb131"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "978d9e70d105b496fe4ce987706b87f85813854fb19a38a8583ee0cef13ba5bf"
-    }
-  },
-  "overviewAnomalyWeeks": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "2734de2165c51d6ceb84e687b87d3e0f0627b1ee803f5dad714b59040a30ceca"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "2734de2165c51d6ceb84e687b87d3e0f0627b1ee803f5dad714b59040a30ceca"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "3e2ae07ae3d5880f60bf6bc49d77373a7c63d904bca1dfc3719c1d4a1d1e9e43"
-    }
-  },
   "overviewBySpecies": {
     "fr": {
       "status": "validated",
@@ -301,6 +273,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "overviewPlanningAddFilter": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2f882b9a7b9104f258374b9a06913f6aa8302883ff2b1f46976a0af26e23eaf8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2f882b9a7b9104f258374b9a06913f6aa8302883ff2b1f46976a0af26e23eaf8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2b824457f02146947ce4f11578f3bf1e77aaa21f8c576f0ddb88efe380097203"
+    }
+  },
   "overviewPlanningApply": {
     "fr": {
       "status": "ai",
@@ -413,6 +399,48 @@
       "source_sha256": "94deb581678066a9c3362c0ea44f4d541963350173eb12696b06e9b3132b45a0"
     }
   },
+  "overviewPlanningPrint": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7"
+    }
+  },
+  "overviewPlanningPrintTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a4d003b1d13aa75645a28b636438b7340c860920e9c1f84973954813af7e56a0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a4d003b1d13aa75645a28b636438b7340c860920e9c1f84973954813af7e56a0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "442ebeb0704aecc575c8568597383dc68473909fd7da056b16f1239aa9925c90"
+    }
+  },
+  "overviewPlanningRemoveFilter": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0e44efb0405592c455bd1079b37a184e0710ba418392ada59e5d6ddda6dc82c9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0e44efb0405592c455bd1079b37a184e0710ba418392ada59e5d6ddda6dc82c9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f8c71c47778896f2271fb52ad9e9f15dd4437e06db4f8ea58f353f030aab4f9d"
+    }
+  },
   "overviewPlanningSaveError": {
     "fr": {
       "status": "ai",
@@ -430,15 +458,15 @@
   "overviewPlanningSelectAll": {
     "fr": {
       "status": "ai",
-      "source_sha256": "f282b46a1a9647bc11883ebe9a117b8ce8c4a9b16eef1ac644ccf3115b6cf84a"
+      "source_sha256": "5b6fef95fb92a910f8c6e5fe5a749e8431974098042fb39e50828b168eb46674"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "f282b46a1a9647bc11883ebe9a117b8ce8c4a9b16eef1ac644ccf3115b6cf84a"
+      "source_sha256": "5b6fef95fb92a910f8c6e5fe5a749e8431974098042fb39e50828b168eb46674"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "48c2abe3c7592ea1a89e84ab9a8415fc6455f0715125847fd79e0a66fdf3a8af"
+      "source_sha256": "1fc9a387654d410febd202b81bddbe62d38368260b69b9f73ee6630164536bdf"
     }
   },
   "overviewPlanningSelectBox": {
@@ -472,15 +500,29 @@
   "overviewPlanningSelected": {
     "fr": {
       "status": "ai",
-      "source_sha256": "b7a5b3c6c9e7c44128389f6da9356a409d9b4f135a98222b172b003354d7aec0"
+      "source_sha256": "2cfc807967a1b3a380120064316fe01962f7fca467655af6a5408a6ec6722cfa"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "b7a5b3c6c9e7c44128389f6da9356a409d9b4f135a98222b172b003354d7aec0"
+      "source_sha256": "2cfc807967a1b3a380120064316fe01962f7fca467655af6a5408a6ec6722cfa"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "326dc27744aebd469f7a95305dc3a1a0b7cc226c5f5a79264420c1576c06d079"
+      "source_sha256": "3d34312a875a041c8b5521b8f1f1f0424259e210f9019ffa2ae63a84abeb0838"
+    }
+  },
+  "overviewPlanningSelectedOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "150ea3582016e8c8cfee71c48e40b05b21f5b004601783bf3251a0dcf9bd321e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "150ea3582016e8c8cfee71c48e40b05b21f5b004601783bf3251a0dcf9bd321e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4ddf1b6268384e2ff4100f95ea70e6bff03a09e45e0c88a65e7d8528aaaaf24d"
     }
   },
   "overviewRefineList": {

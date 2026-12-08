@@ -39,16 +39,21 @@
     overflow-wrap: anywhere;
   }
 
+  .inline {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
   /* Segment separators keep the tray reading as one control. */
   .control button + button {
     border-inline-start: 1px solid var(--color-line);
   }
 
-  .compact button:nth-child(4n + 1) {
+  .compact:where(:not(.inline)) button:nth-child(4n + 1) {
     border-inline-start: 0;
   }
 
-  .compact button:nth-child(n + 5) {
+  .compact:where(:not(.inline)) button:nth-child(n + 5) {
     border-block-start: 1px solid var(--color-line);
   }
 

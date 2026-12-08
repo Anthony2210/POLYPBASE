@@ -25,6 +25,24 @@
   border-radius: var(--radius-sm);
 }
 
+.inventory-box-link {
+  display: inline-flex;
+  min-height: calc(var(--space-5) + var(--space-half));
+  align-items: center;
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
+  font-style: italic;
+  line-height: var(--line-height-ui);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  text-underline-offset: calc(var(--space-half) + 1px);
+}
+
+.inventory-box-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .box-life-status {
   --life-color: var(--color-muted);
   padding: var(--space-half) var(--space-2);

@@ -101,7 +101,7 @@ const props = {
 
 function visibleCodes() {
   return screen
-    .queryAllByRole('button', { name: /^DEMO-\d+/ })
+    .queryAllByRole('link', { name: /^DEMO-\d+/ })
     .map((element) => element.textContent?.match(/DEMO-\d+/)?.[0]);
 }
 
@@ -164,10 +164,13 @@ it('filters by server status and counts box–week anomalies, not distinct cards
   await user.click(screen.getByRole('button', { name: 'Anomalies: 3' }));
   expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-1']);
   expect(headingNames().slice(-1)).toEqual(['Sans jour']);
+  expect(screen.queryByText(/manquants?/)).toBeNull();
   expect(
-    screen.getByText('Relevés manquants : semaines du 29 déc. et 22 déc.'),
-  ).toBeTruthy();
-  expect(screen.getByText('Relevé manquant : semaine du 22 déc.')).toBeTruthy();
+    screen
+      .getByRole('link', { name: 'DEMO-1' })
+      .closest('article')
+      ?.classList.contains('is-missed'),
+  ).toBe(true);
 
   await user.click(screen.getByRole('button', { name: 'À relever: 1' }));
   expect(visibleCodes()).toEqual(['DEMO-2']);
@@ -303,7 +306,9 @@ it('confirms the number of actual changes before sending one bulk request', asyn
     name: 'Sélectionner le groupe : Sans jour',
   });
   await user.click(group);
-  expect(toolbar.getByRole('status').textContent).toBe('Sélection : 3');
+  expect(toolbar.getByRole('status').textContent).toBe(
+    '3 boîtes sélectionnées',
+  );
   expect(group.getAttribute('aria-pressed')).toBe('true');
   await user.click(
     screen.getByRole('checkbox', { name: 'Sélectionner DEMO-4' }),
@@ -326,10 +331,10 @@ it('confirms the number of actual changes before sending one bulk request', asyn
   expect(save).toHaveBeenCalledExactlyOnceWith([2, 6], null);
 });
 
-it('counts all filtered group members beyond pagination and blocks over 100 without splitting', async () => {
+it('includes all group members and blocks over 500 without splitting', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
-  const results = Array.from({ length: 101 }, (_, index) => box(index + 1, {}));
+  const results = Array.from({ length: 501 }, (_, index) => box(index + 1, {}));
   render(
     <OverviewView
       {...props}
@@ -342,8 +347,10 @@ it('counts all filtered group members beyond pagination and blocks over 100 with
     screen.getByRole('button', { name: 'Sélectionner le groupe : Sans jour' }),
   );
   await user.selectOptions(toolbar.getByRole('combobox'), '1');
-  expect(toolbar.getByRole('status').textContent).toBe('Sélection : 101');
-  expect(toolbar.getByRole('alert').textContent).toContain('100');
+  expect(toolbar.getByRole('status').textContent).toBe(
+    '501 boîtes sélectionnées',
+  );
+  expect(toolbar.getByRole('alert').textContent).toContain('500');
   const apply = toolbar.getByRole<HTMLButtonElement>('button', {
     name: 'Appliquer',
   });
@@ -355,6 +362,33 @@ it('counts all filtered group members beyond pagination and blocks over 100 with
     screen.getByRole('checkbox', { name: 'Sélectionner DEMO-1' }),
   );
   expect(apply.disabled).toBe(false);
+});
+
+it('combines multiple species and locations and removes filters by chip', async () => {
+  const user = userEvent.setup();
+  render(
+    <OverviewView {...props} overview={overview} onSavePlanning={vi.fn()} />,
+  );
+  await openEditor(user);
+  const species = screen.getByRole('combobox', {
+    name: props.t('commonSpecies'),
+  });
+  const location = screen.getByRole('combobox', { name: props.t('zoneLabel') });
+  await user.selectOptions(species, 'Demo species A');
+  await user.selectOptions(species, 'Demo species B');
+  await user.selectOptions(location, '2');
+  expect(visibleCodes()).toEqual(['DEMO-3']);
+  await user.selectOptions(location, '1');
+  expect(visibleCodes()).toContain('DEMO-2');
+  expect(visibleCodes()).not.toContain('DEMO-4');
+  await user.click(
+    screen.getByRole('button', { name: 'Retirer le filtre : Demo species B' }),
+  );
+  expect(visibleCodes()).not.toContain('DEMO-3');
+  await user.click(
+    screen.getByRole('button', { name: 'Retirer le filtre : Demo rack' }),
+  );
+  expect(visibleCodes()).toEqual([]);
 });
 
 it('shows a permission error without losing the batch or moving the card', async () => {
@@ -375,7 +409,7 @@ it('shows a permission error without losing the batch or moving the card', async
   expect((await toolbar.findByRole('alert')).textContent).toBe(
     props.t('plannedWeekdayForbidden'),
   );
-  expect(toolbar.getByRole('status').textContent).toBe('Sélection : 1');
+  expect(toolbar.getByRole('status').textContent).toBe('1 boîte sélectionnée');
   const picker = within(
     screen.getByRole('group', { name: 'Jour de relevé : DEMO-1' }),
   );

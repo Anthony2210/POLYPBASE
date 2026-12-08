@@ -788,10 +788,6 @@ test('narrow Overview result headers keep identity and location controls in flow
     cssRule(overviewCss, '.overview-zone-button'),
     /max-width:\s*100%/,
   );
-  assert.match(
-    cssRule(overviewCss, '.overview-anomaly-line'),
-    /overflow-wrap:\s*anywhere/,
-  );
 
   assert.match(
     cssRule(overviewCss, '.overview-box-summary > header'),
@@ -801,14 +797,7 @@ test('narrow Overview result headers keep identity and location controls in flow
     cssRule(overviewCss, '.overview-zone-button'),
     /overflow-wrap:\s*anywhere/,
   );
-  assert.match(
-    cssRule(overviewCss, '.overview-box-identity strong'),
-    /overflow-wrap:\s*anywhere/,
-  );
-  assert.match(
-    overviewViewSource,
-    /className="overview-box-identity"[\s\S]*?onClick=\{\(\) => onSelectBox\(entry\.box\.id\)\}/,
-  );
+
   assert.match(
     overviewViewSource,
     /className="overview-zone-button"[\s\S]*?onClick=\{\(\) => \{\s*const zone = entry\.box\.thermal_zone;\s*if \(zone\) onOpenZone\(zone\.id\);/,

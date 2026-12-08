@@ -33,6 +33,7 @@ import type { AdminSectionKey } from './components/AdminView';
 import {
   adminSpeciesPath,
   type AdminSpeciesTarget,
+  boxSpeciesTarget,
 } from './utils/speciesCatalog';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
 import BoxPage from './components/BoxPage';
@@ -3264,6 +3265,11 @@ export default function App() {
                 <OverviewView
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
+                  institutionName={activeOrganization?.name ?? ''}
+                  speciesTarget={(id) =>
+                    boxSpeciesTarget(canUseAdmin && isDesktopApp, id)
+                  }
+                  onOpenSpecies={openAdminSpecies}
                   onSavePlanning={
                     hasAdminRole ? updateOverviewPlanning : undefined
                   }

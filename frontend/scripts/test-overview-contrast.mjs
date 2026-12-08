@@ -116,18 +116,18 @@ const controls = [
   {
     name: 'summary',
     selector: '.overview-summary-actions button',
-    statuses: ['success', 'warning', 'danger'],
+    statuses: ['success', 'primary', 'danger'],
   },
 
   {
     name: 'zone progress',
     selector: '.overview-zone-progress-card',
-    statuses: ['success', 'warning'],
+    statuses: ['success', 'primary'],
   },
 ];
 const statusOverrides = {
   success: null,
-  warning: `${statusSelector}.is-to-record`,
+  primary: `${statusSelector}.is-to-record`,
   danger: missedSelector,
 };
 
@@ -161,10 +161,11 @@ test('WCAG contrast calculation uses linearized sRGB and known reference pairs',
 
 for (const control of controls) {
   test(`selected ${control.name} retains ink on status-soft and its intended selection cue`, () => {
-    expectDeclarations(control.selector, {
+    const base = expectDeclarations(control.selector, {
       border: '1px solid var(--color-line)',
-      'border-left': '4px solid var(--status-color)',
+      background: 'var(--status-soft)',
     });
+    assert.equal(base.declarations.has('border-left'), false);
     const selected = expectDeclarations(`${control.selector}.is-active`, {
       color: 'var(--color-ink)',
       background: 'var(--status-soft)',
@@ -200,7 +201,7 @@ for (const control of controls) {
   }
 }
 
-test('all selected summary labels and counts use ink, including the label marker', () => {
+test('all selected summary labels and counts use ink', () => {
   expectDeclarations('.overview-summary-actions :is(span, strong)', {
     color: 'inherit',
   });
@@ -211,16 +212,14 @@ test('all selected summary labels and counts use ink, including the label marker
     },
   );
   expectLater(selectedCount, rule('.overview-summary-actions strong'));
-  expectDeclarations('.overview-summary-actions span::after', {
-    background: 'var(--status-color)',
-  });
-  const selectedMarker = expectDeclarations(
-    '.overview-summary-actions button.is-active span::after',
-    {
-      background: 'var(--color-ink)',
-    },
+  assert.equal(
+    rules.some(
+      ({ selector }) =>
+        selector.includes('.overview-summary-actions') &&
+        selector.endsWith('::after'),
+    ),
+    false,
   );
-  expectLater(selectedMarker, rule('.overview-summary-actions span::after'));
 });
 
 test('selected zone names, descriptions, counts and totals override their unselected text colors with ink', () => {

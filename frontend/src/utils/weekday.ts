@@ -12,7 +12,7 @@ export const PLANNED_WEEKDAYS: readonly PlannedWeekday[] = [
 export function formatWeekdayName(
   weekday: PlannedWeekday,
   locale: string,
-  width: 'long' | 'short' = 'long',
+  width: 'long' | 'short' | 'narrow' = 'long',
 ): string {
   return new Intl.DateTimeFormat(locale, {
     weekday: width,

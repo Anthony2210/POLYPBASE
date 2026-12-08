@@ -1,15 +1,6 @@
 export const overview = {
   overviewAnomalies: { fr: 'Anomalies', en: 'Anomalies', ja: '記録漏れ' },
-  overviewAnomalyWeek: {
-    fr: 'Relevé manquant : semaine du {dates}',
-    en: 'Missing record: week of {dates}',
-    ja: '記録漏れ：{dates}の週',
-  },
-  overviewAnomalyWeeks: {
-    fr: 'Relevés manquants : semaines du {dates}',
-    en: 'Missing records: weeks of {dates}',
-    ja: '記録漏れ：{dates}の各週',
-  },
+
   overviewBySpecies: { fr: 'Par espèce', en: 'By species', ja: '種別' },
   overviewByWeekday: {
     fr: 'Par jour prévu',
@@ -71,6 +62,11 @@ export const overview = {
     en: 'No reading history yet.',
     ja: '測定記録の履歴はありません。',
   },
+  overviewPlanningAddFilter: {
+    fr: 'Ajouter un filtre',
+    en: 'Add a filter',
+    ja: 'フィルターを追加',
+  },
   overviewPlanningApply: {
     fr: 'Appliquer',
     en: 'Apply',
@@ -111,15 +107,26 @@ export const overview = {
     en: 'Select at most {max} boxes before applying.',
     ja: '適用するには、選択する容器を{max}個以下にしてください。',
   },
+  overviewPlanningPrint: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
+  overviewPlanningPrintTitle: {
+    fr: 'Planning des relevés',
+    en: 'Weekly record schedule',
+    ja: '週間記録予定',
+  },
+  overviewPlanningRemoveFilter: {
+    fr: 'Retirer le filtre : {filter}',
+    en: 'Remove filter: {filter}',
+    ja: 'フィルターを削除：{filter}',
+  },
   overviewPlanningSaveError: {
     fr: 'Impossible de confirmer la modification. Rechargez la page pour vérifier le planning avant de réessayer.',
     en: 'Could not confirm the change. Reload the page to check the schedule before trying again.',
     ja: '変更を確認できませんでした。再試行する前にページを再読み込みし、記録予定を確認してください。',
   },
   overviewPlanningSelectAll: {
-    fr: 'Sélectionner toutes les boîtes filtrées',
-    en: 'Select all filtered boxes',
-    ja: '絞り込んだ容器をすべて選択',
+    fr: 'Tout sélectionner',
+    en: 'Select all',
+    ja: 'すべて選択',
   },
   overviewPlanningSelectBox: {
     fr: 'Sélectionner {box}',
@@ -132,9 +139,14 @@ export const overview = {
     ja: 'グループを選択：{group}',
   },
   overviewPlanningSelected: {
-    fr: 'Sélection : {count}',
-    en: 'Selected: {count}',
-    ja: '選択数：{count}',
+    fr: '{count} boîtes sélectionnées',
+    en: '{count} boxes selected',
+    ja: '{count}個の容器を選択中',
+  },
+  overviewPlanningSelectedOne: {
+    fr: '{count} boîte sélectionnée',
+    en: '{count} box selected',
+    ja: '{count}個の容器を選択中',
   },
   overviewRefineList: {
     fr: 'Rechercher et filtrer',

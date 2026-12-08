@@ -3,6 +3,45 @@
     margin: 8mm;
   }
 
+  @page overview-plan {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  body:has(.overview-print-plan)
+    :is(.overview-screen, .demo-mode-banner, .login-notice) {
+    display: none;
+  }
+
+  .overview-print-plan {
+    display: block;
+    page: overview-plan;
+    color: var(--color-print-ink);
+    background: none;
+  }
+
+  .overview-print-plan :is(h1, p) {
+    margin: 0 0 var(--space-2);
+    color: inherit;
+  }
+
+  .overview-print-plan table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .overview-print-plan :is(th, td) {
+    padding-inline: var(--space-1);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .overview-print-plan th {
+    border-block-end: 1px solid currentColor;
+  }
+
   .sidebar,
   .page-heading,
   .text-button,

@@ -8,6 +8,7 @@ export default function SegmentedControl<Value extends string>({
   value,
   onChange,
   compact = false,
+  inline = false,
   manual = false,
   disabled = false,
 }: {
@@ -16,6 +17,7 @@ export default function SegmentedControl<Value extends string>({
   value: Value;
   onChange: (value: Value) => void;
   compact?: boolean;
+  inline?: boolean;
   manual?: boolean;
   disabled?: boolean;
 }) {
@@ -56,9 +58,13 @@ export default function SegmentedControl<Value extends string>({
 
   return (
     <fieldset
-      className={
-        compact ? `${styles.control} ${styles.compact}` : styles.control
-      }
+      className={[
+        styles.control,
+        compact && styles.compact,
+        inline && styles.inline,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-label={label}
       disabled={disabled}
     >

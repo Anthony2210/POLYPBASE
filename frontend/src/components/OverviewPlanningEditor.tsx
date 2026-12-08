@@ -7,7 +7,7 @@ import { useConfirmAction } from './ConfirmActionModal';
 import SegmentedControl from './SegmentedControl';
 import styles from './OverviewPlanningEditor.module.css';
 
-const MAX_BOXES = 100;
+const MAX_BOXES = 500;
 const NO_DAY = 'none';
 
 export type SaveOverviewPlanning = (
@@ -17,11 +17,10 @@ export type SaveOverviewPlanning = (
 
 export function useOverviewPlanningEditor(
   boxes: readonly OverviewBox[],
-  save: SaveOverviewPlanning | undefined,
+  save: SaveOverviewPlanning,
   awaitingRefresh: boolean,
   t: Translator,
 ) {
-  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [target, setTarget] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,13 +40,6 @@ export function useOverviewPlanningEditor(
   );
   const disabled = saving || awaitingRefresh;
 
-  function toggle() {
-    setEditing(!editing);
-    clearSelection();
-    setTarget('');
-    setError(null);
-  }
-
   function toggleBoxes(group: readonly OverviewBox[]) {
     setSelected((current) => {
       const next = new Set(current);
@@ -66,7 +58,6 @@ export function useOverviewPlanningEditor(
     boxId: number | null = null,
   ) {
     if (
-      !save ||
       awaitingRefresh ||
       inFlight.current ||
       !changed.length ||
@@ -126,8 +117,6 @@ export function useOverviewPlanningEditor(
   }
 
   return {
-    active: Boolean(save && editing),
-    toggle,
     toggleBoxes,
     selected,
     clearSelection,
@@ -166,7 +155,11 @@ export function OverviewPlanningToolbar({
     <section className={styles.toolbar} aria-label={t('overviewPlanningEdit')}>
       <div className={styles.actions}>
         <p role="status">
-          {t('overviewPlanningSelected').replace(
+          {t(
+            editor.selectedCount === 1
+              ? 'overviewPlanningSelectedOne'
+              : 'overviewPlanningSelected',
+          ).replace(
             '{count}',
             new Intl.NumberFormat(locale).format(editor.selectedCount),
           )}
@@ -226,7 +219,7 @@ export function OverviewPlanningCard({
   const options = [
     ...PLANNED_WEEKDAYS.map((weekday) => ({
       value: String(weekday),
-      label: formatWeekdayName(weekday, locale, 'short'),
+      label: formatWeekdayName(weekday, locale, 'narrow'),
       ariaLabel: formatWeekdayName(weekday, locale),
     })),
     {
@@ -237,18 +230,10 @@ export function OverviewPlanningCard({
   ];
   return (
     <div className={styles.cardControls}>
-      <label className={styles.selection}>
-        <input
-          type="checkbox"
-          checked={editor.selected.has(box.id)}
-          onChange={() => editor.toggleBoxes([box])}
-          disabled={editor.disabled}
-        />
-        {t('overviewPlanningSelectBox').replace('{box}', box.global_code)}
-      </label>
       <SegmentedControl
         compact
         manual
+        inline
         disabled={editor.disabled}
         label={t('overviewPlanningBoxDay').replace('{box}', box.global_code)}
         value={
@@ -289,13 +274,16 @@ export function OverviewPlanningGroup({
     <button
       type="button"
       className="secondary-button"
+      aria-label={
+        heading == null
+          ? undefined
+          : t('overviewPlanningSelectGroup').replace('{group}', heading)
+      }
       aria-pressed={pressed}
       disabled={editor.disabled}
       onClick={() => editor.toggleBoxes(boxes)}
     >
-      {heading === null
-        ? t('overviewPlanningSelectAll')
-        : t('overviewPlanningSelectGroup').replace('{group}', heading)}
+      {t('overviewPlanningSelectAll')}
     </button>
   );
 }
