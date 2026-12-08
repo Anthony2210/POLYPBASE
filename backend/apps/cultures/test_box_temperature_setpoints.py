@@ -335,6 +335,36 @@ class BoxTemperatureSetpointTests(TestCase):
             [p for p in points if "2026-02-16" <= p["interval_start"] <= "2026-02-22"]
         )
 
+    def test_reconstructed_destination_holds_until_the_next_recorded_change(self):
+        # December 7, 2026: after the destination week, keep the reconstructed
+        # location's setpoint, never the recorded stay's, until a recorded change.
+        self.location(self.zone, "2026-01-01T00:00:00", "2026-03-16T00:00:00")
+        self.location(self.zero_zone, "2026-03-16T00:00:00", "2026-03-30T00:00:00")
+        self.reading(date(2026, 1, 7), "15.0")
+        self.reading(date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        ):
+            points = self.get().json()["results"]
+        after = [
+            (p["zone_id"], p["interval_start"], p["interval_end"])
+            for p in points
+            if p["interval_start"] >= "2026-02-23"
+        ]
+        self.assertEqual(
+            after,
+            [
+                (self.warm_zone.pk, "2026-02-23", "2026-03-01"),
+                (self.warm_zone.pk, "2026-03-02", "2026-03-08"),
+                (self.warm_zone.pk, "2026-03-09", "2026-03-15"),
+                # The next recorded stay keeps its own location's setpoint.
+                (self.zero_zone.pk, "2026-03-16", "2026-03-22"),
+                (self.zero_zone.pk, "2026-03-23", "2026-03-29"),
+            ],
+        )
+        self.assertEqual(after[0][0], self.warm_zone.pk)
+
     def test_reconstructed_move_needs_the_institution_rule(self):
         self.location(self.zone, "2026-01-01T00:00:00", "2026-02-23T00:00:00")
         self.reading(date(2026, 1, 7), "15.0")

@@ -132,9 +132,12 @@ def _marker_day(origin_week_start, destination_week_start):
 
 
 def _historical_switches(box):
-    """Return (gap start, marker day, gap end, origin id, destination id).
+    """Return (gap start, marker day, until, origin id, destination id).
 
-    The gap runs between the two observation weeks, its end exclusive.
+    The origin setpoint covers the gap up to the marker day. December 7, 2026
+    decision: the destination setpoint then holds until the next reconstructed
+    move (``until``, exclusive) or, without one, until the stay's recorded end,
+    which is the next recorded location change (``until`` is ``None``).
     """
     if not rule_applies(box.organization_id) or box.merged_into_id is not None:
         return []
@@ -165,19 +168,29 @@ def _historical_switches(box):
                 transition["to_thermal_zone"]["id"],
             )
         )
-    return switches
+    switches.sort()
+    return [
+        (*switch[:2], following[0] if following else None, *switch[3:])
+        for switch, following in zip(
+            switches, [*switches[1:], None][: len(switches)], strict=True
+        )
+    ]
 
 
 def _zone_pieces(zone, start, end, switches, zones):
     """Split one stay window so each reconstructed move switches the setpoint."""
     cuts = []
-    for gap_start, marker, gap_end, origin_id, destination_id in switches:
+    for gap_start, marker, until, origin_id, destination_id in switches:
+        # A recorded stay that starts after the marker is a recorded change:
+        # the reconstructed destination never carries into it.
+        if not start <= utc_midnight(marker) < end:
+            continue
         for first, after, zone_id in (
             (gap_start, marker, origin_id),
-            (marker, gap_end, destination_id),
+            (marker, until, destination_id),
         ):
             piece_start = max(start, utc_midnight(first))
-            piece_end = min(end, utc_midnight(after))
+            piece_end = end if after is None else min(end, utc_midnight(after))
             if piece_start < piece_end and zone_id in zones:
                 cuts.append((piece_start, piece_end, zones[zone_id]))
     cuts.sort(key=lambda cut: cut[0])
