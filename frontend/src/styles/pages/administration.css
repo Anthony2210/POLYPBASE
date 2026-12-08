@@ -2218,69 +2218,8 @@ button.account-overview-card.is-active::after {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Species page header: the shared entity-header family, identity and actions. */
-.species-sheet-hero {
-  --entity-columns: minmax(0, 1fr) auto;
-  --entity-areas: "identity actions";
-}
-
-.species-sheet-identity {
-  display: grid;
-  min-width: 0;
-  align-content: center;
-}
-
-.species-sheet-hero h2 {
-  line-height: var(--line-height-heading-tight);
-}
-
-.species-sheet-code {
-  margin-left: 0.35em;
-  color: var(--color-ink-soft);
-  font-size: 0.62em;
-  font-style: normal;
-  font-weight: var(--font-weight-bold-strong);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.species-sheet-context {
-  display: flex;
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-082);
-  font-weight: var(--font-weight-semibold-strong);
-  list-style: none;
-}
-
-.species-sheet-context .is-muted {
-  color: var(--color-muted);
-  font-weight: var(--font-weight-medium);
-}
-
-.species-sheet-context a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-primary-hover);
-  text-decoration: none;
-}
-
-.species-action-stack {
-  min-width: 230px;
-}
-
-.species-action-stack > button {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
+/* The Species detail header lives in pages/species.css: both entries render
+   the same SpeciesPageView component. */
 
 .box-inventory-summary button + button {
   border-right: 0;
@@ -2701,10 +2640,6 @@ button.account-overview-card.is-active {
 }
 
 .box-inventory-cell a:hover {
-  text-decoration: underline;
-}
-
-.species-sheet-context a:hover {
   text-decoration: underline;
 }
 

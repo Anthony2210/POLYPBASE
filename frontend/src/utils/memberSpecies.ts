@@ -27,6 +27,13 @@ export type MemberSpeciesDetail = {
   strain_count: number;
   box_count: number;
   active_box_count: number;
+  // Same read-only strain-creation readiness as the Administration detail.
+  can_create_strain: boolean;
+  strain_creation_issue:
+    | 'species_code_missing'
+    | 'species_code_unusable'
+    | 'species_code_inconsistent'
+    | null;
   capabilities: MemberSpeciesCapabilities;
   strains: SpeciesStrain[];
 };

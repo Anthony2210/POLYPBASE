@@ -47,6 +47,10 @@ export type SpeciesStrain = {
   recorded_provenance_name: string | null;
   // ISO 3166-1 alpha-2 country recorded for that BBB; null or absent when none is recorded.
   recorded_country_code?: string | null;
+  // Explicit "unknown" markers of the recorded BBB (taxonomy.0016); absent on
+  // older responses. "inconnu" is only ever one of these recorded markers.
+  recorded_country_unknown?: boolean;
+  recorded_location_unknown?: boolean;
   // Optional on creation responses and older detail responses.
   translations?: Record<string, { name: string; description: string }>;
   origin?: {

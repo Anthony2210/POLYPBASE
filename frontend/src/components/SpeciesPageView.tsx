@@ -1,0 +1,174 @@
+import { ExternalLink } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import type { Language, TranslationKey, Translator } from '../i18n';
+import type { BoxItem } from '../types';
+import type { BoxCollectionStatus } from '../utils/boxCollection';
+import type { MemberSpeciesCapabilities } from '../utils/memberSpecies';
+import type { SpeciesStrain } from '../utils/speciesCatalog';
+import PolypbaseIcon from './PolypbaseIcon';
+import SpeciesStrainsPanel from './SpeciesStrainsPanel';
+
+// The one species page rendered by both entries: the member-facing route
+// /species/<id> and Administration > Espèces. Inside Administration only the
+// shell stays (layout and back navigation); the header, the strain blocks and
+// the box tables are exactly this component. Action buttons come only from the
+// server-computed capabilities; the server enforces every one of them anyway.
+export default function SpeciesPageView({
+  back,
+  name,
+  code,
+  strainCount,
+  // Null while the complete box collection is still loading: no total is
+  // ever derived from a partial list.
+  boxCount,
+  activeBoxCount,
+  wormsAphiaId,
+  wormsUrl,
+  capabilities,
+  // Read-only strain-creation readiness, identical on both entries.
+  canCreateStrain,
+  strainCreationIssue,
+  strains,
+  boxes,
+  boxCollectionStatus,
+  onRetryBoxCollection,
+  organizationId,
+  language,
+  onOpenBox,
+  onOpenZone,
+  onCreateBox,
+  onAddStrain,
+  onEditSpecies,
+  t,
+}: {
+  back: ReactNode;
+  name: string;
+  code: string | null;
+  strainCount: number;
+  boxCount: number | null;
+  activeBoxCount: number | null;
+  wormsAphiaId: number | null;
+  wormsUrl: string | null;
+  capabilities: MemberSpeciesCapabilities;
+  canCreateStrain: boolean;
+  strainCreationIssue:
+    | 'species_code_missing'
+    | 'species_code_unusable'
+    | 'species_code_inconsistent'
+    | null;
+  strains: readonly SpeciesStrain[];
+  boxes: readonly BoxItem[];
+  boxCollectionStatus: BoxCollectionStatus;
+  onRetryBoxCollection: () => void;
+  organizationId: number;
+  language: Language;
+  onOpenBox: (boxId: number, code: string) => void;
+  onOpenZone: (zoneId: number) => void;
+  onCreateBox?: (strainId: number) => void;
+  onAddStrain?: () => void;
+  onEditSpecies?: () => void;
+  t: Translator;
+}) {
+  const canAddBox = capabilities.can_add_box === true;
+  const canAddStrain = capabilities.can_add_strain === true;
+  const canEditSpecies =
+    capabilities.can_edit_species === true ||
+    capabilities.can_use_worms === true;
+
+  const strainIssueKey: TranslationKey =
+    strainCreationIssue === 'species_code_missing'
+      ? 'speciesStrainSpeciesCodeMissing'
+      : strainCreationIssue === 'species_code_unusable'
+        ? 'speciesStrainSpeciesCodeUnusable'
+        : 'speciesCodeDataIssue';
+
+  const summaryParts = [
+    `${strainCount} ${t(strainCount === 1 ? 'speciesCatalogStrain' : 'speciesCatalogStrains')}`,
+  ];
+  if (boxCount !== null && activeBoxCount !== null) {
+    summaryParts.push(
+      `${boxCount} ${t(boxCount === 1 ? 'speciesDetailBox' : 'commonBoxCountPlural')} ${t(activeBoxCount === 1 ? 'speciesPageActiveOne' : 'speciesPageActiveOther').replace('{count}', String(activeBoxCount))}`,
+    );
+  }
+
+  return (
+    <section className="species-page" aria-labelledby="species-page-title">
+      {back}
+
+      <header className="species-page-header">
+        <div className="species-page-heading">
+          <h1 id="species-page-title" className="species-page-title">
+            {name}
+            {code ? (
+              <span className="species-page-code">{`(${code})`}</span>
+            ) : null}
+          </h1>
+          <p className="species-page-summary">
+            {summaryParts.join(', ')}
+            {wormsAphiaId != null ? (
+              <>
+                {', '}
+                <a
+                  href={wormsUrl ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('speciesCreateWormsReference')} {wormsAphiaId}
+                  <ExternalLink aria-hidden="true" size={12} />
+                </a>
+              </>
+            ) : null}
+          </p>
+        </div>
+        {canAddStrain || canEditSpecies ? (
+          <div className="species-page-actions">
+            {canAddStrain ? (
+              <button
+                className="secondary-button button-icon-label"
+                type="button"
+                disabled={!canCreateStrain}
+                aria-describedby={
+                  !canCreateStrain ? 'species-code-issue' : undefined
+                }
+                onClick={onAddStrain}
+              >
+                <PolypbaseIcon name="plus" size={16} aria-hidden="true" />
+                {t('speciesStrainNew')}
+              </button>
+            ) : null}
+            {canEditSpecies ? (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={onEditSpecies}
+              >
+                {t('speciesDetailIdentification')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+
+      {canAddStrain && !canCreateStrain ? (
+        <p id="species-code-issue" className="species-code-issues" role="alert">
+          {t(strainIssueKey)}
+        </p>
+      ) : null}
+
+      <SpeciesStrainsPanel
+        strains={strains}
+        boxes={boxes}
+        boxCollectionStatus={boxCollectionStatus}
+        onRetryBoxCollection={onRetryBoxCollection}
+        organizationId={organizationId}
+        speciesName={name}
+        language={language}
+        onOpenBox={onOpenBox}
+        onOpenZone={onOpenZone}
+        onCreateBox={canAddBox ? onCreateBox : undefined}
+        t={t}
+      />
+    </section>
+  );
+}

@@ -467,15 +467,15 @@
   "speciesStrainNoProvenance": {
     "fr": {
       "status": "ai",
-      "source_sha256": "d5b7f78a77e704ed2d3ec3780a2cc255c3f8cf182a784d8b03a61033638941fd"
+      "source_sha256": "2261ca01a5aa91d88e6eedb11c4405b175d632cdef2181c97da05be5afc09fa4"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "d5b7f78a77e704ed2d3ec3780a2cc255c3f8cf182a784d8b03a61033638941fd"
+      "source_sha256": "2261ca01a5aa91d88e6eedb11c4405b175d632cdef2181c97da05be5afc09fa4"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc"
+      "source_sha256": "ea80f83bbd64e8ff2104a78c59de57065c391705f7f3391aae0147ab21bbdbc2"
     }
   },
   "speciesStrainNumberAutomatic": {

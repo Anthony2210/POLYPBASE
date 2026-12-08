@@ -145,11 +145,24 @@ function StrainItem({
   const legacyLocation = !strain.recorded_country_code
     ? strain.recorded_provenance_name
     : null;
-  // Provenance line: recorded country and location, or "inconnu" when none.
+  // Provenance line: the recorded country and location. An explicit "unknown"
+  // marker (the taxonomy.0016 flags) is shown as such, alone or beside the
+  // recorded other half; when nothing at all is recorded, the line says
+  // "non renseigné" instead of guessing "inconnu".
   const country = strain.recorded_country_code
     ? countryName(strain.recorded_country_code, language)
     : null;
-  const provenanceParts = [country, strain.recorded_provenance_name].filter(
+  const countryPart =
+    country ??
+    (strain.recorded_country_unknown
+      ? t('strainProvenanceCountryUnknown')
+      : null);
+  const locationPart =
+    strain.recorded_provenance_name ??
+    (strain.recorded_location_unknown
+      ? t('strainProvenanceLocationUnknown')
+      : null);
+  const provenanceParts = [countryPart, locationPart].filter(
     (part): part is string => Boolean(part),
   );
   const provenanceLabel = provenanceParts.length
@@ -166,8 +179,7 @@ function StrainItem({
     unknown: 'speciesStrainOriginUnknown',
   } as const;
   const originType =
-    origin &&
-    Object.prototype.hasOwnProperty.call(originTypeKey, origin.source_type)
+    origin && Object.keys(originTypeKey).includes(origin.source_type)
       ? originTypeKey[origin.source_type as keyof typeof originTypeKey]
       : null;
   const bodyId = `species-strain-${strain.id}`;
