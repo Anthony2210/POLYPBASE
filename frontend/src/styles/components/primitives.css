@@ -203,3 +203,28 @@
   white-space: nowrap !important;
   border: 0 !important;
 }
+
+/* Inline link to another record (box, location, species), matching the box
+   and location links of the Administration inventory. Also styles a button
+   that opens an editor in place of a page. */
+.entity-link {
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.entity-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+button.entity-link {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  text-align: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}

@@ -818,6 +818,7 @@ export default function BoxInventoryAdminSection({
                 >
                   {currentZone ? (
                     <a
+                      className="entity-link"
                       href={`/zones/${currentZone.id}`}
                       onClick={(event) => {
                         if (
