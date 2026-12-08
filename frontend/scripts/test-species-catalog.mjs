@@ -1086,9 +1086,10 @@ test('a strain shows its recorded biological provenance only when the server pro
     ]),
   );
   const provenance = h.all('species-strain-provenance').map(nodeText);
+  // The recorded location is the provenance; an absent one stays explicitly unrecorded.
   assert.deepEqual(provenance, [
-    'commonCountry : speciesStrainNoProvenance',
-    'commonCountry : speciesStrainNoProvenance',
+    'Recorded wild provenance',
+    'speciesStrainNoProvenance',
   ]);
   assert.match(
     h.text(),
@@ -3276,7 +3277,7 @@ test('the Box continuation reuses the New Box form, desktop Administration only,
 test('Administration title stays on the Species catalog and is hidden only on a Species entity page', () => {
   assert.match(
     app,
-    /\{\s*!isBoxRoute\s*&&\s*!isZoneRoute\s*&&\s*!\(\s*activeTab === 'admin'\s*&&\s*route\.adminSection === 'species'\s*&&\s*route\.adminSpecies\s*\)\s*\?\s*\(/,
+    /\{\s*!isBoxRoute\s*&&\s*!isZoneRoute\s*&&\s*!isSpeciesRoute\s*&&\s*!\(\s*activeTab === 'admin'\s*&&\s*route\.adminSection === 'species'\s*&&\s*route\.adminSpecies\s*\)\s*\?\s*\(/,
   );
   assert.doesNotMatch(app, /route\.adminSection === 'species'\) \? \(/);
 });
@@ -3932,10 +3933,10 @@ test('the header keeps counts but never promotes shared strain provenance to the
     /speciesStrainLocation Rade de Brest/,
     'strain-level legacy metadata is retained',
   );
-  // Each table keeps its own self-contained country subtitle.
+  // Each strain header keeps its own recorded provenance (location, no country).
   assert.deepEqual(h.all('species-strain-provenance').map(nodeText), [
-    'commonCountry : speciesStrainNoProvenance',
-    'commonCountry : speciesStrainNoProvenance',
+    'Rade de Brest',
+    'Rade de Brest',
   ]);
   // Header actions: one primary creation, then identification; preview is temporarily hidden.
   const actions = h.view
@@ -3990,7 +3991,7 @@ test('strains stay visible and list their real boxes with the tracking preview',
   assert.equal(h.all('species-strain-code').length, 0);
   assert.match(
     flatText(h.strainHeading('CAN-BRE-1')),
-    /commonCountry : speciesStrainNoProvenance/,
+    /speciesStrainNoProvenance/,
   );
   assert.equal(
     h.all('species-strain-boxes').length,

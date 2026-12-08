@@ -245,7 +245,7 @@ test('header shows code and country; expanded facts keep recorded origin, includ
   const facts = text(h.all('species-strain-facts')[0]);
   assert.match(
     text(h.all('species-strain-heading')[0]),
-    /Recorded English name \(CAN-BRE-1\).*Country : France/,
+    /Recorded English name \(CAN-BRE-1\).*France, Brest/,
   );
   for (const key of [
     'speciesStrainLocation',
@@ -257,7 +257,7 @@ test('header shows code and country; expanded facts keep recorded origin, includ
   }
   assert.equal(
     text(h.all('species-strain-provenance')[0]),
-    `${t('commonCountry')} : France , via ${t('strainAcquisitionFieldCollection')}`,
+    `France, Brest , via ${t('strainAcquisitionFieldCollection')}`,
   );
   for (const value of [
     'Recorded English name',
@@ -276,7 +276,7 @@ test('absent optional metadata is not inferred; complete empty boxes stay zero',
   const h = mount();
   assert.match(
     text(h.all('species-strain-heading')[0]),
-    /commonCountry : speciesStrainNoProvenance/,
+    /speciesStrainNoProvenance/,
   );
   assert.equal(h.all('species-strain-facts').length, 0, 'no empty facts block');
   assert.equal(h.all('species-strain-boxes').length, 0);
@@ -409,7 +409,7 @@ for (const language of ['fr', 'en']) {
     );
     assert.equal(
       text(heading.querySelector('.species-strain-provenance')),
-      `${t('commonCountry')} : France , via ${t('strainAcquisitionDonation')}`,
+      `France, Brest , via ${t('strainAcquisitionDonation')}`,
     );
     assert.equal(
       text(heading.querySelector('.primary-button')).trim(),
@@ -470,14 +470,8 @@ for (const language of ['fr', 'en']) {
           ],
         });
         const provenance = text(h.all('species-strain-provenance')[0]).trim();
-        assert.equal(
-          provenance,
-          `${t('commonCountry')} : ${t('speciesStrainNoProvenance')}`,
-        );
-        assert.ok(
-          !provenance.includes('Brest'),
-          'a collection location is not a recorded country',
-        );
+        // A recorded location is shown as the provenance, never labelled as a country.
+        assert.equal(provenance, 'Brest');
         const facts = text(h.all('species-strain-facts')[0]);
         assert.ok(
           facts.includes(`${t('speciesStrainLocation')} Brest`),
@@ -510,7 +504,7 @@ for (const language of ['fr', 'en']) {
       });
       assert.equal(
         text(h.all('species-strain-provenance')[0]),
-        `${t('commonCountry')} : ${t('speciesStrainNoProvenance')} , via ${t(key)}`,
+        `${t('speciesStrainNoProvenance')} , via ${t(key)}`,
       );
     }
   });
@@ -739,8 +733,8 @@ test('strain header groups title, code and country without duplicate facts', () 
     ['Brest wild (CAN-BRE-1)', 'commonStrain 2 (CAN-BRE-2)'],
   );
   const summary = text(toggles()[0].querySelector('.species-strain-summary'));
-  assert.match(summary, /Brest wild \(CAN-BRE-1\).*commonCountry : France/);
-  assert.match(text(toggles()[1]), /commonCountry : speciesStrainNoProvenance/);
+  assert.match(summary, /Brest wild \(CAN-BRE-1\).*France, Brest/);
+  assert.match(text(toggles()[1]), /speciesStrainNoProvenance/);
   assert.doesNotMatch(
     text(toggles()[0]),
     /speciesDetailBox|speciesStrainActiveBoxes/,
