@@ -57,7 +57,11 @@
   gap: var(--space-4);
   color: var(--status-ink);
   text-align: left;
-  background: var(--status-soft);
+  background: linear-gradient(
+    to right,
+    var(--status-soft),
+    var(--color-surface)
+  );
   border: 1px solid var(--status-ink);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -77,6 +81,7 @@
   align-content: center;
   gap: var(--space-2);
   font-size: var(--font-size-ui-082);
+  font-style: italic;
   font-weight: var(--font-weight-bold-strong);
   line-height: var(--line-height-heading);
 }
@@ -194,7 +199,7 @@
 }
 
 .overview-summary-actions button:hover {
-  background: color-mix(in srgb, var(--status-soft) 88%, var(--status-color));
+  border-color: var(--color-ink);
 }
 
 .overview-summary-actions button:focus-visible {
@@ -204,7 +209,6 @@
 
 .overview-summary-actions button.is-active {
   color: var(--color-ink);
-  background: var(--status-soft);
   border-color: var(--color-ink);
   outline: 1px solid var(--color-ink);
   outline-offset: -2px;
@@ -331,7 +335,7 @@
   grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: center;
   gap: var(--space-3);
-  background: var(--status-soft, var(--color-surface));
+  background: var(--color-surface);
   border-block-end: 1px solid var(--color-line);
   border-start-start-radius: var(--radius-sm);
   border-start-end-radius: var(--radius-sm);
@@ -364,19 +368,20 @@
   font-style: italic;
 }
 
-.overview-box-identity span a {
-  color: inherit;
+.overview-species-link {
+  color: var(--color-ink-soft);
+  font-style: italic;
   text-decoration-color: var(--color-line-strong);
   text-underline-offset: var(--space-half);
 }
 
-.overview-box-identity span a:is(:hover, :focus-visible) {
+.overview-species-link:is(:hover, :focus-visible) {
   color: var(--color-primary-hover);
   text-decoration-color: currentColor;
 }
 
-.overview-box-summary-priority.is-neutral {
-  --status-soft: var(--color-surface);
+.overview-box-summary-priority:not(.is-neutral) {
+  border: var(--space-half) solid var(--status-color);
 }
 
 .overview-zone-button {

@@ -223,6 +223,7 @@ export default function OverviewView({
     const target = speciesTarget?.(box.species_id);
     return target && onOpenSpecies ? (
       <a
+        className="overview-species-link"
         href={adminSpeciesPath(target)}
         onClick={(event) =>
           followOverviewLink(event, () => onOpenSpecies(target))

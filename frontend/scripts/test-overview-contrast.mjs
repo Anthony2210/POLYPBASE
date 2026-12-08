@@ -173,12 +173,12 @@ for (const control of controls) {
   test(`selected ${control.name} retains ink on status-soft and its intended selection cue`, () => {
     const base = expectDeclarations(control.selector, {
       border: '1px solid var(--status-ink)',
-      background: 'var(--status-soft)',
+      background:
+        'linear-gradient(to right, var(--status-soft), var(--color-surface))',
     });
     assert.equal(base.declarations.has('border-left'), false);
     const selected = expectDeclarations(`${control.selector}.is-active`, {
       color: 'var(--color-ink)',
-      background: 'var(--status-soft)',
       'border-color': 'var(--color-ink)',
     });
     if (control.name === 'summary') {
@@ -194,19 +194,25 @@ for (const control of controls) {
   });
 
   for (const status of control.statuses) {
-    test(`selected ${control.name} ${status} text meets WCAG AA normal-text contrast (4.5:1)`, (context) => {
-      const selected = rule(`${control.selector}.is-active`).declarations;
+    test(`${control.name} ${status} meets WCAG AA at both gradient stops`, (context) => {
       const localTokens = statusTokens(status);
-      const foreground = resolveTokens(selected.get('color'), localTokens);
-      const background = resolveTint(selected.get('background'), localTokens);
-      const ratio = contrast(foreground, background);
-      context.diagnostic(
-        `${control.name} ${status}: ${foreground} on ${background} = ${ratio.toFixed(12)}:1 (minimum 4.5:1)`,
-      );
-      assert.ok(
-        ratio >= 4.5,
-        `${control.name} ${status}: ${ratio}:1 is below 4.5:1`,
-      );
+      const backgrounds = [
+        resolveTint('var(--status-soft)', localTokens),
+        resolveTokens('var(--color-surface)', localTokens),
+      ];
+      const foregrounds = [
+        resolveTint('var(--status-ink)', localTokens),
+        resolveTokens('var(--color-ink)', localTokens),
+      ];
+      for (const foreground of foregrounds) {
+        for (const background of backgrounds) {
+          const ratio = contrast(foreground, background);
+          context.diagnostic(
+            `${status}: ${foreground} on ${background} = ${ratio.toFixed(2)}:1`,
+          );
+          assert.ok(ratio >= 4.5, `${status}: ${ratio}:1 is below AA`);
+        }
+      }
     });
   }
 }
@@ -263,4 +269,19 @@ test('selected and unselected controls preserve explicit keyboard-only focus ind
       active.declarations.get('outline-offset'),
     );
   }
+});
+
+test('counter labels are italic and cards use a neutral header with a status-colored frame', () => {
+  expectDeclarations('.overview-summary-actions span', {
+    'font-style': 'italic',
+  });
+  expectDeclarations('.overview-box-summary > header', {
+    background: 'var(--color-surface)',
+  });
+  expectDeclarations('.overview-box-summary-priority:not(.is-neutral)', {
+    border: 'var(--space-half) solid var(--status-color)',
+  });
+  expectDeclarations('.overview-filters, .overview-box-summary', {
+    border: '1px solid var(--color-line)',
+  });
 });
