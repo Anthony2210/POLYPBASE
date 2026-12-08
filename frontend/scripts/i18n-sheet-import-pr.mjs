@@ -8,7 +8,7 @@ import {
   importBranch,
   importStatusContext,
 } from './check-i18n-sections.mjs';
-import { readSections, statusDirectory } from './i18n-sections.mjs';
+import { readSections, roles, statusDirectory } from './i18n-sections.mjs';
 
 const title = 'chore(i18n): import reviewed translations';
 const baseBranch = 'main';
@@ -42,7 +42,8 @@ function readPublicationPlan(root, summaryPath) {
       Object.keys(row).length !== 2 ||
       typeof key !== 'string' ||
       !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(key) ||
-      !['en', 'ja'].includes(language)
+      typeof language !== 'string' ||
+      !Object.hasOwn(roles, language)
     )
       throw new Error('Invalid import summary entry.');
 

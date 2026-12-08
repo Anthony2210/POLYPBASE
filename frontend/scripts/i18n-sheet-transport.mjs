@@ -1,8 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
+  mainRows,
+  SECTIONS_HEADER,
   SECTIONS_TAB_TITLE,
+  TRANSLATIONS_HEADER,
   TRANSLATIONS_TAB_TITLE,
 } from './i18n-sheet-catalog.mjs';
+import { languages, REMARK_COLUMN } from './i18n-sheet-review.mjs';
 
 const MAIN = TRANSLATIONS_TAB_TITLE;
 const SECTIONS = SECTIONS_TAB_TITLE;
@@ -21,9 +25,14 @@ const SYNC_TITLES = [
   BACKUP,
   ...ARCHIVES,
 ];
-const WIDTH = 8;
-const REVIEW_COLUMNS = [3, 6];
-const STATUS_COLUMNS = [4, 7];
+const MAIN_WIDTH = TRANSLATIONS_HEADER.length;
+const SECTIONS_WIDTH = SECTIONS_HEADER.length;
+const ARCHIVE_WIDTH = 8;
+const REVIEW_COLUMNS = languages.map(([, column]) => column);
+const STATUS_COLUMNS = REVIEW_COLUMNS.map((column) => column + 1);
+const FR_STATUS_COLUMN = STATUS_COLUMNS[0];
+const ARCHIVE_EN_STATUS_COLUMN = 4;
+const ARCHIVE_STATUS_COLUMNS = [ARCHIVE_EN_STATUS_COLUMN, 7];
 const CORRECTION_NOTE =
   'Colonne historique. Son contenu n’est pas importé par le bot.';
 
@@ -32,17 +41,20 @@ const PROPERTIES =
 const GRID_DATA =
   'data(startRow,startColumn,rowData(values(userEnteredValue,note)))';
 export const CATALOG_FIELDS = `properties(locale),sheets(${PROPERTIES})`;
+export const PROTECTION_FIELDS =
+  'sheets(properties(sheetId,title),protectedRanges(protectedRangeId,description,range))';
 export const READ_FIELDS = `sheets(${PROPERTIES},merges,conditionalFormats,${GRID_DATA})`;
 const IMPORT_FIELDS = `sheets(${PROPERTIES},${GRID_DATA})`;
-const ARCHIVE_FIELDS = `sheets(${PROPERTIES},data(startRow,startColumn,rowData(values(userEnteredValue))))`;
+const VALUE_FIELDS = `sheets(${PROPERTIES},data(startRow,startColumn,rowData(values(userEnteredValue))))`;
 const WIDTH_FIELDS = `sheets(${PROPERTIES},data(startColumn,columnMetadata(pixelSize)))`;
 export const WRITE_FIELDS =
   'userEnteredValue,note,userEnteredFormat.textFormat.bold';
 export const SHEET_FIELDS = [
   CATALOG_FIELDS,
+  PROTECTION_FIELDS,
   READ_FIELDS,
   IMPORT_FIELDS,
-  ARCHIVE_FIELDS,
+  VALUE_FIELDS,
   WIDTH_FIELDS,
   WRITE_FIELDS,
 ];
@@ -50,12 +62,7 @@ export const SHEET_FIELDS = [
 const quote = (title) => `'${title.replaceAll("'", "''")}'`;
 const a1 = (title, columns) => `${quote(title)}${columns ? `!${columns}` : ''}`;
 const columnLetter = (index) => 'ABCDEFGH'[index];
-const importRanges = ({ title, gridProperties: { columnCount } }) => [
-  a1(title, `A:${columnLetter(Math.min(columnCount, 5) - 1)}`),
-  ...(columnCount >= 7
-    ? [a1(title, `G:${columnLetter(Math.min(columnCount, WIDTH) - 1)}`)]
-    : []),
-];
+const importRanges = (title) => [a1(title, 'A:F'), a1(title, 'H:I')];
 
 function enteredCell(cell) {
   const value = cell?.userEnteredValue;
@@ -81,7 +88,7 @@ function readCells(blocks = []) {
 function tabValues(tab, width, { redactCorrection = false } = {}) {
   return (tab?.cells ?? []).map((row) => {
     const values = Array.from({ length: width }, (_, index) => {
-      if (redactCorrection && index === 5) return '';
+      if (redactCorrection && index === REMARK_COLUMN) return '';
       const cell = row[index]?.value;
       return (
         cell?.stringValue ??
@@ -98,9 +105,8 @@ function tabValues(tab, width, { redactCorrection = false } = {}) {
 
 function reviewNotes(tab) {
   return (tab?.cells ?? []).map((row) =>
-    Array.from({ length: WIDTH }, (_, index) =>
-      REVIEW_COLUMNS.includes(index) ? (row[index]?.note ?? '') : '',
-    ),
+    // Sync also reads pre-migration notes at their old column positions.
+    Array.from({ length: MAIN_WIDTH }, (_, index) => row[index]?.note ?? ''),
   );
 }
 
@@ -146,11 +152,11 @@ export function createTabReader(call) {
       const archive = tabs.get(archiveTitle);
       const width = Math.min(
         archive.properties.gridProperties.columnCount,
-        WIDTH,
+        ARCHIVE_WIDTH,
       );
       const rows = await read(
         [a1(archiveTitle, width === 1 ? 'A:A' : 'A:B')],
-        ARCHIVE_FIELDS,
+        VALUE_FIELDS,
       );
       assertSameSheet(archive.properties, rows.sheets?.[0]);
       archive.cells = readCells(rows.sheets[0].data);
@@ -171,8 +177,24 @@ export function createTabReader(call) {
       (title) => title !== BACKUP && !ARCHIVES.includes(title),
     );
     if (owned.length) {
+      if (importOnly) {
+        const main = properties.get(MAIN);
+        if (main.gridProperties.columnCount < MAIN_WIDTH)
+          throw new Error('Unexpected translations tab header');
+        // In the old layout F held private remarks. Check for the new French
+        // status header before requesting any data from that column.
+        const header = await read([a1(MAIN, 'D1:D1')], VALUE_FIELDS);
+        const sheet = header.sheets?.[0];
+        assertSameSheet(main, sheet);
+        const frenchStatus = readCells(sheet.data)[0]?.[FR_STATUS_COLUMN];
+        if (
+          frenchStatus?.value?.stringValue !==
+          TRANSLATIONS_HEADER[FR_STATUS_COLUMN]
+        )
+          throw new Error('Unexpected translations tab header');
+      }
       const ranges = owned.flatMap((title) =>
-        importOnly ? importRanges(properties.get(title)) : [a1(title)],
+        importOnly ? importRanges(title) : [a1(title)],
       );
       const data = await read(ranges, importOnly ? IMPORT_FIELDS : READ_FIELDS);
       const sheets = new Map(
@@ -202,10 +224,9 @@ export function createTabReader(call) {
       const tab = tabs.get(MAIN);
       if (!tab)
         throw new MissingTabError(`tab ${JSON.stringify(MAIN)} is missing`);
-      return {
-        values: tabValues(tab, WIDTH, { redactCorrection: true }),
-        reviewNotes: reviewNotes(tab),
-      };
+      const values = tabValues(tab, MAIN_WIDTH, { redactCorrection: true });
+      mainRows(values, { importOnly: true });
+      return { values, reviewNotes: reviewNotes(tab) };
     },
   };
 }
@@ -225,13 +246,14 @@ const range = (
 });
 
 function writeGrid(sheetId, height, width, rows, { main, notes } = {}) {
+  const dataWidth = main ? MAIN_WIDTH : SECTIONS_WIDTH;
   return {
     updateCells: {
       range: range(sheetId, 0, height, 0, width),
       fields: WRITE_FIELDS,
       // A ranged UpdateCells clears the masked fields outside the supplied rows.
       rows: rows.map((row, i) => ({
-        values: Array.from({ length: WIDTH }, (_, j) => {
+        values: Array.from({ length: dataWidth }, (_, j) => {
           const cell = {};
           const value = row[j];
           if (value != null && value !== '') {
@@ -248,7 +270,7 @@ function writeGrid(sheetId, height, width, rows, { main, notes } = {}) {
             cell.userEnteredFormat = { textFormat: { bold: true } };
           if (main) {
             const note =
-              i === 0 && j === 5
+              i === 0 && j === REMARK_COLUMN
                 ? CORRECTION_NOTE
                 : REVIEW_COLUMNS.includes(j)
                   ? notes?.[i]?.[j]
@@ -362,7 +384,8 @@ export function updateRequests(snapshot, layout) {
     const grid = before?.properties.gridProperties;
     const freeze = { frozenRowCount: 1, frozenColumnCount: 2 };
     const rowCount = Math.max(rows.length, grid?.rowCount ?? 1000);
-    const columnCount = Math.max(WIDTH, grid?.columnCount ?? 26);
+    const width = main ? MAIN_WIDTH : SECTIONS_WIDTH;
+    const columnCount = Math.max(width, grid?.columnCount ?? 26);
     if (!grid) {
       requests.push({
         addSheet: {
@@ -407,9 +430,9 @@ export function updateRequests(snapshot, layout) {
           },
         });
     }
-    for (const [i, pixelSize] of (
-      tabs.get(snapshot.archiveTitle)?.widths ?? []
-    ).entries()) {
+    const widths = [...(tabs.get(snapshot.archiveTitle)?.widths ?? [])];
+    widths.splice(FR_STATUS_COLUMN, 0, widths[ARCHIVE_EN_STATUS_COLUMN]);
+    for (const [i, pixelSize] of widths.entries()) {
       if (Number.isInteger(pixelSize) && pixelSize > 0)
         requests.push({
           updateDimensionProperties: {
@@ -423,6 +446,21 @@ export function updateRequests(snapshot, layout) {
             fields: 'pixelSize',
           },
         });
+    }
+    const previousFrenchStatus = before?.cells[0]?.[FR_STATUS_COLUMN]?.value;
+    if (
+      previousFrenchStatus?.stringValue ===
+      TRANSLATIONS_HEADER[REVIEW_COLUMNS[1]]
+    ) {
+      // Old dropdown columns now contain translation text, not statuses.
+      for (const column of ARCHIVE_STATUS_COLUMNS) {
+        if (column < grid.columnCount)
+          requests.push({
+            setDataValidation: {
+              range: range(sheetId, 0, rowCount, column, column + 1),
+            },
+          });
+      }
     }
     requests.push(
       ...statusRequests(
@@ -441,33 +479,41 @@ export function updateRequests(snapshot, layout) {
   return requests;
 }
 
-/** Recheck the catalog inputs and backup identity immediately before writing. */
+/** Recheck the inputs under protection before rebuilding the existing main tab. */
 export async function syncCatalogTabs(client, buildTabs) {
   const first = await client.snapshot(SYNC_TITLES);
-  const main = first.tabs.get(MAIN);
-  const layout = buildTabs({
-    previousTranslations: tabValues(main, WIDTH),
-    previousSections: tabValues(first.tabs.get(SECTIONS), WIDTH),
-    archiveRows: tabValues(first.tabs.get(first.archiveTitle), 2),
-    locale: first.locale,
-    legacyRows: tabValues(first.tabs.get(LEGACY), 10),
-    legacyBackupRows: tabValues(first.tabs.get(LEGACY_BACKUP), 10),
-    reviewNotes: reviewNotes(main),
-  });
-  const latest = await client.snapshot(SYNC_TITLES);
-  for (const title of SYNC_TITLES) {
-    if (!isDeepStrictEqual(first.tabs.get(title), latest.tabs.get(title)))
+  const rebuild = async () => {
+    const latest = await client.snapshot(SYNC_TITLES);
+    for (const title of SYNC_TITLES) {
+      if (!isDeepStrictEqual(first.tabs.get(title), latest.tabs.get(title)))
+        return {
+          aborted: true,
+          reason: `tab ${JSON.stringify(title)} changed since the first read; aborting without writing`,
+        };
+    }
+    if (first.locale !== latest.locale)
       return {
         aborted: true,
-        reason: `tab ${JSON.stringify(title)} changed since the first read; aborting without writing`,
+        reason:
+          'spreadsheet locale changed since the first read; aborting without writing',
       };
-  }
-  if (first.locale !== latest.locale)
-    return {
-      aborted: true,
-      reason:
-        'spreadsheet locale changed since the first read; aborting without writing',
-    };
-  await client.writeTabs(latest, layout);
-  return { ...layout, aborted: false };
+    const main = latest.tabs.get(MAIN);
+    const layout = buildTabs({
+      previousTranslations: tabValues(main, MAIN_WIDTH),
+      previousSections: tabValues(latest.tabs.get(SECTIONS), SECTIONS_WIDTH),
+      archiveRows: tabValues(latest.tabs.get(latest.archiveTitle), 2),
+      locale: latest.locale,
+      legacyRows: tabValues(latest.tabs.get(LEGACY), 10),
+      legacyBackupRows: tabValues(latest.tabs.get(LEGACY_BACKUP), 10),
+      reviewNotes: reviewNotes(main),
+    });
+    await client.writeTabs(latest, layout);
+    return { ...layout, aborted: false };
+  };
+  const main = first.tabs.get(MAIN);
+  // With no main tab there is nothing to protect. Re-read before submitting the
+  // atomic add-and-populate batch; a newly appeared main tab aborts this run.
+  return main
+    ? client.withMainTabProtection(main.properties.sheetId, rebuild)
+    : rebuild();
 }

@@ -34,7 +34,8 @@ const cliPath = join(scriptsDirectory, 'i18n-sheet-sync-cli.mjs');
 const order = ['demo-widgets', 'demo-alpha'];
 const inventory = () => readSections(fixtureDirectory);
 const metadata = readSheetSectionMetadata(fixtureDirectory);
-const columns = { en: 3, ja: 6 };
+const columns = { fr: 2, en: 4, ja: 7 };
+const remarkColumn = 6;
 const hintKey = 'demoWidgetHint';
 const editedJapanese = '  ヘルプ: {name} (v2)\n';
 const sectionPath = 'src/i18n/sections/demo-widgets.ts';
@@ -133,8 +134,18 @@ test('catalog follows journey order, sorts keys, merges groups and retains remar
       ],
     ],
   });
-  assert.deepEqual(translations[0], TRANSLATIONS_HEADER);
-  assert.ok(translations.every((row) => row.length === 8));
+  assert.deepEqual(translations[0], [
+    'Section',
+    'Keys',
+    '🇫🇷',
+    'Validation 🇫🇷',
+    '🇬🇧',
+    'Validation 🇬🇧',
+    'Correction',
+    '🇯🇵',
+    'Validation 🇯🇵',
+  ]);
+  assert.ok(translations.every((row) => row.length === 9));
   assert.deepEqual(
     translations.slice(1).map((row) => row.slice(0, 2)),
     [
@@ -149,16 +160,16 @@ test('catalog follows journey order, sorts keys, merges groups and retains remar
     ],
   );
   assert.deepEqual(
-    translations.slice(1).map((row) => [row[4], row[5], row[7]]),
+    translations.slice(1).map((row) => [row[3], row[5], row[6], row[8]]),
     [
-      ['À vérifier', '', 'À vérifier'],
-      ['Fait', '', 'Fait'],
-      ['À vérifier', '', ''],
-      ['À vérifier', '', 'À vérifier'],
-      ['À vérifier', '', 'À vérifier'],
-      ['À vérifier', '', 'Fait'],
-      ['Fait', '', ''],
-      ['Fait', '', ''],
+      ['Fait', 'À vérifier', '', 'À vérifier'],
+      ['Fait', 'Fait', '', 'Fait'],
+      ['Fait', 'À vérifier', '', ''],
+      ['Fait', 'À vérifier', '', 'À vérifier'],
+      ['Fait', 'À vérifier', '', 'À vérifier'],
+      ['Fait', 'À vérifier', '', 'Fait'],
+      ['Fait', 'Fait', '', ''],
+      ['Fait', 'Fait', '', ''],
     ],
   );
   assert.deepEqual(sections[0], SECTIONS_HEADER);
@@ -182,8 +193,8 @@ test('catalog follows journey order, sorts keys, merges groups and retains remar
   ]);
   assert.deepEqual(unknownSections, []);
   for (const [status, text, formula] of [
-    ['E', 'D', sections[1][2]],
-    ['H', 'G', sections[1][3]],
+    ['F', 'E', sections[1][2]],
+    ['I', 'H', sections[1][3]],
   ]) {
     const tab = "'Traductions i18n'!";
     assert.ok(formula.startsWith('='));
@@ -213,6 +224,52 @@ test('archive orders old keys ahead of new keys even when its section cells are 
   assert.match(sections[1][2], /COUNTIFS\([^)]*;"Fait";[^)]*;"<>"\)/);
 });
 
+test('a note-free legacy main tab keeps removed rows across syncs without importing them', () => {
+  const data = inventory();
+  const oldRows = [
+    ['Ancienne section', 'removedOne', 'Ancien', 'Old', '', '', '以前', ''],
+    ['', 'removedTwo', 'Abandonné', 'Obsolete', '', '', '', ''],
+  ];
+  const first = catalog(data, {
+    previousTranslations: [
+      TRANSLATIONS_HEADER.filter((_, column) => column !== columns.fr + 1),
+      ...oldRows,
+    ],
+  });
+  const expected = [
+    [
+      "Retirées de l'app",
+      'removedOne',
+      'Ancien',
+      '',
+      'Old',
+      '',
+      '',
+      '以前',
+      '',
+    ],
+    ['', 'removedTwo', 'Abandonné', '', 'Obsolete', '', '', '', ''],
+  ];
+  assert.deepEqual(first.translations.slice(-2), expected);
+
+  const second = catalog(data, {
+    previousTranslations: first.translations,
+    reviewNotes: first.reviewNotes,
+  });
+  assert.deepEqual(second.translations.slice(-2), expected);
+
+  approve(second.translations, 'removedOne', 'en');
+  approve(second.translations, 'removedTwo', 'en');
+  approve(second.translations, hintKey, 'en');
+  const { plans, refused, skipped } = planImport(
+    { values: second.translations, reviewNotes: second.reviewNotes },
+    data,
+  );
+  assert.deepEqual(planPairs(plans), [`${hintKey}.en`]);
+  assert.deepEqual(refused, []);
+  assert.deepEqual(skipped, []);
+});
+
 test('legacy decisions and private remarks migrate before deleting either old review tab', () => {
   const data = inventory();
   const legacy = readSheetSnapshot(
@@ -220,20 +277,20 @@ test('legacy decisions and private remarks migrate before deleting either old re
   ).values;
   const [header, approval, remark, stale, retired] = legacy;
   const previous = catalog(data);
-  rowFor(previous.translations, hintKey)[5] = 'Existing remark';
+  rowFor(previous.translations, hintKey)[remarkColumn] = 'Existing remark';
   const rebuilt = catalog(data, {
     previousTranslations: previous.translations,
     reviewNotes: previous.reviewNotes,
     legacyRows: [header, approval, stale],
     legacyBackupRows: [header, remark],
   });
-  assert.equal(rowFor(rebuilt.translations, hintKey)[4], 'Fait');
+  assert.equal(rowFor(rebuilt.translations, hintKey)[columns.en + 1], 'Fait');
   assert.equal(
-    rowFor(rebuilt.translations, hintKey)[5],
+    rowFor(rebuilt.translations, hintKey)[remarkColumn],
     'Existing remark\n[EN] looks good\n[JA] à relire',
   );
   assert.equal(
-    rowFor(rebuilt.translations, 'demoWidgetNotice')[4],
+    rowFor(rebuilt.translations, 'demoWidgetNotice')[columns.en + 1],
     'À vérifier',
   );
   assert.throws(
@@ -272,14 +329,14 @@ test('export preserves pending reviewer text and decisions by key, not row numbe
     'en',
     '  Help for {name} (reviewed).  ',
   );
-  hint[6] = editedJapanese;
-  hint[7] = 'Refusé';
+  hint[columns.ja] = editedJapanese;
+  hint[columns.ja + 1] = 'Refusé';
   const rebuilt = catalog(inventory(), {
     previousTranslations: previous.translations,
     reviewNotes: previous.reviewNotes,
   });
-  assert.deepEqual(rowFor(rebuilt.translations, hintKey).slice(3), [
-    hint[3],
+  assert.deepEqual(rowFor(rebuilt.translations, hintKey).slice(columns.en), [
+    hint[columns.en],
     'Fait',
     '',
     editedJapanese,
@@ -295,7 +352,7 @@ test('export preserves pending reviewer text and decisions by key, not row numbe
   );
   assert.deepEqual(refused, []);
   assert.deepEqual(planPairs(plans), [`${hintKey}.en`]);
-  assert.equal(plans[0].newValue, hint[3]);
+  assert.equal(plans[0].newValue, hint[columns.en]);
 });
 
 for (const [source, language] of [
@@ -311,7 +368,7 @@ for (const [source, language] of [
     data.entries.get(hintKey).values[source] += ' (new source)';
     // JA must be compared with the repo EN, not the editable EN cell.
     if (language === 'ja')
-      rowFor(previous.translations, hintKey)[3] =
+      rowFor(previous.translations, hintKey)[columns.en] =
         data.entries.get(hintKey).values.en;
     const rebuilt = catalog(data, {
       previousTranslations: previous.translations,
@@ -328,9 +385,9 @@ test('import applies Fait to main text, ignoring Correction and Refusé', () => 
   const data = inventory();
   const snapshot = cleanSnapshot(data);
   const row = rowFor(snapshot.values, hintKey);
-  row[5] = '=privateHistoricalCorrection()';
-  row[3] = 0;
-  row[4] = 'Refusé';
+  row[remarkColumn] = '=privateHistoricalCorrection()';
+  row[columns.en] = 0;
+  row[columns.en + 1] = 'Refusé';
   const { plans, refused } = planImport(snapshot, data);
   assert.deepEqual(refused, []);
   assert.deepEqual(planPairs(plans), [`${hintKey}.ja`, 'demoWidgetNotice.en']);
@@ -347,7 +404,7 @@ test('import rejects the old queue schema', () => {
 test('an approval without its baseline note cannot be imported', () => {
   const snapshot = reviewSnapshot(catalog(), [hintKey]);
   approve(snapshot.values, hintKey, 'en', 'Revised help for {name}.');
-  snapshot.reviewNotes[1][3] = '';
+  snapshot.reviewNotes[1][columns.en] = '';
   assert.deepEqual(planImport(snapshot, inventory()).plans, []);
 });
 
@@ -385,7 +442,7 @@ for (const [changedLanguage, approvedLanguage] of [
       changedLanguage === 'fr' ||
       (changedLanguage === 'en' && approvedLanguage === 'ja')
     )
-      row[changedLanguage === 'fr' ? 2 : 3] =
+      row[columns[changedLanguage]] =
         data.entries.get(hintKey).values[changedLanguage];
     if (changedLanguage === approvedLanguage)
       row[columns[approvedLanguage]] = 'Stale reviewer text for {name}.';
@@ -399,7 +456,7 @@ for (const [changedLanguage, approvedLanguage] of [
 test('import reports moved and removed keys without applying them to replacements', () => {
   const snapshot = reviewSnapshot(catalog(), [hintKey]);
   const row = snapshot.values[1];
-  row[4] = 'Fait';
+  row[columns.en + 1] = 'Fait';
   row[1] = 'demoWidgetRetired';
   snapshot.values.push([...row]);
   snapshot.values[2][1] = 'demoWidgetRemoved';
@@ -468,6 +525,41 @@ test('import apply updates only the edited literal and review records; dry-run w
       ),
     );
     assert.deepEqual(planImport(cleanSnapshot(after), after).plans, []);
+  });
+});
+
+test('a French Fait edit resets both dependent review records with current source hashes', () => {
+  withTemporaryCopy((copy) => {
+    const before = readSections(copy);
+    const key = 'demoWidgetDone';
+    const original = before.entries.get(key);
+    assert.equal(original.statuses.en.status, 'validated');
+    assert.equal(original.statuses.ja.status, 'validated');
+    const snapshot = reviewSnapshot(catalog(before), [key]);
+    const revised = 'Le widget est prêt.';
+    approve(snapshot.values, key, 'fr', revised);
+    approve(snapshot.values, key, 'en', 'The widget is ready.');
+    approve(snapshot.values, key, 'ja', 'ウィジェットの準備ができました。');
+
+    const { plans, refused } = planImport(snapshot, before);
+    assert.deepEqual(refused, []);
+    assert.deepEqual(planPairs(plans), [`${key}.fr`]);
+    applyImport(plans, copy, { write: true });
+
+    const after = readSections(copy);
+    assert.deepEqual(after.warnings, before.warnings);
+    const updated = after.entries.get(key);
+    assert.deepEqual(updated.values, { ...original.values, fr: revised });
+    assert.deepEqual(updated.statuses, {
+      fr: {
+        status: 'validated',
+        source_sha256: sha256(revised),
+        reviewer: 'french-reviewer',
+        sheet_text_sha256: sha256(revised),
+      },
+      en: { status: 'ai', source_sha256: sha256(revised) },
+      ja: { status: 'ai', source_sha256: sha256(original.values.en) },
+    });
   });
 });
 
@@ -549,7 +641,7 @@ test('CLI export accepts a local main snapshot without printing reviewer content
   withTemporaryCopy((copy) => {
     const snapshot = cleanSnapshot();
     const historicalCorrection = 'Private historical correction';
-    rowFor(snapshot.values, hintKey)[5] = historicalCorrection;
+    rowFor(snapshot.values, hintKey)[remarkColumn] = historicalCorrection;
     const path = saveSnapshot(copy, snapshot);
     assert.deepEqual(readSheetSnapshot(path), snapshot);
     const output = runCli([
@@ -589,7 +681,7 @@ test('CLI import applies a local snapshot and publishes only key and language in
     const summary = join(copy, 'summary.json');
     const snapshot = cleanSnapshot();
     const privateCorrection = 'Private reviewer input from the old workflow';
-    rowFor(snapshot.values, hintKey)[5] = privateCorrection;
+    rowFor(snapshot.values, hintKey)[remarkColumn] = privateCorrection;
     const snapshotPath = saveSnapshot(copy, snapshot);
     const output = runCli([
       'import',

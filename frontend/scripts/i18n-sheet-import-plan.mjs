@@ -12,6 +12,7 @@ import {
   DONE,
   languages,
   readReviewNote,
+  RETIRED_SECTION,
 } from './i18n-sheet-review.mjs';
 
 function correctionError(value, source) {
@@ -32,15 +33,18 @@ function correctionError(value, source) {
   return null;
 }
 
-/** Plan only explicit Fait decisions with a current export baseline. Column F is never read. */
+/** Plan only explicit Fait decisions with a current export baseline. The remarks column is never read. */
 export function planImport(snapshot, inventory, retirements = {}) {
   const rows = mainRows(snapshot, { importOnly: true });
   const plans = [];
   const refused = [];
   const skipped = [];
   const seen = new Set();
+  let retired = false;
   for (const [i, row] of rows.entries()) {
-    if (!i || !row[1]) continue;
+    if (!i) continue;
+    if (row[0]) retired = row[0] === RETIRED_SECTION;
+    if (retired || !row[1]) continue;
     const key = row[1];
     const entry = inventory.entries.get(key);
     if (seen.has(key)) {
@@ -48,6 +52,12 @@ export function planImport(snapshot, inventory, retirements = {}) {
       continue;
     }
     seen.add(key);
+    let changedFrench = false;
+    const frenchNote = readReviewNote(
+      snapshot.reviewNotes?.[i]?.[2],
+      key,
+      'fr',
+    );
     for (const [language, column] of languages) {
       if (row[column + 1] !== DONE) continue;
       const id = `row ${i + 1} ${language}`;
@@ -78,7 +88,10 @@ export function planImport(snapshot, inventory, retirements = {}) {
       if (
         !note ||
         note.source !== current.source ||
-        note.target !== current.target
+        note.target !== current.target ||
+        (language === 'ja' &&
+          frenchNote &&
+          frenchNote.target !== sha256(entry.values.fr))
       ) {
         skipped.push({
           id,
@@ -89,6 +102,14 @@ export function planImport(snapshot, inventory, retirements = {}) {
       const value = row[column];
       const oldValue = entry.values[language];
       const changed = value !== oldValue;
+      if (changedFrench) {
+        skipped.push({
+          id,
+          reason:
+            'French source is being changed by this import; recheck translations after sync',
+        });
+        continue;
+      }
       if (!changed && current.status === DONE) continue;
       if (
         language === 'ja' &&
@@ -109,6 +130,7 @@ export function planImport(snapshot, inventory, retirements = {}) {
         continue;
       }
       const section = posix.basename(entry.path, '.ts');
+      changedFrench = language === 'fr' && changed;
       plans.push({
         section,
         sectionPath: entry.path,
@@ -121,10 +143,27 @@ export function planImport(snapshot, inventory, retirements = {}) {
         oldStatus,
         newStatus: {
           status: 'validated',
-          source_sha256: sha256(entry.values[sourceLanguages[language]]),
+          source_sha256: sha256(
+            language === 'fr' ? value : entry.values[sourceLanguages[language]],
+          ),
           reviewer: roles[language],
           ...(changed ? { sheet_text_sha256: sha256(value) } : {}),
         },
+        ...(changedFrench
+          ? {
+              resetStatuses: {
+                en: { status: 'ai', source_sha256: sha256(value) },
+                ...(entry.statuses.ja
+                  ? {
+                      ja: {
+                        status: 'ai',
+                        source_sha256: sha256(entry.values.en),
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       });
     }
   }

@@ -1,9 +1,13 @@
-import { createSign } from 'node:crypto';
+import { createSign, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { buildCatalogTabs } from './i18n-sheet-catalog.mjs';
+import {
+  buildCatalogTabs,
+  TRANSLATIONS_TAB_TITLE,
+} from './i18n-sheet-catalog.mjs';
 import {
   createTabReader,
+  PROTECTION_FIELDS,
   syncCatalogTabs,
   updateRequests,
 } from './i18n-sheet-transport.mjs';
@@ -11,6 +15,7 @@ import {
 export {
   CATALOG_FIELDS,
   MissingTabError,
+  PROTECTION_FIELDS,
   READ_FIELDS,
   SHEET_FIELDS,
   WRITE_FIELDS,
@@ -79,6 +84,7 @@ export function resolveConfig(env) {
   ) {
     return {
       spreadsheetId,
+      serializedActions: env.GITHUB_ACTIONS === 'true',
       auth: {
         mode: 'wif',
         provider: env.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER.trim(),
@@ -213,6 +219,173 @@ export async function getAccessToken(config, fetchImpl = fetch) {
     : keyAccessToken(config.auth, fetchImpl, scope);
 }
 
+const LOCK_PREFIX = 'polypbase:i18n-sheet-sync:v1:';
+const LOCK_MARKER =
+  /^polypbase:i18n-sheet-sync:v1:(\d{13}):[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(:actions)?$/;
+// Longer than the Actions job timeout; do not remove an in-flight run's lock.
+const STALE_LOCK_AGE_MS = 30 * 60 * 1000;
+const deleteProtection = (protectedRangeId) => ({
+  deleteProtectedRange: { protectedRangeId },
+});
+
+function createMainTabProtection(call, batchUpdate, config) {
+  async function listProtections() {
+    const { sheets = [] } = await call(
+      `?fields=${PROTECTION_FIELDS}`,
+      {},
+      'read sync protections',
+    );
+    return sheets;
+  }
+
+  function syncLocks(sheets) {
+    const backup = `${TRANSLATIONS_TAB_TITLE} (sauvegarde)`;
+    return sheets
+      .filter(
+        ({ properties: { title } }) =>
+          title === TRANSLATIONS_TAB_TITLE || title === backup,
+      )
+      .flatMap(({ protectedRanges = [] }) => protectedRanges)
+      .flatMap(({ protectedRangeId, description, range }) => {
+        const match = LOCK_MARKER.exec(description);
+        if (
+          !match ||
+          !Number.isInteger(protectedRangeId) ||
+          !range ||
+          Object.keys(range).some((key) => key !== 'sheetId')
+        )
+          return [];
+        return [
+          {
+            protectedRangeId,
+            createdAt: Number(match[1]),
+            fromActions: Boolean(match[2]),
+          },
+        ];
+      });
+  }
+
+  async function release(description, id) {
+    const failures = [];
+    let ids;
+    try {
+      // duplicateSheet can copy protections under fresh IDs. Find this run's
+      // marker again even when the rebuild response was lost.
+      const sheets = await listProtections();
+      ids = sheets.flatMap(({ protectedRanges = [] }) =>
+        protectedRanges
+          .filter((entry) => entry.description === description)
+          .map(({ protectedRangeId }) => protectedRangeId)
+          .filter(Number.isInteger),
+      );
+    } catch (error) {
+      failures.push(error);
+      ids = id == null ? [] : [id];
+    }
+    for (const protectionId of new Set(ids)) {
+      try {
+        await batchUpdate(
+          [deleteProtection(protectionId)],
+          'release sync protection',
+        );
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length)
+      throw new Error(
+        `Could not confirm sync protection cleanup: ${failures.map((error) => error.message).join('; ')}`,
+      );
+  }
+
+  return async function withMainTabProtection(sheetId, work) {
+    if (config.readOnly)
+      throw new Error('Cannot protect with a read-only client');
+    const bot = (
+      config.auth.mode === 'wif'
+        ? config.auth.serviceAccount
+        : config.auth.clientEmail
+    )?.trim();
+    if (!bot) throw new Error('No bot account for sync protection');
+
+    const sheets = await listProtections();
+    if (
+      !sheets.some(
+        ({ properties }) =>
+          properties.title === TRANSLATIONS_TAB_TITLE &&
+          properties.sheetId === sheetId,
+      )
+    )
+      throw new Error(
+        'Main tab changed before acquiring sync protection; retry the sync',
+      );
+    const now = Date.now();
+    const locks = syncLocks(sheets);
+    // The main Actions workflow serializes runs, so a preceding Actions lock
+    // is a crash leftover even if the replacement run starts immediately.
+    const serialized = config.serializedActions;
+    if (
+      locks.some(
+        ({ createdAt, fromActions }) =>
+          !(serialized && fromActions) && now - createdAt < STALE_LOCK_AGE_MS,
+      )
+    )
+      throw new Error(
+        'Another sync protection is still active; retry the sync later',
+      );
+    if (locks.length)
+      await batchUpdate(
+        locks.map(({ protectedRangeId }) => deleteProtection(protectedRangeId)),
+        'remove stale sync protections',
+      );
+
+    const description = `${LOCK_PREFIX}${now}:${randomUUID()}${serialized ? ':actions' : ''}`;
+    let id;
+    let result;
+    let failure;
+    let cleanupFailure;
+    try {
+      // Unbounded GridRange protects the whole tab, including new rows/columns.
+      // Google Sheets owners can still edit, regardless of the editor list.
+      const { replies } = await batchUpdate(
+        [
+          {
+            addProtectedRange: {
+              protectedRange: {
+                range: { sheetId },
+                description,
+                warningOnly: false,
+                editors: { users: [bot], domainUsersCanEdit: false },
+              },
+            },
+          },
+        ],
+        'acquire sync protection',
+      );
+      id = replies?.[0]?.addProtectedRange?.protectedRange?.protectedRangeId;
+      if (!Number.isInteger(id))
+        throw new Error('Sync protection acquisition returned no ID');
+      result = await work();
+    } catch (error) {
+      failure = error;
+    } finally {
+      try {
+        // If acquisition failed ambiguously, the unique marker is still known.
+        await release(description, id);
+      } catch (cleanupError) {
+        cleanupFailure = cleanupError;
+      }
+    }
+    if (failure && cleanupFailure)
+      throw new AggregateError(
+        [failure, cleanupFailure],
+        `${failure.message}; ${cleanupFailure.message}`,
+      );
+    if (failure || cleanupFailure) throw failure ?? cleanupFailure;
+    return result;
+  };
+}
+
 /** Read only owned cells; use a read-only OAuth scope for import. */
 export async function createSheetsClient(config, fetchImpl = fetch) {
   const token = await getAccessToken(config, fetchImpl);
@@ -221,20 +394,24 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
   const call = (path, options, what) =>
     request(fetchImpl, `${base}${path}`, { headers, ...options }, what);
 
+  const batchUpdate = (requests, what) =>
+    call(
+      ':batchUpdate',
+      {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ requests }),
+      },
+      what,
+    );
+
   return {
     ...createTabReader(call),
+    withMainTabProtection: createMainTabProtection(call, batchUpdate, config),
     async writeTabs(before, layout) {
       if (config.readOnly)
         throw new Error('Cannot write with a read-only client');
-      await call(
-        ':batchUpdate',
-        {
-          method: 'POST',
-          headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({ requests: updateRequests(before, layout) }),
-        },
-        'write bot tabs',
-      );
+      await batchUpdate(updateRequests(before, layout), 'write bot tabs');
     },
   };
 }

@@ -8,6 +8,8 @@ import {
   PENDING,
   readReviewNote,
   REJECTED,
+  REMARK_COLUMN,
+  RETIRED_SECTION,
   reviewStatus,
   writeReviewNote,
 } from './i18n-sheet-review.mjs';
@@ -25,6 +27,7 @@ export const TRANSLATIONS_HEADER = [
   'Section',
   'Keys',
   '🇫🇷',
+  'Validation 🇫🇷',
   '🇬🇧',
   'Validation 🇬🇧',
   'Correction',
@@ -67,28 +70,54 @@ export function mainRows(values, { importOnly = false } = {}) {
   const rows = Array.isArray(values) ? values : values?.values;
   if (!Array.isArray(rows))
     throw new Error('Expected an array of translation rows');
+  const legacy = TRANSLATIONS_HEADER.filter((_, i) => i !== 3);
+  if (
+    !importOnly &&
+    rows[0]?.length === legacy.length &&
+    legacy.every((name, i) => rows[0][i] === name)
+  )
+    return [TRANSLATIONS_HEADER, ...rows.slice(1).map(insertFrenchStatus)];
   if (
     rows.length &&
     (rows[0].length !== TRANSLATIONS_HEADER.length ||
       !TRANSLATIONS_HEADER.every(
-        (header, i) => (importOnly && i === 5) || rows[0][i] === header,
+        (header, i) =>
+          (importOnly && i === REMARK_COLUMN) || rows[0][i] === header,
       ))
   )
     throw new Error('Unexpected translations tab header');
   return rows;
 }
 
+const insertFrenchStatus = (row) => [...row.slice(0, 3), '', ...row.slice(3)];
+
 function snapshotByKey(rows, notes) {
+  const normalized = mainRows(rows);
   const byKey = new Map();
-  for (const [i, row] of mainRows(rows).entries()) {
-    if (!i || !row[1]) continue;
+  const retired = [];
+  let isRetired = false;
+  for (const [i, row] of normalized.entries()) {
+    if (!i) continue;
+    if (row[0]) isRetired = row[0] === RETIRED_SECTION;
+    if (!row[1]) continue;
+    const prior = {
+      row,
+      notes:
+        normalized === rows || !notes[i]
+          ? notes[i]
+          : insertFrenchStatus(notes[i]),
+    };
+    if (isRetired) {
+      retired.push(prior);
+      continue;
+    }
     if (byKey.has(row[1]))
       throw new Error(
         'Translations tab contains duplicate keys; resolve before syncing',
       );
-    byKey.set(row[1], { row, notes: notes[i] });
+    byKey.set(row[1], prior);
   }
-  return byKey;
+  return { byKey, retired };
 }
 
 function archiveKeyOrder(rows) {
@@ -170,7 +199,7 @@ function pendingReview(old, key, language, column, current) {
     targetHash(text) === current.target
   )
     return null;
-  const sourceColumn = sourceLanguages[language] === 'fr' ? 2 : 3;
+  const sourceColumn = sourceLanguages[language] === 'fr' ? 2 : 4;
   const oldSource = previous?.source ?? targetHash(old.row[sourceColumn] ?? '');
   return {
     text,
@@ -207,7 +236,7 @@ function mergeReview(review, legacy, entry, language, previous, current) {
     );
   const stale =
     legacy.fr !== entry.values.fr ||
-    (language === 'ja' && targetHash(previous?.row[3]) !== current.source) ||
+    (language === 'ja' && targetHash(previous?.row[4]) !== current.source) ||
     legacy.text !== entry.values[language];
   return { text, status, stale: stale || Boolean(review?.stale) };
 }
@@ -253,7 +282,10 @@ export function buildCatalogTabs(
   } = {},
 ) {
   const remarks = remarksByName(previousSections);
-  const previous = snapshotByKey(previousTranslations, reviewNotes);
+  const { byKey: previous, retired } = snapshotByKey(
+    previousTranslations,
+    reviewNotes,
+  );
   const legacy = legacyReviews(legacyRows);
   for (const [id, review] of legacyReviews(legacyBackupRows)) {
     if (!legacy.has(id) && inventory.entries.has(review.key))
@@ -271,21 +303,22 @@ export function buildCatalogTabs(
   for (const [key, prior] of previous) {
     if (inventory.entries.has(key)) continue;
     if (
-      (prior.notes?.some(Boolean) &&
-        prior.row[5] != null &&
-        prior.row[5] !== '') ||
+      (prior.row[REMARK_COLUMN] ?? '') !== '' ||
       languages.some(([language, column]) => {
         const note = readReviewNote(prior.notes?.[column], key, language);
+        if (!note)
+          return (
+            language !== 'ja' ||
+            (prior.row[column] ?? '') !== '' ||
+            (prior.row[column + 1] ?? '') !== ''
+          );
         return (
-          note &&
-          (note.target !== targetHash(prior.row[column] ?? '') ||
-            note.status !== reviewStatus(prior.row[column + 1]))
+          note.target !== targetHash(prior.row[column] ?? '') ||
+          note.status !== (prior.row[column + 1] ?? '')
         );
       })
     )
-      throw new Error(
-        'A removed key still has a reviewer decision or remark; resolve it before syncing',
-      );
+      retired.push(prior);
   }
   const archiveOrder = archiveKeyOrder(archiveRows);
   const translations = [TRANSLATIONS_HEADER];
@@ -309,7 +342,7 @@ export function buildCatalogTabs(
     )
       throw new Error(`Missing or invalid sheet section metadata for ${slug}`);
     const [name, description] = labels;
-    if (names.has(name))
+    if (name === RETIRED_SECTION || names.has(name))
       throw new Error(`Duplicate sheet section name for ${slug}`);
     names.add(name);
     const { entries } = inventory.sections.get(slug);
@@ -327,14 +360,15 @@ export function buildCatalogTabs(
       const row = [
         translations.length + 1 === start ? name : '',
         key,
-        entry.values.fr,
         '',
         '',
-        old?.row[5] ?? '',
+        '',
+        '',
+        old?.row[REMARK_COLUMN] ?? '',
         '',
         '',
       ];
-      const rowNotes = Array(8).fill('');
+      const rowNotes = Array(TRANSLATIONS_HEADER.length).fill('');
       for (const [language, column] of languages) {
         const current = baseline(entry, language);
         const oldLegacy = legacy.get(`${key} ${language}`);
@@ -347,13 +381,22 @@ export function buildCatalogTabs(
           current,
         );
         row[column] = review?.text ?? entry.values[language] ?? '';
+        const frenchBefore = readReviewNote(old?.notes?.[2], key, 'fr');
+        const frenchChanged =
+          frenchBefore && frenchBefore.target !== targetHash(entry.values.fr);
+        const stale =
+          review && (review.stale || (language !== 'fr' && frenchChanged));
         row[column + 1] = review
-          ? review.stale
+          ? stale
             ? PENDING
             : review.status || PENDING
           : current.status;
-        if (review?.stale) sourceChanges.push({ key, language });
-        row[5] = appendRemark(row[5], language, oldLegacy?.remark);
+        if (stale) sourceChanges.push({ key, language });
+        row[REMARK_COLUMN] = appendRemark(
+          row[REMARK_COLUMN],
+          language,
+          oldLegacy?.remark,
+        );
         if (entry.statuses[language])
           rowNotes[column] = writeReviewNote(key, language, current);
       }
@@ -365,13 +408,26 @@ export function buildCatalogTabs(
     sections.push([
       name,
       description,
-      progress(start, end, 'E', 'D', separator),
-      progress(start, end, 'H', 'G', separator),
+      progress(start, end, 'F', 'E', separator),
+      progress(start, end, 'I', 'H', separator),
       remarks.get(name) ?? '',
       true,
       entries.size ? start : '',
       entries.size ? end : '',
     ]);
+  }
+  if (retired.length) {
+    const start = translations.length + 1;
+    for (const [i, prior] of retired.entries()) {
+      const row = Array.from(
+        { length: TRANSLATIONS_HEADER.length },
+        (_, column) => prior.row[column] ?? '',
+      );
+      row[0] = i === 0 ? RETIRED_SECTION : '';
+      translations.push(row);
+      notes.push(prior.notes ?? []);
+    }
+    if (translations.length > start) merges.push([start, translations.length]);
   }
   return {
     translations,

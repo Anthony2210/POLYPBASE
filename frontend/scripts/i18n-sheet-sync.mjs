@@ -108,6 +108,7 @@ export function applyImport(plans, directory, { write }) {
     const records = JSON.parse(source);
     for (const plan of group) {
       records[plan.key][plan.language] = plan.newStatus;
+      Object.assign(records[plan.key], plan.resetStatuses);
       if (plan.action === 'done') counts.validated += 1;
       const hashNote =
         plan.oldStatus.source_sha256 === plan.newStatus.source_sha256

@@ -4,6 +4,7 @@ import {
   createSheetsClient,
   hasBalancedParentheses,
   MissingTabError,
+  PROTECTION_FIELDS,
   resolveConfig,
   SHEET_FIELDS,
 } from './i18n-sheet-sync-google.mjs';
@@ -28,20 +29,32 @@ const LEGACY_BACKUP = `${LEGACY} (sauvegarde)`;
 const header = [
   'Section',
   'Keys',
-  'FR',
-  'EN',
-  'Validation EN',
+  '🇫🇷',
+  'Validation 🇫🇷',
+  '🇬🇧',
+  'Validation 🇬🇧',
   'Correction',
-  'JA',
-  'Validation JA',
+  '🇯🇵',
+  'Validation 🇯🇵',
 ];
+const oldHeader = header.filter((_, i) => i !== 3);
 const lookalike = '=SUM(1,2)';
 const privateCorrection = 'FAKE: private correction';
 const raw = (value) => ({ userEnteredValue: { stringValue: value } });
 const formula = (value) => ({ userEnteredValue: { formulaValue: value } });
 const number = (value) => ({ userEnteredValue: { numberValue: value } });
 const bool = (value) => ({ userEnteredValue: { boolValue: value } });
-const notes = (en = '', ja = '') => ['', '', '', en, '', '', ja, ''];
+const notes = (fr = '', en = '', ja = '') => [
+  '',
+  '',
+  fr,
+  '',
+  en,
+  '',
+  '',
+  ja,
+  '',
+];
 const colors = ['Fait', 'À vérifier', 'Refusé'];
 
 function sheet(title, sheetId, extra = {}) {
@@ -61,7 +74,7 @@ function workbook() {
     sheets: [
       sheet(MAIN, 1, {
         rows: [
-          header,
+          oldHeader,
           [
             'Old section',
             'b',
@@ -135,13 +148,21 @@ async function mockSheet({
   state = workbook(),
   change,
   readOnly = false,
+  serializedActions = false,
   writeError,
+  loseWriteResponse = false,
   readError,
   changeDuringRead,
+  acquireFailure,
+  releaseReadError,
+  releaseError,
 } = {}) {
   const writes = [];
   const reads = [];
   const events = [];
+  const protections = [];
+  let protectionId = 100;
+  let acquired;
   let scope;
   let catalogs = 0;
   async function fakeFetch(url, options = {}) {
@@ -155,9 +176,83 @@ async function mockSheet({
     }
     if (url === `${base}:batchUpdate`) {
       assert.equal(options.method, 'POST');
+      const { requests } = JSON.parse(options.body);
+      if (requests[0].addProtectedRange) {
+        assert.equal(requests.length, 1);
+        events.push('acquire');
+        const { protectedRange } = requests[0].addProtectedRange;
+        protections.push(...requests);
+        if (acquireFailure === 'denied')
+          return ok({ error: { status: 'PERMISSION_DENIED' } }, 403);
+        const tab = state.sheets.find(
+          ({ properties }) =>
+            properties.sheetId === protectedRange.range.sheetId,
+        );
+        assert.equal(tab.properties.title, MAIN);
+        acquired = { ...protectedRange, protectedRangeId: protectionId++ };
+        tab.protectedRanges ??= [];
+        tab.protectedRanges.push(acquired);
+        if (acquireFailure === 'lost response')
+          throw new Error('fake disconnect');
+        if (acquireFailure === 'missing ID') return ok({ replies: [] });
+        return ok({
+          replies: [{ addProtectedRange: { protectedRange: acquired } }],
+        });
+      }
+      if (requests[0].deleteProtectedRange) {
+        protections.push(...requests);
+        events.push('delete protection');
+        if (
+          releaseError &&
+          requests.some(
+            ({ deleteProtectedRange }) =>
+              deleteProtectedRange.protectedRangeId ===
+              acquired?.protectedRangeId,
+          )
+        )
+          return releaseError;
+        for (const {
+          deleteProtectedRange: { protectedRangeId },
+        } of requests) {
+          const tab = state.sheets.find(({ protectedRanges }) =>
+            protectedRanges?.some(
+              (entry) => entry.protectedRangeId === protectedRangeId,
+            ),
+          );
+          assert.ok(
+            tab,
+            `unexpected deletion of protection ${protectedRangeId}`,
+          );
+          tab.protectedRanges = tab.protectedRanges.filter(
+            (entry) => entry.protectedRangeId !== protectedRangeId,
+          );
+        }
+        return ok({ replies: [] });
+      }
       events.push('write');
-      writes.push(JSON.parse(options.body).requests);
-      return writeError ?? ok({ replies: [] });
+      writes.push(requests);
+      if (writeError) return writeError;
+      const duplicate = requests.find(
+        ({ duplicateSheet }) => duplicateSheet,
+      )?.duplicateSheet;
+      if (duplicate) {
+        const source = state.sheets.find(
+          ({ properties }) => properties.sheetId === duplicate.sourceSheetId,
+        );
+        assert.ok(source.protectedRanges.includes(acquired));
+        const backup = sheet(duplicate.newSheetName, duplicate.newSheetId);
+        backup.protectedRanges = source.protectedRanges.map((entry) => ({
+          ...entry,
+          protectedRangeId: protectionId++,
+          range: { ...entry.range, sheetId: duplicate.newSheetId },
+        }));
+        state.sheets = state.sheets.filter(
+          ({ properties }) => properties.title !== BACKUP,
+        );
+        state.sheets.push(backup);
+      }
+      if (loseWriteResponse) throw new Error('fake write disconnect');
+      return ok({ replies: [] });
     }
     assert.ok(url.startsWith(`${base}?`), url);
     assert.equal(options.method, undefined);
@@ -165,6 +260,19 @@ async function mockSheet({
     const ranges = params.getAll('ranges');
     const fields = params.get('fields');
     assert.ok(SHEET_FIELDS.includes(fields));
+    if (fields === PROTECTION_FIELDS) {
+      events.push('read protections');
+      assert.deepEqual(ranges, []);
+      if (acquired && releaseReadError) return releaseReadError;
+      return ok({
+        sheets: state.sheets.map(
+          ({ properties: { title, sheetId }, protectedRanges }) => ({
+            properties: { title, sheetId },
+            protectedRanges,
+          }),
+        ),
+      });
+    }
     if (!ranges.length) {
       catalogs += 1;
       if (catalogs === 2) change?.(state);
@@ -176,7 +284,7 @@ async function mockSheet({
     }
     events.push('read');
     reads.push({ ranges, fields, url });
-    if (readError) return readError;
+    if (readError && (!readError.afterAcquire || acquired)) return readError;
     changeDuringRead?.(state);
     const sheets = new Map();
     for (const range of ranges) {
@@ -214,7 +322,8 @@ async function mockSheet({
           assert.equal(bounds, 'A:B');
           assert.ok(!fields.includes('note'));
         }
-        block.rowData = rows.map((row) => ({
+        const selectedRows = bounds?.includes('1') ? rows.slice(0, 1) : rows;
+        block.rowData = selectedRows.map((row) => ({
           values: row.slice(start, end).map((cell) => {
             const { userEnteredValue, note } =
               typeof cell === 'string' ? raw(cell) : (cell ?? {});
@@ -230,10 +339,10 @@ async function mockSheet({
     return ok({ sheets: [...sheets.values()] });
   }
   const client = await createSheetsClient(
-    { ...resolveConfig(env), readOnly },
+    { ...resolveConfig(env), readOnly, serializedActions },
     fakeFetch,
   );
-  return { client, writes, reads, events, scope };
+  return { client, writes, reads, events, scope, protections, state };
 }
 
 // Stand in for the catalog owner's contract, independently of its layout rules.
@@ -243,7 +352,17 @@ function layout({ locale } = {}) {
   return {
     translations: [
       header,
-      ['Section', 'b', lookalike, 'EN', 'Fait', '', 'JA', 'Refusé'],
+      [
+        'Section',
+        'b',
+        lookalike,
+        'À vérifier',
+        'EN',
+        'Fait',
+        '',
+        'JA',
+        'Refusé',
+      ],
       ['', 'a'],
       ['Singleton', 'c'],
     ],
@@ -255,7 +374,12 @@ function layout({ locale } = {}) {
       [2, 3],
       [4, 4],
     ],
-    reviewNotes: [notes(), notes('new-en', 'new-ja'), notes(), notes()],
+    reviewNotes: [
+      notes(),
+      notes('new-fr', 'new-en', 'new-ja'),
+      notes(),
+      notes(),
+    ],
     unknownSections: ['demo'],
     sourceChanges: ['demo-source-change'],
   };
@@ -266,7 +390,7 @@ const ofType = (requests, type) =>
 
 const catalogInputs = {
   previousTranslations: [
-    header,
+    oldHeader,
     [
       'Old section',
       'b',
@@ -279,7 +403,7 @@ const catalogInputs = {
     ],
     [],
     [],
-    ['', 'last'],
+    ['', 'last', '', '', '', '', '', '', 'stale I'],
   ],
   previousSections: [
     ['Section', 'Description', 'EN', 'JA', 'Remarques'],
@@ -295,15 +419,16 @@ const catalogInputs = {
   legacyBackupRows: [['legacy backup']],
   reviewNotes: [
     notes(),
-    notes('old-en', 'old-ja'),
+    ['', '', '', 'old-en', '', 'private-note', 'old-ja', '', ''],
     notes(),
     notes(),
-    notes('note without text'),
+    ['', '', '', 'note without text', '', '', '', '', ''],
   ],
 };
 
 test('backs up the messy main tab before rebuilding; legacy cleanup is last in the same batch', async () => {
-  const { client, writes, reads, events } = await mockSheet();
+  const { client, writes, reads, events, protections, state } =
+    await mockSheet();
   const result = await sync(client, (state) => {
     assert.deepEqual(state, catalogInputs);
     return layout(state);
@@ -314,12 +439,39 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
     'read',
     'read',
     'read',
+    'read protections',
+    'acquire',
     'catalog 2',
     'read',
     'read',
     'read',
     'write',
+    'read protections',
+    'delete protection',
+    'delete protection',
   ]);
+  const [{ addProtectedRange }, ...deletes] = protections;
+  assert.deepEqual(addProtectedRange.protectedRange, {
+    range: { sheetId: 1 },
+    description: addProtectedRange.protectedRange.description,
+    warningOnly: false,
+    editors: {
+      users: [env.I18N_SHEET_SYNC_SERVICE_ACCOUNT],
+      domainUsersCanEdit: false,
+    },
+  });
+  assert.match(
+    addProtectedRange.protectedRange.description,
+    /^polypbase:i18n-sheet-sync:v1:/,
+  );
+  assert.deepEqual(ofType(deletes, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+    { protectedRangeId: 101 },
+  ]);
+  assert.deepEqual(
+    state.sheets.flatMap((tab) => tab.protectedRanges ?? []),
+    [],
+  );
   const syncRanges = [
     [`'${ARCHIVE}'!A:B`],
     [`'${ARCHIVE}'!A1:H1`],
@@ -399,10 +551,18 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
   assert.equal(main.rows[1].values[0].userEnteredFormat.textFormat.bold, true);
   assert.equal(main.rows[3].values[0].userEnteredFormat.textFormat.bold, true);
   assert.deepEqual(main.rows[2].values[0], {});
-  assert.match(main.rows[0].values[5].note, /pas importé/);
-  assert.deepEqual(main.rows[1].values[2], raw(lookalike));
-  assert.deepEqual(main.rows[1].values[3], { ...raw('EN'), note: 'new-en' });
-  assert.deepEqual(main.rows[1].values[6], { ...raw('JA'), note: 'new-ja' });
+  assert.equal(main.rows[0].values.length, 9);
+  assert.equal(sections.rows[0].values.length, 8);
+  assert.match(main.rows[0].values[6].note, /pas importé/);
+  assert.deepEqual(main.rows[1].values.slice(2), [
+    { ...raw(lookalike), note: 'new-fr' },
+    raw('À vérifier'),
+    { ...raw('EN'), note: 'new-en' },
+    raw('Fait'),
+    {},
+    { ...raw('JA'), note: 'new-ja' },
+    raw('Refusé'),
+  ]);
   assert.deepEqual(sections.rows[1].values.slice(2), [
     formula('=TEXT(0;"0%")'),
     formula('=TEXT(0;"0%")'),
@@ -415,7 +575,10 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
     ofType(requests, 'updateDimensionProperties').map(
       ({ range, properties }) => [range.startIndex, properties.pixelSize],
     ),
-    workbook().sheets[3].widths.map((pixels, i) => [i, pixels]),
+    [210, 170, 320, 125, 340, 125, 290, 330, 130].map((pixels, i) => [
+      i,
+      pixels,
+    ]),
   );
   assert.deepEqual(ofType(requests, 'deleteConditionalFormatRule'), [
     { sheetId: 1, index: 1 },
@@ -428,7 +591,7 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
     ),
     colors,
   );
-  const statusRanges = [4, 7].map((column) => ({
+  const statusRanges = [3, 5, 8].map((column) => ({
     sheetId: 1,
     startRowIndex: 1,
     endRowIndex: 4,
@@ -458,8 +621,14 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
       colors,
     );
   }
-  for (const { range } of validation.filter(({ rule }) => !rule))
-    assert.equal(range.endRowIndex, 12);
+  const cleared = validation
+    .filter(({ rule }) => !rule)
+    .map(({ range }) => range);
+  assert.deepEqual(
+    cleared.map(({ startColumnIndex }) => startColumnIndex),
+    [4, 7, 3, 5, 8],
+  );
+  for (const range of cleared) assert.equal(range.endRowIndex, 12);
   assert.ok(!JSON.stringify(requests).includes(privateCorrection));
 });
 
@@ -491,7 +660,7 @@ test('uses the shorter archive title only as fallback and leaves unavailable wid
   const [batch] = writes;
   assert.deepEqual(ofType(batch, 'appendDimension'), [
     { sheetId: 1, dimension: 'ROWS', length: 2 },
-    { sheetId: 1, dimension: 'COLUMNS', length: 2 },
+    { sheetId: 1, dimension: 'COLUMNS', length: 3 },
   ]);
   assert.deepEqual(
     ofType(batch, 'addSheet').map(({ properties }) => properties.title),
@@ -514,9 +683,10 @@ test('creates missing live tabs without dropping the only recovery copy or chang
     locale: 'en_US',
     sheets: [sheet(BACKUP, 0), sheet('Glossaire', 1)],
   };
-  const { client, reads, writes } = await mockSheet({ state });
+  const { client, reads, writes, events } = await mockSheet({ state });
   assert.equal((await sync(client)).aborted, false);
   assert.deepEqual(reads, []);
+  assert.deepEqual(events, ['catalog 1', 'catalog 2', 'write']);
   const [batch] = writes;
   assert.deepEqual(ofType(batch, 'deleteSheet'), []);
   assert.deepEqual(ofType(batch, 'duplicateSheet'), []);
@@ -628,6 +798,9 @@ for (const [label, title, change] of [
     assert.equal(result.aborted, true);
     assert.ok(result.reason.includes(JSON.stringify(title)));
     assert.deepEqual(fake.writes, []);
+    assert.deepEqual(ofType(fake.protections, 'deleteProtectedRange'), [
+      { protectedRangeId: 100 },
+    ]);
   });
 }
 
@@ -656,23 +829,58 @@ test('does not trust grid metadata if a sheet changes identity during the read',
   assert.deepEqual(writes, []);
 });
 
-test('import reads only the main tab, skips F at the API boundary, and retains formulas and notes', async () => {
-  const { client, scope, reads, writes } = await mockSheet({ readOnly: true });
+test('import requires the new layout, skips G at the API boundary, and retains formulas and notes', async () => {
+  const state = workbook();
+  const main = state.sheets.find((tab) => tab.properties.title === MAIN);
+  main.rows = main.rows.map((row) => [...row.slice(0, 3), '', ...row.slice(3)]);
+  main.rows[0] = header;
+  main.rows[1][2] = { ...raw('French'), note: 'old-fr' };
+  main.rows[1][3] = 'À vérifier';
+  const { client, scope, reads, writes } = await mockSheet({
+    state,
+    readOnly: true,
+  });
   const result = await client.readTab();
   assert.deepEqual(scope, [
     'https://www.googleapis.com/auth/spreadsheets.readonly',
   ]);
   assert.deepEqual(
     reads.map(({ ranges }) => ranges),
-    [[`'${MAIN}'!A:E`, `'${MAIN}'!G:H`]],
+    [[`'${MAIN}'!D1:D1`], [`'${MAIN}'!A:F`, `'${MAIN}'!H:I`]],
   );
   assert.deepEqual(result.values.slice(0, 2), [
-    ['Section', 'Keys', 'FR', 'EN', 'Validation EN', '', 'JA', 'Validation JA'],
-    ['Old section', 'b', 'French', lookalike, 'Fait', '', 'Text', 'Refusé'],
+    header.map((cell, i) => (i === 6 ? '' : cell)),
+    [
+      'Old section',
+      'b',
+      'French',
+      'À vérifier',
+      lookalike,
+      'Fait',
+      '',
+      'Text',
+      'Refusé',
+    ],
   ]);
-  assert.deepEqual(result.reviewNotes, catalogInputs.reviewNotes);
+  assert.deepEqual(result.reviewNotes, [
+    notes(),
+    notes('old-fr', 'old-en', 'old-ja'),
+    notes(),
+    notes(),
+    notes('', 'note without text'),
+  ]);
   assert.ok(!JSON.stringify(result).includes('private'));
   await assert.rejects(client.writeTabs(), /read-only client/);
+  assert.deepEqual(writes, []);
+});
+
+test('rejects the old header before fetching the old remarks column F', async () => {
+  const { client, reads, writes } = await mockSheet({ readOnly: true });
+  await assert.rejects(client.readTab(), /Unexpected translations tab header/);
+  assert.deepEqual(
+    reads.map(({ ranges }) => ranges),
+    [[`'${MAIN}'!D1:D1`]],
+  );
   assert.deepEqual(writes, []);
 });
 
@@ -710,11 +918,184 @@ test('a rejected batch is not split or retried and does not leak the response bo
     },
     400,
   );
-  const { client, writes } = await mockSheet({ writeError });
+  const { client, writes, protections } = await mockSheet({ writeError });
   await assert.rejects(sync(client), {
     message: 'write bot tabs failed: HTTP 400 (INVALID_ARGUMENT)',
   });
   assert.equal(writes.length, 1);
+  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+  ]);
+});
+
+test('does not rebuild a main tab that appeared during the atomic creation path', async () => {
+  const { client, writes, protections } = await mockSheet({
+    state: { sheets: [sheet('Glossaire', 0)] },
+    change: ({ sheets }) => sheets.push(sheet(MAIN, 1)),
+  });
+  assert.equal((await sync(client)).aborted, true);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(protections, []);
+});
+
+const lockMarker = (age) =>
+  `polypbase:i18n-sheet-sync:v1:${Date.now() - age}:00000000-0000-4000-8000-000000000000`;
+
+function existingProtection(tab, protectedRangeId, description, bounds) {
+  const protection = {
+    protectedRangeId,
+    description,
+    range: { sheetId: tab.properties.sheetId, ...bounds },
+  };
+  tab.protectedRanges ??= [];
+  tab.protectedRanges.push(protection);
+  return protection;
+}
+
+test('removes only stale sync protections on the main tab and its recovery copy', async () => {
+  const state = workbook();
+  const find = (title) =>
+    state.sheets.find((tab) => tab.properties.title === title);
+  const stale = lockMarker(60 * 60 * 1000);
+  const main = find(MAIN);
+  existingProtection(main, 20, stale);
+  existingProtection(find(BACKUP), 21, stale);
+  const manual = existingProtection(main, 22, 'Reviewer protection');
+  const bounded = existingProtection(main, 23, stale, { endColumnIndex: 2 });
+  const unrelated = existingProtection(find('Glossaire'), 24, stale);
+  const { client, protections, events } = await mockSheet({ state });
+  assert.equal((await sync(client)).aborted, false);
+  assert.ok(events.indexOf('delete protection') < events.indexOf('acquire'));
+  assert.deepEqual(
+    ofType(protections, 'deleteProtectedRange').map(
+      ({ protectedRangeId }) => protectedRangeId,
+    ),
+    [20, 21, 100, 103],
+  );
+  assert.deepEqual(main.protectedRanges, [manual, bounded]);
+  assert.deepEqual(find('Glossaire').protectedRanges, [unrelated]);
+  assert.deepEqual(
+    find(BACKUP).protectedRanges.map(({ description }) => description),
+    [manual.description, bounded.description],
+  );
+});
+
+test('the next serialized Actions run clears a fresh protection left by a crashed Actions run', async () => {
+  const state = workbook();
+  const main = state.sheets.find((tab) => tab.properties.title === MAIN);
+  existingProtection(main, 20, `${lockMarker(0)}:actions`);
+  const { client, protections } = await mockSheet({
+    state,
+    serializedActions: true,
+  });
+  assert.equal((await sync(client)).aborted, false);
+  assert.deepEqual(protections[0], {
+    deleteProtectedRange: { protectedRangeId: 20 },
+  });
+});
+
+test('does not clear a fresh sync protection or rebuild behind it', async () => {
+  const state = workbook();
+  const main = state.sheets.find((tab) => tab.properties.title === MAIN);
+  const active = existingProtection(main, 20, lockMarker(0));
+  const { client, writes, protections } = await mockSheet({ state });
+  await assert.rejects(sync(client), /sync protection is still active/);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(protections, []);
+  assert.deepEqual(main.protectedRanges, [active]);
+});
+
+test('an overlapping attempt does not remove a running sync protection', async () => {
+  const { client, protections, writes } = await mockSheet();
+  await client.withMainTabProtection(1, async () => {
+    await assert.rejects(sync(client), /sync protection is still active/);
+    assert.equal(protections.length, 1);
+    assert.deepEqual(writes, []);
+  });
+  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+  ]);
+});
+
+for (const [acquireFailure, error, deleted] of [
+  ['denied', /acquire sync protection failed: HTTP 403/, []],
+  ['lost response', /fake disconnect/, [{ protectedRangeId: 100 }]],
+  ['missing ID', /acquisition returned no ID/, [{ protectedRangeId: 100 }]],
+]) {
+  test(`does not rebuild after ${acquireFailure} on acquisition and cleans up by marker`, async () => {
+    const { client, writes, protections, events } = await mockSheet({
+      acquireFailure,
+    });
+    await assert.rejects(sync(client), error);
+    assert.deepEqual(writes, []);
+    assert.ok(!events.includes('catalog 2'));
+    assert.deepEqual(ofType(protections, 'deleteProtectedRange'), deleted);
+  });
+}
+
+test('releases protection when the final read or layout construction fails', async () => {
+  const readFailure = await mockSheet({
+    readError: { ...ok({}, 500), afterAcquire: true },
+  });
+  const buildFailure = await mockSheet();
+  await assert.rejects(
+    sync(readFailure.client),
+    /read bot tabs failed: HTTP 500/,
+  );
+  await assert.rejects(
+    sync(buildFailure.client, () => {
+      throw new Error('layout failed');
+    }),
+    /layout failed/,
+  );
+  for (const { writes, protections } of [readFailure, buildFailure]) {
+    assert.deepEqual(writes, []);
+    assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+      { protectedRangeId: 100 },
+    ]);
+  }
+});
+
+test('releases the main and copied protections after a lost rebuild response', async () => {
+  const { client, writes, protections } = await mockSheet({
+    loseWriteResponse: true,
+  });
+  await assert.rejects(sync(client), /fake write disconnect/);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+    { protectedRangeId: 101 },
+  ]);
+});
+
+test('uses the acquired ID if protection lookup fails during cleanup', async () => {
+  const { client, writes, protections } = await mockSheet({
+    writeError: ok({}, 400),
+    releaseReadError: ok({}, 503),
+  });
+  await assert.rejects(
+    sync(client),
+    /write bot tabs failed: HTTP 400; Could not confirm sync protection cleanup: read sync protections failed: HTTP 503/,
+  );
+  assert.equal(writes.length, 1);
+  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+  ]);
+});
+
+test('reports a cleanup failure and still attempts cleanup of the copied protection', async () => {
+  const { client, writes, protections } = await mockSheet({
+    releaseError: ok({}, 403),
+  });
+  await assert.rejects(
+    sync(client),
+    /Could not confirm sync protection cleanup: release sync protection failed: HTTP 403/,
+  );
+  assert.equal(writes.length, 1);
+  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
+    { protectedRangeId: 100 },
+    { protectedRangeId: 101 },
+  ]);
 });
 
 test('non-JSON read errors report the HTTP status without a status enum', async () => {

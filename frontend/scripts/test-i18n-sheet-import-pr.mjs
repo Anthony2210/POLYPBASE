@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readSections } from './i18n-sections.mjs';
+import { readSections, sha256 } from './i18n-sections.mjs';
 import {
   buildCatalogTabs,
   readSheetSectionMetadata,
@@ -44,6 +44,7 @@ function scenario(
   {
     apply = true,
     onlyValidation = false,
+    french = false,
     sameDay = [],
     open = [],
     remoteBranch = false,
@@ -63,18 +64,42 @@ function scenario(
     { order: ['demo-widgets', 'demo-alpha'] },
   );
   const hint = translations.find((row) => row[1] === 'demoWidgetHint');
-  hint.splice(4, 4, 'Fait', fakeRemark, fakeCorrection, 'Fait');
+  hint.splice(5, 4, 'Fait', fakeRemark, fakeCorrection, 'Fait');
   const notice = translations.find((row) => row[1] === 'demoWidgetNotice');
-  notice[4] = 'Fait';
+  notice[5] = 'Fait';
   const { plans, refused } = planImport(
     { values: translations, reviewNotes },
     inventory,
   );
   assert.deepEqual(refused, []);
-  const applied = !apply
-    ? []
-    : plans.filter(({ action }) => !onlyValidation || action === 'done');
-  applyImport(applied, frontend, { write: true });
+  const applied =
+    !apply || french
+      ? []
+      : plans.filter(({ action }) => !onlyValidation || action === 'done');
+  if (french) {
+    // Start from the importer's output contract, independent of sheet planning.
+    const key = 'demoWidgetDone';
+    const entry = inventory.entries.get(key);
+    const value = 'Le widget est prêt.';
+    const [sectionPath, statusPath] = paths.map((path) => join(root, path));
+    const source = readFileSync(sectionPath, 'utf8');
+    writeFileSync(sectionPath, source.replace(entry.values.fr, value));
+    const records = JSON.parse(readFileSync(statusPath, 'utf8'));
+    records[key] = {
+      fr: {
+        status: 'validated',
+        reviewer: 'french-reviewer',
+        source_sha256: sha256(value),
+        sheet_text_sha256: sha256(value),
+      },
+      en: { status: 'ai', source_sha256: sha256(value) },
+      ja: { status: 'ai', source_sha256: sha256(entry.values.en) },
+    };
+    writeFileSync(statusPath, `${JSON.stringify(records, null, 2)}\n`);
+    applied.push({ key, language: 'fr' });
+  } else {
+    applyImport(applied, frontend, { write: true });
+  }
   const summaryPath = join(root, 'import.json');
   writeFileSync(
     summaryPath,
@@ -278,6 +303,28 @@ test('publishes the fixture diff as a dated draft after validating its actual co
   }
 });
 
+test('publishes a French pair with only its owning section and sidecar, including dependent resets', (t) => {
+  const { publish, calls, report } = scenario(t, { french: true });
+  publish();
+  assert.deepEqual(
+    calls.find(([program]) => program === 'preflight'),
+    ['preflight', 'demoWidgetDone (fr)'],
+  );
+  assert.deepEqual(calls.find((args) => args.includes('add')).slice(-4), [
+    'add',
+    '--',
+    ...paths,
+  ]);
+  assert.match(report(), /demoWidgetDone \(fr\)/);
+
+  const unexpected = scenario(t, {
+    french: true,
+    extraStatus: ' M frontend/src/i18n/status/demo-alpha.json\0',
+  });
+  assert.throws(unexpected.publish, /unexpected changes/);
+  assert.equal(unexpected.calls.length, 1);
+});
+
 test('publishes a status-only approval without staging the unchanged translation file', (t) => {
   const { publish, calls } = scenario(t, { onlyValidation: true });
   publish();
@@ -380,6 +427,7 @@ test('rejects unexpected changes before querying GitHub or mutating Git', (t) =>
 test('rejects invalid and private summary entries before publication', (t) => {
   for (const rows of [
     [{ key: fakeCorrection, language: 'ja' }],
+    [{ key: 'demoWidgetDone', language: ['fr'] }],
     [{ key: 'demoWidgetHint', language: 'ja', correction: fakeCorrection }],
     [{ key: 'unknownFixtureKey', language: 'ja' }],
     Array(2).fill({ key: 'demoWidgetHint', language: 'ja' }),

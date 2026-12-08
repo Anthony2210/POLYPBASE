@@ -3,9 +3,12 @@ import { sha256, sourceLanguages } from './i18n-sections.mjs';
 export const DONE = 'Fait';
 export const PENDING = 'À vérifier';
 export const REJECTED = 'Refusé';
+export const REMARK_COLUMN = 6;
+export const RETIRED_SECTION = "Retirées de l'app";
 export const languages = [
-  ['en', 3],
-  ['ja', 6],
+  ['fr', 2],
+  ['en', 4],
+  ['ja', 7],
 ];
 
 export function baseline(entry, language) {
