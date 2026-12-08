@@ -4,13 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BACKUP_TAB_TITLE,
-  TAB_TITLE,
-  buildReviewQueue,
-  buildSheetRows,
-  formatExportDryRun,
   formatImportReport,
-  parseSheetValues,
   planImport,
   applyImport,
   readSheetSnapshot,
@@ -30,7 +24,7 @@ const USAGE = `Usage:
   node scripts/i18n-sheet-sync-cli.mjs import (--from <tab-snapshot.json> | --sheet)
       [--apply] [--dry-run] [--frontend <dir>] [--pr-summary <file.json>]
 
---dry-run is the default: it prints the exact rows and planned changes without
+--dry-run is the default: it prints the layout and planned changes without
 any Google call (export) and without writing files (import). --apply performs
 the Google write (export) or the file updates (import).`;
 
@@ -74,43 +68,53 @@ function parseArgs(argv) {
 
 async function exportCommand(args) {
   const inventory = readSections(args.frontend);
-  const queue = buildReviewQueue(inventory);
+
   const metadata = readSheetSectionMetadata(args.frontend);
   if (args.apply) {
     // Loaded only on --apply so a dry-run never touches the network path.
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    const result = await google.syncBotTabs(client, queue, inventory, metadata);
+    const result = await google.syncBotTabs(client, inventory, metadata);
     if (result.aborted) {
       console.error(`i18n sheet sync export aborted: ${result.reason}`);
       return 1;
     }
     console.log(
-      `Wrote ${result.rows.length - 1} rows to tab ${JSON.stringify(TAB_TITLE)} ` +
-        `(backup: ${BACKUP_TAB_TITLE}), ${result.translations.length - 1} translation rows, ` +
-        `and ${result.sections.length - 1} section rows (spreadsheet id masked).`,
+      `Wrote ${result.translations.length - 1} translation rows and ${result.sections.length - 1} section rows (spreadsheet id masked).`,
     );
+    logLayoutChanges(result);
     return 0;
   }
-  const previous = args.previous
-    ? parseSheetValues(readSheetSnapshot(args.previous)).rows
-    : null;
-  const { rows, changes } = buildSheetRows(queue, previous ?? []);
-  const { translations, sections } = buildCatalogTabs(inventory, metadata);
+  const previous = args.previous ? readSheetSnapshot(args.previous) : [];
+  const result = buildCatalogTabs(inventory, metadata, {
+    previousTranslations: Array.isArray(previous) ? previous : previous.values,
+    reviewNotes: previous.reviewNotes,
+  });
+  const { translations, sections, merges } = result;
   console.log(
-    formatExportDryRun({
-      rows,
-      changes,
-      spreadsheetId: process.env.I18N_SHEET_SPREADSHEET_ID,
-      previous: Boolean(previous),
-      catalogTabs: [
-        [TRANSLATIONS_TAB_TITLE, translations],
-        [SECTIONS_TAB_TITLE, sections],
-      ],
-    }),
+    `i18n sheet sync export (dry-run): ${TRANSLATIONS_TAB_TITLE} (${translations.length - 1} rows), ${SECTIONS_TAB_TITLE} (${sections.length - 1} rows).`,
+  );
+  for (const [name, , , , , , start, end] of sections.slice(1)) {
+    console.log(`- ${name}: ${start === '' ? 'no rows' : `${start}-${end}`}`);
+  }
+  logLayoutChanges(result);
+  console.log(
+    `Planned: clear old merges, apply ${merges.length} section merges, freeze at C2, reset validation and colors, hide the main backup and remove legacy review tabs.`,
+  );
+  console.log(
+    'Archive order, widths, and spreadsheet locale are read only at apply time. No Google call was made.',
   );
   return 0;
+}
+
+function logLayoutChanges({ unknownSections, sourceChanges }) {
+  for (const slug of unknownSections)
+    console.log(`Unconfigured section appended: ${slug}`);
+  for (const { key, language } of sourceChanges)
+    console.log(
+      `Reviewer decision needs recheck after repository drift: ${key} (${language})`,
+    );
 }
 
 async function importCommand(args) {
@@ -120,7 +124,7 @@ async function importCommand(args) {
   let source;
   if (args.from) {
     values = readSheetSnapshot(args.from);
-    source = args.from;
+    source = 'local tab snapshot';
   } else {
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
@@ -141,7 +145,7 @@ async function importCommand(args) {
       }
       throw error;
     }
-    source = `tab "À vérifier" (read-only, spreadsheet id masked)`;
+    source = `tab "${TRANSLATIONS_TAB_TITLE}" (read-only, spreadsheet id masked)`;
   }
   const { plans, refused, skipped } = planImport(
     values,

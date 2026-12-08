@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  readHistoricalRevision,
   readMergeBase,
-  readRevision,
   validatedChanges,
 } from './check-i18n-sections.mjs';
 import { languages, readRetirements } from './i18n-key-retirements.mjs';
@@ -13,7 +13,7 @@ import { moduleLoader } from './sharing-test-harness.mjs';
 
 const baseline = process.argv[2];
 const { base, inventory: previous } = baseline
-  ? { base: baseline, inventory: readRevision(baseline) }
+  ? { base: baseline, inventory: readHistoricalRevision(baseline) }
   : readMergeBase();
 const batch = readRetirements();
 const current = readSections();

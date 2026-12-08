@@ -38,7 +38,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
 | Alert emails for failed VM services, stale probes, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
-| Sync the FR/EN/JA catalog and review queue, or import reviewer decisions | [i18n sheet sync](operations/i18n-sheet-sync.md) |
+| Archive and sync the FR/EN/JA workbook, review in `Traductions i18n`, or import approved wording | [i18n sheet sync](operations/i18n-sheet-sync.md) |
 | Use Polypbase in the laboratory or Administration | [User guide](user/guide.md) |
 
 ### Technical annexes (as needed)

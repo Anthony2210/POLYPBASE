@@ -1,5 +1,10 @@
 {
   "adminEnvironmentNoProbe": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "9cf5297fd7cee0cbbae3bb0696139c0aced43e4c842015fdf7d2cf4ee242a837",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "9cf5297fd7cee0cbbae3bb0696139c0aced43e4c842015fdf7d2cf4ee242a837",
@@ -12,6 +17,11 @@
     }
   },
   "adminEnvironmentProbePanel": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "58a4ceeeb79638ddb18ace6a297bce7bdf1fbb65990981ca8507e28bb92d1e58",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "58a4ceeeb79638ddb18ace6a297bce7bdf1fbb65990981ca8507e28bb92d1e58",
@@ -24,6 +34,11 @@
     }
   },
   "adminEnvironmentProbesCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "085c6854c4a4a8bcbcf0c7ae70edd7024f67fb7b627a4633ade899d5f0221565",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "085c6854c4a4a8bcbcf0c7ae70edd7024f67fb7b627a4633ade899d5f0221565",
@@ -36,6 +51,11 @@
     }
   },
   "adminLabActiveBoxes": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2bf38f1ed03eb6c31d26e322c370bc409aed0488ba063309c0b0c52ce409296e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2bf38f1ed03eb6c31d26e322c370bc409aed0488ba063309c0b0c52ce409296e"
@@ -46,6 +66,11 @@
     }
   },
   "adminLabAddLocation": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8d3b4e733451226393f3f671eb639ce33cf1a0540dab6c29652877334051c69a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "8d3b4e733451226393f3f671eb639ce33cf1a0540dab6c29652877334051c69a"
@@ -56,6 +81,11 @@
     }
   },
   "adminLabCapacityInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1ae8537b9d69d4338b8f1c765c0857b430e8cd7ccb2d442b7860161cb46662e8",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1ae8537b9d69d4338b8f1c765c0857b430e8cd7ccb2d442b7860161cb46662e8"
@@ -66,6 +96,11 @@
     }
   },
   "adminLabDeleteBoxCount": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2659cc7278deafae6ca9fdc050991f6b4f15971ac1a37a5c35b9061e70534327",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2659cc7278deafae6ca9fdc050991f6b4f15971ac1a37a5c35b9061e70534327"
@@ -76,6 +111,11 @@
     }
   },
   "adminLabDeleteChanged": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4990ffcc3aa55d999edef8b54a22994e6db4f85cf3798c2ab018b1e712106a70",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "4990ffcc3aa55d999edef8b54a22994e6db4f85cf3798c2ab018b1e712106a70"
@@ -86,6 +126,11 @@
     }
   },
   "adminLabDeleteCheckError": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0407c7bc769e419247c22abeebb529c7991f38be0f763b3951f93f0f41769968",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "0407c7bc769e419247c22abeebb529c7991f38be0f763b3951f93f0f41769968"
@@ -96,6 +141,11 @@
     }
   },
   "adminLabDeleteChecking": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b186f6a4197c9d955f28268b68de313a0f6e5c48b71532c2eecb91e7b47f25a4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "b186f6a4197c9d955f28268b68de313a0f6e5c48b71532c2eecb91e7b47f25a4"
@@ -106,6 +156,11 @@
     }
   },
   "adminLabDeleteHistory": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5cac7a35b1633f137db516f225d4bfe19037177e52881e0850c074dadf251fc4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "5cac7a35b1633f137db516f225d4bfe19037177e52881e0850c074dadf251fc4"
@@ -116,6 +171,11 @@
     }
   },
   "adminLabDeleteLocation": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5e5d0216ce0b5b9ef8c015800730294a0ae3fb3f153f3015423b908dbe579d63",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "5e5d0216ce0b5b9ef8c015800730294a0ae3fb3f153f3015423b908dbe579d63"
@@ -126,6 +186,11 @@
     }
   },
   "adminLabDeleteNeverUsed": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "658032ed6604af2dde3a01d6a9f9e2f4d4cd30d57d0e7fb799b3a9e2997a497c",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "658032ed6604af2dde3a01d6a9f9e2f4d4cd30d57d0e7fb799b3a9e2997a497c"
@@ -136,6 +201,11 @@
     }
   },
   "adminLabDeleteNoBoxes": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "bd7191ac35e60be09102b72e3bf607dcbc0c8bfb981c949cf25ae84310073a12",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "bd7191ac35e60be09102b72e3bf607dcbc0c8bfb981c949cf25ae84310073a12"
@@ -146,6 +216,11 @@
     }
   },
   "adminLabDeleteOccupied": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c01853b9ebb60d0fe6dd4b1cdd68c03b0ada1d1bb229e36f1dbf4f4f668710b5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "c01853b9ebb60d0fe6dd4b1cdd68c03b0ada1d1bb229e36f1dbf4f4f668710b5"
@@ -156,6 +231,11 @@
     }
   },
   "adminLabDeleteOneBox": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "34e67f5f7f6d2da47b9f1b7d9ea4d5538de3b817829a074f0ace39303be70cde",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "34e67f5f7f6d2da47b9f1b7d9ea4d5538de3b817829a074f0ace39303be70cde"
@@ -166,6 +246,11 @@
     }
   },
   "adminLabDeleteTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b7b9abc1db104855fb0cc2935ea9cc1233c2117fee1bd77ebb86f467fdd74337",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "b7b9abc1db104855fb0cc2935ea9cc1233c2117fee1bd77ebb86f467fdd74337"
@@ -176,6 +261,11 @@
     }
   },
   "adminLabDeleted": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2e2246f90648cb68d18179d8a2f162a0a82aa5db667816f311dcb7e7f28afe52",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2e2246f90648cb68d18179d8a2f162a0a82aa5db667816f311dcb7e7f28afe52"
@@ -186,6 +276,11 @@
     }
   },
   "adminLabDeleting": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8bc870d6c98fce8c8214441859f64641be559686dc7912fc326045c6de1d742e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "8bc870d6c98fce8c8214441859f64641be559686dc7912fc326045c6de1d742e"
@@ -196,6 +291,11 @@
     }
   },
   "adminLabEditLocation": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "42e37604b638b62790fde6210fe9af90567961220206ec36e2739e075c85a7ae",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "42e37604b638b62790fde6210fe9af90567961220206ec36e2739e075c85a7ae"
@@ -206,6 +306,11 @@
     }
   },
   "adminLabEditTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f057991053160779c6c2583e6bb35bf41910d76455bd44b6ebfe87e5976d77d4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "f057991053160779c6c2583e6bb35bf41910d76455bd44b6ebfe87e5976d77d4"
@@ -216,6 +321,11 @@
     }
   },
   "adminLabInactive": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "cdcf2ea348f7875813e276d3b9d1e076573a5e3d0e679e5cc9fe83df1750e8d0",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "cdcf2ea348f7875813e276d3b9d1e076573a5e3d0e679e5cc9fe83df1750e8d0"
@@ -226,6 +336,11 @@
     }
   },
   "adminLabLocationsTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "692cf7711c400f157be6932c3638065790f71a979b819cd39048e3840849b504",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "692cf7711c400f157be6932c3638065790f71a979b819cd39048e3840849b504"
@@ -236,6 +351,11 @@
     }
   },
   "adminLabMaxCapacity": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "582910bb826f1fa5f9872423d63ca287fee9ab2de578854f43ce20b370e97542",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "582910bb826f1fa5f9872423d63ca287fee9ab2de578854f43ce20b370e97542"
@@ -246,6 +366,11 @@
     }
   },
   "adminLabNoLocations": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "55500c3b15181eb565d676f21bde4ba336da0c22d0aea60203ac568d30cdde8d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "55500c3b15181eb565d676f21bde4ba336da0c22d0aea60203ac568d30cdde8d"
@@ -256,6 +381,11 @@
     }
   },
   "adminLabReferenceSalinity": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d9a61b211664342a04f95c93e76e8b1b91cc631f99f089718466b2f80a504387",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d9a61b211664342a04f95c93e76e8b1b91cc631f99f089718466b2f80a504387"
@@ -266,6 +396,11 @@
     }
   },
   "adminLabSalinityInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "12b3953dd90c575a1537f2f41b40551f0ed9f5fe919e77d49f2245f2dcf6ef23",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "12b3953dd90c575a1537f2f41b40551f0ed9f5fe919e77d49f2245f2dcf6ef23"
@@ -276,6 +411,11 @@
     }
   },
   "adminLabSaved": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e59801dfa1144250f1002b7684acb3a7db969c47a5ae478cbad65d5e13dda7ee",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "e59801dfa1144250f1002b7684acb3a7db969c47a5ae478cbad65d5e13dda7ee"
@@ -286,6 +426,11 @@
     }
   },
   "adminLabTargetTemperatureField": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "402b89a6af9d7776e2c05743ac3ad89315b7f0fb41256fb1c98b5d631a6ca98d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "402b89a6af9d7776e2c05743ac3ad89315b7f0fb41256fb1c98b5d631a6ca98d"
@@ -296,6 +441,11 @@
     }
   },
   "adminLabTemperatureInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "bf3ea0f4f0f101bb6f9ade10f3f0507cda023323956b5c7a641a1b3e001cfb7a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "bf3ea0f4f0f101bb6f9ade10f3f0507cda023323956b5c7a641a1b3e001cfb7a"
@@ -306,6 +456,11 @@
     }
   },
   "adminProbeNoZone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "35c705c41e3476dd61000e639e030f0f041b6360f964031cf0cf027a4b833772",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "35c705c41e3476dd61000e639e030f0f041b6360f964031cf0cf027a4b833772",
@@ -318,6 +473,11 @@
     }
   },
   "adminTabLocations": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "f0a4b4b904ceed5652f714776376311f105dfe0ff4ca3b43eb79619cbfcc0cd6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "f0a4b4b904ceed5652f714776376311f105dfe0ff4ca3b43eb79619cbfcc0cd6",
@@ -330,6 +490,11 @@
     }
   },
   "adminZoneProbes": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "dd97b5da106a7f346f59241a8d3ba7ace42bb07208d2b4d061c0e9fac9fba76c",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "dd97b5da106a7f346f59241a8d3ba7ace42bb07208d2b4d061c0e9fac9fba76c",
@@ -342,6 +507,11 @@
     }
   },
   "adminZonesProbesTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "54b28ee1c0841863f68f012e05c0651f7e5e1ea95f937dd935cab7ed9dde6bb3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "54b28ee1c0841863f68f012e05c0651f7e5e1ea95f937dd935cab7ed9dde6bb3"
