@@ -681,98 +681,111 @@ for (const [device, options] of [
   });
 }
 
-for (const tablet of [false, true]) {
-  const device = tablet ? 'tablet' : 'desktop';
-  test(`Overview assigns directly without a popup on ${device}`, async (t) => {
-    const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
+for (const [device, options] of [
+  ['tablet', { tablet: true }],
+  ['wide touch tablet', { tablet: true, width: 1024 }],
+  ['phone', { phone: true }],
+]) {
+  test(`Overview hides planning actions from admins on ${device}`, async (t) => {
+    const { page, card } = await openOverview(t, {
+      ...options,
       admin: true,
-      tablet,
       weekly: true,
     });
     const heading = page.locator('.overview-heading');
-    const toggle = heading.getByRole('button', { name: 'Edit planning' });
-    await heading.getByRole('heading', { level: 1 }).waitFor();
-    await heading.getByRole('button', { name: 'Print' }).waitFor();
-    await toggle.waitFor();
-    assert.equal(await cardSpeciesLinks(page), tablet ? 0 : 4);
-    if (!tablet) await screenshot(page, 'planning-desktop');
-    if (tablet) await toggle.tap();
-    else await toggle.press('Enter');
-    const picker = page.getByRole('group', {
-      name: 'Record day: QA-ALPHA-901',
-    });
-    await picker.waitFor();
-    const filters = page.getByRole('region', { name: 'Filters' });
-    await filters.getByRole('searchbox').waitFor();
-    if (!tablet) {
-      await page
-        .getByRole('link', { name: 'QA-ALPHA-901', exact: true })
-        .hover();
-      await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
-      await page.keyboard.press('Escape');
-      await page
-        .getByRole('dialog', { name: 'QA-ALPHA-901' })
-        .waitFor({ state: 'hidden' });
-    }
-    assert.equal(await page.getByRole('checkbox').count(), 0);
-    assert.equal(await page.getByRole('article').count(), 0);
-    if (tablet) await screenshot(page, 'planning-tablet');
-    const requestsBefore = overviewRequests.length;
-    if (tablet) await picker.getByRole('button', { name: 'Saturday' }).tap();
-    else {
-      await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
-      await page.keyboard.press('ArrowLeft');
-      assert.deepEqual(weekdayPatches, []);
-      await page.keyboard.press('Enter');
-    }
-    await picker
-      .getByRole('button', { name: 'Saturday', pressed: true })
-      .and(page.locator('button:enabled'))
-      .waitFor();
-    assert.equal(await page.getByRole('dialog').count(), 0);
-    assert.deepEqual(weekdayPatches, [
-      { boxId: 901, payload: { planned_weekday: 6 } },
-    ]);
-    assert.equal(overviewRequests.length, requestsBefore);
-    const secondPicker = page.getByRole('group', {
-      name: 'Record day: QA-ALPHA-903',
-    });
-    const saturday = secondPicker.getByRole('button', { name: 'Saturday' });
-    if (tablet) await saturday.tap();
-    else await saturday.press('Enter');
-    await secondPicker
-      .getByRole('button', { name: 'Saturday', pressed: true })
-      .and(page.locator('button:enabled'))
-      .waitFor();
-    await toggle.click();
-    await page.getByRole('button', { name: 'To record: 2' }).waitFor();
-    await page
-      .getByRole('combobox', { name: 'Group by' })
-      .selectOption('location');
-    const groupedCard = page
-      .locator('article.is-missed')
-      .filter({ hasText: 'QA-ALPHA-903' });
-    await groupedCard.getByText('Saturday', { exact: true }).waitFor();
     assert.equal(
-      await groupedCard
-        .getByRole('group', { name: 'Record day: QA-ALPHA-903' })
-        .count(),
+      await heading.getByRole('button', { name: 'Edit planning' }).count(),
       0,
     );
-    await toggle.click();
-    await secondPicker.getByRole('button', { name: 'No day' }).click();
-    await secondPicker
-      .getByRole('button', { name: 'No day', pressed: true })
-      .and(page.locator('button:enabled'))
-      .waitFor();
-    await toggle.click();
-    await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-    await groupedCard.getByText('No day', { exact: true }).waitFor();
-    assert.equal(weekdayPatches.length, 3);
-    assert.equal(overviewRequests.length, requestsBefore);
-    if (!tablet) await verifyPlanningPdf(page);
+    assert.equal(
+      await heading.getByRole('button', { name: 'Print' }).count(),
+      0,
+    );
+    assert.equal(await page.locator('.overview-print-plan').count(), 0);
+    assert.equal(await cardSpeciesLinks(page), 0);
+    assert.ok(await card.isVisible());
+    if (device === 'tablet') await screenshot(page, 'planning-tablet');
   });
 }
+
+test('Overview assigns directly without a popup on desktop', async (t) => {
+  const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
+    admin: true,
+    weekly: true,
+  });
+  const heading = page.locator('.overview-heading');
+  const toggle = heading.getByRole('button', { name: 'Edit planning' });
+  await heading.getByRole('heading', { level: 1 }).waitFor();
+  await heading.getByRole('button', { name: 'Print' }).waitFor();
+  await toggle.waitFor();
+  assert.equal(await cardSpeciesLinks(page), 4);
+  await screenshot(page, 'planning-desktop');
+  await toggle.press('Enter');
+  const picker = page.getByRole('group', {
+    name: 'Record day: QA-ALPHA-901',
+  });
+  await picker.waitFor();
+  const filters = page.getByRole('region', { name: 'Filters' });
+  await filters.getByRole('searchbox').waitFor();
+  await page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover();
+  await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('dialog', { name: 'QA-ALPHA-901' })
+    .waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('checkbox').count(), 0);
+  assert.equal(await page.getByRole('article').count(), 0);
+  const requestsBefore = overviewRequests.length;
+  await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(weekdayPatches, []);
+  await page.keyboard.press('Enter');
+  await picker
+    .getByRole('button', { name: 'Saturday', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.deepEqual(weekdayPatches, [
+    { boxId: 901, payload: { planned_weekday: 6 } },
+  ]);
+  assert.equal(overviewRequests.length, requestsBefore);
+  const secondPicker = page.getByRole('group', {
+    name: 'Record day: QA-ALPHA-903',
+  });
+  const saturday = secondPicker.getByRole('button', { name: 'Saturday' });
+  await saturday.press('Enter');
+  await secondPicker
+    .getByRole('button', { name: 'Saturday', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  await toggle.click();
+  await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+  await page
+    .getByRole('combobox', { name: 'Group by' })
+    .selectOption('location');
+  const groupedCard = page
+    .locator('article.is-missed')
+    .filter({ hasText: 'QA-ALPHA-903' });
+  await groupedCard.getByText('Saturday', { exact: true }).waitFor();
+  assert.equal(
+    await groupedCard
+      .getByRole('group', { name: 'Record day: QA-ALPHA-903' })
+      .count(),
+    0,
+  );
+  await toggle.click();
+  await secondPicker.getByRole('button', { name: 'No day' }).click();
+  await secondPicker
+    .getByRole('button', { name: 'No day', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  await toggle.click();
+  await page.getByRole('button', { name: 'To record: 1' }).waitFor();
+  await groupedCard.getByText('No day', { exact: true }).waitFor();
+  assert.equal(weekdayPatches.length, 3);
+  assert.equal(overviewRequests.length, requestsBefore);
+  await verifyPlanningPdf(page);
+});
 
 function cardSpeciesLinks(page) {
   return page
@@ -842,7 +855,7 @@ async function planningPdfPages(page, filename) {
   for (const [, width, height] of sizes) {
     assert.ok(
       Math.abs(Number(width) - 842) < 3 && Math.abs(Number(height) - 595) < 3,
-      'A4 landscape page size',
+      `Expected A4 landscape, got ${width} × ${height} pt`,
     );
   }
   return pages;
@@ -876,7 +889,13 @@ test('Overview print paginates a dense planning on A4 landscape', async (t) => {
       .evaluate((node) => getComputedStyle(node).display),
     'table-header-group',
   );
+  // Paper layout can cross the desktop breakpoint while print media is active.
+  await page.setViewportSize({ width: 960, height: 600 });
   assert.equal(await planningPdfPages(page, 'planning-print-multipage.pdf'), 3);
+  await page.emulateMedia({ media: 'screen' });
+  await sheet.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Print', exact: true }).waitFor();
 });
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {

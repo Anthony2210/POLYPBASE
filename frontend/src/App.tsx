@@ -3298,7 +3298,9 @@ export default function App() {
                   }
                   onOpenSpecies={openAdminSpecies}
                   onQuickSavePlanning={
-                    hasAdminRole ? updateOverviewPlanning : undefined
+                    hasAdminRole && isDesktopApp
+                      ? updateOverviewPlanning
+                      : undefined
                   }
                   awaitingPlanningRefresh={
                     refreshRecovery != null ||

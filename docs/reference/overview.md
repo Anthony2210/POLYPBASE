@@ -176,7 +176,7 @@ sorting only, not weekly status. Cards show the planned day as text when grouped
 by location and show the location in all other groupings. Day and location group
 headings show recorded boxes over the number of boxes in the group.
 
-Institution admins can turn on **Edit planning** wherever they use Overview.
+Institution admins can turn on **Edit planning** on desktop only.
 The compact editor includes every active box and reuses the Overview filter bar.
 Species and location selections appear directly in their dropdowns and combine
 with search. Clicking a weekday or no day applies it to that box immediately, with
@@ -187,9 +187,10 @@ snapshot's active box IDs changed.
 If only the refresh fails, retry the read, not the write.
 See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
 
-The admin-only print action uses the loaded server week and institution and
-prints an A4 landscape table with populated weekdays as columns and populated
-locations as rows. The rows follow Overview location order, with unlocated
+The print action is also desktop-only and restricted to institution admins.
+It uses the loaded server week and institution and prints an A4 landscape
+table with populated weekdays as columns and populated locations as rows.
+The rows follow Overview location order, with unlocated
 boxes last. Each cell lists sorted box codes, and unscheduled boxes are
 omitted. On additional pages, the day header repeats and rows that fit on a
 page stay together.
