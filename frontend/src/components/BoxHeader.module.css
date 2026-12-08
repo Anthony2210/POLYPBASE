@@ -4,10 +4,10 @@
 @layer components {
   .header {
     /* Sizes with no global token; colors always come from tokens. */
-    --box-header-accent: var(--color-primary);
-    --box-header-band-width: 4px;
     --box-header-tablet-target: 64px;
     --box-header-tablet-qr-image: 54px;
+    --box-header-desktop-qr: 48px;
+    --box-header-desktop-qr-image: 40px;
     container: box-header / inline-size;
     position: relative;
     min-width: 0;
@@ -19,8 +19,6 @@
       var(--color-primary-faint) 100%
     );
     border: 1px solid var(--color-line);
-    border-left-width: var(--box-header-band-width);
-    border-left-color: var(--box-header-accent);
     border-radius: var(--radius-md);
   }
 
@@ -39,15 +37,11 @@
   }
 
   .header[data-layout="desktop"] {
-    padding: var(--space-5) var(--space-6);
+    padding: var(--space-4) var(--space-5);
   }
 
-  .header[data-status="alive"] {
-    --box-header-accent: var(--color-success);
-  }
-
-  .header[data-status="dead"] {
-    --box-header-accent: var(--color-danger);
+  .header[data-layout="phone"] {
+    padding: var(--space-3);
   }
 
   .grid {
@@ -56,16 +50,30 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "identity tools"
-      "fields fields"
-      "actions actions";
+      "fields fields";
     align-items: start;
     gap: var(--space-3);
+  }
+
+  .header[data-layout="phone"] .grid {
+    gap: var(--space-2);
   }
 
   /* Tablet icon buttons need a row of their own on a narrow header. */
   .header[data-layout="tablet"] .grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "identity" "tools" "fields";
+  }
+
+  /* Desktop: small QR, code and species on the left, actions on the right,
+     and the info row across the full width under a divider. */
+  .header[data-layout="desktop"] .grid {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tools identity actions"
+      "fields fields fields";
+    align-items: center;
+    column-gap: var(--space-4);
   }
 
   .identity {
@@ -93,12 +101,28 @@
     white-space: normal;
   }
 
-  .species {
-    margin: var(--space-2) 0 0;
-    overflow-wrap: anywhere;
+  .speciesLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    margin: var(--space-1) 0 0;
     color: var(--color-muted);
     font-size: var(--font-size-ui-100);
+  }
+
+  .header[data-layout="phone"] .speciesLine {
+    margin-top: 0;
+  }
+
+  .species {
+    overflow-wrap: anywhere;
     font-style: italic;
+  }
+
+  .trackingSummary {
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-bold);
   }
 
   .tools {
@@ -136,6 +160,18 @@
   .qr:hover :global(.qr-label) {
     background: var(--color-primary-faint);
     border-color: var(--color-primary);
+  }
+
+  .header[data-layout="desktop"] .qr :global(.qr-label) {
+    --qr-label-image-size: var(--box-header-desktop-qr-image);
+    --qr-label-padding: var(--space-1);
+    width: var(--box-header-desktop-qr);
+    min-height: var(--box-header-desktop-qr);
+  }
+
+  .header[data-layout="desktop"] .qr :global(.qr-label__image) {
+    width: var(--box-header-desktop-qr-image);
+    height: var(--box-header-desktop-qr-image);
   }
 
   .header[data-layout="tablet"] .qr {
@@ -189,20 +225,57 @@
     white-space: nowrap;
   }
 
-  .subcultureGlyph {
-    transform: rotate(90deg);
+  /* The more-actions trigger matches the buttons beside it. */
+  .more :global(.row-action-menu-trigger) {
+    width: var(--control-height);
+    min-width: var(--control-height);
+    height: var(--control-height);
+    color: var(--color-ink-soft);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
   }
 
-  /* Two columns on a narrow header, one aligned row once five fit. */
+  .more :global(.row-action-menu-trigger):is(:hover, [aria-expanded="true"]) {
+    color: var(--color-primary-hover);
+    background: var(--color-surface);
+    border-color: var(--color-primary);
+  }
+
+  .header[data-layout="tablet"] .more :global(.row-action-menu-trigger) {
+    width: var(--box-header-tablet-target);
+    min-width: var(--box-header-tablet-target);
+    height: var(--box-header-tablet-target);
+    border-radius: var(--radius-md);
+  }
+
+  /* Two columns on a narrow header, one aligned row once all fit. */
   .fields {
     grid-area: fields;
     display: grid;
     min-width: 0;
+    margin: 0;
     padding-top: var(--space-3);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: var(--space-2) var(--space-3);
     border-top: 1px solid var(--color-line);
+  }
+
+  /* Phone: the first column fits its content so values rarely wrap. */
+  .header[data-layout="phone"] .fields {
+    padding-top: var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+  }
+
+  /* Desktop keeps each field at its content width, left-aligned. */
+  .header[data-layout="desktop"] .fields {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    column-gap: var(--space-6);
+    row-gap: var(--space-2);
   }
 
   .field {
@@ -212,20 +285,16 @@
     gap: var(--space-half);
     padding: var(--space-2);
     overflow-wrap: anywhere;
-    text-align: left;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius-sm);
   }
 
-  .fieldButton {
-    min-height: var(--touch-target);
-    color: var(--color-primary-hover);
-    cursor: pointer;
+  .header:is([data-layout="desktop"], [data-layout="phone"]) .field {
+    padding: 0;
   }
 
-  .fieldButton:hover {
-    background: var(--color-primary-soft);
+  .header[data-layout="phone"] .field {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-2);
   }
 
   .label {
@@ -234,20 +303,30 @@
   }
 
   .value {
+    margin: 0;
     color: var(--color-ink);
     font-size: var(--font-size-ui-100);
+    font-weight: var(--font-weight-bold);
   }
 
-  .fieldButton .value {
-    color: inherit;
+  [data-tone="alive"] {
+    color: var(--color-success);
   }
 
-  /* Desktop: one row of natural-width actions, aligned with the code. */
+  [data-tone="warning"] {
+    color: var(--color-warning);
+  }
+
+  [data-tone="dead"] {
+    color: var(--color-muted);
+  }
+
   .actions {
     grid-area: actions;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-2);
   }
 
@@ -255,42 +334,15 @@
     overflow-wrap: anywhere;
   }
 
-  /* Desktop groups the QR with the code and species, and keeps the info row
-     at its content width under the code instead of spreading it. */
-  .header[data-layout="desktop"] .grid {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "tools identity"
-      "tools fields"
-      "actions actions";
-    column-gap: var(--space-4);
-  }
-
-  .header[data-layout="desktop"] .tools {
-    align-self: start;
-  }
-
-  .header[data-layout="desktop"] .fields {
-    display: flex;
-    flex-wrap: wrap;
-    padding-top: var(--space-2);
-    margin-inline-start: calc(var(--space-2) * -1);
-    column-gap: var(--space-5);
-    row-gap: var(--space-1);
-    border-top: 0;
-  }
-
-  .header[data-layout="desktop"] .fieldButton {
-    min-height: 0;
-  }
-
   @container box-header (width >= 36rem) {
     .code {
       font-size: var(--font-size-ui-220);
     }
 
+    /* One row of content-sized columns spread across the header. */
     .fields {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, auto);
+      justify-content: space-between;
     }
 
     .header[data-layout="tablet"] .grid {
@@ -299,22 +351,24 @@
     }
   }
 
-  /* Wide desktop: actions join the code row on the right. */
   @container box-header (width >= 56rem) {
     .code {
       font-size: var(--font-size-ui-250);
     }
+  }
 
+  /* Narrow desktop: actions move under the identity instead of squeezing it. */
+  @container box-header (width < 48rem) {
     .header[data-layout="desktop"] .grid {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas:
-        "tools identity actions"
-        "tools fields fields";
+        "tools identity"
+        "actions actions"
+        "fields fields";
     }
 
     .header[data-layout="desktop"] .actions {
-      align-self: start;
-      justify-content: flex-end;
+      justify-content: flex-start;
     }
   }
 }

@@ -675,26 +675,15 @@ for (const language of ['fr', 'en']) {
               buttons.map((button) => button.props['aria-label']),
               [t('moveAction'), t('subcultureAction')],
             );
-            const moveGlyphs = nodes(buttons[0]).filter(
-              (node) => node.type === Route,
-            );
-            const subcultureGlyphs = nodes(buttons[1]).filter(
-              (node) => node.type === GitFork,
-            );
-            assert.equal(moveGlyphs.length, 1);
-            assert.match(
-              html,
-              /<svg[^>]*width="20"[^>]*height="20"[^>]*class="lucide lucide-route"[^>]*aria-hidden="true"/,
-            );
-            assert.equal(subcultureGlyphs.length, 1);
-            for (const glyph of [...moveGlyphs, ...subcultureGlyphs]) {
-              assert.equal(glyph.props.size, 20);
-              assert.equal(glyph.props['aria-hidden'], 'true');
-            }
-            assert.equal(
-              subcultureGlyphs[0].props.className,
-              'subcultureGlyph',
-            );
+            // Text buttons only: no glyph inside the tablet actions.
+            for (const button of buttons)
+              assert.equal(
+                nodes(button).some(
+                  (node) => node.type === Route || node.type === GitFork,
+                ),
+                false,
+              );
+            assert.doesNotMatch(html, /lucide-route|lucide-git-fork/);
             for (const button of buttons) {
               assert.equal(hasClass(button, 'compactActionLabeled'), true);
               assert.equal(

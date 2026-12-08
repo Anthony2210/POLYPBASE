@@ -231,7 +231,7 @@ test('admin header field opens the editor; others get a read-only field', () => 
       new URL('../src/components/BoxHeader.tsx', import.meta.url),
       'utf8',
     ),
-    /\{ \.\.\.plannedWeekday, hook: 'box-planned-weekday-link' \}/,
+    /\.\.\.plannedWeekday,[^}]*hook: 'box-planned-weekday-link',/,
   );
 });
 

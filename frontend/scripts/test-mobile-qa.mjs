@@ -186,7 +186,7 @@ test('header fields use two columns when narrow and one aligned row when wide', 
   );
   assert.match(
     header,
-    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.fields \{\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/,
+    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.fields \{\s*grid-template-columns: repeat\(6, auto\);/,
   );
   assert.match(header, /\.field \{[^}]*overflow-wrap: anywhere;/);
   assert.doesNotMatch(header, /display: none/);

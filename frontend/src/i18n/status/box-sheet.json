@@ -35,6 +35,76 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "boxHeaderLocationShort": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "cdb60a5db497be3acef73a759ecad78fc614e325f637e0d757b9c69c439c89e6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a30910cbe4d16b221d52abe5c122f60973260ab765ec6c3fe293a67f0f484cc7"
+    }
+  },
+  "boxHeaderMoreActions": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "2b19df0aa81859c6929c3700ae4ce0b9807fad9340855e9082c7e5fb440657d8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f8d46c2570e70736d62beb6e2e8df321d7cb4842a2b894f2025c47b31871d9f1"
+    }
+  },
+  "boxHeaderRecordDayShort": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "3eb0f64015faca7bcca75c4fb495b992445f36e06c776a9b4a6cf1db92d393a0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8f2364e11b8be3ff008f32b3dedb54e659362429bcc9e3eb6acb6070de4ffbff"
+    }
+  },
+  "boxHeaderSalinityShort": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "fdc0c6f3584847809d14039b2c789f38e9f0e9aa3234f0a81f8cda5fc3a33300"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2080ff62972b64f7bb674a07541aa51cf2d1a4264a2329c96910b39f5d147f80"
+    }
+  },
+  "boxHeaderTracking": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "c9cbebf39f9f39355ed93953ab16d3c52f7a32f80860029b2358b2ecf6199403"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "36b6ca1886195c9365faf3ae2c914bdeb802388526ca9b3763e5ee7854d0d8a8"
+    }
+  },
+  "boxHeaderTrackingActive": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "ad26287ab66ba05cce95d869b68d61cc706c2dc4804ee819c9600a805fce59cd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c"
+    }
+  },
+  "boxHeaderTrackingActiveSummary": {
+    "en": {
+      "status": "ai",
+      "source_sha256": "d480a3e661484264c0df94d506b7b02814cfec3d2ff2bedb4bc4f13ad52011de"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f5684a5ee0a3d21b71a58c1bddc3046292917c71251232cd02ddfab5d3de57aa"
+    }
+  },
   "boxNotFound": {
     "en": {
       "status": "validated",

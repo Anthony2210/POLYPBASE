@@ -3175,6 +3175,7 @@ export default function App() {
                   }
                   onOpenBox={openBox}
                   onOpenZone={openZone}
+                  onOpenSpecies={openAdminSpecies}
                   onAddQrLabel={addQrLabelToSelection}
                   onBack={closeBoxPage}
                   onOpenQrLabelSelection={openQrLabelSelection}

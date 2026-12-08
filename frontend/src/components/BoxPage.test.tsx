@@ -143,12 +143,14 @@ function renderBoxPage({
   profile = makeProfile(),
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
+  onOpenSpecies = vi.fn(),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
   profile?: UserProfile;
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
+  onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
 } = {}) {
   const { container } = render(
     // App mounts BoxPage inside a Suspense boundary for its lazy insights
@@ -179,6 +181,7 @@ function renderBoxPage({
         onMeasurementPrefillConsumed={vi.fn()}
         onOpenBox={vi.fn()}
         onOpenZone={vi.fn()}
+        onOpenSpecies={onOpenSpecies}
         onAddQrLabel={vi.fn()}
         onBack={vi.fn()}
         onOpenQrLabelSelection={vi.fn()}
@@ -265,8 +268,10 @@ describe('BoxPage header actions by layout', () => {
     layout = 'desktop';
     const onDeactivateBox = vi.fn(async () => {});
     const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    // Deactivation is destructive: it sits behind the more-actions menu.
+    fireEvent.click(header.getByRole('button', { name: /^Plus d’actions / }));
     fireEvent.click(
-      header.getByRole('button', { name: 'Désactiver le suivi' }),
+      screen.getByRole('menuitem', { name: 'Désactiver le suivi' }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Désactiver la boîte')).toBeDefined();
@@ -289,8 +294,10 @@ describe('BoxPage header actions by layout', () => {
     layout = 'desktop';
     const onDeactivateBox = vi.fn(async () => {});
     const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    // Deactivation is destructive: it sits behind the more-actions menu.
+    fireEvent.click(header.getByRole('button', { name: /^Plus d’actions / }));
     fireEvent.click(
-      header.getByRole('button', { name: 'Désactiver le suivi' }),
+      screen.getByRole('menuitem', { name: 'Désactiver le suivi' }),
     );
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
@@ -319,6 +326,32 @@ describe('BoxPage header actions by layout', () => {
     expect(onReactivateBox).not.toHaveBeenCalled();
   });
 
+  it('links the species only for a desktop administrator of the box institution', async () => {
+    layout = 'desktop';
+    const onOpenSpecies = vi.fn();
+    let header = await renderBoxPage({ profile: admin(), onOpenSpecies });
+    const link = header.getByRole('link', { name: 'Aurelia aurita' });
+    const box = makeBox();
+    expect(link.getAttribute('href')).toBe(
+      `/administration/species-strains/historical/${box.species.id}`,
+    );
+    fireEvent.click(link);
+    expect(onOpenSpecies).toHaveBeenCalledWith({
+      kind: 'historical',
+      id: box.species.id,
+    });
+    cleanup();
+    // A technician cannot open Administration today.
+    header = await renderBoxPage({ onOpenSpecies });
+    expect(header.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
+    expect(header.getByText('Aurelia aurita')).toBeDefined();
+    cleanup();
+    // Administration is desktop-only.
+    layout = 'tablet';
+    header = await renderBoxPage({ profile: admin(), onOpenSpecies });
+    expect(header.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
+  });
+
   it('phone read-only viewers get no menu, QR or mutation control in the header', async () => {
     layout = 'phone';
     const header = await renderBoxPage({
@@ -334,9 +367,10 @@ describe('BoxPage header actions by layout', () => {
       }),
     });
     // Only the location link stays: it navigates and changes nothing.
-    expect(
-      header.queryAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['EmplacementArmoire 4']);
+    expect(header.queryAllByRole('button')).toEqual([]);
+    expect(header.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      ['Armoire 4'],
+    );
     // Every field is still visible.
     for (const label of [
       'Emplacement',

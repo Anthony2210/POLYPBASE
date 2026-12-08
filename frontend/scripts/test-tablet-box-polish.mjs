@@ -189,8 +189,9 @@ test('tablet header keeps its touch targets and moves its tools under the identi
     header,
     /\.compactActionLabeled \{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;/,
   );
-  assert.match(header, /\.subcultureGlyph \{\s*transform: rotate\(90deg\);/);
-  assert.match(header, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  // Tablet actions are text-only: the rotated subculture glyph is gone.
+  assert.doesNotMatch(header, /\.subcultureGlyph/);
+  assert.match(header, /grid-template-columns: repeat\(6, auto\)/);
   assert.doesNotMatch(header, /display: none/);
   assert.match(
     resolveControlSizes(header),

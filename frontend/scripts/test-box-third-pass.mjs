@@ -72,7 +72,7 @@ test('BoxPage hands the shared action list, dispatcher and QR to BoxHeader', () 
   );
   assert.match(
     body,
-    /actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}\s*isBoxActive=\{isBoxActive\}\s*isChangingBoxStatus=\{isChangingBoxStatus\}/,
+    /actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}\s*isBoxActive=\{isBoxActive\}/,
   );
 });
 
@@ -180,7 +180,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
     /\.header\[data-layout="tablet"\] \.qr \{[^}]*min-width: 64px/,
   );
   assert.match(header, /"identity tools" "fields fields"/);
-  assert.match(header, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(header, /grid-template-columns: repeat\(6, auto\)/);
   assert.match(header, /\.species \{[^}]*overflow-wrap: anywhere;/);
 });
 

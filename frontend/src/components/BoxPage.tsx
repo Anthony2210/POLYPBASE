@@ -67,6 +67,8 @@ import {
   userCanWriteLabData,
   userHasAdminRole,
 } from '../utils/profilePermissions';
+import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
+import { boxSpeciesPageHref } from '../utils/speciesLinks';
 import { isBoxLocationChangedError } from '../utils/boxErrors';
 import {
   findMeasurementForWeek,
@@ -141,6 +143,7 @@ export default function BoxPage({
   onMeasurementPrefillConsumed,
   onOpenBox,
   onOpenZone,
+  onOpenSpecies,
   onAddQrLabel,
   onBack,
   onOpenQrLabelSelection,
@@ -197,6 +200,8 @@ export default function BoxPage({
   onMeasurementPrefillConsumed: () => void;
   onOpenBox: (boxId: number, globalCode: string) => void;
   onOpenZone: (zoneId: number) => void;
+  /** Opens the species page; the link shows only when the user may open it. */
+  onOpenSpecies?: (target: AdminSpeciesTarget) => void;
   onAddQrLabel: (label: QrLabelItem) => void;
   onBack: () => void;
   onOpenQrLabelSelection: () => void;
@@ -510,6 +515,13 @@ export default function BoxPage({
   const currentZone = getCurrentThermalZone(box, zones);
   const correction = canWriteLabData ? correctableLifecycleMovement(box) : null;
 
+  const speciesHref = onOpenSpecies
+    ? boxSpeciesPageHref(box.species.id, {
+        profile,
+        boxOrganizationId: box.organization.id,
+        isDesktopApp,
+      })
+    : null;
   const displayDate = getBoxDisplayDate(box, measurements);
   const statusPresentation = getBoxStatusPresentation(box.status, language);
   const canChangeBoxStatus = userCanArchiveBox(profile, box.organization.id);
@@ -861,7 +873,18 @@ export default function BoxPage({
         layout={isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : 'tablet'}
         code={box.global_code}
         speciesName={box.species.scientific_name}
+        speciesHref={speciesHref}
+        onOpenSpecies={
+          onOpenSpecies
+            ? () => onOpenSpecies({ kind: 'historical', id: box.species.id })
+            : undefined
+        }
         statusTone={statusPresentation.tone}
+        statusLabel={
+          box.status === 'active'
+            ? t('boxHeaderTrackingActive')
+            : statusPresentation.label
+        }
         dnaBadge={
           'dna_validation' in box ? (
             <DnaValidationBadge
@@ -883,7 +906,6 @@ export default function BoxPage({
         actions={boxActions}
         onAction={dispatchBoxAction}
         isBoxActive={isBoxActive}
-        isChangingBoxStatus={isChangingBoxStatus}
         date={{
           label: t(displayDate.labelKey),
           value: displayDate.date
@@ -893,7 +915,8 @@ export default function BoxPage({
         location={{
           label: t('zoneLabel'),
           value: box.thermal_zone ? box.thermal_zone.name : t('noZone'),
-          onActivate: box.thermal_zone
+          href: box.thermal_zone ? `/zones/${box.thermal_zone.id}` : undefined,
+          onNavigate: box.thermal_zone
             ? () => {
                 const zoneId = box.thermal_zone?.id;
                 if (zoneId != null) onOpenZone(zoneId);

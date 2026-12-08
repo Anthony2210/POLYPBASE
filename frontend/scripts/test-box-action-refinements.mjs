@@ -151,10 +151,8 @@ test('Box tablet actions preserve minimum targets and long-label safeguards', ()
     Number(compact.match(/(?:^|\s)width: (\d+)px/)?.[1]),
     tabletQrWidth,
   );
-  assert.match(
-    headerSource,
-    /import \{[^}]*\bRoute\b[^}]*\} from 'lucide-react'/,
-  );
+  // Header actions are text buttons: no glyph import remains.
+  assert.doesNotMatch(headerSource, /from 'lucide-react'/);
   assert.match(
     header,
     /\.code \{[^}]*overflow-wrap: anywhere;[^}]*white-space: normal;/,

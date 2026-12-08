@@ -78,7 +78,7 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
   );
   assert.match(
     header,
-    /\{layout === 'phone' && actions\.length > 0 \? \(\s*<RowActionMenu\s+actions=\{actions\}\s+onAction=\{onAction\}\s+ariaLabel=\{`\$\{t\('boxInventoryActions'\)\} \$\{code\}`\}/,
+    /\{isPhone && actions\.length > 0 \? \(\s*<RowActionMenu\s+actions=\{actions\}\s+onAction=\{onAction\}\s+ariaLabel=\{`\$\{t\('boxInventoryActions'\)\} \$\{code\}`\}/,
   );
   const actions = body.slice(
     body.indexOf('type BoxAction'),

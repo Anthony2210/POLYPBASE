@@ -38,6 +38,13 @@ async function openBoxAction(page, layout, action) {
       .locator('.row-action-menu[role="menu"]')
       .getByRole('menuitem', { name, exact: true })
       .click();
+  } else if (action === 'deactivate') {
+    // Desktop and tablet keep deactivation behind the more-actions menu.
+    await page.locator('.box-header-more .row-action-menu-trigger').click();
+    await page
+      .locator('.row-action-menu[role="menu"]')
+      .getByRole('menuitem', { name, exact: true })
+      .click();
   } else if (layout === 'tablet') {
     await page
       .locator('.box-tablet-actions')

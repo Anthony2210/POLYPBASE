@@ -6,6 +6,41 @@ export const boxSheet = {
     ja: '測定記録',
   },
   analysisTabMovements: { fr: 'Mouvements', en: 'Movements', ja: '移動履歴' },
+  boxHeaderLocationShort: {
+    fr: 'Empl.',
+    en: 'Loc.',
+    ja: '設置場所',
+  },
+  boxHeaderMoreActions: {
+    fr: 'Plus d’actions',
+    en: 'More actions',
+    ja: 'その他の操作',
+  },
+  boxHeaderRecordDayShort: {
+    fr: 'Jour',
+    en: 'Day',
+    ja: '記録日',
+  },
+  boxHeaderSalinityShort: {
+    fr: 'Salin.',
+    en: 'Sal.',
+    ja: '塩分',
+  },
+  boxHeaderTracking: {
+    fr: 'Suivi',
+    en: 'Tracking',
+    ja: '管理',
+  },
+  boxHeaderTrackingActive: {
+    fr: 'Actif',
+    en: 'Active',
+    ja: '有効',
+  },
+  boxHeaderTrackingActiveSummary: {
+    fr: 'Suivi actif',
+    en: 'Tracking active',
+    ja: '管理中',
+  },
   boxNotFound: {
     fr: 'Boîte introuvable',
     en: 'Box not found',
