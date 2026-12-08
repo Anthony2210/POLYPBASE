@@ -16,6 +16,7 @@ const required = new Set([
   'Overview partial history restores older moves from box detail',
   'Overview keeps its data across the organization switch',
   'Overview keeps its data on a resolved first load',
+  'Overview draws the reconstructed historical move like the box page',
 ]);
 let summary;
 

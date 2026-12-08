@@ -26,9 +26,30 @@ The chart keeps the movement marker at the recorded time and shows only endpoint
 visible to the active institution. A foreign stay contributes neither temperature
 nor setpoint; the chart leaves a gap instead of connecting across it.
 
-Location periods and historical reconstructions are not movement markers. A box
-with no matching rows gets `[]`. Box detail remains the fallback for movement
-history outside the Overview window.
+Location periods are not movement markers. A box with no matching rows gets
+`[]`. Box detail remains the fallback for recorded movement history outside the
+Overview window.
+
+**Reconstructed historical moves (December 7, 2026 decision).** The Overview
+shows exactly the same movement markers as the box page chart, including
+reconstructed historical moves. Each box row carries `historical_transitions`,
+the same projection as box history, batched per institution in a fixed number
+of queries. The frontend maps it with the shared `applyHistoricalTransitions()`
+(`frontend/src/utils/boxHistory.ts`), which also attaches the temperature steps
+of represented movements. Outside the institution rule, the list is `[]`.
+
+**Deactivation markers (December 7, 2026 follow-up).** The Overview also draws
+the box page's "Deactivation" markers. One read finds the boxes with an
+`active->inactive` audit whose JSON `box_id` is an integer equal to the box id,
+in the same institution: it uses the typed `AuditBoxId` expression and its
+index, so a legacy text id is never a candidate. For those boxes,
+`box_deactivation_events()` (`backend/apps/cultures/box_history.py`) reads each
+box history source once for all of them, then runs the box page's own lifecycle
+projection, and the server returns its `lifecycle_audit` deactivation events as
+`lifecycle_events`. The query count is fixed: one read without a candidate,
+seven more with one or with many. The frontend draws these events with
+`projectBoxHistory()`, the box page projection. A box without such an audit
+gets `[]`.
 
 
 ## Temperature charts

@@ -53,6 +53,55 @@ function dailyOccupancies(
   return byZone;
 }
 
+function isManualDaily(point: TrendTemperature) {
+  return !point.week && point.computed_from_probes === false;
+}
+
+/**
+ * December 7, 2026 decision: a manual daily value is part of the curve, so the
+ * line may hold across days without data to reach it. Never across a probe
+ * outage (either end on or after the zone's first probe day, or unknown), a
+ * move, a stay elsewhere, or an inactive period: both ends must share one
+ * recorded stay of the same zone.
+ */
+export function bridgesToManualValue(
+  from: TrendTemperature,
+  to: TrendTemperature,
+  locations: readonly TrendLocation[],
+  events: readonly TrendEvent[],
+) {
+  if (!isManualDaily(from) && !isManualDaily(to)) return false;
+  const beforeProbes = (point: TrendTemperature) =>
+    point.week != null
+      ? point.source_kind === 'historical_weekly' ||
+        point.source_kind === 'zone_setpoint'
+      : point.probe_started === false;
+  if (!beforeProbes(from) || !beforeProbes(to)) return false;
+  if (from.zone_id == null || from.zone_id !== to.zone_id) return false;
+  const start = dayStart(from.week?.start ?? from.date);
+  const end = dayStart(to.week?.end ?? to.date) + DAY_MS;
+  const inactive = events.some((event) => {
+    if (event.kind !== 'deactivation' && event.kind !== 'reactivation')
+      return false;
+    const time = instant(event.instant ?? event.date);
+    return time > start && time < end;
+  });
+  if (inactive) return false;
+  const ordered = [...locations].sort(
+    (a, b) => instant(a.startsAt) - instant(b.startsAt),
+  );
+  return ordered.some((location, index) => {
+    if (location.zoneId !== from.zone_id || location.endDateUnknown)
+      return false;
+    const next = ordered[index + 1];
+    const stayEnd = Math.min(
+      location.endsAt ? instant(location.endsAt) : Infinity,
+      next ? instant(next.startsAt) : Infinity,
+    );
+    return instant(location.startsAt) <= start && stayEnd >= end;
+  });
+}
+
 function priority(point: TrendTemperature) {
   if (!point.week) return 2;
   return point.source_kind === 'zone_setpoint' ? 0 : 1;
@@ -204,10 +253,24 @@ export function resolveTemperatureGeometry(
   for (const [point, span] of ambiguous) {
     if (!anchors.has(point)) anchors.set(point, (span.start + span.end) / 2);
   }
+  const bridged = new Set<Coverage>();
+  // A manual value joins its neighbour across days without data: the earlier
+  // value holds until the next one, as the step line does elsewhere.
+  spans.forEach((span, index) => {
+    const next = spans[index + 1];
+    if (
+      next &&
+      span.end < next.start &&
+      bridgesToManualValue(span.point, next.point, locations, events)
+    ) {
+      bridged.add(next);
+      span.end = next.start;
+    }
+  });
   const connections = spans.flatMap((span, index) => {
     const next = spans[index + 1];
     if (!next || span.end !== next.start) return [];
-    return [{ from: span.point, to: next.point }];
+    return [{ from: span.point, to: next.point, bridge: bridged.has(next) }];
   });
   const connected = new Set(connections.flatMap(({ from, to }) => [from, to]));
   for (const { point } of spans) {
