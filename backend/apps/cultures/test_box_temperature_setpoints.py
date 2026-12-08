@@ -686,6 +686,13 @@ class BoxTemperatureSetpointTests(TestCase):
         self.assertEqual({point["zone_id"] for point in points}, {self.zone.pk})
 
     def test_query_count_stays_bounded_when_history_grows(self):
+        # Pin the institution rule: database ids differ between SQLite and PostgreSQL.
+        rule = patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        )
+        rule.start()
+        self.addCleanup(rule.stop)
         self.location(self.zone, "2026-01-01T12:00:00", unknown=True)
         self.location(self.warm_zone, "2026-04-01T12:00:00")
         for index in range(3):
