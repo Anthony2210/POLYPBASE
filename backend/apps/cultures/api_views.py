@@ -675,6 +675,32 @@ class DashboardAPIView(APIView):
         )
 
 
+def _active_overview_boxes(organization_ids, today, tz):
+    return Box.objects.filter(
+        organization_id__in=organization_ids,
+        status=Box.Status.ACTIVE,
+        merged_into__isnull=True,
+    ).annotate(**weekly_record_annotations(today, tz))
+
+
+def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
+    boxes = list(active_boxes.only("planned_weekday", "created_on").order_by("pk"))
+    per_box_status, planning = overview_weekly_status(
+        boxes=boxes, organization_ids=organization_ids, today=today, tz=tz
+    )
+    return {
+        "planning": planning,
+        "results": [
+            {
+                "id": box.pk,
+                "planned_weekday": box.planned_weekday,
+                **per_box_status[box.pk],
+            }
+            for box in boxes
+        ],
+    }
+
+
 class OverviewActiveBoxesAPIView(APIView):
     """Return active boxes with biological history, recent temperatures and movements."""
 
@@ -686,33 +712,17 @@ class OverviewActiveBoxesAPIView(APIView):
             reference_date = timezone.localdate()
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
-        active_boxes = Box.objects.filter(
-            organization_id__in=organization_ids,
-            status=Box.Status.ACTIVE,
-            merged_into__isnull=True,
-        ).annotate(**weekly_record_annotations(reference_date, server_tz))
+        active_boxes = _active_overview_boxes(
+            organization_ids, reference_date, server_tz
+        )
         if request.query_params.get("planning_only") == "1":
-            boxes = list(
-                active_boxes.only("planned_weekday", "created_on").order_by("pk")
-            )
-            per_box_status, planning = overview_weekly_status(
-                boxes=boxes,
-                organization_ids=organization_ids,
-                today=reference_date,
-                tz=server_tz,
-            )
             return Response(
-                {
-                    "planning": planning,
-                    "results": [
-                        {
-                            "id": box.pk,
-                            "planned_weekday": box.planned_weekday,
-                            **per_box_status[box.pk],
-                        }
-                        for box in boxes
-                    ],
-                }
+                _overview_planning_payload(
+                    organization_ids=organization_ids,
+                    today=reference_date,
+                    tz=server_tz,
+                    active_boxes=active_boxes,
+                )
             )
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
@@ -1843,6 +1853,18 @@ class BoxPlannedWeekdayAPIView(APIView):
         except DjangoValidationError as exc:
             raise DRFValidationError(exc.messages) from exc
 
+        if request.query_params.get("return") == "planning":
+            tz = timezone.get_default_timezone()
+            today = timezone.localdate(timezone=tz)
+            organization_ids = (box.organization_id,)
+            return Response(
+                _overview_planning_payload(
+                    organization_ids=organization_ids,
+                    today=today,
+                    tz=tz,
+                    active_boxes=_active_overview_boxes(organization_ids, today, tz),
+                )
+            )
         if request.query_params.get("return") == "minimal":
             return Response(status=status.HTTP_204_NO_CONTENT)
         updated_box = get_object_or_404(

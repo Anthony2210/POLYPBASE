@@ -58,6 +58,29 @@ class OverviewPlanningTestBase(PlannedWeekdayTestBase):
 
 
 class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
+    def test_weekday_patch_can_return_current_planning_without_chart_history(self):
+        instant = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        path = (
+            reverse("api_box_planned_weekday", args=[self.box.pk]) + "?return=planning"
+        )
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+        with patch.object(timezone, "now", return_value=instant):
+            forbidden = self.client.patch(
+                path, {"planned_weekday": 2}, content_type="application/json", **headers
+            )
+            self.client.force_login(self.admin)
+            response = self.client.patch(
+                path, {"planned_weekday": 2}, content_type="application/json", **headers
+            )
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        planning, rows = self.overview(instant, planning_only=1)
+        self.assertEqual(
+            response.json(), {"planning": planning, "results": list(rows.values())}
+        )
+        self.assertEqual(rows[self.box.pk]["planned_weekday"], 2)
+        self.assertEqual(planning["counters"]["to_record"], 1)
+
     def test_planning_only_preserves_server_status_without_chart_reads(self):
         instant = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
         planning, full_rows = self.overview(instant, history="full")
