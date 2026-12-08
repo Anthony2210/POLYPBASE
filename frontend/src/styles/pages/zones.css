@@ -457,12 +457,12 @@
 }
 
 .zone-directory-counts strong {
-  color: var(--color-primary);
+  color: var(--color-data-polyps);
   font-size: 0.87rem;
 }
 
 .zone-directory-counts .is-ephyrae strong {
-  color: var(--color-ephyrae);
+  color: var(--color-data-ephyrae);
 }
 
 .zone-directory-dates {

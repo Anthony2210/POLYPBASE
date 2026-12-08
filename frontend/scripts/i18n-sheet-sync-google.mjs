@@ -1,17 +1,25 @@
-import { createSign } from 'node:crypto';
+import { createSign, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import {
-  BACKUP_TAB_TITLE,
-  TAB_TITLE,
-  buildSheetRows,
-  parseSheetValues,
-} from './i18n-sheet-sync.mjs';
-import {
   buildCatalogTabs,
-  SECTIONS_TAB_TITLE,
   TRANSLATIONS_TAB_TITLE,
 } from './i18n-sheet-catalog.mjs';
+import {
+  createTabReader,
+  PROTECTION_FIELDS,
+  syncCatalogTabs,
+  updateRequests,
+} from './i18n-sheet-transport.mjs';
+
+export {
+  CATALOG_FIELDS,
+  MissingTabError,
+  PROTECTION_FIELDS,
+  READ_FIELDS,
+  SHEET_FIELDS,
+  WRITE_FIELDS,
+} from './i18n-sheet-transport.mjs';
 
 // Google Sheets API v4 over plain REST with the Node.js built-in fetch, so
 // this tool adds no npm dependency. Authentication supports Workload Identity
@@ -31,18 +39,6 @@ const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 
 const base64url = (buffer) => buffer.toString('base64url');
 
-// Sheets API field masks. Google rejects the whole request with HTTP 400
-// (INVALID_ARGUMENT) when a mask's parentheses are unbalanced, so each mask is
-// defined once here and checked by hasBalancedParentheses in the tests.
-export const CATALOG_FIELDS =
-  'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))';
-export const READ_FIELDS =
-  'sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),data(rowData(values(userEnteredValue))))';
-export const WRITE_FIELDS = 'userEnteredValue';
-
-/** Every field mask the client sends, for balance checking. */
-export const SHEET_FIELDS = [CATALOG_FIELDS, READ_FIELDS, WRITE_FIELDS];
-
 /** A Sheets field mask is only valid when its parentheses are balanced. */
 export function hasBalancedParentheses(fields) {
   let depth = 0;
@@ -55,12 +51,6 @@ export function hasBalancedParentheses(fields) {
   }
   return depth === 0;
 }
-
-// The Sheets API does not decode "+" as a space in query values such as
-// `ranges`, but URLSearchParams encodes spaces as "+". Re-encode them as %20;
-// every other character (a literal "+", quotes, non-ASCII) is already
-// correctly percent-encoded by URLSearchParams.
-const encodeQuery = (params) => params.toString().replace(/\+/g, '%20');
 
 async function request(fetchImpl, url, options, what) {
   const response = await fetchImpl(url, options);
@@ -94,6 +84,7 @@ export function resolveConfig(env) {
   ) {
     return {
       spreadsheetId,
+      serializedActions: env.GITHUB_ACTIONS === 'true',
       auth: {
         mode: 'wif',
         provider: env.I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER.trim(),
@@ -228,102 +219,171 @@ export async function getAccessToken(config, fetchImpl = fetch) {
     : keyAccessToken(config.auth, fetchImpl, scope);
 }
 
-const tabWidths = new Map([
-  [TAB_TITLE, 10],
-  [BACKUP_TAB_TITLE, 10],
-  [TRANSLATIONS_TAB_TITLE, 8],
-  [SECTIONS_TAB_TITLE, 8],
-]);
+const LOCK_PREFIX = 'polypbase:i18n-sheet-sync:v1:';
+const LOCK_MARKER =
+  /^polypbase:i18n-sheet-sync:v1:(\d{13}):[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(:actions)?$/;
+// Longer than the Actions job timeout; do not remove an in-flight run's lock.
+const STALE_LOCK_AGE_MS = 30 * 60 * 1000;
+const deleteProtection = (protectedRangeId) => ({
+  deleteProtectedRange: { protectedRangeId },
+});
 
-export class MissingTabError extends Error {}
-
-const cellValue = (cell) =>
-  cell?.stringValue ??
-  cell?.formulaValue ??
-  cell?.numberValue ??
-  cell?.boolValue ??
-  '';
-
-function tabValues(snapshot, title) {
-  const width = tabWidths.get(title);
-  return (snapshot.tabs.get(title)?.cells ?? []).map((row) => {
-    const values = row.slice(0, width).map(cellValue);
-    while (values.length && values.at(-1) === '') values.pop();
-    return values;
-  });
-}
-
-function updateRequests(snapshot, grids) {
-  const requests = [];
-  const ids = new Set(snapshot.ids);
-  let nextId = 0;
-  for (const [title, rows] of grids) {
-    const before = snapshot.tabs.get(title);
-    const width = (before?.cells ?? []).reduce(
-      (max, row) => Math.max(max, row.length),
-      tabWidths.get(title),
+function createMainTabProtection(call, batchUpdate, config) {
+  async function listProtections() {
+    const { sheets = [] } = await call(
+      `?fields=${PROTECTION_FIELDS}`,
+      {},
+      'read sync protections',
     );
-    const height = Math.max(rows.length, before?.cells.length ?? 0, 1);
-    while (ids.has(nextId)) nextId += 1;
-    const sheetId = before?.properties.sheetId ?? nextId++;
-    if (!before) {
-      requests.push({
-        addSheet: {
-          properties: {
-            title,
-            sheetId,
-            gridProperties: {
-              rowCount: Math.max(1000, height),
-              columnCount: 26,
-            },
+    return sheets;
+  }
+
+  function syncLocks(sheets) {
+    const backup = `${TRANSLATIONS_TAB_TITLE} (sauvegarde)`;
+    return sheets
+      .filter(
+        ({ properties: { title } }) =>
+          title === TRANSLATIONS_TAB_TITLE || title === backup,
+      )
+      .flatMap(({ protectedRanges = [] }) => protectedRanges)
+      .flatMap(({ protectedRangeId, description, range }) => {
+        const match = LOCK_MARKER.exec(description);
+        if (
+          !match ||
+          !Number.isInteger(protectedRangeId) ||
+          !range ||
+          Object.keys(range).some((key) => key !== 'sheetId')
+        )
+          return [];
+        return [
+          {
+            protectedRangeId,
+            createdAt: Number(match[1]),
+            fromActions: Boolean(match[2]),
           },
-        },
+        ];
       });
-    } else {
-      const grid = before.properties.gridProperties;
-      for (const [dimension, required, size] of [
-        ['ROWS', height, grid.rowCount],
-        ['COLUMNS', width, grid.columnCount],
-      ]) {
-        if (required > size)
-          requests.push({
-            appendDimension: {
-              sheetId,
-              dimension,
-              length: required - size,
-            },
-          });
+  }
+
+  async function release(description, id) {
+    const failures = [];
+    let ids;
+    try {
+      // duplicateSheet can copy protections under fresh IDs. Find this run's
+      // marker again even when the rebuild response was lost.
+      const sheets = await listProtections();
+      ids = sheets.flatMap(({ protectedRanges = [] }) =>
+        protectedRanges
+          .filter((entry) => entry.description === description)
+          .map(({ protectedRangeId }) => protectedRangeId)
+          .filter(Number.isInteger),
+      );
+    } catch (error) {
+      failures.push(error);
+      ids = id == null ? [] : [id];
+    }
+    for (const protectionId of new Set(ids)) {
+      try {
+        await batchUpdate(
+          [deleteProtection(protectionId)],
+          'release sync protection',
+        );
+      } catch (error) {
+        failures.push(error);
       }
     }
-    requests.push({
-      updateCells: {
-        range: {
-          sheetId,
-          startRowIndex: 0,
-          endRowIndex: height,
-          startColumnIndex: 0,
-          endColumnIndex: width,
-        },
-        fields: WRITE_FIELDS,
-        rows: Array.from({ length: height }, (_, i) => ({
-          values: Array.from({ length: width }, (_, j) => {
-            const value = rows[i]?.[j];
-            if (value == null || value === '') return {};
-            // Typed UpdateCells is the atomic equivalent of RAW text and
-            // USER_ENTERED formulas, without parsing any untrusted string.
-            const field =
-              title === SECTIONS_TAB_TITLE && i > 0 && (j === 2 || j === 3)
-                ? 'formulaValue'
-                : ({ boolean: 'boolValue', number: 'numberValue' }[
-                    typeof value
-                  ] ?? 'stringValue');
-            return { userEnteredValue: { [field]: value } };
-          }),
-        })),
-      },
-    });
+    if (failures.length)
+      throw new Error(
+        `Could not confirm sync protection cleanup: ${failures.map((error) => error.message).join('; ')}`,
+      );
   }
-  return requests;
+
+  return async function withMainTabProtection(sheetId, work) {
+    if (config.readOnly)
+      throw new Error('Cannot protect with a read-only client');
+    const bot = (
+      config.auth.mode === 'wif'
+        ? config.auth.serviceAccount
+        : config.auth.clientEmail
+    )?.trim();
+    if (!bot) throw new Error('No bot account for sync protection');
+
+    const sheets = await listProtections();
+    if (
+      !sheets.some(
+        ({ properties }) =>
+          properties.title === TRANSLATIONS_TAB_TITLE &&
+          properties.sheetId === sheetId,
+      )
+    )
+      throw new Error(
+        'Main tab changed before acquiring sync protection; retry the sync',
+      );
+    const now = Date.now();
+    const locks = syncLocks(sheets);
+    // The main Actions workflow serializes runs, so a preceding Actions lock
+    // is a crash leftover even if the replacement run starts immediately.
+    const serialized = config.serializedActions;
+    if (
+      locks.some(
+        ({ createdAt, fromActions }) =>
+          !(serialized && fromActions) && now - createdAt < STALE_LOCK_AGE_MS,
+      )
+    )
+      throw new Error(
+        'Another sync protection is still active; retry the sync later',
+      );
+    if (locks.length)
+      await batchUpdate(
+        locks.map(({ protectedRangeId }) => deleteProtection(protectedRangeId)),
+        'remove stale sync protections',
+      );
+
+    const description = `${LOCK_PREFIX}${now}:${randomUUID()}${serialized ? ':actions' : ''}`;
+    let id;
+    let result;
+    let failure;
+    let cleanupFailure;
+    try {
+      // Unbounded GridRange protects the whole tab, including new rows/columns.
+      // Google Sheets owners can still edit, regardless of the editor list.
+      const { replies } = await batchUpdate(
+        [
+          {
+            addProtectedRange: {
+              protectedRange: {
+                range: { sheetId },
+                description,
+                warningOnly: false,
+                editors: { users: [bot], domainUsersCanEdit: false },
+              },
+            },
+          },
+        ],
+        'acquire sync protection',
+      );
+      id = replies?.[0]?.addProtectedRange?.protectedRange?.protectedRangeId;
+      if (!Number.isInteger(id))
+        throw new Error('Sync protection acquisition returned no ID');
+      result = await work();
+    } catch (error) {
+      failure = error;
+    } finally {
+      try {
+        // If acquisition failed ambiguously, the unique marker is still known.
+        await release(description, id);
+      } catch (cleanupError) {
+        cleanupFailure = cleanupError;
+      }
+    }
+    if (failure && cleanupFailure)
+      throw new AggregateError(
+        [failure, cleanupFailure],
+        `${failure.message}; ${cleanupFailure.message}`,
+      );
+    if (failure || cleanupFailure) throw failure ?? cleanupFailure;
+    return result;
+  };
 }
 
 /** Read only owned cells; use a read-only OAuth scope for import. */
@@ -334,99 +394,31 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
   const call = (path, options, what) =>
     request(fetchImpl, `${base}${path}`, { headers, ...options }, what);
 
-  async function snapshot(titles) {
-    const catalog = await call(
-      `?fields=${CATALOG_FIELDS}`,
-      {},
-      'list sheet titles',
+  const batchUpdate = (requests, what) =>
+    call(
+      ':batchUpdate',
+      {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ requests }),
+      },
+      what,
     );
-    const properties = (catalog.sheets ?? []).map((sheet) => sheet.properties);
-    const owned = properties.filter(({ title }) => titles.includes(title));
-    const tabs = new Map();
-    if (owned.length) {
-      const params = new URLSearchParams({ fields: READ_FIELDS });
-      for (const { title } of owned) params.append('ranges', `'${title}'`);
-      const data = await call(`?${encodeQuery(params)}`, {}, 'read bot tabs');
-      for (const sheet of data.sheets ?? []) {
-        const { properties: tab } = sheet;
-        if (!titles.includes(tab.title)) continue;
-        const cells = (sheet.data?.[0]?.rowData ?? []).map((row) => {
-          const values = (row.values ?? []).map(
-            (cell) => cell.userEnteredValue ?? null,
-          );
-          while (values.length && values.at(-1) === null) values.pop();
-          return values;
-        });
-        while (cells.length && !cells.at(-1).length) cells.pop();
-        tabs.set(tab.title, { properties: tab, cells });
-      }
-      if (
-        owned.some(
-          ({ title, sheetId }) =>
-            tabs.get(title)?.properties.sheetId !== sheetId,
-        )
-      )
-        throw new Error('Bot tabs changed while being read; retry the sync');
-    }
-    return { tabs, ids: properties.map(({ sheetId }) => sheetId) };
-  }
 
   return {
-    snapshot,
-    async readTab() {
-      const before = await snapshot([TAB_TITLE]);
-      if (!before.tabs.has(TAB_TITLE))
-        throw new MissingTabError(
-          `tab ${JSON.stringify(TAB_TITLE)} is missing`,
-        );
-      return { values: tabValues(before, TAB_TITLE) };
-    },
-    async writeTabs(before, grids) {
+    ...createTabReader(call),
+    withMainTabProtection: createMainTabProtection(call, batchUpdate, config),
+    async writeTabs(before, layout) {
       if (config.readOnly)
         throw new Error('Cannot write with a read-only client');
-      await call(
-        ':batchUpdate',
-        {
-          method: 'POST',
-          headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({ requests: updateRequests(before, grids) }),
-        },
-        'write bot tabs',
-      );
+      await batchUpdate(updateRequests(before, layout), 'write bot tabs');
     },
   };
 }
 
-/** Recheck every owned grid, then create/resize/write them in one atomic batch. */
-export async function syncBotTabs(client, queue, inventory, metadata) {
-  const titles = [...tabWidths.keys()];
-  const first = await client.snapshot(titles);
-  const previous = tabValues(first, TAB_TITLE);
-  const { rows } = buildSheetRows(queue, parseSheetValues(previous).rows);
-  const { translations, sections } = buildCatalogTabs(
-    inventory,
-    metadata,
-    tabValues(first, SECTIONS_TAB_TITLE),
+/** Recheck the workbook inputs, then replace the bot tabs in one atomic batch. */
+export function syncBotTabs(client, inventory, metadata) {
+  return syncCatalogTabs(client, (state) =>
+    buildCatalogTabs(inventory, metadata, state),
   );
-  const latest = await client.snapshot(titles);
-  for (const title of titles) {
-    if (
-      JSON.stringify(first.tabs.get(title)) !==
-      JSON.stringify(latest.tabs.get(title))
-    )
-      return {
-        aborted: true,
-        reason: `tab ${JSON.stringify(title)} changed since the first read; aborting without writing`,
-      };
-  }
-  await client.writeTabs(
-    latest,
-    new Map([
-      [BACKUP_TAB_TITLE, previous],
-      [TAB_TITLE, rows],
-      [TRANSLATIONS_TAB_TITLE, translations],
-      [SECTIONS_TAB_TITLE, sections],
-    ]),
-  );
-  return { aborted: false, rows, translations, sections };
 }

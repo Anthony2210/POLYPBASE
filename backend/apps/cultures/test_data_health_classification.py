@@ -14,7 +14,12 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.audit.models import AuditLog
 from apps.cultures.data_health_history import check_legacy_weekly_movement_candidates
-from apps.cultures.models import Box, BoxLocation, BoxMovement
+from apps.cultures.models import (
+    Box,
+    BoxLocation,
+    BoxMovement,
+    BoxPlannedWeekdayChange,
+)
 from apps.measurements.models import BiologicalMeasurement
 
 from .test_data_health import T0, WRITE_STATEMENT, DataHealthTestCase
@@ -332,3 +337,35 @@ class BreakdownTests(DataHealthTestCase):
             {model: model.objects.count() for model in models}, counts_before
         )
         self.assertIn("breakdown", json.loads(out))
+
+
+class PlannedWeekdayHistoryMismatchTests(DataHealthTestCase):
+    """The current weekday must match the latest dated history value (DM-026)."""
+
+    def change(self, weekday, **fields):
+        return BoxPlannedWeekdayChange.objects.create(
+            box=self.box, planned_weekday=weekday, **fields
+        )
+
+    def test_mismatch_is_a_warning_with_box_ids_only(self):
+        name = "planned_weekday_history_mismatch"
+        _, report = self.run_json()
+        self.assert_clean(report, name)  # No day and no history.
+        Box.objects.filter(pk=self.box.pk).update(planned_weekday=2)
+        code, report = self.run_json()
+        self.assertEqual(code, 0)
+        result = self.check(report, name)
+        self.assertEqual((result["severity"], result["count"]), ("warning", 1))
+        self.assertEqual(result["examples"], [self.box.pk])
+        self.change(2)  # Backfilled value: consistent.
+        self.assert_clean(self.run_json()[1], name)
+        later = self.change(5, previous_weekday=2, effective_at=T0)
+        self.assertEqual(self.check(self.run_json()[1], name)["count"], 1)
+        Box.objects.filter(pk=self.box.pk).update(planned_weekday=5)
+        self.assert_clean(self.run_json()[1], name)
+        # Cleared by code that wrote no history.
+        Box.objects.filter(pk=self.box.pk).update(planned_weekday=None)
+        self.assertEqual(self.check(self.run_json()[1], name)["count"], 1)
+        later.planned_weekday = None
+        later.save(update_fields=["planned_weekday"])
+        self.assert_clean(self.run_json()[1], name)

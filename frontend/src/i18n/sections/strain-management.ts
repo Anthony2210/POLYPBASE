@@ -9,14 +9,22 @@ export const strainManagement = {
     en: 'Active boxes',
     ja: '有効な容器数 / 総数',
   },
-  speciesStrainAddBox: { fr: 'Ajouter une boîte', en: 'Add a box' },
-  speciesStrainBoxColumn: { fr: 'Boîte', en: 'Box' },
+  speciesStrainAddBox: {
+    fr: 'Ajouter une boîte',
+    en: 'Add a box',
+    ja: '容器を追加',
+  },
+  speciesStrainBoxColumn: { fr: 'Boîte', en: 'Box', ja: '容器' },
   speciesStrainBoxesLoading: {
     fr: 'Chargement des boîtes…',
     en: 'Loading boxes…',
     ja: '容器を読み込み中…',
   },
-  speciesStrainCodePrefix: { fr: 'Début du code', en: 'Code prefix' },
+  speciesStrainCodePrefix: {
+    fr: 'Début du code',
+    en: 'Code prefix',
+    ja: 'コードの接頭辞',
+  },
   speciesStrainConflict: {
     fr: 'Un autre enregistrement était en cours. Aucune souche n’a été créée, vous pouvez réessayer.',
     en: 'Another record was in progress. No strain was created; you can try again.',
@@ -35,6 +43,7 @@ export const strainManagement = {
   speciesStrainCreated: {
     fr: 'Souche créée. Code attribué : {code}',
     en: 'Strain created. Assigned code: {code}',
+    ja: '系統を登録しました。割り当てられたコード：{code}',
   },
   speciesStrainLatitude: {
     fr: 'Latitude GPS',
@@ -49,18 +58,22 @@ export const strainManagement = {
   speciesStrainLocationChoose: {
     fr: 'Choisir un lieu',
     en: 'Choose a location',
+    ja: '採集地を選択',
   },
   speciesStrainLocationCode: {
     fr: 'Code du lieu (3 lettres)',
     en: 'Location code (3 letters)',
+    ja: '採集地コード（英字3文字）',
   },
   speciesStrainLocationCodeInvalid: {
     fr: 'Le code du lieu doit contenir exactement trois lettres, de A à Z.',
     en: 'The location code must be exactly three letters, A to Z.',
+    ja: '採集地コードはAからZまでの英字3文字で入力してください。',
   },
   speciesStrainLocationCodeTaken: {
     fr: 'Ce code est déjà utilisé dans cette structure par le lieu {name}.',
     en: 'This code is already used in this institution by {name}.',
+    ja: 'この機関では、{name}という採集地にこのコードがすでに使用されています。',
   },
   speciesStrainLocationCodeUnusable: {
     fr: 'Le code de ce lieu n’a pas le format à trois lettres requis. Choisissez un autre lieu.',
@@ -70,25 +83,38 @@ export const strainManagement = {
   speciesStrainLocationExisting: {
     fr: 'Lieu existant',
     en: 'Existing location',
+    ja: '既存の採集地',
   },
   speciesStrainLocationHint: {
     fr: 'Lieu géographique où les polypes d’origine ont été collectés. Son code reste le même pour toutes les espèces.',
     en: 'Geographical location where the original polyps were collected. Its code stays the same for every species.',
+    ja: 'ポリプを採集した地理的な場所です。このコードはすべての種で共通して使用されます。',
   },
-  speciesStrainLocationName: { fr: 'Nom du lieu', en: 'Location name' },
+  speciesStrainLocationName: {
+    fr: 'Nom du lieu',
+    en: 'Location name',
+    ja: '採集地名',
+  },
   speciesStrainLocationNameRequired: {
     fr: 'Indiquez le nom du lieu.',
     en: 'Enter the location name.',
+    ja: '採集地名を入力してください。',
   },
   speciesStrainLocationNameTaken: {
     fr: 'Ce lieu est déjà enregistré dans cette structure avec le code {code}.',
     en: 'This location is already recorded in this institution with code {code}.',
+    ja: 'この採集地は、コード{code}でこの機関にすでに登録されています。',
   },
   speciesStrainLocationNameTooLong: {
     fr: 'Le nom du lieu ne peut pas dépasser 150 caractères.',
     en: 'The location name cannot exceed 150 characters.',
+    ja: '採集地名は150文字以内で入力してください。',
   },
-  speciesStrainLocationNew: { fr: 'Nouveau lieu', en: 'New location' },
+  speciesStrainLocationNew: {
+    fr: 'Nouveau lieu',
+    en: 'New location',
+    ja: '新しい採集地',
+  },
   speciesStrainLocationNotFound: {
     fr: 'Ce lieu de collecte n’est plus disponible. La liste a été rechargée.',
     en: 'This collection location is no longer available. The list was reloaded.',
@@ -117,8 +143,13 @@ export const strainManagement = {
   speciesStrainNoLocations: {
     fr: 'Aucun lieu de collecte n’est encore enregistré dans cette structure.',
     en: 'No collection location is recorded in this institution yet.',
+    ja: 'この機関には採集地がまだ登録されていません。',
   },
-  speciesStrainNoMeasurement: { fr: 'Aucun relevé', en: 'No measurement' },
+  speciesStrainNoMeasurement: {
+    fr: 'Aucun relevé',
+    en: 'No measurement',
+    ja: '記録なし',
+  },
   speciesStrainNoProvenance: {
     fr: 'Non enregistré',
     en: 'Not recorded',
@@ -127,6 +158,7 @@ export const strainManagement = {
   speciesStrainNumberAutomatic: {
     fr: 'Le numéro de souche est attribué automatiquement à la création.',
     en: 'The strain number is allocated automatically on creation.',
+    ja: '系統番号は登録時に自動で割り当てられます。',
   },
   speciesStrainNumberUnavailable: {
     fr: 'Aucun numéro de souche n’est disponible pour ce lieu. Une vérification est nécessaire.',
@@ -138,7 +170,7 @@ export const strainManagement = {
     en: 'Origin date',
     ja: '由来の日付',
   },
-  speciesStrainOriginDonation: { fr: 'Don', en: 'Donation' },
+  speciesStrainOriginDonation: { fr: 'Don', en: 'Donation', ja: '寄贈' },
   speciesStrainOriginExchange: {
     fr: 'Échange',
     en: 'Exchange',
@@ -147,6 +179,7 @@ export const strainManagement = {
   speciesStrainOriginFieldCollection: {
     fr: 'Collecte sur le terrain',
     en: 'Field collection',
+    ja: '野外採集',
   },
   speciesStrainOriginInstitution: {
     fr: 'Structure d’origine',
@@ -161,6 +194,7 @@ export const strainManagement = {
   speciesStrainOriginType: {
     fr: 'Origine d’acquisition',
     en: 'Acquisition origin',
+    ja: '入手元',
   },
   speciesStrainOriginUnknown: {
     fr: 'Origine inconnue',
@@ -187,7 +221,11 @@ export const strainManagement = {
     en: 'Technique',
     ja: '手法',
   },
-  speciesStrainUseLocation: { fr: 'Utiliser ce lieu', en: 'Use this location' },
+  speciesStrainUseLocation: {
+    fr: 'Utiliser ce lieu',
+    en: 'Use this location',
+    ja: 'この採集地を使用',
+  },
   strainAcquisitionDonation: {
     fr: 'Don d’une autre institution',
     en: 'Donation from another institution',

@@ -48,6 +48,7 @@ export const boxCreation = {
   createBoxInitialPolypsHint: {
     fr: 'Enregistré comme premier relevé à la date d’entrée, avec 0 éphyrule.',
     en: 'Recorded as the first record on the entry date, with 0 ephyrae.',
+    ja: '入所日を日付とする最初の記録として、エフィラ0個で記録されます。',
   },
   createBoxInitialPolypsRequired: {
     fr: 'Indiquez le nombre initial de polypes observé (un nombre entier, 0 compris).',

@@ -1,5 +1,10 @@
 {
   "probeAverage": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1ac113fe4b76b2ce3ebdc3c850bce1307d4f627cb36bf49785c265179dd167a6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1ac113fe4b76b2ce3ebdc3c850bce1307d4f627cb36bf49785c265179dd167a6"
@@ -10,6 +15,11 @@
     }
   },
   "probeAverageContributors": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1d59af0999967840477276e95ce261407dbed07638017e94c21833a5cbb4eca7",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1d59af0999967840477276e95ce261407dbed07638017e94c21833a5cbb4eca7"
@@ -20,6 +30,11 @@
     }
   },
   "probeChartSummary": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2c6db94632941aa49ffa7edb61f4b12ab2afa9b8a213b52f53d698c055f38316",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2c6db94632941aa49ffa7edb61f4b12ab2afa9b8a213b52f53d698c055f38316"
@@ -30,6 +45,11 @@
     }
   },
   "probeCombinedChartKeyboard": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "477c7ca16bc596440fb8f97b742c5ca79ba981d38bddcb6a446dfa2b7c54d782",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "477c7ca16bc596440fb8f97b742c5ca79ba981d38bddcb6a446dfa2b7c54d782"
@@ -40,6 +60,11 @@
     }
   },
   "probeElapsedDays": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e929249fbdf7206c6bbfaca9fe3209a381aae68452073286019487cd0f5dd087",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "e929249fbdf7206c6bbfaca9fe3209a381aae68452073286019487cd0f5dd087"
@@ -50,6 +75,11 @@
     }
   },
   "probeElapsedHours": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "b7fc364731644a6667a1ab0d48785151323d2dce026a3cf09d2c24273ebb2585"
@@ -60,6 +90,11 @@
     }
   },
   "probeElapsedMinutes": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1829c58ba472520fd39e61f9e337a1b7da27e86299332dde5bfdea355c3895a8"
@@ -70,6 +105,11 @@
     }
   },
   "probeInactive": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d1022618b99a974b56caeae99b4f9e2eac444335123e3ab94bbbc817c306f2c0",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d1022618b99a974b56caeae99b4f9e2eac444335123e3ab94bbbc817c306f2c0"
@@ -80,6 +120,11 @@
     }
   },
   "probeIntervalMean": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "39024cbce806f435f4137ad766ba9398f7f6b27fa25a1a4a150ea866374d6547",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "39024cbce806f435f4137ad766ba9398f7f6b27fa25a1a4a150ea866374d6547"
@@ -90,6 +135,11 @@
     }
   },
   "probeLastReading": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "fcb5676871313cb3df46a8366057e0898da18c4c2aa0a5f54265dcda3ddd1b72",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "fcb5676871313cb3df46a8366057e0898da18c4c2aa0a5f54265dcda3ddd1b72"
@@ -100,6 +150,11 @@
     }
   },
   "probeLatestInWindow": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d6ec1a229182ed0800f1a59d66c861c20788687e56416203aeb46d47753ed4c6",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d6ec1a229182ed0800f1a59d66c861c20788687e56416203aeb46d47753ed4c6"
@@ -110,6 +165,11 @@
     }
   },
   "probeLatestInterval": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "02d0a6fa0fad3b7ed8585521b80212f85bf2fc418a6a03b41d2da0fcdebaab8e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "02d0a6fa0fad3b7ed8585521b80212f85bf2fc418a6a03b41d2da0fcdebaab8e"
@@ -120,6 +180,11 @@
     }
   },
   "probeLegendProbe": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1"
@@ -130,6 +195,11 @@
     }
   },
   "probeMonitoringError": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "62f1530718c38870659da9f40b6c5b5f8e0dc4f4e74339b4a67a87199e1a4926",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "62f1530718c38870659da9f40b6c5b5f8e0dc4f4e74339b4a67a87199e1a4926"
@@ -140,6 +210,11 @@
     }
   },
   "probeNeverSentReading": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "b81a5db6df273472ef46da7e8e9b1f14dba0aad16d96fa18d68ed60e463801d5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "b81a5db6df273472ef46da7e8e9b1f14dba0aad16d96fa18d68ed60e463801d5"
@@ -150,6 +225,11 @@
     }
   },
   "probeNoConnectedProbe": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "118030d4733adca9b3f75fb50fc216688d1bda56e68ecbb97a6dd38a3ce9e1ef",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "118030d4733adca9b3f75fb50fc216688d1bda56e68ecbb97a6dd38a3ce9e1ef"
@@ -160,6 +240,11 @@
     }
   },
   "probeNoReadings": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "7a8f2618d1b5ab389013ebb126a6f946e79bb516b8b06c1fbd471e1fcc1c935f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "7a8f2618d1b5ab389013ebb126a6f946e79bb516b8b06c1fbd471e1fcc1c935f"
@@ -170,6 +255,11 @@
     }
   },
   "probeNoRecentReadings": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "8e7873b23cf74a54a457110d62fda6f04ca4657dc2e33f65e82f5af7e01d13af",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "8e7873b23cf74a54a457110d62fda6f04ca4657dc2e33f65e82f5af7e01d13af"
@@ -180,6 +270,11 @@
     }
   },
   "probePeriodCustom": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "85ed5d8f1e2db7394413c5abf48f428650dc46e0acfef846bfbf7935d4fcadaa",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "85ed5d8f1e2db7394413c5abf48f428650dc46e0acfef846bfbf7935d4fcadaa"
@@ -190,6 +285,11 @@
     }
   },
   "probePeriodLast30Days": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "558ee1cbc1795c1919461aafc1c3e0aff1dd0dc42a4a6ff3350eed906085455a",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "558ee1cbc1795c1919461aafc1c3e0aff1dd0dc42a4a6ff3350eed906085455a"
@@ -200,6 +300,11 @@
     }
   },
   "probePeriodLast7Days": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1ffaa48893f192a7f8b7d331068771cf78f15a4cc9872b9fc5a6077b2642febc",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1ffaa48893f192a7f8b7d331068771cf78f15a4cc9872b9fc5a6077b2642febc"
@@ -210,6 +315,11 @@
     }
   },
   "probePeriod_24h": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "a00380040f74dadfe46f1a1018854f9c41147b89779151be0d08afed757b2538",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "a00380040f74dadfe46f1a1018854f9c41147b89779151be0d08afed757b2538"
@@ -220,6 +330,11 @@
     }
   },
   "probePeriod_30d": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4e9241c2a2827820e8fea6a7aac69c1025cf42c923215a167a9bfb8494504227",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "4e9241c2a2827820e8fea6a7aac69c1025cf42c923215a167a9bfb8494504227"
@@ -230,6 +345,11 @@
     }
   },
   "probePeriod_7d": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5ce6303bdc6b8930a15d648dab69cf37e4d9ce20b9075dd4401fb5b933b396aa",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "5ce6303bdc6b8930a15d648dab69cf37e4d9ce20b9075dd4401fb5b933b396aa"
@@ -240,6 +360,11 @@
     }
   },
   "probeRangeApply": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "e5adbe81e8aaa15dccf9e7084377db68fcfe2d80f3919bc9fde2431dddb839f4",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "e5adbe81e8aaa15dccf9e7084377db68fcfe2d80f3919bc9fde2431dddb839f4"
@@ -250,6 +375,11 @@
     }
   },
   "probeRangeEdit": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1d6b31425c1abb6d340d2f54f0ff4d299e629c938cb137a1a67af4b7004fa298",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1d6b31425c1abb6d340d2f54f0ff4d299e629c938cb137a1a67af4b7004fa298"
@@ -260,6 +390,11 @@
     }
   },
   "probeRangeEnd": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "3325c2b56f2bd49455356ae390f870bd53352ef2affb17eac0216448a01fa636",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "3325c2b56f2bd49455356ae390f870bd53352ef2affb17eac0216448a01fa636"
@@ -270,6 +405,11 @@
     }
   },
   "probeRangeInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "54c02ba32a3278b76472a1f595d319312454524f8189f06f7a76bda33f6f3461",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "54c02ba32a3278b76472a1f595d319312454524f8189f06f7a76bda33f6f3461"
@@ -280,6 +420,11 @@
     }
   },
   "probeRangeReset": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "525484a606758062d5785cfe7536a11a6413550b3de611c262408cd755d3dab9",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "525484a606758062d5785cfe7536a11a6413550b3de611c262408cd755d3dab9"
@@ -290,6 +435,11 @@
     }
   },
   "probeRangeStart": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "0b6722a8adfb93540bc8b6008e2e82d9940e1f5a2c48af03e0dc04524ffecd0e",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "0b6722a8adfb93540bc8b6008e2e82d9940e1f5a2c48af03e0dc04524ffecd0e"
@@ -300,6 +450,11 @@
     }
   },
   "probeReadingAgo": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "908c98c01dda1ec37ab572986f52bef905668c11649a83f1a8c0e9682d2c1b5d",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "908c98c01dda1ec37ab572986f52bef905668c11649a83f1a8c0e9682d2c1b5d"
@@ -310,6 +465,11 @@
     }
   },
   "probeReadingsTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4c793b8880c64f3f444c0fe8f0586dbdffe048761808ae3d2cb19f9c0120b4b1",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "4c793b8880c64f3f444c0fe8f0586dbdffe048761808ae3d2cb19f9c0120b4b1"
@@ -320,6 +480,11 @@
     }
   },
   "probeSeriesToggle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2a15eca15895a7b01364fac8bc628b037c66254b3dcf00936e5f5727efaac3d5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2a15eca15895a7b01364fac8bc628b037c66254b3dcf00936e5f5727efaac3d5"
