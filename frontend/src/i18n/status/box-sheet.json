@@ -51,6 +51,10 @@
     }
   },
   "boxHeaderLocationShort": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cdb60a5db497be3acef73a759ecad78fc614e325f637e0d757b9c69c439c89e6"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "cdb60a5db497be3acef73a759ecad78fc614e325f637e0d757b9c69c439c89e6"
@@ -61,6 +65,10 @@
     }
   },
   "boxHeaderMoreActions": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2b19df0aa81859c6929c3700ae4ce0b9807fad9340855e9082c7e5fb440657d8"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "2b19df0aa81859c6929c3700ae4ce0b9807fad9340855e9082c7e5fb440657d8"
@@ -71,6 +79,10 @@
     }
   },
   "boxHeaderRecordDayShort": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3eb0f64015faca7bcca75c4fb495b992445f36e06c776a9b4a6cf1db92d393a0"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "3eb0f64015faca7bcca75c4fb495b992445f36e06c776a9b4a6cf1db92d393a0"
@@ -81,6 +93,10 @@
     }
   },
   "boxHeaderSalinityShort": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "fdc0c6f3584847809d14039b2c789f38e9f0e9aa3234f0a81f8cda5fc3a33300"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "fdc0c6f3584847809d14039b2c789f38e9f0e9aa3234f0a81f8cda5fc3a33300"
@@ -91,6 +107,10 @@
     }
   },
   "boxHeaderTracking": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c9cbebf39f9f39355ed93953ab16d3c52f7a32f80860029b2358b2ecf6199403"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "c9cbebf39f9f39355ed93953ab16d3c52f7a32f80860029b2358b2ecf6199403"
@@ -101,6 +121,10 @@
     }
   },
   "boxHeaderTrackingActive": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ad26287ab66ba05cce95d869b68d61cc706c2dc4804ee819c9600a805fce59cd"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "ad26287ab66ba05cce95d869b68d61cc706c2dc4804ee819c9600a805fce59cd"
@@ -111,6 +135,10 @@
     }
   },
   "boxHeaderTrackingActiveSummary": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d480a3e661484264c0df94d506b7b02814cfec3d2ff2bedb4bc4f13ad52011de"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d480a3e661484264c0df94d506b7b02814cfec3d2ff2bedb4bc4f13ad52011de"
