@@ -15,10 +15,10 @@
   }
 
   .feedback[data-state="saved"] {
-    color: var(--color-success);
+    color: var(--color-feedback-success);
   }
 
   .feedback[data-state="error"] {
-    color: var(--color-danger-hover);
+    color: var(--color-feedback-error);
   }
 }
