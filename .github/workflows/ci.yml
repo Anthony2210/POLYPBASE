@@ -262,6 +262,7 @@ jobs:
             ${{ runner.temp }}/overview-demo/planning-desktop.png
             ${{ runner.temp }}/overview-demo/planning-tablet.png
             ${{ runner.temp }}/overview-demo/planning-print.pdf
+            ${{ runner.temp }}/overview-demo/planning-print-multipage.pdf
           if-no-files-found: error
 
   backend:
