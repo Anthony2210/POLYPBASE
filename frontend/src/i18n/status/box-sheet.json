@@ -913,6 +913,11 @@
     }
   },
   "plannedWeekdayValueNone": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "4679b3b12de0b53ab1cf09d1072580aac0e1f6e16b1185d109c3a70565b006bb",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "4679b3b12de0b53ab1cf09d1072580aac0e1f6e16b1185d109c3a70565b006bb"

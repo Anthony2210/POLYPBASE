@@ -1125,6 +1125,11 @@
     }
   },
   "strainProvenanceChoiceRequired": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "a8d7c2794ee35afc6529a84b6c9542295e25c3f223af3905e59a862bff85e901",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "a8d7c2794ee35afc6529a84b6c9542295e25c3f223af3905e59a862bff85e901"
@@ -1135,6 +1140,11 @@
     }
   },
   "strainProvenanceCodeTaken": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "1f29ba1ccf5e4ddf2f22105fae4c67e7990b1aefe9569e7df91cc0b9d228c894",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "1f29ba1ccf5e4ddf2f22105fae4c67e7990b1aefe9569e7df91cc0b9d228c894"
@@ -1145,6 +1155,11 @@
     }
   },
   "strainProvenanceCountryInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "c13692c5c7886ed230389b4ab69de24bd10f000c3108256be92b77ce786290b5",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "c13692c5c7886ed230389b4ab69de24bd10f000c3108256be92b77ce786290b5"
@@ -1155,6 +1170,11 @@
     }
   },
   "strainProvenanceCountryUnknown": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "6fa75bad3e933b3a5467389c03beae13f9ab20124925cd5c3be8046a1465b2b3",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "6fa75bad3e933b3a5467389c03beae13f9ab20124925cd5c3be8046a1465b2b3"
@@ -1165,6 +1185,11 @@
     }
   },
   "strainProvenanceCreate": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "5f135688df1cf3d6a6568552033103df616084dada1b607596be7cf80c07d27f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "5f135688df1cf3d6a6568552033103df616084dada1b607596be7cf80c07d27f"
@@ -1175,6 +1200,11 @@
     }
   },
   "strainProvenanceLabel": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "01ad6e3916b28c07735b2d144b71c583d9de9b8ebbf16cf6571580ddadf61b0b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "01ad6e3916b28c07735b2d144b71c583d9de9b8ebbf16cf6571580ddadf61b0b"
@@ -1185,6 +1215,11 @@
     }
   },
   "strainProvenanceLabelInvalid": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "d0239a037160bd2e4e25b3e5f2aac1d318e8484f9e756c8e3e3724c86bc27663",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "d0239a037160bd2e4e25b3e5f2aac1d318e8484f9e756c8e3e3724c86bc27663"
@@ -1195,6 +1230,11 @@
     }
   },
   "strainProvenanceLocationUnknown": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ec42ca7b4215e9fbb36fd8c5d2478b8ade66355043ba74f13c68dbc4f22aa27b",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "ec42ca7b4215e9fbb36fd8c5d2478b8ade66355043ba74f13c68dbc4f22aa27b"
@@ -1205,6 +1245,11 @@
     }
   },
   "strainProvenanceNoMatches": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "586f727589288b5360a00ec3f07d812b63a882290634183cac58e404645315ad",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "586f727589288b5360a00ec3f07d812b63a882290634183cac58e404645315ad"
@@ -1215,6 +1260,11 @@
     }
   },
   "strainProvenanceUnclassified": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "af0e5e0169e89064c33be6a6ad87f134ff73e2bd5196c67a8f75b67c085efb0f",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "af0e5e0169e89064c33be6a6ad87f134ff73e2bd5196c67a8f75b67c085efb0f"
@@ -1225,6 +1275,11 @@
     }
   },
   "strainProvenanceUseCode": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "76c9da0be92883ddc7f22ebc6f2af4b9b973f60c118a3e1104349d7cefa05d03",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "76c9da0be92883ddc7f22ebc6f2af4b9b973f60c118a3e1104349d7cefa05d03"
