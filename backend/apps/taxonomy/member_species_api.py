@@ -40,7 +40,10 @@ from apps.cultures.models import Box
 from apps.cultures.serializers import BoxDetailSerializer, ScopedBoxListSerializer
 
 from . import worms
-from .institution_species import resolve_institution_species_codes
+from .institution_species import (
+    resolve_institution_species_codes,
+    strain_creation_issue,
+)
 from .institution_species_api import _strains
 from .institution_species_services import historical_species_ids
 from .models import InstitutionSpecies, Species
@@ -114,6 +117,11 @@ def _detail_payload(request, organization, species_id):
     strains = _strains(organization, species_id)
     box_count, active_box_count = _box_counts(organization, species_id)
     aphia_id = profile.worms_aphia_id if profile else species.worms_aphia_id
+    # Same read-only readiness the Administration detail reports, so both
+    # entries show the same "Ajouter une souche" state for the same species.
+    creation_issue = strain_creation_issue(
+        organization, species_id, include_recoverable=True
+    )
     return {
         "species_id": species.pk,
         "shared_scientific_name": species.scientific_name,
@@ -128,6 +136,8 @@ def _detail_payload(request, organization, species_id):
         "strain_count": len(strains),
         "box_count": box_count,
         "active_box_count": active_box_count,
+        "can_create_strain": creation_issue is None,
+        "strain_creation_issue": creation_issue,
         "capabilities": member_capabilities(request.user, organization),
         "strains": strains,
     }
