@@ -9,7 +9,6 @@ import { getLanguageLocale, translations, type Language } from '../i18n';
 import {
   buildScrubberRange,
   chartDayString,
-  isFullChartHistory,
   moveScrubberRange,
   resizeScrubberRange,
   type ScrubberRange,
@@ -196,87 +195,69 @@ export default function ChartWindowControls({
           {action ? <div className="chart-window-action">{action}</div> : null}
         </div>
       ) : null}
-      <div className="chart-window-navigation">
-        <div className="chart-window-range">
-          <small>{text.commonDisplayedPeriod}</small>
-          <div className="chart-window-dates">
-            {isFullChartHistory(range) ? (
-              text.chartFullHistory
-            ) : (
-              <>
-                <time dateTime={chartDayString(range.start)}>
-                  {formatDay(range.start)}
-                </time>
-                <span>{text.chartPeriodTo}</span>
-                <time dateTime={chartDayString(range.end)}>
-                  {formatDay(range.end)}
-                </time>
-              </>
-            )}
-          </div>
-        </div>
+      <div
+        className="chart-scrubber"
+        role="group"
+        aria-label={text.commonDisplayedPeriod}
+      >
+        <span className="sr-only">
+          {text.chartTotalPeriod}: {formatDay(range.extentStart)}{' '}
+          {text.chartPeriodTo} {formatDay(range.extentEnd)}
+        </span>
+        <time
+          className="chart-scrubber-date"
+          dateTime={chartDayString(range.start)}
+        >
+          {formatDay(range.start)}
+        </time>
         <div
-          className="chart-scrubber"
-          role="group"
-          aria-label={text.commonDisplayedPeriod}
+          ref={trackRef}
+          className="chart-scrubber-track"
+          onPointerDown={trackPointerDown}
+          {...pointerHandlers}
         >
           <div
-            ref={trackRef}
-            className="chart-scrubber-track"
-            onPointerDown={trackPointerDown}
+            className="chart-scrubber-window"
+            style={{ left, right: windowRight }}
+            role="slider"
+            tabIndex={0}
+            aria-label={text.chartMovePeriod}
+            aria-valuemin={range.extentStart}
+            aria-valuemax={range.extentEnd - (range.end - range.start)}
+            aria-valuenow={range.start}
+            aria-valuetext={`${formatDay(range.start)} ${text.chartPeriodTo} ${formatDay(range.end)}`}
+            onKeyDown={(event) => keyDown(event, 'window')}
+            onPointerDown={(event) => pointerDown(event, 'window')}
             {...pointerHandlers}
-          >
+          />
+          {(['start', 'end'] as const).map((edge) => (
             <div
-              className="chart-scrubber-window"
-              style={{ left, right: windowRight }}
+              key={edge}
+              className={`chart-scrubber-thumb is-${edge}`}
+              style={{ left: edge === 'start' ? left : right }}
               role="slider"
               tabIndex={0}
-              aria-label={text.chartMovePeriod}
-              aria-valuemin={range.extentStart}
-              aria-valuemax={range.extentEnd - (range.end - range.start)}
-              aria-valuenow={range.start}
-              aria-valuetext={`${formatDay(range.start)} ${text.chartPeriodTo} ${formatDay(range.end)}`}
-              onKeyDown={(event) => keyDown(event, 'window')}
-              onPointerDown={(event) => pointerDown(event, 'window')}
+              aria-label={
+                edge === 'start' ? text.chartStartPeriod : text.chartEndPeriod
+              }
+              aria-valuemin={
+                edge === 'start' ? range.extentStart : range.start + 1
+              }
+              aria-valuemax={edge === 'start' ? range.end - 1 : range.extentEnd}
+              aria-valuenow={range[edge]}
+              aria-valuetext={formatDay(range[edge])}
+              onKeyDown={(event) => keyDown(event, edge)}
+              onPointerDown={(event) => pointerDown(event, edge)}
               {...pointerHandlers}
             />
-            {(['start', 'end'] as const).map((edge) => (
-              <div
-                key={edge}
-                className={`chart-scrubber-thumb is-${edge}`}
-                style={{ left: edge === 'start' ? left : right }}
-                role="slider"
-                tabIndex={0}
-                aria-label={
-                  edge === 'start' ? text.chartStartPeriod : text.chartEndPeriod
-                }
-                aria-valuemin={
-                  edge === 'start' ? range.extentStart : range.start + 1
-                }
-                aria-valuemax={
-                  edge === 'start' ? range.end - 1 : range.extentEnd
-                }
-                aria-valuenow={range[edge]}
-                aria-valuetext={formatDay(range[edge])}
-                onKeyDown={(event) => keyDown(event, edge)}
-                onPointerDown={(event) => pointerDown(event, edge)}
-                {...pointerHandlers}
-              />
-            ))}
-          </div>
-          <div
-            className="chart-scrubber-extent"
-            role="group"
-            aria-label={text.chartTotalPeriod}
-          >
-            <time dateTime={chartDayString(range.extentStart)}>
-              {formatDay(range.extentStart)}
-            </time>
-            <time dateTime={chartDayString(range.extentEnd)}>
-              {formatDay(range.extentEnd)}
-            </time>
-          </div>
+          ))}
         </div>
+        <time
+          className="chart-scrubber-date"
+          dateTime={chartDayString(range.end)}
+        >
+          {formatDay(range.end)}
+        </time>
       </div>
       {compact && action ? (
         <div className="chart-window-action">{action}</div>

@@ -2974,8 +2974,7 @@ function scrubberControlsHarness(initialProps) {
     releasePointerCapture: (id) => captures.delete(id),
   };
   const text = {
-    chartDisplayedPeriod: 'Displayed period',
-    chartFullHistory: 'Full history',
+    commonDisplayedPeriod: 'Displayed period',
     chartPeriodTo: 'to',
     chartMovePeriod: 'Move period',
     chartStartPeriod: 'Start period',

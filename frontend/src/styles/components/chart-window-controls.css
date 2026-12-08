@@ -29,110 +29,97 @@
   min-width: 0;
 }
 
-.chart-window-navigation {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.chart-window-range {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
+.chart-scrubber-date {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-ui-072);
   font-variant-numeric: tabular-nums;
 }
 
-.chart-window-range small,
-.chart-scrubber-extent {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-072);
-}
-
-.chart-window-dates,
-.chart-scrubber-extent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.chart-window-dates {
-  min-width: 0;
-  color: var(--color-ink);
-  font-size: var(--font-size-ui-086);
-  font-weight: var(--font-weight-heavy);
-}
-.chart-window-dates time {
-  overflow-wrap: anywhere;
-}
 .chart-window-action {
   justify-self: end;
 }
 
 .chart-scrubber {
+  --chart-scrubber-hit-height: calc(var(--space-10) + var(--space-1));
+  --chart-scrubber-hit-width: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) minmax(
+      0,
+      max-content
+    );
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
-  padding-inline: var(--space-6);
 }
+
+.chart-scrubber-date {
+  overflow-wrap: anywhere;
+}
+
+.chart-scrubber-date:last-child {
+  text-align: end;
+}
+
 .chart-scrubber-track {
   position: relative;
-  height: 44px;
-  margin-bottom: 3px;
+  min-height: var(--chart-scrubber-hit-height);
+  margin-inline: var(--chart-scrubber-hit-width);
   touch-action: pan-y;
 }
 
-.chart-scrubber-track::before {
+.chart-scrubber-track::before,
+.chart-scrubber-window::before {
   position: absolute;
-  top: 20px;
-  right: 0;
-  left: 0;
-  height: 4px;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: var(--space-half);
   content: "";
-  background: var(--color-line);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+
+.chart-scrubber-track::before {
+  background: var(--color-line-strong);
+}
+
+.chart-scrubber-window::before {
+  background: var(--color-primary-hover);
 }
 
 .chart-scrubber-window,
 .chart-scrubber-thumb {
   position: absolute;
   top: 0;
-  height: 44px;
+  height: var(--chart-scrubber-hit-height);
   cursor: ew-resize;
   touch-action: pan-y;
 }
 
 .chart-scrubber-window {
   z-index: 1;
-  background: linear-gradient(
-    to bottom,
-    transparent 20px,
-    var(--color-primary-hover) 20px 24px,
-    transparent 24px
-  );
 }
 
 .chart-scrubber-thumb {
   z-index: 2;
-  width: 24px;
+  width: var(--chart-scrubber-hit-width);
 }
 
 .chart-scrubber-thumb.is-start {
   transform: translateX(-100%);
 }
-.chart-scrubber-thumb.is-end {
-  transform: none;
-}
 
 .chart-scrubber-thumb::after {
   position: absolute;
-  top: 12px;
-  left: 4px;
-  width: 16px;
-  height: 20px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--space-2);
+  height: var(--space-3);
   content: "";
   background: var(--color-surface);
   border: 2px solid var(--color-primary-hover);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 .chart-scrubber-window:focus-visible,
@@ -140,38 +127,13 @@
   outline: 2px solid var(--color-primary-hover);
   outline-offset: 2px;
 }
-.chart-scrubber-extent {
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-scrubber-extent time {
-  max-width: 50%;
-  overflow-wrap: anywhere;
-}
-.chart-scrubber-extent time:last-child {
-  text-align: right;
-}
 
 .chart-window-header.is-compact {
   grid-template-columns: minmax(0, 1fr);
-  width: calc(100% + 28px);
-  margin-inline: -14px;
-  padding: 5px var(--space-2-5);
+  width: calc(100% + 2 * var(--space-3-5));
+  margin-inline: calc(-1 * var(--space-3-5));
+  padding: var(--space-half) var(--space-2-5);
   gap: var(--space-half);
   background: var(--color-surface-subtle);
   border-bottom: 1px solid var(--color-line-soft);
-}
-
-.chart-window-header.is-compact .chart-window-navigation,
-.chart-window-header.is-compact .chart-window-range {
-  gap: var(--space-half);
-}
-.chart-window-header.is-compact .chart-window-range small,
-.chart-window-header.is-compact .chart-scrubber-extent {
-  font-size: var(--font-size-ui-068);
-}
-.chart-window-header.is-compact .chart-window-dates {
-  font-size: var(--font-size-ui-078);
 }
