@@ -21,7 +21,7 @@ from .test_box_planned_weekday import PlannedWeekdayTestBase, Role
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, TIME_ZONE="Europe/Paris")
-class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
+class OverviewPlanningTestBase(PlannedWeekdayTestBase):
     def setUp(self):
         super().setUp()
         self.client.force_login(self.viewer)
@@ -56,6 +56,8 @@ class OverviewWeeklyPlanningTests(PlannedWeekdayTestBase):
         self.assertEqual(rows[box.pk]["weekly_status"], status)
         self.assertEqual(rows[box.pk]["missed_weeks"], list(missed))
 
+
+class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
     def test_sunday_rolls_to_monday_in_server_timezone_and_iso_year(self):
         sunday_box = self.planned_box(2, 7)
         sunday = datetime(2025, 12, 28, 22, 59, tzinfo=utc_timezone.utc)

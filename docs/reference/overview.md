@@ -83,23 +83,46 @@ Each result has `weekly_status`:
 
 | Status | Meaning |
 | --- | --- |
-| `no_day` | No planned weekday. This box is never an anomaly. |
+| `no_day` | No planned weekday, and no anomaly this week. |
 | `recorded` | This week's record exists, on any day of the week. |
 | `due_today` | The planned day is today and this week's record is missing. |
-| `missed` | This week is an anomaly. |
+| `missed` | This week is an anomaly, even if the planned weekday was cleared since. |
 | `upcoming` | The planned day is ahead, or it passed when the box wasn't yet eligible. |
 
 `missed_weeks` lists the current and/or previous week as `YYYY-Www`, newest first.
-A week is missed from the day after the planned date until a record for that
-week exists. A box must have been created by that date (`Box.created_on`) and
-active at the end of that local day. The server works back from the current
-active state through later dated lifecycle audits (including reactivation and
-qualification); it does not infer activity from a location. If the recent audit
-sequence is inconsistent, it does not establish a miss. Reactivation starts a
-new obligation: a planned date before the latest reactivation cannot be missed.
-The box's **current** weekday applies to both weeks. Changing or clearing it
-can recalculate or remove an anomaly; historical schedules and older anomalies
-are outside this API.
+Weekly obligations follow the planned weekday **in force on each day**
+([DM-026](../DECISIONS.md)): day D of a week is an obligation when the weekday
+in force at the end of D, in server local time, was D's weekday. A week is
+missed from the day after its first passed obligation until a record for that
+week exists; a record on any day of the week satisfies it. A week with no day
+in force is never missed. A box must have been created by the obligation date
+(`Box.created_on`) and active at the end of that local day. The server works
+back from the current active state through later dated lifecycle audits
+(including reactivation and qualification); it does not infer activity from a
+location. If the recent audit sequence is inconsistent, it does not establish a
+miss. Reactivation starts a new obligation: a planned date before the latest
+reactivation cannot be missed.
+
+A change of planned weekday therefore never creates nor removes an anomaly that
+was already due; it only counts for days to come. A change made on the planned
+day itself applies to that day, whose deadline has not passed. What counts is
+the server time of the final history write, taken after the audit, not the
+commit time: a write stamped 23:59 counts for that day even if the commit lands
+at 00:01. Examples on a
+Wednesday, with no record this week:
+
+- Monday to Friday: Monday's anomaly stays until a record is entered.
+- Friday to Monday: no anomaly this week (the box stays `upcoming` until
+  Sunday); Monday counts from the next week.
+- Monday to no day: Monday's anomaly stays, and the status is `missed`.
+
+`BoxPlannedWeekdayChange` stores the dated history: one row per real change,
+with the replaced and new values and the `effective_at` instant, written in the
+same transaction and under the same locks as the field and its audit (single
+and bulk edit, transplant inheritance). Migration `cultures.0027` backfilled one
+row per box that had a day, with a null `effective_at`: that day is assumed to
+have applied in the past. `Box.planned_weekday` stays the current value, used
+for `due_today`, grouping, and the existing APIs.
 
 Each result includes `recorded_current_week`, including boxes whose status is
 `no_day`. This separates completion from scheduling without using chart history.
@@ -127,8 +150,10 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 }
 ```
 
-The two record checks use the canonical box/week index in the box query. One
-additional query loads recent lifecycle transitions if there are candidate
+The two record checks, and whether the box has a dated weekday change since the
+previous Monday, use annotations on the box query. Then at most two more queries run,
+never one per box: one loads those recent changes, only when at least one box
+has some, and one loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated

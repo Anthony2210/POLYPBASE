@@ -723,7 +723,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 merged_into__isnull=True,
             )
             .annotate(
-                **weekly_record_annotations(reference_date),
+                **weekly_record_annotations(reference_date, server_tz),
                 # Only these boxes can carry a box page deactivation marker.
                 has_deactivation_audit=Exists(
                     AuditLog.objects.filter(

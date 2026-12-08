@@ -1,5 +1,10 @@
 {
   "adminOrganizations": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "ca489dd9449dd0866c70a51217a917c4e0cbb521d559cc7228b232cc71ce8955",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "ca489dd9449dd0866c70a51217a917c4e0cbb521d559cc7228b232cc71ce8955",

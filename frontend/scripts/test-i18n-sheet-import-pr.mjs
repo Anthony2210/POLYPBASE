@@ -10,13 +10,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readSections } from './i18n-sections.mjs';
-import { publishImport } from './i18n-sheet-import-pr.mjs';
+import { readSections, sha256 } from './i18n-sections.mjs';
 import {
-  applyImport,
-  planImport,
-  readSheetSnapshot,
-} from './i18n-sheet-sync.mjs';
+  buildCatalogTabs,
+  readSheetSectionMetadata,
+} from './i18n-sheet-catalog.mjs';
+import { publishImport } from './i18n-sheet-import-pr.mjs';
+import { applyImport, planImport } from './i18n-sheet-sync.mjs';
 
 const fixture = fileURLToPath(
   new URL('./fixtures/i18n-sheet-sync/', import.meta.url),
@@ -44,6 +44,7 @@ function scenario(
   {
     apply = true,
     onlyValidation = false,
+    french = false,
     sameDay = [],
     open = [],
     remoteBranch = false,
@@ -56,14 +57,49 @@ function scenario(
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const frontend = join(root, 'frontend');
   cpSync(fixture, frontend, { recursive: true });
-  const snapshot = readSheetSnapshot(join(fixture, 'import-tab-clean.json'));
-  snapshot.values[1][9] = fakeRemark;
-  const { plans, refused } = planImport(snapshot, readSections(frontend));
+  const inventory = readSections(frontend);
+  const { translations, reviewNotes } = buildCatalogTabs(
+    inventory,
+    readSheetSectionMetadata(frontend),
+    { order: ['demo-widgets', 'demo-alpha'] },
+  );
+  const hint = translations.find((row) => row[1] === 'demoWidgetHint');
+  hint.splice(5, 4, 'Fait', fakeRemark, fakeCorrection, 'Fait');
+  const notice = translations.find((row) => row[1] === 'demoWidgetNotice');
+  notice[5] = 'Fait';
+  const { plans, refused } = planImport(
+    { values: translations, reviewNotes },
+    inventory,
+  );
   assert.deepEqual(refused, []);
-  const applied = !apply
-    ? []
-    : plans.filter(({ action }) => !onlyValidation || action === 'done');
-  applyImport(applied, frontend, { write: true });
+  const applied =
+    !apply || french
+      ? []
+      : plans.filter(({ action }) => !onlyValidation || action === 'done');
+  if (french) {
+    // Start from the importer's output contract, independent of sheet planning.
+    const key = 'demoWidgetDone';
+    const entry = inventory.entries.get(key);
+    const value = 'Le widget est prêt.';
+    const [sectionPath, statusPath] = paths.map((path) => join(root, path));
+    const source = readFileSync(sectionPath, 'utf8');
+    writeFileSync(sectionPath, source.replace(entry.values.fr, value));
+    const records = JSON.parse(readFileSync(statusPath, 'utf8'));
+    records[key] = {
+      fr: {
+        status: 'validated',
+        reviewer: 'french-reviewer',
+        source_sha256: sha256(value),
+        sheet_text_sha256: sha256(value),
+      },
+      en: { status: 'ai', source_sha256: sha256(value) },
+      ja: { status: 'ai', source_sha256: sha256(entry.values.en) },
+    };
+    writeFileSync(statusPath, `${JSON.stringify(records, null, 2)}\n`);
+    applied.push({ key, language: 'fr' });
+  } else {
+    applyImport(applied, frontend, { write: true });
+  }
   const summaryPath = join(root, 'import.json');
   writeFileSync(
     summaryPath,
@@ -100,15 +136,17 @@ function scenario(
           )
         : program === 'gh'
           ? args[0]
-          : program === process.execPath
-            ? 'delta'
-            : program;
+          : program;
     if (operation === failAt)
       throw new Error(`Private subprocess diagnostic: ${fakeCorrection}`);
     switch (operation) {
       case 'status':
         return status;
       case 'api': {
+        if (args.includes('POST')) {
+          if (failAt === 'provenance') throw new Error(fakeCorrection);
+          return '';
+        }
         const query = new URLSearchParams(args.at(-1).split('?')[1]);
         return JSON.stringify(query.get('head') ? [sameDay] : [[], open]);
       }
@@ -122,7 +160,7 @@ function scenario(
       case 'pr':
         return `${repoUrl}/pull/42\n`;
       case 'diff':
-      case 'delta':
+
       case 'switch':
       case 'add':
       case 'push':
@@ -151,6 +189,11 @@ function scenario(
         summaryPath,
         env,
         run,
+        preflight: (directory, pairs) => {
+          assert.equal(directory, frontend);
+          calls.push(['preflight', ...pairs]);
+          if (failAt === 'delta') throw new Error(fakeCorrection);
+        },
         now: new Date('2026-12-01T22:30:00-03:00'),
       }),
   };
@@ -189,10 +232,13 @@ test('publishes the fixture diff as a dated draft after validating its actual co
     '-m',
     title,
   ]);
-  assert.deepEqual(
-    calls.find(([program]) => program === process.execPath),
-    [process.execPath, 'frontend/scripts/check-i18n-sections.mjs', '--delta'],
-  );
+  const preflight = calls.findIndex(([program]) => program === 'preflight');
+  assert.ok(preflight < calls.findIndex((args) => args.includes('switch')));
+  assert.deepEqual(calls[preflight].slice(1).sort(), [
+    'demoWidgetHint (en)',
+    'demoWidgetHint (ja)',
+    'demoWidgetNotice (en)',
+  ]);
   const validator = calls.findIndex(([program]) => program === 'python3');
   const push = calls.findIndex((args) => args.includes('push'));
   assert.ok(
@@ -212,6 +258,20 @@ test('publishes the fixture diff as a dated draft after validating its actual co
     `HEAD:${ref}`,
   ]);
   const draft = calls.at(-1);
+  assert.deepEqual(calls[push + 1], [
+    'gh',
+    'api',
+    '--method',
+    'POST',
+    `repos/${repo}/statuses/${head}`,
+    '-f',
+    'state=success',
+    '-f',
+    `context=i18n/sheet-import/${branch}`,
+    '-f',
+    `target_url=${repoUrl}/actions/runs/123#summary`,
+  ]);
+  assert.equal(calls[push + 2], draft);
   assert.deepEqual(draft.slice(0, -1), [
     'gh',
     'pr',
@@ -241,6 +301,28 @@ test('publishes the fixture diff as a dated draft after validating its actual co
   for (const privateText of [fakeCorrection, fakeRemark, 'Reviewer Example']) {
     assert.ok(!(report() + body).includes(privateText));
   }
+});
+
+test('publishes a French pair with only its owning section and sidecar, including dependent resets', (t) => {
+  const { publish, calls, report } = scenario(t, { french: true });
+  publish();
+  assert.deepEqual(
+    calls.find(([program]) => program === 'preflight'),
+    ['preflight', 'demoWidgetDone (fr)'],
+  );
+  assert.deepEqual(calls.find((args) => args.includes('add')).slice(-4), [
+    'add',
+    '--',
+    ...paths,
+  ]);
+  assert.match(report(), /demoWidgetDone \(fr\)/);
+
+  const unexpected = scenario(t, {
+    french: true,
+    extraStatus: ' M frontend/src/i18n/status/demo-alpha.json\0',
+  });
+  assert.throws(unexpected.publish, /unexpected changes/);
+  assert.equal(unexpected.calls.length, 1);
 });
 
 test('publishes a status-only approval without staging the unchanged translation file', (t) => {
@@ -345,6 +427,7 @@ test('rejects unexpected changes before querying GitHub or mutating Git', (t) =>
 test('rejects invalid and private summary entries before publication', (t) => {
   for (const rows of [
     [{ key: fakeCorrection, language: 'ja' }],
+    [{ key: 'demoWidgetDone', language: ['fr'] }],
     [{ key: 'demoWidgetHint', language: 'ja', correction: fakeCorrection }],
     [{ key: 'unknownFixtureKey', language: 'ja' }],
     Array(2).fill({ key: 'demoWidgetHint', language: 'ja' }),
@@ -378,6 +461,13 @@ test('stops publication on failed discovery, validation, or branch creation', (t
     );
     assert.ok(!calls.some((args) => args.includes('create')));
   }
+});
+
+test('does not open a draft if the exact-head provenance could not be recorded', (t) => {
+  const { publish, calls, report } = scenario(t, { failAt: 'provenance' });
+  assert.throws(publish, /Could not record import provenance/);
+  assert.ok(report().includes(`Created remote branch \`${branch}\``));
+  assert.ok(!calls.some((args) => args.includes('create')));
 });
 
 test('reports the retained branch if draft creation fails after the push', (t) => {

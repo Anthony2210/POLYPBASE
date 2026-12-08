@@ -12,10 +12,10 @@ export const sha256 = (value) =>
 
 // The static inventory is independent of the runtime aggregate. Consumers can
 // compare inventory.entries against the runtime catalogs to catch omitted sections.
-// entries: Map<key, { key, path, line, values: { fr, en, ja? }, statuses: { en, ja? } }>
+// entries: Map<key, { key, path, line, values: { fr, en, ja? }, statuses: { fr, en, ja? } }>
 // sections: Map<slug, { path, entries: Map<key, entry> }>
 // Each sections/<slug>.ts has status/<slug>.json, keyed by translation key.
-// Status records: { status, source_sha256, reviewer? }.
+// Status records: { status, source_sha256, reviewer?, sheet_text_sha256? }.
 export function readSections(directory = frontendDirectory) {
   const files = new Map();
   for (const parent of [sectionsDirectory, statusDirectory]) {
@@ -31,8 +31,23 @@ export function readSections(directory = frontendDirectory) {
   return parseSections(files);
 }
 
-export const roles = { en: 'english-reviewer', ja: 'japanese-reviewer' };
-export const sourceLanguages = { en: 'fr', ja: 'en' };
+export const roles = {
+  fr: 'french-reviewer',
+  en: 'english-reviewer',
+  ja: 'japanese-reviewer',
+};
+export const sourceLanguages = { fr: 'fr', en: 'fr', ja: 'en' };
+
+/** Effective French review for comparisons against a historical inventory. */
+export function baselineFrenchReview(entry) {
+  return (
+    entry.statuses.fr ?? {
+      status: 'validated',
+      source_sha256: sha256(entry.values.fr),
+      reviewer: roles.fr,
+    }
+  );
+}
 const digestPattern = /^[0-9a-f]{64}$/;
 export function isInventoryPath(path) {
   const parent = posix.dirname(path);
@@ -204,13 +219,18 @@ export function isStaleReview(entry, language) {
   );
 }
 
-function attachStatuses(section, path, source, warnings) {
+function attachStatuses(section, path, source, warnings, frenchSchemas) {
   const records = readStatus(path, source);
   requireFields(records, [...section.entries.keys()], path);
   for (const entry of section.entries.values()) {
     const location = `${path}: ${entry.key}`;
-    const languages = Object.hasOwn(entry.values, 'ja') ? ['en', 'ja'] : ['en'];
     entry.statuses = records[entry.key];
+    const languages = Object.keys(entry.values);
+    if (frenchSchemas) {
+      const hasFrench = Object.hasOwn(entry.statuses ?? {}, 'fr');
+      frenchSchemas.add(hasFrench);
+      if (!hasFrench) languages.shift();
+    }
     requireFields(entry.statuses, languages, location);
     for (const language of languages) {
       const record = entry.statuses[language];
@@ -219,7 +239,11 @@ function attachStatuses(section, path, source, warnings) {
         throw new Error(`${label}: status must be ai or validated`);
       }
       const fields = ['status', 'source_sha256'];
-      if (record.status === 'validated') fields.push('reviewer');
+      if (record.status === 'validated') {
+        fields.push('reviewer');
+        if (Object.hasOwn(record, 'sheet_text_sha256'))
+          fields.push('sheet_text_sha256');
+      }
       requireFields(record, fields, label);
       if (
         typeof record.source_sha256 !== 'string' ||
@@ -235,6 +259,15 @@ function attachStatuses(section, path, source, warnings) {
       ) {
         throw new Error(`${label}: expected reviewer ${roles[language]}`);
       }
+      if (
+        Object.hasOwn(record, 'sheet_text_sha256') &&
+        (typeof record.sheet_text_sha256 !== 'string' ||
+          !digestPattern.test(record.sheet_text_sha256))
+      ) {
+        throw new Error(
+          `${label}: sheet_text_sha256 must be a lowercase SHA-256 hex digest`,
+        );
+      }
       if (isStaleReview(entry, language))
         warnings.push(`${label}: stale source_sha256`);
     }
@@ -243,6 +276,21 @@ function attachStatuses(section, path, source, warnings) {
 
 /** Parse frontend-relative POSIX paths without executing any source modules. */
 export function parseSections(files) {
+  return parseInventory(files);
+}
+
+/** Read either complete schema from a Git baseline, never from the proposed changes. */
+export function parseHistoricalSections(files) {
+  const frenchSchemas = new Set();
+  const inventory = parseInventory(files, frenchSchemas);
+  if (frenchSchemas.size > 1)
+    throw new Error(
+      'Historical inventory mixes records with and without fr status',
+    );
+  return inventory;
+}
+
+function parseInventory(files, frenchSchemas) {
   const sections = new Map();
   const entries = new Map();
   const warnings = [];
@@ -258,7 +306,13 @@ export function parseSections(files) {
     const statusPath = `${statusDirectory}/${slug}.json`;
     if (!files.has(statusPath))
       throw new Error(`${path}: missing sidecar ${statusPath}`);
-    attachStatuses(section, statusPath, files.get(statusPath), warnings);
+    attachStatuses(
+      section,
+      statusPath,
+      files.get(statusPath),
+      warnings,
+      frenchSchemas,
+    );
     for (const [key, entry] of section.entries) {
       const previous = entries.get(key);
       if (previous)
