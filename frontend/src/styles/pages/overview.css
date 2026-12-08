@@ -422,10 +422,10 @@
 }
 
 :where(.overview-filters-with-location) .overview-filter-fields {
-  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)) minmax(
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 0.9fr)) minmax(
       0,
-      1.4fr
-    );
+      1.3fr
+    ) minmax(0, 1.25fr);
 }
 
 /* Keep filter controls readable on narrow containers. */
