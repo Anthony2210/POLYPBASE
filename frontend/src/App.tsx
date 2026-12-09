@@ -2231,16 +2231,20 @@ export default function App() {
     );
     assertCurrent();
     const publication = commit(boxId);
-    publication.setData((current) => ({
-      ...mergeBoxDetail(current, detail),
-      overview: null,
-    }));
-    await refreshAfterMutation(
-      () => refreshBoxAfterMeasurement(boxId),
-      assertCurrent,
-      publication.isCurrent,
-    );
-    assertCurrent();
+    publication.setData((current) => {
+      const cached = current.boxDetails[boxId];
+      const planned_weekday = detail.planned_weekday;
+      return {
+        ...current,
+        boxes: current.boxes.map((box) =>
+          box.id === boxId ? { ...box, planned_weekday } : box,
+        ),
+        boxDetails: cached
+          ? { ...current.boxDetails, [boxId]: { ...cached, planned_weekday } }
+          : current.boxDetails,
+        overview: null,
+      };
+    });
   }
 
   async function updateOverviewPlanning(

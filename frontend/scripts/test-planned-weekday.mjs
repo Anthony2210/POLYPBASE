@@ -4,11 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import test from 'node:test';
 
-import {
-  appHarness,
-  functionNode,
-  tick,
-} from './app-operation-test-harness.mjs';
+import { appHarness, functionNode } from './app-operation-test-harness.mjs';
 
 import { moduleLoader } from './sharing-test-harness.mjs';
 
@@ -56,7 +52,7 @@ function installUpdatePlannedWeekday(h) {
   assert.equal(typeof h.context.updatePlannedWeekday, 'function');
 }
 
-test('updatePlannedWeekday PATCHes the admin endpoint and publishes the returned detail', async () => {
+test('updatePlannedWeekday PATCHes the admin endpoint and publishes only the weekday without a follow-up request', async () => {
   const h = appHarness();
   installUpdatePlannedWeekday(h);
   h.state.data = {
@@ -69,16 +65,17 @@ test('updatePlannedWeekday PATCHes the admin endpoint and publishes the returned
   assert.equal(h.requests[0].method, 'apiPatch');
   assert.equal(h.requests[0].url, '/api/boxes/7/planned-weekday/');
   assert.deepEqual(plain(h.requests[0].payload), { planned_weekday: 3 });
-  h.requests[0].resolve({ ...harnessBox, planned_weekday: 3 });
-  await tick();
-  assert.equal(h.state.data.boxDetails[7].planned_weekday, 3);
-  assert.equal(h.state.data.overview, null);
-  // A guarded fresh read follows the write.
-  assert.equal(h.requests[1].method, 'apiGet');
-  assert.equal(h.requests[1].url, '/api/boxes/7/');
-  h.requests[1].resolve({ ...harnessBox, planned_weekday: 3 });
+  h.requests[0].resolve({
+    ...harnessBox,
+    global_code: 'ignored',
+    planned_weekday: 3,
+  });
   await pending;
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.state.data.overview, null);
   assert.equal(h.state.data.boxDetails[7].planned_weekday, 3);
+  assert.equal(h.state.data.boxes[0].planned_weekday, 3);
+  assert.equal(h.state.data.boxDetails[7].global_code, harnessBox.global_code);
 });
 
 test('updatePlannedWeekday sends null to clear the day', async () => {
@@ -92,9 +89,8 @@ test('updatePlannedWeekday sends null to clear the day', async () => {
   const pending = h.context.updatePlannedWeekday(7, null);
   assert.deepEqual(plain(h.requests[0].payload), { planned_weekday: null });
   h.requests[0].resolve({ ...harnessBox, planned_weekday: null });
-  await tick();
-  h.requests[1].resolve({ ...harnessBox, planned_weekday: null });
   await pending;
+  assert.equal(h.requests.length, 1);
   assert.equal(h.state.data.boxDetails[7].planned_weekday, null);
 });
 
@@ -112,9 +108,6 @@ test('updatePlannedWeekday propagates a 403 so the sheet can show a clear messag
   h.requests[0].reject(denial);
   await assert.rejects(pending, (error) => error.status === 403);
   // No write is replayed and the local value is untouched.
-  assert.equal(
-    h.requests.filter((request) => request.method !== 'apiPatch').length,
-    0,
-  );
+  assert.equal(h.requests.length, 1);
   assert.equal(h.state.data.boxDetails[7].planned_weekday, null);
 });
