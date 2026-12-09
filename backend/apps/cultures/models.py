@@ -1330,7 +1330,7 @@ class GlobalBoxIdentity(models.Model):
     global_box_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     # The operational Global ID of the same physical Box (Box.global_identity).
     # Set at creation; NULL only for legacy rows whose Box had no Global ID or
-    # whose match was ambiguous (never guessed, see migration 0027).
+    # whose match was ambiguous (never guessed, see migration 0029).
     box_identity = models.OneToOneField(
         BoxGlobalIdentity,
         on_delete=models.PROTECT,
