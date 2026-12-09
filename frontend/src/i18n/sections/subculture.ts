@@ -33,6 +33,11 @@ export const subculture = {
     en: 'Available',
     ja: '割り当て可能',
   },
+  subcultureAvailablePolyps: {
+    fr: '{count} polypes',
+    en: '{count} polyps',
+    ja: 'ポリプ{count}個',
+  },
   subcultureChild: { fr: 'Boîte', en: 'Box', ja: '容器' },
   subcultureChildLimit: {
     fr: 'Maximum de 20 boîtes atteint.',

@@ -1,0 +1,41 @@
+@layer components {
+  .dialog label:where(:not(.copyWeekday)) {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  .dialog :is(input:not([type="checkbox"]), select, textarea) {
+    min-height: var(--control-height-base);
+    font-size: var(--font-size-ui-090);
+  }
+
+  .copyWeekday {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-height-base);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  .copyWeekday input[type="checkbox"] {
+    flex: none;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--color-primary);
+  }
+}
+
+@layer responsive {
+  @media (max-width: 639px) {
+    .dialog :is(input:not([type="checkbox"]), select, textarea) {
+      font-size: var(--font-size-mobile-input);
+    }
+  }
+}

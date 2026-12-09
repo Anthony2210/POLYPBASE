@@ -31,6 +31,7 @@ const organization = { id: 1, name: 'Isolated laboratory' };
 const box = {
   id: 17,
   global_code: 'LEGACY-PARENT',
+  local_code: 'LOCAL-PARENT',
   species: { scientific_name: 'Aurelia aurita' },
   strain: { code: '1-ATL' },
   organization,
@@ -148,6 +149,7 @@ function harness(overrides = {}, previewCodes = []) {
     }
   }
   const modules = new Map();
+  const inlineComponents = new Set();
   function load(path) {
     if (modules.has(path)) return modules.get(path);
     const exports = {};
@@ -184,6 +186,20 @@ function harness(overrides = {}, previewCodes = []) {
         if (name === '../i18n') return loadI18n();
         if (name === './ModalPortal' || name === './PolypbaseIcon')
           return { default: name };
+        if (name === './BoxDialogIdentity') {
+          const identity = load('components/BoxDialogIdentity.tsx');
+          inlineComponents.add(identity.default);
+          return identity;
+        }
+        if (name.endsWith('.module.css')) {
+          const moduleName = name.slice(2, -'.module.css'.length);
+          return {
+            default: new Proxy(
+              {},
+              { get: (_, key) => `${moduleName}__${key}` },
+            ),
+          };
+        }
         if (name === './quantitative-subculture.css') return {};
         throw new Error(`Unexpected import: ${name}`);
       },
@@ -219,6 +235,9 @@ function harness(overrides = {}, previewCodes = []) {
           visit(child, parent, `${path}/${child?.key ?? i}`);
         });
       if (!node || typeof node !== 'object') return;
+      if (inlineComponents.has(node.type)) {
+        return visit(node.type(node.props), parent, path);
+      }
       const element =
         elements.get(path)?.type === node.type
           ? elements.get(path)
@@ -329,24 +348,24 @@ for (const language of ['fr', 'en']) {
       text(h.nodes.find((node) => node.type === 'h2')),
       language === 'fr' ? 'Repiquer' : 'Transplanting',
     );
-    const identity = text(h.byClass('quantitative-subculture-parent'));
+    const identity = h.byClass('BoxDialogIdentity__summary');
     assert.equal(
-      identity,
-      `LEGACY-PARENTAurelia aurita${language === 'fr' ? 'Disponible12 Polypes' : 'Available12 Polyps'}`,
+      text(h.byClass('BoxDialogIdentity__identity')),
+      'LOCAL-PARENTAurelia aurita',
     );
+    const fact = h.byClass('BoxDialogIdentity__fact');
+    assert.ok(identity.contains(fact));
     assert.equal(
-      h.byClass('quantitative-subculture-parent').parent,
-      h.byClass('quantitative-subculture-body'),
+      text(fact),
+      language === 'fr' ? 'Disponible12 polypes' : 'Available12 polyps',
     );
-    assert.ok(
-      h
-        .byClass('quantitative-subculture-parent')
-        .contains(h.byClass('quantitative-subculture-summary')),
-    );
-    assert.doesNotMatch(identity, /1-ATL/);
+    const body = h.byClass('quantitative-subculture-body');
+    assert.equal(identity.parent, body);
+    assert.equal(h.byClass('quantitative-subculture-summary').parent, body);
+    assert.doesNotMatch(text(identity), /1-ATL|LEGACY-PARENT/);
     assert.equal(
       h.nodes.filter(
-        (node) => node.type === 'strong' && text(node) === box.global_code,
+        (node) => node.type === 'strong' && text(node) === box.local_code,
       ).length,
       1,
     );
@@ -409,6 +428,38 @@ for (const language of ['fr', 'en']) {
     h.unmount();
   });
 }
+
+test('Japanese availability uses the localized count format', () => {
+  const h = harness({ language: 'ja' });
+  const fact = h.byClass('BoxDialogIdentity__fact');
+  assert.deepEqual(
+    h.nodes
+      .filter((node) => node.type === 'dd' && fact.contains(node))
+      .map(text),
+    ['ポリプ12個'],
+  );
+  h.unmount();
+});
+
+test('allocation status stays mounted when totals appear and disappear', () => {
+  const h = harness();
+  const status = h.byClass('quantitative-subculture-summary');
+  assert.equal(status.props.role, 'status');
+  assert.equal(status.props['aria-atomic'], 'true');
+  assert.equal(text(status), '');
+  h.change('children.0.allocated_polyps', '2');
+  assert.equal(h.byClass('quantitative-subculture-summary'), status);
+  assert.deepEqual(
+    h.nodes
+      .filter((node) => node.type === 'dd' && status.contains(node))
+      .map(text),
+    ['2', '10'],
+  );
+  h.change('children.0.allocated_polyps', '');
+  assert.equal(h.byClass('quantitative-subculture-summary'), status);
+  assert.equal(text(status), '');
+  h.unmount();
+});
 
 for (const language of ['fr', 'en']) {
   test(`${language}: server preview is display-only and footer contains no creation count`, async () => {
@@ -487,7 +538,7 @@ for (const counts of [[''], ['', ''], ['0', ''], ['30', '']]) {
     });
     assert.equal(h.submitButton.props.disabled, false);
     assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-      '50 Polyps',
+      '50 polyps',
     ]);
     await h.submit();
     h.flush();
@@ -515,7 +566,7 @@ test('known zero submits an explicit zero with the exact backend payload', async
   h.change('children.0.allocated_polyps', '0');
   h.change('notes', '  Global note  ');
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '0 Polyps',
+    '0 polyps',
     '0',
     '0',
   ]);
@@ -588,7 +639,7 @@ test('exact allocation totals block over-allocation and allow correction or remo
   h.add();
   h.change('children.1.allocated_polyps', '5');
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '12 Polyps',
+    '12 polyps',
     '13',
     '-1',
   ]);
@@ -597,14 +648,14 @@ test('exact allocation totals block over-allocation and allow correction or remo
   assert.equal(payloads.length, 0);
   h.change('children.1.allocated_polyps', '4');
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '12 Polyps',
+    '12 polyps',
     '12',
     '0',
   ]);
   assert.equal(h.submitButton.props.disabled, false);
   h.remove(0);
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '12 Polyps',
+    '12 polyps',
     '4',
     '8',
   ]);
@@ -620,7 +671,7 @@ test('known partial allocations exceeding available stock are rejected even with
   h.change('children.0.allocated_polyps', '13');
   h.add();
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '12 Polyps',
+    '12 polyps',
   ]);
   assert.equal(h.submitButton.props.disabled, true);
   await h.submit();
@@ -799,7 +850,7 @@ test('refresh never silently changes the intent revision or automatically retrie
     },
   });
   assert.deepEqual(h.nodes.filter((node) => node.type === 'dd').map(text), [
-    '10 Polyps',
+    '10 polyps',
     '2',
     '8',
   ]);
@@ -948,9 +999,17 @@ test('local stylesheet stays scoped and preserves scrolling, focus and multi-row
     css.match(/\.quantitative-subculture-summary dl \{[^}]*\}/)[0],
     /background|border|padding/,
   );
+  const moduleCss = resolveTypography(
+    read('components/SubcultureModal.module.css'),
+  );
+  assert.match(moduleCss, /\.dialog\b[^{}]*label[^{}]*\{[^}]*display: grid/);
   assert.match(
-    css,
-    /\.quantitative-subculture :is\(input, select, textarea\) \{\s*font-size: 16px;/,
+    moduleCss,
+    /\.dialog[^{}]*:is\(input:not\(\[type=["']checkbox["']\]\), select, textarea\)\s*\{[^}]*min-height:/,
+  );
+  assert.match(
+    moduleCss,
+    /@media \(max-width: 639px\)\s*\{\s*\.dialog[^{}]*:is\(input:not\(\[type=["']checkbox["']\]\), select, textarea\)\s*\{[^}]*font-size: 16px;/,
   );
   assert.doesNotMatch(
     css,
@@ -990,6 +1049,7 @@ for (const language of ['fr', 'en']) {
     assert.equal(checkbox.props.disabled, false);
     const label = checkbox.parent;
     assert.equal(label.type, 'label');
+    assert.ok(hasClass(label, 'SubcultureModal__copyWeekday'));
     assert.ok(
       text(label).includes(
         loadI18n().translations[language].subcultureCopyPlannedWeekday,

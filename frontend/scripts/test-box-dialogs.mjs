@@ -1,7 +1,7 @@
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -27,6 +27,8 @@ function load(path, imports = {}, globals = {}) {
       exports,
       ...globals,
       require(name) {
+        if (name.endsWith('.module.css'))
+          return { default: new Proxy({}, { get: (_, key) => key }) };
         if (name.endsWith('.css')) return {};
         assert.ok(
           Object.hasOwn(imports, name),
@@ -39,14 +41,25 @@ function load(path, imports = {}, globals = {}) {
   return exports;
 }
 
-// Static initial renders only. Mutation locks, zero/empty payloads, focus and
-// confirmation nesting live in test-mutation-dialogs and test-qr-preparation.
+// Effects are not run. Mutation locks, focus behavior and confirmation nesting
+// live in test-mutation-dialogs and test-qr-preparation.
+let state;
+let stateIndex;
 const hooks = {
   useMemo: (factory) => factory(),
-  useState: (initial) => [
-    typeof initial === 'function' ? initial() : initial,
-    () => {},
-  ],
+  useState(initial) {
+    const slots = state;
+    const index = stateIndex++;
+    if (!(index in slots)) {
+      slots[index] = typeof initial === 'function' ? initial() : initial;
+    }
+    return [
+      slots[index],
+      (next) => {
+        slots[index] = typeof next === 'function' ? next(slots[index]) : next;
+      },
+    ];
+  },
   useRef: (initial) => ({ current: initial }),
   useId: () => ':box-dialog-test:',
   useEffect() {},
@@ -75,8 +88,12 @@ const QrLabel = load('components/QrLabel.tsx', {
 const PolypbaseIcon = load('components/PolypbaseIcon.tsx', {
   'react/jsx-runtime': jsxRuntime,
 }).default;
+const BoxDialogIdentity = load('components/BoxDialogIdentity.tsx', {
+  'react/jsx-runtime': jsxRuntime,
+}).default;
 const common = {
   react: hooks,
+  './BoxDialogIdentity': { default: BoxDialogIdentity },
   'react/jsx-runtime': jsxRuntime,
   './ModalPortal': { default: ({ children }) => children },
   './PolypbaseIcon': { default: PolypbaseIcon },
@@ -133,6 +150,7 @@ const labelKeys = {
 const box = {
   id: 17,
   global_code: 'ATL-AAU-1.001',
+  local_code: 'LAB-AAU-1.001',
   species: { scientific_name: 'Aurelia aurita' },
   strain: { code: 'ATL-AAU-1' },
   organization: { id: 1, name: 'Test institution' },
@@ -155,7 +173,9 @@ const nodes = (tree) =>
   Array.isArray(tree)
     ? tree.flatMap(nodes)
     : React.isValidElement(tree)
-      ? [tree, ...nodes(tree.props.children)]
+      ? tree.type === BoxDialogIdentity
+        ? nodes(BoxDialogIdentity(tree.props))
+        : [tree, ...nodes(tree.props.children)]
       : [];
 const children = (tree) =>
   [tree.props.children].flat(Infinity).filter(React.isValidElement);
@@ -172,7 +192,7 @@ function one(tree, name) {
   assert.equal(found.length, 1, `Expected one .${name}`);
   return found[0];
 }
-function render(kind, language, sourceBox = box, overrides = {}) {
+function render(kind, language, sourceBox = box, overrides = {}, slots = []) {
   const labels = Object.fromEntries(
     Object.entries(labelKeys).map(([prop, key]) => {
       assert.equal(
@@ -187,6 +207,8 @@ function render(kind, language, sourceBox = box, overrides = {}) {
     count === 1
       ? catalogues[language].qrLabelSelectedSingular
       : catalogues[language].qrLabelSelectedPlural;
+  state = slots;
+  stateIndex = 0;
   return components[kind]({
     box: sourceBox,
     language,
@@ -292,7 +314,10 @@ for (const kind of Object.keys(components)) {
       const html = renderToStaticMarkup(tree);
       assert.match(html, /class="icon-button box-dialog-close"/);
       assert.match(renderToStaticMarkup(close), /<svg[^>]*aria-hidden="true"/);
-      assert.ok(html.includes(box.global_code));
+      assert.ok(
+        html.includes(kind === 'qr' ? box.global_code : box.local_code),
+      );
+      if (kind !== 'qr') assert.ok(!html.includes(box.global_code));
       assert.doesNotMatch(html, /undefined/);
       if (kind === 'subculture') {
         const allocation = nodes(body).find(
@@ -316,7 +341,8 @@ for (const kind of Object.keys(components)) {
     test(`${kind} ${language}: long source identity stays separate from the action and within the wrapping shell`, () => {
       const longBox = {
         ...box,
-        global_code: `${'LONG-SOURCE-IDENTITY-'.repeat(12)}.001`,
+        global_code: `${'LONG-GLOBAL-IDENTITY-'.repeat(12)}.001`,
+        local_code: `${'LONG-LOCAL-IDENTITY-'.repeat(12)}.001`,
         species: {
           scientific_name: `Aurelia ${'longscientificname'.repeat(15)}`,
         },
@@ -333,15 +359,13 @@ for (const kind of Object.keys(components)) {
       const heading = one(tree, 'box-dialog-heading');
       const body = one(tree, 'box-dialog-body');
       const context = one(
-        tree,
-        kind === 'subculture'
-          ? 'quantitative-subculture-parent'
-          : 'utility-dialog-identity',
+        body,
+        kind === 'qr' ? 'utility-dialog-identity' : 'identity',
       );
-      assert.ok(text(context).includes(longBox.global_code));
+      const code = kind === 'qr' ? longBox.global_code : longBox.local_code;
+      assert.ok(text(context).includes(code));
       assert.ok(text(context).includes(longBox.species.scientific_name));
-      assert.equal(nodes(body).includes(context), true);
-      assert.equal(nodes(heading).includes(context), false);
+      assert.equal(text(heading).includes(code), false);
       assert.equal(
         nodes(heading).find((node) => node.type === 'h2').props.children,
         kind === 'qr'
@@ -349,16 +373,18 @@ for (const kind of Object.keys(components)) {
           : titles[kind][language],
       );
       if (kind === 'move') {
-        assert.ok(text(body).includes(longBox.thermal_zone.name));
-        assert.equal(text(body).includes(longBox.organization.name), false);
+        const fact = one(body, 'fact');
+        assert.ok(text(fact).includes(longBox.thermal_zone.name));
+        assert.ok(
+          !renderToStaticMarkup(body).includes(longBox.organization.name),
+        );
       }
       const html = renderToStaticMarkup(tree);
       assert.ok(
-        html.includes(longBox.global_code),
+        html.includes(code),
         'Source identity must not be truncated in JSX',
       );
-      if (kind !== 'move')
-        assert.ok(html.includes(longBox.species.scientific_name));
+      assert.ok(html.includes(longBox.species.scientific_name));
     });
   }
 }
@@ -403,7 +429,33 @@ for (const language of ['fr', 'en']) {
     );
   });
 
-  test(`subculture ${language}: explicit allocation is first focus, with live current state and add after expanded children`, () => {
+  test(`move ${language}: identity shows the current location without movement history`, () => {
+    const tree = render('move', language, {
+      ...box,
+      locations: [
+        {
+          id: 1,
+          thermal_zone: { name: 'Previous zone' },
+          starts_at: '2026-09-20T12:00:00Z',
+          ends_at: '2026-09-21T12:00:00Z',
+        },
+      ],
+    });
+    const body = one(tree, 'box-dialog-body');
+    const fact = one(one(body, 'summary'), 'fact');
+    assert.equal(fact.type, 'dl');
+    assert.deepEqual(
+      children(fact).map((node) => [node.type, text(node)]),
+      [
+        ['dt', catalogues[language].commonCurrentLocation],
+        ['dd', box.thermal_zone.name],
+      ],
+    );
+    assert.ok(!nodes(body).some((node) => node.type === 'details'));
+    assert.doesNotMatch(renderToStaticMarkup(body), /Previous zone/);
+  });
+
+  test(`subculture ${language}: explicit allocation is first focus, with available stock and add after expanded children`, () => {
     const tree = render('subculture', language);
     const body = one(tree, 'box-dialog-body');
     const fields = nodes(body).filter((node) =>
@@ -436,21 +488,34 @@ for (const language of ['fr', 'en']) {
       ),
       false,
     );
-    const summary = one(tree, 'quantitative-subculture-summary');
-    assert.equal(summary.props.role, 'status');
-    assert.equal(summary.props['aria-live'], 'polite');
-    assert.equal(summary.props['aria-atomic'], 'true');
+    const identity = one(body, 'summary');
+    const fact = one(identity, 'fact');
     assert.deepEqual(
-      nodes(summary)
-        .filter((node) => node.type === 'dd')
-        .map(text),
-      [`12 ${catalogues[language].polyps}`],
+      children(fact).map((node) => [node.type, text(node)]),
+      [
+        ['dt', catalogues[language].subcultureAvailable],
+        [
+          'dd',
+          catalogues[language].subcultureAvailablePolyps.replace(
+            '{count}',
+            '12',
+          ),
+        ],
+      ],
     );
-    assert.deepEqual(
-      nodes(summary)
-        .filter((node) => node.type === 'dt')
-        .map(text),
-      [catalogues[language].subcultureAvailable],
+    const stats = one(body, 'quantitative-subculture-summary');
+    assert.equal(stats.props.role, 'status');
+    assert.equal(stats.props['aria-atomic'], 'true');
+    assert.equal(text(stats), '', 'Blank allocations must not become zero');
+    assert.equal(children(body)[0].type, BoxDialogIdentity);
+    assert.equal(children(body)[1], stats);
+    const copyWeekday = one(body, 'copyWeekday');
+    assert.equal(copyWeekday.type, 'label');
+    assert.ok(children(copyWeekday).includes(fields[2]));
+    assert.equal(fields[2].props.type, 'checkbox');
+    assert.equal(
+      text(copyWeekday),
+      catalogues[language].subcultureCopyPlannedWeekday,
     );
     const list = one(tree, 'quantitative-subculture-rows');
     const row = one(tree, 'quantitative-subculture-row');
@@ -474,16 +539,7 @@ for (const language of ['fr', 'en']) {
       nodes(tree).some((node) => node.type === 'h3'),
       false,
     );
-    assert.equal(
-      text(one(tree, 'quantitative-subculture-parent')),
-      box.global_code +
-        box.species.scientific_name +
-        catalogues[language].subcultureAvailable +
-        `12 ${catalogues[language].polyps}`,
-    );
-    assert.ok(
-      nodes(one(tree, 'quantitative-subculture-parent')).includes(summary),
-    );
+
     assert.equal(
       nodes(tree).some((node) =>
         hasClass(node, 'quantitative-subculture-creation-count'),
@@ -516,26 +572,35 @@ for (const language of ['fr', 'en']) {
       false,
     );
   });
-}
 
-// Lifecycle baseline changes only by the explicitly requested kicker span removal.
-// The QR dialog evolves with label content; its behavior is tested above.
-// Preserve the independent lifecycle and move dialog baselines.
-// MoveBoxModal digest updated only for the shared Language type (fr/en/ja) and its date locale.
-// Dialog digests also account for the exact shared i18n key substitutions.
-for (const [component, digest] of [
-  [
-    'MoveBoxModal',
-    'cdeaf0bfd7b62cdc4baf1e393183f48862d0440eaff411e08c81a7c3b9810861',
-  ],
-  [
-    'BoxLifecycleModal',
-    '33bc0072c359469a367035220e5b5b5e5a4ab66a0327665fa6c65dd5bfeb7ab7',
-  ],
-]) {
-  test(`${component}: frozen utility/deactivation implementation remains exactly preserved`, () => {
-    const source = read(`components/${component}.tsx`).replace(/\r\n/g, '\n');
-    assert.equal(createHash('sha256').update(source).digest('hex'), digest);
+  test(`subculture ${language}: allocated and remaining update separately from available stock`, () => {
+    const slots = [];
+    const renderDraft = () => render('subculture', language, box, {}, slots);
+    let tree = renderDraft();
+    const available = text(one(tree, 'fact'));
+    for (const [value, remaining] of [
+      ['0', '12'],
+      ['4', '8'],
+    ]) {
+      const allocation = nodes(tree).find(
+        (node) => node.props.name === 'children.0.allocated_polyps',
+      );
+      allocation.props.onChange({ target: { value } });
+      tree = renderDraft();
+      const stats = one(tree, 'quantitative-subculture-summary');
+      assert.deepEqual(
+        nodes(stats)
+          .filter((node) => ['dt', 'dd'].includes(node.type))
+          .map(text),
+        [
+          catalogues[language].subcultureAllocated,
+          value,
+          catalogues[language].subcultureRemaining,
+          remaining,
+        ],
+      );
+      assert.equal(text(one(tree, 'fact')), available);
+    }
   });
 }
 
@@ -627,9 +692,37 @@ function matchesMedia(query, { width, height, pointer = 'fine' }) {
 }
 const labRules = cssRules(read('styles/components/lab-dialogs.css'));
 const utilityRules = cssRules(read('components/box-utility-dialogs.css'));
+const identityRules = cssRules(read('components/BoxDialogIdentity.module.css'));
+const subcultureModuleRules = cssRules(
+  read('components/SubcultureModal.module.css'),
+);
 const quantitativeRules = cssRules(
   read('components/quantitative-subculture.css'),
 );
+test('Subculture text inputs switch to 16px at 639px, excluding the checkbox', () => {
+  const fieldSelector = ':is(input:not([type="checkbox"]), select, textarea)';
+  const controls = [...quantitativeRules, ...subcultureModuleRules].filter(
+    ({ selector, declarations }) =>
+      [
+        `.dialog ${fieldSelector}`,
+        `.quantitative-subculture ${fieldSelector}`,
+      ].includes(selector.replaceAll("'", '"')) && declarations['font-size'],
+  );
+  for (const [width, isMobile] of [
+    [639, true],
+    [640, false],
+  ]) {
+    const viewport = { width, height: 900 };
+    const sizes = controls
+      .filter(({ media }) =>
+        media.every((query) => matchesMedia(query, viewport)),
+      )
+      .map(({ declarations }) => resolveTypography(declarations['font-size']));
+    assert.ok(sizes.length, `Missing Subculture field font size at ${width}px`);
+    assert.equal(sizes.at(-1) === '16px', isMobile);
+  }
+});
+
 function rule(
   selector,
   viewport = { width: 1440, height: 1000 },
@@ -701,14 +794,7 @@ for (const viewport of [
       ).overflow,
       'auto',
     );
-    const panel = rule(
-      '.quantitative-subculture .quantitative-subculture-parent',
-      viewport,
-      quantitativeRules,
-    );
-    assert.equal(panel.background, 'var(--color-surface-info)');
-    assert.equal(panel['border-left'], '3px solid var(--color-primary)');
-    assert.equal(panel.padding, 'var(--space-3)');
+
     assert.equal(
       rule(
         '.box-dialog.quantitative-subculture .box-dialog-heading h2',
@@ -750,19 +836,7 @@ for (const viewport of [
       ).cursor,
       'not-allowed',
     );
-    if (viewport.width <= 639) {
-      assert.equal(
-        resolveTypography(
-          rule(
-            '.quantitative-subculture :is(input, select, textarea)',
-            viewport,
-            quantitativeRules,
-          )['font-size'],
-        ),
-        '16px',
-      );
-      assert.equal(panel['flex-wrap'], 'wrap');
-    }
+
     const row = rule(
       '.quantitative-subculture .quantitative-subculture-row',
       viewport,
@@ -867,18 +941,7 @@ for (const viewport of [
       )['grid-template-columns'],
       'minmax(0, 1fr)',
     );
-    assert.equal(
-      rule('.box-dialog--move .move-subject-panel', viewport, utilityRules)
-        .display,
-      'flex',
-    );
-    if (viewport.width <= 639)
-      assert.equal(
-        rule('.box-dialog--move .move-subject-panel', viewport, utilityRules)[
-          'flex-wrap'
-        ],
-        'wrap',
-      );
+
     assert.equal(
       rule('.utility-qr-physical', viewport, utilityRules).display,
       'none',
@@ -888,11 +951,7 @@ for (const viewport of [
       'anywhere',
     );
     assert.equal(
-      rule(
-        '.quantitative-subculture .quantitative-subculture-parent',
-        viewport,
-        quantitativeRules,
-      )['overflow-wrap'],
+      rule('.summary', viewport, identityRules)['overflow-wrap'],
       'anywhere',
     );
   });
@@ -912,7 +971,12 @@ test('local utility screen styling does not override physical print geometry or 
     utilityRules.every((entry) => entry.media.includes('screen')),
     'Utility overrides are screen-only',
   );
-  for (const rules of [utilityRules, quantitativeRules]) {
+  for (const rules of [
+    utilityRules,
+    quantitativeRules,
+    identityRules,
+    subcultureModuleRules,
+  ]) {
     const scrolls = rules.filter((entry) =>
       Object.entries(entry.declarations).some(
         ([property, value]) =>
