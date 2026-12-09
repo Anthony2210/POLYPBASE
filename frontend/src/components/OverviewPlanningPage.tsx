@@ -1,7 +1,10 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { getLanguageLocale, type Translator } from '../i18n';
 import type { OverviewBox } from '../types';
-import { groupOverviewEntries } from './overviewPlanning';
+import {
+  compareWeeklyRecording,
+  groupOverviewEntries,
+} from './overviewPlanning';
 import OverviewWeekdayBadge, {
   type SaveOverviewWeekday,
 } from './OverviewWeekdayBadge';
@@ -140,6 +143,7 @@ export default function OverviewPlanningPage({
       const aDate = a.measurements[a.measurements.length - 1]?.date ?? '';
       const bDate = b.measurements[b.measurements.length - 1]?.date ?? '';
       return (
+        compareWeeklyRecording(a, b) ||
         (sort === 'oldest'
           ? aDate.localeCompare(bDate)
           : bDate.localeCompare(aDate)) ||

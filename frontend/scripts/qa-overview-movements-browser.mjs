@@ -368,6 +368,7 @@ async function openOverview(
     }
     return {
       planning: {
+        reference_date: today,
         current_week: '2026-W40',
         previous_week: '2026-W39',
         counters,
@@ -501,6 +502,8 @@ async function openOverview(
           temperature_history: [],
         });
       }
+      if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
+        return json({ events: [] });
       if (path === '/api/boxes/901/temperature-setpoints/') {
         const localFill = (
           zone,
@@ -640,7 +643,10 @@ for (const [device, options] of [
 ]) {
   test(`Overview groups weekly status without replacing its charts on ${device}`, async (t) => {
     const { page, card } = await openOverview(t, { ...options, weekly: true });
-    await page.getByRole('heading', { name: /^No day/ }).waitFor();
+    assert.equal(
+      await page.getByRole('heading', { name: /^No day/ }).count(),
+      0,
+    );
     await page.getByRole('heading', { name: /^Sunday/ }).waitFor();
     const summary = page.getByRole('group', { name: 'Filters' });
     await summary.getByRole('button', { name: 'To record: 1' }).waitFor();

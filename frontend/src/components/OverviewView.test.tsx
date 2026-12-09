@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { OverviewBox, OverviewResponse } from '../types';
+import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 
@@ -77,6 +78,7 @@ const overview: OverviewResponse = {
   ...history,
   months: 3,
   planning: {
+    reference_date: '2025-12-30',
     current_week: '2026-W01',
     previous_week: '2025-W52',
     counters: { to_record: 1, done: 2, anomalies: 3 },
@@ -115,20 +117,20 @@ function headingNames() {
 it('filters by server status and counts box–week anomalies, not distinct cards', async () => {
   const user = userEvent.setup();
   render(<OverviewView {...props} overview={overview} />);
-  expect(headingNames()).toEqual(['lundi', 'mardi', 'dimanche', 'Sans jour']);
+  expect(headingNames()).toEqual(['mardi', 'dimanche', 'lundi']);
   expect(visibleCodes()).toEqual([
-    'DEMO-6',
     'DEMO-2',
     'DEMO-3',
+    'DEMO-6',
     'DEMO-1',
-    'DEMO-4',
     'DEMO-5',
+    'DEMO-4',
   ]);
   expect(screen.getByRole('heading', { name: /^lundi/ }).textContent).toContain(
     '(1/1)',
   );
   expect(screen.queryByText('Prévu')).toBeNull();
-  expect(screen.getAllByText('Sans jour')).toHaveLength(1);
+  expect(screen.queryByText('Sans jour')).toBeNull();
   expect(screen.queryByText(/\d{4}-W\d{2}/)).toBeNull();
   await user.click(
     screen.getByRole('button', { name: 'Fait: 2', pressed: false }),
@@ -139,11 +141,11 @@ it('filters by server status and counts box–week anomalies, not distinct cards
       .classList.contains('is-active'),
   ).toBe(true);
   expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-4']);
-  expect(headingNames()).toContain('Sans jour');
+  expect(headingNames()).toEqual(['lundi']);
 
   await user.click(screen.getByRole('button', { name: 'Anomalies: 3' }));
   expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-1']);
-  expect(headingNames().slice(-1)).toEqual(['Sans jour']);
+  expect(headingNames()).toEqual(['lundi']);
   expect(screen.queryByText(/manquants?/)).toBeNull();
   expect(
     screen
@@ -185,8 +187,76 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
   expect(headingNames()).toEqual([]);
   expect(visibleCodes()).toHaveLength(6);
   await user.click(screen.getByRole('button', { name: 'Réinitialiser' }));
-  expect(headingNames()).toContain('Sans jour');
+  expect(headingNames()).toEqual(['mardi', 'dimanche', 'lundi']);
 });
+
+it.each([
+  [
+    '2025-12-29',
+    ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+  ],
+  [
+    '2025-12-31',
+    ['mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche', 'lundi', 'mardi'],
+  ],
+  [
+    '2026-01-04',
+    ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  ],
+])('starts day groups at the server date %s', (referenceDate, weekdays) => {
+  render(
+    <OverviewView
+      {...props}
+      overview={{
+        ...overview,
+        planning: { ...overview.planning, reference_date: referenceDate },
+        results: [
+          missed,
+          ...PLANNED_WEEKDAYS.map((day) =>
+            box(day + 10, { planned_weekday: day }),
+          ),
+        ],
+      }}
+    />,
+  );
+  expect(headingNames()).toEqual(weekdays);
+  expect(visibleCodes()).toHaveLength(8);
+  expect(visibleCodes().slice(-1)).toEqual(['DEMO-1']);
+});
+
+it.each([false, true])(
+  'keeps the existing order within unrecorded and recorded boxes (editor: %s)',
+  async (editor) => {
+    const user = userEvent.setup();
+    const results = [
+      box(4, {
+        planned_weekday: 2,
+        weekly_status: 'missed',
+        missed_weeks: ['2026-W01'],
+      }),
+      box(3, { planned_weekday: 2, recorded_current_week: true }),
+      box(2, { planned_weekday: 2 }),
+      box(1, {
+        planned_weekday: 2,
+        recorded_current_week: true,
+        missed_weeks: ['2025-W52'],
+      }),
+    ];
+    render(
+      <OverviewView
+        {...props}
+        overview={{ ...overview, results }}
+        onQuickSavePlanning={vi.fn()}
+      />,
+    );
+    if (editor) await openEditor(user);
+    const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
+    for (const mode of ['weekday', 'location', 'species', 'none']) {
+      await user.selectOptions(grouping, mode);
+      expect(visibleCodes()).toEqual(['DEMO-2', 'DEMO-4', 'DEMO-1', 'DEMO-3']);
+    }
+  },
+);
 
 it('prints populated location rows and day columns with codes sorted in each cell', () => {
   render(

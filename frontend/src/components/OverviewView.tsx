@@ -53,6 +53,7 @@ import {
   type AdminSpeciesTarget,
 } from '../utils/speciesCatalog';
 import {
+  compareWeeklyRecording,
   groupOverviewEntries,
   matchesOverviewFocus,
   type OverviewFocusFilter,
@@ -160,12 +161,21 @@ export default function OverviewView({
             return false;
           return !normalizedQuery || entry.searchText.includes(normalizedQuery);
         })
-        .sort((first, second) => sortOverviewEntries(first, second, sortOrder)),
+        .sort(
+          (first, second) =>
+            compareWeeklyRecording(first.box, second.box) ||
+            sortOverviewEntries(first, second, sortOrder),
+        ),
     [focusFilter, normalizedQuery, sortOrder, speciesFilter, trackedEntries],
   );
+  const referenceDate = overview?.planning.reference_date;
   const groups = useMemo(
-    () => groupOverviewEntries(filteredEntries, grouping, t),
-    [filteredEntries, grouping, t],
+    () =>
+      groupOverviewEntries(filteredEntries, grouping, t, {
+        referenceDate,
+        showUnscheduledHeading: false,
+      }),
+    [filteredEntries, grouping, referenceDate, t],
   );
 
   const shownCount = Math.min(visibleCount, filteredEntries.length);

@@ -21,6 +21,10 @@ export function matchesOverviewFocus(
   }
 }
 
+export function compareWeeklyRecording(a: OverviewBox, b: OverviewBox) {
+  return Number(a.recorded_current_week) - Number(b.recorded_current_week);
+}
+
 type OverviewGroup<Entry> = {
   id: string | number;
   heading: string | null;
@@ -32,22 +36,37 @@ export function groupOverviewEntries<Entry extends { box: OverviewBox }>(
   entries: Entry[],
   grouping: OverviewGrouping,
   t: Translator,
+  {
+    referenceDate,
+    showUnscheduledHeading = true,
+  }: {
+    referenceDate?: string;
+    showUnscheduledHeading?: boolean;
+  } = {},
 ): OverviewGroup<Entry>[] {
   if (grouping === 'none')
     return [{ id: 'all', heading: null, order: 0, entries }];
 
   const groups = new Map<string | number, OverviewGroup<Entry>>();
   const locale = getLanguageLocale(t.language);
+  // Read the weekday of the server's date without applying the browser's zone.
+  const firstDay = referenceDate
+    ? new Date(`${referenceDate}T00:00:00Z`).getUTCDay() || 7
+    : 1;
   for (const entry of entries) {
     const { planned_weekday, species_name, thermal_zone } = entry.box;
     let id: string | number;
-    let heading: string;
+    let heading: string | null;
     let order = 0;
     if (grouping === 'weekday') {
-      id = order = planned_weekday ?? 8;
+      id = planned_weekday ?? 'unscheduled';
+      order =
+        planned_weekday == null ? 7 : (planned_weekday - firstDay + 7) % 7;
       heading =
         planned_weekday == null
-          ? t('overviewNoDay')
+          ? showUnscheduledHeading
+            ? t('overviewNoDay')
+            : null
           : formatWeekdayName(planned_weekday, locale);
     } else if (grouping === 'location') {
       id = thermal_zone?.id ?? 'no-location';
