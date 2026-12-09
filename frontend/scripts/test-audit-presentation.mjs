@@ -42,7 +42,9 @@ function loadModuleWithRequire(relativePath, requireMap) {
 }
 
 const dateFormat = loadModule('../src/utils/dateFormat.ts');
+const weekday = loadModule('../src/utils/weekday.ts');
 const audit = loadModuleWithRequire('../src/utils/auditPresentation.ts', {
+  './weekday': weekday,
   './dateFormat': dateFormat,
   './userIdentity': loadModule('../src/utils/userIdentity.ts'),
 });
@@ -151,12 +153,62 @@ function readSource(relativePath) {
 
 const { fr, en, ja } = loadI18n().translations;
 
-function translator(catalog) {
-  return (key) => catalog[key] ?? key;
+function translator(catalog, language = 'fr') {
+  return Object.assign((key) => catalog[key] ?? key, { language });
 }
 
-const tFr = translator(fr);
-const tEn = translator(en);
+const tFr = translator(fr, 'fr');
+const tEn = translator(en, 'en');
+const tJa = translator(ja, 'ja');
+
+test('planned weekday audit summaries translate weekday changes and empty values', () => {
+  const cases = [
+    {
+      language: 'fr',
+      t: tFr,
+      none: 'Aucun',
+      day: 'vendredi',
+      code: 'DEMO-AAU-1.001',
+      expected: 'Jour de relevé de DEMO-AAU-1.001 : Aucun → vendredi',
+    },
+    {
+      language: 'en',
+      t: tEn,
+      none: 'None',
+      day: 'Friday',
+      code: 'DEMO-AAU-1.001',
+      expected: 'Record day for DEMO-AAU-1.001: None → Friday',
+    },
+    {
+      language: 'ja',
+      t: tJa,
+      none: 'なし',
+      day: '金曜日',
+      code: 'DEMO-AAU-1.001',
+      expected: 'DEMO-AAU-1.001 の記録日: なし → 金曜日',
+    },
+  ];
+  for (const { t, none, day, code, expected } of cases) {
+    for (const [before, after, transition] of [
+      [null, 5, `${none} → ${day}`],
+      [5, null, `${day} → ${none}`],
+    ]) {
+      const entry = {
+        action: 'update',
+        description: `Box planned weekday updated: ${code}`,
+        business_details: {
+          type: 'box',
+          changes: { planned_weekday: { before, after } },
+        },
+      };
+      const summary = audit.getAuditBusinessSummary(entry, t);
+      assert.equal(summary, expected.replace(`${none} → ${day}`, transition));
+      assert.ok(!summary.includes('planned weekday'));
+      assert.ok(!summary.includes('5 →'));
+      assert.ok(renderBusinessRow(entry, t).includes(summary));
+    }
+  }
+});
 
 test('metadata labels translate only known own keys and preserve the exact unknown fallback', () => {
   for (const catalog of [fr, en]) {
@@ -3067,7 +3119,10 @@ test('journal authors keep semantic emphasis and shared box links keep their ide
   const auditBoxLinkCss = timelineCss.slice(auditBoxLinkStart, auditBoxLinkEnd);
 
   // The author is a real emphasis element, like the member name column.
-  assert.match(sectionSource, /<strong className="admin-audit-author">/);
+  assert.match(
+    sectionSource,
+    /<strong className="admin-audit-author" title=\{author\}>/,
+  );
 
   // The pinned Profile frame has no action rows.
   assert.match(auditBoxLinkCss, /color: var\(--color-primary-hover\);/);
@@ -3119,7 +3174,7 @@ test('administration rows use distinct hour, author, action, and controls column
 
   const timeStart = rowSource.indexOf('<time className="admin-audit-time"');
   const authorStart = rowSource.indexOf(
-    '<strong className="admin-audit-author">',
+    '<strong className="admin-audit-author" title={author}>',
   );
   const actionStart = rowSource.indexOf('<div className="admin-audit-main">');
   const controlsStart = rowSource.indexOf(
@@ -3130,6 +3185,10 @@ test('administration rows use distinct hour, author, action, and controls column
   assert.equal(actionStart > authorStart, true);
   assert.equal(controlsStart > actionStart, true);
   assert.doesNotMatch(rowSource, /admin-audit-anchor/);
+  assert.match(
+    cssSource,
+    /\.admin-audit-author \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/s,
+  );
   assert.match(
     cssSource,
     /\.admin-audit-row \{[^}]*grid-template-columns: 56px minmax\(120px, 160px\) minmax\(0, 1fr\) auto;/s,

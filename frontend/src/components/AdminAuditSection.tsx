@@ -374,6 +374,8 @@ function AdminAuditRow({
     entry.business_details,
   );
   const targetLabel = getAuditTargetLabel(entry, t);
+  const author =
+    formatReadableUserIdentity(entry.user_identity) || t('historicalUser');
 
   return (
     <article className="admin-audit-entry" data-family={entry.family}>
@@ -381,9 +383,8 @@ function AdminAuditRow({
         <time className="admin-audit-time" dateTime={entry.effective_at}>
           {formatAuditTime(entry.effective_at)}
         </time>
-        <strong className="admin-audit-author">
-          {formatReadableUserIdentity(entry.user_identity) ||
-            t('historicalUser')}
+        <strong className="admin-audit-author" title={author}>
+          {author}
         </strong>
         <div className="admin-audit-main">
           <AuditPrimarySummary

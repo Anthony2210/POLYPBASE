@@ -647,6 +647,11 @@ export const auditHistory = {
     en: 'Box deactivated',
     ja: '容器を無効化しました',
   },
+  auditSummaryPlannedWeekday: {
+    fr: 'Jour de relevé de {code} : {before} → {after}',
+    en: 'Record day for {code}: {before} → {after}',
+    ja: '{code} の記録日: {before} → {after}',
+  },
   auditSummaryBoxMoved: {
     fr: 'Boîte déplacée',
     en: 'Box moved',

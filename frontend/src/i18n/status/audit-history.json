@@ -2834,6 +2834,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "auditSummaryPlannedWeekday": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4c6a851fe253831285d4ea0f1251598a3f70dde1b0a1ea6c05f029f5abdbf862"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4c6a851fe253831285d4ea0f1251598a3f70dde1b0a1ea6c05f029f5abdbf862"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a5836aca141b391b7eaa06ac41c7c7ff1f69107a9a83b3ee259580423fce2b0a"
+    }
+  },
   "auditSummaryBoxMoved": {
     "fr": {
       "status": "validated",
