@@ -161,37 +161,37 @@ const tFr = translator(fr, 'fr');
 const tEn = translator(en, 'en');
 const tJa = translator(ja, 'ja');
 
-test('planned weekday audit summaries translate weekday changes and empty values', () => {
+test('planned weekday audit entries render a translated title and weekday-only change in all languages', () => {
+  const code = 'DEMO-AAU-1.001';
   const cases = [
     {
-      language: 'fr',
       t: tFr,
       none: 'Aucun',
-      day: 'vendredi',
-      code: 'DEMO-AAU-1.001',
-      expected: 'Jour de relevé de DEMO-AAU-1.001 : Aucun → vendredi',
+      wednesday: 'mercredi',
+      monday: 'lundi',
+      title: `Modification du jour de relevé de ${code} :`,
     },
     {
-      language: 'en',
       t: tEn,
       none: 'None',
-      day: 'Friday',
-      code: 'DEMO-AAU-1.001',
-      expected: 'Record day for DEMO-AAU-1.001: None → Friday',
+      wednesday: 'Wednesday',
+      monday: 'Monday',
+      title: `Record day changed for ${code}:`,
     },
     {
-      language: 'ja',
       t: tJa,
       none: 'なし',
-      day: '金曜日',
-      code: 'DEMO-AAU-1.001',
-      expected: 'DEMO-AAU-1.001 の記録日: なし → 金曜日',
+      wednesday: '水曜日',
+      monday: '月曜日',
+      title: `${code} の記録日の変更:`,
     },
   ];
-  for (const { t, none, day, code, expected } of cases) {
-    for (const [before, after, transition] of [
-      [null, 5, `${none} → ${day}`],
-      [5, null, `${day} → ${none}`],
+
+  for (const { t, none, wednesday, monday, title } of cases) {
+    for (const [before, after, oldDay, newDay] of [
+      [3, 1, wednesday, monday],
+      [null, 1, none, monday],
+      [1, null, monday, none],
     ]) {
       const entry = {
         action: 'update',
@@ -201,13 +201,52 @@ test('planned weekday audit summaries translate weekday changes and empty values
           changes: { planned_weekday: { before, after } },
         },
       };
-      const summary = audit.getAuditBusinessSummary(entry, t);
-      assert.equal(summary, expected.replace(`${none} → ${day}`, transition));
-      assert.ok(!summary.includes('planned weekday'));
-      assert.ok(!summary.includes('5 →'));
-      assert.ok(renderBusinessRow(entry, t).includes(summary));
+      const html = renderBusinessRow(entry, t);
+      const detailLines =
+        html.match(/<p class="audit-inline-business-summary">[\s\S]*?<\/p>/g) ??
+        [];
+
+      assert.ok(html.includes(`<p class="audit-summary">${title}</p>`));
+      assert.equal(detailLines.length, 1);
+      assert.ok(detailLines[0].includes(`>${oldDay}</span>`));
+      assert.ok(detailLines[0].includes('aria-hidden="true">→</span>'));
+      assert.ok(detailLines[0].includes(`>${newDay}</span>`));
+      assert.equal(detailLines[0].includes('audit-inline-label'), false);
+      assert.equal(detailLines[0].includes('planned weekday'), false);
+      assert.equal(detailLines[0].includes(`>${before}</span>`), false);
+      assert.equal(detailLines[0].includes(`>${after}</span>`), false);
+
+      const [prefix, suffix] = t('auditSummaryPlannedWeekday').split('{code}');
+      const parts = audit.getAuditBoxSummaryParts(entry, t);
+      assert.equal(parts[0], prefix);
+      assert.equal(parts[1], suffix);
+      assert.ok(!html.includes('planned weekday'));
     }
   }
+});
+
+test('planned weekday detail suppression preserves other changed fields', () => {
+  const entry = {
+    action: 'update',
+    description: 'Box planned weekday updated: DEMO-AAU-1.001',
+    business_details: {
+      type: 'box',
+      changes: {
+        planned_weekday: { before: 3, after: 1 },
+        volume_litres: { before: '1.00', after: '2.00' },
+      },
+    },
+  };
+  const items = audit.getAuditInlineBusinessItems(
+    entry.business_details,
+    tFr,
+    entry.description,
+    entry,
+  );
+  assert.equal(
+    JSON.stringify(items.map(({ key }) => key)),
+    '["volume_litres"]',
+  );
 });
 
 test('metadata labels translate only known own keys and preserve the exact unknown fallback', () => {

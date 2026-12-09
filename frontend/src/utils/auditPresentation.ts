@@ -537,17 +537,15 @@ export function getAuditBoxSummaryParts(
             template.slice(placeholderIndex + '{box}'.length),
           ];
     }
-  } else if (description.startsWith('Box planned weekday updated: ')) {
-    const weekdaySummary = getAuditPlannedWeekdaySummary(entry, t);
-    if (weekdaySummary) {
-      const placeholderIndex = weekdaySummary.indexOf('{code}');
-      return placeholderIndex < 0
-        ? null
-        : [
-            weekdaySummary.slice(0, placeholderIndex),
-            weekdaySummary.slice(placeholderIndex + '{code}'.length),
-          ];
-    }
+  } else if (getAuditPlannedWeekdayChange(entry, t)) {
+    const template = t('auditSummaryPlannedWeekday');
+    const placeholderIndex = template.indexOf('{code}');
+    return placeholderIndex < 0
+      ? null
+      : [
+          template.slice(0, placeholderIndex),
+          template.slice(placeholderIndex + '{code}'.length),
+        ];
   } else if (details?.type === 'box_status') {
     if (details.transition?.to === 'inactive')
       key = 'auditInlineBoxDeactivated';
@@ -749,7 +747,13 @@ export function getAuditInlineBusinessItems(
       isManualEnvironmentDescription(description);
     const entries = [
       ...Object.entries(content.changes ?? {}).filter(
-        ([key]) => !isAuditNoteField(key),
+        ([key]) =>
+          !isAuditNoteField(key) &&
+          !(
+            key === 'planned_weekday' &&
+            entry &&
+            getAuditPlannedWeekdayChange(entry, t)
+          ),
       ),
       ...Object.entries(content.values ?? {}).filter(
         ([key]) =>
@@ -862,10 +866,10 @@ function getDnaAuditEvidence(value: unknown): string | null {
   return typeof url === 'string' ? url : null;
 }
 
-function getAuditPlannedWeekdaySummary(
+export function getAuditPlannedWeekdayChange(
   entry: AuditEntryLike,
   t: Translator,
-): string | null {
+): { before: string; after: string } | null {
   if (!(entry.description || '').startsWith('Box planned weekday updated: '))
     return null;
   const details = entry.business_details;
@@ -880,17 +884,17 @@ function getAuditPlannedWeekdaySummary(
   const before = formatDay(change.before);
   const after = formatDay(change.after);
   if (before == null || after == null) return null;
-  return fillTemplate(t('auditSummaryPlannedWeekday'), { before, after });
+  return { before, after };
 }
 
 export function getAuditBusinessSummary(
   entry: AuditEntryLike,
   t: Translator,
 ): string {
-  const plannedWeekdaySummary = getAuditPlannedWeekdaySummary(entry, t);
-  if (plannedWeekdaySummary) {
+  const plannedWeekdayChange = getAuditPlannedWeekdayChange(entry, t);
+  if (plannedWeekdayChange) {
     const code = entry.description.split(': ').slice(1).join(': ');
-    return fillTemplate(plannedWeekdaySummary, { code });
+    return fillTemplate(t('auditSummaryPlannedWeekday'), { code });
   }
   const dnaSummary = getDnaAuditSummary(entry, t);
   if (dnaSummary) return dnaSummary;
