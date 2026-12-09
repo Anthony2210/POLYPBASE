@@ -361,7 +361,7 @@
 
 .overview-box-identity strong {
   color: var(--color-primary-hover);
-  font-size: 0.98rem;
+  font-size: var(--font-size-ui-100);
   font-style: italic;
   font-weight: var(--font-weight-heavy-strong);
   line-height: var(--line-height-heading);
