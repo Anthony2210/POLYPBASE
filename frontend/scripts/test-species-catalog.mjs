@@ -611,6 +611,7 @@ async function mount({
   t = (key) => key,
   boxes = [],
   boxCollectionStatus = 'loading',
+  boxTable = [],
   organizationId = 1,
   onCreateBox,
   language = 'fr',
@@ -706,7 +707,13 @@ async function mount({
       request.done = true;
       if (Array.isArray(payload?.strains)) lastStrains = payload.strains;
       if (error) request.reject(error);
-      else request.resolve(payload);
+      else {
+        request.resolve(
+          request.path.endsWith('?include=box_table')
+            ? { box_table: boxTable, ...payload }
+            : payload,
+        );
+      }
       await view.settle();
       renderLeaves();
     },
@@ -1011,7 +1018,10 @@ test('empty, forbidden and error states are distinct', async () => {
 
 test('profile detail is an entity page: name with its code, WoRMS link, strains, one identification action', async () => {
   const h = await mount({ target: { kind: 'profile', id: 1 } });
-  assert.equal(h.env.requests[0].path, '/api/admin/institution-species/1/');
+  assert.equal(
+    h.env.requests[0].path,
+    '/api/admin/institution-species/1/?include=box_table',
+  );
   await h.respond(
     '/api/admin/institution-species/1/',
     detailOf(listResponse.institution_species[0], [
@@ -1048,9 +1058,9 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
     header.querySelectorAll('*').filter((node) => node.type === 'dl').length,
     0,
   );
-  // Incomplete collections never publish a Box total.
+  // The complete scoped result is independent of the global box collection.
   assert.doesNotMatch(h.text(), /createBoxActiveBoxes/);
-  assert.doesNotMatch(nodeText(header), /speciesDetailBox/);
+  assert.match(nodeText(header), /0 commonBoxCountPlural/);
   // Only the operational box-usability note is shown, in the opened strain;
   // a missing owning institution is not reported on the institutional sheet.
   assert.match(h.text(), /speciesCatalogNotBoxUsable/);
@@ -1472,7 +1482,10 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
   );
   h.click(h.button('speciesEditReload'));
   assert.equal(h.input, undefined);
-  assert.equal(h.env.requests.at(-1).path, HISTORICAL_PATH(7));
+  assert.equal(
+    h.env.requests.at(-1).path,
+    `${HISTORICAL_PATH(7)}?include=box_table`,
+  );
   assert.equal(h.writes.length, 1, 'never retried silently');
 });
 
@@ -1598,7 +1611,10 @@ test('existing species: explicit strain creation, reread as a profile, then the 
     strains: [strain(42, 'AFL-TAI-1'), created],
   });
   assert.equal(strainDialog(h), undefined, 'form closed');
-  assert.equal(h.env.requests.at(-1).path, HISTORICAL_PATH(7));
+  assert.equal(
+    h.env.requests.at(-1).path,
+    `${HISTORICAL_PATH(7)}?include=box_table`,
+  );
   await h.respond(
     HISTORICAL_PATH(7),
     detailOf(
@@ -1610,7 +1626,7 @@ test('existing species: explicit strain creation, reread as a profile, then the 
   );
   assert.equal(
     h.env.requests.at(-1).path,
-    `${LIST_PATH}41/`,
+    `${LIST_PATH}41/?include=box_table`,
     'the associated profile is read',
   );
   await h.respond(
@@ -2356,7 +2372,10 @@ test('edit: a stale revision is a conflict requiring an explicit reload', async 
   h.click(h.button('speciesEditReload'));
   assert.equal(h.input, undefined);
   assert.equal(h.env.requests.length, reads + 1);
-  assert.equal(h.env.requests.at(-1).path, '/api/admin/institution-species/1/');
+  assert.equal(
+    h.env.requests.at(-1).path,
+    '/api/admin/institution-species/1/?include=box_table',
+  );
   assert.equal(h.writes.length, 1, 'never retried silently');
 });
 
@@ -2511,7 +2530,7 @@ test('old URL reload fetches the linked profile before showing its local name an
     institution_species_id: 41,
     scientific_name: 'Alias name is not authoritative',
   });
-  assert.equal(h.env.requests.at(-1).path, `${LIST_PATH}41/`);
+  assert.equal(h.env.requests.at(-1).path, `${LIST_PATH}41/?include=box_table`);
   assert.equal(h.input, undefined);
   assert.equal(h.button('speciesDetailIdentification'), undefined);
   assert.equal(
@@ -3056,7 +3075,7 @@ test('after creation the new strain is shown in context, then "create a box?" op
       'asked only once the new strain is visible',
     );
     const reread = h.env.requests.at(-1);
-    assert.equal(reread.path, DETAIL_PATH);
+    assert.equal(reread.path, `${DETAIL_PATH}?include=box_table`);
     assert.equal(reread.options.cache, 'no-store');
     await h.respond(
       DETAIL_PATH,
@@ -3900,16 +3919,10 @@ test('forced App collection refresh bypasses a ready cache and supersedes an old
   assert.equal(context.boxCollectionRequestRef.current, null);
 });
 
-async function openPage({
-  strains,
-  boxes = [],
-  boxCollectionStatus = 'ready',
-  t,
-} = {}) {
+async function openPage({ strains, boxes = [], t } = {}) {
   const h = await mount({
     target: { kind: 'profile', id: 1 },
-    boxes,
-    boxCollectionStatus,
+    boxTable: boxes,
     ...(t ? { t } : {}),
   });
   await h.respond(
@@ -3997,18 +4010,21 @@ test('strains stay visible and list their real boxes with the tracking preview',
   assert.equal(h.all('species-strain-body').length, 2);
   // The title and official code share one summary, followed by the recorded country.
   assert.equal(
-    nodeText(
+    flatText(
       h.strainHeading('CAN-BRE-1').querySelector('.species-strain-name'),
     ),
-    'Souche Brest (CAN-BRE-1)',
+    'commonStrain 1 CAN-BRE-1',
   );
   assert.equal(
-    nodeText(
+    flatText(
       h.strainHeading('CAN-FRA-2').querySelector('.species-strain-name'),
     ),
-    'commonStrain 2 (CAN-FRA-2)',
+    'commonStrain 2 CAN-FRA-2',
   );
-  assert.equal(h.all('species-strain-code').length, 0);
+  assert.deepEqual(h.all('species-strain-code').map(nodeText), [
+    'CAN-BRE-1',
+    'CAN-FRA-2',
+  ]);
   assert.match(
     flatText(h.strainHeading('CAN-BRE-1')),
     /speciesStrainNoProvenance/,
@@ -4020,7 +4036,7 @@ test('strains stay visible and list their real boxes with the tracking preview',
   );
 
   const heading = h.strainHeading('CAN-BRE-1');
-  assert.equal(heading.type, 'h4');
+  assert.equal(heading.querySelector('.species-strain-name').type, 'h2');
   assert.equal(heading.props.onClick, undefined);
   const previews = h.view.nodes.filter(
     (node) => node.type === 'BoxTrackingPreview',
@@ -4054,7 +4070,7 @@ test('strains stay visible and list their real boxes with the tracking preview',
   // No measurement is loaded eagerly: the preview fetches a box only when opened.
   assert.deepEqual(
     h.env.requests.map((item) => item.path),
-    ['/api/admin/institution-species/1/'],
+    ['/api/admin/institution-species/1/?include=box_table'],
   );
   assert.equal(h.writes.length, 0);
 
@@ -4077,30 +4093,34 @@ test('a strain stays visible while many boxes are disclosed progressively', asyn
   assert.equal(rowCount(), 53);
 });
 
-test('boxes are never listed from an incomplete collection; a failure is retryable', async () => {
-  const boxes = [box(1, 'CAN-BRE-1.001', 10)];
-  let h = await openPage({
-    strains: [
-      strain(10, 'CAN-BRE-1', { strain_number: 1, active_box_count: 4 }),
-    ],
-    boxes,
-    boxCollectionStatus: 'loading',
-  });
-  assert.match(h.text(), /speciesStrainBoxesLoading/);
-  assert.doesNotMatch(h.text(), /4 createBoxActiveBoxes/);
-  assert.equal(h.all('box-inventory-row').length, 0);
-  assert.doesNotMatch(
-    nodeText(h.view.byClass('species-page-summary')),
-    /speciesDetailBox/,
-  );
-  h = await openPage({
-    strains: [strain(10, 'CAN-BRE-1', { strain_number: 1 })],
-    boxes,
+test('detail retries only its scoped request and ignores the partial collection', async () => {
+  const path = '/api/admin/institution-species/1/?include=box_table';
+  const h = await mount({
+    target: { kind: 'profile', id: 1 },
+    boxes: [box(1, 'CAN-BRE-1.001', 10)],
     boxCollectionStatus: 'error',
   });
+  await h.respond(path, null, {
+    error: new h.client.ApiError(500, 'unavailable'),
+  });
   assert.equal(h.all('box-inventory-row').length, 0);
-  h.click(h.button('commonTryAgain'));
-  assert.equal(h.collectionRetries, 1);
+  h.click(h.button('commonRetry'));
+  await h.respond(path, {
+    ...detailOf(listResponse.institution_species[0], [
+      strain(10, 'CAN-BRE-1', { strain_number: 1 }),
+    ]),
+    box_table: [box(2, 'CAN-BRE-1.002', 10)],
+  });
+  assert.equal(
+    h.all('box-inventory-row')[0].props['aria-label'].split(',')[0],
+    'CAN-BRE-1.002',
+  );
+  assert.equal(h.all('box-inventory-row').length, 1);
+  assert.equal(h.collectionRetries, 0);
+  assert.deepEqual(
+    h.env.requests.map((request) => request.path),
+    [path, path],
+  );
 });
 
 test('the Species page offers no unsupported control and no mutation of strains or boxes', () => {

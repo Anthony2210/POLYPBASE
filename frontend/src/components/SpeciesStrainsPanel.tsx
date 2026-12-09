@@ -2,20 +2,20 @@ import { useMemo, useState } from 'react';
 
 import { getBoxStatusPresentation } from '../boxStatus';
 import type { Language, Translator } from '../i18n';
+import type { SpeciesTableBox } from '../utils/memberSpecies';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { formatDisplayDate } from '../utils/dateFormat';
-import type { SpeciesTableBox } from '../utils/memberSpecies';
 import {
   countryName,
   groupBoxesByStrain,
   recordedStrainName,
   sortSpeciesStrains,
   type SpeciesStrain,
-  strainTitle,
 } from '../utils/speciesCatalog';
 import BoxTrackingPreview from './BoxTrackingPreview';
-import PolypbaseIcon from './PolypbaseIcon';
+
 import { RowActionMenu } from './RowActionMenu';
+import styles from './SpeciesStrainsPanel.module.css';
 
 const BOX_PAGE_SIZE = 50;
 
@@ -61,14 +61,7 @@ export default function SpeciesStrainsPanel({
   );
 
   return (
-    <section
-      className="species-strains-panel"
-      aria-labelledby="species-detail-strains-title"
-    >
-      <h3 id="species-detail-strains-title">
-        {t('speciesDetailStrainsAndBoxes')}
-      </h3>
-
+    <div className="species-strains-panel">
       {boxCollectionStatus === 'error' ? (
         <div className="species-admin-notice is-error" role="alert">
           <p>{t('boxCollectionLoadError')}</p>
@@ -108,7 +101,7 @@ export default function SpeciesStrainsPanel({
       ) : (
         <p className="species-detail-empty">{t('speciesDetailNoStrains')}</p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -139,7 +132,9 @@ function StrainItem({
 }) {
   const [areAllBoxesShown, setAreAllBoxesShown] = useState(false);
   const name = recordedStrainName(strain, language);
-  const title = strainTitle({ ...strain, name }, t('commonStrain'));
+  const number = strain.strain_number;
+  const title =
+    number == null ? t('commonStrain') : `${t('commonStrain')} ${number}`;
   const origin = strain.origin;
   const description = strain.translations?.[language]?.description;
   const legacyLocation = !strain.recorded_country_code
@@ -188,32 +183,40 @@ function StrainItem({
 
   return (
     <li className="species-strain">
-      <h4 className="species-strain-heading">
-        <span className="species-strain-summary">
-          <strong className="species-strain-name">{`${title} (${strain.code})`}</strong>
-          <span className="species-strain-provenance">
-            {provenanceLabel}
-            {originType
-              ? t('speciesStrainAcquisitionVia').replace(
-                  '{acquisition}',
-                  t(originType),
-                )
-              : null}
-          </span>
-        </span>
-        {strain.is_box_usable && onCreateBox ? (
-          <button
-            className="primary-button button-icon-label"
-            type="button"
-            onClick={() => onCreateBox(strain.id)}
-          >
-            <PolypbaseIcon name="plus" size={16} aria-hidden="true" />
-            {t('createBoxNew')}
-          </button>
-        ) : null}
-      </h4>
-
-      <div className="species-strain-body" id={bodyId}>
+      <header className={styles.cardHeader}>
+        <div className={styles['species-strain-heading']}>
+          <div className={styles['species-strain-summary']}>
+            <h2 className={styles['species-strain-name']}>
+              {title}{' '}
+              <span className={styles['species-strain-code']}>
+                {strain.code}
+              </span>
+            </h2>
+            <dl className={styles.metadata}>
+              <div>
+                <dt>{t('speciesStrainProvenance')}</dt>{' '}
+                <dd className={styles['species-strain-provenance']}>
+                  {provenanceLabel}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('speciesStrainAcquisition')}</dt>{' '}
+                <dd>
+                  {originType ? t(originType) : t('speciesStrainNoProvenance')}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          {strain.is_box_usable && onCreateBox ? (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => onCreateBox(strain.id)}
+            >
+              {t('createBoxNew')}
+            </button>
+          ) : null}
+        </div>
         {name || description || origin || legacyLocation ? (
           <dl className="species-strain-facts">
             {name ? (
@@ -283,7 +286,9 @@ function StrainItem({
             <span>{t('speciesCatalogNotBoxUsable')}</span>
           </p>
         ) : null}
+      </header>
 
+      <div className="species-strain-body" id={bodyId}>
         {isCollectionLoading ? (
           <p className="species-detail-empty" role="status">
             {t('speciesStrainBoxesLoading')}

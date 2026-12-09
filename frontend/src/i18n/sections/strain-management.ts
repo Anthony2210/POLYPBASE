@@ -1,4 +1,9 @@
 export const strainManagement = {
+  speciesStrainAcquisition: {
+    fr: 'Acquisition',
+    en: 'Acquisition',
+    ja: '入手方法',
+  },
   speciesStrainAcquisitionVia: {
     fr: ', via {acquisition}',
     en: ', via {acquisition}',
@@ -151,7 +156,7 @@ export const strainManagement = {
     ja: '記録なし',
   },
   speciesStrainNoProvenance: {
-    fr: 'non renseigné',
+    fr: 'non renseignée',
     en: 'not recorded',
     ja: '未記録',
   },
@@ -200,6 +205,11 @@ export const strainManagement = {
     fr: 'Origine inconnue',
     en: 'Unknown origin',
     ja: '由来不明',
+  },
+  speciesStrainProvenance: {
+    fr: 'Provenance',
+    en: 'Provenance',
+    ja: '由来',
   },
   speciesStrainRequestConflict: {
     fr: 'Cette demande a déjà été envoyée avec d’autres informations. Fermez cette fenêtre pour créer une nouvelle souche.',

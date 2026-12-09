@@ -163,7 +163,12 @@ function makeDetail(
 const boxesResponse: MemberSpeciesBoxesResponse = {
   species_id: 7,
   boxes: [
-    makeBox(),
+    makeBox({
+      latest_measurement: {
+        polyp_count: 0,
+        ephyrae_count: 2,
+      } as BoxItem['latest_measurement'],
+    }),
     makeBox({ id: 18, global_code: 'AAU-ATL-1.002', box_number: '002' }),
     makeBox({
       id: 19,
@@ -213,7 +218,10 @@ describe('SpeciesPage (member-facing species page)', () => {
   it('renders the header with name and code on one line and the counts line', async () => {
     renderPage();
     const title = await screen.findByRole('heading', { level: 1 });
-    expect(title.textContent).toBe('Aurelia aurita(AAU)');
+    expect(title.textContent).toBe('Aurelia aurita (AAU)');
+    expect(
+      screen.queryByRole('heading', { name: 'Souches et boîtes' }),
+    ).toBeNull();
     const summary = document.querySelector('.species-page-summary');
     expect(summary?.textContent).toContain(
       '2 souches, 3 boîtes dont 2 actives',
@@ -228,18 +236,22 @@ describe('SpeciesPage (member-facing species page)', () => {
   it('shows strain code, country and location provenance and acquisition type', async () => {
     renderPage();
     await screen.findByRole('heading', { level: 1 });
-    const headings = screen.getAllByRole('heading', { level: 4 });
-    expect(headings[0].textContent).toContain('AAU-ATL-1');
-    expect(headings[0].textContent).toContain('France, Baie de Quiberon');
-    expect(headings[0].textContent).toContain(
-      'Prélèvement dans le milieu naturel',
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      'Souche 1 AAU-ATL-1',
+      'Souche 2 AAU-ATL-2',
+    ]);
+    const [known, missing] = headings.map((heading) =>
+      heading.closest('header'),
     );
-    // Nothing recorded: "non renseigné"; an explicit unknown marker would be
-    // shown as such ("Pays inconnu" / "Lieu inconnu"), never guessed.
-    expect(headings[1].textContent).toContain('AAU-ATL-2');
-    expect(headings[1].textContent).toContain('non renseigné');
-    expect(headings[1].textContent).not.toContain('Non enregistré');
-    expect(headings[1].textContent).not.toContain('inconnu');
+    expect(known?.textContent).toContain('Provenance France, Baie de Quiberon');
+    expect(known?.textContent).toContain(
+      'Acquisition Prélèvement dans le milieu naturel',
+    );
+    expect(known?.textContent).not.toMatch(/\d+ boîtes?/);
+    expect(missing?.textContent).toContain('Provenance non renseignée');
+    expect(missing?.textContent).toContain('Acquisition non renseignée');
+    expect(missing?.textContent).not.toContain('inconnu');
   });
 
   it('shows explicit unknown markers and both parts on partial unknown', async () => {
@@ -269,17 +281,45 @@ describe('SpeciesPage (member-facing species page)', () => {
       }),
     });
     await screen.findByRole('heading', { level: 1 });
-    const headings = screen.getAllByRole('heading', { level: 4 });
-    expect(headings[0].textContent).toContain('Pays inconnu');
-    expect(headings[1].textContent).toContain('France, Lieu inconnu');
+    expect(screen.getByText('Pays inconnu')).toBeTruthy();
+    expect(screen.getByText('France, Lieu inconnu')).toBeTruthy();
   });
 
-  it('renders the box tables with the shared box-link class', async () => {
+  it('keeps the existing table headers, links, scientific values and action cell', async () => {
     renderPage();
-    await screen.findByRole('heading', { level: 1 });
-    const boxLinks = document.querySelectorAll('.box-tracking-preview-link');
-    expect(boxLinks.length).toBe(3);
-    expect(boxLinks[0].getAttribute('href')).toBe('/boxes/AAU-ATL-1.001');
+    await screen.findByRole('link', { name: 'AAU-ATL-1.001' });
+    const t = createTranslator('fr');
+    const table = document.querySelector(
+      '.box-inventory-list.species-box-list',
+    );
+    const headers = table?.querySelectorAll('.box-inventory-table-head > span');
+    expect(Array.from(headers ?? [], (cell) => cell.textContent)).toEqual([
+      t('commonBox'),
+      t('zoneLabel'),
+      t('boxInventoryDates'),
+      t('commonLatestRecord'),
+      '',
+    ]);
+    const row = table?.querySelector('article.box-inventory-row');
+    expect(
+      row?.querySelector('.box-tracking-preview-link')?.getAttribute('href'),
+    ).toBe('/boxes/AAU-ATL-1.001');
+    expect(
+      row?.querySelector('.box-inventory-location a')?.getAttribute('href'),
+    ).toBe('/zones/2');
+    expect(row?.querySelectorAll('.box-inventory-dates strong')).toHaveLength(
+      2,
+    );
+    expect(
+      Array.from(
+        row?.querySelectorAll('.box-inventory-counts strong') ?? [],
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['0', '2']);
+    expect(row?.querySelector('.box-inventory-actions button')).not.toBeNull();
+    expect(
+      document.querySelectorAll('.box-tracking-preview-link'),
+    ).toHaveLength(3);
   });
 
   it('shows no action button for a reader capability payload', async () => {
@@ -289,6 +329,12 @@ describe('SpeciesPage (member-facing species page)', () => {
       expect(document.querySelectorAll('.species-strain').length).toBe(2),
     );
     expect(screen.queryByRole('button', { name: /Nouvelle boîte/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Ajouter une souche' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Nom scientifique et WoRMS' }),
+    ).toBeNull();
   });
 
   it('shows "Nouvelle boîte" per usable strain only when can_add_box is true', async () => {
@@ -304,6 +350,8 @@ describe('SpeciesPage (member-facing species page)', () => {
       name: /Nouvelle boîte/,
     });
     expect(buttons.length).toBe(2);
+    expect(buttons[0].className).toBe('secondary-button');
+    expect(buttons[0].querySelector('svg')).toBeNull();
     const user = userEvent.setup();
     await user.click(buttons[0]);
     expect(onCreateBox).toHaveBeenCalledWith(11);
@@ -345,6 +393,8 @@ describe('SpeciesPage (member-facing species page)', () => {
     });
     expect(addStrain.className).toContain('secondary-button');
     expect(editSpecies.className).toContain('secondary-button');
+    expect(addStrain.querySelector('svg')).toBeNull();
+    expect(editSpecies.querySelector('svg')).toBeNull();
     // The actions sit in the header's right-side action area.
     expect(addStrain.closest('.species-page-actions')).not.toBeNull();
     expect(editSpecies.closest('.species-page-actions')).not.toBeNull();

@@ -1,4 +1,18 @@
 {
+  "speciesStrainAcquisition": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a0f0155586e8f4973d5d2c4d089150c01f1842aafc1afd85a111475befa0d80c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a0f0155586e8f4973d5d2c4d089150c01f1842aafc1afd85a111475befa0d80c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a0f0155586e8f4973d5d2c4d089150c01f1842aafc1afd85a111475befa0d80c"
+    }
+  },
   "speciesStrainAcquisitionVia": {
     "fr": {
       "status": "validated",
@@ -467,11 +481,11 @@
   "speciesStrainNoProvenance": {
     "fr": {
       "status": "ai",
-      "source_sha256": "2261ca01a5aa91d88e6eedb11c4405b175d632cdef2181c97da05be5afc09fa4"
+      "source_sha256": "cc2363eeef4a9d357871ca2473c1c3a9443843486dbe61a691b4debc1b87d82d"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "2261ca01a5aa91d88e6eedb11c4405b175d632cdef2181c97da05be5afc09fa4"
+      "source_sha256": "cc2363eeef4a9d357871ca2473c1c3a9443843486dbe61a691b4debc1b87d82d"
     },
     "ja": {
       "status": "ai",
@@ -626,6 +640,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "ac35cc6c5ae30f2c5cf4f81fb209323b5a0fb92eecd990280898ed243243dbf1"
+    }
+  },
+  "speciesStrainProvenance": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1c4b8ff60530a1bfededcb2d51d87a004846e2f11f815cd417aa6cb403cda502"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1c4b8ff60530a1bfededcb2d51d87a004846e2f11f815cd417aa6cb403cda502"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1c4b8ff60530a1bfededcb2d51d87a004846e2f11f815cd417aa6cb403cda502"
     }
   },
   "speciesStrainRequestConflict": {

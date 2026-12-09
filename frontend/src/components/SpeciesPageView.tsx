@@ -2,13 +2,14 @@ import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { Language, TranslationKey, Translator } from '../i18n';
+
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import type {
   MemberSpeciesCapabilities,
   SpeciesTableBox,
 } from '../utils/memberSpecies';
 import type { SpeciesStrain } from '../utils/speciesCatalog';
-import PolypbaseIcon from './PolypbaseIcon';
+import styles from './SpeciesPageView.module.css';
 import SpeciesStrainsPanel from './SpeciesStrainsPanel';
 
 // The one species page rendered by both entries: the member-facing route
@@ -98,36 +99,40 @@ export default function SpeciesPageView({
     <section className="species-page" aria-labelledby="species-page-title">
       {back}
 
-      <header className="species-page-header">
-        <div className="species-page-heading">
-          <h1 id="species-page-title" className="species-page-title">
+      <header className={`species-page-header ${styles.header}`}>
+        <div className={styles.heading}>
+          <h1
+            id="species-page-title"
+            className={`species-page-title ${styles.title}`}
+          >
             {name}
             {code ? (
-              <span className="species-page-code">{`(${code})`}</span>
-            ) : null}
-          </h1>
-          <p className="species-page-summary">
-            {summaryParts.join(', ')}
-            {wormsAphiaId != null ? (
               <>
-                {', '}
-                <a
-                  href={wormsUrl ?? undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('speciesCreateWormsReference')} {wormsAphiaId}
-                  <ExternalLink aria-hidden="true" size={12} />
-                </a>
+                {' '}
+                <span className={styles.code}>{`(${code})`}</span>
               </>
             ) : null}
+          </h1>
+          <p className={`species-page-summary ${styles.summary}`}>
+            {summaryParts.join(', ')}
           </p>
+          {wormsAphiaId != null ? (
+            <a
+              className={styles.worms}
+              href={wormsUrl ?? undefined}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('speciesCreateWormsReference')} {wormsAphiaId}
+              <ExternalLink aria-hidden="true" size={12} />
+            </a>
+          ) : null}
         </div>
         {canAddStrain || canEditSpecies ? (
-          <div className="species-page-actions">
+          <div className={`species-page-actions ${styles.actions}`}>
             {canAddStrain ? (
               <button
-                className="secondary-button button-icon-label"
+                className="secondary-button"
                 type="button"
                 disabled={!canCreateStrain}
                 aria-describedby={
@@ -135,7 +140,6 @@ export default function SpeciesPageView({
                 }
                 onClick={onAddStrain}
               >
-                <PolypbaseIcon name="plus" size={16} aria-hidden="true" />
                 {t('speciesStrainNew')}
               </button>
             ) : null}
