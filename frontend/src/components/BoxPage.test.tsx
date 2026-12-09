@@ -299,7 +299,10 @@ describe('BoxPage header actions by layout', () => {
       const proof = header.queryByRole('button', { name: /ADN.*validée/i });
       if (role === 'viewer') {
         expect(proof).toBeNull();
-        expect(header.getByText('Validée').tagName).toBe('SPAN');
+        const icon = header.getByRole('img', { name: /ADN.*validée/i });
+        expect(icon.textContent).toBe('');
+        fireEvent.click(icon);
+        expect(screen.queryByRole('dialog')).toBeNull();
         return;
       }
       fireEvent.click(proof as HTMLButtonElement);
@@ -309,6 +312,37 @@ describe('BoxPage header actions by layout', () => {
       expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
         'https://example.test/demo-proof',
       );
+    },
+  );
+
+  it.each(['admin', 'lab_technician'] as const)(
+    'opens the original add-proof URL dialog from the icon for a %s',
+    async (role) => {
+      const profile = makeProfile();
+      profile.memberships[0].role = role;
+      const header = await renderBoxPage({
+        profile,
+        box: {
+          ...makeBox(),
+          dna_validation: null,
+          can_edit_dna_validation: true,
+        } as BoxDetail,
+      });
+      const icon = header.getByRole('button', {
+        name: 'Validation ADN : non renseignée',
+      });
+      expect(icon.getAttribute('title')).toBe(
+        'Validation ADN : non renseignée',
+      );
+      expect(icon.textContent).toBe('');
+      fireEvent.click(icon);
+      const dialog = screen.getByRole('dialog', {
+        name: 'Ajouter une preuve ADN',
+      });
+      const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+      expect(input.type).toBe('url');
+      expect(input.value).toBe('');
+      expect(document.activeElement).toBe(input);
     },
   );
 

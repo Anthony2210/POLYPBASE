@@ -3,16 +3,18 @@
     display: inline-flex;
     min-width: 0;
     align-items: center;
-    gap: var(--space-1);
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-078);
+    justify-content: center;
+    color: var(--color-muted);
   }
 
   .badge:global(.entity-link) {
     /* Dense hosts can shorten the proof control without changing the icon. */
-    min-height: var(--dna-proof-control-height, var(--control-height-base));
+    min-block-size: var(--dna-proof-control-height, var(--control-height-base));
+    min-inline-size: var(
+      --dna-proof-control-height,
+      var(--control-height-base)
+    );
     color: var(--color-primary-hover);
-    font-size: var(--font-size-ui-078);
   }
 
   .badge svg {

@@ -205,7 +205,7 @@ export default function DnaValidationBadge({
   }
 
   const label = t(validation ? 'dnaValidated' : 'dnaMissing');
-  const state = t(validation ? 'dnaProofValidated' : 'dnaProofMissing');
+
   const icon = (
     <svg
       width="26"
@@ -263,7 +263,7 @@ export default function DnaValidationBadge({
           ref={anchorRef}
           className={`entity-link dna-validation-badge ${styles.badge}`}
           type="button"
-          aria-label={`${t('dnaTitle')} — ${state}`}
+          aria-label={label}
           title={label}
           aria-haspopup="dialog"
           aria-expanded={editing}
@@ -271,13 +271,15 @@ export default function DnaValidationBadge({
           onClick={startEdit}
         >
           {icon}
-          {state}
         </button>
       ) : (
-        <span className={`dna-validation-badge ${styles.badge}`}>
+        <span
+          className={`dna-validation-badge ${styles.badge}`}
+          role="img"
+          aria-label={label}
+          title={label}
+        >
           {icon}
-          <span className="sr-only">{t('dnaTitle')} — </span>
-          {state}
         </span>
       )}
       {editing && canEdit ? (

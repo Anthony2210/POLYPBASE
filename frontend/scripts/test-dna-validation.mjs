@@ -154,17 +154,16 @@ function harness(extra = {}, language = 'fr') {
 for (const language of ['fr', 'en']) {
   const copy = language === 'fr' ? fr : en;
   for (const [proof, state] of [
-    [null, copy.dnaProofMissing],
-    [validation, copy.dnaProofValidated],
+    [null, copy.dnaMissing],
+    [validation, copy.dnaValidated],
   ]) {
     test(`${language}: readers see ${state} without an interactive proof control`, () => {
       const h = harness({ canEdit: false, validation: proof }, language);
       assert.equal(h.all().filter((n) => n.type === 'button').length, 0);
-      assert.ok(
-        h
-          .all()
-          .some((n) => n.type === 'span' && n.props.children?.includes(state)),
-      );
+      const badge = h.all().find((node) => node.props?.role === 'img');
+      assert.equal(badge?.props['aria-label'], state);
+      assert.equal(badge?.props.title, state);
+      assert.equal(badge?.props.children.type, 'svg');
       assert.equal(h.form(), undefined);
     });
   }

@@ -64,16 +64,6 @@ export const dna = {
     en: 'DNA validation: not provided',
     ja: 'DNAによる確認：未記録',
   },
-  dnaProofMissing: {
-    fr: 'À vérifier',
-    en: 'Needs review',
-    ja: '要確認',
-  },
-  dnaProofValidated: {
-    fr: 'Validée',
-    en: 'Validated',
-    ja: '確認済み',
-  },
   dnaReload: {
     fr: 'Recharger la fiche',
     en: 'Reload box',

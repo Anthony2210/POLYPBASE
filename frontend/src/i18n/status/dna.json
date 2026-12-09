@@ -194,34 +194,6 @@
       "source_sha256": "1cd4804a5ef9190ae262c40fc69929f21750ce0f3f56a52d5d4a0395b28005ab"
     }
   },
-  "dnaProofMissing": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4"
-    }
-  },
-  "dnaProofValidated": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "d5b016fe997274bf9892506211944efca32d9b06e48dffa2e5e252a47cea51d4"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "d5b016fe997274bf9892506211944efca32d9b06e48dffa2e5e252a47cea51d4"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "eeab9cd4421baebf0594d54cf60b76f4521b2a1021795bc4ad8f09e29c2bae9a"
-    }
-  },
   "dnaReload": {
     "fr": {
       "status": "validated",
