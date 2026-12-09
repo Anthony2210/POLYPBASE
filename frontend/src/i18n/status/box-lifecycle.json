@@ -182,6 +182,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "boxLifecycleLastLocationLine": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4553dc564197ae8118a3c2b2b432617b536df88aaafb84a33a907809a495d45b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4553dc564197ae8118a3c2b2b432617b536df88aaafb84a33a907809a495d45b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ae2550f8a7d69ef429fea9762a47cf4dd0c2bc8b233094f9c92b6023ee8ee891"
+    }
+  },
   "boxLifecycleLastLocationUnavailable": {
     "fr": {
       "status": "validated",
@@ -348,6 +362,20 @@
       "status": "validated",
       "source_sha256": "89445eb09a25aa9c7ae22bc3055a61c775a6220d113d1e2965f3f4a36a6e87e5",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "boxLifecycleReuseLocationAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7c975f73751622c709ca95e4cce946a70167c4b04d8c8d8418e2619d9af498ee"
     }
   },
   "boxLifecycleReuseLastLocation": {

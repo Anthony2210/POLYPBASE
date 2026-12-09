@@ -16,9 +16,11 @@ import {
 } from '../utils/subculture';
 import useMutationDialog from '../hooks/useMutationDialog';
 import useSubcultureCodePreview from '../hooks/useSubcultureCodePreview';
+import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import './quantitative-subculture.css';
+import styles from './SubcultureModal.module.css';
 
 type ChildDraft = {
   key: number;
@@ -202,7 +204,7 @@ export default function SubcultureModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className="subculture-modal box-dialog box-dialog--subculture quantitative-subculture"
+          className={`subculture-modal box-dialog box-dialog--subculture quantitative-subculture ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="subculture-title"
@@ -226,40 +228,39 @@ export default function SubcultureModal({
 
           <form className="box-dialog-form" onSubmit={handleSubmit}>
             <div className="box-dialog-body quantitative-subculture-body">
-              <div className="quantitative-subculture-parent">
-                <span>
-                  <strong>{box.global_code}</strong>
-                  <small>{box.species.scientific_name}</small>
-                </span>
-                <div
-                  className="quantitative-subculture-summary"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
+              <BoxDialogIdentity
+                code={box.local_code}
+                species={box.species.scientific_name}
+                fact={{
+                  label: text.available,
+                  value:
+                    allocation.available === null
+                      ? text.unknown
+                      : t('subcultureAvailablePolyps').replace(
+                          '{count}',
+                          String(allocation.available),
+                        ),
+                }}
+              />
+              <div
+                className="quantitative-subculture-summary"
+                role="status"
+                aria-atomic="true"
+              >
+                {allocation.remaining !== null ? (
                   <dl>
-                    <div>
-                      <dt>{text.available}</dt>
-                      <dd>
-                        {allocation.available ?? text.unknown}
-                        {allocation.available !== null ? ` ${t('polyps')}` : ''}
-                      </dd>
-                    </div>
-                    {allocation.allocated !== null &&
-                    allocation.remaining !== null ? (
+                    {allocation.allocated !== null ? (
                       <div>
                         <dt>{text.allocated}</dt>
                         <dd>{allocation.allocated}</dd>
                       </div>
                     ) : null}
-                    {allocation.remaining !== null ? (
-                      <div>
-                        <dt>{text.remaining}</dt>
-                        <dd>{allocation.remaining}</dd>
-                      </div>
-                    ) : null}
+                    <div>
+                      <dt>{text.remaining}</dt>
+                      <dd>{allocation.remaining}</dd>
+                    </div>
                   </dl>
-                </div>
+                ) : null}
               </div>
 
               <div className="quantitative-subculture-children">
@@ -382,7 +383,7 @@ export default function SubcultureModal({
                 </div>
               </div>
 
-              <label>
+              <label className={styles.copyWeekday}>
                 <input
                   type="checkbox"
                   name="copy_planned_weekday"
@@ -392,7 +393,7 @@ export default function SubcultureModal({
                     setCopyPlannedWeekday(event.target.checked)
                   }
                 />
-                {t('subcultureCopyPlannedWeekday')}
+                <span>{t('subcultureCopyPlannedWeekday')}</span>
               </label>
 
               <label className="quantitative-subculture-note">
