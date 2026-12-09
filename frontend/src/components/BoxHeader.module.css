@@ -90,13 +90,8 @@
 
   .speciesLine {
     /* Align optically with the slanted initial of the local code. */
-    margin: var(--space-1) 0 0;
+    margin: var(--space-half) 0 0;
     margin-inline-start: 0.15em;
-  }
-
-  .speciesLine > :global(.entity-link) {
-    color: var(--box-header-secondary-ink);
-    font-weight: inherit;
   }
 
   .tools {
