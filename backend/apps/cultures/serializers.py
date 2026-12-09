@@ -330,6 +330,45 @@ class BoxThermalZoneSummarySerializer(ThermalZoneSummarySerializer):
         return visible_zone(super().get_attribute(box), box.organization_id)
 
 
+class _LabelSpeciesSerializer(SpeciesSummarySerializer):
+    class Meta(SpeciesSummarySerializer.Meta):
+        fields = ["id", "scientific_name"]
+
+
+class _LabelStrainSerializer(NamedStrainSummarySerializer):
+    class Meta(NamedStrainSummarySerializer.Meta):
+        fields = ["code", "name"]
+
+
+class _LabelZoneSerializer(BoxThermalZoneSummarySerializer):
+    class Meta(BoxThermalZoneSummarySerializer.Meta):
+        fields = ["id", "name"]
+
+
+class _LabelOrganizationSerializer(serializers.Serializer):
+    id = serializers.IntegerField(source="organization_id", read_only=True)
+
+
+class BoxLabelSerializer(serializers.ModelSerializer):
+    organization = _LabelOrganizationSerializer(source="*", read_only=True)
+    species = _LabelSpeciesSerializer(source="strain.species", read_only=True)
+    strain = _LabelStrainSerializer(read_only=True)
+    thermal_zone = _LabelZoneSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Box
+        fields = [
+            "id",
+            "global_code",
+            "local_code",
+            "status",
+            "organization",
+            "species",
+            "strain",
+            "thermal_zone",
+        ]
+
+
 class BoxListSerializer(serializers.ModelSerializer):
     organization = OrganizationSummarySerializer(read_only=True)
     species = SpeciesSummarySerializer(source="strain.species", read_only=True)

@@ -107,6 +107,7 @@ from .serializers import (
     BoxDetailSerializer,
     BoxInitialLocationSerializer,
     BoxInventorySerializer,
+    BoxLabelSerializer,
     BoxLocationSerializer,
     BoxMoveCreateSerializer,
     BoxMovementSerializer,
@@ -1123,12 +1124,18 @@ class BoxListAPIView(generics.ListAPIView):
     # choose Box identifiers, so this collection endpoint is read-only.
     serializer_class = ScopedBoxListSerializer
 
+    def get_serializer_class(self):
+        if self.request.query_params.get("view") == "labels":
+            return BoxLabelSerializer
+        return super().get_serializer_class()
+
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         boxes = page if page is not None else list(queryset)
         context = self.get_serializer_context()
-        context["box_list_environment_locations"] = self._environment_locations(boxes)
+        if self.get_serializer_class() is not BoxLabelSerializer:
+            context["box_list_environment_locations"] = self._environment_locations(boxes)
         context["box_strain_names"] = box_strain_display_names(boxes)
         data = self.get_serializer(boxes, many=True, context=context).data
         return self.get_paginated_response(data) if page is not None else Response(data)
@@ -1165,10 +1172,31 @@ class BoxListAPIView(generics.ListAPIView):
         organization_ids = get_active_organization_ids(self.request)
         if not organization_ids:
             return Box.objects.none()
-        queryset = box_list_queryset_for_user(
-            self.request.user,
-            organization_ids=organization_ids,
-        ).order_by("global_code")
+        if self.get_serializer_class() is BoxLabelSerializer:
+            # Keep all statuses: a previously selected inactive box is still printable.
+            queryset = (
+                Box.objects.filter(
+                    organization_id__in=organization_ids, merged_into__isnull=True
+                )
+                .select_related("strain__species", "thermal_zone")
+                .only(
+                    "global_code",
+                    "local_code",
+                    "status",
+                    "organization_id",
+                    "strain__code",
+                    "strain__organization_id",
+                    "strain__species__scientific_name",
+                    "thermal_zone__name",
+                    "thermal_zone__organization_id",
+                )
+            )
+        else:
+            queryset = box_list_queryset_for_user(
+                self.request.user,
+                organization_ids=organization_ids,
+            )
+        queryset = queryset.order_by("global_code")
 
         status_filter = self.request.query_params.get("status")
         if status_filter:
