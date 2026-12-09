@@ -41,6 +41,10 @@ import {
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
+import {
+  decodeOverviewResponse,
+  type OverviewWireResponse,
+} from './api/overview';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -232,19 +236,8 @@ type AppData = {
   profile: UserProfile | null;
 };
 
-const OVERVIEW_PATH = '/api/overview/active-boxes/?months=3&history=full';
-
-function withOverviewHistory(overview: OverviewResponse): OverviewResponse {
-  return {
-    ...overview,
-    results: overview.results.map((box) => ({
-      ...box,
-      history_start_date: overview.history_start_date,
-      history_end_date: overview.history_end_date,
-      history_complete: overview.complete_history === true,
-    })),
-  };
-}
+const OVERVIEW_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared';
 
 type ApplicationError = {
   message: string;
@@ -1250,11 +1243,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewWireResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: withOverviewHistory(overview),
+          overview: decodeOverviewResponse(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -2295,8 +2288,8 @@ export default function App() {
                   ...byId.get(box.id),
                 })),
               }
-            : withOverviewHistory(
-                await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+            : decodeOverviewResponse(
+                await apiGet<OverviewWireResponse>(OVERVIEW_PATH, true),
               );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>

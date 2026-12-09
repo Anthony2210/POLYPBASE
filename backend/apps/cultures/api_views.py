@@ -726,6 +726,7 @@ class OverviewActiveBoxesAPIView(APIView):
                     active_boxes=active_boxes,
                 )
             )
+        shared_temperatures = request.query_params.get("temperature_format") == "shared"
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
             BoxLocation.objects.filter(
@@ -921,9 +922,9 @@ class OverviewActiveBoxesAPIView(APIView):
                         **self._box_payload(
                             box,
                             measurements_by_box[box.id],
-                            temperatures_by_zone[box.thermal_zone_id]
-                            if box.thermal_zone_id
-                            else [],
+                            None
+                            if shared_temperatures
+                            else temperatures_by_zone.get(box.thermal_zone_id, []),
                             box.id in app_tracked_box_ids,
                             earliest_measurement_by_box.get(box.id),
                         ),
@@ -933,6 +934,11 @@ class OverviewActiveBoxesAPIView(APIView):
                     }
                     for box in boxes
                 ],
+                **(
+                    {"temperatures_by_zone": temperatures_by_zone}
+                    if shared_temperatures
+                    else {}
+                ),
             }
         )
 
@@ -985,7 +991,11 @@ class OverviewActiveBoxesAPIView(APIView):
             "movements": BoxMovementSerializer(box.overview_movements, many=True).data,
             "current_polyp_state": resolve_current_polyp_state(box),
             "measurements": measurements,
-            "temperatures": temperatures if zone else [],
+            **(
+                {"temperatures": temperatures if zone else []}
+                if temperatures is not None
+                else {}
+            ),
         }
 
 

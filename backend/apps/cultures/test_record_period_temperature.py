@@ -336,11 +336,11 @@ class RecordPeriodTemperatureTests(TestCase):
             temperature_cell="C3",
             temperature_merged_range="C3:C4",
             source_value=temperature,
-            source_box=self.box.global_code,
+            source_box=measurement.box.global_code,
             polyp_cell="F3",
-            polyp_value="10",
+            polyp_value=str(measurement.polyp_count),
             ephyrae_cell="F4",
-            ephyrae_value="0",
+            ephyrae_value=str(measurement.ephyrae_count),
             week_cell="F1",
             week_value=str(iso.week),
             source_iso_year=iso.year,
@@ -403,6 +403,59 @@ class RecordPeriodTemperatureTests(TestCase):
             {day.isoformat(): payload["mean_c"] for day, payload in page.items()},
             {"2026-09-28": "0", "2026-10-05": "0", "2026-10-19": "17"},
         )
+
+    def test_overview_weekly_fallback_masks_merged_foreign_stays_at_fixed_query_cost(self):
+        def add_box(number, **kwargs):
+            return Box.objects.create(
+                organization=self.organization,
+                strain=self.strain,
+                global_code=f"PDT-ABC-1.{number:03}",
+                box_number=f"{number:03}",
+                **kwargs,
+            )
+
+        def add_local_reading(box):
+            self.set_created_on(box, date(2026, 11, 1))
+            self.location(self.zone, "2026-11-01T00:00:00", box=box)
+            self.weekly_reading(self.record(self.today, box=box, polyp_count=0), "0")
+
+        local = self.box
+        Box.objects.filter(pk=local.pk).update(thermal_zone=self.zone)
+        masked = add_box(2, thermal_zone=self.zone)
+        retired = add_box(3, status=Box.Status.INACTIVE, merged_into=masked)
+        self.location(self.other_zone, "2026-11-20T00:00:00", box=retired)
+        for box in (local, masked):
+            add_local_reading(box)
+
+        def get_overview():
+            return self.client.get(
+                reverse("api_overview_active_boxes"),
+                {"months": 3, "history": "full"},
+                HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+            )
+
+        # Establish the selected organization in the session before budgeting reads.
+        self.assertEqual(get_overview().status_code, 200)
+        for size in (2, 52):
+            with self.subTest(boxes=size):
+                if size > 2:
+                    for number in range(4, size + 2):
+                        add_local_reading(add_box(number, thermal_zone=self.zone))
+                with self.assertNumQueries(20):
+                    response = get_overview()
+                self.assertEqual(response.status_code, 200)
+                payload = response.json()
+                rows = {row["id"]: row for row in payload["results"]}
+                self.assertEqual(len(rows), size)
+                self.assertNotIn(retired.pk, rows)
+                self.assertNotIn(self.other_box.pk, rows)
+                self.assertEqual(payload["planning"]["counters"]["done"], size)
+                self.assertTrue(rows[masked.pk]["recorded_current_week"])
+                self.assertTrue(rows[local.pk]["recorded_current_week"])
+                point = rows[local.pk]["measurements"][0]
+                self.assertEqual(point["polyp_count"], 0)
+                self.assertEqual(point["period_temperature"]["mean_c"], "0")
+                self.assertIsNone(rows[masked.pk]["measurements"][0]["period_temperature"])
 
     def test_period_without_data_is_null_never_zero(self):
         self.record(date(2024, 1, 5))
