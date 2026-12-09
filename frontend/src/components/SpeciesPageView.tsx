@@ -109,7 +109,7 @@ export default function SpeciesPageView({
             {code ? (
               <>
                 {' '}
-                <span className={styles.code}>{`(${code})`}</span>
+                <span className={styles.code}>{code}</span>
               </>
             ) : null}
           </h1>

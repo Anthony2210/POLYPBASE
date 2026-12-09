@@ -433,21 +433,7 @@
       "source_sha256": "dd1265cbfd451b668dd991bb3723f2ff447069ce44ae130ee249514ad5be3732"
     }
   },
-  "speciesStrainNoBoxes": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "b85922a2e5e2bb9ac5b5cbe6adbef0ccc586e65a8a252ef4fdb2cce96d4c9017",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "b85922a2e5e2bb9ac5b5cbe6adbef0ccc586e65a8a252ef4fdb2cce96d4c9017"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "4aa788237332abce8beebbe169034e662d504af22c5da920841a3af7920716c7"
-    }
-  },
+
   "speciesStrainNoLocations": {
     "fr": {
       "status": "validated",
@@ -582,21 +568,7 @@
       "source_sha256": "1188f4614da7c1704c512d2f37d73146125f327bf1dd12be2edc55b6fbabb050"
     }
   },
-  "speciesStrainOriginInstitution": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "a83f72fd4056ba4372d4a270a518dc86f4b816c77921df2b2a02f374a2c3d56a",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "a83f72fd4056ba4372d4a270a518dc86f4b816c77921df2b2a02f374a2c3d56a"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "566bd190eaa4653ab153aacf44fb287c85eae7a0858549a4c49eca7edec9b196"
-    }
-  },
+
   "speciesStrainOriginReproduction": {
     "fr": {
       "status": "validated",

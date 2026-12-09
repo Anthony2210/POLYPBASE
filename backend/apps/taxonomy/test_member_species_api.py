@@ -645,7 +645,9 @@ class MemberSpeciesMembershipEdgeCaseTests(MemberSpeciesApiBase):
                 response = self.create_box(
                     self.species.pk, self.a_strain.pk, user, self.a
                 )
-                self.assertEqual(response.status_code, expected_status, response.content)
+                self.assertEqual(
+                    response.status_code, expected_status, response.content
+                )
 
     def test_inactive_membership_is_refused_on_every_endpoint_and_write(self):
         users = get_user_model().objects

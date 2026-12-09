@@ -406,9 +406,19 @@ export const taxonomy = {
     ja: '（有効{count}件）',
   },
   speciesPageForbidden: {
-    fr: 'Cette page est réservée aux membres actifs de cette structure.',
-    en: 'This page is reserved for active members of this institution.',
-    ja: 'このページはこの機関の有効なメンバー専用です。',
+    fr: 'Accès refusé. Merci de contacter un administrateur.',
+    en: 'Access denied. Please contact your administrator.',
+    ja: 'アクセス権がありません。管理者にお問い合わせください。',
+  },
+  speciesStrainOrigin: {
+    fr: 'Origine',
+    en: 'Origin',
+    ja: '由来',
+  },
+  speciesStrainsWithoutBoxes: {
+    fr: 'Souches sans boîte',
+    en: 'Strains without boxes',
+    ja: '箱のない系統',
   },
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',

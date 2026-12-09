@@ -153,7 +153,9 @@ test('Species detail hides the code-change action and mounts no preview', async 
     false,
   );
   assert.equal(h.previews.length, 0);
-  assert.equal(h.byClass('species-strain').length, 2);
+  assert.equal(h.byClass('species-strain').length, 0);
+  assert.equal(h.byClass('noBoxRow').length, 2);
+  assert.equal(h.byClass('species-strain-body').length, 0);
 });
 
 test('a historical Species or a Species without code offers no code-change preview', async () => {
@@ -197,14 +199,14 @@ test('Species detail receives the active institution and keeps the preview hidde
   );
   assert.match(
     adminView,
-    /organizationName=\{profile\?\.active_organization\?\.name \?\? ''\}\s+boxes=\{boxes\}\s+boxCollectionStatus=\{boxCollectionStatus\}\s+onRetryBoxCollection=\{onRetryBoxCollection\}\s+language=\{language\}\s+onOpenSpecies=\{onOpenSpecies\}\s+onOpenBox=\{onOpenBox\}/,
+    /organizationName=\{profile\?\.active_organization\?\.name \?\? ''\}\s+boxes=\{boxes\}\s+boxCollectionStatus=\{boxCollectionStatus\}\s+onRetryBoxCollection=\{onRetryBoxCollection\}\s+language=\{language\}\s+onOpenSpecies=\{onOpenSpecies\}\s+onOpenMemberSpecies=\{onOpenMemberSpecies\}\s+onOpenBox=\{onOpenBox\}/,
   );
   assert.doesNotMatch(section, /SpeciesCodeChangePreview|setIsCodeChangeOpen/);
   // The retired preview has no route or mount in the desktop-only Species detail.
   assert.doesNotMatch(app, /code-change/);
   assert.match(
     app,
-    /if \(activeTab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
+    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
   );
   assert.match(app, /canOpenAdmin=\{canUseAdmin && isDesktopApp\}/);
   assert.doesNotMatch(

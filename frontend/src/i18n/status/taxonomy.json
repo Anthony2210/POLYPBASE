@@ -1140,15 +1140,43 @@
   "speciesPageForbidden": {
     "fr": {
       "status": "ai",
-      "source_sha256": "636ac16138bd9471fdfd7c7ea77b051aaf7f5aabae103511449a9a960d651d63"
+      "source_sha256": "393de72c6ecd1d5503a3055ea920533c8a1dcfa6453ac2d96b1881b33b317188"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "636ac16138bd9471fdfd7c7ea77b051aaf7f5aabae103511449a9a960d651d63"
+      "source_sha256": "393de72c6ecd1d5503a3055ea920533c8a1dcfa6453ac2d96b1881b33b317188"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "7c81e4608e7c093d7f99fb739db18315b1cdc5810ef0ace6870435c1e1512b15"
+      "source_sha256": "6808e5d88a214f1ce0e9020d20ceb8bc0666d4c9aee126849e419069208e2323"
+    }
+  },
+  "speciesStrainOrigin": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d3e1c5f8a6e240fc97f057908e6f99feebc73acb865b641a38e28d6ae9b1264c"
+    }
+  },
+  "speciesStrainsWithoutBoxes": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b1530cdbf14cbb640ad6c4122850dcf1cb521df97f1fcf820c2533fd0fe63461"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b1530cdbf14cbb640ad6c4122850dcf1cb521df97f1fcf820c2533fd0fe63461"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "28675392d77acbc3a6b945f9606ac1b58c0f03106b3ddb0e11c0fa69b2ad9134"
     }
   },
   "speciesSearchChange": {

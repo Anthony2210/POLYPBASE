@@ -140,11 +140,7 @@ export const strainManagement = {
     en: 'Add a strain',
     ja: '系統を追加',
   },
-  speciesStrainNoBoxes: {
-    fr: 'Aucune boîte pour cette souche.',
-    en: 'No boxes for this strain.',
-    ja: 'この系統の容器はありません。',
-  },
+
   speciesStrainNoLocations: {
     fr: 'Aucun lieu de collecte n’est encore enregistré dans cette structure.',
     en: 'No collection location is recorded in this institution yet.',
@@ -186,11 +182,7 @@ export const strainManagement = {
     en: 'Field collection',
     ja: '野外採集',
   },
-  speciesStrainOriginInstitution: {
-    fr: 'Structure d’origine',
-    en: 'Origin institution',
-    ja: '由来の機関',
-  },
+
   speciesStrainOriginReproduction: {
     fr: 'Reproduction',
     en: 'Reproduction',
