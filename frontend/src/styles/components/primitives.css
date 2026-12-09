@@ -253,6 +253,11 @@ a.box-species-name:is(:hover, :focus-visible) {
   text-underline-offset: 3px;
 }
 
+.entity-link.box-species-name {
+  color: var(--box-species-ink, var(--color-muted));
+  font-weight: inherit;
+}
+
 .entity-link:is(:hover, :focus-visible) {
   text-decoration: underline;
 }

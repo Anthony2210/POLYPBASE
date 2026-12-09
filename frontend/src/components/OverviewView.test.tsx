@@ -361,16 +361,17 @@ it('keeps status text screen-reader only and links species to the shared member 
   const link = cardFor('DEMO-1').getByRole('link', {
     name: 'Demo species A',
   });
-  const linkClass = link.className;
-  expect(link.classList.contains('entity-link')).toBe(true);
+  expect(link.className).toBe('entity-link box-species-name');
   expect(link.getAttribute('href')).toBe('/species/41');
   await user.click(link);
   expect(onOpenSpecies).toHaveBeenCalledWith(41);
   await openEditor(user);
+  const editorLinks = screen.getAllByRole('link', { name: 'Demo species A' });
+  expect(editorLinks.length).toBeGreaterThan(0);
   expect(
-    screen
-      .getAllByRole('link', { name: 'Demo species A' })
-      .every((node) => node.className === linkClass),
+    editorLinks.every(
+      (node) => node.className === 'entity-link box-species-name',
+    ),
   ).toBe(true);
 });
 

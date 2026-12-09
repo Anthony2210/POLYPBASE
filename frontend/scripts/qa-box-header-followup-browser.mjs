@@ -175,6 +175,7 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     const code = element.querySelector('.box-code-line h2');
     const codeLine = element.querySelector('.box-code-line');
     const species = element.querySelector('.box-species-name');
+    const speciesLine = species?.parentElement;
     const more = element.querySelector(
       '.box-header-tools .row-action-menu-trigger',
     );
@@ -200,8 +201,11 @@ async function checkView(page, role, width, code, boxPath, orgId) {
       optionFontSize: style(option)?.fontSize,
       optionFontWeight: style(option)?.fontWeight,
       speciesFontStyle: style(species)?.fontStyle,
+      speciesFontWeight: style(species)?.fontWeight,
       speciesColor: style(species)?.color,
       codeColor: style(code)?.color,
+      speciesLineMargin: style(speciesLine)?.marginBlockStart,
+      speciesLeftOffset: rect(species).x - rect(code).x,
       code: rect(code),
       codeLine: rect(codeLine),
       species: rect(species),
@@ -242,6 +246,25 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     metrics.gradient !== 'none',
     `${role} ${width}px ${code}: status gradient is missing`,
   );
+  assert(
+    metrics.speciesFontStyle === 'italic' &&
+      metrics.speciesFontWeight === '400' &&
+      metrics.speciesColor !== metrics.codeColor,
+    `${role} ${width}px: species is not grey, italic, and regular weight`,
+  );
+  const speciesGap = metrics.species.y - metrics.codeLine.bottom;
+  assert(
+    speciesGap >= 0 && speciesGap <= 5,
+    `${role} ${width}px: species gap is ${speciesGap.toFixed(1)}px`,
+  );
+  assert(
+    metrics.speciesLeftOffset >= 0 && metrics.speciesLeftOffset <= 4,
+    `${role} ${width}px: species optical alignment offset is ${metrics.speciesLeftOffset.toFixed(1)}px`,
+  );
+  assert(
+    metrics.speciesLineMargin === (width < 760 ? '0px' : '2px'),
+    `${role} ${width}px: unexpected species line margin ${metrics.speciesLineMargin}`,
+  );
   if (width <= 390 && detail.status !== 'inactive') {
     const columns = metrics.gridColumns.split(' ').map(parseFloat);
     assert(
@@ -255,16 +278,6 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     assert(
       metrics.rowGap === '12px' && metrics.columnGap === '12px',
       `${role} ${width}px: inconsistent phone field gaps ${metrics.rowGap}/${metrics.columnGap}`,
-    );
-    assert(
-      metrics.speciesFontStyle === 'italic' &&
-        metrics.speciesColor !== metrics.codeColor,
-      `${role} ${width}px: species is not grey italic`,
-    );
-    const speciesGap = metrics.species.y - metrics.codeLine.bottom;
-    assert(
-      speciesGap >= 0 && speciesGap <= 4,
-      `${role} ${width}px: species gap is ${speciesGap.toFixed(1)}px`,
     );
     assert(
       metrics.code.height <= 28,
