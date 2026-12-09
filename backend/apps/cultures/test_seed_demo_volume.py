@@ -99,6 +99,10 @@ class DemoSeedVolumeTests(TestCase):
             self.assertEqual(daily["count"], 56)
             monitoring = get_json("api_thermal_zone_thermal_monitoring", box.thermal_zone_id)
             self.assertEqual(monitoring["summary"]["measurement_count"], 32)
+        # The language middleware re-saves the session on every authenticated request,
+        # so the frozen clock also wrote an already-past expiry; log in again to keep
+        # the next request authenticated.
+        self.client.force_login(get_user_model().objects.get(username="demo_lab"))
         series = get_json("api_thermal_zone_probe_readings", box.thermal_zone_id, {
             "start": "2026-09-30T00:00:00Z", "end": "2026-11-25T00:00:00Z", "group_sources": "1",
         })
