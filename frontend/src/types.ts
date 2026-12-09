@@ -353,6 +353,7 @@ export type OverviewWeeklyStatus =
   | 'upcoming';
 
 export type OverviewPlanning = {
+  reference_date: string;
   current_week: string;
   previous_week: string;
   counters: {

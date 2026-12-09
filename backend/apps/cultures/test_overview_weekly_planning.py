@@ -114,11 +114,13 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
         with timezone.override("Pacific/Honolulu"):
             planning, rows = self.overview(sunday)
             self.assertEqual(planning["current_week"], "2025-W52")
+            self.assertEqual(planning["reference_date"], "2025-12-28")
             self.assert_status(rows, sunday_box, "due_today", "2025-W51")
             planning, rows = self.overview(monday)
         self.assertEqual(
             planning,
             {
+                "reference_date": "2025-12-29",
                 "current_week": "2026-W01",
                 "previous_week": "2025-W52",
                 "counters": {"to_record": 1, "done": 0, "anomalies": 2},

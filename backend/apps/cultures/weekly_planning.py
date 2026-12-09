@@ -189,6 +189,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
         }
 
     return per_box, {
+        "reference_date": today.isoformat(),
         "current_week": _week_id(current),
         "previous_week": _week_id(previous),
         "counters": counters,
