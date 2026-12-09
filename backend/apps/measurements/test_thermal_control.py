@@ -115,8 +115,11 @@ class ThermalControlTests(TestCase):
         self.probe()
         plan = thermal_control_probes(self.zone).explain()
         index_lookups = [line for line in plan.splitlines() if "bucket_probe_last_measured_idx" in line]
-        # Two ORDER BY ... LIMIT 1 scalar lookups, plus the exact-instant aggregate.
-        self.assertEqual(len(index_lookups), 3, plan)
+        # One latest timestamp seek and one exact-instant aggregate for ties.
+        self.assertEqual(len(index_lookups), 2, plan)
+        raw_lookups = [line for line in plan.splitlines() if "temperaturemeasurement" in line]
+        self.assertEqual(len(raw_lookups), 1, plan)
+        self.assertIn("probe_id=?", raw_lookups[0])
         self.assertTrue(any(
             "probe_id=? AND last_measured_at=?" in line for line in index_lookups
         ), plan)
@@ -231,7 +234,7 @@ class ThermalControlTests(TestCase):
         for interval in (None, 0, -60, 61):
             with self.subTest(interval=interval), patch(
                 "apps.measurements.thermal_control.thermal_control_probes",
-                return_value=[{"sampling_interval_seconds": interval}],
+                return_value=[Probe(sampling_interval_seconds=interval)],
             ):
                 result = self.summary()
                 self.assertEqual(result["invalid_interval_probe_count"], 1)

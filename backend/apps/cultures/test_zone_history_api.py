@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.accounts.models import OrganizationMembership
 from apps.organizations.models import Organization
@@ -280,6 +281,32 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
                 reverse=True,
             ),
         )
+
+    def test_summary_query_count_does_not_grow_with_visits(self):
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        base = self.aware(2026, 9, 7, 9)
+        for start, end in ((0, 1), (1, 50)):
+            BoxLocation.objects.bulk_create([
+                BoxLocation(
+                    box=self.box, thermal_zone=self.zone,
+                    starts_at=base + timedelta(hours=index),
+                    ends_at=base + timedelta(hours=index, minutes=30),
+                )
+                for index in range(start, end)
+            ])
+            with (
+                self.subTest(visits=end),
+                patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)),
+                self.assertNumQueries(5),
+            ):
+                response = self.summary(self.zone)
+                self.assertEqual(response.status_code, 200)
+                summary = response.json()
+                self.assertEqual(summary["weeks"][-1]["entry_count"], end)
+                self.assertEqual(summary["weeks"][-1]["exit_count"], end)
+                self.assertEqual(len(summary["recent_arrivals"]), min(3, end))
+                self.assertEqual(len(summary["recent_departures"]), min(3, end))
 
     def test_summary_handles_one_empty_side_and_current_location_has_no_exit(self):
         BoxLocation.objects.create(

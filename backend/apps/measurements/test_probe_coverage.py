@@ -358,13 +358,29 @@ class ProbeReadPathCostTests(CoverageFixtureMixin, TestCase):
 
     def test_query_count_does_not_grow_with_probes(self):
         self.raw(0, "1.00")
-        with CaptureQueriesContext(connection) as two:
-            self.read()
+        with self.assertNumQueries(4):
+            self.assertEqual(len(self.read()["probes"]), 2)
         for channel in range(20, 28):
             self.add_probe(channel)
-        with CaptureQueriesContext(connection) as ten:
+        with self.assertNumQueries(4):
             self.assertEqual(len(self.read()["probes"]), 10)
-        self.assertEqual(len(ten), len(two))
+
+    def test_monitoring_uses_latest_active_reading_outside_the_chart_window(self):
+        self.right.is_active = False
+        self.right.save(update_fields=["is_active"])
+        self.raw(0, "0", probe=self.right)
+        self.raw(60, "0")
+        self.bucket(75, last=77)
+        self.raw(90, "2", probe=self.right)
+        self.params["end"] = moment(15).isoformat()
+        with patch("django.utils.timezone.now", return_value=moment(90)):
+            body = self.read()
+        self.assertEqual(body["monitoring"]["last_reading_at"], moment(77).isoformat().replace("+00:00", "Z"))
+        self.assertTrue(body["monitoring"]["has_collected_probes"])
+        self.assertFalse(body["monitoring"]["manual_entry_available"])
+        probes = {probe["id"]: probe for probe in body["probes"]}
+        self.assertEqual(probes[self.left.pk]["points"], [])
+        self.assertEqual(probes[self.right.pk]["points"][0][1], 0)
 
     def test_tiers_read_together_keep_decimal_values_and_zero(self):
         self.raw(0, "0.00")

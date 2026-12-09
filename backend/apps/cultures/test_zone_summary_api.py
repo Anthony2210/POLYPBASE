@@ -79,15 +79,40 @@ class ThermalZoneSummaryApiTests(TestCase):
 
     @patch("django.utils.timezone.now", return_value=NOW)
     def test_query_count_across_zone_volumes(self, _now):
-        # The old queryset and serializer issued 176 queries at the 29-zone checkpoint.
+
         for start, end in ((0, 2), (2, 29), (29, 50)):
             for index in range(start, end):
                 self.create_zone(index, populated=index == 0 or 2 <= index <= 13)
-            # The only per-zone query left is the shared thermal-control service.
-            with self.subTest(zone_count=end), self.assertNumQueries(12 + end):
+            with self.subTest(zone_count=end), self.assertNumQueries(11):
                 response = self.zones()
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(len(response.json()["results"]), end)
+
+    def test_occupancy_projection_preserves_status_and_scope_at_constant_cost(self):
+        zone = self.create_zone(0, populated=False)
+        foreign_zone = ThermalZone.objects.create(organization=self.other_organization, name="Foreign")
+        for number, (owner, location, status) in enumerate([
+            (self.organization, zone, Box.Status.INACTIVE),
+            (self.other_organization, zone, Box.Status.ACTIVE),
+            (self.organization, foreign_zone, Box.Status.ACTIVE),
+        ]):
+            Box.objects.create(
+                organization=owner, thermal_zone=location, strain=self.strain,
+                global_code=f"SSP-SUMMARY.extra-{number}", box_number=f"extra-{number}",
+                status=status,
+            )
+        expected = {str(zone.pk): {"active": 3, "total": 4}}
+        for size in (1, 21):
+            for index in range(len(expected), size):
+                additional_zone = self.create_zone(index, populated=False)
+                expected[str(additional_zone.pk)] = {"active": 3, "total": 3}
+            with self.subTest(zones=size), self.assertNumQueries(2):
+                response = self.client.get(
+                    reverse("api_box_list"), {"view": "occupancy"},
+                    HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), expected)
 
     @patch("django.utils.timezone.now", return_value=NOW)
     def test_summary_preserves_zero_missing_readings_and_organization_scope(self, _now):

@@ -8,8 +8,8 @@ from math import lcm
 from django.conf import settings
 from django.db import connection
 from django.db.models import (
-    Count, DateTimeField, DurationField, ExpressionWrapper, F, Func, IntegerField, Max, Min, OuterRef,
-    Subquery, Sum, Value,
+    Case, Count, DateTimeField, DurationField, ExpressionWrapper, F, Func, IntegerField, Max, Min, OuterRef,
+    Subquery, Sum, Value, When,
 )
 from django.db.models.functions import Cast
 from django.utils import timezone
@@ -135,59 +135,57 @@ def sql_average_available():
     return connection.vendor == "postgresql"
 
 
-def zone_probe_monitoring(zone, *, last_reading_at=None, now=None):
+def zone_probe_monitoring(zone, *, now=None):
     """Return the server-authoritative probe status of one thermal zone.
 
     ``manual_entry_available`` is False only while the zone has an active
     collected probe whose latest reading is recent enough.
     """
-    probes = [
-        probe for probe in zone.probes.all()
-        if probe.is_active and probe.is_collected
+    has_collected_probes = any(
+        probe.is_active and probe.is_collected
         and probe.probe_type == probe.ProbeType.IMINILIDE
         and probe.organization_id == zone.organization_id
-    ]
-    if not probes:
-        return {
-            "has_collected_probes": False,
-            "last_reading_at": None,
-            "manual_entry_available": True,
-            "fallback_after_hours": settings.PROBE_MANUAL_FALLBACK_HOURS,
-        }
-    if last_reading_at is None:
-        # Zone summaries prefetch each probe's latest per-minute reading.
-        prefetched = [getattr(probe, "latest_reading_at", None) for probe in probes]
-        if all(hasattr(probe, "latest_reading_at") for probe in probes) and any(prefetched):
-            last_reading_at = max(value for value in prefetched if value)
-        else:
-            last_reading_at = latest_zone_reading_at(zone.id, organization_id=zone.organization_id)
+        for probe in zone.probes.all()
+    )
+    last_reading_at = (
+        latest_zone_reading_at(zone.id, organization_id=zone.organization_id)
+        if has_collected_probes else None
+    )
+    return probe_monitoring_status(has_collected_probes, last_reading_at, now=now)
+
+
+def probe_monitoring_status(has_collected_probes, last_reading_at, *, now=None):
     now = now or timezone.now()
     fallback = timedelta(hours=settings.PROBE_MANUAL_FALLBACK_HOURS)
     is_stale = last_reading_at is None or now - last_reading_at > fallback
     return {
-        "has_collected_probes": True,
+        "has_collected_probes": has_collected_probes,
         "last_reading_at": last_reading_at,
         "manual_entry_available": is_stale,
         "fallback_after_hours": settings.PROBE_MANUAL_FALLBACK_HOURS,
     }
 
 
-def latest_zone_reading_at(zone_id, *, organization_id):
-    # Both storage tiers are observed in one SQL statement snapshot.
-    readings = collected_probes().filter(
-        thermal_zone_id=zone_id, organization_id=organization_id, is_active=True,
-    ).annotate(
-        latest_minute=Subquery(
+def with_latest_collected_reading_times(probes):
+    """Attach status timestamps to the caller's already scoped collected probes."""
+    return probes.annotate(
+        latest_minute=Case(When(is_active=True, then=Subquery(
             TemperatureMeasurement.objects.filter(probe_id=OuterRef("pk"))
             .order_by("-measured_at").values("measured_at")[:1]
-        ),
-        latest_bucket=Subquery(
+        ))),
+        latest_bucket=Case(When(is_active=True, then=Subquery(
             ProbeTemperatureBucket.objects.filter(probe_id=OuterRef("pk"))
             .order_by("-last_measured_at").values("last_measured_at")[:1]
-        ),
-    ).values_list("latest_minute", "latest_bucket")
-    candidates = [instant for pair in readings for instant in pair if instant is not None]
-    return max(candidates) if candidates else None
+        ))),
+    )
+
+
+def latest_zone_reading_at(zone_id, *, organization_id):
+    # Both storage tiers are observed in one SQL statement snapshot.
+    readings = with_latest_collected_reading_times(collected_probes().filter(
+        thermal_zone_id=zone_id, organization_id=organization_id, is_active=True,
+    )).values_list("latest_minute", "latest_bucket")
+    return max((instant for pair in readings for instant in pair if instant is not None), default=None)
 
 
 def series_resolution_minutes(start, end, *, now=None):
