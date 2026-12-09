@@ -12,8 +12,10 @@ import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
+import * as boxHistory from '../hooks/useBoxHistory';
 import { createTranslator } from '../i18n';
 import type { BoxDetail, BoxItem, ThermalZone, UserProfile } from '../types';
+import type { HistoryEvent } from '../utils/boxHistory';
 import BoxPage from './BoxPage';
 
 // jsdom does not implement window.matchMedia, which the layout hooks query
@@ -651,6 +653,68 @@ describe('BoxPage header actions by layout', () => {
       },
     );
   }
+
+  it.each(['admin', 'lab_technician', 'viewer'] as const)(
+    'offers correction only for the latest movement to %s when permitted',
+    async (role) => {
+      const profile = makeProfile();
+      profile.memberships = profile.memberships.map((membership) => ({
+        ...membership,
+        role,
+      }));
+      const movements: BoxDetail['movements'] = [1, 2].map((id) => ({
+        id,
+        kind: 'ordinary',
+        revision: 1,
+        has_origin_link: true,
+        has_destination_link: true,
+        from_thermal_zone: { id: 8, name: 'Origin' },
+        to_thermal_zone: { id: 2, name: 'Armoire 4' },
+        moved_at: `2026-11-${id === 1 ? '07' : '14'}T10:00:00Z`,
+        notes: `Movement ${id}`,
+        user: null,
+        user_identity: null,
+      }));
+      const events: HistoryEvent[] = movements.map((movement) => ({
+        id: `movement:${movement.id}`,
+        kind: 'ordinary',
+        temporal_precision: 'exact',
+        occurred_at: movement.moved_at,
+        iso_year: 2026,
+        iso_week: movement.id === 1 ? 45 : 46,
+        from_thermal_zone: movement.from_thermal_zone,
+        to_thermal_zone: movement.to_thermal_zone,
+        actor: null,
+        provenance: 'box_movement',
+        evidence: {},
+        reconciliation_status: 'recorded',
+        recorded_movement_id: movement.id,
+        can_correct: true,
+        notes: movement.notes,
+      }));
+      const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+        events,
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      });
+      try {
+        const box = { ...makeBoxDetail(), movements, locations: [] };
+        await renderBoxPage({ box, profile });
+        await userEvent.click(screen.getByRole('tab', { name: /mouvements/i }));
+        const latest = screen.getByText('Movement 2').closest('li');
+        const older = screen.getByText('Movement 1').closest('li');
+        if (!latest || !older) throw new Error('Missing movement rows');
+        const action = { name: 'Corriger ce mouvement' };
+        expect(within(older).queryByRole('button', action)).toBeNull();
+        expect(within(latest).queryAllByRole('button', action)).toHaveLength(
+          role === 'viewer' ? 0 : 1,
+        );
+      } finally {
+        history.mockRestore();
+      }
+    },
+  );
 
   it('phone read-only viewers get no menu, QR or mutation control in the header', async () => {
     layout = 'phone';

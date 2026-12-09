@@ -1037,7 +1037,7 @@ test('history correction requests honour the unchanged eligibility rules', () =>
         )
         .map((entry) => entry.id),
     ),
-    [movement().id, lifecycle.id],
+    [lifecycle.id],
   );
 });
 

@@ -170,21 +170,15 @@ export function correctableLifecycleMovement(
     : null;
 }
 
-/** Preserve correction access for the last ordinary/legacy move and the newest lifecycle entry. */
+/** Only the newest recorded movement can be offered for correction in history. */
 export function correctableHistoryMovements(
   box: BoxItem | BoxDetail,
 ): BoxMovement[] {
-  const latestMove = latestPersistedMovement(
-    box,
-    (movement) => !isLifecycleMovement(movement),
-  );
-  const lifecycle = correctableLifecycleMovement(box);
-  return [latestMove, lifecycle].filter((movement): movement is BoxMovement =>
-    Boolean(
-      movement &&
-        canCorrectMovement(movementCorrectionCapabilities(box, movement)),
-    ),
-  );
+  const latest = latestPersistedMovement(box);
+  return latest &&
+    canCorrectMovement(movementCorrectionCapabilities(box, latest))
+    ? [latest]
+    : [];
 }
 
 /** A notes-only correction is never offered: the editor needs a date or a destination the server can verify. */
