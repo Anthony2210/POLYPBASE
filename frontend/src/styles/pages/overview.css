@@ -375,11 +375,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The species link keeps the shared box-link class; only its size is local. */
-.overview-box-identity .box-tracking-preview-link {
-  color: var(--color-primary-hover);
-}
-
 .overview-zone-context {
   display: grid;
   min-width: 0;
@@ -390,18 +385,6 @@
 
 .overview-box-identity span {
   font-style: italic;
-}
-
-.overview-species-link {
-  color: var(--color-ink-soft);
-  font-style: italic;
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-half);
-}
-
-.overview-species-link:is(:hover, :focus-visible) {
-  color: var(--color-primary-hover);
-  text-decoration-color: currentColor;
 }
 
 .overview-box-summary-priority:not(.is-neutral) {
@@ -470,7 +453,6 @@
   }
 
   .overview-box-identity span,
-  .overview-box-identity .box-tracking-preview-link,
   .overview-zone-label {
     font-size: var(--font-size-ui-078);
   }

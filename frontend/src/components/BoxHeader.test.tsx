@@ -313,10 +313,9 @@ describe('BoxHeader species and DNA', () => {
         onOpenSpecies: openSpecies,
       });
       const link = screen.getByRole('link', { name: 'Aurelia aurita' });
-      expect(link.getAttribute('href')).toBe(
-        '/species/3',
-      );
+      expect(link.getAttribute('href')).toBe('/species/3');
       expect(link.classList.contains('box-species-name')).toBe(true);
+      expect(link.classList.contains('entity-link')).toBe(true);
       const codeLine = screen
         .getByRole('heading', { name: 'DEMO-AAU-1.001' })
         .closest('.box-code-line');

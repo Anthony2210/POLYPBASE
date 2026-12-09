@@ -94,6 +94,11 @@
     margin-inline-start: 0.15em;
   }
 
+  .speciesLine > :global(.entity-link) {
+    color: var(--box-header-secondary-ink);
+    font-weight: inherit;
+  }
+
   .tools {
     grid-area: tools;
   }

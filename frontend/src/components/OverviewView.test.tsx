@@ -362,7 +362,7 @@ it('keeps status text screen-reader only and links species to the shared member 
     name: 'Demo species A',
   });
   const linkClass = link.className;
-  expect(linkClass).toBe('box-tracking-preview-link');
+  expect(link.classList.contains('entity-link')).toBe(true);
   expect(link.getAttribute('href')).toBe('/species/41');
   await user.click(link);
   expect(onOpenSpecies).toHaveBeenCalledWith(41);

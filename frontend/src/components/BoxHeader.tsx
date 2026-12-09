@@ -151,7 +151,7 @@ export default function BoxHeader({
 
   const species = speciesHref ? (
     <a
-      className="box-species-name box-species-link"
+      className="box-species-name entity-link"
       href={speciesHref}
       onClick={(event) => handleLinkClick(event, onOpenSpecies)}
     >

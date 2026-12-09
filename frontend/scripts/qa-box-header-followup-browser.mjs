@@ -92,6 +92,12 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     layout === expectedLayouts.get(width),
     `${role} ${width}px ${code}: expected ${expectedLayouts.get(width)}, got ${layout}`,
   );
+  const speciesLink = header.locator('a.entity-link.box-species-name');
+  assert(
+    (await speciesLink.getAttribute('href')) ===
+      `/species/${detail.species.id}`,
+    `${role} ${width}px ${code}: species link does not target the member page`,
+  );
   const labels = await header.locator('dt').allTextContents();
   const expectedLabels =
     detail.status === 'inactive'
