@@ -224,7 +224,8 @@
 
 /* The secondary species label is shared by box headers and Overview blocks. */
 .box-species-name {
-  color: var(--color-muted);
+  /* Hosts can strengthen secondary text on a tinted surface. */
+  color: var(--box-species-ink, var(--color-muted));
   font-size: var(--font-size-ui-076);
   font-style: italic;
   line-height: var(--line-height-heading);

@@ -50,20 +50,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxHeaderLocationShort": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "cdb60a5db497be3acef73a759ecad78fc614e325f637e0d757b9c69c439c89e6"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "cdb60a5db497be3acef73a759ecad78fc614e325f637e0d757b9c69c439c89e6"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "a30910cbe4d16b221d52abe5c122f60973260ab765ec6c3fe293a67f0f484cc7"
-    }
-  },
   "boxHeaderMoreActions": {
     "fr": {
       "status": "ai",
@@ -76,20 +62,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "f8d46c2570e70736d62beb6e2e8df321d7cb4842a2b894f2025c47b31871d9f1"
-    }
-  },
-  "boxHeaderRecordDayShort": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "3eb0f64015faca7bcca75c4fb495b992445f36e06c776a9b4a6cf1db92d393a0"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "3eb0f64015faca7bcca75c4fb495b992445f36e06c776a9b4a6cf1db92d393a0"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "8f2364e11b8be3ff008f32b3dedb54e659362429bcc9e3eb6acb6070de4ffbff"
     }
   },
   "boxHeaderSalinity": {
@@ -106,20 +78,6 @@
       "source_sha256": "f5a61f2f75c9d321122f0603c5d7b28a9a35921444423735bebd1c18dd30a705"
     }
   },
-  "boxHeaderSalinityShort": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "62f7f24ec8e2a7da54e18b63db7f0075531dd4fe675f537126410fdd6780af8f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "62f7f24ec8e2a7da54e18b63db7f0075531dd4fe675f537126410fdd6780af8f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "190a79ad62664656cc09e5c276887bf97c84ffb8b8c0c95b199a54b11557b9b5"
-    }
-  },
   "boxHeaderTemperature": {
     "fr": {
       "status": "ai",
@@ -132,20 +90,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "b89edc48066641a6f8e3935b90fc1017e1f09685113aaa099a32007627bf1e73"
-    }
-  },
-  "boxHeaderTemperatureShort": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "772a276be00bb53df09ab1c507370e7ce3239d032ebdeee39c6c5caaa3e8b5de"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "772a276be00bb53df09ab1c507370e7ce3239d032ebdeee39c6c5caaa3e8b5de"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "772a276be00bb53df09ab1c507370e7ce3239d032ebdeee39c6c5caaa3e8b5de"
     }
   },
   "boxHeaderTracking": {

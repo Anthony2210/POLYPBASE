@@ -47,7 +47,7 @@ const boxes = [
   },
 ];
 
-test('phone menu and shared dispatcher retain Move and gate Subculture to active boxes', () => {
+test('phone menu omits Move for inactive boxes and gates Subculture to active boxes', () => {
   for (const path of [
     'pages/box-detail.css',
     'responsive/phone.css',
@@ -116,7 +116,7 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
               ['move', 'translated:moveAction'],
               ['subculture', 'translated:subcultureAction'],
             ]
-          : [['move', 'translated:moveAction']],
+          : [],
       );
       for (const item of context.menuActions)
         context.dispatchBoxAction(item.action);
@@ -129,7 +129,7 @@ test('phone menu and shared dispatcher retain Move and gate Subculture to active
               ['subculture-error', null],
               ['subculture', true],
             ]
-          : [['move', true]],
+          : [],
       );
     } else {
       assert.equal(

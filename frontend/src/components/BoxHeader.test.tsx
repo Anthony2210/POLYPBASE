@@ -159,20 +159,54 @@ describe('BoxHeader fields', () => {
     },
   );
 
-  it('phone uses short labels with units', () => {
+  it('uses the complete label above each phone value in grid order', () => {
     const { container } = renderHeader({ layout: 'phone' });
-    const visible = Array.from(
-      container.querySelectorAll('dt'),
-      (term) =>
-        (term.querySelector('[aria-hidden="true"]') ?? term).textContent,
-    );
-    expect(visible).toEqual([
-      'Empl.',
-      'Jour',
-      'Temp. (°C)',
-      'Salin. (PSU)',
+    const fields = container.querySelectorAll('.box-header-fields > div');
+    expect(
+      Array.from(fields, (field) => field.querySelector('dt')?.textContent),
+    ).toEqual([
+      'Emplacement',
+      'Jour de relevé',
+      'Température (°C)',
+      'Salinité (PSU)',
       'Premier relevé',
     ]);
+    expect(
+      Array.from(
+        fields,
+        (field) => field.firstElementChild?.nextElementSibling?.tagName,
+      ),
+    ).toEqual(Array(5).fill('DD'));
+  });
+
+  it.each(layouts)(
+    'renders the %s admin weekday value over a labeled native select',
+    (layout) => {
+      const { container } = renderHeader({
+        layout,
+        plannedWeekday: {
+          label: 'Jour de relevé',
+          value: 'mercredi',
+          editor: { boxId: 7, value: 3, locale: 'fr-FR', onSave: vi.fn() },
+        },
+      });
+      const select = screen.getByRole('combobox', { name: 'Jour de relevé' });
+      expect(select.tagName).toBe('SELECT');
+      expect(select.classList.contains('box-planned-weekday-select')).toBe(
+        true,
+      );
+      const display = container.querySelector('.box-planned-weekday-value');
+      expect(display?.textContent).toBe('mercredi');
+      expect(display?.querySelector('svg')).not.toBeNull();
+      expect(select.closest('dd')).toBe(display?.closest('dd'));
+    },
+  );
+
+  it('shows no select or chevron to a reader', () => {
+    const { container } = renderHeader();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(container.querySelector('.box-planned-weekday-value')).toBeNull();
+    expect(fieldValue('Jour de relevé')).toBe('Aucun');
   });
 
   it.each([
@@ -417,15 +451,20 @@ describe('BoxHeader QR and actions', () => {
       ).toBe(true);
   });
 
-  it('tablet keeps its 64 px labeled buttons', () => {
+  it('tablet uses the desktop action buttons and a separate QR tile', () => {
     const { container } = renderHeader({ layout: 'tablet', language: 'en' });
-    const buttons = container.querySelectorAll('.box-tablet-actions > button');
+    const buttons = container.querySelectorAll('.box-header-actions > button');
+    expect(
+      Array.from(buttons, (button) =>
+        button.classList.contains('secondary-button'),
+      ),
+    ).toEqual([true, true]);
     expect(Array.from(buttons, (button) => button.textContent)).toEqual([
       'Move',
       'Transplanting',
     ]);
     expect(
-      container.querySelector('.box-tablet-actions .box-header-more'),
+      container.querySelector('.box-header-actions .box-header-more'),
     ).not.toBeNull();
   });
 
@@ -471,7 +510,7 @@ describe('BoxHeader permission and busy variants', () => {
       busy: true,
       language: 'en',
     });
-    expect(container.querySelector('.box-tablet-actions')).toBeNull();
+    expect(container.querySelector('.box-header-actions')).toBeNull();
     expect(container.querySelector('.move-trigger')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }));
     const tracking = screen.getByRole('menuitem', { name: 'Saving...' });

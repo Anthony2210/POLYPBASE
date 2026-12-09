@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -315,9 +316,16 @@ describe('BoxPage header actions by layout', () => {
     },
   );
 
-  it.each(['admin', 'lab_technician'] as const)(
-    'opens the original add-proof URL dialog from the icon for a %s',
-    async (role) => {
+  it.each(
+    (['admin', 'lab_technician'] as const).flatMap((role) =>
+      (['desktop', 'tablet', 'phone'] as const).map(
+        (device) => [role, device] as const,
+      ),
+    ),
+  )(
+    'opens the original add-proof URL dialog for %s on %s',
+    async (role, device) => {
+      layout = device;
       const profile = makeProfile();
       profile.memberships[0].role = role;
       const header = await renderBoxPage({
@@ -335,7 +343,7 @@ describe('BoxPage header actions by layout', () => {
         'Validation ADN : non renseignée',
       );
       expect(icon.textContent).toBe('');
-      fireEvent.click(icon);
+      await userEvent.setup().click(icon);
       const dialog = screen.getByRole('dialog', {
         name: 'Ajouter une preuve ADN',
       });
@@ -343,6 +351,61 @@ describe('BoxPage header actions by layout', () => {
       expect(input.type).toBe('url');
       expect(input.value).toBe('');
       expect(document.activeElement).toBe(input);
+      await userEvent.setup().type(input, 'https://example.test/demo-proof');
+      expect(input.value).toBe('https://example.test/demo-proof');
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'shows all active info and actions on %s',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({ profile: admin() });
+      for (const label of [
+        'Emplacement',
+        'Jour de relevé',
+        'Température (°C)',
+        'Salinité (PSU)',
+        'Premier relevé',
+      ]) {
+        expect(header.getByText(label)).toBeDefined();
+      }
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'hides inactive info and movement while keeping reactivation on %s',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        box: makeBox({ status: 'inactive' }),
+        profile: admin(),
+      });
+      for (const label of [
+        'Emplacement',
+        'Jour de relevé',
+        'Température (°C)',
+        'Salinité (PSU)',
+      ]) {
+        expect(header.queryByText(label)).toBeNull();
+      }
+      expect(header.getByText('Premier relevé')).toBeDefined();
+      if (device === 'phone') {
+        await userEvent.setup().click(
+          header.getByRole('button', { name: /Actions/ }),
+        );
+        expect(
+          screen.queryByRole('menuitem', { name: 'Déplacer' }),
+        ).toBeNull();
+        expect(
+          screen.getByRole('menuitem', { name: 'Réactiver le suivi' }),
+        ).toBeDefined();
+      } else {
+        expect(header.queryByRole('button', { name: 'Déplacer' })).toBeNull();
+        expect(
+          header.getByRole('button', { name: 'Réactiver le suivi' }),
+        ).toBeDefined();
+      }
     },
   );
 
@@ -404,7 +467,8 @@ describe('BoxPage header actions by layout', () => {
     fireEvent.change(select, { target: { value: '5' } });
     expect(select.value).toBe('5');
     expect(select.disabled).toBe(true);
-    expect(header.getByRole('status').textContent).toBe('Enregistrement...');
+    expect(select.getAttribute('aria-busy')).toBe('true');
+    expect(header.getByRole('status').textContent).toBe('');
     fireEvent.change(select, { target: { value: '7' } });
     expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, 5);
     await act(async () => complete());
@@ -433,6 +497,37 @@ describe('BoxPage header actions by layout', () => {
       );
       expect(select.value).toBe('3');
       expect(select.disabled).toBe(false);
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'omits the last movement card and keeps the remaining sections on %s',
+    async (device) => {
+      layout = device;
+      await renderBoxPage({
+        profile: admin(),
+        box: {
+          ...makeBox(),
+          movements: [
+            {
+              id: 8,
+              kind: 'ordinary',
+              moved_at: '2026-11-18T10:00:00Z',
+              notes: 'Demo move',
+              from_thermal_zone: { id: 1, name: 'Demo origin' },
+              to_thermal_zone: { id: 2, name: 'Armoire 4' },
+            },
+          ],
+        } as BoxDetail,
+      });
+      expect(
+        screen.queryByRole('heading', { name: 'Dernier déplacement' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('tab', {
+          name: createTranslator('fr')('analysisTabMovements'),
+        }),
+      ).toBeDefined();
     },
   );
 
@@ -472,7 +567,7 @@ describe('BoxPage header actions by layout', () => {
     fireEvent.click(header.getByRole('button', { name: /ATL-AAU-1\.001$/ }));
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['Déplacer', 'Réactiver le suivi']);
+    ).toEqual(['Réactiver le suivi']);
   });
 
   it('desktop deactivation asks for confirmation before calling the API', async () => {

@@ -31,8 +31,10 @@ import DetailBackButton from './DetailBackButton';
 import BoxHeader, { type BoxHeaderAction } from './BoxHeader';
 import DnaValidationBadge from './DnaValidationBadge';
 import Metric from './Metric';
-import LatestMovementBanner from './LatestMovementBanner';
-import { correctableLifecycleMovement } from '../utils/boxMovementCorrection';
+import MovementCorrectionEditor, {
+  type MovementCorrectionRequest,
+} from './MovementCorrectionEditor';
+import { correctableHistoryMovements } from '../utils/boxMovementCorrection';
 import StepperButton from './StepperButton';
 import type { RowActionMenuItem } from './RowActionMenu';
 import MeasurementSaveButton from './MeasurementSaveButton';
@@ -223,9 +225,8 @@ export default function BoxPage({
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [movementCorrectionRequest, setMovementCorrectionRequest] = useState<{
-    movementId: number;
-  } | null>(null);
+  const [movementCorrectionRequest, setMovementCorrectionRequest] =
+    useState<MovementCorrectionRequest | null>(null);
   const [lineageGraph, setLineageGraph] = useState<LineageGraph | null>(null);
   const [isLineageGraphLoading, setIsLineageGraphLoading] = useState(false);
   const [lineageGraphError, setLineageGraphError] = useState<string | null>(
@@ -504,7 +505,9 @@ export default function BoxPage({
       : null;
   const lineage = getBoxLineage(box);
   const currentZone = getCurrentThermalZone(box, zones);
-  const correction = canWriteLabData ? correctableLifecycleMovement(box) : null;
+  const correctableMovementIds = canWriteLabData
+    ? correctableHistoryMovements(box).map((movement) => movement.id)
+    : undefined;
 
   const speciesHref = onOpenSpecies
     ? boxSpeciesPageHref(box.species.id, {
@@ -533,12 +536,10 @@ export default function BoxPage({
     ...(qr && canWriteLabData
       ? [{ action: 'qr' as const, label: t('qrLabelTitle') }]
       : []),
-    ...(canWriteLabData
+    ...(canWriteLabData && isBoxActive
       ? [
           { action: 'move' as const, label: t('moveAction') },
-          ...(isBoxActive
-            ? [{ action: 'subculture' as const, label: t('subcultureAction') }]
-            : []),
+          { action: 'subculture' as const, label: t('subcultureAction') },
         ]
       : []),
     ...(canShowStatusButton
@@ -984,22 +985,6 @@ export default function BoxPage({
           </section>
         ) : null}
 
-        <LatestMovementBanner
-          box={box}
-          zones={zones}
-          language={language}
-          canEdit={canWriteLabData}
-          isDesktop={isDesktopApp}
-          onCorrect={onCorrectMovement}
-          onRefresh={onRefreshMovementState}
-          isOperationCurrent={() =>
-            operationLifetimeRef.current && isOperationCurrent()
-          }
-          correctionRequest={movementCorrectionRequest}
-          onCorrectionRequestHandled={() => setMovementCorrectionRequest(null)}
-          t={t}
-        />
-
         {canShowMeasurementForm ? (
           <section
             className={`box-section measurement-form-section${isMeasurementEditorExpanded ? ' measurement-module is-expanded' : ''}${isMeasurementFormLocked ? ' is-locked' : ''}`}
@@ -1338,37 +1323,59 @@ export default function BoxPage({
           </p>
         ) : null}
 
-        <section className="box-insights-section">
-          <BoxInsights
-            boxId={box.id}
-            activeTab={activeInsightTab}
-            graph={lineageGraph}
-            graphError={lineageGraphError}
-            isGraphLoading={isLineageGraphLoading}
-            labels={getBoxInsightsLabels(t)}
+        <div className="box-history-stack">
+          <MovementCorrectionEditor
+            box={box}
+            zones={zones}
             language={language}
-            lineage={lineage}
-            locations={'locations' in box ? box.locations : []}
-            temperatures={
-              'temperature_history' in box ? box.temperature_history : []
+            canEdit={canWriteLabData}
+            isDesktop={isDesktopApp}
+            onCorrect={onCorrectMovement}
+            onRefresh={onRefreshMovementState}
+            isOperationCurrent={() =>
+              operationLifetimeRef.current && isOperationCurrent()
             }
-            historicalTemperatureRefreshKey={box}
-            measurements={measurements}
-            biologicalTimeline={
-              'biological_timeline' in box ? box.biological_timeline : undefined
+            correctionRequest={movementCorrectionRequest}
+            onCorrectionRequestHandled={() =>
+              setMovementCorrectionRequest(null)
             }
-            movements={getBoxMovements(box)}
-            correctableMovementId={correction?.id ?? null}
-            correctMovementLabel={t('movementCorrect')}
-            onCorrectMovement={(movementId) =>
-              setMovementCorrectionRequest({ movementId })
-            }
-            onLoadLineageGraph={handleLoadLineageGraph}
-            onOpenHistory={() => setIsHistoryOpen(true)}
-            onSelectBox={onOpenBox}
-            onSelectTab={setActiveInsightTab}
+            t={t}
           />
-        </section>
+
+          <section className="box-insights-section">
+            <BoxInsights
+              boxId={box.id}
+              activeTab={activeInsightTab}
+              graph={lineageGraph}
+              graphError={lineageGraphError}
+              isGraphLoading={isLineageGraphLoading}
+              labels={getBoxInsightsLabels(t)}
+              language={language}
+              lineage={lineage}
+              locations={'locations' in box ? box.locations : []}
+              temperatures={
+                'temperature_history' in box ? box.temperature_history : []
+              }
+              historicalTemperatureRefreshKey={box}
+              measurements={measurements}
+              biologicalTimeline={
+                'biological_timeline' in box
+                  ? box.biological_timeline
+                  : undefined
+              }
+              movements={getBoxMovements(box)}
+              correctableMovementIds={correctableMovementIds}
+              correctMovementLabel={t('movementCorrect')}
+              onCorrectMovement={(movementId, returnFocus) =>
+                setMovementCorrectionRequest({ movementId, returnFocus })
+              }
+              onLoadLineageGraph={handleLoadLineageGraph}
+              onOpenHistory={() => setIsHistoryOpen(true)}
+              onSelectBox={onOpenBox}
+              onSelectTab={setActiveInsightTab}
+            />
+          </section>
+        </div>
 
         {isHistoryOpen ? (
           <MeasurementHistoryModal

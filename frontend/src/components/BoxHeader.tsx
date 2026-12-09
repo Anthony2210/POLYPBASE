@@ -60,8 +60,6 @@ export interface BoxHeaderProps {
 
 type HeaderField = BoxHeaderField & {
   key: string;
-  /** Phone label; the full label stays available to assistive technology. */
-  shortLabel?: string;
   hook?: string;
   controlId?: string;
   content?: ReactNode;
@@ -116,38 +114,38 @@ export default function BoxHeader({
     .filter((item) => item.action === 'tracking' && isBoxActive)
     .map((item) => ({ ...item, danger: true }));
   const fields: HeaderField[] = [
-    {
-      ...location,
-      key: 'location',
-      shortLabel: t('boxHeaderLocationShort'),
-      hook: 'box-zone-link',
-    },
-    {
-      ...plannedWeekday,
-      key: 'planned-weekday',
-      shortLabel: t('boxHeaderRecordDayShort'),
-      controlId: weekdayEditor ? weekdayId : undefined,
-      content: weekdayEditor ? (
-        <PlannedWeekdaySelect
-          key={weekdayEditor.boxId}
-          id={weekdayId}
-          {...weekdayEditor}
-          t={t}
-        />
-      ) : undefined,
-    },
-    {
-      key: 'temperature',
-      label: t('boxHeaderTemperature'),
-      shortLabel: t('boxHeaderTemperatureShort'),
-      value: formatTemperature(temperatureC, { includeUnit: false }),
-    },
-    {
-      key: 'salinity',
-      label: t('boxHeaderSalinity'),
-      shortLabel: t('boxHeaderSalinityShort'),
-      value: formatSalinity(salinityPsu),
-    },
+    ...(isBoxActive
+      ? [
+          {
+            ...location,
+            key: 'location',
+            hook: 'box-zone-link',
+          },
+          {
+            ...plannedWeekday,
+            key: 'planned-weekday',
+            controlId: weekdayEditor ? weekdayId : undefined,
+            content: weekdayEditor ? (
+              <PlannedWeekdaySelect
+                key={weekdayEditor.boxId}
+                id={weekdayId}
+                {...weekdayEditor}
+                t={t}
+              />
+            ) : undefined,
+          },
+          {
+            key: 'temperature',
+            label: t('boxHeaderTemperature'),
+            value: formatTemperature(temperatureC, { includeUnit: false }),
+          },
+          {
+            key: 'salinity',
+            label: t('boxHeaderSalinity'),
+            value: formatSalinity(salinityPsu),
+          },
+        ]
+      : []),
     { ...date, key: 'date' },
   ];
 
@@ -180,19 +178,7 @@ export default function BoxHeader({
       item.action === 'tracking'
         ? 'activate-box-trigger'
         : `${item.action}-trigger`;
-    return layout === 'tablet' ? (
-      <button
-        key={item.action}
-        className={`icon-button ${styles.compactAction} ${styles.compactActionLabeled} ${hook}`}
-        type="button"
-        aria-label={item.label}
-        title={item.label}
-        disabled={item.disabled}
-        onClick={() => onAction(item.action)}
-      >
-        <span>{item.label}</span>
-      </button>
-    ) : (
+    return (
       <button
         key={item.action}
         className={`secondary-button ${hook}`}
@@ -205,11 +191,7 @@ export default function BoxHeader({
     );
   });
 
-  const hasTabletActions =
-    layout === 'tablet' && (actionButtons.length > 0 || moreMenu !== null);
-  const hasTools = isPhone
-    ? actions.length > 0
-    : qr != null || hasTabletActions;
+  const hasTools = isPhone ? actions.length > 0 : qr != null;
   const trackingText = `${t('boxHeaderTracking')} : ${statusLabel}`;
 
   return (
@@ -252,12 +234,6 @@ export default function BoxHeader({
                 />
               </button>
             ) : null}
-            {hasTabletActions ? (
-              <div className={`${styles.tabletActions} box-tablet-actions`}>
-                {actionButtons}
-                {moreMenu}
-              </div>
-            ) : null}
             {isPhone && actions.length > 0 ? (
               <RowActionMenu
                 actions={actions}
@@ -268,25 +244,16 @@ export default function BoxHeader({
           </div>
         ) : null}
 
-        <dl className={styles.fields}>
+        <dl className={`${styles.fields} box-header-fields`}>
           {fields.map((field) => {
-            const label =
-              isPhone && field.shortLabel ? (
-                <>
-                  <span aria-hidden="true">{field.shortLabel}</span>
-                  <span className="sr-only">{field.label}</span>
-                </>
-              ) : (
-                field.label
-              );
             const hook = field.hook ? ` ${field.hook}` : '';
             return (
               <div key={field.key} className={styles.field}>
                 <dt className={styles.label}>
                   {field.controlId ? (
-                    <label htmlFor={field.controlId}>{label}</label>
+                    <label htmlFor={field.controlId}>{field.label}</label>
                   ) : (
-                    label
+                    field.label
                   )}
                 </dt>
                 <dd className={styles.value}>
@@ -309,8 +276,8 @@ export default function BoxHeader({
           })}
         </dl>
 
-        {layout === 'desktop' && (actionButtons.length > 0 || moreMenu) ? (
-          <div className={styles.actions}>
+        {!isPhone && (actionButtons.length > 0 || moreMenu) ? (
+          <div className={`${styles.actions} box-header-actions`}>
             {actionButtons}
             {moreMenu}
           </div>

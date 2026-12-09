@@ -364,7 +364,7 @@ test('unified history keeps persisted week precision, notes and correction gates
           temporal_precision: 'unresolved',
         },
       ],
-      correctableMovementId: 2,
+      correctableMovementIds: [2],
       correctMovementLabel: 'Correct',
       onCorrectMovement: (id) => {
         corrected = id;
@@ -412,11 +412,11 @@ test('unified history keeps persisted week precision, notes and correction gates
       node.props.className?.includes('movement-correct-button'),
     );
     assert.equal(buttons.length, 1);
-    buttons[0].props.onClick();
+    buttons[0].props.onClick({ currentTarget: null });
     assert.equal(corrected, 2);
     const denied = createInsights({
       historyEvents: [{ ...ordinary, can_correct: false }],
-      correctableMovementId: 2,
+      correctableMovementIds: [2],
       onCorrectMovement() {},
     });
     assert.equal(
@@ -734,7 +734,7 @@ test('starting location shows only the first observation date, title and establi
         thermal_zone: period.thermal_zone,
         represented_movement_id: 7,
       },
-      correctableMovementId: 7,
+      correctableMovementIds: [7],
       correctMovementLabel: 'Edit',
       onCorrectMovement: (id) => {
         corrected = id;
@@ -756,7 +756,7 @@ test('starting location shows only the first observation date, title and establi
       .find((node) =>
         node.props.className?.includes('movement-correct-button'),
       )[0]
-      .props.onClick();
+      .props.onClick({ currentTarget: null });
     assert.equal(corrected, 7);
   }
 });
@@ -796,7 +796,7 @@ test('historical origin remains last with a subsequent unpaired movement and kee
         historyEvents: [recorded],
         locations: [],
         historyStartingLocation: initial,
-        correctableMovementId: 5,
+        correctableMovementIds: [5],
         correctMovementLabel: 'Edit',
         onCorrectMovement() {},
       });
@@ -904,7 +904,7 @@ test('history API starting_location reaches the real hook and renders last after
           boxId: 42,
           language,
           labels: labelsFor(language),
-          correctableMovementId: 51,
+          correctableMovementIds: [51],
           correctMovementLabel: 'Edit',
           onCorrectMovement() {},
         },
@@ -1009,7 +1009,7 @@ test('history API explicit representation collapses one assignment, not another 
   const h = createInsights(
     {
       boxId: 42,
-      correctableMovementId: 7,
+      correctableMovementIds: [7],
       correctMovementLabel: 'Edit',
       onCorrectMovement() {},
     },
@@ -1110,7 +1110,7 @@ test('only audited operational movements receive the POLYPBASE label without cha
       language,
       labels: labelsFor(language),
       historyEvents: [recorded],
-      correctableMovementId: 5,
+      correctableMovementIds: [5],
       onCorrectMovement() {},
       correctMovementLabel: 'Edit',
     });
@@ -1627,7 +1627,7 @@ test('a recorded movement stays exact and keeps its correction without showing s
       historyEvents: [recorded],
       historyTransitions: transitions,
       locations: [],
-      correctableMovementId: 9,
+      correctableMovementIds: [9],
       correctMovementLabel: 'Correct',
       onCorrectMovement: (id) => {
         corrected = id;
@@ -1655,7 +1655,7 @@ test('a recorded movement stays exact and keeps its correction without showing s
       node.props.className?.includes('movement-correct-button'),
     );
     assert.equal(buttons.length, 1);
-    buttons[0].props.onClick();
+    buttons[0].props.onClick({ currentTarget: null });
     assert.equal(corrected, 9);
     assert.equal(JSON.stringify([recorded, transitions]), before);
   }
@@ -1770,7 +1770,7 @@ for (const language of ['fr', 'en']) {
           observed_on: '2026-02-02',
           thermal_zone: origin,
         },
-        correctableMovementId: 51,
+        correctableMovementIds: [51],
         correctMovementLabel: 'Edit',
         onCorrectMovement() {},
       });

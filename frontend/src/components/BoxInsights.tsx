@@ -112,7 +112,7 @@ export default function BoxInsights({
   temperatures,
   historicalTemperatureRefreshKey,
   locations,
-  correctableMovementId,
+  correctableMovementIds,
   correctMovementLabel,
   onCorrectMovement,
   onLoadLineageGraph,
@@ -134,9 +134,12 @@ export default function BoxInsights({
   temperatures?: BoxTemperaturePoint[];
   historicalTemperatureRefreshKey?: unknown;
   locations: BoxLocation[];
-  correctableMovementId?: number | null;
+  correctableMovementIds?: readonly number[];
   correctMovementLabel?: string;
-  onCorrectMovement?: (movementId: number) => void;
+  onCorrectMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
   onLoadLineageGraph: () => void;
   onOpenHistory: () => void;
   onSelectBox: (boxId: number, globalCode: string) => void;
@@ -236,7 +239,7 @@ export default function BoxInsights({
             loading={history.loading || history.failed}
             labels={labels}
             language={language}
-            correctableMovementId={correctableMovementId}
+            correctableMovementIds={correctableMovementIds}
             correctMovementLabel={correctMovementLabel}
             onCorrectMovement={onCorrectMovement}
           />
@@ -305,7 +308,7 @@ function MovementTimeline({
   startingLocation,
   loading,
   language,
-  correctableMovementId,
+  correctableMovementIds,
   correctMovementLabel,
   onCorrectMovement,
 }: {
@@ -318,9 +321,12 @@ function MovementTimeline({
   startingLocation?: StartingLocation | null;
   loading: boolean;
   language: Language;
-  correctableMovementId?: number | null;
+  correctableMovementIds?: readonly number[];
   correctMovementLabel?: string;
-  onCorrectMovement?: (movementId: number) => void;
+  onCorrectMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
 }) {
   const t = createTranslator(language);
   // The server establishes an observation anchor, not a physical placement date.
@@ -473,13 +479,16 @@ function MovementTimeline({
               {onCorrectMovement &&
               movement.can_correct &&
               movement.recorded_movement_id != null &&
-              movement.recorded_movement_id === correctableMovementId ? (
+              correctableMovementIds?.includes(
+                movement.recorded_movement_id,
+              ) ? (
                 <button
                   type="button"
                   className="secondary-button movement-correct-button"
-                  onClick={() => {
+                  onClick={(event) => {
                     const movementId = movement.recorded_movement_id;
-                    if (movementId) onCorrectMovement(movementId);
+                    if (movementId)
+                      onCorrectMovement(movementId, event.currentTarget);
                   }}
                 >
                   {correctMovementLabel}
@@ -511,13 +520,16 @@ function MovementTimeline({
             {onCorrectMovement &&
             initialAssignment?.can_correct &&
             initialAssignment.recorded_movement_id != null &&
-            initialAssignment.recorded_movement_id === correctableMovementId ? (
+            correctableMovementIds?.includes(
+              initialAssignment.recorded_movement_id,
+            ) ? (
               <button
                 type="button"
                 className="secondary-button movement-correct-button"
-                onClick={() => {
+                onClick={(event) => {
                   const movementId = initialAssignment.recorded_movement_id;
-                  if (movementId) onCorrectMovement(movementId);
+                  if (movementId)
+                    onCorrectMovement(movementId, event.currentTarget);
                 }}
               >
                 {correctMovementLabel}

@@ -19,21 +19,20 @@
   display: grid;
   grid-template:
     "form last" auto
-    "movement movement" auto
     "insights insights" auto / minmax(0, 1fr) minmax(250px, 280px);
   gap: var(--space-4);
 }
 
 .box-page.is-read-only .box-page-grid {
-  grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
+  grid-template: "last" auto "insights" auto / minmax(0, 1fr);
 }
 
 .box-page-grid.is-inactive {
-  grid-template: "form" auto "movement" auto "insights" auto / minmax(0, 1fr);
+  grid-template: "form" auto "insights" auto / minmax(0, 1fr);
 }
 
 .box-page-grid.has-measurement-module {
-  grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
+  grid-template: "last" auto "insights" auto / minmax(0, 1fr);
 }
 
 .last-reading-card {
@@ -145,19 +144,15 @@
   grid-area: last;
 }
 
-.box-page-grid > .box-insights-section {
+.box-page-grid > .box-history-stack {
+  display: grid;
   grid-area: insights;
+  min-width: 0;
+  gap: inherit;
 }
 
 .box-page-grid > .measurement-module {
   grid-area: last;
-}
-
-/* A separate full-width row keeps movement and measurement modules independent. */
-.box-page-grid
-  > .measurement-module:is(.latest-movement-banner, .latest-movement-editor) {
-  grid-area: movement;
-  grid-column: 1 / -1;
 }
 
 .box-page.is-read-only .last-reading-card {
@@ -403,70 +398,6 @@
   animation: measurement-editor-open 240ms ease-out;
 }
 
-:is(
-  .latest-movement-banner,
-  .box-page .last-reading-card.measurement-summary.latest-movement-banner
-).is-empty {
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--color-surface);
-}
-
-.movement-route {
-  display: grid;
-  grid-column: span 2;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.movement-route-arrow {
-  color: var(--color-muted);
-}
-
-@media (min-width: 1181px) {
-  .box-page
-    .last-reading-card.measurement-summary.latest-movement-banner:not(
-      .is-empty
-    ) {
-    grid-template-columns: minmax(150px, 0.75fr) minmax(0, 1.8fr) minmax(
-        220px,
-        1.2fr
-      );
-  }
-
-  .latest-movement-banner .movement-route {
-    grid-column: auto;
-  }
-}
-
-@media (max-width: 1180px) {
-  .box-page
-    .last-reading-card.measurement-summary.latest-movement-banner:not(
-      .is-empty
-    ) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .latest-movement-banner > :first-child,
-  .latest-movement-banner .last-reading-comment {
-    grid-column: 1 / -1;
-  }
-
-  .last-reading-card.measurement-summary.latest-movement-banner
-    .last-reading-comment {
-    padding: var(--space-3) 0 0;
-    border-top: 1px solid var(--color-line);
-    border-left: 0;
-  }
-}
-
-.latest-movement-banner .last-reading-comment p {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: unset;
-}
-
 .movement-kind-label {
   margin: var(--space-1) 0 0;
   color: var(--color-muted);
@@ -474,7 +405,7 @@
   line-height: var(--line-height-body-relaxed);
 }
 
-.movement-banner-feedback {
+.movement-correction-feedback {
   grid-column: 1 / -1;
   margin: 0;
 }
@@ -493,12 +424,12 @@
   gap: var(--space-4);
 }
 
-.latest-movement-editor input[readonly] {
+.movement-correction-editor input[readonly] {
   background: var(--color-surface-subtle);
   color: var(--color-muted);
 }
 
-.latest-movement-editor .measurement-lock-note {
+.movement-correction-editor .measurement-lock-note {
   margin: 0;
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-prose);
@@ -512,7 +443,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .latest-movement-editor.is-expanded .fake-form {
+  .movement-correction-editor.is-expanded .fake-form {
     animation: none;
   }
 }
@@ -534,13 +465,10 @@
     min-width: 0;
   }
   .box-page-grid {
-    grid-template: "last" auto "movement" auto "form" auto "insights" auto / minmax(
-        0,
-        1fr
-      );
+    grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
   }
   .box-page-grid.has-measurement-module {
-    grid-template: "last" auto "movement" auto "insights" auto / minmax(0, 1fr);
+    grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
   .last-reading-card {
     grid-template-columns: minmax(130px, 0.7fr) repeat(2, minmax(100px, 0.45fr)) minmax(
@@ -582,10 +510,7 @@
   }
 
   .box-page-grid {
-    grid-template: "last" auto "movement" auto "form" auto "insights" auto / minmax(
-        0,
-        1fr
-      );
+    grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
     gap: var(--space-3);
   }
   .last-reading-card {

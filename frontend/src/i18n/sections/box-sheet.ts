@@ -6,39 +6,19 @@ export const boxSheet = {
     ja: '測定記録',
   },
   analysisTabMovements: { fr: 'Mouvements', en: 'Movements', ja: '移動履歴' },
-  boxHeaderLocationShort: {
-    fr: 'Empl.',
-    en: 'Loc.',
-    ja: '設置場所',
-  },
   boxHeaderMoreActions: {
     fr: 'Plus d’actions',
     en: 'More actions',
     ja: 'その他の操作',
-  },
-  boxHeaderRecordDayShort: {
-    fr: 'Jour',
-    en: 'Day',
-    ja: '記録日',
   },
   boxHeaderSalinity: {
     fr: 'Salinité (PSU)',
     en: 'Salinity (PSU)',
     ja: '塩分（PSU）',
   },
-  boxHeaderSalinityShort: {
-    fr: 'Salin. (PSU)',
-    en: 'Sal. (PSU)',
-    ja: '塩分（PSU）',
-  },
   boxHeaderTemperature: {
     fr: 'Température (°C)',
     en: 'Temperature (°C)',
-    ja: '温度（°C）',
-  },
-  boxHeaderTemperatureShort: {
-    fr: 'Temp. (°C)',
-    en: 'Temp. (°C)',
     ja: '温度（°C）',
   },
   boxHeaderTracking: {

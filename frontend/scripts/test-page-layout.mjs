@@ -692,10 +692,10 @@ test('Box header adapts to its own width inside the box page container', () => {
 
   const phoneMenu = cssRule(
     boxHeaderCss,
-    '.tools :global(.row-action-menu-trigger)',
+    '.header[data-layout="phone"] .tools :global(.row-action-menu-trigger)',
   );
-  assert.match(resolveControlSizes(phoneMenu), /width:\s*48px/);
-  assert.match(resolveControlSizes(phoneMenu), /height:\s*48px/);
+  assert.match(resolveControlSizes(phoneMenu), /width:\s*44px/);
+  assert.match(resolveControlSizes(phoneMenu), /height:\s*44px/);
   for (const css of [boxDetailCss, tabletCss, phoneCss])
     assert.doesNotMatch(
       css,

@@ -114,17 +114,14 @@ function headingNames() {
     .map((node) => node.firstChild?.textContent);
 }
 
-it('uses the shared species label on the existing box navigation button', async () => {
+it('shows the species label beside the box navigation link', async () => {
   const user = userEvent.setup();
   const onSelectBox = vi.fn();
   render(
     <OverviewView {...props} overview={overview} onSelectBox={onSelectBox} />,
   );
-  const button = screen.getByText('DEMO-1').closest('button');
-  if (!button) throw new Error('Overview box identity must remain a button');
-  const species = within(button).getByText('Demo species A');
-  expect(species.classList.contains('box-species-name')).toBe(true);
-  await user.click(species);
+  expect(screen.getAllByText('Demo species A').length).toBeGreaterThan(0);
+  await user.click(screen.getByRole('link', { name: 'DEMO-1' }));
   expect(onSelectBox).toHaveBeenCalledExactlyOnceWith(1);
 });
 
@@ -413,7 +410,9 @@ it.each([false, true])(
     }
     await user.selectOptions(grouping, 'location');
     expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
-    expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
+    expect(
+      cardFor('DEMO-4').getByText(props.t('plannedWeekdayValueNone')),
+    ).toBeTruthy();
     expect(
       cardFor('DEMO-2').queryByRole('button', { name: /mardi/ }),
     ).toBeNull();
@@ -485,7 +484,10 @@ it('saves a single day directly and highlights it before the request returns', a
     props.t('plannedWeekdayForbidden'),
   );
   expect(
-    picker.getByRole('button', { name: 'Aucun jour', pressed: true }),
+    picker.getByRole('button', {
+      name: props.t('noPlannedWeekday'),
+      pressed: true,
+    }),
   ).toBeTruthy();
 });
 

@@ -669,12 +669,12 @@ for (const language of ['fr', 'en']) {
           } else {
             assert.equal(opened.length, 0);
           }
-          if (layout === 'tablet' && canWriteLabData) {
+          if (!isPhoneLayout && canWriteLabData) {
             const buttons = nodes(tree).filter((node) =>
-              hasClass(node, 'compactAction'),
+              hasClass(node, 'secondary-button'),
             );
             assert.deepEqual(
-              buttons.map((button) => button.props['aria-label']),
+              buttons.map((button) => text(button)),
               [t('moveAction'), t('subcultureAction')],
             );
             // Text buttons only: no glyph inside the tablet actions.
@@ -686,13 +686,6 @@ for (const language of ['fr', 'en']) {
                 false,
               );
             assert.doesNotMatch(html, /lucide-route|lucide-git-fork/);
-            for (const button of buttons) {
-              assert.equal(hasClass(button, 'compactActionLabeled'), true);
-              assert.equal(
-                text(nodes(button).find((node) => node.type === 'span')),
-                button.props['aria-label'],
-              );
-            }
             assert.doesNotMatch(
               html,
               /box-move-glyph|lucide-arrow-right|lucide-share2/,
@@ -1017,61 +1010,30 @@ test('Box keeps tablet and phone touch targets, visible tools, and container fal
       );
     }
   }
-  const compactQr = declarations(
-    headerRules,
-    '.header[data-layout="tablet"] .qr',
-    tablet,
-  );
-  for (const property of ['width', 'min-width'])
-    assert.equal(pixels(compactQr[property], tablet), 64);
-  const qrLabel = declarations(
-    headerRules,
-    '.header[data-layout="tablet"] .qr :global(.qr-label)',
-    tablet,
-  );
-  assert.equal(pixels(qrLabel['min-height'], tablet), 64);
-  const square = declarations(headerRules, '.compactAction', tablet);
-  for (const property of ['width', 'min-width', 'height', 'min-height'])
-    assert.equal(pixels(square[property], tablet), 64);
-  assert.equal(pixels(square.width, tablet), pixels(qrLabel.width, tablet));
-  assert.equal(
-    pixels(square.height, tablet),
-    pixels(qrLabel['min-height'], tablet),
-  );
-
+  const qrLabel = declarations(headerRules, '.qr :global(.qr-label)', tablet);
+  assert.equal(pixels(qrLabel.width, tablet), 48);
+  assert.equal(pixels(qrLabel['min-height'], tablet), 48);
   const menu = declarations(
     headerRules,
-    '.tools :global(.row-action-menu-trigger)',
+    '.header[data-layout="phone"] .tools :global(.row-action-menu-trigger)',
     phone,
   );
-  for (const property of ['width', 'min-width', 'height', 'min-height'])
-    assert.equal(pixels(menu[property], phone), 48);
+  for (const property of ['width', 'height'])
+    assert.equal(pixels(menu[property], phone), 44);
 
-  const wide = declarations(
-    headerRules,
-    '.header[data-layout="tablet"] .grid:has(> .tools)',
-    tablet,
-    (rule) =>
-      rule.conditions.includes('@container box-header (width >= 36rem)'),
-  );
-  const wideRows = areaRows(wide['grid-template-areas']);
-  assert.deepEqual(wideRows, [
-    ['identity', 'tools'],
-    ['fields', 'fields'],
+  const wide = declarations(headerRules, '.grid:has(> .tools)', tablet);
+  assert.deepEqual(areaRows(wide['grid-template-areas']), [
+    ['tools', 'identity', 'actions'],
+    ['fields', 'fields', 'fields'],
   ]);
   const narrow = declarations(
     headerRules,
-    '.header[data-layout="tablet"] .grid',
+    '.header:not([data-layout="phone"]) .grid:has(> .tools)',
     tablet,
-    (rule) => rule.conditions.length === 1,
   );
   assert.deepEqual(areaRows(narrow['grid-template-areas']), [
-    ['identity'],
-    ['tools'],
-    ['fields'],
+    ['tools', 'identity'],
+    ['actions', 'actions'],
+    ['fields', 'fields'],
   ]);
-  const tools = declarations(headerRules, '.tools', tablet);
-  assert.equal(tools.display, 'flex');
-  assert.equal(tools['flex-wrap'], 'wrap');
-  assert.equal(tools['align-items'], 'center');
 });

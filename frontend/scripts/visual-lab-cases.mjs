@@ -47,7 +47,7 @@ async function openBoxAction(page, layout, action) {
       .click();
   } else if (layout === 'tablet') {
     await page
-      .locator('.box-tablet-actions')
+      .locator('.box-header-actions')
       .getByRole('button', { name, exact: true })
       .click();
   } else {

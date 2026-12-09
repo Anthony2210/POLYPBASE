@@ -83,7 +83,7 @@ for (const active of [true, false]) {
       Array.from(actions, (item) => item.action),
       active
         ? ['qr', 'move', 'subculture', 'tracking']
-        : ['qr', 'move', 'tracking'],
+        : ['qr', 'tracking'],
     );
     assert.equal(
       actions.at(-1).label,
@@ -103,7 +103,6 @@ for (const active of [true, false]) {
           ]
         : [
             ['qr', true],
-            ['move', true],
             ['error', null],
             ['tracking', 'reactivate'],
           ],
@@ -175,12 +174,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
     /<QrLabelModal[\s\S]*box=\{box\}[\s\S]*qrImageUrl=\{qr.imageUrl\}/,
   );
   const header = readBoxHeaderCss();
-  assert.match(
-    header,
-    /\.header\[data-layout="tablet"\] \.qr \{[^}]*min-width: 64px/,
-  );
-  assert.match(header, /"identity tools" "fields fields"/);
-  assert.match(header, /grid-template-columns: repeat\(5, auto\)/);
+  assert.match(header, /"tools identity actions"/);
 });
 
 test('RowActionMenu skips disabled items for initial and arrow/Home/End focus and blocks their callback', () => {

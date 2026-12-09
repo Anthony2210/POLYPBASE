@@ -168,7 +168,7 @@ Historical results and limits: [`../qa/box-dna-validation/README.md`](../archive
 - Models: `backend/apps/cultures/models.py`.
 - Services: `backend/apps/cultures/services.py`.
 - API and serializers: `backend/apps/cultures/api_views.py`, `backend/apps/cultures/serializers.py`.
-- Move UI: `frontend/src/components/MoveBoxModal.tsx`; inline correction: `LatestMovementBanner.tsx`, coordinated in `App.tsx`.
+- Move UI: `frontend/src/components/MoveBoxModal.tsx`; correction from movement history: `MovementCorrectionEditor.tsx`, coordinated in `App.tsx`.
 - Planned weekday UI: the box header displays the day as text for non-admins. The admin select in `frontend/src/components/PlannedWeekdaySelect.tsx` saves immediately through `BoxPage.tsx` and `App.tsx`, and falls back to the last server value on failure; transplant checkbox in `SubcultureModal.tsx`. Weekday names come from the locale via `Intl` (`utils/weekday.ts`).
 - Read-only location history diagnostic: `diagnose_box_location_history` (`backend/apps/cultures/location_history_diagnostics.py`). It reports facts without repairing data or inferring movements.
 - Per-institution read-only diagnostic for weekly candidates, unestablished provenance, movement-to-period links, multiple open periods, pointers, and out-of-institution zones: `diagnose_box_movement_weeks` (`backend/apps/cultures/movement_week_diagnostics.py`).

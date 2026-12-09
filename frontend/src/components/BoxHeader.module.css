@@ -1,32 +1,38 @@
-/* Box page header. Field and track layout follow the header's own width, so
-   navigation, zoom and device size are handled alike; only the action
-   pattern (buttons, icon buttons or menu) depends on the layout attribute. */
 @layer components {
   .header {
-    /* Sizes with no global token; colors always come from tokens. */
-    --box-header-tablet-target: 64px;
-    --box-header-tablet-qr-image: 54px;
-    --box-header-desktop-qr: 48px;
-    --box-header-desktop-qr-image: 40px;
+    --box-header-qr-size: 48px;
+    --box-header-qr-image: 40px;
+    --box-header-accent: var(--color-line);
+    --box-header-secondary-ink: color-mix(
+      in srgb,
+      var(--color-muted) 80%,
+      var(--color-ink-soft)
+    );
+    --box-species-ink: var(--box-header-secondary-ink);
     container: box-header / inline-size;
     position: relative;
     min-width: 0;
-    padding: var(--space-5);
+    padding: var(--space-5) var(--space-6);
     background: var(--color-surface);
-    border: 1px solid var(--color-line);
+    background-image: linear-gradient(
+      90deg,
+      var(--color-surface) 66%,
+      color-mix(in srgb, var(--box-header-accent) 7%, var(--color-surface))
+    );
+    border: 1px solid var(--box-header-accent);
     border-radius: var(--radius-md);
   }
 
   .header[data-tone="alive"] {
-    border-color: var(--color-success);
+    --box-header-accent: var(--color-success);
   }
 
   .header[data-tone="warning"] {
-    border-color: var(--color-warning);
+    --box-header-accent: var(--color-warning);
   }
 
   .header[data-tone="dead"] {
-    border-color: var(--color-muted);
+    --box-header-accent: var(--color-muted);
   }
 
   .header :is(a, button, select):focus-visible {
@@ -34,56 +40,21 @@
     outline-offset: var(--space-half);
   }
 
-  .header[data-layout="desktop"] {
-    padding: var(--space-5) var(--space-6);
-  }
-
-  .header[data-layout="phone"] {
-    --dna-proof-control-height: var(--space-8);
-    padding: var(--space-2) var(--space-3);
-  }
-
   .grid {
-    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "identity tools"
-      "fields fields";
-    align-items: start;
-    gap: var(--space-4);
-  }
-
-  .header[data-layout="phone"] .grid {
-    gap: var(--space-2);
-  }
-
-  /* Tablet icon buttons need a row of their own on a narrow header. */
-  .header[data-layout="tablet"] .grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "identity" "tools" "fields";
-  }
-
-  /* Desktop: small QR, code and species on the left, actions on the right,
-     and the info row across the full width. */
-  .header[data-layout="desktop"] .grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "identity actions"
       "fields fields";
     align-items: center;
+    gap: var(--space-4);
   }
 
-  .header[data-layout="desktop"] .grid:has(> .tools) {
+  .grid:has(> .tools) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "tools identity actions"
       "fields fields fields";
-  }
-
-  .header:not([data-layout="desktop"]) .grid:not(:has(> .tools)) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "identity" "fields";
   }
 
   .identity {
@@ -112,37 +83,17 @@
   }
 
   .speciesLine {
+    /* Align optically with the slanted initial of the local code. */
     margin: var(--space-1) 0 0;
-  }
-
-  .header[data-layout="phone"] .speciesLine {
-    margin-top: 0;
+    margin-inline-start: 0.15em;
   }
 
   .tools {
     grid-area: tools;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .header[data-layout="tablet"] .tools {
-    justify-content: flex-start;
-  }
-
-  .tools :global(.row-action-menu-trigger) {
-    width: var(--touch-target);
-    min-width: var(--touch-target);
-    height: var(--touch-target);
-    min-height: var(--touch-target);
   }
 
   .qr {
     display: grid;
-    width: auto;
     min-height: 0;
     padding: 0;
     place-items: center;
@@ -156,70 +107,32 @@
     border-color: var(--color-primary);
   }
 
-  .header[data-layout="desktop"] .qr :global(.qr-label) {
-    --qr-label-image-size: var(--box-header-desktop-qr-image);
+  .qr :global(.qr-label) {
+    --qr-label-image-size: var(--box-header-qr-image);
     --qr-label-padding: var(--space-1);
-    width: var(--box-header-desktop-qr);
-    min-height: var(--box-header-desktop-qr);
+    width: var(--box-header-qr-size);
+    min-height: var(--box-header-qr-size);
   }
 
-  .header[data-layout="desktop"] .qr :global(.qr-label__image) {
-    width: var(--box-header-desktop-qr-image);
-    height: var(--box-header-desktop-qr-image);
+  .qr :global(.qr-label__image) {
+    width: var(--box-header-qr-image);
+    height: var(--box-header-qr-image);
   }
 
-  .header[data-layout="tablet"] .qr {
-    width: var(--box-header-tablet-target);
-    min-width: var(--box-header-tablet-target);
-    flex: 0 0 auto;
-  }
-
-  .header[data-layout="tablet"] .qr :global(.qr-label) {
-    --qr-label-image-size: var(--box-header-tablet-qr-image);
-    --qr-label-padding: var(--space-1);
-    width: var(--box-header-tablet-target);
-    min-height: var(--box-header-tablet-target);
-    background: var(--color-surface);
-  }
-
-  .header[data-layout="tablet"] .qr:hover :global(.qr-label) {
-    background: var(--color-surface);
-  }
-
-  .header[data-layout="tablet"] .qr :global(.qr-label__image) {
-    width: var(--box-header-tablet-qr-image);
-    height: var(--box-header-tablet-qr-image);
-  }
-
-  .tabletActions {
+  .actions {
+    --control-height: var(--control-height-base);
+    grid-area: actions;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: var(--space-2);
   }
 
-  .compactAction {
-    width: var(--box-header-tablet-target);
-    min-width: var(--box-header-tablet-target);
-    height: var(--box-header-tablet-target);
-    min-height: var(--box-header-tablet-target);
-    padding: 0;
-    color: var(--color-primary-hover);
-    border-radius: var(--radius-md);
+  .actions > button {
+    overflow-wrap: anywhere;
   }
 
-  .compactActionLabeled {
-    width: auto;
-    flex: 0 0 auto;
-    grid-auto-flow: row;
-    align-content: center;
-    gap: var(--space-1);
-    padding-inline: var(--space-3);
-    font-size: var(--font-size-ui-082);
-    font-weight: var(--font-weight-bold);
-    white-space: nowrap;
-  }
-
-  /* The more-actions trigger matches the buttons beside it. */
   .more :global(.row-action-menu-trigger) {
     width: var(--control-height);
     min-width: var(--control-height);
@@ -236,38 +149,14 @@
     border-color: var(--color-primary);
   }
 
-  .header[data-layout="tablet"] .more :global(.row-action-menu-trigger) {
-    width: var(--box-header-tablet-target);
-    min-width: var(--box-header-tablet-target);
-    height: var(--box-header-tablet-target);
-    border-radius: var(--radius-md);
-  }
-
-  /* Two columns on a narrow header, one aligned row once all fit. */
   .fields {
     grid-area: fields;
-    display: grid;
-    min-width: 0;
-    margin: 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .header[data-layout="phone"] .fields {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-    align-items: baseline;
-    gap: var(--space-2);
-    line-height: var(--line-height-compact);
-  }
-
-  /* Desktop keeps each field at its content width, left-aligned. */
-  .header[data-layout="desktop"] .fields {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-start;
-    column-gap: var(--space-8);
-    row-gap: var(--space-2);
+    align-items: flex-start;
+    min-width: 0;
+    margin: 0;
+    gap: var(--space-3) var(--space-8);
   }
 
   .field {
@@ -275,23 +164,13 @@
     min-width: 0;
     align-content: start;
     gap: var(--space-half);
-    padding: var(--space-2);
     overflow-wrap: anywhere;
   }
 
-  .header:is([data-layout="desktop"], [data-layout="phone"]) .field {
-    padding: 0;
-  }
-
-  .header[data-layout="phone"] .field {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: var(--space-1);
-  }
-
   .label {
-    color: var(--color-muted);
+    color: var(--box-header-secondary-ink);
     font-size: var(--font-size-ui-078);
+    line-height: var(--line-height-compact);
   }
 
   .label label {
@@ -304,35 +183,61 @@
     color: var(--color-ink);
     font-size: var(--font-size-ui-090);
     font-weight: var(--font-weight-semibold-strong);
+    line-height: var(--line-height-compact);
   }
 
-  .actions {
-    grid-area: actions;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
+  .header[data-layout="phone"] {
+    --dna-proof-control-height: var(--space-8);
+    padding: var(--space-3);
   }
 
-  .actions > button {
-    overflow-wrap: anywhere;
+  .header[data-layout="phone"] .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "fields";
+    gap: var(--space-1-5) var(--space-2);
+  }
+
+  .header[data-layout="phone"] .grid:has(> .tools) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity tools"
+      "fields fields";
+    align-items: start;
+  }
+
+  .header[data-layout="phone"] .tools :global(.row-action-menu-trigger) {
+    width: var(--control-height-base);
+    height: var(--control-height-base);
+    transform: translateY(
+      calc(
+        (var(--dna-proof-control-height) - var(--control-height-base)) / 2
+      )
+    );
+  }
+
+  .header[data-layout="phone"] .speciesLine {
+    margin-block-start: 0;
+  }
+
+  .header[data-layout="phone"] .label {
+    font-size: var(--font-size-ui-075);
+  }
+
+  .header[data-layout="phone"] .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .header[data-layout="phone"] .field {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
   }
 
   @container box-header (width >= 36rem) {
     .code {
       font-size: var(--font-size-ui-150);
-    }
-
-    /* One row of content-sized columns spread across the header. */
-    .fields {
-      grid-template-columns: repeat(5, auto);
-      justify-content: space-between;
-    }
-
-    .header[data-layout="tablet"] .grid:has(> .tools) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "identity tools" "fields fields";
     }
   }
 
@@ -342,14 +247,14 @@
     }
   }
 
-  /* Narrow desktop: actions move under the identity instead of squeezing it. */
-  @container box-header (width < 48rem) {
-    .header[data-layout="desktop"] .grid {
+  /* On narrow non-phone headers, move actions without moving the QR. */
+  @container box-header (width < 36rem) {
+    .header:not([data-layout="phone"]) .grid {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "identity" "actions" "fields";
     }
 
-    .header[data-layout="desktop"] .grid:has(> .tools) {
+    .header:not([data-layout="phone"]) .grid:has(> .tools) {
       grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas:
         "tools identity"
@@ -357,8 +262,16 @@
         "fields fields";
     }
 
-    .header[data-layout="desktop"] .actions {
+    .actions {
       justify-content: flex-start;
+    }
+  }
+}
+
+@layer print {
+  @media print {
+    .header {
+      background: var(--color-surface);
     }
   }
 }

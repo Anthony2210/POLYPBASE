@@ -74,7 +74,7 @@ for (const language of ['fr', 'en']) {
     );
     assert.deepEqual(
       Array.from(boxActions({ language, active: false }), (item) => item.label),
-      ['qrLabelTitle', 'moveAction', 'boxActivateAction'].map(
+      ['qrLabelTitle', 'boxActivateAction'].map(
         (key) => catalogues[language][key],
       ),
     );
@@ -125,32 +125,13 @@ test('the header QR resolves its image in the organization context', () => {
   );
 });
 
-test('Box tablet actions preserve minimum targets and long-label safeguards', () => {
+test('Box actions preserve long-label safeguards and share the control height', () => {
   const header = readBoxHeaderCss();
-  const qrCss = read('../src/styles/components/qr-label.css');
-  const compact = header.match(/\.compactAction \{([^}]+)\}/)?.[1];
-  assert.ok(compact);
-  for (const property of ['width', 'min-width', 'height', 'min-height'])
-    assert.match(compact, new RegExp(`${property}: 64px`));
-  const labeled = header.match(/\.compactActionLabeled \{([^}]+)\}/)?.[1];
-  assert.ok(labeled);
-  assert.match(labeled, /flex: 0 0 auto;/);
-  assert.match(labeled, /white-space: nowrap;/);
-  assert.doesNotMatch(labeled, /(?:min-width|height|min-height):|overflow:/);
-  const tabletQrWidth = Number(
-    header.match(
-      /\.header\[data-layout="tablet"\] \.qr \{\s*width: (\d+)px/,
-    )?.[1],
+  assert.match(
+    header,
+    /\.actions \{[^}]*--control-height: var\(--control-height-base\)/,
   );
-  const desktopQrWidth = Number(
-    qrCss.match(/\.qr-label--trigger \{[^}]*width: (\d+)px/)?.[1],
-  );
-  assert.equal(tabletQrWidth, 64);
-  assert.ok(tabletQrWidth < desktopQrWidth);
-  assert.equal(
-    Number(compact.match(/(?:^|\s)width: (\d+)px/)?.[1]),
-    tabletQrWidth,
-  );
+  assert.match(header, /\.actions > button \{[^}]*overflow-wrap: anywhere/);
   // Header actions are text buttons: no glyph import remains.
   assert.doesNotMatch(headerSource, /from 'lucide-react'/);
   assert.match(

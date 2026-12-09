@@ -1,18 +1,57 @@
 @layer components {
-  .select {
-    inline-size: auto;
+  .control {
+    position: relative;
+    display: inline-block;
+    min-inline-size: var(--control-height-base);
     max-inline-size: 100%;
-    min-block-size: var(--space-8);
-    padding: 0 var(--space-2);
-    color: var(--color-ink);
-    background: var(--color-surface-subtle);
-    font-size: var(--font-size-ui-090);
-    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  .display {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .display svg {
+    flex: none;
+  }
+
+  /* The native select owns focus and pointer input; its hit area extends up
+     into the label space without changing the value row's baseline. */
+  .select {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    min-block-size: var(--control-height-base);
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .select option {
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-regular);
+  }
+
+  .control:has(.select:focus-visible) .display {
+    outline: var(--space-half) solid var(--color-primary);
+    outline-offset: var(--space-half);
+  }
+
+  @media (hover: hover) {
+    .control:has(.select:hover:not(:disabled)) .day {
+      text-decoration: underline dashed;
+      text-underline-offset: var(--space-half);
+    }
   }
 
   @media (pointer: coarse) {
     .select {
-      min-block-size: var(--control-height-base);
       font-size: var(--font-size-mobile-input);
     }
   }
