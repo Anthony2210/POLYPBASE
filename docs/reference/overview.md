@@ -65,6 +65,9 @@ viewport-activated charts. The daily and historical reads use the selected
 range and reuse completed coverage. The setpoint read runs once per box
 projection rather than per zoom, and a failure leaves the measured series
 available. Changing the institution or disposing a chart cancels its requests.
+The shared period selector shows the selected dates next to the slider. It
+keeps the accessible period label but no longer displays a caption; the unused
+`chartFullHistory` translation was retired.
 
 ## Weekly planning
 
@@ -143,6 +146,7 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 ```json
 {
   "planning": {
+    "reference_date": "2025-12-30",
     "current_week": "2026-W01",
     "previous_week": "2025-W52",
     "counters": {"to_record": 1, "done": 1, "anomalies": 3}
@@ -162,10 +166,39 @@ has some, and one loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated
-per-box fields. Anomalies show both missed week IDs on one card when applicable.
-The default grouping follows the planned weekday, Monday to Sunday, with an
-unscheduled group last. Users can switch to location, species, or no grouping;
-the choice is not persisted. Chart dates affect chart display and record-date
-sorting only, not weekly status.
+per-box fields. Counters use horizontal status gradients. Cards keep a neutral
+header and use a matching border for an anomaly, a due record, or a completed
+week. An anomaly can mark a card even when the box has no planned day.
+Affected cards include a visually hidden status label.
+The default grouping starts on `planning.reference_date`, the Europe/Paris
+calendar date used to compute weekly status. This date is also returned in
+planning-only reads and weekday write snapshots. Planned days run from today
+through Sunday, then Monday through yesterday. Unscheduled boxes remain visible
+at the end without a group heading. Users can switch to location, species, or
+no grouping; the choice is not persisted. All groupings put boxes without a
+record this week first, including unrecorded anomalies. The selected sort order
+still applies within each part. Chart dates affect chart display and record-date
+sorting only, not weekly status. Cards show the planned day as text when grouped
+by location and show the location in all other groupings. Day and location group
+headings show recorded boxes over the number of boxes in the group.
 
-To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).
+Institution admins can turn on **Edit planning** on desktop only.
+The compact editor includes every active box and reuses the Overview filter bar.
+Species and location selections appear directly in their dropdowns and combine
+with search. Each editor group also puts unrecorded boxes first. Clicking a
+weekday or no day applies it to that box immediately, with no confirmation or
+bulk selector. The existing bulk API is unchanged, and the normal view keeps
+weekday labels read-only. The audited single-box PATCH returns the compact
+planning snapshot for the active institution, including statuses and counters.
+The client reuses loaded chart data and only reloads the full Overview if the
+snapshot's active box IDs changed.
+If only the refresh fails, retry the read, not the write.
+See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
+
+The print action is also desktop-only and restricted to institution admins.
+It prints the institution name above an A4 landscape table with populated
+weekdays as columns and populated locations as rows. The rows follow Overview
+location order, with unlocated boxes last. Each cell lists sorted box codes,
+and unscheduled boxes are omitted. On additional pages, the day header repeats
+and rows that fit on a page stay together. The print date appears at the same
+position at the bottom of every page.

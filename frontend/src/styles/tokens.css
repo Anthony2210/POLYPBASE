@@ -3,6 +3,7 @@
 
   /* Private color palette. Steps preserve the existing light theme, not a new scale. */
   --palette-neutral-0: #ffffff;
+  --palette-neutral-1000: #000000;
   --palette-slate-25: #f7fafb;
   --palette-slate-50: #f4f7f9;
   --palette-slate-100: #e7eef1;
@@ -93,6 +94,7 @@
   --color-muted: var(--palette-slate-500);
   --color-page: var(--palette-slate-50);
   --color-surface: var(--palette-neutral-0);
+  --color-print-ink: var(--palette-neutral-1000);
   --color-surface-subtle: var(--palette-slate-25);
   --color-surface-info: var(--palette-cyan-50);
   --color-line: var(--palette-slate-200);

@@ -33,6 +33,7 @@ import type { AdminSectionKey } from './components/AdminView';
 import {
   adminSpeciesPath,
   type AdminSpeciesTarget,
+  boxSpeciesTarget,
 } from './utils/speciesCatalog';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
 import BoxPage from './components/BoxPage';
@@ -79,6 +80,7 @@ import type {
   LineageGraph,
   Organization,
   OverviewResponse,
+  OverviewBox,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -224,6 +226,20 @@ type AppData = {
   profile: UserProfile | null;
 };
 
+const OVERVIEW_PATH = '/api/overview/active-boxes/?months=3&history=full';
+
+function withOverviewHistory(overview: OverviewResponse): OverviewResponse {
+  return {
+    ...overview,
+    results: overview.results.map((box) => ({
+      ...box,
+      history_start_date: overview.history_start_date,
+      history_end_date: overview.history_end_date,
+      history_complete: overview.complete_history === true,
+    })),
+  };
+}
+
 type ApplicationError = {
   message: string;
   requiresAuthentication: boolean;
@@ -365,6 +381,9 @@ export default function App() {
   const [refreshRecovery, setRefreshRecovery] =
     useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
+  const [overviewPlanningWrite, setOverviewPlanningWrite] = useState<
+    number | null
+  >(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh-recovery flags are scoped to the organization; any other change must not discard an in-flight recovery.
   useEffect(() => {
@@ -1212,21 +1231,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>(
-          '/api/overview/active-boxes/?months=3&history=full',
-        );
+        const overview = await apiGet<OverviewResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: {
-            ...overview,
-            results: overview.results.map((box) => ({
-              ...box,
-              history_start_date: overview.history_start_date,
-              history_end_date: overview.history_end_date,
-              history_complete: overview.complete_history === true,
-            })),
-          },
+          overview: withOverviewHistory(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -2190,6 +2199,71 @@ export default function App() {
     assertCurrent();
   }
 
+  async function updateOverviewPlanning(
+    boxId: number,
+    plannedWeekday: PlannedWeekday | null,
+  ) {
+    const { apiPatch, apiGet, assertCurrent, setData } =
+      getOperationRequests(operationGeneration);
+    const previousOverview = data.overview;
+    assertCurrent();
+    setOverviewPlanningWrite(operationGeneration);
+    try {
+      const update = await apiPatch<{
+        planning: OverviewResponse['planning'];
+        results: Pick<
+          OverviewBox,
+          | 'id'
+          | 'planned_weekday'
+          | 'weekly_status'
+          | 'recorded_current_week'
+          | 'missed_weeks'
+        >[];
+      }>(`/api/boxes/${boxId}/planned-weekday/?return=planning`, {
+        planned_weekday: plannedWeekday,
+      });
+      assertCurrent();
+      invalidateBoxDetail(boxId, operationGeneration);
+      setData((current) => {
+        const boxDetails = { ...current.boxDetails };
+        delete boxDetails[boxId];
+        return { ...current, boxDetails };
+      });
+
+      await refreshAfterMutation(async () => {
+        const byId = new Map(
+          (update.results ?? []).map((box) => [box.id, box]),
+        );
+        const overview =
+          previousOverview &&
+          update.planning &&
+          previousOverview.results.length === byId.size &&
+          previousOverview.results.every((box) => byId.has(box.id))
+            ? {
+                ...previousOverview,
+                planning: update.planning,
+                results: previousOverview.results.map((box) => ({
+                  ...box,
+                  ...byId.get(box.id),
+                })),
+              }
+            : withOverviewHistory(
+                await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+              );
+        // Another mutation can invalidate the Overview while this read is pending.
+        setData((current) =>
+          current.overview === previousOverview
+            ? { ...current, overview }
+            : current,
+        );
+      }, assertCurrent);
+    } finally {
+      setOverviewPlanningWrite((current) =>
+        current === operationGeneration ? null : current,
+      );
+    }
+  }
+
   async function correctMovement(
     boxId: number,
     movementId: number,
@@ -3062,6 +3136,7 @@ export default function App() {
         {demoBanner}
         {!isBoxRoute &&
         !isZoneRoute &&
+        activeTab !== 'overview' &&
         !(
           activeTab === 'admin' &&
           route.adminSection === 'species' &&
@@ -3218,6 +3293,20 @@ export default function App() {
                 <OverviewView
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
+                  institutionName={activeOrganization?.name ?? ''}
+                  speciesTarget={(id) =>
+                    boxSpeciesTarget(canUseAdmin && isDesktopApp, id)
+                  }
+                  onOpenSpecies={openAdminSpecies}
+                  onQuickSavePlanning={
+                    hasAdminRole && isDesktopApp
+                      ? updateOverviewPlanning
+                      : undefined
+                  }
+                  awaitingPlanningRefresh={
+                    refreshRecovery != null ||
+                    overviewPlanningWrite === operationGeneration
+                  }
                   overview={data.overview}
                   isLoading={isLoading || isOverviewLoading}
                   language={language}

@@ -293,23 +293,7 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "chartFullHistory": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "0dd29de4afba65c03f47178ca1c7af913c82cfcb8b964b159c2a4aa6260a9377",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "0dd29de4afba65c03f47178ca1c7af913c82cfcb8b964b159c2a4aa6260a9377",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "0036ce42c23ef3b72a087338109fb1bba69cab84dd3d6adb1778e0de7dd8fbf7",
-      "reviewer": "japanese-reviewer"
-    }
-  },
+
   "chartMissingReading": {
     "fr": {
       "status": "validated",

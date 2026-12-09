@@ -78,6 +78,7 @@ export default function BoxTrackingPreview({
   boxId,
   code,
   speciesName,
+  inventoryLink,
   language,
   onOpenBox,
   t,
@@ -85,6 +86,7 @@ export default function BoxTrackingPreview({
   boxId: number;
   code: string;
   speciesName?: string;
+  inventoryLink?: boolean;
   language: Language;
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
@@ -140,7 +142,11 @@ export default function BoxTrackingPreview({
     <>
       <a
         ref={anchorRef}
-        className="box-tracking-preview-link"
+        className={
+          inventoryLink
+            ? 'box-tracking-preview-link inventory-box-link'
+            : 'box-tracking-preview-link'
+        }
         href={`/boxes/${encodeURIComponent(code)}`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}

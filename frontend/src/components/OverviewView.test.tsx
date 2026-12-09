@@ -1,9 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { OverviewBox, OverviewResponse } from '../types';
+import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import OverviewView from './OverviewView';
+import OverviewPlanningPrint from './OverviewPlanningPrint';
 
 vi.mock('./BiologicalTrendChart', () => ({ default: () => null }));
 vi.mock('../hooks/useTemperatureChartActivation', () => ({
@@ -42,7 +45,7 @@ function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
 }
 
 const missed = box(1, {
-  planned_weekday: 1,
+  planned_weekday: null,
   weekly_status: 'missed',
   missed_weeks: ['2026-W01', '2025-W52'],
 });
@@ -75,6 +78,7 @@ const overview: OverviewResponse = {
   ...history,
   months: 3,
   planning: {
+    reference_date: '2025-12-30',
     current_week: '2026-W01',
     previous_week: '2025-W52',
     counters: { to_record: 1, done: 2, anomalies: 3 },
@@ -100,14 +104,14 @@ const props = {
 
 function visibleCodes() {
   return screen
-    .queryAllByRole('button', { name: /^DEMO-\d+/ })
+    .queryAllByRole('link', { name: /^DEMO-\d+/ })
     .map((element) => element.textContent?.match(/DEMO-\d+/)?.[0]);
 }
 
 function headingNames() {
   return screen
-    .getAllByRole('heading', { level: 2 })
-    .map((node) => node.textContent);
+    .queryAllByRole('heading', { level: 2 })
+    .map((node) => node.firstChild?.textContent);
 }
 
 it('uses the shared species label on the existing box navigation button', async () => {
@@ -127,40 +131,21 @@ it('uses the shared species label on the existing box navigation button', async 
 it('filters by server status and counts box–week anomalies, not distinct cards', async () => {
   const user = userEvent.setup();
   render(<OverviewView {...props} overview={overview} />);
-  expect(headingNames()).toEqual([
-    'Par emplacement',
-    'lundi',
-    'mardi',
-    'dimanche',
-    'Sans jour',
-  ]);
+  expect(headingNames()).toEqual(['mardi', 'dimanche', 'lundi']);
   expect(visibleCodes()).toEqual([
-    'DEMO-1',
-    'DEMO-6',
     'DEMO-2',
     'DEMO-3',
-    'DEMO-4',
+    'DEMO-6',
+    'DEMO-1',
     'DEMO-5',
+    'DEMO-4',
   ]);
-  expect(screen.getByText('Prévu')).toBeTruthy();
-  const zoneProgress = screen.getByRole('region', { name: 'Par emplacement' });
-  const rackProgress = within(zoneProgress).getByRole('button', {
-    name: /^Demo rack/,
-  });
-  expect(rackProgress.textContent).toContain(
-    `1 ${props.t('overviewZoneRemaining')}`,
+  expect(screen.getByRole('heading', { name: /^lundi/ }).textContent).toContain(
+    '(1/1)',
   );
-  expect(rackProgress.textContent).toContain('1/4');
-  expect(
-    within(zoneProgress).queryByText(props.t('overviewZoneUpToDate')),
-  ).not.toBeNull();
-  const coldRackProgress = within(zoneProgress).getByRole('button', {
-    name: /^Demo cold rack/,
-  });
-  expect(coldRackProgress.textContent).not.toContain(
-    props.t('overviewZoneUpToDate'),
-  );
-
+  expect(screen.queryByText('Prévu')).toBeNull();
+  expect(screen.queryByText('Sans jour')).toBeNull();
+  expect(screen.queryByText(/\d{4}-W\d{2}/)).toBeNull();
   await user.click(
     screen.getByRole('button', { name: 'Fait: 2', pressed: false }),
   );
@@ -170,12 +155,18 @@ it('filters by server status and counts box–week anomalies, not distinct cards
       .classList.contains('is-active'),
   ).toBe(true);
   expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-4']);
-  expect(headingNames()).toContain('Sans jour');
+  expect(headingNames()).toEqual(['lundi']);
 
   await user.click(screen.getByRole('button', { name: 'Anomalies: 3' }));
-  expect(visibleCodes()).toEqual(['DEMO-1', 'DEMO-6']);
-  expect(screen.getByText('Semaines : 2026-W01, 2025-W52')).toBeTruthy();
-  expect(screen.getByText('Semaines : 2025-W52')).toBeTruthy();
+  expect(visibleCodes()).toEqual(['DEMO-6', 'DEMO-1']);
+  expect(headingNames()).toEqual(['lundi']);
+  expect(screen.queryByText(/manquants?/)).toBeNull();
+  expect(
+    screen
+      .getByRole('link', { name: 'DEMO-1' })
+      .closest('article')
+      ?.classList.contains('is-missed'),
+  ).toBe(true);
 
   await user.click(screen.getByRole('button', { name: 'À relever: 1' }));
   expect(visibleCodes()).toEqual(['DEMO-2']);
@@ -183,11 +174,6 @@ it('filters by server status and counts box–week anomalies, not distinct cards
   await user.click(
     screen.getByRole('button', { name: 'À relever: 1', pressed: true }),
   );
-  await user.click(coldRackProgress);
-  expect(coldRackProgress.getAttribute('aria-pressed')).toBe('true');
-  expect(visibleCodes()).toEqual(['DEMO-3']);
-  await user.click(coldRackProgress);
-  expect(coldRackProgress.getAttribute('aria-pressed')).toBe('false');
   expect(visibleCodes()).toHaveLength(6);
 });
 
@@ -197,28 +183,248 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
   const control = screen.getByRole('combobox', { name: 'Regrouper' });
   await user.selectOptions(control, 'location');
   expect(headingNames()).toEqual([
-    'Par emplacement',
     'Demo cold rack',
     'Demo rack',
     props.t('noZone'),
   ]);
+  expect(
+    screen.getByRole('heading', { name: /^Demo rack/ }).textContent,
+  ).toContain('(1/4)');
   expect(visibleCodes()[0]).toBe('DEMO-3');
   expect(visibleCodes().slice(-1)).toEqual(['DEMO-4']);
 
   await user.selectOptions(control, 'species');
-  expect(headingNames()).toEqual([
-    'Par emplacement',
-    'Demo species A',
-    'Demo species B',
-  ]);
+  expect(headingNames()).toEqual(['Demo species A', 'Demo species B']);
   expect(visibleCodes().slice(-1)).toEqual(['DEMO-3']);
 
   await user.selectOptions(control, 'none');
-  expect(headingNames()).toEqual(['Par emplacement']);
+  expect(headingNames()).toEqual([]);
   expect(visibleCodes()).toHaveLength(6);
   await user.click(screen.getByRole('button', { name: 'Réinitialiser' }));
-  expect(headingNames()).toContain('Sans jour');
+  expect(headingNames()).toEqual(['mardi', 'dimanche', 'lundi']);
 });
+
+it.each([
+  [
+    '2025-12-29',
+    ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+  ],
+  [
+    '2025-12-31',
+    ['mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche', 'lundi', 'mardi'],
+  ],
+  [
+    '2026-01-04',
+    ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  ],
+])('starts day groups at the server date %s', (referenceDate, weekdays) => {
+  render(
+    <OverviewView
+      {...props}
+      overview={{
+        ...overview,
+        planning: { ...overview.planning, reference_date: referenceDate },
+        results: [
+          missed,
+          ...PLANNED_WEEKDAYS.map((day) =>
+            box(day + 10, { planned_weekday: day }),
+          ),
+        ],
+      }}
+    />,
+  );
+  expect(headingNames()).toEqual(weekdays);
+  expect(visibleCodes()).toHaveLength(8);
+  expect(visibleCodes().slice(-1)).toEqual(['DEMO-1']);
+});
+
+it.each([false, true])(
+  'keeps the existing order within unrecorded and recorded boxes (editor: %s)',
+  async (editor) => {
+    const user = userEvent.setup();
+    const results = [
+      box(4, {
+        planned_weekday: 2,
+        weekly_status: 'missed',
+        missed_weeks: ['2026-W01'],
+      }),
+      box(3, { planned_weekday: 2, recorded_current_week: true }),
+      box(2, { planned_weekday: 2 }),
+      box(1, {
+        planned_weekday: 2,
+        recorded_current_week: true,
+        missed_weeks: ['2025-W52'],
+      }),
+    ];
+    render(
+      <OverviewView
+        {...props}
+        overview={{ ...overview, results }}
+        onQuickSavePlanning={vi.fn()}
+      />,
+    );
+    if (editor) await openEditor(user);
+    const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
+    for (const mode of ['weekday', 'location', 'species', 'none']) {
+      await user.selectOptions(grouping, mode);
+      expect(visibleCodes()).toEqual(['DEMO-2', 'DEMO-4', 'DEMO-1', 'DEMO-3']);
+    }
+  },
+);
+
+it('prints populated location rows and day columns with codes sorted in each cell', () => {
+  render(
+    <OverviewPlanningPrint
+      institution="Demo Lab"
+      t={props.t}
+      boxes={[
+        box(10, { planned_weekday: 1, thermal_zone: rack }),
+        box(2, { planned_weekday: 1, thermal_zone: rack }),
+        box(3, { planned_weekday: 1, thermal_zone: null }),
+        box(4, { planned_weekday: 1, thermal_zone: coldRack }),
+        box(5, { planned_weekday: 7, thermal_zone: coldRack }),
+        box(6, {
+          planned_weekday: null,
+          thermal_zone: { id: 8, name: 'Only unscheduled' },
+        }),
+      ]}
+    />,
+  );
+  expect(
+    screen.getAllByRole('columnheader').map((header) => header.textContent),
+  ).toEqual(['lundi', 'dimanche']);
+  expect(
+    screen.getAllByRole('rowheader').map((header) => header.textContent),
+  ).toEqual(['Demo cold rack', 'Demo rack', 'Sans emplacement']);
+  const cellsByLocation = screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) =>
+          within(cell)
+            .queryAllByRole('listitem')
+            .map((item) => item.textContent),
+        ),
+    );
+  expect(cellsByLocation).toEqual([
+    [['DEMO-4'], ['DEMO-5']],
+    [['DEMO-2', 'DEMO-10'], []],
+    [['DEMO-3'], []],
+  ]);
+  expect(screen.queryByText('Only unscheduled')).toBeNull();
+  expect(screen.queryByText('DEMO-6')).toBeNull();
+});
+
+it('prints many codes in one cell without an unneeded no-location row', () => {
+  const boxes = Array.from({ length: 60 }, (_, i) =>
+    box(60 - i, { planned_weekday: 3, thermal_zone: rack }),
+  );
+  render(
+    <OverviewPlanningPrint
+      institution="Demo Lab"
+      t={props.t}
+      boxes={[...boxes, box(61, { planned_weekday: null, thermal_zone: null })]}
+    />,
+  );
+  expect(
+    screen.getAllByRole('columnheader').map((header) => header.textContent),
+  ).toEqual(['mercredi']);
+  expect(
+    screen.getAllByRole('rowheader').map((header) => header.textContent),
+  ).toEqual(['Demo rack']);
+  const cell = within(screen.getAllByRole('row')[1]).getByRole('cell');
+  expect(
+    within(cell)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(Array.from({ length: 60 }, (_, i) => `DEMO-${i + 1}`));
+  expect(screen.getByText(/^Imprimé le /)).toBeTruthy();
+});
+
+it('keeps status text screen-reader only and shares species link styling between modes', async () => {
+  const user = userEvent.setup();
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={vi.fn()}
+      speciesTarget={() => ({ kind: 'historical', id: 8 })}
+      onOpenSpecies={vi.fn()}
+    />,
+  );
+  expect(
+    cardFor('DEMO-1')
+      .getByText(props.t('overviewAnomalies'))
+      .classList.contains('sr-only'),
+  ).toBe(true);
+  const linkClass = cardFor('DEMO-1').getByRole('link', {
+    name: 'Demo species A',
+  }).className;
+  expect(linkClass).toBe('overview-species-link');
+  await openEditor(user);
+  expect(
+    screen
+      .getAllByRole('link', { name: 'Demo species A' })
+      .every((node) => node.className === linkClass),
+  ).toBe(true);
+});
+
+function cardFor(code: string) {
+  return within(
+    screen.getByRole('link', { name: code }).closest('article') as HTMLElement,
+  );
+}
+
+it.each([false, true])(
+  'shows read-only weekdays in the normal view (admin: %s)',
+  async (admin) => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <OverviewView
+        {...props}
+        overview={overview}
+        onQuickSavePlanning={admin ? vi.fn() : undefined}
+      />,
+    );
+    expect(
+      Boolean(
+        screen.queryByRole('button', { name: props.t('overviewPlanningEdit') }),
+      ),
+    ).toBe(admin);
+    expect(
+      Boolean(
+        screen.queryByRole('button', {
+          name: props.t('overviewPlanningPrint'),
+        }),
+      ),
+    ).toBe(admin);
+    expect(Boolean(container.querySelector('.overview-print-plan'))).toBe(
+      admin,
+    );
+    const grouping = screen.getByRole('combobox', { name: 'Regrouper' });
+    for (const mode of ['weekday', 'species', 'none']) {
+      await user.selectOptions(grouping, mode);
+      expect(
+        cardFor('DEMO-2').getByRole('button', { name: 'Demo rack' }),
+      ).toBeTruthy();
+      expect(cardFor('DEMO-4').getByText(props.t('noZone'))).toBeTruthy();
+    }
+    await user.selectOptions(grouping, 'location');
+    expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
+    expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
+    expect(
+      cardFor('DEMO-2').queryByRole('button', { name: /mardi/ }),
+    ).toBeNull();
+    expect(cardFor('DEMO-2').queryByText('Demo rack')).toBeNull();
+    expect(
+      cardFor('DEMO-2').queryByRole('group', {
+        name: props.t('overviewPlanningBoxDay').replace('{box}', 'DEMO-2'),
+      }),
+    ).toBeNull();
+  },
+);
 
 it('drops an inactive box and its misses when the server omits it from the active overview', async () => {
   const user = userEvent.setup();
@@ -243,4 +449,75 @@ it('drops an inactive box and its misses when the server omits it from the activ
     screen.getByRole('button', { name: 'Anomalies: 1', pressed: true }),
   ).toBeTruthy();
   expect(visibleCodes()).toEqual(['DEMO-6']);
+});
+
+async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole('button', {
+      name: /modifier le planning/i,
+      pressed: false,
+    }),
+  );
+}
+
+it('saves a single day directly and highlights it before the request returns', async () => {
+  const user = userEvent.setup();
+  let reject = (_error: Error) => {};
+  const save = vi.fn(
+    () =>
+      new Promise<void>((_resolve, fail) => {
+        reject = fail;
+      }),
+  );
+  render(
+    <OverviewView {...props} overview={overview} onQuickSavePlanning={save} />,
+  );
+  await openEditor(user);
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  const picker = within(screen.getByRole('group', { name: /DEMO-1/ }));
+  const monday = picker.getByRole('button', { name: 'lundi' });
+  await user.click(monday);
+  expect(save).toHaveBeenCalledExactlyOnceWith(1, 1);
+  expect(monday.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  reject(new ApiError(403, 'Denied'));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    props.t('plannedWeekdayForbidden'),
+  );
+  expect(
+    picker.getByRole('button', { name: 'Aucun jour', pressed: true }),
+  ).toBeTruthy();
+});
+
+it('combines species, location and search with plain select values', async () => {
+  const user = userEvent.setup();
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={vi.fn()}
+    />,
+  );
+  await openEditor(user);
+  const species = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: props.t('commonSpecies'),
+  });
+  const location = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: props.t('zoneLabel'),
+  });
+  await user.selectOptions(species, 'Demo species B');
+  await user.selectOptions(location, '2');
+  expect(visibleCodes()).toEqual(['DEMO-3']);
+  expect(species.value).toBe('Demo species B');
+  expect(location.value).toBe('2');
+  expect(
+    screen.queryByRole('button', { name: /Demo species B|Demo cold rack/ }),
+  ).toBeNull();
+  const search = screen.getByRole('searchbox');
+  await user.type(search, 'DEMO-2');
+  expect(visibleCodes()).toEqual([]);
+  await user.click(
+    screen.getByRole('button', { name: props.t('overviewResetFilters') }),
+  );
+  expect(visibleCodes()).toHaveLength(6);
 });

@@ -882,7 +882,7 @@ class BoxBulkPlannedWeekdaySerializer(BoxPlannedWeekdaySerializer):
     box_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
         allow_empty=False,
-        max_length=100,
+        max_length=500,
     )
 
     def validate_box_ids(self, box_ids):

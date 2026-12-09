@@ -78,11 +78,7 @@ export const boxSheet = {
     en: 'End of displayed period',
     ja: '表示期間の終了日',
   },
-  chartFullHistory: {
-    fr: 'Tout l’historique',
-    en: 'Full history',
-    ja: '全履歴',
-  },
+
   chartMissingReading: {
     fr: 'Période sans relevé',
     en: 'Period without records',

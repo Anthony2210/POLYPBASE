@@ -803,6 +803,7 @@ export default function BoxInventoryAdminSection({
                   <BoxTrackingPreview
                     boxId={box.id}
                     code={box.global_code}
+                    inventoryLink
                     speciesName={box.species.scientific_name}
                     language={language}
                     onOpenBox={onOpenBox}
