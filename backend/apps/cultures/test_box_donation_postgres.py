@@ -25,7 +25,14 @@ from apps.taxonomy.models import GlobalStrainIdentity, Species, Strain
 from . import box_donation
 from .box_donation import DonationError
 from .box_ownership import enroll_origin_box_as_admin
-from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, GlobalBoxIdentity
+from .models import (
+    Box,
+    BoxDonationProposal,
+    BoxGlobalIdentity,
+    BoxOwnershipEpisode,
+    GlobalBoxIdentity,
+    new_box_global_identity,
+)
 
 WAIT = 20
 
@@ -38,10 +45,14 @@ def _worker(function):
             return ("refused", error.code)
         finally:
             connections.close_all()
+
     return run
 
 
-@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks and partial unique indexes.")
+@skipUnless(
+    connection.vendor == "postgresql",
+    "Requires PostgreSQL row locks and partial unique indexes.",
+)
 class BoxDonationPostgresTests(TransactionTestCase):
     def setUp(self):
         User = get_user_model()
@@ -52,17 +63,29 @@ class BoxDonationPostgresTests(TransactionTestCase):
         self.admin2 = User.objects.create_user(username="pg-don-admin2", password="pw")
         for user in (self.admin, self.admin2):
             OrganizationMembership.objects.create(
-                user=user, organization=self.org_a, role=OrganizationMembership.Role.ADMIN,
+                user=user,
+                organization=self.org_a,
+                role=OrganizationMembership.Role.ADMIN,
             )
         species = Species.objects.create(scientific_name="PG donation species")
         self.strain = Strain.objects.create(
-            species=species, organization=self.org_a, code="PGD-AAA-1",
+            species=species,
+            organization=self.org_a,
+            code="PGD-AAA-1",
             global_identity=GlobalStrainIdentity.objects.create(),
         )
         self.box = Box.objects.create(
-            organization=self.org_a, strain=self.strain, global_code="PGD-AAA-1.001", box_number="001",
+            organization=self.org_a,
+            strain=self.strain,
+            global_code="PGD-AAA-1.001",
+            box_number="001",
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
-        BiologicalMeasurement.objects.create(box=self.box, measured_on=date(2026, 3, 2), polyp_count=0)
+        BiologicalMeasurement.objects.create(
+            box=self.box, measured_on=date(2026, 3, 2), polyp_count=0
+        )
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.addCleanup(self.pool.shutdown, wait=True)
 
@@ -86,12 +109,15 @@ class BoxDonationPostgresTests(TransactionTestCase):
                 barrier.wait(WAIT)
             with transaction.atomic():
                 episode, created = enroll_origin_box_as_admin(
-                    actor=self.admin, organization=self.org_a, box=self.box,
+                    actor=self.admin,
+                    organization=self.org_a,
+                    box=self.box,
                 )
                 if hold is not None:
                     hold.set()
                     release.wait(WAIT)
             return (episode.pk, created)
+
         return run
 
     def test_enrollment_waiting_on_the_box_lock_does_not_audit_again(self):
@@ -109,28 +135,42 @@ class BoxDonationPostgresTests(TransactionTestCase):
         self.assertEqual([r[1][1] for r in results], [True, False])
         self.assertEqual(GlobalBoxIdentity.objects.count(), 1)
         self.assertEqual(BoxOwnershipEpisode.objects.count(), 1)
-        self.assertEqual(AuditLog.objects.filter(object_type="global_box_identity").count(), 1)
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="global_box_identity").count(), 1
+        )
 
     def test_simultaneous_enrollments_audit_exactly_once(self):
         barrier = threading.Barrier(2)
-        futures = [self.pool.submit(_worker(self.enroll(barrier=barrier))) for _ in range(2)]
+        futures = [
+            self.pool.submit(_worker(self.enroll(barrier=barrier))) for _ in range(2)
+        ]
         results = [f.result(WAIT) for f in futures]
         self.assertEqual([r[0] for r in results], ["ok", "ok"])
         self.assertEqual(results[0][1][0], results[1][1][0])
         self.assertEqual(sorted(r[1][1] for r in results), [False, True])
         self.assertEqual(GlobalBoxIdentity.objects.count(), 1)
         self.assertEqual(BoxOwnershipEpisode.objects.count(), 1)
-        self.assertEqual(AuditLog.objects.filter(object_type="global_box_identity").count(), 1)
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="global_box_identity").count(), 1
+        )
 
     def test_concurrent_proposals_audit_one_enrollment(self):
         barrier = threading.Barrier(2)
         futures = [
-            self.pool.submit(self.create(self.admin, self.payload(self.org_b), barrier)),
-            self.pool.submit(self.create(self.admin2, self.payload(self.org_c), barrier)),
+            self.pool.submit(
+                self.create(self.admin, self.payload(self.org_b), barrier)
+            ),
+            self.pool.submit(
+                self.create(self.admin2, self.payload(self.org_c), barrier)
+            ),
         ]
         self.assertEqual(sorted(f.result(WAIT)[0] for f in futures), ["ok", "refused"])
-        self.assertEqual(AuditLog.objects.filter(object_type="global_box_identity").count(), 1)
-        self.assertEqual(AuditLog.objects.filter(object_type="box_donation_proposal").count(), 1)
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="global_box_identity").count(), 1
+        )
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="box_donation_proposal").count(), 1
+        )
 
     def payload(self, destination, request_id=None):
         return {
@@ -138,7 +178,9 @@ class BoxDonationPostgresTests(TransactionTestCase):
             "source_box_id": self.box.pk,
             "destination_institution_id": str(destination.portable_id),
             "history_verified": True,
-            "history_sha256": box_donation.source_history_reference(self.org_a, self.box)["sha256"],
+            "history_sha256": box_donation.source_history_reference(
+                self.org_a, self.box
+            )["sha256"],
         }
 
     def create(self, actor, payload, barrier=None):
@@ -146,16 +188,23 @@ class BoxDonationPostgresTests(TransactionTestCase):
             if barrier is not None:
                 barrier.wait(WAIT)
             proposal, created = box_donation.create_proposal(
-                actor=actor, organization=self.org_a, data=payload,
+                actor=actor,
+                organization=self.org_a,
+                data=payload,
             )
             return (str(proposal.proposal_id), created)
+
         return _worker(run)
 
     def test_concurrent_proposals_for_one_box_yield_one_pending_and_one_identity(self):
         barrier = threading.Barrier(2)
         futures = [
-            self.pool.submit(self.create(self.admin, self.payload(self.org_b), barrier)),
-            self.pool.submit(self.create(self.admin2, self.payload(self.org_c), barrier)),
+            self.pool.submit(
+                self.create(self.admin, self.payload(self.org_b), barrier)
+            ),
+            self.pool.submit(
+                self.create(self.admin2, self.payload(self.org_c), barrier)
+            ),
         ]
         results = sorted(f.result(WAIT)[0] for f in futures)
         self.assertEqual(results, ["ok", "refused"])
@@ -168,7 +217,10 @@ class BoxDonationPostgresTests(TransactionTestCase):
     def test_concurrent_identical_requests_create_once(self):
         barrier = threading.Barrier(2)
         payload = self.payload(self.org_b)
-        futures = [self.pool.submit(self.create(self.admin, payload, barrier)) for _ in range(2)]
+        futures = [
+            self.pool.submit(self.create(self.admin, payload, barrier))
+            for _ in range(2)
+        ]
         results = [f.result(WAIT) for f in futures]
         self.assertEqual([r[0] for r in results], ["ok", "ok"])
         self.assertEqual(results[0][1][0], results[1][1][0])
@@ -177,7 +229,9 @@ class BoxDonationPostgresTests(TransactionTestCase):
 
     def test_concurrent_cancellations_have_one_winner(self):
         proposal, _created = box_donation.create_proposal(
-            actor=self.admin, organization=self.org_a, data=self.payload(self.org_b),
+            actor=self.admin,
+            organization=self.org_a,
+            data=self.payload(self.org_b),
         )
         barrier = threading.Barrier(2)
 
@@ -185,17 +239,26 @@ class BoxDonationPostgresTests(TransactionTestCase):
             def run():
                 barrier.wait(WAIT)
                 return box_donation.cancel_proposal(
-                    actor=actor, organization=self.org_a, proposal_id=proposal.proposal_id,
+                    actor=actor,
+                    organization=self.org_a,
+                    proposal_id=proposal.proposal_id,
                     data={"expected_revision": 1},
                 ).revision
+
             return _worker(run)
 
-        results = sorted(f.result(WAIT) for f in [
-            self.pool.submit(cancel(self.admin)), self.pool.submit(cancel(self.admin2)),
-        ])
+        results = sorted(
+            f.result(WAIT)
+            for f in [
+                self.pool.submit(cancel(self.admin)),
+                self.pool.submit(cancel(self.admin2)),
+            ]
+        )
         self.assertEqual(results[0], ("ok", 2))
         self.assertEqual(results[1][0], "refused")
-        self.assertIn(results[1][1], {"proposal_not_pending", "stale_proposal_revision"})
+        self.assertIn(
+            results[1][1], {"proposal_not_pending", "stale_proposal_revision"}
+        )
         self.assertEqual(BoxDonationProposal.objects.get().revision, 2)
 
     def test_demotion_committed_while_waiting_is_observed(self):
@@ -206,7 +269,9 @@ class BoxDonationPostgresTests(TransactionTestCase):
             with transaction.atomic():
                 # Membership changes lock the institution first.
                 Organization.objects.select_for_update().get(pk=self.org_a.pk)
-                OrganizationMembership.objects.filter(user=self.admin, organization=self.org_a).update(
+                OrganizationMembership.objects.filter(
+                    user=self.admin, organization=self.org_a
+                ).update(
                     role=OrganizationMembership.Role.VIEWER,
                 )
                 holding.set()
@@ -228,7 +293,9 @@ class BoxDonationPostgresTests(TransactionTestCase):
 
         def measure():
             with transaction.atomic():
-                BiologicalMeasurement.objects.create(box=self.box, measured_on=date(2026, 3, 9), polyp_count=5)
+                BiologicalMeasurement.objects.create(
+                    box=self.box, measured_on=date(2026, 3, 9), polyp_count=5
+                )
                 holding.set()
                 release.wait(WAIT)
             return "measured"
