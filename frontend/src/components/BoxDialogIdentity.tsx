@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import styles from './BoxDialogIdentity.module.css';
 
 export default function BoxDialogIdentity({
@@ -7,7 +9,7 @@ export default function BoxDialogIdentity({
 }: {
   code: string;
   species: string;
-  fact?: { label: string; value: string };
+  fact?: { label: string; value: string; action?: ReactNode };
 }) {
   return (
     <div className={styles.summary}>
@@ -18,7 +20,10 @@ export default function BoxDialogIdentity({
       {fact ? (
         <dl className={styles.fact}>
           <dt>{fact.label}</dt>
-          <dd>{fact.value}</dd>
+          <dd>
+            <span className={styles.factValue}>{fact.value}</span>
+            {fact.action}
+          </dd>
         </dl>
       ) : null}
     </div>

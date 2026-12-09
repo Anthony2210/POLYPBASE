@@ -54,11 +54,7 @@ export const boxLifecycle = {
     en: 'Keep without a location',
     ja: '設置場所を設定せずに続行',
   },
-  boxLifecycleLastLocationLine: {
-    fr: 'Dernier emplacement connu : {zone}',
-    en: 'Last known location: {zone}',
-    ja: '最後に確認できた設置場所：{zone}',
-  },
+
   boxLifecycleLastLocationUnavailable: {
     fr: 'Cet ancien emplacement n’est plus disponible.',
     en: 'This previous location is no longer available.',

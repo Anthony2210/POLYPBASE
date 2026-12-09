@@ -15,7 +15,6 @@ import type {
 } from '../types';
 import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
-import styles from './BoxLifecycleModal.module.css';
 
 export type BoxLifecycleAction =
   | 'qualify'
@@ -97,14 +96,36 @@ export default function BoxLifecycleModal({
   const isQualification = action === 'qualify';
   const showsIdentitySummary =
     action === 'deactivate' || action === 'reactivate';
-  const locationFact = box.thermal_zone
-    ? { label: t('commonCurrentLocation'), value: box.thermal_zone.name }
-    : lastLocation
-      ? {
-          label: t('commonLastKnownLocation'),
-          value: lastLocation.thermal_zone.name,
-        }
-      : undefined;
+  const locationFact =
+    action === 'reactivate'
+      ? lastLocation
+        ? {
+            label: t('commonLastKnownLocation'),
+            value: lastLocation.thermal_zone.name,
+            action: reusableLastZone ? (
+              <button
+                className="text-button"
+                type="button"
+                disabled={isBusy}
+                onClick={() => setZoneId(reusableLastZone.id)}
+              >
+                {t('boxLifecycleReuseLocationAction')}
+              </button>
+            ) : (
+              <small className="muted">
+                {t('boxLifecycleLastLocationUnavailable')}
+              </small>
+            ),
+          }
+        : undefined
+      : box.thermal_zone
+        ? { label: t('commonCurrentLocation'), value: box.thermal_zone.name }
+        : lastLocation
+          ? {
+              label: t('commonLastKnownLocation'),
+              value: lastLocation.thermal_zone.name,
+            }
+          : undefined;
   const qualifyingAsActive = isQualification && targetStatus === 'active';
   const needsRequiredZone = action === 'reactivate' || action === 'assign';
   const showsZoneChoice =
@@ -267,28 +288,6 @@ export default function BoxLifecycleModal({
 
             {showsZoneChoice ? (
               <>
-                {action === 'reactivate' && lastLocation ? (
-                  <div className={styles.lastLocation}>
-                    <span>
-                      {t('boxLifecycleLastLocationLine').replace(
-                        '{zone}',
-                        () => lastLocation.thermal_zone.name,
-                      )}
-                    </span>
-                    {reusableLastZone ? (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        className="text-button"
-                        onClick={() => setZoneId(reusableLastZone.id)}
-                      >
-                        {t('boxLifecycleReuseLocationAction')}
-                      </button>
-                    ) : (
-                      <small>{t('boxLifecycleLastLocationUnavailable')}</small>
-                    )}
-                  </div>
-                ) : null}
                 <label className="box-lifecycle-field">
                   <span>
                     {t(

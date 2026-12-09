@@ -182,20 +182,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxLifecycleLastLocationLine": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "4553dc564197ae8118a3c2b2b432617b536df88aaafb84a33a907809a495d45b"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "4553dc564197ae8118a3c2b2b432617b536df88aaafb84a33a907809a495d45b"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "ae2550f8a7d69ef429fea9762a47cf4dd0c2bc8b233094f9c92b6023ee8ee891"
-    }
-  },
   "boxLifecycleLastLocationUnavailable": {
     "fr": {
       "status": "validated",

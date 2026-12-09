@@ -457,12 +457,12 @@ function assertDialogIdentity(modal, code, species, fact) {
   assert.ok(summary.contains(detail));
   assert.equal(detail.type, 'dl');
   assert.deepEqual(
-    detail.children.map((node) => [node.type, text(node)]),
-    [
-      ['dt', fact[0]],
-      ['dd', fact[1]],
-    ],
+    detail.children.map((node) => node.type),
+    ['dt', 'dd'],
   );
+  assert.equal(text(detail.children[0]), fact[0]);
+  assert.equal(text(detail.children[1].children[0]), fact[1]);
+  if (fact[2]) assert.equal(text(detail.children[1].children[1]), fact[2]);
 }
 function allocationValues(modal) {
   const summary = byClass(modal, 'quantitative-subculture-summary');
@@ -1605,6 +1605,39 @@ test('BoxLifecycleModal: deactivation identifies the box and its current locatio
   ]);
   h.modal.unmount();
 });
+test('BoxLifecycleModal: reactivation without location history shows no location fact or reuse action', () => {
+  const h = operationalFixture(
+    { name: 'BoxLifecycleModal', action: 'reactivate' },
+    {
+      box: {
+        id: 17,
+        global_code: '1-ATL.001',
+        local_code: 'ATL.001',
+        status: 'inactive',
+        species: { scientific_name: 'Test species' },
+        thermal_zone: null,
+        last_location: null,
+        locations: [],
+      },
+    },
+  );
+  editLifecycle(h, 'select', '');
+  const summary = dialogIdentity(h.modal);
+  assertDialogIdentity(h.modal, 'ATL.001', 'Test species');
+  assert.equal(byClass(h.modal, 'BoxDialogIdentity__fact'), undefined);
+  assert.equal(
+    h.modal.controls.some(
+      (node) => text(node) === 'boxLifecycleReuseLocationAction',
+    ),
+    false,
+  );
+  const zone = h.modal.fields.find((node) => node.type === 'select');
+  assert.equal(zone.props.required, true);
+  assert.equal(zone.props.value, '');
+  assert.equal(submitButton(h.modal).disabled, true);
+  assert.doesNotMatch(text(summary), /Zone 3|commonLastKnownLocation/);
+  h.modal.unmount();
+});
 function operationalCloseButtons(modal) {
   return modal.controls.filter(
     (node) =>
@@ -1995,8 +2028,18 @@ const lifecycleDraftCases = [
       assert.equal(zone.props.required, true);
       assert.equal(zone.props.value, '');
       assert.equal(submitButton(h.modal).disabled, true);
-      assertDialogIdentity(h.modal, 'ATL.001', 'Test species');
-      assert.match(text(h.modal.dialog), /boxLifecycleLastLocationLine/);
+      assertDialogIdentity(h.modal, 'ATL.001', 'Test species', [
+        'commonLastKnownLocation',
+        'Zone 4',
+        'boxLifecycleReuseLocationAction',
+      ]);
+      const summary = byClass(h.modal, 'BoxDialogIdentity__fact');
+      assert.equal(text(summary).match(/Zone 4/g)?.length, 1);
+      assert.equal(summary.children[1].children[1].type, 'button');
+      assert.equal(
+        text(summary.children[1].children[1]),
+        'boxLifecycleReuseLocationAction',
+      );
       editLifecycle(h, 'select', '3');
       editLifecycle(h, 'textarea', '  Draft A notes  ');
     },

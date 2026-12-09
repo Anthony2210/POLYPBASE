@@ -9,6 +9,7 @@ const cases = [
   ['subculture', 'Disponible', '12 polypes'],
   ['deactivate', 'Emplacement actuel', 'Zone démo A'],
   ['reactivate', 'Dernier emplacement connu', 'Zone démo A'],
+  ['reactivate-empty'],
 ];
 test('box dialogs share a compact identity and usable controls at 1440 and 390 px', async () => {
   const server = await createServer({
@@ -51,8 +52,22 @@ test('box dialogs share a compact identity and usable controls at 1440 and 390 p
         const identity = dialog
           .getByText('DEMO.001', { exact: true })
           .locator('../..');
+        if (action === 'reactivate-empty') {
+          assert.equal(await identity.locator('dt, dd').count(), 0);
+          assert.equal(await identity.getByRole('button').count(), 0);
+          const zone = dialog.getByRole('combobox');
+          assert.equal(await zone.evaluate((node) => node.required), true);
+          assert.equal(await zone.inputValue(), '');
+          assert.ok(await dialog.locator('button[type="submit"]').isDisabled());
+          if (capture)
+            await page.screenshot({
+              path: `../.local-docs/${action}-${width}.png`,
+            });
+          assert.deepEqual(errors, []);
+          continue;
+        }
         assert.equal(await identity.locator('dt').textContent(), label);
-        assert.equal(await identity.locator('dd').textContent(), value);
+        assert.equal(await identity.locator('dd > span').textContent(), value);
         assert.equal(await identity.locator('a').count(), 0);
         assert.deepEqual(
           await identity.evaluate((node) => {
@@ -74,6 +89,17 @@ test('box dialogs share a compact identity and usable controls at 1440 and 390 p
             .evaluate((node) => node.clientWidth >= node.scrollWidth),
         );
         assert.equal(await dialog.locator('details').count(), 0);
+        if (action === 'reactivate') {
+          assert.equal(await identity.locator('dd > span').count(), 1);
+          assert.equal(
+            await dialog
+              .getByText('Dernier emplacement connu : Zone démo A', {
+                exact: true,
+              })
+              .count(),
+            0,
+          );
+        }
         if (capture)
           await page.screenshot({
             path: `../.local-docs/${action}-${width}.png`,
@@ -136,6 +162,14 @@ async function checkReuse(dialog, page) {
   assert.ok(await submit.isDisabled());
   await page.keyboard.press('Tab');
   const reuse = dialog.getByRole('button', { name: 'Réutiliser', exact: true });
+  assert.equal(
+    await reuse.locator('..').evaluate((node) => node.tagName),
+    'DD',
+  );
+  assert.equal(
+    await reuse.locator('..').locator('> span').textContent(),
+    'Zone démo A',
+  );
   assert.ok(
     await reuse.evaluate(
       (node) =>

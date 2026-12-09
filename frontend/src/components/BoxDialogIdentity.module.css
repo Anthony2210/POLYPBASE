@@ -1,7 +1,7 @@
 @layer components {
   .summary {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(45%);
+    grid-template-columns: minmax(0, 1fr) fit-content(55%);
     align-items: end;
     gap: var(--space-3);
     padding-bottom: var(--space-3);
@@ -38,10 +38,20 @@
   }
 
   .fact dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-2);
     margin: 0;
     color: var(--color-ink);
     font-size: var(--font-size-ui-090);
     font-weight: var(--font-weight-semibold-strong);
     font-variant-numeric: tabular-nums;
+  }
+
+  .factValue {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
