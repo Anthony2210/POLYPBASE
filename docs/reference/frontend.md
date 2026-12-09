@@ -51,6 +51,44 @@ Use `npm run i18n:find -- <key or text>` from `frontend/` to find the owning sec
 
 For significant changes, inspect the result in a real browser on the devices actually affected. Check Administration on desktop; on tablets, check only that the menu is absent and the redirect works. Remove temporary screenshots and QA artifacts afterward.
 
+## Home: today's records and personal Journal
+
+This is the [December 9, 2026 product decision](../DECISIONS.md), not a claim
+that the behavior is deployed.
+
+- **Under search:** Show one sentence localized in FR, EN, and JA. If records
+  remain, show the number of distinct boxes planned for today but not recorded
+  this week, plus boxes missed in the current week. Count a box that meets both
+  conditions only once. If no records remain but some boxes were planned for
+  today, say all are done. If there are no boxes planned for today and no
+  current-week misses, say none are planned.
+- **Planning scope:** Include only active, unmerged boxes with a planned
+  weekday in the active institution. Include boxes planned for today whether
+  recorded or not, and boxes missed in the current week; omit future days
+  without a current-week miss and boxes missed only last week unless planned
+  today. Reuse [Overview's weekly planning rules](overview.md#weekly-planning),
+  including its Europe/Paris day and ISO week, schedule and lifecycle history,
+  and canonical-record rules. A real record with `0` counts; a bonus record
+  does not. Refetch the day view each time the user returns to Home.
+- **Compact read:** `GET /api/overview/active-boxes/?today_only=1` uses the same
+  permissions and active-institution scoping as Overview. It returns a `results`
+  array with `id`, `local_code`, `global_code`, `status`, and `thermal_zone` for
+  each box. The location is `{id, name}` only when visible in scope, otherwise
+  `null`. No chart data is returned or loaded for this view.
+- **Location cards:** Use compact portrait cards in Overview location order,
+  with the no-location group last. Use each group's worst status for its border:
+  missed, then due today, then recorded. List links to the boxes in that status
+  order, then by box code within each status. Strike through recorded links
+  without disabling them; keep status understandable without color alone. Open
+  a dialog with the full ordered list for that location when links overflow.
+- **Personal activity:** Preview the five most recent actions by the signed-in
+  user in the active institution and provide an entry to the full-screen,
+  paginated personal Journal. Use the existing `/api/profile/actions/` scope,
+  not the administrative audit. On desktop, put the preview and Journal entry
+  in the aside; on tablet, put them below the day view. On phone, show only the
+  Journal entry for personal activity, without the five-action preview. Recent
+  accesses are unchanged.
+
 ## Ordinary box creation
 
 The home button opens `CreateBoxPanel` as a modal on desktop and tablet; phones use the same component inline. Admins and technicians retain their permissions. The form asks for an existing strain (`StrainPicker`: accent- and case-insensitive search, usable strains only, grouped by species, with the Souche N label, stored code, and active box count), the location, entry date, initial polyp count (required, `0` is valid), an optional DNA evidence link, and an optional note. It does not offer an editable code or number or preselect a value. Descriptions and reasons for ineligibility are not rendered; no historical data is changed. The final code is displayed only after the server confirms creation. This form does not offer strain creation; any future species or strain creation flow must fit into the picker.
