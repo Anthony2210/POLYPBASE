@@ -2218,7 +2218,6 @@ button.account-overview-card.is-active::after {
   grid-template-columns: minmax(0, 1fr);
 }
 
-
 .box-inventory-summary button + button {
   border-right: 0;
 }
@@ -2340,7 +2339,6 @@ button.account-overview-card.is-active {
   gap: var(--space-3);
 }
 
-
 .species-strain-list {
   display: grid;
   margin: 0;
@@ -2354,7 +2352,6 @@ button.account-overview-card.is-active {
   min-width: 0;
   gap: var(--space-2);
 }
-
 
 .species-strain-body {
   display: grid;
