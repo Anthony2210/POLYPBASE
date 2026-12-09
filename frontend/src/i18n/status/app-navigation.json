@@ -99,6 +99,34 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "adminSectionHistory": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "865df3324ad9597890d8359eb2cf8275c5b34cd237603300df5a7db69bbb0aae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "865df3324ad9597890d8359eb2cf8275c5b34cd237603300df5a7db69bbb0aae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0e769600933790607b2a13b33ddfade0fa17810eb62c3b28ee23e59516516491"
+    }
+  },
+  "adminSectionInventory": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c08ab26e7cd0fbb0e141e123ecc7365f122028659ba3227ff182f95922e6bda4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c08ab26e7cd0fbb0e141e123ecc7365f122028659ba3227ff182f95922e6bda4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "758f487fe8e9fcc59cec4694d95a9032224f967b29f39543a1fb04e2901b079e"
+    }
+  },
   "adminTabUsers": {
     "fr": {
       "status": "validated",

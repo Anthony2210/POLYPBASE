@@ -78,27 +78,20 @@ import { RowActionMenu } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
+import sectionNavStyles from './AdminSectionNav.module.css';
 
 export type { EditableMeasurement } from '../types';
 
-const ADMIN_FLOW_ITEMS = [
-  { key: 'accounts', panelId: 'admin-accounts', label: 'adminTabUsers' },
-  { key: 'inventory', panelId: 'admin-inventory', label: 'commonBoxInventory' },
-  { key: 'species', panelId: 'admin-species', label: 'commonSpeciesCatalog' },
-  {
-    key: 'environment',
-    panelId: 'admin-environment',
-    label: 'adminTabLocations',
-  },
-  { key: 'transfers', panelId: 'admin-transfers', label: 'adminTabTransfers' },
-  {
-    key: 'history',
-    panelId: 'admin-history',
-    label: 'commonInstitutionActions',
-  },
+const ADMIN_SECTIONS = [
+  { key: 'accounts', label: 'adminTabUsers' },
+  { key: 'inventory', label: 'adminSectionInventory' },
+  { key: 'species', label: 'commonSpeciesCatalog' },
+  { key: 'environment', label: 'adminLabLocationsTitle' },
+  { key: 'transfers', label: 'adminTabTransfers' },
+  { key: 'history', label: 'adminSectionHistory' },
 ] as const;
 
-export type AdminSectionKey = (typeof ADMIN_FLOW_ITEMS)[number]['key'];
+export type AdminSectionKey = (typeof ADMIN_SECTIONS)[number]['key'];
 
 function userHasAdminRole(profile: UserProfile | null) {
   if (!profile) return false;
@@ -888,47 +881,55 @@ function AccountManagementSection({
   );
 }
 
-function AdminFlowNav({
+function AdminSectionNav({
   activeSection,
-  aquariumName,
+  organizationName,
+  sectionPaths,
   onSelect,
   t,
 }: {
   activeSection: AdminSectionKey;
-  aquariumName: string;
+  organizationName: string;
+  sectionPaths: Readonly<Record<AdminSectionKey, string>>;
   onSelect: (section: AdminSectionKey) => void;
   t: Translator;
 }) {
   return (
-    <aside className="admin-sidebar">
-      <nav className="admin-flow-nav" aria-label={t('adminFlowLabel')}>
-        <div className="admin-nav-group">
-          <span className="admin-nav-group-label">{aquariumName}</span>
-          {ADMIN_FLOW_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={
-                activeSection === item.key
-                  ? 'admin-flow-step is-active'
-                  : 'admin-flow-step'
-              }
-              aria-controls={item.panelId}
-              aria-current={activeSection === item.key ? 'page' : undefined}
-              onClick={() => onSelect(item.key)}
-            >
-              {t(item.label)}
-            </button>
-          ))}
-        </div>
+    <header className={sectionNavStyles.header}>
+      <p className={sectionNavStyles.context}>{organizationName}</p>
+      <nav className={sectionNavStyles.links} aria-label={t('adminFlowLabel')}>
+        {ADMIN_SECTIONS.map(({ key, label }) => (
+          <a
+            key={key}
+            className={sectionNavStyles.link}
+            href={sectionPaths[key]}
+            aria-current={activeSection === key ? 'page' : undefined}
+            onClick={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              onSelect(key);
+            }}
+          >
+            {t(label)}
+          </a>
+        ))}
       </nav>
-    </aside>
+    </header>
   );
 }
 
 export default function AdminView({
   activeOrganizationId,
   activeSection,
+  sectionPaths,
   boxes,
   boxCollectionStatus,
   onRetryBoxCollection,
@@ -960,6 +961,7 @@ export default function AdminView({
 }: {
   activeOrganizationId: number | null;
   activeSection: AdminSectionKey;
+  sectionPaths: Readonly<Record<AdminSectionKey, string>>;
   // Species page opened from the Administration > Species catalog.
   speciesTarget: AdminSpeciesTarget | null;
   speciesBoxTableVersion: number;
@@ -1022,15 +1024,12 @@ export default function AdminView({
 
   return (
     <section className="admin-panel">
-      <div
-        className={
-          isSpeciesPage ? 'admin-workspace is-entity-page' : 'admin-workspace'
-        }
-      >
+      <div className="admin-workspace">
         {isSpeciesPage ? null : (
-          <AdminFlowNav
+          <AdminSectionNav
             activeSection={activeSection}
-            aquariumName={activeOrganizationName}
+            organizationName={activeOrganizationName}
+            sectionPaths={sectionPaths}
             onSelect={onSelectSection}
             t={t}
           />

@@ -4,8 +4,20 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 
+import * as React from 'react';
 import ts from 'typescript';
-import { boxAst as ast, functionNode } from './app-operation-test-harness.mjs';
+import {
+  boxAst as ast,
+  createHistoryFixture,
+  functionNode,
+  tick,
+} from './app-operation-test-harness.mjs';
+import {
+  elements,
+  hookRuntime,
+  moduleLoader,
+  read,
+} from './sharing-test-harness.mjs';
 
 function loadTypeScript(relativePath) {
   const source = readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -229,9 +241,359 @@ test('profile no longer renders the removed explanatory copy', () => {
   assert.doesNotMatch(Object.values(fr).join('\n'), /Espace administrateur/);
   assert.doesNotMatch(Object.values(en).join('\n'), /Administration area/);
 
-  // The account identity, the logout action and the Administration action stay.
+  // The account identity and logout action stay.
   assert.match(profileSource, /<h2>\{fullName\}<\/h2>/);
   assert.match(profileSource, /\{profile\.email \|\| labels\.profileNoEmail\}/);
   assert.match(profileSource, /className="profile-sign-out"/);
-  assert.match(profileSource, /\{labels\.profileAdminAction\}/);
 });
+
+function navigationFixture(path, { device = 'desktop', role = 'admin' } = {}) {
+  const browser = createHistoryFixture(path);
+  const requests = [];
+  const runtime = hookRuntime();
+  const entryRuntime = hookRuntime();
+  const organization = { id: 1, name: 'Test aquarium' };
+  const otherOrganization = { id: 2, name: 'Other test aquarium' };
+  const profile = {
+    id: 1,
+    username: 'test-member',
+    first_name: 'Test',
+    last_name: 'Member',
+    email: 'member@example.test',
+    interface_language: 'en',
+    available_languages: [{ code: 'en', label: 'English' }],
+    active_organization: organization,
+    organizations: [organization, otherOrganization],
+    memberships: [
+      { role, organization },
+      { role: 'admin', organization: otherOrganization },
+    ],
+  };
+  const responses = {
+    '/api/auth/session/': {},
+    '/api/profile/': profile,
+    '/api/thermal-zones/?limit=80': { results: [], next: null },
+    '/api/dashboard/': { recent_accesses: [] },
+  };
+  const popstateListeners = new Set();
+  const window = {
+    location: browser.location,
+    history: browser.history,
+    navigator: { language: 'en' },
+    addEventListener(type, listener) {
+      if (type === 'popstate') popstateListeners.add(listener);
+    },
+    removeEventListener(type, listener) {
+      if (type === 'popstate') popstateListeners.delete(listener);
+    },
+  };
+  const hooks = {
+    'src/hooks/useIsDesktopApp.ts': {
+      useIsDesktopApp: () => device === 'desktop',
+    },
+    'src/hooks/useIsTabletLayout.ts': {
+      useIsTabletLayout: () => device === 'tablet',
+    },
+    'src/hooks/useIsPhoneLayout.ts': {
+      useIsPhoneLayout: () => device === 'phone',
+    },
+    'src/hooks/useRecentBoxLimit.ts': { useRecentBoxLimit: () => 5 },
+  };
+  const globals = { window, document: { documentElement: {} } };
+  const loadWith = (componentRuntime) =>
+    moduleLoader(
+      {
+        ...hooks,
+        react: { ...React, ...componentRuntime.hooks },
+        'src/api/client.ts': {
+          ApiError: class extends Error {},
+          getStoredActiveOrganizationId: () => organization.id,
+          setActiveOrganizationContext() {},
+          async apiGet(url) {
+            requests.push(url);
+            assert.ok(
+              Object.hasOwn(responses, url),
+              `Unexpected request: ${url}`,
+            );
+            return responses[url];
+          },
+        },
+      },
+      globals,
+      (file) =>
+        file.endsWith('.css.ts')
+          ? 'export default new Proxy({}, { get: (_, name) => name });'
+          : read(file),
+    );
+  const load = loadWith(runtime);
+  const renderWorkspace = () => {
+    const tree = render();
+    runtime.commit();
+    return tree;
+  };
+  const loadEntry = moduleLoader(
+    {
+      ...hooks,
+      react: { ...React, ...entryRuntime.hooks, lazy: () => renderWorkspace },
+    },
+    globals,
+  );
+  const render = () => runtime.render(load('src/App.tsx').default);
+  return {
+    browser,
+    requests,
+    load,
+    renderComponent(file, props) {
+      const componentRuntime = hookRuntime();
+      const Component = loadWith(componentRuntime)(file).default;
+      return componentRuntime.render(() => Component(props));
+    },
+    render,
+    runtime,
+    renderWorkspace,
+    entryRuntime,
+    travel(delta) {
+      browser.travel(delta, () => {
+        for (const listener of popstateListeners) listener();
+      });
+    },
+    renderEntry({ mountWorkspace = true } = {}) {
+      const tree = entryRuntime.render(loadEntry('src/AppEntry.tsx').default);
+      if (
+        mountWorkspace &&
+        elements(tree, (node) => node.type === renderWorkspace).length
+      )
+        renderWorkspace();
+      return tree;
+    },
+    async boot() {
+      render();
+      runtime.commit();
+      await tick();
+      const tree = render();
+      runtime.commit();
+      return tree;
+    },
+  };
+}
+
+const mainNavigation = (tree) =>
+  elements(
+    tree,
+    (node) =>
+      node.type === 'nav' && node.props['aria-label'] === 'Main navigation',
+  )[0];
+
+function visibleText(node) {
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(visibleText).join('');
+  return node?.props && !node.props['aria-hidden']
+    ? visibleText(node.props.children)
+    : '';
+}
+
+const namedControl = (tree, name) =>
+  elements(
+    tree,
+    (node) =>
+      ['button', 'a'].includes(node.type) &&
+      (node.props['aria-label'] ?? visibleText(node.props.children)) === name,
+  );
+
+const sectionLinks = [
+  ['Team', '/administration/team'],
+  ['Inventory', '/administration/box-inventory'],
+  ['Species', '/administration/species'],
+  ['Locations', '/administration/laboratory'],
+  ['Sending and receiving', '/administration/transfers'],
+  ['History', '/administration/history'],
+];
+
+test('desktop administrators can open Administration in primary navigation', async (t) => {
+  const app = navigationFixture('/');
+  t.after(() => app.runtime.unmount());
+  const home = await app.boot();
+  const admin = namedControl(mainNavigation(home), 'Administration');
+  assert.equal(
+    admin.length,
+    1,
+    'one Administration control in primary navigation',
+  );
+  admin[0].props.onClick();
+  assert.equal(app.browser.path, '/administration/team');
+});
+
+test('desktop administrators can still reach Profile without an Administration shortcut', async (t) => {
+  const app = navigationFixture('/');
+  t.after(() => app.runtime.unmount());
+  const account = namedControl(mainNavigation(await app.boot()), 'Profile');
+  assert.equal(account.length, 1);
+  account[0].props.onClick();
+  assert.equal(app.browser.path, '/profile');
+
+  const ProfileView = app.load('src/components/ProfileView.tsx').default;
+  const [profilePage] = elements(
+    app.render(),
+    (node) => node.type === ProfileView,
+  );
+  assert.ok(profilePage, 'Profile is rendered from primary navigation');
+  const profileTree = app.renderComponent(
+    'src/components/ProfileView.tsx',
+    profilePage.props,
+  );
+  assert.equal(namedControl(profileTree, 'Open admin panel').length, 0);
+  assert.equal(namedControl(profileTree, 'Administration').length, 0);
+  assert.equal(
+    elements(
+      profileTree,
+      (node) =>
+        node.type === 'a' && node.props.href?.startsWith('/administration'),
+    ).length,
+    0,
+  );
+  assert.equal(
+    elements(
+      profileTree,
+      (node) => node.type === 'h2' && node.props.children === 'Test MEMBER',
+    ).length,
+    1,
+  );
+});
+
+test('Administration exposes ordered section anchors and marks only the current page', async (t) => {
+  const app = navigationFixture('/administration');
+  t.after(() => app.runtime.unmount());
+  await app.boot();
+  const AdminView = app.load('src/components/AdminView.tsx').default;
+  function links(currentIndex) {
+    const [page] = elements(
+      app.render(),
+      (node) => node.props?.activeSection != null,
+    );
+    assert.ok(page, 'Administration section is rendered');
+    const tree = AdminView(page.props);
+    const [sectionNavigation] = elements(
+      tree,
+      (node) =>
+        typeof node.type === 'function' && node.props.activeSection != null,
+    );
+    const navigationTree = sectionNavigation
+      ? sectionNavigation.type(sectionNavigation.props)
+      : tree;
+    const [nav] = elements(navigationTree, (node) => node.type === 'nav');
+    assert.ok(nav, 'section links are in a navigation landmark');
+    const anchors = elements(nav, (node) => node.type === 'a');
+    assert.deepEqual(
+      anchors.map(({ props }) => [visibleText(props.children), props.href]),
+      sectionLinks,
+    );
+    assert.equal(
+      elements(nav, (node) => ['tab', 'tablist'].includes(node.props.role))
+        .length,
+      0,
+    );
+    assert.deepEqual(
+      anchors.map(({ props }) => props['aria-current']),
+      sectionLinks.map((_, index) =>
+        index === currentIndex ? 'page' : undefined,
+      ),
+    );
+    return anchors;
+  }
+  const inventory = links(0)[1];
+  let prevented = false;
+  inventory.props.onClick({
+    button: 0,
+    currentTarget: {
+      href: new URL(inventory.props.href, app.browser.location.origin).href,
+    },
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true, 'An ordinary click stays in the app history');
+  assert.equal(app.browser.path, '/administration/box-inventory');
+  links(1);
+  app.travel(-1);
+  assert.equal(app.browser.path, '/administration');
+  links(0);
+  app.travel(1);
+  assert.equal(app.browser.path, '/administration/box-inventory');
+  links(1);
+});
+
+test('desktop users without admin access in the active institution cannot open Administration', async (t) => {
+  const app = navigationFixture('/administration/species', { role: 'viewer' });
+  t.after(() => app.runtime.unmount());
+  await app.boot();
+  assert.equal(app.browser.path, '/');
+  assert.equal(app.browser.pushCalls, 0);
+  const nav = mainNavigation(app.render());
+  assert.ok(nav);
+  assert.equal(namedControl(nav, 'Administration').length, 0);
+  assert.equal(namedControl(nav, 'Profile').length, 1);
+  assert.deepEqual(app.requests, [
+    '/api/auth/session/',
+    '/api/profile/',
+    '/api/thermal-zones/?limit=80',
+    '/api/dashboard/',
+  ]);
+});
+
+for (const device of ['tablet', 'phone']) {
+  test(`${device} replaces Administration deep links before mounting the workspace`, async (t) => {
+    for (const path of [
+      '/administration',
+      '/administration/species/12?source=bookmark#catalogue',
+      '/administration/species-strains/historical/7/',
+      '/administration/unknown',
+    ]) {
+      const app = navigationFixture(path, { device });
+      t.after(() => {
+        app.entryRuntime.unmount();
+        app.runtime.unmount();
+      });
+      assert.equal(
+        app.renderEntry(),
+        null,
+        `${path}: no intermediate UI or workspace mount`,
+      );
+      assert.equal(app.browser.path, path);
+      app.entryRuntime.commit();
+      assert.equal(app.browser.path, '/');
+      assert.equal(app.browser.replaceCalls, 1);
+      assert.equal(app.browser.pushCalls, 0);
+      assert.deepEqual(
+        app.requests,
+        [],
+        `${path}: no API work before the redirect`,
+      );
+      const entry = app.renderEntry({ mountWorkspace: false });
+      assert.equal(
+        elements(entry, (node) => node.type === app.renderWorkspace).length,
+        1,
+      );
+
+      if (path === '/administration') {
+        const tree = await app.boot();
+        let nav = mainNavigation(tree);
+        if (device === 'phone') {
+          const [bottomNav] = elements(
+            tree,
+            (node) =>
+              typeof node.props.onOpenQr === 'function' &&
+              typeof node.props.onSelectTab === 'function',
+          );
+          assert.ok(bottomNav, 'phone navigation is rendered');
+          nav = mainNavigation(bottomNav.type(bottomNav.props));
+        }
+        assert.ok(nav);
+        assert.equal(namedControl(nav, 'Administration').length, 0);
+        const account = namedControl(nav, 'Profile');
+        assert.equal(account.length, 1);
+        account[0].props.onClick();
+        assert.equal(app.browser.path, '/profile');
+      }
+    }
+  });
+}

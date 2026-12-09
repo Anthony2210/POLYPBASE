@@ -298,6 +298,7 @@ const desktopTabs: TabId[] = [
   'zones',
   'exports',
   'labels',
+  'admin',
   'profile',
 ];
 
@@ -479,8 +480,10 @@ export default function App() {
   );
   const availableTabs = useMemo(() => {
     if (!isDesktopApp) return labTabs;
-    return desktopTabs;
-  }, [isDesktopApp]);
+    return canUseAdmin
+      ? desktopTabs
+      : desktopTabs.filter((tab) => tab !== 'admin');
+  }, [canUseAdmin, isDesktopApp]);
 
   const operationGeneration = organizationRequestGenerationRef.current;
 
@@ -1848,22 +1851,10 @@ export default function App() {
       return;
     }
     if (isLoading || !data.profile) return;
-    if (
-      availableTabs.includes(activeTab) ||
-      (activeTab === 'admin' && canUseAdmin && isDesktopApp)
-    )
-      return;
+    if (availableTabs.includes(activeTab)) return;
 
     replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
-  }, [
-    activeTab,
-    availableTabs,
-    route,
-    canUseAdmin,
-    data.profile,
-    isDesktopApp,
-    isLoading,
-  ]);
+  }, [activeTab, availableTabs, route, data.profile, isDesktopApp, isLoading]);
 
   useEffect(() => {
     const shouldLoadExportOptions =
@@ -3486,6 +3477,7 @@ export default function App() {
                 <AdminView
                   activeOrganizationId={activeOrganizationId}
                   activeSection={route.adminSection ?? 'accounts'}
+                  sectionPaths={ADMIN_SECTION_PATHS}
                   speciesTarget={route.adminSpecies ?? null}
                   speciesBoxTableVersion={adminSpeciesBoxVersion}
                   onOpenSpecies={openAdminSpecies}
@@ -3614,11 +3606,9 @@ export default function App() {
                   language={language}
                   profile={data.profile}
                   activeOrganizationId={activeOrganizationId}
-                  canOpenAdmin={canUseAdmin && isDesktopApp}
                   onSelectOrganization={(organizationId) =>
                     void chooseOrganization(organizationId)
                   }
-                  onOpenAdmin={() => openTab('admin')}
                   onOpenBox={openBox}
                   onLogout={logoutCurrentUser}
                   onUpdateLanguage={updateLanguage}

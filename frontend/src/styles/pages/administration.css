@@ -7,15 +7,9 @@
 
 .admin-workspace {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-}
-
-.admin-flow-nav {
-  position: sticky;
-  top: var(--space-6);
-  gap: 3px;
-  padding: var(--space-2);
+  gap: var(--space-4);
 }
 
 .admin-flow-panel,
@@ -381,54 +375,13 @@ button.account-overview-card {
   .admin-panel {
     --admin-panel-padding: var(--space-4);
   }
-  .admin-workspace {
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
+
   .member-add-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .admin-audit-row {
     grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto;
   }
-}
-
-/* Research workspace: keep directories visible and open occasional actions in a side panel. */
-.admin-workspace {
-  grid-template-columns: 236px minmax(0, 1fr);
-  gap: var(--space-5);
-}
-
-.admin-sidebar {
-  position: sticky;
-  top: var(--space-5);
-  display: grid;
-  gap: var(--space-3);
-  padding-right: var(--space-4);
-  border-right: 1px solid var(--color-line);
-}
-
-.admin-flow-nav {
-  position: static;
-  gap: var(--space-half);
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-
-.admin-flow-step {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  width: 100%;
-  min-height: 46px;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  cursor: pointer;
 }
 
 .admin-flow-panel {
@@ -566,86 +519,10 @@ button.account-overview-card {
   gap: var(--space-2);
 }
 
-@media (max-width: 1180px) {
-  .admin-workspace {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
-  .admin-sidebar {
-    padding-right: var(--space-3);
-  }
-  .admin-flow-step {
-    padding-inline: var(--space-2);
-  }
-}
-
 /* Administration shell and team directory */
 .admin-panel {
   display: grid;
   gap: 0;
-}
-
-.admin-nav-group-label {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-072);
-  font-weight: var(--font-weight-bold-strong);
-}
-
-.admin-workspace {
-  grid-template-columns: 196px minmax(0, 1fr);
-  gap: var(--space-6);
-}
-
-.admin-sidebar {
-  top: var(--space-4);
-  gap: 0;
-  padding: 0 var(--space-4) 0 0;
-}
-
-.admin-flow-nav,
-.admin-nav-group {
-  display: grid;
-}
-
-.admin-flow-nav {
-  gap: var(--space-5);
-}
-
-.admin-nav-group {
-  gap: var(--space-half);
-}
-
-.admin-nav-group-label {
-  min-height: 28px;
-  padding: 0 var(--space-3);
-  align-content: center;
-}
-
-.admin-nav-group:first-child .admin-nav-group-label {
-  color: var(--color-ink);
-  font-size: var(--font-size-ui-078);
-}
-
-.admin-flow-step {
-  display: block;
-  min-height: 42px;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-086);
-  font-weight: 720;
-  line-height: var(--line-height-compact-relaxed);
-  border-left-width: 2px;
-}
-
-.admin-flow-step:hover,
-.admin-flow-step:focus-visible {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-faint);
-}
-
-.admin-flow-step.is-active {
-  color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
-  border-left-color: var(--color-primary);
 }
 
 .admin-primary-action:hover {
@@ -1218,9 +1095,6 @@ button.account-overview-card.is-active::after {
 }
 
 @media (max-width: 1180px) {
-  .admin-workspace {
-    grid-template-columns: 176px minmax(0, 1fr);
-  }
   .member-table {
     min-width: 820px;
   }
@@ -2211,11 +2085,6 @@ button.account-overview-card.is-active::after {
   font-size: var(--font-size-ui-082);
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-/* A Species page is a full entity page: the section list is not kept beside it. */
-.admin-workspace.is-entity-page {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .box-inventory-summary button + button {

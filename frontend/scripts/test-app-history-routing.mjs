@@ -152,6 +152,7 @@ function harness(initialPath = '/zones', organization = 1) {
     'chooseOrganization',
     'handleAuthenticated',
     'logoutCurrentUser',
+    'openAdminSection',
   ]) {
     evaluate(functionNode(name).getText(ast));
   }
@@ -192,7 +193,7 @@ function harness(initialPath = '/zones', organization = 1) {
           node.expression.expression.getText(ast) === 'useLayoutEffect' &&
           node.expression.arguments[0]
             .getText(ast)
-            .includes("activeTab === 'admin'"),
+            .includes('legacySpeciesAdminRedirect'),
       );
       assert.ok(effect);
       evaluate(`(${effect.expression.arguments[0].getText(ast)})()`);
@@ -597,6 +598,67 @@ test('logout resets pending traversal and never retains authenticated provenance
   assert.equal(h.backCalls, 1);
 });
 
+test('canonical Administration deep links open their own section', () => {
+  const sections = [
+    ['/administration', 'accounts'],
+    ['/administration/team', 'accounts'],
+    ['/administration/box-inventory', 'inventory'],
+    ['/administration/species', 'species'],
+    ['/administration/laboratory', 'environment'],
+    ['/administration/transfers', 'transfers'],
+    ['/administration/history', 'history'],
+    ['/administration/species/12', 'species', { kind: 'profile', id: 12 }],
+    [
+      '/administration/species/historical/7',
+      'species',
+      { kind: 'historical', id: 7 },
+    ],
+  ];
+  for (const [path, section, target] of sections) {
+    const h = harness(path);
+    Object.assign(h.context, {
+      activeTab: h.context.route.tab,
+      isDesktopApp: true,
+      canUseAdmin: true,
+      isLoading: false,
+      availableTabs: ['pilotage', 'admin'],
+    });
+    h.guard();
+    assert.equal(h.path, path);
+    assert.equal(h.context.route.tab, 'admin', path);
+    assert.equal(h.context.route.adminSection ?? 'accounts', section, path);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(h.context.route.adminSpecies ?? null)),
+      target ?? null,
+      path,
+    );
+    assert.equal(h.pushCalls, 0, path);
+  }
+});
+
+test('Back and Forward preserve the default Administration URL and section changes', () => {
+  const h = harness('/administration');
+  function assertSection(path, section) {
+    assert.equal(h.path, path);
+    assert.equal(h.context.route.tab, 'admin');
+    assert.equal(h.context.route.adminSection ?? 'accounts', section);
+  }
+  assertSection('/administration', 'accounts');
+  h.context.openAdminSection('inventory');
+  assertSection('/administration/box-inventory', 'inventory');
+  h.context.openAdminSection('history');
+  assertSection('/administration/history', 'history');
+  assert.equal(h.pushCalls, 2);
+  h.travel(-1);
+  assertSection('/administration/box-inventory', 'inventory');
+  h.travel(-1);
+  assertSection('/administration', 'accounts');
+  h.travel(1);
+  assertSection('/administration/box-inventory', 'inventory');
+  h.travel(1);
+  assertSection('/administration/history', 'history');
+});
+
 test('tablet and unauthorized Administration guards reset rather than push a loop', () => {
   for (const isDesktopApp of [false, true]) {
     const h = harness('/labels');
@@ -675,10 +737,18 @@ test('member species routes work on every device and legacy Administration URLs 
     assert.equal(classify(path, true, true), true, path);
     assert.equal(classify(path, false, true), false, path);
     assert.equal(classify(path, true, false), false, path);
-    assert.equal(
-      h.context.legacySpeciesAdminRedirect(path),
-      '/administration/species',
-    );
+    const direct = harness(path);
+    Object.assign(direct.context, {
+      activeTab: direct.context.route.tab,
+      isDesktopApp: true,
+      canUseAdmin: true,
+      isLoading: false,
+      availableTabs: ['pilotage', 'admin'],
+    });
+    direct.guard();
+    assert.equal(direct.path, '/administration/species', path);
+    assert.equal(direct.context.route.adminSection, 'species', path);
+    assert.equal(direct.pushCalls, 0, path);
   }
   for (const path of [
     '/administration/species-strains/abc',

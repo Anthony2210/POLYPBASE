@@ -90,7 +90,7 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await capture('admin-team');
   await captureInteraction(
     'admin-tab',
-    page.locator('.admin-flow-step[aria-controls="admin-inventory"]'),
+    page.locator('nav a[href="/administration/box-inventory"]'),
   );
   const addMember = page.locator('#admin-accounts .admin-primary-action');
   await captureInteraction('admin-button', addMember);

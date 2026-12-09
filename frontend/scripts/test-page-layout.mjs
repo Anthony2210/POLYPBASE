@@ -465,18 +465,6 @@ test('all screen shell rules reject viewport-width workarounds', () => {
   );
 });
 
-test('the Administration desktop-only redirect and render guards remain in place', () => {
-  assert.match(
-    appSource,
-    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
-  );
-  assert.match(
-    appSource,
-    /if \(activeTab === 'admin' && !isDesktopApp\) return null;/,
-  );
-  assert.match(appSource, /\{activeTab === 'admin' && isDesktopApp && \(/);
-});
-
 test('Profile shows the institution selector only when there is a real choice', () => {
   assert.match(
     profileViewSource,
@@ -497,7 +485,7 @@ test('Profile shows the institution selector only when there is a real choice', 
   assert.match(profileViewSource, /className=\{isActive \? 'is-active' : ''\}/);
 });
 
-test('Profile carries the Administration action inside the account card', () => {
+test('Profile keeps logout outside the account card', () => {
   const profileCssSource = readSource('src/styles/pages/profile.css');
   const cardStart = profileViewSource.indexOf(
     '<header className="profile-identity-card">',
@@ -508,30 +496,8 @@ test('Profile carries the Administration action inside the account card', () => 
   );
 
   assert.notEqual(cardStart, -1);
-  assert.match(
-    cardSource,
-    /\{canOpenAdmin \? \(\s*<button\s*className="secondary-button button-icon-label profile-admin-action"/s,
-  );
-  assert.match(cardSource, /onClick=\{onOpenAdmin\}/);
-  assert.match(cardSource, /<PolypbaseIcon name="settings" size=\{17\} \/>/);
-
-  // Logout is no longer inside the account card.
   assert.doesNotMatch(cardSource, /profile-sign-out|profile-session-actions/);
   assert.doesNotMatch(profileCssSource, /profile-session-actions/);
-
-  // The separate "Administration area" section is fully removed.
-  assert.doesNotMatch(
-    profileViewSource,
-    /profile-admin-entry|profile-admin-button|profile-link-arrow/,
-  );
-  assert.doesNotMatch(
-    profileCssSource,
-    /profile-admin-entry|profile-admin-button|profile-link-arrow/,
-  );
-
-  // One single capability condition, already desktop-only, drives the entry.
-  assert.match(appSource, /canOpenAdmin=\{canUseAdmin && isDesktopApp\}/);
-  assert.match(appSource, /const canUseAdmin = hasAdminRole;/);
 });
 
 test('Profile orders sections and places logout last', () => {
