@@ -70,6 +70,12 @@
     min-width: 0;
   }
 
+  .codeLine > :global(.dna-validation-badge) {
+    /* Optically align the proof icon with the italic code. */
+    margin-inline-start: 0.25em;
+    translate: 0 0.12em;
+  }
+
   .code {
     min-width: 0;
     margin: 0;

@@ -123,6 +123,24 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     role === 'admin'
       ? await inspectActions(page, header, layout, detail.status)
       : [];
+  if (detail.status === 'active') {
+    const placement = await badge.evaluate((element) => {
+      const row = element.closest('.box-code-line');
+      const code = row.querySelector('h2').getBoundingClientRect();
+      const icon = element.getBoundingClientRect();
+      const gap = Number.parseFloat(getComputedStyle(row).columnGap);
+      return {
+        extraGap: icon.left - code.right - gap,
+        centerOffset: (icon.top + icon.bottom - code.top - code.bottom) / 2,
+      };
+    });
+    assert(
+      placement.extraGap > 0 &&
+        placement.centerOffset > 0 &&
+        placement.centerOffset < placement.extraGap,
+      `${role} ${width}px: expected a small downward nudge and extra code-to-DNA spacing: ${JSON.stringify(placement)}`,
+    );
+  }
   const metrics = await header.evaluate((element) => {
     const rect = (node) => {
       if (!node) return null;
