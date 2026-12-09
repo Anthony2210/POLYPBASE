@@ -325,6 +325,8 @@ for (const isPhoneLayout of [false, true]) {
     const boxes = Array.from({ length: 20 }, (_, i) => searchBox(i + 1));
     const recentBoxes = [{ id: 99 }];
     const h = pilotageHarness({
+      // Avoid collisions between explicit JSX keys and sibling indexes in the harness.
+      activeOrganizationId: 7,
       isPhoneLayout,
       search: 'box',
       searchResults: [searchBox(21, 'inactive'), ...boxes],
@@ -457,7 +459,29 @@ for (const isPhoneLayout of [false, true]) {
   });
 }
 
-test('actual phone module switches QR/manual mode without losing recent or resolver callbacks', () => {
+test('desktop/tablet Home renders recent access before Today and forwards navigation', () => {
+  const h = pilotageHarness({
+    activeOrganizationId: 7,
+    recentBoxes: [searchBox(1)],
+    onOpenZone() {},
+    onOpenProfileActions() {},
+  });
+  const Today = h.env.load('../src/components/PilotageToday.tsx').default;
+  const recent = h.node('RecentAccessList');
+  const today = h.node(Today);
+  assert.ok(recent);
+  assert.ok(today);
+  assert.ok(h.nodes.indexOf(recent) < h.nodes.indexOf(today));
+  assert.equal(today.props.activeOrganizationId, h.props.activeOrganizationId);
+  assert.equal(today.props.onOpenBox, h.props.onSelectBox);
+  assert.equal(today.props.onOpenZone, h.props.onOpenZone);
+  assert.equal(today.props.onOpenProfileActions, h.props.onOpenProfileActions);
+
+  h.view.setProps({ activeOrganizationId: null });
+  assert.equal(h.node(Today), undefined);
+});
+
+test('actual phone module switches QR/manual mode without mounting Today', () => {
   const boxes = [searchBox(1)];
   const h = pilotageHarness({
     isPhoneLayout: true,
@@ -465,8 +489,10 @@ test('actual phone module switches QR/manual mode without losing recent or resol
     boxes,
     searchResults: boxes,
   });
+  const Today = h.env.load('../src/components/PilotageToday.tsx').default;
   const scanner = h.node('TabletQrScanner');
   assert.ok(scanner);
+  assert.equal(h.node(Today), undefined);
   assert.equal(scanner.props.boxes, boxes);
   assert.equal(scanner.props.onResolveBoxCode, h.props.onResolveBoxCode);
   assert.equal(scanner.props.onSelectBox, h.props.onSelectBox);
@@ -480,6 +506,10 @@ test('actual phone module switches QR/manual mode without losing recent or resol
   assert.ok(h.node('SearchField'));
   assert.ok(h.node('SuggestionList'));
   assert.ok(h.node('RecentAccessList'));
+  assert.equal(h.node(Today), undefined);
+  h.view.setProps({ search: '' });
+  assert.ok(h.node('RecentAccessList'));
+  assert.equal(h.node(Today), undefined);
   h.view.click(
     h.nodes.find(
       (node) => node.props.role === 'tab' && node.props.children === 'qrCode',
@@ -574,7 +604,7 @@ for (const isPhoneLayout of [false, true])
     assert.equal(panel().props.isBoxCollectionReady, undefined);
   });
 
-test('App imports the actual default module once and wires all 22 Pilotage props', () => {
+test('App imports the actual default module once and wires all 24 Pilotage props', () => {
   const imports = ast.statements.filter(
     (node) =>
       ts.isImportDeclaration(node) &&
@@ -597,7 +627,7 @@ test('App imports the actual default module once and wires all 22 Pilotage props
   }
   visit(ast);
   assert.equal(elements.length, 1);
-  assert.equal(elements[0].attributes.properties.length, 22);
+  assert.equal(elements[0].attributes.properties.length, 24);
   const h = pilotageHarness();
   const PilotageView = h.env.load('../src/components/PilotageView.tsx').default;
   const names = [
@@ -617,6 +647,8 @@ test('App imports the actual default module once and wires all 22 Pilotage props
     'setIsCreateBoxOpen',
     'setSearch',
     'openBox',
+    'openZone',
+    'openProfileActions',
     't',
   ];
   const bindings = Object.fromEntries(names.map((name) => [name, { name }]));
@@ -661,6 +693,8 @@ test('App imports the actual default module once and wires all 22 Pilotage props
     onCreateBoxOpenChange: 'setIsCreateBoxOpen',
     onSearch: 'setSearch',
     onSelectBox: 'openBox',
+    onOpenZone: 'openZone',
+    onOpenProfileActions: 'openProfileActions',
     t: 't',
   };
   for (const [prop, binding] of Object.entries(mapping))

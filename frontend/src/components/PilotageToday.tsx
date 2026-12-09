@@ -1,12 +1,10 @@
-import { Notebook } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { apiGet } from '../api/client';
 import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
 import { getLanguageLocale, type Translator } from '../i18n';
+import PilotageActions from './PilotageActions';
 import styles from './PilotageToday.module.css';
-import ProfileActionsSection from './ProfileActionsSection';
-import ReadDialog from './ReadDialog';
 import SkeletonRows from './SkeletonRows';
 import TodayLocationCard, {
   type TodayBox,
@@ -15,10 +13,19 @@ import TodayLocationCard, {
 
 const TODAY_PATH = '/api/overview/active-boxes/?today_only=1';
 const statusOrder = { missed: 0, due_today: 1, recorded: 2 };
+type TodayPayload = { reference_date: string; results: TodayBox[] };
 type TodayRead =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; results: TodayBox[] };
+  | ({ kind: 'ready' } & TodayPayload);
+
+type PilotageTodayProps = {
+  activeOrganizationId: number;
+  onOpenBox: (id: number) => void;
+  onOpenZone: (id: number) => void;
+  onOpenProfileActions: () => void;
+  t: Translator;
+};
 
 function groupByLocation(boxes: TodayBox[], locale: string) {
   const groups = new Map<number | null, TodayLocation>();
@@ -38,7 +45,6 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
         ),
     );
   }
-  // Match Overview: names in interface locale, with the unlocated group last.
   return [...groups.values()].sort(
     (a, b) =>
       Number(!a.zone) - Number(!b.zone) ||
@@ -46,49 +52,30 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
   );
 }
 
-function todaySentence(boxes: TodayBox[], t: Translator) {
-  if (!boxes.length) return t('pilotageTodayEmpty');
-  const count = boxes.filter((box) => box.status !== 'recorded').length;
-  if (!count) return t('pilotageTodayDone');
-  if (count === 1) return t('pilotageTodayOne');
-  return t('pilotageTodayMany').replace('{count}', String(count));
-}
-
-export default function PilotageToday({
-  activeOrganizationId,
-  isPhoneLayout,
+function TodayRecords({
   onOpenBox,
-
+  onOpenZone,
   t,
-}: {
-  activeOrganizationId: number;
-  isPhoneLayout: boolean;
-  onOpenBox: (id: number) => void;
-
-  t: Translator;
-}) {
-  const isTablet = useIsTabletLayout();
+}: Pick<PilotageTodayProps, 'onOpenBox' | 'onOpenZone' | 't'>) {
   const [read, setRead] = useState<TodayRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [journalOpen, setJournalOpen] = useState(false);
   const locale = getLanguageLocale(t.language);
   const groups = useMemo(
     () => (read.kind === 'ready' ? groupByLocation(read.results, locale) : []),
     [read, locale],
   );
 
-  // Home remounts on return from any recording route. Don't reuse a response
-  // started before a write, and don't publish into another institution.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry uses the same URL.
+  // Home remounts on return from recording. Don't share an earlier in-flight GET.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A retry uses the same URL.
   useEffect(() => {
     let current = true;
     void Promise.resolve().then(async () => {
       if (!current) return;
       try {
-        const { results } = await apiGet<{ results: TodayBox[] }>(TODAY_PATH, {
+        const payload = await apiGet<TodayPayload>(TODAY_PATH, {
           cache: 'no-store',
         });
-        if (current) setRead({ kind: 'ready', results });
+        if (current) setRead({ kind: 'ready', ...payload });
       } catch {
         if (current) setRead({ kind: 'error' });
       }
@@ -98,46 +85,37 @@ export default function PilotageToday({
     };
   }, [attempt]);
 
-  const journalButton = (
-    <button
-      className={`secondary-button ${styles.journal}`}
-      type="button"
-      aria-haspopup="dialog"
-      onClick={() => setJournalOpen(true)}
-    >
-      <Notebook aria-hidden="true" size="1em" />
-      {t('pilotageJournal')}
-    </button>
-  );
-  const feedProps = {
-    activeOrganizationId,
-    embedded: true,
-    language: t.language,
-    onOpenBox,
-    t,
-  };
-
   return (
-    <div
-      className={styles.today}
-      data-layout={isPhoneLayout ? 'phone' : isTablet ? 'tablet' : 'desktop'}
-    >
+    <section className={styles.card} aria-labelledby="pilotage-day-heading">
+      <header className={styles.header}>
+        <h2 id="pilotage-day-heading">{t('pilotageRecordsHeading')}</h2>
+        {read.kind === 'ready' ? (
+          <time dateTime={read.reference_date}>
+            {new Intl.DateTimeFormat(locale, {
+              dateStyle: 'medium',
+              timeZone: 'UTC',
+            }).format(new Date(`${read.reference_date}T00:00:00Z`))}
+          </time>
+        ) : null}
+      </header>
       {read.kind === 'loading' ? (
-        <div role="status" className={styles.summary}>
+        <div className={styles.locations} role="status">
           <span className="sr-only">{t('loading')}</span>
-          <span
-            className={`loader-block ${styles.summarySkeleton}`}
-            aria-hidden="true"
-          />
+          <div className={styles.locationSkeleton}>
+            <SkeletonRows count={3} />
+          </div>
+          <div className={styles.locationSkeleton}>
+            <SkeletonRows count={3} />
+          </div>
         </div>
       ) : read.kind === 'error' ? (
-        <div className={styles.summary}>
+        <div>
           <p role="alert" className="inline-error">
             {t('pilotageTodayError')}
           </p>
           <button
             type="button"
-            className="entity-link"
+            className="secondary-button"
             onClick={() => {
               setRead({ kind: 'loading' });
               setAttempt((value) => value + 1);
@@ -146,63 +124,48 @@ export default function PilotageToday({
             {t('commonRetry')}
           </button>
         </div>
+      ) : groups.length ? (
+        <div className={styles.locations}>
+          {groups.map((location) => (
+            <TodayLocationCard
+              key={location.zone?.id ?? 'unlocated'}
+              location={location}
+              onOpenBox={onOpenBox}
+              onOpenZone={onOpenZone}
+              t={t}
+            />
+          ))}
+        </div>
       ) : (
-        <p className={styles.summary} role="status">
-          {todaySentence(read.results, t)}
-        </p>
+        <p className="muted compact-text">{t('pilotageTodayEmpty')}</p>
       )}
-      {isPhoneLayout ? journalButton : null}
-      {read.kind === 'loading' || groups.length > 0 ? (
-        <section className={styles.locations}>
-          <h2>{t('pilotageLocationsTitle')}</h2>
-          <div className={styles.grid}>
-            {read.kind === 'loading'
-              ? (isPhoneLayout ? ['first'] : ['first', 'second', 'third']).map(
-                  (slot) => (
-                    <div
-                      className={styles.cardSkeleton}
-                      key={slot}
-                      aria-hidden="true"
-                    >
-                      <SkeletonRows count={4} />
-                    </div>
-                  ),
-                )
-              : groups.map((location) => (
-                  <TodayLocationCard
-                    key={location.zone?.id ?? 'unlocated'}
-                    location={location}
-                    t={t}
-                  />
-                ))}
-          </div>
-        </section>
-      ) : null}
-      {!isPhoneLayout ? (
-        <aside className={styles.actions}>
-          <div className={styles.actionsHeader}>
-            <h2>{t('pilotageActionsTitle')}</h2>
-            {journalButton}
-          </div>
-          <ProfileActionsSection {...feedProps} preview />
-        </aside>
-      ) : null}
-      {journalOpen ? (
-        <ReadDialog
-          title={t('pilotageJournal')}
-          fullScreen
-          onClose={() => setJournalOpen(false)}
-          t={t}
-        >
-          <ProfileActionsSection
-            {...feedProps}
-            onOpenBox={(id) => {
-              setJournalOpen(false);
-              onOpenBox(id);
-            }}
-          />
-        </ReadDialog>
-      ) : null}
+    </section>
+  );
+}
+
+export default function PilotageToday({
+  activeOrganizationId,
+  onOpenBox,
+  onOpenZone,
+  onOpenProfileActions,
+  t,
+}: PilotageTodayProps) {
+  const isTablet = useIsTabletLayout();
+  return (
+    <div className={styles.today} data-layout={isTablet ? 'tablet' : 'desktop'}>
+      <TodayRecords
+        key={activeOrganizationId}
+        onOpenBox={onOpenBox}
+        onOpenZone={onOpenZone}
+        t={t}
+      />
+      <PilotageActions
+        activeOrganizationId={activeOrganizationId}
+        isTablet={isTablet}
+        onOpenBox={onOpenBox}
+        onOpenProfileActions={onOpenProfileActions}
+        t={t}
+      />
     </div>
   );
 }

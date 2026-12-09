@@ -1,6 +1,7 @@
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './RecentAccessList.module.css';
 
 export default function RecentAccessList({
   boxes,
@@ -24,7 +25,11 @@ export default function RecentAccessList({
         <span>{t('scanSearch')}</span>
       </div>
 
-      <div className="recent-strip">
+      <div
+        className={
+          isPhoneLayout ? 'recent-strip' : `recent-strip ${styles.compact}`
+        }
+      >
         {boxes.map((box) => (
           <button
             key={box.id}

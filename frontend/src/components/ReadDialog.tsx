@@ -6,13 +6,13 @@ import styles from './ReadDialog.module.css';
 
 export default function ReadDialog({
   children,
-  fullScreen,
+
   title,
   onClose,
   t,
 }: {
   children: ReactNode;
-  fullScreen?: boolean;
+
   title: string;
   onClose: () => void;
   t: Translator;
@@ -36,9 +36,7 @@ export default function ReadDialog({
     <ModalPortal>
       <dialog
         aria-labelledby={titleId}
-        className={
-          fullScreen ? `${styles.dialog} ${styles.fullScreen}` : styles.dialog
-        }
+        className={styles.dialog}
         ref={dialogRef}
         onCancel={(event) => {
           event.preventDefault();
@@ -51,7 +49,7 @@ export default function ReadDialog({
             {t('close')}
           </button>
         </header>
-        <div className={styles.content}>{children}</div>
+        {children}
       </dialog>
     </ModalPortal>
   );

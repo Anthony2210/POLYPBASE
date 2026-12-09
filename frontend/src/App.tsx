@@ -131,6 +131,7 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
+import { PROFILE_ACTIONS_PATH } from './utils/personalActions';
 import {
   PHONE_NAVIGATION_ITEMS,
   type PhoneDestination,
@@ -415,7 +416,8 @@ export default function App() {
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const isTabletLayout = useIsTabletLayout();
-  const recentBoxLimit = useRecentBoxLimit();
+  const mobileRecentBoxLimit = useRecentBoxLimit();
+  const recentBoxLimit = isPhoneLayout ? mobileRecentBoxLimit : 3;
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
     getStoredSidebarCollapsed(),
   );
@@ -1761,6 +1763,13 @@ export default function App() {
       profile: '/profile',
     };
     navigateTo({ tab, boxCode: null, boxId: null }, paths[tab]);
+  }
+
+  function openProfileActions() {
+    navigateTo(
+      { tab: 'profile', boxCode: null, boxId: null },
+      PROFILE_ACTIONS_PATH,
+    );
   }
 
   function openScannedBox(boxId: number) {
@@ -3384,6 +3393,8 @@ export default function App() {
                   onRequestOptions={() => setExportOptionsRequested(true)}
                   onSearch={setSearch}
                   onSelectBox={openBox}
+                  onOpenZone={openZone}
+                  onOpenProfileActions={openProfileActions}
                   t={t}
                 />
               )}

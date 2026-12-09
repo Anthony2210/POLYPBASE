@@ -15,39 +15,44 @@ export const labResearch = {
     en: 'Could not load your actions.',
     ja: '操作履歴を読み込めませんでした。',
   },
-  pilotageActionsTitle: {
-    fr: 'Mes actions récentes',
-    en: 'My recent actions',
-    ja: '最近の操作',
+
+  pilotageActionsHeading: {
+    fr: 'Mes actions',
+    en: 'My actions',
+    ja: '自分の操作',
   },
-  pilotageJournal: { fr: 'Journal', en: 'Journal', ja: '操作履歴' },
-  pilotageLocationsTitle: {
-    fr: 'Boîtes du jour par emplacement',
-    en: 'Today’s boxes by location',
-    ja: '設置場所別の本日の容器',
+  pilotageActionsSeeAll: {
+    fr: 'Voir tout',
+    en: 'View all',
+    ja: 'すべて見る',
+  },
+  pilotageGaugeLabel: {
+    fr: 'Boîtes relevées à l’emplacement {location}',
+    en: 'Boxes recorded at {location}',
+    ja: '{location}の記録済み容器',
+  },
+  pilotageLocationDone: {
+    fr: 'Tout est relevé',
+    en: 'All recorded',
+    ja: 'すべて記録済み',
   },
   pilotageMoreMany: {
-    fr: 'Voir les {count} autres',
-    en: 'See {count} more',
-    ja: '残り{count}件を表示',
+    fr: 'Voir les {count} autres boîtes à relever à {location}',
+    en: 'View {count} more boxes to record at {location}',
+    ja: '{location}の未記録の容器をあと{count}件表示',
   },
-  pilotageMoreOne: {
-    fr: 'Voir l’autre boîte',
-    en: 'See the other box',
-    ja: '残り1件を表示',
+  pilotageRecordsHeading: {
+    fr: 'Relevés du jour',
+    en: 'Today’s records',
+    ja: '本日の測定記録',
   },
-  pilotageRecorded: { fr: 'relevée', en: 'recorded', ja: '記録済み' },
   pilotageSearchPlaceholder: {
     fr: 'Code, numéro, espèce, souche ou emplacement',
     en: 'Code, number, species, strain, or location',
     ja: 'コード、番号、種、系統、または設置場所',
   },
   pilotageTitle: { fr: 'Suivi labo', en: 'Lab tracking', ja: '飼育管理' },
-  pilotageTodayDone: {
-    fr: 'Aujourd’hui, toutes les boîtes sont relevées',
-    en: 'All boxes are recorded for today',
-    ja: '本日分の容器はすべて記録済みです',
-  },
+
   pilotageTodayEmpty: {
     fr: 'Aucune boîte prévue aujourd’hui',
     en: 'No boxes scheduled for today',
@@ -58,16 +63,7 @@ export const labResearch = {
     en: 'Could not load today’s boxes.',
     ja: '本日分の容器を読み込めませんでした。',
   },
-  pilotageTodayMany: {
-    fr: 'Aujourd’hui, {count} boîtes à relever',
-    en: '{count} boxes to record today',
-    ja: '本日の記録対象は{count}容器です',
-  },
-  pilotageTodayOne: {
-    fr: 'Aujourd’hui, 1 boîte à relever',
-    en: '1 box to record today',
-    ja: '本日の記録対象は1容器です',
-  },
+
   recentAccess: {
     fr: 'Derniers accès',
     en: 'Latest access',

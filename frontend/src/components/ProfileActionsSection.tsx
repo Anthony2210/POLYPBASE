@@ -17,6 +17,7 @@ import {
   applyPersonalActionsOutcome,
   EMPTY_PERSONAL_ACTIONS_STATE,
   type PersonalActionsState,
+  PROFILE_ACTIONS_ID,
 } from '../utils/personalActions';
 import {
   AuditBusinessNote,
@@ -35,17 +36,18 @@ export default function ProfileActionsSection({
   language,
   onOpenBox,
   t,
-  preview = false,
-  embedded = false,
 }: {
   activeOrganizationId: number | null;
   language: Language;
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
-  preview?: boolean;
-  embedded?: boolean;
 }) {
-  const pageSize = preview ? 5 : PROFILE_ACTIONS_PAGE_SIZE;
+  useEffect(() => {
+    if (window.location.hash === `#${PROFILE_ACTIONS_ID}`) {
+      document.getElementById(PROFILE_ACTIONS_ID)?.focus();
+    }
+  }, []);
+
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PersonalActionsState>(
     EMPTY_PERSONAL_ACTIONS_STATE,
@@ -69,7 +71,7 @@ export default function ProfileActionsSection({
 
       try {
         const page = await apiGet<PersonalActionsResponse>(
-          `/api/profile/actions/?limit=${pageSize}&offset=0`,
+          `/api/profile/actions/?limit=${PROFILE_ACTIONS_PAGE_SIZE}&offset=0`,
         );
         if (!isActive) return;
         setState((current) =>
@@ -92,7 +94,7 @@ export default function ProfileActionsSection({
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, attempt, pageSize]);
+  }, [activeOrganizationId, attempt]);
 
   async function loadMoreActions() {
     if (isLoadingMore || !state.hasMore || state.nextOffset == null) return;
@@ -123,26 +125,24 @@ export default function ProfileActionsSection({
   );
 
   return (
-    <section
-      className={embedded ? 'profile-actions' : 'profile-block profile-actions'}
-    >
-      {!embedded ? (
-        <div className="section-title">
-          <div>
-            <h2>{t('profileActionsTitle')}</h2>
-          </div>
+    <section className="profile-block profile-actions">
+      <div className="section-title">
+        <div>
+          <h2 id={PROFILE_ACTIONS_ID} tabIndex={-1}>
+            {t('profileActionsTitle')}
+          </h2>
         </div>
-      ) : null}
+      </div>
 
       {isLoading ? (
         <div role="status">
           <span className="sr-only">{t('loading')}</span>
-          <SkeletonRows count={preview ? pageSize : 4} />
+          <SkeletonRows count={4} />
         </div>
       ) : state.error && !state.entries.length ? (
         <div>
           <p className="inline-error" role="alert">
-            {embedded ? t('pilotageActionsError') : state.error}
+            {state.error}
           </p>
           <button
             type="button"
@@ -175,7 +175,7 @@ export default function ProfileActionsSection({
         <p className="muted compact-text">{t('profileActionsEmpty')}</p>
       )}
 
-      {!preview && !isLoading && state.hasMore ? (
+      {!isLoading && state.hasMore ? (
         <div className="profile-actions-pagination">
           {state.loadMoreError ? (
             <p className="profile-actions-pagination-error" role="alert">

@@ -94,7 +94,10 @@ const presentationModules = {
 };
 const boxFunctions = {
   BoxSearchStatus: loadComponent('BoxSearchStatus', runtimeModules),
-  RecentAccessList: loadComponent('RecentAccessList', presentationModules),
+  RecentAccessList: loadComponent('RecentAccessList', {
+    ...presentationModules,
+    './RecentAccessList.module.css': { default: { compact: 'compact' } },
+  }),
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
     '../utils/dateFormat': dateFormatExports,

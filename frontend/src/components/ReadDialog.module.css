@@ -11,22 +11,6 @@
     border-radius: var(--radius-md);
   }
 
-  .fullScreen {
-    --read-dialog-content-width: calc(28 * var(--space-6));
-    inline-size: 100%;
-    block-size: 100%;
-    max-inline-size: 100%;
-    max-block-size: 100%;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .header,
-  .content {
-    max-inline-size: var(--read-dialog-content-width);
-    margin-inline: auto;
-  }
-
   .header {
     display: flex;
     align-items: start;

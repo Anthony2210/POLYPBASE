@@ -1,7 +1,7 @@
-import { type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 import type { Translator } from '../i18n';
-import PolypbaseIcon from './PolypbaseIcon';
+import { followEntityLink } from '../utils/entityLink';
 import ReadDialog from './ReadDialog';
 import styles from './TodayLocationCard.module.css';
 
@@ -18,26 +18,29 @@ export type TodayLocation = {
   boxes: TodayBox[];
 };
 
-type BoxListProps = {
-  boxes: TodayBox[];
-  limit?: number;
-  listRef?: Ref<HTMLUListElement>;
-  t: Translator;
-};
+const VISIBLE_BOXES = 3;
 
-function BoxList({ boxes, limit = boxes.length, listRef, t }: BoxListProps) {
+function BoxList({
+  boxes,
+  onOpenBox,
+}: {
+  boxes: TodayBox[];
+  onOpenBox: (id: number) => void;
+}) {
   return (
-    <ul className={styles.list} ref={listRef}>
-      {boxes.map((box, index) => (
-        <li key={box.id} className={index >= limit ? styles.hidden : undefined}>
-          {box.status === 'recorded' ? (
-            <>
-              <s>{box.local_code || box.global_code}</s>
-              <span className="sr-only"> {t('pilotageRecorded')}</span>
-            </>
-          ) : (
-            box.local_code || box.global_code
-          )}
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none.
+    <ul className={styles.codes} role="list">
+      {boxes.map((box) => (
+        <li key={box.id}>
+          <a
+            className="entity-link"
+            href={`/boxes/${encodeURIComponent(box.global_code)}`}
+            onClick={(event) =>
+              followEntityLink(event, () => onOpenBox(box.id))
+            }
+          >
+            {box.local_code || box.global_code}
+          </a>
         </li>
       ))}
     </ul>
@@ -46,72 +49,92 @@ function BoxList({ boxes, limit = boxes.length, listRef, t }: BoxListProps) {
 
 export default function TodayLocationCard({
   location,
+  onOpenBox,
+  onOpenZone,
   t,
 }: {
   location: TodayLocation;
+  onOpenBox: (id: number) => void;
+  onOpenZone: (id: number) => void;
   t: Translator;
 }) {
   const { boxes, zone } = location;
   const name = zone?.name ?? t('noZone');
-  const slot = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const more = useRef<HTMLButtonElement>(null);
-  const [visible, setVisible] = useState(boxes.length);
+  const headingId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const remaining = Math.max(0, boxes.length - visible);
-
-  // Hidden rows keep their measured height without entering the tab order.
-  useLayoutEffect(() => {
-    if (!slot.current || !list.current || !more.current) return;
-    const area = slot.current;
-    const rows = list.current;
-    const disclosure = more.current;
-    const measure = () => {
-      const available = area.getBoundingClientRect();
-      if (available.height === 0) return;
-      if (rows.getBoundingClientRect().bottom <= available.bottom) {
-        setVisible(boxes.length);
-        return;
-      }
-      const cutoff = disclosure.getBoundingClientRect().top;
-      const firstHidden = Array.from(rows.children).findIndex(
-        (row) => row.getBoundingClientRect().bottom > cutoff,
-      );
-      setVisible(firstHidden === -1 ? boxes.length : firstHidden);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    for (const element of [area, rows, disclosure]) observer.observe(element);
-    return () => observer.disconnect();
-  }, [boxes]);
+  const remaining = boxes.filter((box) => box.status !== 'recorded');
+  const recorded = boxes.length - remaining.length;
+  const overflow = remaining.length - VISIBLE_BOXES;
 
   return (
-    <article className={styles.card}>
-      <header className={styles.header}>
-        <PolypbaseIcon name="location" />
-        <h3 className={styles.name} title={name}>
-          {name}
+    <article aria-labelledby={headingId} className={styles.location}>
+      <header className={styles.heading}>
+        <h3 id={headingId}>
+          {zone ? (
+            <a
+              className="entity-link"
+              href={`/zones/${zone.id}`}
+              onClick={(event) =>
+                followEntityLink(event, () => onOpenZone(zone.id))
+              }
+            >
+              {name}
+            </a>
+          ) : (
+            name
+          )}
         </h3>
+        <span className={styles.count} aria-hidden="true">
+          {recorded} / {boxes.length}
+        </span>
       </header>
-      <div className={styles.slot} ref={slot}>
-        <BoxList boxes={boxes} limit={visible} listRef={list} t={t} />
-        <button
-          className={`entity-link ${styles.disclosure}${remaining ? '' : ` ${styles.hidden}`}`}
-          type="button"
-          aria-haspopup="dialog"
-          ref={more}
-          onClick={() => setIsOpen(true)}
-        >
-          {remaining === 1
-            ? t('pilotageMoreOne')
-            : t('pilotageMoreMany').replace('{count}', String(remaining))}
-          <PolypbaseIcon name="chevron-right" />
-        </button>
+      {/* biome-ignore lint/a11y/useSemanticElements: Custom meter keeps the same tokenized track in all browser engines. */}
+      <div
+        className={styles.track}
+        role="meter"
+        aria-label={t('pilotageGaugeLabel').replace('{location}', name)}
+        aria-valuemin={0}
+        aria-valuemax={boxes.length}
+        aria-valuenow={recorded}
+        aria-valuetext={`${recorded} / ${boxes.length}`}
+      >
+        <div
+          className={styles.fill}
+          style={{ inlineSize: `${(100 * recorded) / boxes.length}%` }}
+        />
       </div>
+      {remaining.length ? (
+        <div className={styles.remaining}>
+          <BoxList
+            boxes={remaining.slice(0, VISIBLE_BOXES)}
+            onOpenBox={onOpenBox}
+          />
+          {overflow > 0 ? (
+            <button
+              type="button"
+              className={`entity-link ${styles.more}`}
+              aria-haspopup="dialog"
+              aria-label={t('pilotageMoreMany')
+                .replace('{count}', String(overflow))
+                .replace('{location}', name)}
+              onClick={() => setIsOpen(true)}
+            >
+              +{overflow}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className={styles.done}>{t('pilotageLocationDone')}</p>
+      )}
       {isOpen ? (
         <ReadDialog title={name} onClose={() => setIsOpen(false)} t={t}>
-          <BoxList boxes={boxes} t={t} />
+          <BoxList
+            boxes={remaining}
+            onOpenBox={(id) => {
+              setIsOpen(false);
+              onOpenBox(id);
+            }}
+          />
         </ReadDialog>
       ) : null}
     </article>

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, StrictMode } from 'react';
 import {
@@ -6,18 +6,17 @@ import {
   afterEach,
   beforeAll,
   beforeEach,
-  describe,
   expect,
   it,
   vi,
 } from 'vitest';
 
 import { apiGet, apiPost } from '../api/client';
-import { createTranslator, type Language, type Translator } from '../i18n';
+import { createTranslator, type Translator } from '../i18n';
 import { renderWithLocale } from '../test/renderWithLocale';
-import type { PersonalActionsResponse } from '../types';
+import type { PersonalAction, PersonalActionsResponse } from '../types';
+import actionStyles from './PilotageActions.module.css';
 import PilotageToday from './PilotageToday';
-import cardStyles from './TodayLocationCard.module.css';
 import type { TodayBox } from './TodayLocationCard';
 
 vi.mock('../api/client', async (importOriginal) => ({
@@ -30,13 +29,13 @@ vi.mock('../hooks/useIsTabletLayout', () => ({
 }));
 
 const todayPath = '/api/overview/active-boxes/?today_only=1';
-const previewPath = '/api/profile/actions/?limit=5&offset=0';
-const journalPath = '/api/profile/actions/?limit=20&offset=0';
-const nextJournalPath = '/api/profile/actions/?limit=20&offset=20';
-const dayRequest = [todayPath, { cache: 'no-store' }];
+const actionsPath = '/api/profile/actions/?limit=100&offset=0';
+const referenceDate = '2026-04-15';
 const atlas = { id: 8, name: 'Atlas' };
 const boreal = { id: 2, name: 'Boreal' };
 const en = createTranslator('en');
+const get = vi.mocked(apiGet);
+const post = vi.mocked(apiPost);
 
 function box(id: number, overrides: Partial<TodayBox> = {}): TodayBox {
   return {
@@ -52,29 +51,55 @@ function box(id: number, overrides: Partial<TodayBox> = {}): TodayBox {
 const recorded = box(1, { status: 'recorded' });
 const due = box(2);
 const missed = box(3, { status: 'missed' });
-const emptyPage: PersonalActionsResponse = {
-  results: [],
-  has_more: false,
-  next_offset: null,
-};
-const get = vi.mocked(apiGet);
-const post = vi.mocked(apiPost);
 
-function mockReads(results: TodayBox[], journalHasMore = false) {
+function action(id: number): PersonalAction {
+  const code = `DEMO-ACTION-BOX-${id}`;
+  return {
+    id,
+    user_identity: null,
+    edited_by_identity: null,
+    created_at: `${referenceDate}T10:0${id}:00Z`,
+    action: 'create',
+    action_label: 'Created',
+    family: 'measurements',
+    resource: {
+      type: 'measurement',
+      account_identity: null,
+      identifier: null,
+      label: null,
+    },
+    description: 'Measurement recorded',
+    details: {},
+    business_details: { type: 'measurement' },
+    box_reference: {
+      id,
+      global_code: code,
+      species_scientific_name: 'Demo species',
+    },
+    context: {},
+  };
+}
+
+function mockReads(
+  boxes: TodayBox[],
+  actions: PersonalAction[] = [],
+  failOnce?: string,
+) {
   get.mockImplementation(async (path) => {
-    switch (path) {
-      case todayPath:
-        return { results };
-      case previewPath:
-      case nextJournalPath:
-        return emptyPage;
-      case journalPath:
-        return journalHasMore
-          ? { ...emptyPage, has_more: true, next_offset: 20 }
-          : emptyPage;
-      default:
-        throw new Error(`Unexpected read: ${path}`);
+    if (path === failOnce) {
+      failOnce = undefined;
+      throw new Error(`Synthetic read failure: ${path}`);
     }
+    if (path === todayPath)
+      return { reference_date: referenceDate, results: boxes };
+    if (path === actionsPath) {
+      return {
+        results: actions,
+        has_more: false,
+        next_offset: null,
+      } satisfies PersonalActionsResponse;
+    }
+    throw new Error(`Unexpected read: ${path}`);
   });
 }
 
@@ -85,13 +110,22 @@ function today(
   return (
     <PilotageToday
       activeOrganizationId={7}
-      isPhoneLayout
       onOpenBox={vi.fn()}
+      onOpenZone={vi.fn()}
+      onOpenProfileActions={vi.fn()}
       t={t}
       {...props}
     />
   );
 }
+
+const requestedPaths = () => get.mock.calls.map(([path]) => path);
+const actionsPanel = () =>
+  within(screen.getByRole('region', { name: en('pilotageActionsHeading') }));
+const linkLabels = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole('link')
+    .map((link) => link.textContent);
 
 beforeEach(() => {
   get.mockReset();
@@ -99,83 +133,54 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// JSDOM does not open or focus a native modal. Leave focus restoration to ReadDialog.
+// JSDOM does not open or focus a native modal; ReadDialog still restores focus.
 const dialogPrototype = HTMLDialogElement.prototype;
-const dialogMethods = ['showModal', 'close'] as const;
-const originalDialogMethods = dialogMethods.map((name) =>
-  Object.getOwnPropertyDescriptor(dialogPrototype, name),
-);
-
+const dialogMethods = {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+    this.querySelector('button')?.focus();
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+  },
+};
+const installedMethods: string[] = [];
 beforeAll(() => {
-  if (typeof dialogPrototype.showModal !== 'function') {
-    Object.defineProperty(dialogPrototype, 'showModal', {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-        this.querySelector('button')?.focus();
-      },
-    });
-  }
-  if (typeof dialogPrototype.close !== 'function') {
-    Object.defineProperty(dialogPrototype, 'close', {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false;
-      },
-    });
+  for (const [name, value] of Object.entries(dialogMethods)) {
+    if (name in dialogPrototype) continue;
+    Object.defineProperty(dialogPrototype, name, { configurable: true, value });
+    installedMethods.push(name);
   }
 });
-
 afterAll(() => {
-  dialogMethods.forEach((name, index) => {
-    const descriptor = originalDialogMethods[index];
-    if (descriptor) Object.defineProperty(dialogPrototype, name, descriptor);
-    else Reflect.deleteProperty(dialogPrototype, name);
-  });
+  for (const name of installedMethods)
+    Reflect.deleteProperty(dialogPrototype, name);
 });
 
-const languages: Language[] = ['fr', 'en', 'ja'];
-
-describe.each(languages)('day summary in %s', (language) => {
-  const cases: {
-    state: string;
-    results: TodayBox[];
-    sentence: (t: Translator) => string;
-  }[] = [
-    { state: 'empty', results: [], sentence: (t) => t('pilotageTodayEmpty') },
-    {
-      state: 'done',
-      results: [recorded],
-      sentence: (t) => t('pilotageTodayDone'),
-    },
-    {
-      state: 'single',
-      results: [recorded, due],
-      sentence: (t) => t('pilotageTodayOne'),
-    },
-    {
-      state: 'plural',
-      results: [recorded, due, missed],
-      sentence: (t) => t('pilotageTodayMany').replace('{count}', '2'),
-    },
-  ];
-
-  it.each(cases)('shows the $state sentence', async ({ results, sentence }) => {
-    mockReads(results);
+it.each(['fr', 'en', 'ja'] as const)(
+  'shows the reference date and empty day state in %s',
+  async (language) => {
+    mockReads([]);
     renderWithLocale(language, (t) => today(t));
 
     const t = createTranslator(language);
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).not.toBe(t('loading')),
+    const records = within(
+      screen.getByRole('region', { name: t('pilotageRecordsHeading') }),
     );
-    expect(screen.getByRole('status').textContent).toBe(sentence(t));
-    expect(screen.queryAllByRole('article')).toHaveLength(
-      results.length ? 1 : 0,
+    await records.findByText(t('pilotageTodayEmpty'));
+    const date = records.getByRole('time');
+    expect(date.getAttribute('datetime')).toBe(referenceDate);
+    expect(date.textContent).toBe(
+      { fr: '15 avr. 2026', en: '15 Apr 2026', ja: '2026/04/15' }[language],
     );
-  });
-});
+    expect(records.queryByRole('article')).toBeNull();
+  },
+);
 
-it('orders locations and boxes without making their names clickable', async () => {
+it('orders locations and remaining boxes, and exposes progress and real entity links', async () => {
+  const user = userEvent.setup();
+  const onOpenBox = vi.fn();
+  const onOpenZone = vi.fn();
   const globalOnly = box(5, {
     local_code: '',
     global_code: 'DEMO/BOX 5',
@@ -189,135 +194,184 @@ it('orders locations and boxes without making their names clickable', async () =
     globalOnly,
     missed,
   ]);
-  renderWithLocale('en', (t) => today(t));
-  const noZone = en('noZone');
+  renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenZone }));
 
   const cards = await screen.findAllByRole('article');
   expect(
     cards.map((card) => within(card).getByRole('heading').textContent),
-  ).toEqual(['Atlas', 'Boreal', noZone]);
-  expect(cards.every((card) => !card.hasAttribute('data-status'))).toBe(true);
-  expect(screen.queryAllByRole('link')).toEqual([]);
-
-  const list = within(cards[0]);
-  expect(list.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+  ).toEqual(['Atlas', 'Boreal', en('noZone')]);
+  const location = within(cards[0]);
+  const meter = location.getByRole('meter', {
+    name: 'Boxes recorded at Atlas',
+  });
+  expect(meter.getAttribute('aria-valuemin')).toBe('0');
+  expect(meter.getAttribute('aria-valuemax')).toBe('4');
+  expect(meter.getAttribute('aria-valuenow')).toBe('1');
+  expect(location.getByText('1 / 4')).toBeTruthy();
+  expect(linkLabels(location.getByRole('list'))).toEqual([
     'BOX-3',
     'DEMO/BOX 5',
     'BOX-2',
-    `BOX-1 ${en('pilotageRecorded')}`,
   ]);
-  expect(list.getByText('BOX-1').tagName).toBe('S');
-  expect(list.getByText('BOX-2').tagName).not.toBe('S');
-  expect(
-    list.getByText(en('pilotageRecorded')).classList.contains('sr-only'),
-  ).toBe(true);
+
+  const zoneLink = location.getByRole('link', { name: atlas.name });
+  expect(zoneLink.getAttribute('href')).toBe('/zones/8');
+  await user.click(zoneLink);
+  expect(onOpenZone).toHaveBeenCalledExactlyOnceWith(atlas.id);
+  expect(within(cards[2]).queryByRole('link')).toBeNull();
+
+  const boxLink = location.getByRole('link', { name: globalOnly.global_code });
+  expect(boxLink.getAttribute('href')).toBe('/boxes/DEMO%2FBOX%205');
+  // Check whether React intercepted the modified click without navigating JSDOM.
+  const nativeClick = vi.fn((event: Event) => {
+    const prevented = event.defaultPrevented;
+    event.preventDefault();
+    return prevented;
+  });
+  window.addEventListener('click', nativeClick, { once: true });
+  try {
+    fireEvent.click(boxLink, { ctrlKey: true });
+  } finally {
+    window.removeEventListener('click', nativeClick);
+  }
+  expect(nativeClick).toHaveReturnedWith(false);
+  expect(onOpenBox).not.toHaveBeenCalled();
+  await user.click(boxLink);
+  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(globalOnly.id);
 });
 
-it('opens the full location list when rows overflow and restores focus on close and cancel', async () => {
+it('opens +N with only remaining boxes and restores focus on close and cancel', async () => {
   const user = userEvent.setup();
-  mockReads([recorded, due, missed]);
+  const onOpenBox = vi.fn();
+  mockReads([recorded, due, missed, box(4), box(5), box(6)]);
+  renderWithLocale('en', (t) => today(t, { onOpenBox }));
+
+  const card = within(await screen.findByRole('article', { name: atlas.name }));
+  const more = card.getByRole('button', {
+    name: 'View 2 more boxes to record at Atlas',
+  });
+  expect(more.textContent).toBe('+2');
+  expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(linkLabels(card.getByRole('list'))).toEqual([
+    'BOX-3',
+    'BOX-2',
+    'BOX-4',
+  ]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  await user.click(more);
+  const dialog = screen.getByRole('dialog', { name: atlas.name });
+  const close = within(dialog).getByRole('button', { name: en('close') });
+  expect(document.activeElement).toBe(close);
+  expect(linkLabels(dialog)).toEqual([
+    'BOX-3',
+    'BOX-2',
+    'BOX-4',
+    'BOX-5',
+    'BOX-6',
+  ]);
+
+  await user.click(close);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(more);
+
+  await user.keyboard('{Enter}');
+  // Escape's native dialog cancel event is not generated by JSDOM.
+  fireEvent(
+    screen.getByRole('dialog', { name: atlas.name }),
+    new Event('cancel', { cancelable: true }),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(more);
+
+  await user.keyboard('{Enter}');
+  const overflowBox = within(screen.getByRole('dialog')).getByRole('link', {
+    name: 'BOX-6',
+  });
+  expect(overflowBox.getAttribute('href')).toBe('/boxes/DEMO-BOX-6');
+  await user.click(overflowBox);
+  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(6);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('keeps three compact actions available on desktop and links to the full profile actions', async () => {
+  const user = userEvent.setup();
+  const onOpenBox = vi.fn();
+  const onOpenProfileActions = vi.fn();
+  mockReads([], [4, 3, 2, 1].map(action));
+  // Simulate room for only two rows; the panel must make room for a third.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
-      if (this.classList.contains(cardStyles.slot))
-        return new DOMRect(0, 0, 100, 50);
-      if (this.classList.contains(cardStyles.list))
-        return new DOMRect(0, 0, 100, 60);
-      if (this.classList.contains(cardStyles.disclosure))
-        return new DOMRect(0, 20, 100, 30);
-      if (this.tagName === 'LI' && this.parentElement) {
+      if (this.classList.contains(actionStyles.slot))
+        return new DOMRect(0, 0, 100, 40);
+      if (
+        this.tagName === 'LI' &&
+        this.parentElement?.classList.contains(actionStyles.list)
+      ) {
         const index = Array.from(this.parentElement.children).indexOf(this);
         return new DOMRect(0, index * 20, 100, 20);
       }
       return new DOMRect();
     },
   );
-  renderWithLocale('en', (t) => today(t));
+  renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenProfileActions }));
 
-  const card = within(await screen.findByRole('article'));
-  const more = card.getByRole('button');
-  const rows = card.getAllByRole('listitem');
-  expect(rows.map((row) => row.classList.contains(cardStyles.hidden))).toEqual([
-    false,
-    true,
-    true,
-  ]);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  const panel = actionsPanel();
+  await panel.findByRole('list');
+  // The Vitest config does not apply the CSS Module's visibility rule.
+  const visibleRows = panel
+    .getAllByRole('listitem')
+    .filter((row) => !row.classList.contains(actionStyles.hidden));
+  expect(
+    visibleRows.map((row) => within(row).getByRole('link').textContent),
+  ).toEqual(['DEMO-ACTION-BOX-4', 'DEMO-ACTION-BOX-3', 'DEMO-ACTION-BOX-2']);
+  const actionLink = within(visibleRows[0]).getByRole('link');
+  expect(actionLink.getAttribute('href')).toBe('/boxes/DEMO-ACTION-BOX-4');
+  await user.click(actionLink);
+  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(4);
 
-  await user.click(more);
-  const dialog = screen.getByRole<HTMLDialogElement>('dialog', {
-    name: 'Atlas',
+  const viewAll = panel.getByRole('link', {
+    name: en('pilotageActionsSeeAll'),
   });
-  const close = within(dialog).getByRole('button', { name: en('close') });
-  expect(dialog.open).toBe(true);
-  expect(document.activeElement).toBe(close);
-  const fullList = within(dialog);
-  expect(fullList.queryAllByRole('link')).toEqual([]);
-  expect(
-    fullList.getAllByRole('listitem').map((row) => row.textContent),
-  ).toEqual(['BOX-3', 'BOX-2', `BOX-1 ${en('pilotageRecorded')}`]);
-  expect(
-    fullList
-      .getAllByRole('listitem')
-      .some((row) => row.classList.contains(cardStyles.hidden)),
-  ).toBe(false);
-
-  await user.click(close);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(dialog.open).toBe(false);
-  expect(document.activeElement).toBe(more);
-
-  await user.keyboard('{Enter}');
-  const reopened = screen.getByRole('dialog', { name: 'Atlas' });
-  // Escape's native dialog cancel event is not generated by JSDOM.
-  fireEvent(reopened, new Event('cancel', { cancelable: true }));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.activeElement).toBe(more);
-
-  expect(more.textContent).toBe(en('pilotageMoreMany').replace('{count}', '2'));
+  expect(viewAll.getAttribute('href')).toBe('/profile#profile-actions');
+  await user.click(viewAll);
+  expect(onOpenProfileActions).toHaveBeenCalledExactlyOnceWith();
+  expect(requestedPaths()).toEqual([todayPath, actionsPath]);
 });
 
 it.each([
-  { layout: 'desktop', isPhoneLayout: false, homeActions: [[previewPath]] },
-  { layout: 'phone', isPhoneLayout: true, homeActions: [] },
-])(
-  'requests only the appropriate preview and Journal pages on $layout',
-  async ({ isPhoneLayout, homeActions }) => {
+  {
+    panel: 'records',
+    path: todayPath,
+    error: 'pilotageTodayError',
+    recovered: 'pilotageTodayEmpty',
+    unaffected: 'profileActionsEmpty',
+  },
+  {
+    panel: 'actions',
+    path: actionsPath,
+    error: 'pilotageActionsError',
+    recovered: 'profileActionsEmpty',
+    unaffected: 'pilotageTodayEmpty',
+  },
+] as const)(
+  'retries only the failed $panel read',
+  async ({ path, error, recovered, unaffected }) => {
     const user = userEvent.setup();
-    mockReads([], true);
-    const journalLabel = en('pilotageJournal');
-    const loadMoreLabel = en('adminAuditLoadMore');
-    renderWithLocale('en', (t) => today(t, { isPhoneLayout }));
+    mockReads([], [], path);
+    renderWithLocale('en', (t) => <StrictMode>{today(t)}</StrictMode>);
 
-    await screen.findByText(en('pilotageTodayEmpty'));
-    const requests = () =>
-      get.mock.calls.filter(([path]) =>
-        path.startsWith('/api/profile/actions/'),
-      );
-    expect(requests()).toEqual(homeActions);
-    expect(screen.queryByRole('button', { name: loadMoreLabel })).toBeNull();
-
-    const trigger = screen.getByRole('button', { name: journalLabel });
-    await user.click(trigger);
-    const journal = within(screen.getByRole('dialog', { name: journalLabel }));
-    const loadMore = await journal.findByRole('button', {
-      name: loadMoreLabel,
-    });
-    expect(requests()).toEqual([...homeActions, [journalPath]]);
-
-    await user.click(loadMore);
-    expect(journal.queryByRole('button', { name: loadMoreLabel })).toBeNull();
-    await user.click(journal.getByRole('button', { name: en('close') }));
-    expect(screen.queryByRole('dialog', { name: journalLabel })).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    expect(requests()).toEqual([
-      ...homeActions,
-      [journalPath],
-      [nextJournalPath],
-    ]);
+    expect((await screen.findByRole('alert')).textContent).toBe(en(error));
+    await screen.findByText(en(unaffected));
+    expect(requestedPaths()).toEqual([todayPath, actionsPath]);
+    await user.click(screen.getByRole('button', { name: en('commonRetry') }));
+    await screen.findByText(en(recovered));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(requestedPaths()).toEqual([todayPath, actionsPath, path]);
   },
 );
 
-it('reads the light day endpoint exactly once on returning after a measurement in StrictMode', async () => {
+it('reads each endpoint once per desktop mount and shows all done after recording zero', async () => {
   mockReads([due]);
   post.mockImplementation(async () => {
     mockReads([{ ...due, status: 'recorded' }]);
@@ -329,15 +383,35 @@ it('reads the light day endpoint exactly once on returning after a measurement i
   }
 
   const home = renderHome();
-  await screen.findByText('BOX-2');
-  expect(get.mock.calls).toEqual([dayRequest]);
+  await screen.findByRole('link', { name: due.local_code });
+  expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('0');
+  await actionsPanel().findByText(en('profileActionsEmpty'));
+  expect(requestedPaths()).toEqual([todayPath, actionsPath]);
   home.unmount();
 
-  await apiPost(`/api/boxes/${due.id}/measurements/`, { polyp_count: 0 });
-  get.mockClear();
+  const measurementPath = `/api/boxes/${due.id}/measurements/`;
+  await apiPost(measurementPath, { polyp_count: 0 });
+  expect(post).toHaveBeenCalledExactlyOnceWith(measurementPath, {
+    polyp_count: 0,
+  });
   renderHome();
 
-  expect((await screen.findByText('BOX-2')).tagName).toBe('S');
-  expect(screen.getByRole('status').textContent).toBe(en('pilotageTodayDone'));
-  expect(get.mock.calls).toEqual([dayRequest]);
+  const card = within(await screen.findByRole('article', { name: atlas.name }));
+  expect(card.getByText(en('pilotageLocationDone'))).toBeTruthy();
+  const meter = card.getByRole('meter');
+  expect(meter.getAttribute('aria-valuenow')).toBe('1');
+  expect(meter.getAttribute('aria-valuemax')).toBe('1');
+  expect(card.queryByRole('list')).toBeNull();
+  expect(card.queryByRole('button')).toBeNull();
+  await actionsPanel().findByText(en('profileActionsEmpty'));
+  expect(requestedPaths()).toEqual([
+    todayPath,
+    actionsPath,
+    todayPath,
+    actionsPath,
+  ]);
+  expect(get.mock.calls.filter(([path]) => path === todayPath)).toEqual([
+    [todayPath, { cache: 'no-store' }],
+    [todayPath, { cache: 'no-store' }],
+  ]);
 });

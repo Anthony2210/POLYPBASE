@@ -52,6 +52,8 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
+  onOpenZone,
+  onOpenProfileActions,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -75,6 +77,8 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
+  onOpenZone: (id: number) => void;
+  onOpenProfileActions: () => void;
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -303,21 +307,22 @@ export default function PilotageView({
           </>
         )}
 
-        {activeOrganizationId != null ? (
-          <PilotageToday
-            key={activeOrganizationId}
-            activeOrganizationId={activeOrganizationId}
-            isPhoneLayout={isPhoneLayout}
-            onOpenBox={onSelectBox}
-            t={t}
-          />
-        ) : null}
-
         {!hasSearch || isPhoneLayout ? (
           <RecentAccessList
             boxes={recentBoxes}
             isPhoneLayout={isPhoneLayout}
             onSelectBox={onSelectBox}
+            t={t}
+          />
+        ) : null}
+
+        {!isPhoneLayout && activeOrganizationId != null ? (
+          <PilotageToday
+            key={activeOrganizationId}
+            activeOrganizationId={activeOrganizationId}
+            onOpenBox={onSelectBox}
+            onOpenZone={onOpenZone}
+            onOpenProfileActions={onOpenProfileActions}
             t={t}
           />
         ) : null}
