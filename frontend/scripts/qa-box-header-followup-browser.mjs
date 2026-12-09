@@ -172,6 +172,20 @@ async function checkView(page, role, width, code, boxPath, orgId) {
       species: rect(species),
       more: rect(more),
       hasDaySelect: Boolean(select),
+      fieldTextLines: Array.from(fields?.querySelectorAll('dt, dd') ?? []).map(
+        (node) => {
+          const visibleValue = node.querySelector('.box-planned-weekday-value');
+          const textNode = visibleValue ?? node;
+          const height = textNode.getBoundingClientRect().height;
+          const lineHeight = Number.parseFloat(
+            getComputedStyle(textNode).lineHeight,
+          );
+          return {
+            text: textNode.textContent.trim(),
+            lines: Math.round(height / lineHeight),
+          };
+        },
+      ),
     };
   });
   assert(
@@ -221,6 +235,13 @@ async function checkView(page, role, width, code, boxPath, orgId) {
       metrics.code.height <= 28,
       `${role} ${width}px: box code wraps or exceeds its line height`,
     );
+    if (width === 360) {
+      const wrapped = metrics.fieldTextLines.filter((field) => field.lines > 1);
+      assert(
+        wrapped.length === 0,
+        `${role} 360px: header field text wraps: ${JSON.stringify(wrapped)}`,
+      );
+    }
     if (metrics.more) {
       assert(
         Math.abs(metrics.more.centerY - metrics.codeLine.centerY) <= 1,
