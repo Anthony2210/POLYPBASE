@@ -117,7 +117,7 @@ BONUS_RECORD_REQUIRED = {
         "BonusRecordRollbackPostgresTests.test_postgresql_forward_and_guarded_rollback"
     ),
 }
-# Migrations 0027/0028: donation identities linked to operational Global IDs;
+# Migrations 0028/0029: donation identities linked to operational Global IDs;
 # backfill forward, rerun and reverse, and serialized sibling enrollment.
 IDENTITY_LINK_LABELS = ("apps.cultures.test_box_identity_link",)
 IDENTITY_LINK_REQUIRED = {

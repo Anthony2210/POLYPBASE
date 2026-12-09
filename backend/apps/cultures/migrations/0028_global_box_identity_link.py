@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cultures", "0026_box_planned_weekday"),
+        ("cultures", "0027_box_planned_weekday_change"),
     ]
 
     operations = [

@@ -49,14 +49,16 @@ are all unclassified). A classified movement without an audit
 ## Output
 
 The text output prints one `FAIL <check>: count=N examples=...` line per failing
-error check, one `WARN <check>: ...` line per non-zero warning check, and a
-one-line summary that adds `N warning(s)` when there are any; a clean run
-prints only the `OK` summary line, so the output can be emailed directly.
+error check, one `WARN <check>: ...` line per non-zero warning check, and an
+`active_boxes_without_global_id: count=N` line (also when the count is zero).
+The one-line summary adds `N warning(s)` when there are any; a clean run prints
+the active-box count and the `OK` summary, so the output can be emailed directly.
 `--json` prints the full report: `schema_version`, `read_only`,
 `database_read_only_transaction`, `scope`, one entry per check (`name`,
 `severity`, `ok`, `count`, `examples`, plus per-check extras such as
 `skipped_non_integer_values` on `audit_dangling_location_reference` and
-`min_missing_weeks` on `weekly_record_gap`) and a `summary` block (`checks`,
+`min_missing_weeks` on `weekly_record_gap`, and `active_boxes_without_global_id`
+on `unlinked_box_identity`) and a `summary` block (`checks`,
 `failing` error checks, `warnings`, and `status`: `FAILURES` when an error
 check fails, else `OK`). `ok` is `false` whenever the count is non-zero,
 warnings included. Each check reports a count and at most `--examples`
@@ -148,7 +150,7 @@ where the rows belong to an institution.
 | `measurement_foreign_reference` | measurements | environment source / `duplicate_of` / observer accounts crossing the institution boundary | `BiologicalMeasurement.clean` and `save()` validation |
 | `lineage_cycle` | cycle start nodes (per graph) | cycles in `BoxLineage` and `PortableLineageEdge` | transfer v2 protocol cycle rejection; `box_aliases` cycle rejection |
 | `merge_cycle` | boxes | cycles in the `merged_into` chain | `box_aliases.canonical_box_id` |
-| `unlinked_box_identity` *(warning)* | donation identities (counts only, no examples; `active_boxes_without_global_id` adds the count of living active boxes without a Global ID, in `--json`) | `GlobalBoxIdentity` without `box_identity`: legacy chains whose box had no Global ID or whose match was ambiguous; a scoped run counts chains with an episode in that institution | migration `cultures.0028_link_global_box_identities`; [donation identity link](../reference/imports-exports-transfers.md#whole-box-donations-between-institutions) |
+| `unlinked_box_identity` *(warning)* | donation identities (counts only, no examples; `active_boxes_without_global_id` adds the count of active boxes without a Global ID to both text and JSON output) | `GlobalBoxIdentity` without `box_identity`: legacy chains whose box had no Global ID or whose match was ambiguous; a scoped run counts chains with an episode in that institution | migration `cultures.0029_link_global_box_identities`; [donation identity link](../reference/imports-exports-transfers.md#whole-box-donations-between-institutions) |
 | `movement_without_audit` | movements | classified movement with no same-institution audit referencing it | location diagnostic `MOVEMENT_WITHOUT_LINKED_AUDIT` |
 | `legacy_movement_without_audit` *(warning)* | movements | unclassified (legacy) movement with no same-institution audit referencing it | as above; DECISIONS legacy movements |
 | `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND` |

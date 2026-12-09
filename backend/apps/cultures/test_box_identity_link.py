@@ -1,4 +1,4 @@
-"""Link between donation identities and operational Global IDs (0027/0028).
+"""Link between donation identities and operational Global IDs (0028/0029).
 
 Fixture names and codes are synthetic; no real aquarium data.
 """
@@ -34,9 +34,9 @@ from .models import (
 )
 from .test_box_donation import DonationTestCase
 
-BEFORE = ("cultures", "0026_box_planned_weekday")
-SCHEMA = ("cultures", "0027_global_box_identity_link")
-AFTER = ("cultures", "0028_link_global_box_identities")
+BASELINE = ("cultures", "0027_box_planned_weekday_change")
+SCHEMA = ("cultures", "0028_global_box_identity_link")
+AFTER = ("cultures", "0029_link_global_box_identities")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -59,6 +59,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         BoxGlobalIdentity = apps.get_model("cultures", "BoxGlobalIdentity")
         Chain = apps.get_model("cultures", "GlobalBoxIdentity")
         Episode = apps.get_model("cultures", "BoxOwnershipEpisode")
+        PlannedWeekdayChange = apps.get_model("cultures", "BoxPlannedWeekdayChange")
         org_a = Organization.objects.create(name="Link A", slug="link-a")
         org_b = Organization.objects.create(name="Link B", slug="link-b")
         species = apps.get_model("taxonomy", "Species").objects.create(
@@ -79,7 +80,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
                 allocation_reason="automatic_creation",
             )
 
-        def box(org, number, identity):
+        def box(org, number, identity, *, planned_weekday=None):
             return apps.get_model("cultures", "Box").objects.create(
                 organization=org,
                 strain=strains[org.pk],
@@ -88,6 +89,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
                 status="active",
                 entered_on=date(2020, 1, 1),
                 global_identity=identity,
+                planned_weekday=planned_weekday,
             )
 
         def chain(*boxes):
@@ -112,7 +114,13 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         matched_id = global_id()
         shared_id = global_id()
         operational_only = global_id()
-        box(org_a, 9, operational_only)
+        weekday_box = box(org_a, 9, operational_only, planned_weekday=3)
+        PlannedWeekdayChange.objects.create(
+            box=weekday_box,
+            previous_weekday=None,
+            planned_weekday=3,
+            effective_at=None,
+        )
         return {
             "matched": (chain(box(org_a, 1, matched_id)), matched_id),
             "donation_only": (chain(box(org_a, 2, None)), None),
@@ -133,6 +141,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
             ("cultures", "Box"),
             ("cultures", "BoxGlobalIdentity"),
             ("cultures", "BoxOwnershipEpisode"),
+            ("cultures", "BoxPlannedWeekdayChange"),
             ("organizations", "Organization"),
         ]
         rows = {
@@ -158,9 +167,9 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         )
 
     def test_forward_links_only_unique_matches_and_reverse_only_unlinks(self):
-        old_apps = self.migrate_to(BEFORE)
-        cases = self.make_cases(old_apps)
-        before = self.snapshot(old_apps)
+        baseline_apps = self.migrate_to(BASELINE)
+        cases = self.make_cases(baseline_apps)
+        before = self.snapshot(baseline_apps)
 
         new_apps = self.migrate_to(AFTER)
         self.assertEqual(
@@ -173,7 +182,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
 
         # Running the backfill again changes nothing.
         migration = import_module(
-            "apps.cultures.migrations.0028_link_global_box_identities"
+            "apps.cultures.migrations.0029_link_global_box_identities"
         )
         migration.link_identities(new_apps, None)
         self.assertEqual(self.links(new_apps), expected)
@@ -182,7 +191,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         schema_apps = self.migrate_to(SCHEMA)
         self.assertEqual(set(self.links(schema_apps).values()), {None})
         self.assertEqual(self.snapshot(schema_apps), before)
-        restored = self.migrate_to(BEFORE)
+        restored = self.migrate_to(BASELINE)
         self.assertEqual(self.snapshot(restored), before)
         with connection.cursor() as cursor:
             columns = {
@@ -198,8 +207,8 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(self.links(self.migrate_to(AFTER)), expected)
 
     def test_backfill_keeps_an_existing_link_and_never_steals_it(self):
-        old_apps = self.migrate_to(BEFORE)
-        cases = self.make_cases(old_apps)
+        baseline_apps = self.migrate_to(BASELINE)
+        cases = self.make_cases(baseline_apps)
         schema_apps = self.migrate_to(SCHEMA)
         Chain = schema_apps.get_model("cultures", "GlobalBoxIdentity")
         orphan, _ = cases["orphan"]
@@ -208,7 +217,7 @@ class IdentityLinkMigrationTests(DisposablePostgresFlushMixin, TransactionTestCa
         # move it or create a second claim.
         Chain.objects.filter(pk=orphan.pk).update(box_identity=matched_id.global_id)
         migration = import_module(
-            "apps.cultures.migrations.0028_link_global_box_identities"
+            "apps.cultures.migrations.0029_link_global_box_identities"
         )
         migration.link_identities(schema_apps, None)
         links = self.links(schema_apps)

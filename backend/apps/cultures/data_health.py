@@ -341,7 +341,7 @@ def check_merge_cycle(*, organization_id, example_limit):
 def check_unlinked_box_identity(*, organization_id, example_limit):
     """Donation identities not linked to an operational Global ID (warning).
 
-    Source: migration cultures.0028 leaves legacy chains unlinked when their
+    Source: migration cultures.0029 leaves legacy chains unlinked when their
     Box has no Global ID or the match is ambiguous, and enrollment links every
     new chain. ``active_boxes_without_global_id`` counts the active Boxes that
     could not join a donation chain today. Counts only: no example ids. A

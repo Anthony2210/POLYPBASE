@@ -15,7 +15,7 @@ only when the evidence is unique:
 No UUID is written or rewritten and no row is created or deleted: only the
 NULL link column of matched chains is filled. Already linked chains and Global
 IDs are left as they are, so running it again changes nothing. The reverse
-clears only the links (the schema reverse of 0027 then drops the column).
+clears only the links (the schema reverse of 0028 then drops the column).
 ``check_data_health`` counts the chains that stay unlinked.
 """
 
@@ -70,7 +70,7 @@ def unlink_identities(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cultures", "0027_global_box_identity_link"),
+        ("cultures", "0028_global_box_identity_link"),
     ]
 
     operations = [
