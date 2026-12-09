@@ -742,7 +742,7 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByRole('article').count(), 0);
   const requestsBefore = overviewRequests.length;
-  await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
+  await picker.getByRole('button', { name: 'No record day' }).press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(weekdayPatches, []);
   await page.keyboard.press('Enter');
@@ -780,14 +780,14 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
     0,
   );
   await toggle.click();
-  await secondPicker.getByRole('button', { name: 'No day' }).click();
+  await secondPicker.getByRole('button', { name: 'No record day' }).click();
   await secondPicker
-    .getByRole('button', { name: 'No day', pressed: true })
+    .getByRole('button', { name: 'No record day', pressed: true })
     .and(page.locator('button:enabled'))
     .waitFor();
   await toggle.click();
   await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-  await groupedCard.getByText('No day', { exact: true }).waitFor();
+  await groupedCard.getByText('None', { exact: true }).waitFor();
   assert.equal(weekdayPatches.length, 3);
   assert.equal(overviewRequests.length, requestsBefore);
   await verifyPlanningPdf(page);
