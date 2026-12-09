@@ -21,14 +21,36 @@ export async function assertChartWindow(page, chart, { touch }) {
   });
   const track = chart.locator('.chart-scrubber-track');
   const date = chart.locator('.chart-scrubber-date').first();
+  const endDate = chart.locator('.chart-scrubber-date').last();
   await start.scrollIntoViewIfNeeded();
   const initial = Number(await start.getAttribute('aria-valuenow'));
   const initialDate = await date.getAttribute('datetime');
-  const [leftDate, rightDate, rail] = await Promise.all([
+  const [
+    leftDate,
+    rightDate,
+    rail,
+    startText,
+    endText,
+    visibleText,
+    trackText,
+  ] = await Promise.all([
     date.boundingBox(),
-    chart.locator('.chart-scrubber-date').last().boundingBox(),
+    endDate.boundingBox(),
     track.boundingBox(),
+    date.textContent(),
+    endDate.textContent(),
+    scrubber.evaluate((node) =>
+      Array.from(node.childNodes).flatMap((child) => {
+        if (child.nodeType === 1 && child.classList.contains('sr-only'))
+          return [];
+        const text = child.textContent.trim();
+        return text ? [text] : [];
+      }),
+    ),
+    track.textContent(),
   ]);
+  assert.deepEqual(visibleText, [startText.trim(), endText.trim()]);
+  assert.equal(trackText, '');
   assert.ok(leftDate && rightDate && rail && rail.width > 24);
   assert.ok(
     leftDate.x + leftDate.width <= rail.x && rail.x + rail.width <= rightDate.x,
