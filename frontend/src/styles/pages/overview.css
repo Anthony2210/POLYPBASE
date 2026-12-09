@@ -344,16 +344,42 @@
 .overview-box-identity {
   display: grid;
   min-width: 0;
+  padding: 0;
+  justify-self: stretch;
   justify-items: start;
   gap: var(--space-half);
+  color: inherit;
+}
+
+.overview-box-code {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.overview-box-identity strong {
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-ui-100);
+  font-style: italic;
+  font-weight: var(--font-weight-heavy-strong);
+  line-height: var(--line-height-heading);
+  overflow-wrap: anywhere;
 }
 
 .overview-box-identity span,
+.overview-box-identity .box-tracking-preview-link,
 .overview-zone-label {
   color: var(--color-ink-soft);
   font-size: var(--font-size-ui-076);
   line-height: var(--line-height-heading);
   overflow-wrap: anywhere;
+}
+
+/* The species link keeps the shared box-link class; only its size is local. */
+.overview-box-identity .box-tracking-preview-link {
+  color: var(--color-primary-hover);
 }
 
 .overview-zone-context {
@@ -442,6 +468,7 @@
 
 @media (min-width: 760px) and (max-width: 1180px) {
   .overview-box-identity span,
+  .overview-box-identity .box-tracking-preview-link,
   .overview-zone-label {
     font-size: var(--font-size-ui-078);
   }

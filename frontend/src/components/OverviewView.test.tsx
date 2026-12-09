@@ -27,6 +27,7 @@ function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
     history_complete: true,
     earliest_biological_measurement_on: null,
     global_code: `DEMO-${id}`,
+    species_id: 41,
     species_name: 'Demo species A',
     strain_code: 'DEMO',
     planned_weekday: null,
@@ -100,6 +101,7 @@ const props = {
   loadHistory: vi.fn(),
   onSelectBox: vi.fn(),
   onOpenZone: vi.fn(),
+  onOpenSpecies: vi.fn(),
 } as const;
 
 function visibleCodes() {
@@ -329,15 +331,15 @@ it('prints many codes in one cell without an unneeded no-location row', () => {
   expect(screen.getByText(/^Imprimé le /)).toBeTruthy();
 });
 
-it('keeps status text screen-reader only and shares species link styling between modes', async () => {
+it('keeps status text screen-reader only and links species to the shared member page', async () => {
   const user = userEvent.setup();
+  const onOpenSpecies = vi.fn();
   render(
     <OverviewView
       {...props}
       overview={overview}
       onQuickSavePlanning={vi.fn()}
-      speciesTarget={() => ({ kind: 'historical', id: 8 })}
-      onOpenSpecies={vi.fn()}
+      onOpenSpecies={onOpenSpecies}
     />,
   );
   expect(
@@ -345,10 +347,14 @@ it('keeps status text screen-reader only and shares species link styling between
       .getByText(props.t('overviewAnomalies'))
       .classList.contains('sr-only'),
   ).toBe(true);
-  const linkClass = cardFor('DEMO-1').getByRole('link', {
+  const link = cardFor('DEMO-1').getByRole('link', {
     name: 'Demo species A',
-  }).className;
-  expect(linkClass).toBe('overview-species-link');
+  });
+  const linkClass = link.className;
+  expect(linkClass).toBe('box-tracking-preview-link');
+  expect(link.getAttribute('href')).toBe('/species/41');
+  await user.click(link);
+  expect(onOpenSpecies).toHaveBeenCalledWith(41);
   await openEditor(user);
   expect(
     screen

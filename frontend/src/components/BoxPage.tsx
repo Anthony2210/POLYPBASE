@@ -141,6 +141,7 @@ export default function BoxPage({
   onMeasurementPrefillConsumed,
   onOpenBox,
   onOpenZone,
+  onOpenSpecies,
   onAddQrLabel,
   onBack,
   onOpenQrLabelSelection,
@@ -197,6 +198,7 @@ export default function BoxPage({
   onMeasurementPrefillConsumed: () => void;
   onOpenBox: (boxId: number, globalCode: string) => void;
   onOpenZone: (zoneId: number) => void;
+  onOpenSpecies: (speciesId: number) => void;
   onAddQrLabel: (label: QrLabelItem) => void;
   onBack: () => void;
   onOpenQrLabelSelection: () => void;
@@ -861,6 +863,8 @@ export default function BoxPage({
         layout={isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : 'tablet'}
         code={box.global_code}
         speciesName={box.species.scientific_name}
+        speciesId={box.species.id}
+        onOpenSpecies={onOpenSpecies}
         statusTone={statusPresentation.tone}
         dnaBadge={
           'dna_validation' in box ? (

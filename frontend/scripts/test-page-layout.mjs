@@ -468,7 +468,7 @@ test('all screen shell rules reject viewport-width workarounds', () => {
 test('the Administration desktop-only redirect and render guards remain in place', () => {
   assert.match(
     appSource,
-    /if \(activeTab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
+    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
   );
   assert.match(
     appSource,
@@ -784,7 +784,10 @@ test('narrow Overview result headers keep identity and location controls in flow
     /min-width:\s*0/,
   );
   assert.match(
-    cssRule(overviewCss, '.overview-box-identity span, .overview-zone-label'),
+    cssRule(
+      overviewCss,
+      '.overview-box-identity span, .overview-box-identity .box-tracking-preview-link, .overview-zone-label',
+    ),
     /overflow-wrap:\s*anywhere/,
   );
   assert.match(

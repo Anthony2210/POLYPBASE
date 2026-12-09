@@ -2218,70 +2218,6 @@ button.account-overview-card.is-active::after {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Species page header: the shared entity-header family, identity and actions. */
-.species-sheet-hero {
-  --entity-columns: minmax(0, 1fr) auto;
-  --entity-areas: "identity actions";
-}
-
-.species-sheet-identity {
-  display: grid;
-  min-width: 0;
-  align-content: center;
-}
-
-.species-sheet-hero h2 {
-  line-height: var(--line-height-heading-tight);
-}
-
-.species-sheet-code {
-  margin-left: 0.35em;
-  color: var(--color-ink-soft);
-  font-size: 0.62em;
-  font-style: normal;
-  font-weight: var(--font-weight-bold-strong);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.species-sheet-context {
-  display: flex;
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-082);
-  font-weight: var(--font-weight-semibold-strong);
-  list-style: none;
-}
-
-.species-sheet-context .is-muted {
-  color: var(--color-muted);
-  font-weight: var(--font-weight-medium);
-}
-
-.species-sheet-context a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-primary-hover);
-  text-decoration: none;
-}
-
-.species-action-stack {
-  min-width: 230px;
-}
-
-.species-action-stack > button {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-
 .box-inventory-summary button + button {
   border-right: 0;
 }
@@ -2403,12 +2339,6 @@ button.account-overview-card.is-active {
   gap: var(--space-3);
 }
 
-.species-strains-panel > h3 {
-  margin: 0;
-  font-size: var(--font-size-ui-100);
-  font-style: italic;
-}
-
 .species-strain-list {
   display: grid;
   margin: 0;
@@ -2421,40 +2351,6 @@ button.account-overview-card.is-active {
   display: grid;
   min-width: 0;
   gap: var(--space-2);
-}
-
-.species-strain-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0;
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.species-strain-heading > .primary-button {
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-ui-080);
-  white-space: nowrap;
-}
-
-.species-strain-summary {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-  overflow-wrap: anywhere;
-}
-
-.species-strain-name {
-  font-size: var(--font-size-ui-088);
-}
-
-.species-strain-provenance {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-076);
 }
 
 .species-strain-body {
@@ -2701,10 +2597,6 @@ button.account-overview-card.is-active {
 }
 
 .box-inventory-cell a:hover {
-  text-decoration: underline;
-}
-
-.species-sheet-context a:hover {
   text-decoration: underline;
 }
 

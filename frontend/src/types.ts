@@ -370,8 +370,9 @@ export type OverviewBox = {
   history_end_date: string;
   history_complete?: boolean;
   global_code: string;
+  // Shared Species reference, so the card can link to the member species page.
+  species_id?: number | null;
   species_name: string;
-  species_id?: number;
   strain_code: string;
   planned_weekday: PlannedWeekday | null;
   weekly_status: OverviewWeeklyStatus;

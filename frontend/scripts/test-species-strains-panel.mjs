@@ -60,9 +60,12 @@ function mount(extra = {}) {
   env.document.documentElement = { lang: 'en' };
   const opened = [];
   const Panel = env.load('../src/components/SpeciesStrainsPanel.tsx').default;
+  const strains = extra.strains ?? [strain(1, 1)];
+  const boxes =
+    extra.boxes ?? strains.map((item, index) => box(index + 1, item.id));
   const view = env.instance(Panel, {
-    strains: [strain(1, 1)],
-    boxes: [],
+    strains,
+    boxes,
     organizationId: 1,
     boxCollectionStatus: 'ready',
     sharedProvenance: null,
@@ -75,15 +78,16 @@ function mount(extra = {}) {
     onOpenZone: (id) => opened.push(['zone', id]),
     ...extra,
   });
-  const child = view.nodes.find((node) => node.type?.name === 'StrainItem');
-  if (child) {
-    env.renderNestedComponent(child.type);
-    view.setProps({});
-  }
-  const row = view.nodes.find((node) => node.type?.name === 'SpeciesBoxRow');
-  if (row) {
-    env.renderNestedComponent(row.type);
-    view.setProps({});
+  for (const componentName of [
+    'StrainItem',
+    'StrainMetadata',
+    'SpeciesBoxRow',
+  ]) {
+    const child = view.nodes.find((node) => node.type?.name === componentName);
+    if (child) {
+      env.renderNestedComponent(child.type);
+      view.setProps({});
+    }
   }
   const all = (name) =>
     view.nodes.filter((node) =>
@@ -93,7 +97,8 @@ function mount(extra = {}) {
 }
 const text = (node) => {
   if (node == null || typeof node === 'boolean') return '';
-  if (Array.isArray(node)) return node.map(text).join(' ');
+  if (Array.isArray(node))
+    return node.map(text).join(' ').replace(/\s+/g, ' ').trim();
   return typeof node === 'object' ? text(node.props.children) : String(node);
 };
 
@@ -169,11 +174,7 @@ test('panel keeps every strain visible in numeric order', () => {
     h
       .all('species-strain-heading')
       .map((node) => text(node.querySelector('.species-strain-name'))),
-    [
-      'commonStrain 1 (CAN-BRE-1)',
-      'commonStrain 2 (CAN-BRE-2)',
-      'commonStrain 10 (CAN-BRE-10)',
-    ],
+    ['CAN-BRE-1', 'CAN-BRE-2', 'CAN-BRE-10'],
   );
   assert.equal(h.all('species-strain-body').length, 3);
   assert.equal(h.all('species-strain-toggle').length, 0);
@@ -243,9 +244,12 @@ test('header shows code and country; expanded facts keep recorded origin, includ
     ],
   });
   const facts = text(h.all('species-strain-facts')[0]);
-  assert.match(
-    text(h.all('species-strain-heading')[0]),
-    /Recorded English name \(CAN-BRE-1\).*Country : France/,
+  assert.equal(text(h.all('species-strain-name')[0]), 'CAN-BRE-1');
+  assert.equal(text(h.all('species-strain-provenance')[0]), 'France, Brest');
+  assert.ok(
+    text(h.all('metadata')[0]).includes(
+      `${t('speciesStrainAcquisition')} ${t('strainAcquisitionFieldCollection')}`,
+    ),
   );
   for (const key of [
     'speciesStrainLocation',
@@ -255,14 +259,14 @@ test('header shows code and country; expanded facts keep recorded origin, includ
   ]) {
     assert.ok(!facts.includes(t(key)), key);
   }
-  assert.equal(
-    text(h.all('species-strain-provenance')[0]),
-    `${t('commonCountry')} : France , via ${t('strainAcquisitionFieldCollection')}`,
+  assert.ok(
+    text(h.all('metadata')[0]).includes(
+      `${t('speciesStrainOrigin')} Source institution`,
+    ),
   );
   for (const value of [
     'Recorded English name',
     'Recorded description',
-    'Source institution',
     'Recorded origin',
     'Recorded technique',
   ])
@@ -273,13 +277,13 @@ test('header shows code and country; expanded facts keep recorded origin, includ
 });
 
 test('absent optional metadata is not inferred; complete empty boxes stay zero', () => {
-  const h = mount();
-  assert.match(
-    text(h.all('species-strain-heading')[0]),
-    /commonCountry : speciesStrainNoProvenance/,
+  const h = mount({ boxes: [] });
+  assert.equal(
+    text(h.all('species-strain-provenance')[0]),
+    'speciesStrainNoProvenance',
   );
   assert.equal(h.all('species-strain-facts').length, 0, 'no empty facts block');
-  assert.equal(h.all('species-strain-boxes').length, 0);
+  assert.equal(h.all('species-strain-body').length, 0);
   const loading = mount({ boxCollectionStatus: 'loading', boxes: [box(1, 1)] });
   assert.equal(
     loading.view.nodes.filter((node) => node.type === 'BoxTrackingPreview')
@@ -295,6 +299,7 @@ test('absent optional metadata is not inferred; complete empty boxes stay zero',
 test('eligible strains offer heading creation with the exact ID, including zero Boxes and no WoRMS data', () => {
   const created = [];
   const h = mount({
+    boxes: [],
     strains: [
       strain(42, 1),
       strain(7, 2, { is_owned: false }),
@@ -302,29 +307,20 @@ test('eligible strains offer heading creation with the exact ID, including zero 
     ],
     onCreateBox: (id) => created.push(id),
   });
-  const headings = h.all('species-strain-heading');
-  const actions = headings.map((heading) =>
-    heading.querySelector('.primary-button'),
-  );
+  const rows = h.all('noBoxRow');
+  const actions = rows.map((row) => row.querySelector('.secondary-button'));
   assert.equal(h.all('box-inventory-row').length, 0);
   assert.equal(actions[2], null, 'ineligible strain has no creation action');
   for (const [index, action] of actions.entries()) {
     if (index === 2) continue;
     assert.equal(action.props.type, 'button');
-    assert.equal(action.props.className, 'primary-button button-icon-label');
+    assert.equal(action.props.className, 'secondary-button');
     assert.equal(text(action).trim(), 'createBoxNew');
-    assert.ok(
-      action
-        .querySelectorAll('*')
-        .some(
-          (node) =>
-            node.props.name === 'plus' && node.props['aria-hidden'] === 'true',
-        ),
-    );
+    assert.equal(action.querySelectorAll('*').length, 0);
     assert.equal(
-      headings[index].props.children.at(-1).props.onClick,
-      action.props.onClick,
-      'action follows the summary at the far right',
+      rows[index].querySelector('.noBoxSummary') !== null,
+      true,
+      'compact row keeps its strain identity and metadata beside the action',
     );
     action.props.onClick();
   }
@@ -343,21 +339,18 @@ test('eligible strains offer heading creation with the exact ID, including zero 
 test('creation requires the parent permission callback and stays available independently of collection state', () => {
   for (const boxCollectionStatus of ['ready', 'loading', 'error']) {
     for (const boxes of [[], [box(3, 1)]]) {
-      const props = { boxCollectionStatus, boxes };
+      const props = { boxCollectionStatus, boxes, strains: [strain(1, 1)] };
       const readOnly = mount(props);
-      assert.equal(
-        readOnly
-          .all('species-strain-heading')[0]
-          .querySelector('.primary-button'),
-        null,
-      );
+      const readOnlySummary =
+        readOnly.all('noBoxRow')[0] ??
+        readOnly.all('species-strain-heading')[0];
+      assert.equal(readOnlySummary.querySelector('.secondary-button'), null);
       const writable = mount({ ...props, onCreateBox() {} });
+      const writableSummary =
+        writable.all('noBoxRow')[0] ??
+        writable.all('species-strain-heading')[0];
       assert.equal(
-        text(
-          writable
-            .all('species-strain-heading')[0]
-            .querySelector('.primary-button'),
-        ).trim(),
+        text(writableSummary.querySelector('.secondary-button')).trim(),
         'createBoxNew',
       );
     }
@@ -373,7 +366,7 @@ function localizedTranslator(language) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`${language}: recorded acquisition follows country inline, retaining title and all other metadata`, () => {
+  test(`${language}: labelled acquisition keeps the recorded type and other metadata`, () => {
     const t = localizedTranslator(language);
     const h = mount({
       language,
@@ -405,21 +398,30 @@ for (const language of ['fr', 'en']) {
     const heading = h.all('species-strain-heading')[0];
     assert.equal(
       text(heading.querySelector('.species-strain-name')),
-      'Localized strain (CAN-BRE-42)',
+      'CAN-BRE-42',
     );
     assert.equal(
       text(heading.querySelector('.species-strain-provenance')),
-      `${t('commonCountry')} : France , via ${t('strainAcquisitionDonation')}`,
+      'France, Brest',
     );
     assert.equal(
-      text(heading.querySelector('.primary-button')).trim(),
+      text(heading.querySelector('.secondary-button')).trim(),
       language === 'fr' ? 'Nouvelle boîte' : 'New box',
+    );
+    assert.ok(
+      text(h.all('metadata')[0]).includes(
+        `${t('speciesStrainAcquisition')} ${t('strainAcquisitionDonation')}`,
+      ),
+    );
+    assert.ok(
+      text(h.all('metadata')[0]).includes(
+        `${t('speciesStrainOrigin')} Recorded donor`,
+      ),
     );
     const facts = text(h.all('species-strain-facts')[0]);
     for (const value of [
       'Localized strain',
       'Recorded description',
-      'Recorded donor',
       'Recorded origin',
       'Recorded technique',
       t('speciesStrainOriginDate'),
@@ -470,27 +472,27 @@ for (const language of ['fr', 'en']) {
           ],
         });
         const provenance = text(h.all('species-strain-provenance')[0]).trim();
-        assert.equal(
-          provenance,
-          `${t('commonCountry')} : ${t('speciesStrainNoProvenance')}`,
-        );
-        assert.ok(
-          !provenance.includes('Brest'),
-          'a collection location is not a recorded country',
-        );
+        // A recorded location is shown as the provenance, never labelled as a country.
+        assert.equal(provenance, 'Brest');
         const facts = text(h.all('species-strain-facts')[0]);
-        assert.ok(
-          facts.includes(`${t('speciesStrainLocation')} Brest`),
-          'legacy location remains recorded metadata, even without origin',
+        assert.equal(
+          text(h.all('species-strain-provenance')[0]),
+          'Brest',
+          'legacy location remains recorded as provenance without a country',
         );
         assert.ok(!facts.includes(t('speciesStrainOriginType')));
+        assert.ok(
+          text(h.all('metadata')[0]).includes(
+            `${t('speciesStrainAcquisition')} ${t('speciesStrainNoProvenance')}`,
+          ),
+        );
         assert.equal(
           text(
             h
               .all('species-strain-heading')[0]
               .querySelector('.species-strain-name'),
           ),
-          `${t('commonStrain')} 1 (CAN-BRE-1)`,
+          'CAN-BRE-1',
         );
       }
     }
@@ -510,11 +512,92 @@ for (const language of ['fr', 'en']) {
       });
       assert.equal(
         text(h.all('species-strain-provenance')[0]),
-        `${t('commonCountry')} : ${t('speciesStrainNoProvenance')} , via ${t(key)}`,
+        t('speciesStrainNoProvenance'),
+      );
+      assert.ok(
+        text(h.all('metadata')[0]).includes(
+          `${t('speciesStrainAcquisition')} ${t(key)}`,
+        ),
       );
     }
   });
 }
+
+test('provenance line: explicit unknown flags, partial unknown, not recorded, legacy and known cases', () => {
+  const t = (key) => key;
+  const provenanceOf = (extra) => {
+    const h = mount({ t, strains: [strain(1, 1, extra)] });
+    return text(h.all('species-strain-provenance')[0]).trim();
+  };
+  // Nothing recorded at all: "non renseigné", never a guessed "inconnu".
+  assert.equal(provenanceOf({}), 'speciesStrainNoProvenance');
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: null,
+      recorded_provenance_name: null,
+    }),
+    'speciesStrainNoProvenance',
+  );
+  // Explicitly unknown on both halves: both markers are shown.
+  assert.equal(
+    provenanceOf({
+      recorded_country_unknown: true,
+      recorded_location_unknown: true,
+    }),
+    'strainProvenanceCountryUnknown, strainProvenanceLocationUnknown',
+  );
+  // Partial unknown: both parts, the recorded half and the unknown marker.
+  assert.equal(
+    provenanceOf({
+      recorded_country_unknown: true,
+      recorded_provenance_name: 'Brest',
+    }),
+    'strainProvenanceCountryUnknown, Brest',
+  );
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: 'FR',
+      recorded_location_unknown: true,
+    }),
+    'France, strainProvenanceLocationUnknown',
+  );
+  // Only one half explicitly unknown, the other simply not recorded.
+  assert.equal(
+    provenanceOf({ recorded_country_unknown: true }),
+    'strainProvenanceCountryUnknown',
+  );
+  assert.equal(
+    provenanceOf({ recorded_location_unknown: true }),
+    'strainProvenanceLocationUnknown',
+  );
+  // Legacy code: recorded location without a country stays the location alone.
+  assert.equal(provenanceOf({ recorded_provenance_name: 'Brest' }), 'Brest');
+  // Known country and location.
+  assert.equal(
+    provenanceOf({
+      recorded_country_code: 'FR',
+      recorded_provenance_name: 'Brest',
+    }),
+    'France, Brest',
+  );
+  // Acquisition and provenance remain separate when one is explicitly unknown.
+  const en = localizedTranslator('en');
+  const h = mount({
+    language: 'en',
+    t: en,
+    strains: [
+      strain(1, 1, {
+        recorded_country_code: 'FR',
+        recorded_location_unknown: true,
+        origin: { source_type: 'donation' },
+      }),
+    ],
+  });
+  assert.equal(
+    text(h.all('species-strain-provenance')[0]),
+    'France, Unknown location',
+  );
+});
 
 test('species and collection code helpers share normalization without accepting malformed saved codes', () => {
   const helpers = createSpeciesEnvironment().load(
@@ -730,17 +813,27 @@ test('strain header groups title, code and country without duplicate facts', () 
       }),
       strain(2, 2),
     ],
-    boxes: [box(3, 1)],
+    boxes: [box(3, 1), box(4, 2)],
     sharedProvenance: 'Brest',
   });
   const toggles = () => h.all('species-strain-heading');
   assert.deepEqual(
     toggles().map((node) => text(node.querySelector('.species-strain-name'))),
-    ['Brest wild (CAN-BRE-1)', 'commonStrain 2 (CAN-BRE-2)'],
+    ['CAN-BRE-1', 'CAN-BRE-2'],
   );
-  const summary = text(toggles()[0].querySelector('.species-strain-summary'));
-  assert.match(summary, /Brest wild \(CAN-BRE-1\).*commonCountry : France/);
-  assert.match(text(toggles()[1]), /commonCountry : speciesStrainNoProvenance/);
+  assert.equal(
+    text(toggles()[0].querySelector('.species-strain-name')),
+    'CAN-BRE-1',
+  );
+  assert.equal(text(h.all('species-strain-provenance')[0]), 'France, Brest');
+  assert.equal(
+    text(toggles()[1].querySelector('.species-strain-name')),
+    'CAN-BRE-2',
+  );
+  assert.equal(
+    text(h.all('species-strain-provenance')[1]),
+    'speciesStrainNoProvenance',
+  );
   assert.doesNotMatch(
     text(toggles()[0]),
     /speciesDetailBox|speciesStrainActiveBoxes/,
@@ -758,10 +851,11 @@ test('strain sections are permanently visible with noninteractive headings', () 
     strains: [strain(1, 1), strain(2, 2)],
     boxes: [box(3, 1)],
   });
-  assert.equal(h.all('species-strain-body').length, 2);
+  assert.equal(h.all('species-strain-body').length, 1);
+  assert.equal(h.all('noBoxRow').length, 1);
   assert.equal(h.all('species-strain-toggle').length, 0);
-  for (const heading of h.all('species-strain-heading')) {
-    assert.equal(heading.type, 'h4');
+  for (const heading of h.all('species-strain-name')) {
+    assert.equal(heading.type, 'h2');
     for (const prop of [
       'onClick',
       'onMouseEnter',
@@ -782,31 +876,4 @@ test('strain sections are permanently visible with noninteractive headings', () 
     h.view.nodes.filter((node) => node.type === 'BoxTrackingPreview').length,
     1,
   );
-});
-
-test('strain disclosure styles do not animate or resize the row', () => {
-  const css = readFileSync(
-    new URL('../src/styles/pages/administration.css', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    css,
-    /\.species-strain-heading\s*\{[^}]*justify-content: space-between;/,
-  );
-  assert.match(
-    css,
-    /\.species-strain-heading > \.primary-button\s*\{[^}]*min-height: 36px;/,
-  );
-  const rules = [...css.matchAll(/([^{}]*\.species-strain[^{}]*)\{([^}]*)\}/g)];
-  assert.ok(rules.length > 0);
-  for (const [, selector, body] of rules) {
-    assert.doesNotMatch(body, /transition|animation/, selector.trim());
-    if (/is-open/.test(selector))
-      assert.doesNotMatch(
-        body,
-        /margin|font-size|font-weight|font-style|border:|padding/,
-        selector.trim(),
-      );
-  }
-  assert.doesNotMatch(css, /\.species-strain-code|\.species-box-table/);
 });

@@ -74,7 +74,29 @@ The request generation guard prevents an old Organization response from overwrit
 
 When a mutation links two objects, verify the scope on both sides. For example, a box must not be assigned a zone from another institution, even if its ID was supplied manually. The same care applies to transfers, members, probes, imports, and objects selected in bulk.
 
-`Species` is a shared reference; `InstitutionSpecies` stores institution-specific names and WoRMS references. Espèces requires explicit institution context and Admin authority; an operational strain is normally institution-scoped, with bounded legacy exceptions. Shared reference data does not grant access to measurements or cultures. The historical resolution POST checks permissions and then returns `410`, without creating a profile, code, or audit entry.
+`Species` is a shared reference; `InstitutionSpecies` stores institution-specific names and WoRMS references. Shared reference data does not grant access to measurements or cultures. The historical resolution POST checks permissions and then returns `410`, without creating a profile, code, or audit entry.
+
+Species pages have **two entries that render the same page**: Administration > Espèces keeps its Admin-only, desktop-only shell (layout and back navigation) around the shared page component, and a member-facing page at `/species/<id>` (shared reference ID) is served by institution-scoped member routes available to **every active member of the active institution** (viewer, technician, admin) on every device. Both show the same header (name + code, then strain/box counts) and the same strain blocks; Administration routes (`/api/admin/institution-species/...`) stay Admin-only, unchanged:
+
+| Route | Behavior |
+|---|---|
+| `GET /api/species/<species_id>/` | Species detail: shared and local names, own code, WoRMS reference, counts, `capabilities`, and the eligible `strains`. 404 unless this institution uses the shared reference |
+| `GET /api/species/<species_id>/strains/` | The species' eligible strains, scoped to the active institution |
+| `GET /api/species/<species_id>/boxes/` | The institution's boxes of this species, in the ordinary list shape |
+| `POST /api/species/<species_id>/strains/<strain_id>/boxes/` | Box creation from a strain; member-level route, never `/api/admin/` |
+
+Reads carry server-computed `capabilities` (`can_add_box`, `can_add_strain`, `can_edit_species`, `can_use_worms`); the UI shows actions only from them, and no rule relies on the client. Role matrix:
+
+| Role | Read detail/strains/boxes | `can_add_box` ("Nouvelle boîte") | `can_add_strain` / `can_edit_species` / `can_use_worms` |
+|---|---|---|---|
+| viewer (reader) | yes | no (403 on the write) | no |
+| lab_technician | yes | yes | no |
+| admin | yes | yes | yes |
+| non-member / member of another institution | 403 | 403 | 403 |
+
+On both entries, an admin's `can_add_strain` / `can_edit_species` / `can_use_worms` render as the page-header actions ("Ajouter une souche", "Nom scientifique et WoRMS"); the writes themselves stay on the Admin-only `/api/admin/` routes.
+
+The write performs an explicit technician/admin role check, then delegates to the existing automatic box creation service (`create_automatic_box`: validations, audit, institution checks, `request_id` idempotency). The strain comes from the URL and must belong to the species and be eligible in the active institution. Species creation, strain creation, rename and WoRMS stay Admin-only through the `/api/admin/` routes. A shared Species ID is never permission to read another institution's data: without an own profile or recorded use in the active institution, the species is 404. See the [species API annex](annexes/institution-species-foundation.md).
 
 Collection locations are an exception: `BiologicalProvenance` remains a shared table with no owner, but its visibility is limited by the institutional association `OrganizationProvenanceCode`. The GET endpoints `/api/taxonomy/biological-provenances/` and `/api/taxonomy/provenance-codes/` return only locations and BBB codes associated with the active institution. The two legacy POST endpoints are retired (405): creation without an assignment and claiming a historical row by ID are both prohibited. Institution-scoped strain creation atomically creates its new location and BBB code or reuses an existing association in the institution. Two institutions can register the same name independently. Unassigned rows are preserved without inventing owners. Details: [`../../backend/INSTITUTION_SPECIES_FOUNDATION.md`](annexes/institution-species-foundation.md).
 

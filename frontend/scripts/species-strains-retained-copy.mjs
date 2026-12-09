@@ -1,6 +1,10 @@
 // Explicit retention decisions, not source-use evidence.
 // No wildcard exemptions: the usage checker still rejects stale or unknown keys.
 export const retainedSpeciesCopy = Object.freeze({
+  speciesDetailStrainsAndBoxes:
+    'Species page identity (2026-12-09): retain the reviewed section heading after removing it from the shared page.',
+  speciesStrainAcquisitionVia:
+    'Species page identity (2026-12-09): retain the reviewed phrase after replacing it with a labelled acquisition value.',
   ...Object.fromEntries(
     [
       'speciesCatalogHistorical',

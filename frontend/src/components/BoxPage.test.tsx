@@ -179,6 +179,7 @@ function renderBoxPage({
         onMeasurementPrefillConsumed={vi.fn()}
         onOpenBox={vi.fn()}
         onOpenZone={vi.fn()}
+        onOpenSpecies={vi.fn()}
         onAddQrLabel={vi.fn()}
         onBack={vi.fn()}
         onOpenQrLabelSelection={vi.fn()}

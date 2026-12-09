@@ -280,11 +280,6 @@ export const taxonomy = {
     en: 'Scientific name and WoRMS',
     ja: '学名と WoRMS',
   },
-  speciesDetailLabel: {
-    fr: 'Fiche de l’espèce',
-    en: 'Species sheet',
-    ja: '種の詳細',
-  },
   speciesDetailLoadError: {
     fr: 'Impossible de charger cette espèce.',
     en: 'Unable to load this species.',
@@ -399,6 +394,31 @@ export const taxonomy = {
     fr: 'Espèce sélectionnée',
     en: 'Selected species',
     ja: '選択した種',
+  },
+  speciesPageActiveOne: {
+    fr: 'dont {count} active',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
+  },
+  speciesPageActiveOther: {
+    fr: 'dont {count} actives',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
+  },
+  speciesPageForbidden: {
+    fr: 'Accès refusé. Merci de contacter un administrateur.',
+    en: 'Access denied. Please contact your administrator.',
+    ja: 'アクセス権がありません。管理者にお問い合わせください。',
+  },
+  speciesStrainOrigin: {
+    fr: 'Origine',
+    en: 'Origin',
+    ja: '由来',
+  },
+  speciesStrainsWithoutBoxes: {
+    fr: 'Souches sans boîte',
+    en: 'Strains without boxes',
+    ja: '箱のない系統',
   },
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',
