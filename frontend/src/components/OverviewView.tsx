@@ -261,7 +261,6 @@ export default function OverviewView({
   const print = onQuickSavePlanning ? (
     <OverviewPlanningPrint
       boxes={overview.results}
-      week={overview.planning.current_week}
       institution={institutionName}
       t={t}
     />

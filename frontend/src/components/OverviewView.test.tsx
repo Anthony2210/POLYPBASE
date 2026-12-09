@@ -191,7 +191,6 @@ it('groups by server location and species, or leaves charts ungrouped', async ()
 it('prints populated location rows and day columns with codes sorted in each cell', () => {
   render(
     <OverviewPlanningPrint
-      week="2026-W01"
       institution="Demo Lab"
       t={props.t}
       boxes={[
@@ -240,7 +239,6 @@ it('prints many codes in one cell without an unneeded no-location row', () => {
   );
   render(
     <OverviewPlanningPrint
-      week="2026-W01"
       institution="Demo Lab"
       t={props.t}
       boxes={[...boxes, box(61, { planned_weekday: null, thermal_zone: null })]}

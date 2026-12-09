@@ -21,17 +21,6 @@ export function matchesOverviewFocus(
   }
 }
 
-export function overviewWeekStart(week: string) {
-  const match = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/.exec(week);
-  if (!match) return null;
-  // January 4 is always in the first ISO week. UTC keeps the date stable.
-  const monday = new Date(`${match[1]}-01-04T00:00:00Z`);
-  monday.setUTCDate(
-    4 - ((monday.getUTCDay() + 6) % 7) + (Number(match[2]) - 1) * 7,
-  );
-  return monday;
-}
-
 type OverviewGroup<Entry> = {
   id: string | number;
   heading: string | null;

@@ -36,16 +36,18 @@
     line-height: var(--line-height-compact);
   }
 
-  .overview-print-plan header,
-  .overview-print-plan header p {
+  .overview-print-plan header {
     display: flex;
     align-items: baseline;
+    justify-content: space-between;
     gap: var(--space-3);
+    break-after: avoid;
   }
 
-  .overview-print-plan header {
-    justify-content: space-between;
-    break-after: avoid;
+  .overview-print-plan footer {
+    position: fixed;
+    inset-inline-start: 8mm;
+    inset-block-end: 5mm;
   }
 
   .overview-print-plan :is(h1, p) {
@@ -99,8 +101,13 @@
     padding-block-start: 4mm;
   }
 
+  .overview-print-plan tbody :is(th, td) {
+    padding-block: var(--space-2);
+  }
+
   .overview-print-plan tfoot td {
-    padding-block-end: 4mm;
+    /* Keep the last row on each sheet clear of the fixed print date. */
+    padding-block-end: 12mm;
   }
 
   .overview-print-plan td ul {
@@ -111,6 +118,10 @@
 
   .overview-print-plan td li {
     break-inside: avoid;
+  }
+
+  .overview-print-plan td li + li {
+    margin-block-start: var(--space-half);
   }
 
   .sidebar,

@@ -188,9 +188,9 @@ If only the refresh fails, retry the read, not the write.
 See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
 
 The print action is also desktop-only and restricted to institution admins.
-It uses the loaded server week and institution and prints an A4 landscape
-table with populated weekdays as columns and populated locations as rows.
-The rows follow Overview location order, with unlocated
-boxes last. Each cell lists sorted box codes, and unscheduled boxes are
-omitted. On additional pages, the day header repeats and rows that fit on a
-page stay together.
+It prints the institution name above an A4 landscape table with populated
+weekdays as columns and populated locations as rows. The rows follow Overview
+location order, with unlocated boxes last. Each cell lists sorted box codes,
+and unscheduled boxes are omitted. On additional pages, the day header repeats
+and rows that fit on a page stay together. The print date appears at the same
+position at the bottom of every page.

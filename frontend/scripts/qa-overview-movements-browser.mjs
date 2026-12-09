@@ -830,14 +830,22 @@ async function verifyPlanningPdf(page) {
     'QA-ALPHA-904',
   ]);
   assert.equal(await located.getByRole('cell').last().textContent(), '');
-  assert.match(
-    await sheet.textContent(),
-    /Synthetic Alpha Lab.*28 September.*4 October 2026/,
+  assert.equal(
+    await sheet.locator('header p').textContent(),
+    'Synthetic Alpha Lab',
   );
+  assert.doesNotMatch(await sheet.textContent(), /28 September|4 October 2026/);
   assert.equal(await sheet.getByText('QA-ALPHA-903').count(), 0);
   assert.equal(await sheet.getByText('QA-ALPHA-901').count(), 1);
   assert.equal(await page.getByRole('article').count(), 0);
-  await sheet.getByText(/^Printed on 3 Oct 2026$/).waitFor();
+  const footer = sheet
+    .locator('footer')
+    .filter({ hasText: /^Printed on 3 Oct 2026$/ });
+  await footer.waitFor();
+  assert.equal(
+    await footer.evaluate((node) => getComputedStyle(node).position),
+    'fixed',
+  );
   assert.equal(await planningPdfPages(page, 'planning-print.pdf'), 1);
   await page.emulateMedia({ media: 'screen' });
 }
