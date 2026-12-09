@@ -93,11 +93,15 @@ class HistoricalTargetsTests(SimpleTestCase):
             "0024_local_id_guard_search_path",
             "0025_merge_local_id_hardening_and_donations",
             "0026_box_planned_weekday",
+            "0027_box_planned_weekday_change",
         ):
             self.assertNotIn(("cultures", name), closure)
         self.assertEqual(
             self.loader.graph.leaf_nodes("cultures"),
-            [("cultures", "0028_link_global_box_identities")],
+            [
+                ("cultures", "0027_box_planned_weekday_change"),
+                ("cultures", "0028_link_global_box_identities"),
+            ],
         )
         self.assertFalse(self.loader.detect_conflicts())
 

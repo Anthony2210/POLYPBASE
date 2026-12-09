@@ -1,6 +1,6 @@
 // From frontend/: node --test scripts/qa-overview-movements-browser.mjs
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
 
 const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
 const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
@@ -110,7 +111,64 @@ const locations = [
   },
 ].map((location) => ({ ...location, end_date_unknown: false, notes: '' }));
 
-function overviewBox(isAlpha, partial, redacted) {
+// Synthetic reconstructed move between ISO weeks 7 and 12 of 2026 (December 7,
+// 2026 decision: the Overview draws the box page's markers).
+const observation = (reading_id, iso_week, week_start, temperature) => ({
+  reading_id,
+  biological_measurement_id: reading_id,
+  iso_year: 2026,
+  iso_week,
+  week_start,
+  environment_temperature_c: temperature,
+  association_status: 'confirmed',
+  sources: [],
+});
+const historicalTransition = {
+  id: 'historical-transition:synthetic',
+  policy: 'synthetic',
+  provenance: 'historical_tracking_environment_observations',
+  status: 'established',
+  box_id: 901,
+  box_code: 'QA-ALPHA-901',
+  box_status: 'active',
+  source_box_labels: [],
+  from_environment_c: '15.0',
+  to_environment_c: '20.0',
+  from_thermal_zone: { id: oldZone.id, name: oldZone.name },
+  to_thermal_zone: { id: originZone.id, name: originZone.name },
+  origin_observation: observation(7001, 7, '2026-02-09', '15.0'),
+  destination_observation: observation(7002, 12, '2026-03-16', '20.0'),
+  interval: {
+    starts_on: '2026-02-09',
+    ends_before: '2026-03-23',
+    observation_week_gap: 5,
+  },
+  physical_occurrence_known: false,
+  representation: null,
+  blockers: [],
+  adds_location_history: true,
+};
+
+// Box history deactivation event, as GET /history/ returns it.
+const deactivationEvent = {
+  id: 'lifecycle:9001',
+  kind: 'deactivation',
+  temporal_precision: 'exact',
+  occurred_at: '2026-02-20T08:00:00Z',
+  iso_year: 2026,
+  iso_week: 8,
+  from_thermal_zone: { id: oldZone.id, name: oldZone.name },
+  to_thermal_zone: null,
+  actor: null,
+  provenance: 'lifecycle_audit',
+  evidence: { paired_movement_id: null, lifecycle_pairing_reliable: false },
+  reconciliation_status: 'recorded',
+  recorded_movement_id: null,
+  can_correct: false,
+  notes: '',
+};
+
+function overviewBox(isAlpha, partial, redacted, historical = false) {
   const visibleMoves = (partial ? recentMoves : movements).map((movement) => {
     if (!redacted) return movement;
     if (movement === morningMove) return { ...movement, to_thermal_zone: null };
@@ -125,6 +183,7 @@ function overviewBox(isAlpha, partial, redacted) {
     earliest_biological_measurement_on: earliest,
     global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
     species_name: 'Synthetic species',
+    species_id: 14,
     strain_code: 'QA-STRAIN',
     planned_weekday: null,
     weekly_status: 'no_day',
@@ -139,6 +198,8 @@ function overviewBox(isAlpha, partial, redacted) {
     thermal_zone: isAlpha ? derivedZone : null,
     locations: isAlpha ? locations : [],
     movements: isAlpha ? visibleMoves : [],
+    historical_transitions: isAlpha && historical ? [historicalTransition] : [],
+    lifecycle_events: isAlpha && historical ? [deactivationEvent] : [],
     measurements: partial ? measurements.slice(1) : measurements,
     temperatures: [],
   };
@@ -170,7 +231,10 @@ function weeklyBox(
 let vite, server, cacheDir, evidenceDir, browser, origin;
 before(async () => {
   cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-vite-'));
-  if (process.env.POLYPBASE_OVERVIEW_SCREENSHOTS === '1') {
+  if (process.env.POLYPBASE_OVERVIEW_EVIDENCE_DIR) {
+    evidenceDir = process.env.POLYPBASE_OVERVIEW_EVIDENCE_DIR;
+    await mkdir(evidenceDir, { recursive: true });
+  } else if (process.env.POLYPBASE_OVERVIEW_SCREENSHOTS === '1') {
     evidenceDir = await mkdtemp(join(tmpdir(), 'polypbase-overview-evidence-'));
     console.log(`Overview screenshots: ${evidenceDir}`);
   }
@@ -221,19 +285,19 @@ async function openOverview(
   {
     tablet = false,
     phone = false,
+    width = phone ? 390 : tablet ? 960 : 1440,
     partial = false,
     redacted = false,
+    historical = false,
     weekly = false,
+    printVolume = false,
+    admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
   } = {},
 ) {
   const context = await browser.newContext({
-    viewport: phone
-      ? { width: 390, height: 844 }
-      : tablet
-        ? { width: 960, height: 600 }
-        : { width: 1440, height: 1000 },
+    viewport: { width, height: phone ? 844 : tablet ? 600 : 1000 },
     hasTouch: tablet || phone,
     locale: 'en-US',
     timezoneId: 'Europe/Paris',
@@ -250,7 +314,9 @@ async function openOverview(
   const unexpected = [],
     errors = [],
     overviewRequests = [],
-    detailRequests = [];
+    detailRequests = [],
+    weekdayPatches = [];
+  const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -266,6 +332,70 @@ async function openOverview(
     unexpected.push(`WebSocket ${route.url()}`);
     return route.close();
   });
+  function overviewSnapshot(orgId) {
+    const box = overviewBox(orgId === alpha.id, partial, redacted, historical);
+    const results = [box];
+    const counters = { to_record: 0, done: 1, anomalies: 0 };
+    if (weekly && orgId === alpha.id) {
+      results.push(
+        weeklyBox(box, 902, 6, 'due_today'),
+        weeklyBox(box, 903, null, 'missed', ['2026-W40', '2026-W39']),
+        weeklyBox(box, 904, 7, 'upcoming'),
+      );
+      counters.to_record = 1;
+      counters.anomalies = 2;
+      for (const entry of results) {
+        if (!plannedDays.has(entry.id)) continue;
+        entry.planned_weekday = plannedDays.get(entry.id);
+        if (entry.recorded_current_week) entry.weekly_status = 'recorded';
+        else if (entry.planned_weekday === 6) {
+          entry.weekly_status = 'due_today';
+          counters.to_record++;
+        } else if (entry.missed_weeks.length) entry.weekly_status = 'missed';
+      }
+    }
+    if (printVolume && orgId === alpha.id) {
+      for (let location = 1; location <= 3; location++) {
+        for (let index = 1; index <= 42; index++) {
+          const id = 1000 + location * 100 + index;
+          results.push({
+            ...weeklyBox(box, id, index === 42 ? 7 : 6, 'upcoming'),
+            global_code: `DEMO-${location}-${String(index).padStart(2, '0')}`,
+            thermal_zone: zone(20 + location, `Demo Rack ${location}`),
+          });
+        }
+      }
+    }
+    return {
+      planning: {
+        reference_date: today,
+        current_week: '2026-W40',
+        previous_week: '2026-W39',
+        counters,
+      },
+      results,
+    };
+  }
+  function compactPlanning(planning, results) {
+    return {
+      planning,
+      results: results.map(
+        ({
+          id,
+          planned_weekday,
+          weekly_status,
+          missed_weeks,
+          recorded_current_week,
+        }) => ({
+          id,
+          planned_weekday,
+          weekly_status,
+          missed_weeks,
+          recorded_current_week,
+        }),
+      ),
+    };
+  }
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -284,7 +414,25 @@ async function openOverview(
       );
       return route.abort();
     };
-    if (url.origin !== origin || request.method() !== 'GET') return reject();
+    if (url.origin !== origin) return reject();
+    const weekdayPatch = /^\/api\/boxes\/(90[1-4])\/planned-weekday\/$/.exec(
+      path,
+    );
+    if (
+      weekdayPatch &&
+      request.method() === 'PATCH' &&
+      admin &&
+      orgId === alpha.id
+    ) {
+      const boxId = Number(weekdayPatch[1]);
+      const payload = request.postDataJSON();
+      weekdayPatches.push({ boxId, payload });
+      plannedDays.set(boxId, payload.planned_weekday);
+      assert.equal(url.searchParams.get('return'), 'planning');
+      const { planning, results } = overviewSnapshot(orgId);
+      return json(compactPlanning(planning, results));
+    }
+    if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
     if (path === '/api/profile/')
       return json({
@@ -299,8 +447,8 @@ async function openOverview(
         available_languages: [],
         memberships: [alpha, beta].map((organization) => ({
           organization,
-          role: 'lab_technician',
-          role_label: 'Technician',
+          role: admin ? 'admin' : 'lab_technician',
+          role_label: admin ? 'Admin' : 'Technician',
           is_responsable: false,
         })),
       });
@@ -313,42 +461,36 @@ async function openOverview(
       if (path === '/api/thermal-zones/')
         return delayScoped().then(() => json(emptyPage));
       if (path === '/api/overview/active-boxes/') {
+        const planningOnly = url.searchParams.get('planning_only') === '1';
         if (
-          url.searchParams.get('months') !== '3' ||
-          url.searchParams.get('history') !== 'full'
+          !planningOnly &&
+          (url.searchParams.get('months') !== '3' ||
+            url.searchParams.get('history') !== 'full')
         )
           return reject();
         overviewRequests.push(orgId);
-        const box = overviewBox(orgId === alpha.id, partial, redacted);
-        const results = [box];
-        const counters = { to_record: 0, done: 1, anomalies: 0 };
-        if (weekly && orgId === alpha.id) {
-          results.push(
-            weeklyBox(box, 902, 6, 'due_today'),
-            weeklyBox(box, 903, 1, 'missed', ['2026-W40', '2026-W39']),
-            weeklyBox(box, 904, 7, 'upcoming'),
-          );
-          counters.to_record = 1;
-          counters.anomalies = 2;
-        }
+        const { planning, results } = overviewSnapshot(orgId);
+        if (planningOnly) return json(compactPlanning(planning, results));
         return json({
           months: 3,
           history_start_date: cutoff,
           history_end_date: today,
           complete_history: !partial,
-          planning: {
-            current_week: '2026-W40',
-            previous_week: '2026-W39',
-            counters,
-          },
+          planning,
           results,
         });
       }
-      if (path === '/api/boxes/901/' && partial && orgId === alpha.id) {
+      if (
+        path === '/api/boxes/901/' &&
+        (partial || admin) &&
+        orgId === alpha.id
+      ) {
         detailRequests.push(orgId);
         return json({
           id: 901,
-          biological_measurements: measurements.map(
+          species: { scientific_name: 'Synthetic species' },
+          lineage: { parents: [], children: [] },
+          biological_measurements: (partial ? measurements : []).map(
             ({ date, ...point }, index) => ({
               id: index + 1,
               measured_on: date,
@@ -360,6 +502,8 @@ async function openOverview(
           temperature_history: [],
         });
       }
+      if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
+        return json({ events: [] });
       if (path === '/api/boxes/901/temperature-setpoints/') {
         const localFill = (
           zone,
@@ -394,6 +538,11 @@ async function openOverview(
         });
       }
       if (
+        printVolume &&
+        /^\/api\/boxes\/1[1-3]\d{2}\/temperature-setpoints\/$/.test(path)
+      )
+        return json({ results: [] });
+      if (
         weekly &&
         /^\/api\/boxes\/90[2-4]\/temperature-setpoints\/$/.test(path)
       )
@@ -401,7 +550,11 @@ async function openOverview(
       if (
         /^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path) ||
         (weekly &&
-          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path))
+          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path)) ||
+        (printVolume &&
+          /^\/api\/boxes\/1[1-3]\d{2}\/(historical-)?temperatures\/$/.test(
+            path,
+          ))
       )
         return json(emptyPage);
       return reject();
@@ -417,7 +570,9 @@ async function openOverview(
     .locator('main.app-shell, main.organization-choice-page')
     .first()
     .waitFor({ timeout: startupTimeout });
-  const card = page.getByRole('article').filter({ hasText: 'QA-ALPHA-901' });
+  const card = page
+    .getByRole('article')
+    .filter({ hasText: printVolume ? 'DEMO-1-01' : 'QA-ALPHA-901' });
   try {
     await Promise.all([
       partial
@@ -438,7 +593,13 @@ async function openOverview(
       { cause: error },
     );
   }
-  return { page, card, overviewRequests, detailRequests };
+  return {
+    page,
+    card,
+    overviewRequests,
+    detailRequests,
+    weekdayPatches,
+  };
 }
 
 const plot = (card) =>
@@ -466,6 +627,15 @@ async function screenshot(card, name) {
     await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
 }
 
+for (const width of chartViewports) {
+  test(`Overview chart period works at ${width}px`, async (t) => {
+    const tablet = width === 768 || width === 1024;
+    const phone = width === 390;
+    const { page, card } = await openOverview(t, { width, tablet, phone });
+    await assertChartWindow(page, card, { touch: tablet || phone });
+  });
+}
+
 for (const [device, options] of [
   ['desktop', {}],
   ['tablet', { tablet: true }],
@@ -473,8 +643,11 @@ for (const [device, options] of [
 ]) {
   test(`Overview groups weekly status without replacing its charts on ${device}`, async (t) => {
     const { page, card } = await openOverview(t, { ...options, weekly: true });
-    await page.getByRole('heading', { name: 'No day', exact: true }).waitFor();
-    await page.getByRole('heading', { name: 'Sunday', exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole('heading', { name: /^No day/ }).count(),
+      0,
+    );
+    await page.getByRole('heading', { name: /^Sunday/ }).waitFor();
     const summary = page.getByRole('group', { name: 'Filters' });
     await summary.getByRole('button', { name: 'To record: 1' }).waitFor();
     await summary.getByRole('button', { name: 'Done: 1' }).waitFor();
@@ -482,7 +655,18 @@ for (const [device, options] of [
     if (device !== 'phone') await screenshot(page, `weekly-${device}`);
     if (device === 'desktop') await anomalies.press('Enter');
     else await anomalies.tap();
-    await page.getByText('Weeks: 2026-W40, 2026-W39').waitFor();
+    await page.locator('article.is-missed').waitFor();
+    assert.equal(await page.getByText(/Missing records?:/).count(), 0);
+    assert.equal(await page.getByText(/\d{4}-W\d{2}/).count(), 0);
+    assert.equal(
+      await page.getByRole('button', { name: 'Edit planning' }).count(),
+      0,
+    );
+    assert.equal(
+      await page.getByRole('button', { name: 'Print', exact: true }).count(),
+      0,
+    );
+    assert.equal(await page.locator('.overview-print-plan').count(), 0);
     assert.equal(await page.getByRole('article').count(), 1);
     const grouping = page.getByRole('combobox', { name: 'Group by' });
     await grouping.selectOption('species');
@@ -502,6 +686,231 @@ for (const [device, options] of [
     );
   });
 }
+
+for (const [device, options] of [
+  ['tablet', { tablet: true }],
+  ['wide touch tablet', { tablet: true, width: 1024 }],
+  ['phone', { phone: true }],
+]) {
+  test(`Overview hides planning actions from admins on ${device}`, async (t) => {
+    const { page, card } = await openOverview(t, {
+      ...options,
+      admin: true,
+      weekly: true,
+    });
+    const heading = page.locator('.overview-heading');
+    assert.equal(
+      await heading.getByRole('button', { name: 'Edit planning' }).count(),
+      0,
+    );
+    assert.equal(
+      await heading.getByRole('button', { name: 'Print' }).count(),
+      0,
+    );
+    assert.equal(await page.locator('.overview-print-plan').count(), 0);
+    assert.equal(await cardSpeciesLinks(page), 0);
+    assert.ok(await card.isVisible());
+    if (device === 'tablet') await screenshot(page, 'planning-tablet');
+  });
+}
+
+test('Overview assigns directly without a popup on desktop', async (t) => {
+  const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
+    admin: true,
+    weekly: true,
+  });
+  const heading = page.locator('.overview-heading');
+  const toggle = heading.getByRole('button', { name: 'Edit planning' });
+  await heading.getByRole('heading', { level: 1 }).waitFor();
+  await heading.getByRole('button', { name: 'Print' }).waitFor();
+  await toggle.waitFor();
+  assert.equal(await cardSpeciesLinks(page), 4);
+  await screenshot(page, 'planning-desktop');
+  await toggle.press('Enter');
+  const picker = page.getByRole('group', {
+    name: 'Record day: QA-ALPHA-901',
+  });
+  await picker.waitFor();
+  const filters = page.getByRole('region', { name: 'Filters' });
+  await filters.getByRole('searchbox').waitFor();
+  await page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover();
+  await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('dialog', { name: 'QA-ALPHA-901' })
+    .waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('checkbox').count(), 0);
+  assert.equal(await page.getByRole('article').count(), 0);
+  const requestsBefore = overviewRequests.length;
+  await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(weekdayPatches, []);
+  await page.keyboard.press('Enter');
+  await picker
+    .getByRole('button', { name: 'Saturday', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.deepEqual(weekdayPatches, [
+    { boxId: 901, payload: { planned_weekday: 6 } },
+  ]);
+  assert.equal(overviewRequests.length, requestsBefore);
+  const secondPicker = page.getByRole('group', {
+    name: 'Record day: QA-ALPHA-903',
+  });
+  const saturday = secondPicker.getByRole('button', { name: 'Saturday' });
+  await saturday.press('Enter');
+  await secondPicker
+    .getByRole('button', { name: 'Saturday', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  await toggle.click();
+  await page.getByRole('button', { name: 'To record: 2' }).waitFor();
+  await page
+    .getByRole('combobox', { name: 'Group by' })
+    .selectOption('location');
+  const groupedCard = page
+    .locator('article.is-missed')
+    .filter({ hasText: 'QA-ALPHA-903' });
+  await groupedCard.getByText('Saturday', { exact: true }).waitFor();
+  assert.equal(
+    await groupedCard
+      .getByRole('group', { name: 'Record day: QA-ALPHA-903' })
+      .count(),
+    0,
+  );
+  await toggle.click();
+  await secondPicker.getByRole('button', { name: 'No day' }).click();
+  await secondPicker
+    .getByRole('button', { name: 'No day', pressed: true })
+    .and(page.locator('button:enabled'))
+    .waitFor();
+  await toggle.click();
+  await page.getByRole('button', { name: 'To record: 1' }).waitFor();
+  await groupedCard.getByText('No day', { exact: true }).waitFor();
+  assert.equal(weekdayPatches.length, 3);
+  assert.equal(overviewRequests.length, requestsBefore);
+  await verifyPlanningPdf(page);
+});
+
+function cardSpeciesLinks(page) {
+  return page
+    .getByRole('article')
+    .getByRole('link', { name: 'Synthetic species' })
+    .count();
+}
+
+async function openPlanningPrint(page) {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-print-called', 'yes');
+  });
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  assert.equal(
+    await page.locator('body').getAttribute('data-print-called'),
+    'yes',
+  );
+  await page.emulateMedia({ media: 'print' });
+  const sheet = page.locator('.overview-print-plan');
+  await sheet
+    .getByRole('heading', { name: 'Weekly record schedule' })
+    .waitFor();
+  return sheet;
+}
+
+async function verifyPlanningPdf(page) {
+  const sheet = await openPlanningPrint(page);
+  assert.deepEqual(await sheet.getByRole('columnheader').allTextContents(), [
+    'Saturday',
+    'Sunday',
+  ]);
+  assert.deepEqual(await sheet.getByRole('rowheader').allTextContents(), [
+    'Synthetic Location Only',
+    'No location',
+  ]);
+  const [located, unlocated] = (await sheet.getByRole('row').all()).slice(1);
+  assert.deepEqual(await located.getByRole('listitem').allTextContents(), [
+    'QA-ALPHA-901',
+  ]);
+  assert.deepEqual(await unlocated.getByRole('listitem').allTextContents(), [
+    'QA-ALPHA-902',
+    'QA-ALPHA-904',
+  ]);
+  assert.equal(await located.getByRole('cell').last().textContent(), '');
+  assert.equal(
+    await sheet.locator('header p').textContent(),
+    'Synthetic Alpha Lab',
+  );
+  assert.doesNotMatch(await sheet.textContent(), /28 September|4 October 2026/);
+  assert.equal(await sheet.getByText('QA-ALPHA-903').count(), 0);
+  assert.equal(await sheet.getByText('QA-ALPHA-901').count(), 1);
+  assert.equal(await page.getByRole('article').count(), 0);
+  const footer = sheet
+    .locator('footer')
+    .filter({ hasText: /^Printed on 3 Oct 2026$/ });
+  await footer.waitFor();
+  assert.equal(
+    await footer.evaluate((node) => getComputedStyle(node).position),
+    'fixed',
+  );
+  assert.equal(await planningPdfPages(page, 'planning-print.pdf'), 1);
+  await page.emulateMedia({ media: 'screen' });
+}
+
+async function planningPdfPages(page, filename) {
+  const pdf = await page.pdf({
+    preferCSSPageSize: true,
+    displayHeaderFooter: true,
+    ...(evidenceDir ? { path: join(evidenceDir, filename) } : {}),
+  });
+  const source = pdf.toString('latin1');
+  const sizes = [...source.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  const pages = (source.match(/\/Type\s+\/Page\b/g) ?? []).length;
+  assert.equal(sizes.length, pages);
+  for (const [, width, height] of sizes) {
+    assert.ok(
+      Math.abs(Number(width) - 842) < 3 && Math.abs(Number(height) - 595) < 3,
+      `Expected A4 landscape, got ${width} × ${height} pt`,
+    );
+  }
+  return pages;
+}
+
+test('Overview print paginates a dense planning on A4 landscape', async (t) => {
+  const { page } = await openOverview(t, { admin: true, printVolume: true });
+  const sheet = await openPlanningPrint(page);
+  assert.deepEqual(await sheet.getByRole('columnheader').allTextContents(), [
+    'Saturday',
+    'Sunday',
+  ]);
+  assert.deepEqual(await sheet.getByRole('rowheader').allTextContents(), [
+    'Demo Rack 1',
+    'Demo Rack 2',
+    'Demo Rack 3',
+  ]);
+  for (const row of (await sheet.getByRole('row').all()).slice(1)) {
+    assert.equal(
+      await row.getByRole('cell').first().getByRole('listitem').count(),
+      41,
+    );
+    assert.equal(
+      await row.evaluate((node) => getComputedStyle(node).breakInside),
+      'avoid',
+    );
+  }
+  assert.equal(
+    await sheet
+      .locator('thead')
+      .evaluate((node) => getComputedStyle(node).display),
+    'table-header-group',
+  );
+  // Paper layout can cross the desktop breakpoint while print media is active.
+  await page.setViewportSize({ width: 960, height: 600 });
+  assert.equal(await planningPdfPages(page, 'planning-print-multipage.pdf'), 3);
+  await page.emulateMedia({ media: 'screen' });
+  await sheet.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Print', exact: true }).waitFor();
+});
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {
   const { card } = await openOverview(t);
@@ -672,4 +1081,25 @@ test('Overview keeps its data on a resolved first load', async (t) => {
   });
   await expectMoves(card, 3);
   assert.deepEqual(overviewRequests, [alpha.id]);
+});
+
+test('Overview draws the reconstructed historical move like the box page', async (t) => {
+  const { card } = await openOverview(t, { historical: true });
+  const reconstructed = plot(card).getByRole('button', {
+    name: /^Move - .*weeks 7 and 12 of 2026/,
+  });
+  await reconstructed.waitFor();
+  assert.equal(await reconstructed.count(), 1);
+  await screenshot(card, 'desktop-historical-movement');
+  // Recorded markers are unchanged next to the reconstructed one.
+  await marker(card, '10:00:00', 'Reactivation').waitFor();
+  // The box page deactivation marker is drawn on the Overview too.
+  await plot(card)
+    .getByRole('button', { name: /^Deactivation - .*08:00:00 UTC$/ })
+    .waitFor();
+  await reconstructed.press('Enter');
+  await card
+    .getByText('Synthetic Intake → Synthetic Origin', { exact: true })
+    .first()
+    .waitFor();
 });

@@ -193,10 +193,17 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         self.assertFalse(Box.objects.exists())
 
     def test_busy_box_table_is_refused_at_once_without_any_downgrade(self):
-        # 0027/0028 are unguarded: roll them back first so the plan below
-        # unapplies 0026 alone, as an operator would.
+        # Roll back the donation-link migrations first, then the weekday
+        # history migration, so the plan below unapplies 0026 alone.
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        call_command(
+            "migrate",
+            "cultures",
+            "0027_box_planned_weekday_change",
+            verbosity=0,
+            interactive=False,
+        )
         call_command("migrate", *AFTER, verbosity=0, interactive=False)
         holding, release = Event(), Event()
 

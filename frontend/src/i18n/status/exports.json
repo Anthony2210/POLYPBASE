@@ -1,5 +1,10 @@
 {
   "exports": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "2f4dcf59ff0cc41c77e519ca3d451220b2943856177bb20a634f2499f61610fe",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "2f4dcf59ff0cc41c77e519ca3d451220b2943856177bb20a634f2499f61610fe",
@@ -12,6 +17,11 @@
     }
   },
   "exportsTitle": {
+    "fr": {
+      "status": "validated",
+      "source_sha256": "bb5509911a4e52c5d18994f67c26969af5ae3beb830da275ae732ccaad39dd93",
+      "reviewer": "french-reviewer"
+    },
     "en": {
       "status": "validated",
       "source_sha256": "bb5509911a4e52c5d18994f67c26969af5ae3beb830da275ae732ccaad39dd93",

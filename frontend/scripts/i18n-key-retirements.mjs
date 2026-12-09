@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  baselineFrenchReview,
   frontendDirectory,
   sectionsDirectory,
   sha256,
@@ -55,17 +56,21 @@ function sameRenderedCopy(before, after) {
 }
 
 function hasMergedReview(language, donors, target) {
-  const approved = donors.filter(
-    (entry) => entry.statuses[language]?.status === 'validated',
-  );
+  const approved = donors
+    .map((entry) =>
+      language === 'fr'
+        ? baselineFrenchReview(entry)
+        : entry.statuses[language],
+    )
+    .filter((record) => record?.status === 'validated');
   const review = target.statuses[language];
   if (approved.length) {
     return (
       review?.status === 'validated' &&
       approved.some(
-        (entry) =>
-          review.source_sha256 === entry.statuses[language].source_sha256 &&
-          review.reviewer === entry.statuses[language].reviewer,
+        (record) =>
+          review.source_sha256 === record.source_sha256 &&
+          review.reviewer === record.reviewer,
       )
     );
   }

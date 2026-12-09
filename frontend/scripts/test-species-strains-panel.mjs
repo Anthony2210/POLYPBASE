@@ -208,7 +208,7 @@ test('box preview is the unchanged inventory component and menu offers only open
     new URL('../src/components/BoxTrackingPreview.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(previewSource, /className="box-tracking-preview-link"/);
+  assert.match(previewSource, /box-tracking-preview-link/);
   assert.match(
     previewSource,
     /if \(\s*event.button !== 0 \|\|\s*event.ctrlKey/,

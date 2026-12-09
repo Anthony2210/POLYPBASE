@@ -606,11 +606,6 @@
     "src/styles/pages/overview.css": {
       "border-radius": [
         "5px"
-      ],
-      "font-size": [
-        "0.96rem",
-        "0.98rem",
-        "1.6rem"
       ]
     },
     "src/styles/pages/pilotage.css": {

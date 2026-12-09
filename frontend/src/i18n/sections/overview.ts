@@ -1,5 +1,6 @@
 export const overview = {
   overviewAnomalies: { fr: 'Anomalies', en: 'Anomalies', ja: '記録漏れ' },
+
   overviewBySpecies: { fr: 'Par espèce', en: 'By species', ja: '種別' },
   overviewByWeekday: {
     fr: 'Par jour prévu',
@@ -44,12 +45,7 @@ export const overview = {
     en: 'Retry loading',
     ja: '読み込みを再試行',
   },
-  overviewMissed: { fr: 'Relevé manqué', en: 'Missed record', ja: '記録漏れ' },
-  overviewMissedWeeks: {
-    fr: 'Semaines : {weeks}',
-    en: 'Weeks: {weeks}',
-    ja: '週：{weeks}',
-  },
+
   overviewNoDay: { fr: 'Sans jour', en: 'No day', ja: '曜日なし' },
   overviewNoGrouping: {
     fr: 'Aucun regroupement',
@@ -65,6 +61,37 @@ export const overview = {
     fr: 'Aucun historique de relevés.',
     en: 'No reading history yet.',
     ja: '測定記録の履歴はありません。',
+  },
+  overviewPlanningBoxDay: {
+    fr: 'Jour de relevé : {box}',
+    en: 'Record day: {box}',
+    ja: '記録日：{box}',
+  },
+  overviewPlanningEdit: {
+    fr: 'Modifier le planning',
+    en: 'Edit planning',
+    ja: '記録予定を編集',
+  },
+  overviewPlanningPrint: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
+  overviewPlanningPrintTitle: {
+    fr: 'Planning des relevés',
+    en: 'Weekly record schedule',
+    ja: '週間記録予定',
+  },
+  overviewPlanningPrintedOn: {
+    fr: 'Imprimé le {date}',
+    en: 'Printed on {date}',
+    ja: '印刷日：{date}',
+  },
+  overviewPlanningQuickSaved: {
+    fr: 'Jour enregistré.',
+    en: 'Day saved.',
+    ja: '曜日を保存しました。',
+  },
+  overviewPlanningSaveError: {
+    fr: 'Impossible de confirmer la modification. Rechargez la page pour vérifier le planning avant de réessayer.',
+    en: 'Could not confirm the change. Reload the page to check the schedule before trying again.',
+    ja: '変更を確認できませんでした。再試行する前にページを再読み込みし、記録予定を確認してください。',
   },
   overviewRefineList: {
     fr: 'Rechercher et filtrer',
@@ -91,11 +118,4 @@ export const overview = {
     ja: '最も古い測定記録',
   },
   overviewToRecord: { fr: 'À relever', en: 'To record', ja: '未記録' },
-  overviewUpcoming: { fr: 'Prévu', en: 'Scheduled', ja: '予定あり' },
-  overviewZoneRemaining: {
-    fr: 'reste à relever',
-    en: 'left to record',
-    ja: '記録待ち',
-  },
-  overviewZoneUpToDate: { fr: 'à jour', en: 'up to date', ja: '記録完了' },
 };

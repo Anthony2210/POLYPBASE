@@ -26,9 +26,30 @@ The chart keeps the movement marker at the recorded time and shows only endpoint
 visible to the active institution. A foreign stay contributes neither temperature
 nor setpoint; the chart leaves a gap instead of connecting across it.
 
-Location periods and historical reconstructions are not movement markers. A box
-with no matching rows gets `[]`. Box detail remains the fallback for movement
-history outside the Overview window.
+Location periods are not movement markers. A box with no matching rows gets
+`[]`. Box detail remains the fallback for recorded movement history outside the
+Overview window.
+
+**Reconstructed historical moves (December 7, 2026 decision).** The Overview
+shows exactly the same movement markers as the box page chart, including
+reconstructed historical moves. Each box row carries `historical_transitions`,
+the same projection as box history, batched per institution in a fixed number
+of queries. The frontend maps it with the shared `applyHistoricalTransitions()`
+(`frontend/src/utils/boxHistory.ts`), which also attaches the temperature steps
+of represented movements. Outside the institution rule, the list is `[]`.
+
+**Deactivation markers (December 7, 2026 follow-up).** The Overview also draws
+the box page's "Deactivation" markers. One read finds the boxes with an
+`active->inactive` audit whose JSON `box_id` is an integer equal to the box id,
+in the same institution: it uses the typed `AuditBoxId` expression and its
+index, so a legacy text id is never a candidate. For those boxes,
+`box_deactivation_events()` (`backend/apps/cultures/box_history.py`) reads each
+box history source once for all of them, then runs the box page's own lifecycle
+projection, and the server returns its `lifecycle_audit` deactivation events as
+`lifecycle_events`. The query count is fixed: one read without a candidate,
+seven more with one or with many. The frontend draws these events with
+`projectBoxHistory()`, the box page projection. A box without such an audit
+gets `[]`.
 
 
 ## Temperature charts
@@ -44,6 +65,9 @@ viewport-activated charts. The daily and historical reads use the selected
 range and reuse completed coverage. The setpoint read runs once per box
 projection rather than per zoom, and a failure leaves the measured series
 available. Changing the institution or disposing a chart cancels its requests.
+The shared period selector shows the selected dates next to the slider. It
+keeps the accessible period label but no longer displays a caption; the unused
+`chartFullHistory` translation was retired.
 
 ## Weekly planning
 
@@ -67,23 +91,46 @@ Each result has `weekly_status`:
 
 | Status | Meaning |
 | --- | --- |
-| `no_day` | No planned weekday. This box is never an anomaly. |
+| `no_day` | No planned weekday, and no anomaly this week. |
 | `recorded` | This week's record exists, on any day of the week. |
 | `due_today` | The planned day is today and this week's record is missing. |
-| `missed` | This week is an anomaly. |
+| `missed` | This week is an anomaly, even if the planned weekday was cleared since. |
 | `upcoming` | The planned day is ahead, or it passed when the box wasn't yet eligible. |
 
 `missed_weeks` lists the current and/or previous week as `YYYY-Www`, newest first.
-A week is missed from the day after the planned date until a record for that
-week exists. A box must have been created by that date (`Box.created_on`) and
-active at the end of that local day. The server works back from the current
-active state through later dated lifecycle audits (including reactivation and
-qualification); it does not infer activity from a location. If the recent audit
-sequence is inconsistent, it does not establish a miss. Reactivation starts a
-new obligation: a planned date before the latest reactivation cannot be missed.
-The box's **current** weekday applies to both weeks. Changing or clearing it
-can recalculate or remove an anomaly; historical schedules and older anomalies
-are outside this API.
+Weekly obligations follow the planned weekday **in force on each day**
+([DM-026](../DECISIONS.md)): day D of a week is an obligation when the weekday
+in force at the end of D, in server local time, was D's weekday. A week is
+missed from the day after its first passed obligation until a record for that
+week exists; a record on any day of the week satisfies it. A week with no day
+in force is never missed. A box must have been created by the obligation date
+(`Box.created_on`) and active at the end of that local day. The server works
+back from the current active state through later dated lifecycle audits
+(including reactivation and qualification); it does not infer activity from a
+location. If the recent audit sequence is inconsistent, it does not establish a
+miss. Reactivation starts a new obligation: a planned date before the latest
+reactivation cannot be missed.
+
+A change of planned weekday therefore never creates nor removes an anomaly that
+was already due; it only counts for days to come. A change made on the planned
+day itself applies to that day, whose deadline has not passed. What counts is
+the server time of the final history write, taken after the audit, not the
+commit time: a write stamped 23:59 counts for that day even if the commit lands
+at 00:01. Examples on a
+Wednesday, with no record this week:
+
+- Monday to Friday: Monday's anomaly stays until a record is entered.
+- Friday to Monday: no anomaly this week (the box stays `upcoming` until
+  Sunday); Monday counts from the next week.
+- Monday to no day: Monday's anomaly stays, and the status is `missed`.
+
+`BoxPlannedWeekdayChange` stores the dated history: one row per real change,
+with the replaced and new values and the `effective_at` instant, written in the
+same transaction and under the same locks as the field and its audit (single
+and bulk edit, transplant inheritance). Migration `cultures.0027` backfilled one
+row per box that had a day, with a null `effective_at`: that day is assumed to
+have applied in the past. `Box.planned_weekday` stays the current value, used
+for `due_today`, grouping, and the existing APIs.
 
 Each result includes `recorded_current_week`, including boxes whose status is
 `no_day`. This separates completion from scheduling without using chart history.
@@ -99,6 +146,7 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 ```json
 {
   "planning": {
+    "reference_date": "2025-12-30",
     "current_week": "2026-W01",
     "previous_week": "2025-W52",
     "counters": {"to_record": 1, "done": 1, "anomalies": 3}
@@ -111,15 +159,46 @@ The response changes are additive. Excerpt with demo IDs (chart fields omitted):
 }
 ```
 
-The two record checks use the canonical box/week index in the box query. One
-additional query loads recent lifecycle transitions if there are candidate
+The two record checks, and whether the box has a dated weekday change since the
+previous Monday, use annotations on the box query. Then at most two more queries run,
+never one per box: one loads those recent changes, only when at least one box
+has some, and one loads recent lifecycle transitions if there are candidate
 misses. Neither of these checks depends on the chart history window.
 
 The Overview displays the server counters and filters charts by the associated
-per-box fields. Anomalies show both missed week IDs on one card when applicable.
-The default grouping follows the planned weekday, Monday to Sunday, with an
-unscheduled group last. Users can switch to location, species, or no grouping;
-the choice is not persisted. Chart dates affect chart display and record-date
-sorting only, not weekly status.
+per-box fields. Counters use horizontal status gradients. Cards keep a neutral
+header and use a matching border for an anomaly, a due record, or a completed
+week. An anomaly can mark a card even when the box has no planned day.
+Affected cards include a visually hidden status label.
+The default grouping starts on `planning.reference_date`, the Europe/Paris
+calendar date used to compute weekly status. This date is also returned in
+planning-only reads and weekday write snapshots. Planned days run from today
+through Sunday, then Monday through yesterday. Unscheduled boxes remain visible
+at the end without a group heading. Users can switch to location, species, or
+no grouping; the choice is not persisted. All groupings put boxes without a
+record this week first, including unrecorded anomalies. The selected sort order
+still applies within each part. Chart dates affect chart display and record-date
+sorting only, not weekly status. Cards show the planned day as text when grouped
+by location and show the location in all other groupings. Day and location group
+headings show recorded boxes over the number of boxes in the group.
 
-To edit the weekday, see [planned weekday](boxes-lifecycle.md#planned-weekday).
+Institution admins can turn on **Edit planning** on desktop only.
+The compact editor includes every active box and reuses the Overview filter bar.
+Species and location selections appear directly in their dropdowns and combine
+with search. Each editor group also puts unrecorded boxes first. Clicking a
+weekday or no day applies it to that box immediately, with no confirmation or
+bulk selector. The existing bulk API is unchanged, and the normal view keeps
+weekday labels read-only. The audited single-box PATCH returns the compact
+planning snapshot for the active institution, including statuses and counters.
+The client reuses loaded chart data and only reloads the full Overview if the
+snapshot's active box IDs changed.
+If only the refresh fails, retry the read, not the write.
+See [planned weekday](boxes-lifecycle.md#planned-weekday) for the API contract.
+
+The print action is also desktop-only and restricted to institution admins.
+It prints the institution name above an A4 landscape table with populated
+weekdays as columns and populated locations as rows. The rows follow Overview
+location order, with unlocated boxes last. Each cell lists sorted box codes,
+and unscheduled boxes are omitted. On additional pages, the day header repeats
+and rows that fit on a page stay together. The print date appears at the same
+position at the bottom of every page.

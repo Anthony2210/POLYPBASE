@@ -684,27 +684,42 @@ test('coincident weekly and daily anchors sort deterministically by display date
   }
 });
 
-test('status shows loading and failure with retry inside the chart feedback area', () => {
-  const source = read('../src/components/HistoricalTemperatureStatus.tsx');
-  for (const key of [
-    'historicalTemperatureLoading',
-    'historicalTemperatureFailed',
-    'commonTryAgain',
-  ])
-    assert.match(source, new RegExp(key));
-  assert.match(source, /role="alert"/);
-  assert.match(source, /onClick=\{retry\}/);
-  assert.match(source, /bio-trend-series-status/);
-  assert.doesNotMatch(
-    source,
-    /historicalTemperatureEmpty/,
-    'no empty message for boxes without weekly values',
+test('historical loading stays out of the layout while failures keep a visible retry', () => {
+  const jsx = (type, props) => ({ type, props });
+  const { default: Status } = compile(
+    read('../src/components/HistoricalTemperatureStatus.tsx'),
+    {
+      'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
+      '../i18n': loadI18n(),
+    },
   );
-  assert.match(
-    source,
-    /if \(!loading && !failed\) return null/,
-    'an idle status renders nothing',
-  );
+  const { createTranslator } = loadI18n();
+  const t = createTranslator('fr');
+  let retries = 0;
+  const render = (loading, failed) =>
+    Status({ loading, failed, language: 'fr', retry: () => retries++ }).props
+      .children;
+
+  const [idle, idleAlert] = render(false, false);
+  const [loading, loadingAlert] = render(true, false);
+  assert.equal(idleAlert, null);
+  assert.equal(loadingAlert, null);
+  assert.equal(idle.props.children, null);
+  for (const status of [idle, loading]) {
+    assert.equal(status.props.role, 'status');
+    assert.equal(status.props.className, 'sr-only');
+  }
+  assert.equal(loading.props.children, t('historicalTemperatureLoading'));
+
+  const [, alert] = render(false, true);
+  assert.equal(alert.props.role, 'alert');
+  assert.equal(alert.props.className, 'bio-trend-series-status');
+  const [message, , retry] = alert.props.children;
+  assert.equal(message, t('historicalTemperatureFailed'));
+  assert.equal(retry.type, 'button');
+  assert.equal(retry.props.children, t('commonTryAgain'));
+  retry.props.onClick();
+  assert.equal(retries, 1);
 });
 
 function hookHarness(fetch) {

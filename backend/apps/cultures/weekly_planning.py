@@ -10,7 +10,7 @@ from apps.audit.box_lookup import box_audits
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
-from .models import Box
+from .models import Box, BoxPlannedWeekdayChange
 
 TRANSITIONS = {
     "active->inactive": (Box.Status.ACTIVE, Box.Status.INACTIVE),
@@ -64,37 +64,89 @@ def _was_active(box, planned_date, transitions):
     return status == Box.Status.ACTIVE
 
 
-def weekly_record_annotations(today):
+def _window_start(previous, tz):
+    return datetime.combine(previous, time.min, tzinfo=tz)
+
+
+def weekly_record_annotations(today, tz=None):
     """Probe the canonical box/week index without loading the chart history."""
+    tz = tz or timezone.get_default_timezone()
     current = BiologicalMeasurement.week_start_for(today)
+    previous = current - timedelta(weeks=1)
     # Bonus initial counts never complete a week; only regular records do.
     measurements = BiologicalMeasurement.objects.weekly_slot().filter(
         box_id=OuterRef("pk"), measured_on__lte=today
     )
     return {
         "recorded_current_week": Exists(measurements.filter(week_start=current)),
-        "recorded_previous_week": Exists(
-            measurements.filter(week_start=current - timedelta(weeks=1))
+        "recorded_previous_week": Exists(measurements.filter(week_start=previous)),
+        # Only these boxes need their dated weekday changes loaded.
+        "planned_weekday_changed_recently": Exists(
+            BoxPlannedWeekdayChange.objects.filter(
+                box_id=OuterRef("pk"), effective_at__gte=_window_start(previous, tz)
+            )
         ),
     }
 
 
+def _recent_weekday_changes(*, box_ids, since, tz):
+    changes = defaultdict(list)
+    rows = (
+        BoxPlannedWeekdayChange.objects.filter(
+            box_id__in=box_ids, effective_at__gte=_window_start(since, tz)
+        )
+        .order_by("effective_at", "pk")
+        .values_list("box_id", "effective_at", "previous_weekday")
+    )
+    for box_id, effective_at, previous_weekday in rows:
+        changes[box_id].append((timezone.localdate(effective_at, tz), previous_weekday))
+    return changes
+
+
+def _weekday_in_force(box, day, changes):
+    """Return the planned weekday in force at the end of the local ``day``.
+
+    Roll back from the current value: the first change dated after ``day``
+    replaced the value that was in force then (DM-026).
+    """
+    for changed_on, previous_weekday in changes:
+        if changed_on > day:
+            return previous_weekday
+    return box.planned_weekday
+
+
 def overview_weekly_status(*, boxes, organization_ids, today, tz):
-    """Return status and counters for scoped, active boxes annotated with weekly records."""
+    """Return status and counters for scoped, active boxes annotated with weekly records.
+
+    A day D of a week is an obligation when the weekday in force at the end of
+    D was D's weekday. A week is missed once an obligation deadline has passed
+    with no ordinary record that week, while the box was active (DM-026).
+    """
     current = BiologicalMeasurement.week_start_for(today)
     previous = current - timedelta(weeks=1)
 
+    changed = [box.pk for box in boxes if box.planned_weekday_changed_recently]
+    changes = (
+        _recent_weekday_changes(box_ids=changed, since=previous, tz=tz)
+        if changed
+        else {}
+    )
+
     candidates = defaultdict(list)
     for box in boxes:
-        if box.planned_weekday is None:
-            continue
+        box_changes = changes.get(box.pk, ())
         for week, recorded in (
             (current, box.recorded_current_week),
             (previous, box.recorded_previous_week),
         ):
-            planned_date = week + timedelta(days=box.planned_weekday - 1)
-            if box.created_on <= planned_date < today and not recorded:
-                candidates[box.pk].append((week, planned_date))
+            if recorded:
+                continue
+            for offset in range(7):
+                day = week + timedelta(days=offset)
+                if not box.created_on <= day < today:
+                    continue
+                if _weekday_in_force(box, day, box_changes) == day.isoweekday():
+                    candidates[box.pk].append((week, day))
 
     transitions = {}
     if candidates:
@@ -109,15 +161,16 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
     counters = {"to_record": 0, "done": 0, "anomalies": 0}
     per_box = {}
     for box in boxes:
-        missed = [
-            week
-            for week, planned_date in candidates.get(box.pk, ())
-            if _was_active(box, planned_date, transitions.get(box.pk, ()))
-        ]
+        missed = []
+        for week, planned_date in candidates.get(box.pk, ()):
+            if week not in missed and _was_active(
+                box, planned_date, transitions.get(box.pk, ())
+            ):
+                missed.append(week)
         counters["anomalies"] += len(missed)
         if box.recorded_current_week:
             counters["done"] += 1
-        if box.planned_weekday is None:
+        if box.planned_weekday is None and current not in missed:
             status = "no_day"
         elif box.recorded_current_week:
             status = "recorded"
@@ -125,6 +178,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
             status = "due_today"
             counters["to_record"] += 1
         elif current in missed:
+            # Also with no current day: clearing it keeps a due anomaly.
             status = "missed"
         else:
             status = "upcoming"
@@ -135,6 +189,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
         }
 
     return per_box, {
+        "reference_date": today.isoformat(),
         "current_week": _week_id(current),
         "previous_week": _week_id(previous),
         "counters": counters,

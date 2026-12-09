@@ -14,7 +14,11 @@ export const taxonomy = {
     en: 'This section is reserved for administrators. Please contact your administrator.',
     ja: 'このページは管理者専用です。管理者にお問い合わせください。',
   },
-  speciesCatalogHistorical: { fr: 'Historique', en: 'Historical' },
+  speciesCatalogHistorical: {
+    fr: 'Historique',
+    en: 'Historical',
+    ja: '過去の記録',
+  },
   speciesCatalogLoadError: {
     fr: 'Impossible de charger les espèces.',
     en: 'Unable to load species.',
@@ -63,6 +67,7 @@ export const taxonomy = {
   speciesCreateAboveSpeciesRank: {
     fr: 'Ce rang ne permet pas de vérifier une référence au niveau espèce.',
     en: 'This rank cannot verify a species-level reference.',
+    ja: 'この分類階級では種レベルの参照を確認できません。',
   },
   speciesCreateAccepted: {
     fr: 'Accepté',
@@ -237,13 +242,14 @@ export const taxonomy = {
   speciesDetailActionsUnavailable: {
     fr: 'Ces actions nécessitent une fiche d’espèce dans cette structure. Cette référence historique est disponible en lecture seule.',
     en: 'These actions require a species record in this institution. This historical reference is available as read-only.',
+    ja: 'これらの操作には、この機関の種の記録が必要です。この過去の参照情報は読み取り専用です。',
   },
   speciesDetailBox: {
     fr: 'boîte',
     en: 'box',
     ja: '容器',
   },
-  speciesDetailCode: { fr: 'Code', en: 'Code' },
+  speciesDetailCode: { fr: 'Code', en: 'Code', ja: 'コード' },
   speciesDetailCreated: {
     fr: 'Espèce enregistrée. Code attribué : {code}',
     en: 'Species registered. Assigned code: {code}',
@@ -262,10 +268,12 @@ export const taxonomy = {
   speciesDetailHistoricalLabel: {
     fr: 'Espèce historique',
     en: 'Historical species',
+    ja: '過去に使用された種',
   },
   speciesDetailHistoricalNote: {
     fr: 'Espèce déjà utilisée par cette structure, sans fiche institutionnelle. Elle ne peut pas encore être modifiée ici.',
     en: 'Species already used by this institution, without an institutional record. It cannot be edited here yet.',
+    ja: 'この種はこの機関ですでに使用されていますが、機関の記録はありません。現時点ではここで編集できません。',
   },
   speciesDetailIdentification: {
     fr: 'Nom scientifique et WoRMS',
@@ -285,6 +293,7 @@ export const taxonomy = {
   speciesDetailNoCode: {
     fr: 'Aucun code dans cette structure',
     en: 'No code in this institution',
+    ja: 'この機関にコードはありません',
   },
   speciesDetailNoStrains: {
     fr: 'Aucune souche dans cette structure.',
@@ -294,6 +303,7 @@ export const taxonomy = {
   speciesDetailNoWorms: {
     fr: 'Sans référence WoRMS',
     en: 'No WoRMS reference',
+    ja: 'WoRMS参照なし',
   },
   speciesDetailNotFound: {
     fr: 'Cette espèce n’est pas disponible dans cette structure.',
@@ -313,6 +323,7 @@ export const taxonomy = {
   speciesDetailUpdated: {
     fr: 'Modifications enregistrées.',
     en: 'Changes saved.',
+    ja: '変更を保存しました。',
   },
   speciesEditError: {
     fr: 'Les modifications n’ont pas pu être enregistrées. Réessayez.',
@@ -382,6 +393,7 @@ export const taxonomy = {
   speciesSearchOtherRanks: {
     fr: 'Autres rangs taxonomiques',
     en: 'Other taxonomic ranks',
+    ja: 'その他の分類階級',
   },
   speciesSearchSelected: {
     fr: 'Espèce sélectionnée',

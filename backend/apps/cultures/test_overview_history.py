@@ -10,10 +10,17 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
-from apps.measurements.models import BiologicalMeasurement, DailyTemperature
+from apps.measurements.models import (
+    BiologicalMeasurement,
+    DailyTemperature,
+    HistoricalTemperatureEvidence,
+    HistoricalTemperatureReading,
+)
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
+from .historical_location_transitions import project_historical_transitions
+from .services import deactivate_box, reactivate_box
 from .models import Box, BoxLocation, BoxMovement, HistoricalBoxMovement, ThermalZone
 from .serializers import BoxLocationSerializer
 
@@ -650,6 +657,15 @@ class OverviewHistoryTests(TestCase):
                 )
 
     def test_query_budget_is_constant_as_boxes_and_history_grow(self):
+        # Pin the institution rule: ids differ between SQLite and PostgreSQL.
+        # The historical transition projection adds one read per institution;
+        # the deactivation marker lookup adds one read, whatever the box count.
+        rule = patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        )
+        rule.start()
+        self.addCleanup(rule.stop)
         BiologicalMeasurement.objects.create(
             box=self.box, measured_on=date(2024, 1, 1), polyp_count=1
         )
@@ -677,11 +693,11 @@ class OverviewHistoryTests(TestCase):
         self.get_overview(
             params=params
         )  # Initialize user preferences outside the budget.
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(20):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
         self.assertEqual(sum(len(box["movements"]) for box in small["results"]), 2)
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(22):
             small_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in small_windowed["results"]), 1
@@ -714,11 +730,11 @@ class OverviewHistoryTests(TestCase):
                     polyp_count=week,
                 )
 
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(20):
             large = self.get_overview(params=params)
         self.assertEqual(len(large["results"]), 8)
         self.assertEqual(sum(len(box["movements"]) for box in large["results"]), 20)
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(22):
             large_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in large_windowed["results"]), 13
@@ -891,3 +907,117 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(set(measurements), {"2025-01-01", "2026-07-03"})
         self.assertEqual(measurements["2025-01-01"]["polyp_count"], 0)
         self.assertEqual(measurements["2025-01-01"]["ephyrae_count"], 0)
+
+    def historical_week(self, box, day, temperature):
+        measurement = BiologicalMeasurement.objects.create(
+            box=box, measured_on=day, polyp_count=1, ephyrae_count=0
+        )
+        iso = day.isocalendar()
+        reading = HistoricalTemperatureReading(
+            biological_measurement=measurement,
+            iso_year=iso.year,
+            iso_week=iso.week,
+            temperature_c=temperature,
+        )
+        reading.save()
+        HistoricalTemperatureEvidence(
+            reading=reading,
+            source_file="synthetic.xlsx",
+            source_sha256="c" * 64,
+            sheet="S",
+            temperature_cell="C3",
+            temperature_merged_range="C3:C4",
+            source_value=temperature,
+            source_box=box.global_code,
+            polyp_cell="F3",
+            polyp_value="1",
+            ephyrae_cell="F4",
+            ephyrae_value="0",
+            week_cell="F1",
+            week_value=str(iso.week),
+            source_iso_year=iso.year,
+            source_iso_week=iso.week,
+        ).save()
+
+    def test_overview_returns_the_same_historical_transitions_as_box_history(self):
+        # December 7, 2026: the Overview draws the box page's movement markers.
+        for name, setpoint in (("Cool", "15.0"), ("Warm", "20.0")):
+            ThermalZone.objects.create(
+                organization=self.organization,
+                name=name,
+                target_temperature_c=setpoint,
+            )
+        box = Box.objects.create(
+            organization=self.organization,
+            strain=self.strain,
+            global_code="AOV-TST-1.010",
+            box_number="010",
+        )
+        self.historical_week(box, date(2026, 1, 7), "15.0")
+        self.historical_week(box, date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.organization.pk,
+        ):
+            payload = self.get_overview()
+            expected = project_historical_transitions(
+                organization_id=self.organization.pk, box_ids=[box.pk]
+            )
+        rows = {row["id"]: row for row in payload["results"]}
+        self.assertTrue(expected)
+        self.assertEqual(
+            [t["id"] for t in rows[box.pk]["historical_transitions"]],
+            [t["id"] for t in expected],
+        )
+        self.assertEqual(rows[self.empty_box.pk]["historical_transitions"], [])
+
+    def test_overview_has_no_historical_transitions_outside_the_rule(self):
+        box = Box.objects.create(
+            organization=self.organization,
+            strain=self.strain,
+            global_code="AOV-TST-1.010",
+            box_number="010",
+        )
+        self.historical_week(box, date(2026, 1, 7), "15.0")
+        self.historical_week(box, date(2026, 2, 18), "20.0")
+        with patch(
+            "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+            self.foreign_organization.pk,
+        ):
+            payload = self.get_overview()
+        for row in payload["results"]:
+            self.assertEqual(row["historical_transitions"], [])
+
+    def test_overview_returns_the_box_page_deactivation_events(self):
+        # December 7, 2026: same markers as the box page, deactivation included.
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        )
+        warm = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Overview reactivation zone",
+            zone_type=ThermalZone.ZoneType.CABINET,
+        )
+        with patch("django.utils.timezone.now") as now:
+            now.return_value = datetime(2026, 8, 3, 9, tzinfo=timezone.utc)
+            deactivate_box(box=self.box, user=self.user, reason="Synthetic stop")
+            now.return_value = datetime(2026, 9, 1, 9, tzinfo=timezone.utc)
+            self.box.refresh_from_db()
+            reactivate_box(box=self.box, thermal_zone=warm, user=self.user)
+        rows = {row["id"]: row for row in self.get_overview()["results"]}
+        history = self.client.get(
+            reverse("api_box_history", args=[self.box.pk]),
+            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        ).json()
+        expected = [
+            event
+            for event in history["events"]
+            if event["kind"] == "deactivation"
+            and event["provenance"] == "lifecycle_audit"
+        ]
+        self.assertEqual(len(expected), 1)
+        self.assertEqual(rows[self.box.pk]["lifecycle_events"], expected)
+        self.assertEqual(expected[0]["occurred_at"], "2026-08-03T09:00:00+00:00")
+        self.assertEqual(rows[self.empty_box.pk]["lifecycle_events"], [])

@@ -114,6 +114,7 @@ class Box1902HarnessTests(SimpleTestCase):
         self.assertIn(harness.MIGRATION, old_plan)
         targets, plan = self.baseline_plan(loader)
         self.assertNotIn(later, plan)
+        self.assertIn(("cultures", "0027_box_planned_weekday_change"), targets)
         self.assertIn(("cultures", "0028_link_global_box_identities"), targets)
         for name in (
             "0019_global_box_identity",

@@ -1,4 +1,5 @@
 import type { ReadableUserIdentity } from './utils/userIdentity';
+import type { HistoricalTransition, HistoryEvent } from './utils/boxHistory';
 export type { ReadableUserIdentity } from './utils/userIdentity';
 
 export type PaginatedResponse<T> = {
@@ -134,6 +135,8 @@ export type BoxTemperaturePoint = {
   min_temperature_c: number | null;
   max_temperature_c: number | null;
   computed_from_probes?: boolean;
+  // True from the zone's first probe-derived day: a missing day there is an outage.
+  probe_started?: boolean;
   zone_id: number;
   zone_name: string;
   // Recorded periods supporting this zone temperature; absent for ordinary boxes.
@@ -350,6 +353,7 @@ export type OverviewWeeklyStatus =
   | 'upcoming';
 
 export type OverviewPlanning = {
+  reference_date: string;
   current_week: string;
   previous_week: string;
   counters: {
@@ -367,6 +371,7 @@ export type OverviewBox = {
   history_complete?: boolean;
   global_code: string;
   species_name: string;
+  species_id?: number;
   strain_code: string;
   planned_weekday: PlannedWeekday | null;
   weekly_status: OverviewWeeklyStatus;
@@ -380,6 +385,10 @@ export type OverviewBox = {
   } | null;
   locations: BoxLocation[];
   movements: BoxMovement[];
+  // Same projection as box history; drives the shared reconstructed markers.
+  historical_transitions?: HistoricalTransition[];
+  // Box history deactivation events, drawn through the same projection.
+  lifecycle_events?: HistoryEvent[];
   measurements: OverviewMeasurementPoint[];
   temperatures: OverviewTemperaturePoint[];
 };

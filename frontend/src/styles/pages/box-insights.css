@@ -1,5 +1,5 @@
 .box-insights {
-  --series-color: var(--color-primary);
+  --series-color: var(--color-data-polyps);
   display: grid;
   min-width: 0;
   gap: var(--space-4);

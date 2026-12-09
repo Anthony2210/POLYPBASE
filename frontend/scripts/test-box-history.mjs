@@ -981,6 +981,62 @@ test('each displayed temperature change adds one reconstructed row unless a reco
   assert.equal(JSON.stringify([shown, hidden]), before);
 });
 
+test('the Overview and box page draw the same reconstructed movement markers', () => {
+  // December 7, 2026: marker parity between both charts, from one shared mapper.
+  const transitions = [
+    sourceTransition('established'),
+    sourceTransition('review', {
+      blockers: ['observation_measurement_not_canonical'],
+    }),
+  ];
+  const boxPage = history.projectBoxHistory([], [], [], t, transitions).events;
+  const overview = history.applyHistoricalTransitions(
+    history.projectRecordedMovements([], t),
+    transitions,
+    t,
+  );
+  assert.equal(boxPage.length, 1);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(overview)),
+    JSON.parse(JSON.stringify(boxPage)),
+  );
+});
+
+test('the Overview draws the box page deactivation marker from the same projection', () => {
+  const stopped = {
+    id: 'lifecycle:1',
+    kind: 'deactivation',
+    temporal_precision: 'exact',
+    occurred_at: '2026-02-20T08:00:00Z',
+    iso_year: 2026,
+    iso_week: 8,
+    from_thermal_zone: { id: 1, name: 'Origin' },
+    to_thermal_zone: null,
+    actor: null,
+    provenance: 'lifecycle_audit',
+    evidence: {},
+    reconciliation_status: 'recorded',
+    recorded_movement_id: null,
+    can_correct: false,
+    notes: '',
+  };
+  const boxPage = history.projectBoxHistory([stopped], [], [], t).events;
+  const overview = history.applyHistoricalTransitions(
+    [
+      ...history.projectRecordedMovements([], t),
+      ...history.projectBoxHistory([stopped], [], [], t).events,
+    ],
+    [],
+    t,
+  );
+  assert.equal(boxPage.length, 1);
+  assert.equal(boxPage[0].kind, 'deactivation');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(overview)),
+    JSON.parse(JSON.stringify(boxPage)),
+  );
+});
+
 test('the chart marks each reconstructed movement between its weeks and steps the temperature there', () => {
   const transition = sourceTransition('established');
   const { events } = history.projectBoxHistory([], [], [], t, [transition]);
