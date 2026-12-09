@@ -703,6 +703,46 @@ def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
     }
 
 
+def _overview_today_payload(*, organization_ids, today, tz, active_boxes):
+    boxes = list(
+        active_boxes.filter(planned_weekday__isnull=False)
+        .select_related("thermal_zone")
+        .only(
+            "planned_weekday",
+            "created_on",
+            "local_code",
+            "global_code",
+            "organization_id",
+            "thermal_zone__name",
+            "thermal_zone__organization_id",
+        )
+        .order_by("pk")
+    )
+    statuses, planning = overview_weekly_status(
+        boxes=boxes, organization_ids=organization_ids, today=today, tz=tz
+    )
+    results = []
+    for box in boxes:
+        weekly = statuses[box.pk]
+        if planning["current_week"] in weekly["missed_weeks"]:
+            status = "missed"
+        elif box.planned_weekday != today.isoweekday():
+            continue
+        else:
+            status = weekly["weekly_status"]
+        zone = visible_zone(box.thermal_zone, box.organization_id)
+        results.append(
+            {
+                "id": box.pk,
+                "local_code": box.local_code,
+                "global_code": box.global_code,
+                "thermal_zone": {"id": zone.pk, "name": zone.name} if zone else None,
+                "status": status,
+            }
+        )
+    return {"results": results}
+
+
 class OverviewActiveBoxesAPIView(APIView):
     """Return active boxes with biological history, recent temperatures and movements."""
 
@@ -717,6 +757,15 @@ class OverviewActiveBoxesAPIView(APIView):
         active_boxes = _active_overview_boxes(
             organization_ids, reference_date, server_tz
         )
+        if request.query_params.get("today_only") == "1":
+            return Response(
+                _overview_today_payload(
+                    organization_ids=organization_ids,
+                    today=reference_date,
+                    tz=server_tz,
+                    active_boxes=active_boxes,
+                )
+            )
         if request.query_params.get("planning_only") == "1":
             return Response(
                 _overview_planning_payload(
