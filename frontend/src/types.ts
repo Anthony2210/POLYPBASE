@@ -353,6 +353,7 @@ export type OverviewWeeklyStatus =
   | 'upcoming';
 
 export type OverviewPlanning = {
+  reference_date: string;
   current_week: string;
   previous_week: string;
   counters: {
@@ -370,6 +371,7 @@ export type OverviewBox = {
   history_complete?: boolean;
   global_code: string;
   species_name: string;
+  species_id?: number;
   strain_code: string;
   planned_weekday: PlannedWeekday | null;
   weekly_status: OverviewWeeklyStatus;

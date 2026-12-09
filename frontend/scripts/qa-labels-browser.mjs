@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const organization = { id: 42, name: 'Demo Lab', slug: 'demo-lab' };
@@ -171,7 +172,10 @@ function boxDetail(box) {
     locations: [],
     movements: [],
     biological_measurements: box.latest_measurement
-      ? [box.latest_measurement]
+      ? [
+          box.latest_measurement,
+          ...(box === named ? [measurement(300, 6, '2026-09-04')] : []),
+        ]
       : [],
     biological_timeline: [],
     temperature_history: [],
@@ -514,6 +518,21 @@ test('phone navigation moves a visible non-color current indicator', async (t) =
   await page.waitForURL(`${origin}/zones`);
   await assertPhoneDestination(nav, 'Locations');
 });
+
+for (const width of chartViewports) {
+  test(`Box chart period works at ${width}px`, async (t) => {
+    const touch = width !== 1440;
+    const { page } = await demoPage(t, {
+      width,
+      height: width === 390 ? 844 : touch ? 600 : 1000,
+      hasTouch: touch,
+    });
+    await page.goto(`${origin}/boxes/${named.global_code}`);
+    await assertChartWindow(page, page.locator('.chart-window-header'), {
+      touch,
+    });
+  });
+}
 
 test('phone chart fits its viewport and distinguishes legend shapes without color', async (t) => {
   const { page } = await demoPage(t, {

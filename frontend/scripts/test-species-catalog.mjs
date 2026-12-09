@@ -3276,7 +3276,7 @@ test('the Box continuation reuses the New Box form, desktop Administration only,
 test('Administration title stays on the Species catalog and is hidden only on a Species entity page', () => {
   assert.match(
     app,
-    /\{\s*!isBoxRoute\s*&&\s*!isZoneRoute\s*&&\s*!\(\s*activeTab === 'admin'\s*&&\s*route\.adminSection === 'species'\s*&&\s*route\.adminSpecies\s*\)\s*\?\s*\(/,
+    /\{\s*!isBoxRoute\s*&&\s*!isZoneRoute\s*&&\s*activeTab !== 'overview'\s*&&\s*!\(\s*activeTab === 'admin'\s*&&\s*route\.adminSection === 'species'\s*&&\s*route\.adminSpecies\s*\)\s*\?\s*\(/,
   );
   assert.doesNotMatch(app, /route\.adminSection === 'species'\) \? \(/);
 });

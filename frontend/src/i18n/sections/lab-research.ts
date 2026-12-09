@@ -64,7 +64,7 @@ export const labResearch = {
   searchResults: { fr: 'Résultats', en: 'Results', ja: '検索結果' },
   searchTab: { fr: 'Recherche', en: 'Search', ja: '検索' },
   suggestions: { fr: 'Suggestions', en: 'Suggestions', ja: '候補' },
-  weeklyDueNow: { fr: 'à relever', en: 'to record', ja: '未記録' },
+
   weeklyMeasurementReadOnly: {
     fr: 'Ce relevé est disponible en lecture seule.',
     en: 'This record is read-only.',

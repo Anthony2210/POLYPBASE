@@ -2625,6 +2625,18 @@ function loadOverview(overrides = {}) {
     './ChartWindowControls': { default: ChartWindowControls },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
+    './OverviewPlanningPage': { default() {}, OverviewBoxLink() {} },
+    './OverviewPlanningPrint': { default() {} },
+    '../i18n': { getLanguageLocale: () => 'en-GB' },
+    '../utils/weekday': loadModule('../src/utils/weekday.ts'),
+    '../utils/speciesCatalog': {},
+    'lucide-react': { Printer() {}, CalendarDays() {} },
+    './OverviewFilterBar': {
+      default() {},
+      OverviewSearchField() {},
+      OverviewGroupField() {},
+      OverviewSortField() {},
+    },
     './overviewPlanning': loadModule('../src/components/overviewPlanning.ts', {
       '../i18n': { getLanguageLocale: () => 'en-GB' },
       '../utils/weekday': loadModule('../src/utils/weekday.ts'),
@@ -2656,6 +2668,8 @@ test('overview uses server weekly status and sorts by record date regardless of 
       id: 1,
       global_code: 'ALA-1',
       measurements: [point],
+      planned_weekday: 1,
+      weekly_status: 'recorded',
       recorded_current_week: true,
     },
     {
@@ -2712,14 +2726,15 @@ test('overview uses server weekly status and sorts by record date regardless of 
     const articles = jsxNodes(tree, (node) => node.type === 'article');
     assert.deepEqual(
       articles.map((node) => Number(node.key)),
-      [3, 2, 1],
+      [1, 3, 2],
     );
-    assert.ok(articles[0].props.className.endsWith('is-neutral'));
+    assert.ok(articles[0].props.className.endsWith('is-done'));
     assert.ok(articles[1].props.className.endsWith('is-neutral'));
-    assert.ok(articles[2].props.className.endsWith('is-done'));
+    assert.ok(articles[2].props.className.endsWith('is-neutral'));
     const counters = jsxNodes(
       tree,
-      (node) => node.type === 'button' && node.props['aria-label'],
+      (node) =>
+        node.type === 'button' && node.props['aria-pressed'] !== undefined,
     ).map((node) => node.props['aria-label']);
     assert.deepEqual(counters, [
       'overviewToRecord: 0',
@@ -2729,13 +2744,6 @@ test('overview uses server weekly status and sorts by record date regardless of 
     const snapshot = plain({
       order: articles.map((node) => [node.key, node.props.className]),
       counters,
-      statuses: jsxNodes(
-        tree,
-        (node) => node.props.className === 'overview-weekly-status',
-      ).map((node) => node.props),
-      zones: jsxNodes(tree, (node) =>
-        node.props.className?.startsWith('overview-zone-progress-card'),
-      ).map((node) => node.props.children),
     });
     if (expected)
       assert.deepEqual(
@@ -2966,8 +2974,7 @@ function scrubberControlsHarness(initialProps) {
     releasePointerCapture: (id) => captures.delete(id),
   };
   const text = {
-    chartDisplayedPeriod: 'Displayed period',
-    chartFullHistory: 'Full history',
+    commonDisplayedPeriod: 'Displayed period',
     chartPeriodTo: 'to',
     chartMovePeriod: 'Move period',
     chartStartPeriod: 'Start period',

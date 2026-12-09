@@ -27,12 +27,38 @@
     cursor: pointer;
   }
 
+  .compact {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .compact button {
+    min-inline-size: 0;
+    padding-inline: var(--space-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .inline {
+    --segmented-control-height: calc(var(--space-8) + var(--space-half));
+    display: flex;
+    flex-wrap: wrap;
+  }
+
   /* Segment separators keep the tray reading as one control. */
   .control button + button {
     border-inline-start: 1px solid var(--color-line);
   }
 
-  .control button:hover {
+  .compact:where(:not(.inline)) button:nth-child(4n + 1) {
+    border-inline-start: 0;
+  }
+
+  .compact:where(:not(.inline)) button:nth-child(n + 5) {
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  .control button:hover:where(:enabled) {
     background: var(--color-primary-faint);
     color: var(--color-primary-hover);
   }
