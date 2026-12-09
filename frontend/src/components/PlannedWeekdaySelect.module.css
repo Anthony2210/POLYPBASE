@@ -24,10 +24,6 @@
     font-size: var(--font-size-ui-078);
   }
 
-  .feedback[data-state="saved"] {
-    color: var(--color-feedback-success);
-  }
-
   .feedback[data-state="error"] {
     color: var(--color-feedback-error);
   }

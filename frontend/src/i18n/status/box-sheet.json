@@ -1007,20 +1007,6 @@
       "source_sha256": "f81ca8262191568d870f14ca40427d3fec75b3b0ad891f7660f839bc26bab167"
     }
   },
-  "plannedWeekdaySaved": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "571d03c94f3b36e85c2c421af25a944744582463b8be0d8f2dc29f382f4135a8"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "571d03c94f3b36e85c2c421af25a944744582463b8be0d8f2dc29f382f4135a8"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "76b2ffea320da5e6e2b44b71995c46dc5deb05842406d798594de74a6571e38f"
-    }
-  },
   "plannedWeekdayValueNone": {
     "fr": {
       "status": "validated",

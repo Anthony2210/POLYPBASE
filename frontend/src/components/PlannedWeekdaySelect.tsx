@@ -7,7 +7,7 @@ import { formatWeekdayName, PLANNED_WEEKDAYS } from '../utils/weekday';
 import styles from './PlannedWeekdaySelect.module.css';
 
 type SaveState =
-  | { kind: 'idle' | 'saved' }
+  | { kind: 'idle' }
   | { kind: 'saving'; option: string }
   | {
       kind: 'error';
@@ -41,7 +41,7 @@ export default function PlannedWeekdaySelect({
     setState({ kind: 'saving', option });
     try {
       await onSave(option === '' ? null : (Number(option) as PlannedWeekday));
-      setState({ kind: 'saved' });
+      setState({ kind: 'idle' });
     } catch (error) {
       if (error instanceof ApiResourceCancelledError) {
         setState({ kind: 'idle' });
@@ -83,13 +83,7 @@ export default function PlannedWeekdaySelect({
         data-state={state.kind}
         role="status"
       >
-        {isSaving
-          ? t('saving')
-          : state.kind === 'saved'
-            ? t('plannedWeekdaySaved')
-            : state.kind === 'error'
-              ? t(state.key)
-              : null}
+        {isSaving ? t('saving') : state.kind === 'error' ? t(state.key) : null}
       </span>
     </>
   );

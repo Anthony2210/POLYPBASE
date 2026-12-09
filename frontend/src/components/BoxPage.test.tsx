@@ -353,7 +353,7 @@ describe('BoxPage header actions by layout', () => {
     },
   );
 
-  it('saves a selection once and announces saving and confirmation', async () => {
+  it('saves a selection once and clears feedback on success', async () => {
     let complete!: () => void;
     const onUpdatePlannedWeekday = vi.fn(
       () =>
@@ -375,9 +375,8 @@ describe('BoxPage header actions by layout', () => {
     expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, 5);
     await act(async () => complete());
     expect(select.disabled).toBe(false);
-    expect(header.getByRole('status').textContent).toBe(
-      'Jour de relevé enregistré.',
-    );
+    expect(header.getByRole('status').textContent).toBe('');
+    expect(header.queryByText('Jour de relevé enregistré.')).toBeNull();
   });
 
   it.each([
