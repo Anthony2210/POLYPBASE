@@ -119,6 +119,17 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     `${role} ${width}px ${code}: DNA control rendered as ${badgeTag}`,
   );
 
+  if (width === 390 && editCapability) {
+    const target = await badge.evaluate((element) => ({
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+    }));
+    assert(
+      target.width >= 44 && target.height >= 44,
+      `${role} ${code}: editable DNA target is ${target.width}×${target.height} CSS px, expected at least 44×44`,
+    );
+  }
+
   const actions =
     role === 'admin'
       ? await inspectActions(page, header, layout, detail.status)
@@ -244,9 +255,9 @@ async function checkView(page, role, width, code, boxPath, orgId) {
         metrics.speciesColor !== metrics.codeColor,
       `${role} ${width}px: species is not grey italic`,
     );
-    const speciesGap = metrics.species.y - metrics.code.bottom;
+    const speciesGap = metrics.species.y - metrics.codeLine.bottom;
     assert(
-      speciesGap >= 0 && speciesGap <= 10,
+      speciesGap >= 0 && speciesGap <= 4,
       `${role} ${width}px: species gap is ${speciesGap.toFixed(1)}px`,
     );
     assert(

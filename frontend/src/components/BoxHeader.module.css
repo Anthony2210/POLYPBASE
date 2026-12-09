@@ -193,7 +193,6 @@
   }
 
   .header[data-layout="phone"] {
-    --dna-proof-control-height: var(--space-8);
     padding: var(--space-3);
   }
 
@@ -214,9 +213,6 @@
   .header[data-layout="phone"] .tools :global(.row-action-menu-trigger) {
     width: var(--control-height-base);
     height: var(--control-height-base);
-    transform: translateY(
-      calc((var(--dna-proof-control-height) - var(--control-height-base)) / 2)
-    );
   }
 
   .header[data-layout="phone"] .speciesLine {
