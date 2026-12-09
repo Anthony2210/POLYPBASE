@@ -742,7 +742,9 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByRole('article').count(), 0);
   const requestsBefore = overviewRequests.length;
-  await picker.getByRole('button', { name: 'No record day' }).press('ArrowLeft');
+  await picker
+    .getByRole('button', { name: 'No record day' })
+    .press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(weekdayPatches, []);
   await page.keyboard.press('Enter');
