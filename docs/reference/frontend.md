@@ -53,41 +53,49 @@ For significant changes, inspect the result in a real browser on the devices act
 
 ## Home: today's records and personal Journal
 
-This is the [December 9, 2026 product decision](../DECISIONS.md), not a claim
-that the behavior is deployed.
+The validated [Home v3 milestone](../DECISIONS.md) supersedes the December 9,
+2026 Home v2 decisions. This describes the product decision, not a production
+release or deployment date.
 
-- **Under search:** Show one sentence localized in FR, EN, and JA. If records
-  remain, show the number of distinct boxes planned for today but not recorded
-  this week, plus boxes missed in the current week. Count a box that meets both
-  conditions only once. If no records remain but some boxes were planned for
-  today, say all are done. If there are no boxes planned for today and no
-  current-week misses, say none are planned.
+- **Order and layout:** Search or scanning comes first, then Recent Access (up
+  to three boxes on desktop and tablet), then Today's records and My actions.
+  On desktop, place Today's records on the left and My actions on the right in
+  a 2:1 grid with matching card heights. On tablet, stack Today's records above
+  My actions. Today's records uses two columns of location cards on both layouts.
+  On phone, omit both cards and make neither the compact records GET nor the
+  personal actions preview GET from Home.
 - **Planning scope:** Include only active, unmerged boxes with a planned
   weekday in the active institution. Include boxes planned for today whether
-  recorded or not, and boxes missed in the current week; omit future days
-  without a current-week miss and boxes missed only last week unless planned
-  today. Reuse [Overview's weekly planning rules](overview.md#weekly-planning),
+  recorded or not, plus boxes missed in the current week, once per box. Omit
+  future days without a current-week miss and boxes missed only last week
+  unless planned today. Reuse [Overview's weekly planning rules](overview.md#weekly-planning),
   including its Europe/Paris day and ISO week, schedule and lifecycle history,
   and canonical-record rules. A real record with `0` counts; a bonus record
   does not. Refetch the day view each time the user returns to Home.
 - **Compact read:** `GET /api/overview/active-boxes/?today_only=1` uses the same
-  permissions and active-institution scoping as Overview. It returns a `results`
-  array with `id`, `local_code`, `global_code`, `status`, and `thermal_zone` for
-  each box. The location is `{id, name}` only when visible in scope, otherwise
-  `null`. No chart data is returned or loaded for this view.
-- **Location cards:** Use neutral portrait cards in Overview location order,
-  with the no-location group last. Show the location name and box codes as
-  plain text, including in the overflow dialog. List missed boxes first, then
-  boxes due today, then recorded boxes, sorted by code within each status.
-  Strike through recorded codes and provide a screen reader label. Open the
-  full ordered list in a dialog when the card cannot fit every box.
-- **Personal activity:** Preview the five most recent actions by the signed-in
-  user in the active institution and provide an entry to the full-screen,
-  paginated personal Journal. Use the existing `/api/profile/actions/` scope,
-  not the administrative audit. On desktop, put the preview and Journal entry
-  in the aside; on tablet, put them below the day view. On phone, show only the
-  Journal entry for personal activity, without the five-action preview. Recent
-  accesses are unchanged.
+  permissions and active-institution scoping as Overview. The response adds
+  `reference_date` (the server's Europe/Paris date, `YYYY-MM-DD`) alongside
+  `results`. Each result still has `id`, `local_code`, `global_code`, `status`,
+  and `thermal_zone`. The location is `{id, name}` only when visible in scope,
+  otherwise `null`. The read stays chart-free and keeps the 10-query budget.
+- **Date and location gauges:** In the Today's records header, show the server's
+  `reference_date`, not the device's date. For each location, the gauge shows boxes
+  recorded in the reference ISO week out of all boxes returned for that
+  location, not all boxes in the location or all weekly obligations. Keep
+  Overview location order, with the no-location group last. Link visible
+  location names to their detail pages. Show only remaining box links: missed
+  first, then due today, sorted by code within each status. Show at most three
+  links per location; `+N` counts the additional boxes and opens a dialog with
+  the full remaining list. When none remain for a location, show **All recorded**
+  instead of struck-through codes. If the response is empty, show the
+  no-boxes-planned state.
+- **My actions:** Preview the signed-in user's recent actions in the active
+  institution via `/api/profile/actions/`, not the administrative audit.
+  On desktop, show at least three recent action rows when available and fit
+  as many additional whole rows as the matching card height allows, without
+  inner scrolling. On tablet, show up to five rows. **View all** opens the
+  paginated personal actions section at `/profile#profile-actions`, replacing
+  the v2 full-screen Journal dialog.
 
 ## Ordinary box creation
 
