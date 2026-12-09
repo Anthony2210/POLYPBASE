@@ -19,6 +19,17 @@ the gap in the temperature history; do not fill it from a neighboring stay or
 draw a line across it. Redaction does not rewrite the recorded movements or
 location periods.
 
+**Starting location and reactivation (December 7, 2026 decision).** A
+reactivation is one entry in the location history: its movement and its
+lifecycle audit pair into one row. The history's `starting_location` is a
+read-only projection of the first known location. It is returned only at the
+real start of the box's location history: when another stored stay began
+before the anchor ends (for example the first record after a reactivation),
+it is `null`. A week-only start pairs with the one stored `initial_location`
+movement of that week and zone through `represented_movement_id`, so the
+timeline shows it once. Stored movements and periods are never rewritten
+(`project_starting_location`, `backend/apps/cultures/historical_location_transitions.py`).
+
 Movement creation and correction audits retain the movement and its recorded
 instant, but omit foreign zone identities from new entries. The Administration
 and personal activity APIs mask existing audit descriptions and metadata on
