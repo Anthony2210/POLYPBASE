@@ -15,7 +15,7 @@ from .test_overview_weekly_planning import OverviewPlanningTestBase
 
 class OverviewTodayTests(OverviewPlanningTestBase):
     today = date(2025, 12, 31)  # Wednesday
-    now = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+    now = datetime(2025, 12, 30, 23, 30, tzinfo=utc_timezone.utc)  # Wednesday in Paris
     tuesday = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
 
     def get_today(self, organization=None):
@@ -30,7 +30,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         response = self.get_today(organization)
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(set(payload), {"results"})
+        self.assertEqual(set(payload), {"reference_date", "results"})
+        self.assertEqual(payload["reference_date"], self.today.isoformat())
         self.assertCountEqual(payload["results"], expected)
 
     def row(self, box, status, *, zone=None):
@@ -56,6 +57,11 @@ class OverviewTodayTests(OverviewPlanningTestBase):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 self.assert_today(self.row(self.box, "due_today", zone=self.zone))
+
+    def test_empty_payload_uses_the_paris_date_even_with_utc_active(self):
+        self.configure(self.box, weekday=None)
+        with timezone.override(utc_timezone.utc):
+            self.assert_today()
 
     def test_anonymous_and_nonmember_cannot_read_the_institution(self):
         self.configure(self.box, weekday=3)

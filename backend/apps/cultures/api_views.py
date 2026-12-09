@@ -740,7 +740,7 @@ def _overview_today_payload(*, organization_ids, today, tz, active_boxes):
                 "status": status,
             }
         )
-    return {"results": results}
+    return {"reference_date": planning["reference_date"], "results": results}
 
 
 class OverviewActiveBoxesAPIView(APIView):
