@@ -58,13 +58,13 @@ export default function PilotageToday({
   activeOrganizationId,
   isPhoneLayout,
   onOpenBox,
-  onOpenZone,
+
   t,
 }: {
   activeOrganizationId: number;
   isPhoneLayout: boolean;
   onOpenBox: (id: number) => void;
-  onOpenZone: (id: number) => void;
+
   t: Translator;
 }) {
   const isTablet = useIsTabletLayout();
@@ -172,8 +172,6 @@ export default function PilotageToday({
                   <TodayLocationCard
                     key={location.zone?.id ?? 'unlocated'}
                     location={location}
-                    onOpenBox={onOpenBox}
-                    onOpenZone={onOpenZone}
                     t={t}
                   />
                 ))}

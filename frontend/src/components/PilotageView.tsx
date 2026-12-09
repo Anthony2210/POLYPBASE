@@ -52,7 +52,6 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
-  onOpenZone,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -76,7 +75,6 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
-  onOpenZone: (id: number) => void;
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -311,7 +309,6 @@ export default function PilotageView({
             activeOrganizationId={activeOrganizationId}
             isPhoneLayout={isPhoneLayout}
             onOpenBox={onSelectBox}
-            onOpenZone={onOpenZone}
             t={t}
           />
         ) : null}

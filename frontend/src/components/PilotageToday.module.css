@@ -1,7 +1,7 @@
 @layer components {
   .today {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-4);
     margin-block-start: var(--space-4);
@@ -10,6 +10,7 @@
   .summary {
     grid-column: 1 / -1;
     margin: 0;
+    font-weight: var(--font-weight-semibold);
   }
 
   .summarySkeleton {
@@ -61,6 +62,7 @@
     aspect-ratio: 4 / 5;
     min-inline-size: 0;
     padding: var(--space-3);
+    background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
   }

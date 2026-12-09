@@ -6,26 +6,31 @@
     aspect-ratio: 4 / 5;
     min-inline-size: 0;
     padding: var(--space-3);
-    border: 1px solid var(--today-location-border, var(--color-success));
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
   }
 
-  .card[data-status="missed"] {
-    --today-location-border: var(--color-danger);
+  .header {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-line-soft);
   }
 
-  .card[data-status="due_today"] {
-    --today-location-border: var(--color-warning);
+  .header svg {
+    align-self: start;
+    margin-block-start: var(--space-half);
+    color: var(--color-muted);
   }
 
   .name {
+    display: -webkit-box;
     margin: 0;
     font-size: var(--font-size-ui-100);
+    line-height: var(--line-height-ui);
     overflow-wrap: anywhere;
-  }
-
-  .name > :global(.entity-link) {
-    display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
@@ -44,6 +49,7 @@
     padding-inline-start: var(--space-5);
     list-style: disc;
     overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
     line-height: var(--line-height-prose);
   }
 
@@ -56,13 +62,16 @@
     inset-inline: 0;
   }
 
-  .recorded {
-    text-decoration: line-through;
+  .list li::marker {
+    color: var(--color-muted);
   }
 
   .disclosure:global(.entity-link) {
     position: absolute;
     inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
     inline-size: fit-content;
     max-inline-size: 100%;
     min-block-size: var(--control-height-base);

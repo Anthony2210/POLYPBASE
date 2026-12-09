@@ -75,12 +75,12 @@ that the behavior is deployed.
   array with `id`, `local_code`, `global_code`, `status`, and `thermal_zone` for
   each box. The location is `{id, name}` only when visible in scope, otherwise
   `null`. No chart data is returned or loaded for this view.
-- **Location cards:** Use compact portrait cards in Overview location order,
-  with the no-location group last. Use each group's worst status for its border:
-  missed, then due today, then recorded. List links to the boxes in that status
-  order, then by box code within each status. Strike through recorded links
-  without disabling them; keep status understandable without color alone. Open
-  a dialog with the full ordered list for that location when links overflow.
+- **Location cards:** Use neutral portrait cards in Overview location order,
+  with the no-location group last. Show the location name and box codes as
+  plain text, including in the overflow dialog. List missed boxes first, then
+  boxes due today, then recorded boxes, sorted by code within each status.
+  Strike through recorded codes and provide a screen reader label. Open the
+  full ordered list in a dialog when the card cannot fit every box.
 - **Personal activity:** Preview the five most recent actions by the signed-in
   user in the active institution and provide an entry to the full-screen,
   paginated personal Journal. Use the existing `/api/profile/actions/` scope,

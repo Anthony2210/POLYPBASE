@@ -574,7 +574,7 @@ for (const isPhoneLayout of [false, true])
     assert.equal(panel().props.isBoxCollectionReady, undefined);
   });
 
-test('App imports the actual default module once and wires all 23 Pilotage props', () => {
+test('App imports the actual default module once and wires all 22 Pilotage props', () => {
   const imports = ast.statements.filter(
     (node) =>
       ts.isImportDeclaration(node) &&
@@ -597,7 +597,7 @@ test('App imports the actual default module once and wires all 23 Pilotage props
   }
   visit(ast);
   assert.equal(elements.length, 1);
-  assert.equal(elements[0].attributes.properties.length, 23);
+  assert.equal(elements[0].attributes.properties.length, 22);
   const h = pilotageHarness();
   const PilotageView = h.env.load('../src/components/PilotageView.tsx').default;
   const names = [
@@ -617,7 +617,6 @@ test('App imports the actual default module once and wires all 23 Pilotage props
     'setIsCreateBoxOpen',
     'setSearch',
     'openBox',
-    'openZone',
     't',
   ];
   const bindings = Object.fromEntries(names.map((name) => [name, { name }]));
@@ -662,7 +661,6 @@ test('App imports the actual default module once and wires all 23 Pilotage props
     onCreateBoxOpenChange: 'setIsCreateBoxOpen',
     onSearch: 'setSearch',
     onSelectBox: 'openBox',
-    onOpenZone: 'openZone',
     t: 't',
   };
   for (const [prop, binding] of Object.entries(mapping))

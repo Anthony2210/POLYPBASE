@@ -38,12 +38,6 @@ const atlas = { id: 8, name: 'Atlas' };
 const boreal = { id: 2, name: 'Boreal' };
 const en = createTranslator('en');
 
-// JSDOM can concatenate the spans of the accessible name without a space.
-function recordedName(code: string) {
-  return (name: string) =>
-    name.replace(/\s/g, '') === `${code}${en('pilotageRecorded')}`;
-}
-
 function box(id: number, overrides: Partial<TodayBox> = {}): TodayBox {
   return {
     id,
@@ -93,7 +87,6 @@ function today(
       activeOrganizationId={7}
       isPhoneLayout
       onOpenBox={vi.fn()}
-      onOpenZone={vi.fn()}
       t={t}
       {...props}
     />
@@ -182,10 +175,7 @@ describe.each(languages)('day summary in %s', (language) => {
   });
 });
 
-it('orders locations and their boxes, showing the worst status and keeping recorded links usable', async () => {
-  const user = userEvent.setup();
-  const onOpenBox = vi.fn();
-  const onOpenZone = vi.fn();
+it('orders locations and boxes without making their names clickable', async () => {
   const globalOnly = box(5, {
     local_code: '',
     global_code: 'DEMO/BOX 5',
@@ -199,54 +189,32 @@ it('orders locations and their boxes, showing the worst status and keeping recor
     globalOnly,
     missed,
   ]);
-  renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenZone }));
+  renderWithLocale('en', (t) => today(t));
   const noZone = en('noZone');
 
   const cards = await screen.findAllByRole('article');
   expect(
     cards.map((card) => within(card).getByRole('heading').textContent),
   ).toEqual(['Atlas', 'Boreal', noZone]);
-  expect(cards.map((card) => card.getAttribute('data-status'))).toEqual([
-    'missed',
-    'due_today',
-    'recorded',
-  ]);
-  expect(within(cards[2]).queryByRole('link', { name: noZone })).toBeNull();
+  expect(cards.every((card) => !card.hasAttribute('data-status'))).toBe(true);
+  expect(screen.queryAllByRole('link')).toEqual([]);
 
-  const firstCard = within(cards[0]);
-  const zoneLink = firstCard.getByRole('link', { name: 'Atlas' });
-  expect(zoneLink.getAttribute('href')).toBe('/zones/8');
-  await user.click(zoneLink);
-  expect(onOpenZone).toHaveBeenCalledExactlyOnceWith(8);
-
-  const boxes = within(firstCard.getByRole('list'));
-  const orderedLinks = [
-    boxes.getByRole('link', { name: 'BOX-3' }),
-    boxes.getByRole('link', { name: 'DEMO/BOX 5' }),
-    boxes.getByRole('link', { name: 'BOX-2' }),
-    boxes.getByRole('link', { name: recordedName('BOX-1') }),
-  ];
-  expect(boxes.getAllByRole('link')).toEqual(orderedLinks);
-  expect(orderedLinks.map((link) => link.getAttribute('href'))).toEqual([
-    '/boxes/DEMO-BOX-3',
-    '/boxes/DEMO%2FBOX%205',
-    '/boxes/DEMO-BOX-2',
-    '/boxes/DEMO-BOX-1',
+  const list = within(cards[0]);
+  expect(list.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    'BOX-3',
+    'DEMO/BOX 5',
+    'BOX-2',
+    `BOX-1 ${en('pilotageRecorded')}`,
   ]);
-  // Vitest stubs CSS Modules; check the strike-through hook and accessible label separately.
-  expect(boxes.getByText('BOX-1').classList.contains(cardStyles.recorded)).toBe(
-    true,
-  );
-  expect(boxes.getByText('BOX-2').classList.contains(cardStyles.recorded)).toBe(
-    false,
-  );
-  await user.click(orderedLinks[3]);
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(1);
+  expect(list.getByText('BOX-1').tagName).toBe('S');
+  expect(list.getByText('BOX-2').tagName).not.toBe('S');
+  expect(
+    list.getByText(en('pilotageRecorded')).classList.contains('sr-only'),
+  ).toBe(true);
 });
 
 it('opens the full location list when rows overflow and restores focus on close and cancel', async () => {
   const user = userEvent.setup();
-  const onOpenBox = vi.fn();
   mockReads([recorded, due, missed]);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
@@ -263,7 +231,7 @@ it('opens the full location list when rows overflow and restores focus on close 
       return new DOMRect();
     },
   );
-  renderWithLocale('en', (t) => today(t, { onOpenBox }));
+  renderWithLocale('en', (t) => today(t));
 
   const card = within(await screen.findByRole('article'));
   const more = card.getByRole('button');
@@ -283,11 +251,10 @@ it('opens the full location list when rows overflow and restores focus on close 
   expect(dialog.open).toBe(true);
   expect(document.activeElement).toBe(close);
   const fullList = within(dialog);
-  expect(fullList.getAllByRole('link')).toEqual([
-    fullList.getByRole('link', { name: 'BOX-3' }),
-    fullList.getByRole('link', { name: 'BOX-2' }),
-    fullList.getByRole('link', { name: recordedName('BOX-1') }),
-  ]);
+  expect(fullList.queryAllByRole('link')).toEqual([]);
+  expect(
+    fullList.getAllByRole('listitem').map((row) => row.textContent),
+  ).toEqual(['BOX-3', 'BOX-2', `BOX-1 ${en('pilotageRecorded')}`]);
   expect(
     fullList
       .getAllByRole('listitem')
@@ -306,12 +273,6 @@ it('opens the full location list when rows overflow and restores focus on close 
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(more);
 
-  await user.keyboard('{Enter}');
-  await user.click(
-    within(screen.getByRole('dialog')).getByRole('link', { name: 'BOX-2' }),
-  );
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(2);
-  expect(screen.queryByRole('dialog')).toBeNull();
   expect(more.textContent).toBe(en('pilotageMoreMany').replace('{count}', '2'));
 });
 
@@ -357,8 +318,6 @@ it.each([
 );
 
 it('reads the light day endpoint exactly once on returning after a measurement in StrictMode', async () => {
-  const user = userEvent.setup();
-  const onOpenBox = vi.fn();
   mockReads([due]);
   post.mockImplementation(async () => {
     mockReads([{ ...due, status: 'recorded' }]);
@@ -366,14 +325,11 @@ it('reads the light day endpoint exactly once on returning after a measurement i
   });
 
   function renderHome() {
-    return renderWithLocale('en', (t) => (
-      <StrictMode>{today(t, { onOpenBox })}</StrictMode>
-    ));
+    return renderWithLocale('en', (t) => <StrictMode>{today(t)}</StrictMode>);
   }
 
   const home = renderHome();
-  await user.click(await screen.findByRole('link', { name: 'BOX-2' }));
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(due.id);
+  await screen.findByText('BOX-2');
   expect(get.mock.calls).toEqual([dayRequest]);
   home.unmount();
 
@@ -381,10 +337,7 @@ it('reads the light day endpoint exactly once on returning after a measurement i
   get.mockClear();
   renderHome();
 
-  await screen.findByRole('link', { name: recordedName('BOX-2') });
+  expect((await screen.findByText('BOX-2')).tagName).toBe('S');
   expect(screen.getByRole('status').textContent).toBe(en('pilotageTodayDone'));
-  expect(screen.getByRole('article').getAttribute('data-status')).toBe(
-    'recorded',
-  );
   expect(get.mock.calls).toEqual([dayRequest]);
 });

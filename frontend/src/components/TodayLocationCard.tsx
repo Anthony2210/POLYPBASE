@@ -1,12 +1,7 @@
-import {
-  type MouseEvent,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type Ref, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Translator } from '../i18n';
+import PolypbaseIcon from './PolypbaseIcon';
 import ReadDialog from './ReadDialog';
 import styles from './TodayLocationCard.module.css';
 
@@ -23,68 +18,26 @@ export type TodayLocation = {
   boxes: TodayBox[];
 };
 
-function EntityLink({
-  href,
-  onOpen,
-  children,
-}: {
-  href: string;
-  onOpen: () => void;
-  children: ReactNode;
-}) {
-  function follow(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    onOpen();
-  }
-  return (
-    <a className="entity-link" href={href} onClick={follow}>
-      {children}
-    </a>
-  );
-}
-
 type BoxListProps = {
   boxes: TodayBox[];
   limit?: number;
-  listRef?: React.Ref<HTMLUListElement>;
-  onOpenBox: (id: number) => void;
+  listRef?: Ref<HTMLUListElement>;
   t: Translator;
 };
 
-function BoxList({
-  boxes,
-  limit = boxes.length,
-  listRef,
-  onOpenBox,
-  t,
-}: BoxListProps) {
+function BoxList({ boxes, limit = boxes.length, listRef, t }: BoxListProps) {
   return (
     <ul className={styles.list} ref={listRef}>
       {boxes.map((box, index) => (
         <li key={box.id} className={index >= limit ? styles.hidden : undefined}>
-          <EntityLink
-            href={`/boxes/${encodeURIComponent(box.global_code)}`}
-            onOpen={() => onOpenBox(box.id)}
-          >
-            <span
-              className={
-                box.status === 'recorded' ? styles.recorded : undefined
-              }
-            >
-              {box.local_code || box.global_code}
-            </span>
-            {box.status === 'recorded' ? (
+          {box.status === 'recorded' ? (
+            <>
+              <s>{box.local_code || box.global_code}</s>
               <span className="sr-only"> {t('pilotageRecorded')}</span>
-            ) : null}
-          </EntityLink>
+            </>
+          ) : (
+            box.local_code || box.global_code
+          )}
         </li>
       ))}
     </ul>
@@ -93,13 +46,9 @@ function BoxList({
 
 export default function TodayLocationCard({
   location,
-  onOpenBox,
-  onOpenZone,
   t,
 }: {
   location: TodayLocation;
-  onOpenBox: (id: number) => void;
-  onOpenZone: (id: number) => void;
   t: Translator;
 }) {
   const { boxes, zone } = location;
@@ -138,27 +87,15 @@ export default function TodayLocationCard({
   }, [boxes]);
 
   return (
-    <article className={styles.card} data-status={boxes[0].status}>
-      <h3 className={styles.name} title={name}>
-        {zone ? (
-          <EntityLink
-            href={`/zones/${zone.id}`}
-            onOpen={() => onOpenZone(zone.id)}
-          >
-            {name}
-          </EntityLink>
-        ) : (
-          name
-        )}
-      </h3>
+    <article className={styles.card}>
+      <header className={styles.header}>
+        <PolypbaseIcon name="location" />
+        <h3 className={styles.name} title={name}>
+          {name}
+        </h3>
+      </header>
       <div className={styles.slot} ref={slot}>
-        <BoxList
-          boxes={boxes}
-          limit={visible}
-          listRef={list}
-          onOpenBox={onOpenBox}
-          t={t}
-        />
+        <BoxList boxes={boxes} limit={visible} listRef={list} t={t} />
         <button
           className={`entity-link ${styles.disclosure}${remaining ? '' : ` ${styles.hidden}`}`}
           type="button"
@@ -169,18 +106,12 @@ export default function TodayLocationCard({
           {remaining === 1
             ? t('pilotageMoreOne')
             : t('pilotageMoreMany').replace('{count}', String(remaining))}
+          <PolypbaseIcon name="chevron-right" />
         </button>
       </div>
       {isOpen ? (
         <ReadDialog title={name} onClose={() => setIsOpen(false)} t={t}>
-          <BoxList
-            boxes={boxes}
-            onOpenBox={(id) => {
-              setIsOpen(false);
-              onOpenBox(id);
-            }}
-            t={t}
-          />
+          <BoxList boxes={boxes} t={t} />
         </ReadDialog>
       ) : null}
     </article>

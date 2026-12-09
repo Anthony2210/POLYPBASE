@@ -3384,7 +3384,6 @@ export default function App() {
                   onRequestOptions={() => setExportOptionsRequested(true)}
                   onSearch={setSearch}
                   onSelectBox={openBox}
-                  onOpenZone={openZone}
                   t={t}
                 />
               )}
