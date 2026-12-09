@@ -23,8 +23,10 @@ function loadModuleWithRequire(relativePath, requireMap) {
 }
 
 const dateFormat = loadModuleWithRequire('../src/utils/dateFormat.ts', {});
+const weekday = loadModuleWithRequire('../src/utils/weekday.ts', {});
 const audit = loadModuleWithRequire('../src/utils/auditPresentation.ts', {
   './dateFormat': dateFormat,
+  './weekday': weekday,
   './userIdentity': loadModuleWithRequire('../src/utils/userIdentity.ts', {}),
 });
 const t = (key) => key;

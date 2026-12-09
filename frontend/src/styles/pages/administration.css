@@ -311,7 +311,9 @@ button.account-overview-card {
   font-size: var(--font-size-ui-082);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-body);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .admin-audit-main {
