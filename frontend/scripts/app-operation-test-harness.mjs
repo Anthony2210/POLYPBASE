@@ -25,6 +25,16 @@ export const boxAst = ts.createSourceFile(
   true,
   ts.ScriptKind.TSX,
 );
+const speciesCatalogSource = readFileSync(
+  new URL('../src/utils/speciesCatalog.ts', import.meta.url),
+  'utf8',
+);
+const speciesCatalogAst = ts.createSourceFile(
+  'speciesCatalog.ts',
+  speciesCatalogSource,
+  ts.ScriptTarget.Latest,
+  true,
+);
 const profilePermissionsSource = readFileSync(
   new URL('../src/utils/profilePermissions.ts', import.meta.url),
   'utf8',
@@ -81,11 +91,13 @@ const compiledFunctions = new Map();
 export function functionNode(name) {
   const owner = boxFunctionNames.includes(name)
     ? boxAst
-    : name === 'userCanWriteLabData'
-      ? profilePermissionsAst
-      : name === 'isBoxLocationChangedError'
-        ? boxErrorsAst
-        : ast;
+    : name === 'legacySpeciesAdminRedirect'
+      ? speciesCatalogAst
+      : name === 'userCanWriteLabData'
+        ? profilePermissionsAst
+        : name === 'isBoxLocationChangedError'
+          ? boxErrorsAst
+          : ast;
   let found;
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && node.name?.text === name)
@@ -292,6 +304,23 @@ export function installAppRouting(context, evaluate, organization = 1) {
   assert.ok(adminPaths);
   context.ADMIN_SECTION_PATHS = evaluate(
     `(${adminPaths.declarationList.declarations[0].initializer.getText(ast)})`,
+  );
+  const speciesAdminPath = speciesCatalogAst.statements.find(
+    (node) =>
+      ts.isVariableStatement(node) &&
+      node.declarationList.declarations.some(
+        (declaration) =>
+          declaration.name.getText(speciesCatalogAst) === 'SPECIES_ADMIN_PATH',
+      ),
+  );
+  assert.ok(speciesAdminPath);
+  context.SPECIES_ADMIN_PATH = evaluate(
+    `(${speciesAdminPath.declarationList.declarations[0].initializer.getText(speciesCatalogAst)})`,
+  );
+  evaluate(
+    functionNode('legacySpeciesAdminRedirect')
+      .getText(speciesCatalogAst)
+      .replace(/^export /, ''),
   );
   for (const name of [
     'parseAdminSpeciesPath',

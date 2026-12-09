@@ -17,11 +17,11 @@ import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { fillTemplate } from '../utils/auditPresentation';
 import { formatDisplayDate } from '../utils/dateFormat';
+import { memberSpeciesPath } from '../utils/memberSpecies';
 import type { SpeciesTableBox } from '../utils/memberSpecies';
 import {
   type AdminSpeciesTarget,
   acceptedRecordFrom,
-  adminSpeciesPath,
   adminSpeciesTargetFor,
   buildEditPayload,
   buildExistingSpeciesEditPayload,
@@ -155,6 +155,7 @@ export default function SpeciesStrainsAdminSection({
   onRetryBoxCollection,
   language,
   onOpenSpecies,
+  onOpenMemberSpecies,
   onOpenBox,
   onOpenZone,
   onBack,
@@ -172,6 +173,7 @@ export default function SpeciesStrainsAdminSection({
   organizationName: string;
   language: Language;
   onOpenSpecies: (target: AdminSpeciesTarget) => void;
+  onOpenMemberSpecies: (speciesId: number) => void;
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
   onBack: () => void;
@@ -354,9 +356,11 @@ export default function SpeciesStrainsAdminSection({
                 {codeIssues.map((entry) => (
                   <li key={`${entry.target.kind}-${entry.target.id}`}>
                     <a
-                      href={adminSpeciesPath(entry.target)}
+                      href={memberSpeciesPath(entry.speciesId)}
                       onClick={(event) =>
-                        followInApp(event, () => open(entry.target))
+                        followInApp(event, () =>
+                          onOpenMemberSpecies(entry.speciesId),
+                        )
                       }
                     >
                       <em>{entry.scientificName}</em>
@@ -432,7 +436,7 @@ export default function SpeciesStrainsAdminSection({
                       boxCollectionStatus !== 'ready' &&
                       boxCollectionStatus !== 'error'
                     }
-                    onOpen={() => open(entry.target)}
+                    onOpen={() => onOpenMemberSpecies(entry.speciesId)}
                     t={t}
                   />
                 ))}
@@ -498,7 +502,7 @@ function SpeciesRow({
       <div className="box-inventory-cell box-inventory-identity">
         <a
           className="species-list-name"
-          href={adminSpeciesPath(entry.target)}
+          href={memberSpeciesPath(entry.speciesId)}
           onClick={(event) => followInApp(event, onOpen)}
         >
           <em>{`${entry.scientificName}${entry.code ? ` (${entry.code})` : ''}`}</em>
@@ -588,6 +592,8 @@ function SpeciesDetail({
   const [boxOffer, setBoxOffer] = useState<SpeciesStrain | null>(null);
   const strainOfferRef = useRef(false);
 
+  // The detail must reload after edits, organization changes, or box-table refreshes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each route and data version starts a fresh scoped read.
   useEffect(() => {
     let isCurrent = true;
     const controller = new AbortController();

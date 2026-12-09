@@ -148,11 +148,11 @@ test('search covers scientific name, code and WoRMS identifier, accent- and case
 test('paths and targets distinguish institutional profiles from historical references', () => {
   assert.equal(
     helpers.adminSpeciesPath({ kind: 'profile', id: 4 }),
-    '/administration/species-strains/4',
+    '/administration/species/4',
   );
   assert.equal(
     helpers.adminSpeciesPath({ kind: 'historical', id: 9 }),
-    '/administration/species-strains/historical/9',
+    '/administration/species/historical/9',
   );
   assert.deepEqual(
     plain(
@@ -469,10 +469,10 @@ test('Administration keeps one desktop Species entry', () => {
     adminView,
     /<SpeciesStrainsAdminSection\s+key=\{activeOrganizationId\}\s+target=\{speciesTarget\}/,
   );
-  assert.match(app, /species: '\/administration\/species-strains',/);
+  assert.match(app, /species: '\/administration\/species',/);
   assert.match(
     app,
-    /if \(activeTab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
+    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
   );
   assert.match(app, /canOpenAdmin=\{canUseAdmin && isDesktopApp\}/);
   // No legacy creation surface is mounted.
@@ -585,6 +585,7 @@ test('all section keys exist in FR and EN, without middle dots or technical AAA 
 const NESTED = new Set([
   'SpeciesRow',
   'SpeciesDetail',
+  'StrainMetadata',
   'SpeciesPageView',
   'SpeciesStrainsPanel',
   'StrainItem',
@@ -632,6 +633,7 @@ async function mount({
     '../src/components/SpeciesStrainsAdminSection.tsx',
   ).default;
   const opened = [];
+  const openedMembers = [];
   const openedBoxes = [];
   let backs = 0;
   let collectionRetries = 0;
@@ -647,6 +649,7 @@ async function mount({
       collectionRetries++;
     },
     onOpenSpecies: (next) => opened.push(plain(next)),
+    onOpenMemberSpecies: (speciesId) => openedMembers.push(speciesId),
     onBack: () => {
       backs++;
     },
@@ -679,6 +682,7 @@ async function mount({
     client,
     writes,
     opened,
+    openedMembers,
     openedBoxes,
     get backs() {
       return backs;
@@ -691,13 +695,13 @@ async function mount({
         (node.props.className ?? '').split(' ').includes(name),
       );
     },
-    // Find the static heading by the Strain's displayed numeric order.
     strainHeading(code) {
-      const { sortSpeciesStrains } = env.load('../src/utils/speciesCatalog.ts');
-      const index = sortSpeciesStrains(lastStrains).findIndex(
-        (item) => item.code === code,
+      return (
+        api
+          .all('species-strain-heading')
+          .find((heading) => nodeText(heading).includes(code)) ??
+        api.all('noBoxRow').find((row) => nodeText(row).includes(code))
       );
-      return index < 0 ? undefined : api.all('species-strain-heading')[index];
     },
     async respond(path, payload, { error } = {}) {
       const request = [...env.requests]
@@ -857,11 +861,7 @@ test('list reads only the institutional API and shows quiet, compact rows', asyn
   assert.ok(links.every((link) => link.type === 'a'));
   assert.deepEqual(
     links.map((link) => link.props.href),
-    [
-      '/administration/species-strains/historical/7',
-      '/administration/species-strains/1',
-      '/administration/species-strains/historical/8',
-    ],
+    ['/species/7', '/species/101', '/species/8'],
   );
   // Scientific names are italic; strain counts are real numbers, zero included; no code-generation action.
   assert.ok(links.every((link) => link.querySelector('*').type === 'em'));
@@ -898,7 +898,7 @@ test('list reads only the institutional API and shows quiet, compact rows', asyn
     ]),
   );
   menus[1].props.onAction('open');
-  assert.deepEqual(h.opened, [{ kind: 'profile', id: 1 }]);
+  assert.deepEqual(h.openedMembers, [101]);
   const toolbarButtons = h.view.nodes.filter((node) => node.type === 'button');
   assert.deepEqual(toolbarButtons.map(nodeText), [
     '',
@@ -944,11 +944,7 @@ test('species without a resolvable code share one compact alert; each stays open
   ]);
   assert.deepEqual(
     links.map((link) => link.props.href),
-    [
-      '/administration/species-strains/historical/9',
-      '/administration/species-strains/historical/10',
-      '/administration/species-strains/historical/8',
-    ],
+    ['/species/9', '/species/10', '/species/8'],
   );
   // Still listed while the catalog search hides those rows.
   h.view.change(
@@ -970,16 +966,14 @@ test('species without a resolvable code share one compact alert; each stays open
     },
   });
   assert.equal(prevented, true);
-  assert.deepEqual(h.opened, [{ kind: 'historical', id: 10 }]);
+  assert.deepEqual(h.openedMembers, [10]);
   assert.equal(h.writes.length, 0, 'the alert offers no code mutation');
 });
 
 test('opening a row navigates in-app; modified clicks keep the browser link', async () => {
   const h = await mount();
   await h.respond(LIST_PATH, listResponse);
-  const row = h.view.nodes.find(
-    (node) => node.props.href === '/administration/species-strains/1',
-  );
+  const row = h.view.nodes.find((node) => node.props.href === '/species/101');
   let prevented = false;
   row.props.onClick({
     button: 0,
@@ -995,7 +989,7 @@ test('opening a row navigates in-app; modified clicks keep the browser link', as
       throw new Error('must not prevent');
     },
   });
-  assert.deepEqual(h.opened, [{ kind: 'profile', id: 1 }]);
+  assert.deepEqual(h.openedMembers, [101]);
 });
 
 test('empty, forbidden and error states are distinct', async () => {
@@ -1047,7 +1041,7 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
   assert.equal(h.view.byClass('species-sheet-hero'), undefined);
   // The institutional code sits beside the scientific name, in the title itself.
   const title = h.view.nodes.find((node) => node.type === 'h1');
-  assert.equal(flatText(title), 'Cassiopea andromeda (CAN)');
+  assert.equal(flatText(title), 'Cassiopea andromeda CAN');
   assert.equal(
     header.querySelectorAll('*').filter((node) => node.type === 'a')[0].props
       .href,
@@ -1063,7 +1057,7 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
   assert.match(nodeText(header), /0 commonBoxCountPlural/);
   // Only the operational box-usability note is shown, in the opened strain;
   // a missing owning institution is not reported on the institutional sheet.
-  assert.match(h.text(), /speciesCatalogNotBoxUsable/);
+  assert.doesNotMatch(h.text(), /speciesCatalogNotBoxUsable/);
   assert.doesNotMatch(h.text(), /speciesStrainUnowned|Unowned|propriétaire/);
   assert.equal(
     h.view.nodes.filter(
@@ -1119,8 +1113,8 @@ test('a strain shows its recorded biological provenance only when the server pro
   ]);
   assert.match(
     h.text(),
-    /speciesStrainLocation Recorded wild provenance/,
-    'legacy place is retained, never presented as a country',
+    /speciesStrainProvenance Recorded wild provenance/,
+    'legacy place is retained as provenance, never presented as a country',
   );
   // Distinct locations are never merged into one origin in the header.
   assert.doesNotMatch(
@@ -1396,7 +1390,7 @@ test('existing species: explicit identification save associates and updates the 
   assert.equal(h.input, undefined, 'dialog closed');
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Acromitus maculosus (AFL)',
+    'Acromitus maculosus AFL',
   );
   assert.match(h.text(), /AFL-TAI-1/, 'strains are kept');
   assert.equal(
@@ -1477,7 +1471,7 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
   assert.match(h.text(), /speciesEditStale/);
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia aurita (AUR)',
+    'Aurelia aurita AUR',
     'no partial update',
   );
   h.click(h.button('speciesEditReload'));
@@ -1513,7 +1507,7 @@ for (const [status, body, key] of [
     assert.ok(h.input, 'values kept after a refusal');
     assert.equal(
       flatText(h.view.nodes.find((node) => node.type === 'h1')),
-      'Aurelia aurita (AUR)',
+      'Aurelia aurita AUR',
     );
   });
 }
@@ -1544,7 +1538,7 @@ test('existing species: a late save after an institution change cannot publish i
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Other institution name (OTH)',
+    'Other institution name OTH',
   );
   assert.doesNotMatch(h.text(), /Aurelia coerulea/);
 });
@@ -2234,7 +2228,7 @@ test('edit: prefilled, unchanged cannot be saved, manual correction requires rem
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia coerulea (AUR)',
+    'Aurelia coerulea AUR',
   );
   assert.doesNotMatch(h.text(), /speciesDetailUpdated/);
   assert.equal(h.button('speciesCodeChangeOpen'), undefined);
@@ -2543,7 +2537,7 @@ test('old URL reload fetches the linked profile before showing its local name an
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia localis (AUR)',
+    'Aurelia localis AUR',
   );
   assert.equal(h.writes.length, 0, 'following an alias is read-only');
   h.click(h.button('speciesDetailIdentification'));
@@ -3963,8 +3957,8 @@ test('the header keeps counts but never promotes shared strain provenance to the
   );
   assert.match(
     h.text(),
-    /speciesStrainLocation Rade de Brest/,
-    'strain-level legacy metadata is retained',
+    /speciesStrainProvenance Rade de Brest/,
+    'strain-level legacy metadata is retained as provenance',
   );
   // Each strain header keeps its own recorded provenance (location, no country).
   assert.deepEqual(h.all('species-strain-provenance').map(nodeText), [
@@ -3986,7 +3980,7 @@ test('the header keeps counts but never promotes shared strain provenance to the
   );
 });
 
-test('strains stay visible and list their real boxes with the tracking preview', async () => {
+test('boxed strains stay first; boxless strains share one compact group', async () => {
   const h = await openPage({
     strains: [
       strain(10, 'CAN-BRE-1', {
@@ -4007,26 +4001,20 @@ test('strains stay visible and list their real boxes with the tracking preview',
     ],
   });
   assert.equal(h.all('species-strain-toggle').length, 0);
-  assert.equal(h.all('species-strain-body').length, 2);
-  // The title and official code share one summary, followed by the recorded country.
+  assert.equal(h.all('species-strain-body').length, 1);
+  assert.equal(h.all('noBoxRow').length, 1);
   assert.equal(
     flatText(
       h.strainHeading('CAN-BRE-1').querySelector('.species-strain-name'),
     ),
-    'commonStrain 1 CAN-BRE-1',
+    'CAN-BRE-1',
   );
   assert.equal(
-    flatText(
-      h.strainHeading('CAN-FRA-2').querySelector('.species-strain-name'),
-    ),
-    'commonStrain 2 CAN-FRA-2',
-  );
-  assert.deepEqual(h.all('species-strain-code').map(nodeText), [
-    'CAN-BRE-1',
+    flatText(h.strainHeading('CAN-FRA-2').querySelector('.noBoxCode')),
     'CAN-FRA-2',
-  ]);
+  );
   assert.match(
-    flatText(h.strainHeading('CAN-BRE-1')),
+    flatText(h.strainHeading('CAN-FRA-2')),
     /speciesStrainNoProvenance/,
   );
   assert.equal(
@@ -4074,8 +4062,9 @@ test('strains stay visible and list their real boxes with the tracking preview',
   );
   assert.equal(h.writes.length, 0);
 
-  assert.match(h.text(), /speciesStrainNoBoxes/);
-  assert.equal(h.all('species-strain-body').length, 2);
+  assert.match(h.text(), /speciesStrainsWithoutBoxes/);
+  assert.doesNotMatch(h.text(), /speciesStrainNoBoxes/);
+  assert.equal(h.all('species-strain-body').length, 1);
 });
 
 test('a strain stays visible while many boxes are disclosed progressively', async () => {
@@ -4155,7 +4144,7 @@ test('the Species page offers no unsupported control and no mutation of strains 
   assert.equal('speciesDetailLabel' in fr, false);
   assert.equal(
     fr.speciesPageForbidden,
-    'Cette page est réservée aux membres actifs de cette structure.',
+    'Accès refusé. Merci de contacter un administrateur.',
   );
   assert.equal(fr.speciesDetailStrainsAndBoxes, 'Souches et boîtes');
   assert.doesNotMatch(

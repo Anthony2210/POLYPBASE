@@ -952,6 +952,7 @@ export default function AdminView({
   speciesTarget,
   speciesBoxTableVersion,
   onOpenSpecies,
+  onOpenMemberSpecies,
   onCloseSpecies,
   onCreateBoxForStrain,
   t,
@@ -963,6 +964,7 @@ export default function AdminView({
   speciesTarget: AdminSpeciesTarget | null;
   speciesBoxTableVersion: number;
   onOpenSpecies: (target: AdminSpeciesTarget) => void;
+  onOpenMemberSpecies: (speciesId: number) => void;
   onCloseSpecies: () => void;
   // Continues a Strain creation with the existing New Box form (absent: no offer).
   onCreateBoxForStrain?: (strainId: number) => void;
@@ -1071,6 +1073,7 @@ export default function AdminView({
               onRetryBoxCollection={onRetryBoxCollection}
               language={language}
               onOpenSpecies={onOpenSpecies}
+              onOpenMemberSpecies={onOpenMemberSpecies}
               onOpenBox={onOpenBox}
               onOpenZone={onOpenZone}
               onBack={onCloseSpecies}

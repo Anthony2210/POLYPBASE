@@ -299,7 +299,17 @@ export type WormsSearchResponse = {
   limit: number;
 };
 
-export const SPECIES_ADMIN_PATH = '/administration/species-strains';
+export const SPECIES_ADMIN_PATH = '/administration/species';
+
+export function legacySpeciesAdminRedirect(pathname: string): string | null {
+  const isLegacyPath =
+    pathname === '/administration/species-strains' ||
+    pathname === '/administration/species-strains/' ||
+    /^\/administration\/species-strains\/(?:(?:historical)\/)?\d+\/?$/.test(
+      pathname,
+    );
+  return isLegacyPath ? SPECIES_ADMIN_PATH : null;
+}
 
 export function boxSpeciesTarget(
   canOpenSpecies: boolean,

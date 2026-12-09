@@ -468,7 +468,7 @@ test('all screen shell rules reject viewport-width workarounds', () => {
 test('the Administration desktop-only redirect and render guards remain in place', () => {
   assert.match(
     appSource,
-    /if \(activeTab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
+    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
   );
   assert.match(
     appSource,

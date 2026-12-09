@@ -32,6 +32,7 @@ import {
 import type { AdminSectionKey } from './components/AdminView';
 import {
   adminSpeciesPath,
+  legacySpeciesAdminRedirect,
   type AdminSpeciesTarget,
 } from './utils/speciesCatalog';
 import {
@@ -270,7 +271,7 @@ type RouteState = {
 const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
   accounts: '/administration/team',
   inventory: '/administration/box-inventory',
-  species: '/administration/species-strains',
+  species: '/administration/species',
   environment: '/administration/laboratory',
   transfers: '/administration/transfers',
   history: '/administration/history',
@@ -280,7 +281,7 @@ const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
 // used by the institution without a profile (read-only).
 function parseAdminSpeciesPath(pathname: string): AdminSpeciesTarget | null {
   const match = pathname.match(
-    /^\/administration\/species-strains\/(?:(historical)\/)?(\d+)\/?$/,
+    /^\/administration\/species\/(?:(historical)\/)?(\d+)\/?$/,
   );
   if (!match) return null;
   const id = Number(match[2]);
@@ -1829,10 +1830,21 @@ export default function App() {
     if (!isPhoneLayout) setIsPhoneQrOpen(false);
   }, [isPhoneLayout]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The guard redirects only when the active tab becomes unavailable; replaceRoute is stable and idempotent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Run the navigation guard for route and device changes before the view paints.
   useLayoutEffect(() => {
-    if (activeTab === 'admin' && !isDesktopApp) {
+    if (route.tab === 'admin' && !isDesktopApp) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
+      return;
+    }
+    const legacySpeciesPath = legacySpeciesAdminRedirect(
+      window.location.pathname,
+    );
+    if (route.tab === 'admin' && legacySpeciesPath) {
+      replaceRoute(
+        { tab: 'admin', boxCode: null, boxId: null, adminSection: 'species' },
+        legacySpeciesPath,
+        true,
+      );
       return;
     }
     if (isLoading || !data.profile) return;
@@ -1846,6 +1858,7 @@ export default function App() {
   }, [
     activeTab,
     availableTabs,
+    route,
     canUseAdmin,
     data.profile,
     isDesktopApp,
@@ -3376,7 +3389,6 @@ export default function App() {
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
                   institutionName={activeOrganization?.name ?? ''}
-
                   onQuickSavePlanning={
                     hasAdminRole && isDesktopApp
                       ? updateOverviewPlanning
@@ -3473,6 +3485,7 @@ export default function App() {
                   speciesTarget={route.adminSpecies ?? null}
                   speciesBoxTableVersion={adminSpeciesBoxVersion}
                   onOpenSpecies={openAdminSpecies}
+                  onOpenMemberSpecies={openSpecies}
                   onCloseSpecies={closeAdminSpecies}
                   boxes={data.boxes}
                   boxCollectionStatus={boxCollection.status}
@@ -3998,6 +4011,7 @@ function isRecognizedAppPath(
     return (
       pathname === '/administration' ||
       pathname === '/administration/' ||
+      legacySpeciesAdminRedirect(pathname) !== null ||
       parseAdminSpeciesPath(pathname) !== null ||
       Object.values(ADMIN_SECTION_PATHS).some(
         (sectionPath) =>
@@ -4120,6 +4134,15 @@ function getCurrentRoute(): RouteState {
       boxCode: null,
       boxId: null,
       adminSection: 'accounts',
+    };
+  }
+
+  if (legacySpeciesAdminRedirect(path) !== null) {
+    return {
+      tab: 'admin',
+      boxCode: null,
+      boxId: null,
+      adminSection: 'species',
     };
   }
 
