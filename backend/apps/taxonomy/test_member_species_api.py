@@ -603,6 +603,50 @@ class AdminRoutesStayAdminOnlyTests(MemberSpeciesApiBase):
 
 
 class MemberSpeciesMembershipEdgeCaseTests(MemberSpeciesApiBase):
+    def test_box_capability_matches_member_write_authority_for_every_role(self):
+        users = get_user_model().objects
+        root = users.create_user(
+            username="ms_capability_root",
+            email="ms_capability_root@example.org",
+            password="secret",
+            is_superuser=True,
+        )
+        inactive = users.create_user(
+            username="ms_capability_inactive",
+            email="ms_capability_inactive@example.org",
+            password="secret",
+        )
+        OrganizationMembership.objects.create(
+            user=inactive,
+            organization=self.a,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
+            is_active=False,
+        )
+
+        cases = (
+            ("reader", self.viewer, False, 403),
+            ("technician", self.tech, True, 201),
+            ("admin", self.admin, True, 201),
+            ("superuser without membership", root, False, 403),
+            ("inactive membership", inactive, None, 403),
+        )
+        for label, user, expected_capability, expected_status in cases:
+            with self.subTest(role=label):
+                detail = self.get(DETAIL_URL, self.species.pk, user, self.a)
+                if expected_capability is None:
+                    self.assertEqual(detail.status_code, 403, detail.content)
+                else:
+                    self.assertEqual(detail.status_code, 200, detail.content)
+                    self.assertEqual(
+                        detail.json()["capabilities"]["can_add_box"],
+                        expected_capability,
+                    )
+
+                response = self.create_box(
+                    self.species.pk, self.a_strain.pk, user, self.a
+                )
+                self.assertEqual(response.status_code, expected_status, response.content)
+
     def test_inactive_membership_is_refused_on_every_endpoint_and_write(self):
         users = get_user_model().objects
         inactive = users.create_user(
@@ -644,15 +688,15 @@ class MemberSpeciesMembershipEdgeCaseTests(MemberSpeciesApiBase):
         self.assertEqual(
             detail["capabilities"],
             {
-                "can_add_box": True,
+                "can_add_box": False,
                 "can_add_strain": True,
                 "can_edit_species": True,
                 "can_use_worms": True,
             },
         )
-        # The write never 500s. It is refused with 403 exactly like the
-        # Administration path (/api/boxes/automatic/): the initial measurement
-        # role check requires an active membership, so both paths agree.
+        # Box creation records its initial measurement, whose write authority
+        # requires an active product role; a platform superuser without an
+        # active membership therefore cannot create a box from this page.
         response = self.create_box(self.species.pk, self.a_strain.pk, root, self.a)
         self.assertNotEqual(response.status_code, 500)
         self.assertEqual(response.status_code, 403, response.content)

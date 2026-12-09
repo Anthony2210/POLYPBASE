@@ -24,10 +24,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
     get_required_active_organization_from_request,
     user_can_administer_organization,
-    user_can_write_lab_data,
 )
 from apps.cultures.api_views import (
     BoxListAPIView,
@@ -38,6 +38,7 @@ from apps.cultures.automatic_box_creation import create_automatic_box
 from apps.cultures.box_identity import box_strain_display_names
 from apps.cultures.models import Box
 from apps.cultures.serializers import BoxDetailSerializer, ScopedBoxListSerializer
+from apps.measurements.services import get_active_measurement_role
 
 from . import worms
 from .institution_species import (
@@ -64,13 +65,21 @@ def _require_member_organization(request):
     return organization
 
 
+def _member_can_add_box(user, organization):
+    """Match the active-role check used when creating the initial measurement."""
+    return get_active_measurement_role(user=user, organization=organization) in {
+        OrganizationMembership.Role.ADMIN,
+        OrganizationMembership.Role.LAB_TECHNICIAN,
+    }
+
+
 def member_capabilities(user, organization):
     """Server capabilities of the member-facing species page, by role."""
-    can_write_lab_data = user_can_write_lab_data(user, organization)
+    can_add_box = _member_can_add_box(user, organization)
     can_administer = user_can_administer_organization(user, organization)
     return {
         # Technician and admin: "Nouvelle boîte" from a strain.
-        "can_add_box": can_write_lab_data,
+        "can_add_box": can_add_box,
         # Admin only: species, strains, rename and WoRMS stay in Administration.
         "can_add_strain": can_administer,
         "can_edit_species": can_administer,
@@ -234,7 +243,7 @@ class MemberSpeciesStrainBoxesAPIView(APIView):
 
     def post(self, request, species_id, strain_id):
         organization = _require_member_organization(request)
-        if not user_can_write_lab_data(request.user, organization):
+        if not _member_can_add_box(request.user, organization):
             raise PermissionDenied("This account cannot create boxes.")
         species, _profile = _species_for_member(organization, species_id)
         if species is None:
