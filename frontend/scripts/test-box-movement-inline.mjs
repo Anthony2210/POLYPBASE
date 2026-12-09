@@ -362,7 +362,11 @@ for (const language of ['fr', 'en']) {
         `${name} has a visible translated label`,
       );
     }
-    assert.equal(h.field('date').props.autoFocus, true);
+    assert.equal(
+      h.focused?.props.id,
+      h.field('date').props.id,
+      'date field receives focus on open',
+    );
     assert.equal(h.field('date').props.min, '2026-07-06T00:00:00');
     assert.equal(h.field('date').props.max, '2026-07-12T23:59:59');
     assert.equal(

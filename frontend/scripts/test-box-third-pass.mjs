@@ -81,9 +81,7 @@ for (const active of [true, false]) {
     const { actions, calls, context } = render({ active });
     assert.deepEqual(
       Array.from(actions, (item) => item.action),
-      active
-        ? ['qr', 'move', 'subculture', 'tracking']
-        : ['qr', 'tracking'],
+      active ? ['qr', 'move', 'subculture', 'tracking'] : ['qr', 'tracking'],
     );
     assert.equal(
       actions.at(-1).label,

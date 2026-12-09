@@ -97,6 +97,9 @@ function MovementCorrectionState({
   const latestProps = useRef({ box, isOperationCurrent });
   latestProps.current = { box, isOperationCurrent };
   const returnFocus = useRef<HTMLButtonElement>();
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const notesInputRef = useRef<HTMLTextAreaElement>(null);
+  const focusOnOpen = useRef(false);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -158,6 +161,7 @@ function MovementCorrectionState({
       !isOperationCurrent()
     )
       return;
+    focusOnOpen.current = true;
     setDraft({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
@@ -170,6 +174,15 @@ function MovementCorrectionState({
     setReviewRequired(false);
   }
 
+  useEffect(() => {
+    if (!draft || !focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    const input = draft.capabilities.date ? dateInputRef : notesInputRef;
+    input.current?.focus();
+  }, [draft]);
+
+  // Handle each parent request once; local state changes must not replay an editor open or refresh.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: correctionRequest owns this one-shot effect lifecycle.
   useEffect(() => {
     if (!correctionRequest) return;
     const target = correctableHistoryMovements(displayedBox).find(
@@ -254,8 +267,12 @@ function MovementCorrectionState({
       !isOperationCurrent()
     )
       return false;
+    if (draft.movement.revision == null) {
+      setError('movementErrorValidation');
+      return false;
+    }
     const payload: BoxMovementCorrectionPayload = {
-      expected_revision: draft.movement.revision!,
+      expected_revision: draft.movement.revision,
     };
     if (draft.notes.trim() !== draft.movement.notes)
       payload.notes = draft.notes.trim();
@@ -437,7 +454,7 @@ function MovementCorrectionState({
                     value={draft.time}
                     min={weekBounds?.min}
                     max={weekBounds?.max}
-                    autoFocus
+                    ref={dateInputRef}
                     onChange={(event) =>
                       setDraft({ ...draft, time: event.target.value })
                     }
@@ -457,8 +474,8 @@ function MovementCorrectionState({
                 {t('movementNotes')}
                 <textarea
                   id={`${id}-notes`}
+                  ref={notesInputRef}
                   value={draft.notes}
-                  autoFocus={!draft.capabilities.date}
                   rows={3}
                   onChange={(event) =>
                     setDraft({ ...draft, notes: event.target.value })

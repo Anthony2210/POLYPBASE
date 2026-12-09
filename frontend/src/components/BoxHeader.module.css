@@ -209,9 +209,7 @@
     width: var(--control-height-base);
     height: var(--control-height-base);
     transform: translateY(
-      calc(
-        (var(--dna-proof-control-height) - var(--control-height-base)) / 2
-      )
+      calc((var(--dna-proof-control-height) - var(--control-height-base)) / 2)
     );
   }
 

@@ -54,7 +54,6 @@ const env = Object.fromEntries(
 const results = [];
 let backend;
 let backendExited;
-let resolveBackendExit;
 let browser;
 
 function assert(condition, message) {
@@ -73,7 +72,8 @@ async function checkView(page, role, width, code, boxPath, orgId) {
       /^\/api\/boxes\/\d+\/$/.test(path)
     );
   });
-  const path = code === activeCode ? boxPath : `/boxes/${encodeURIComponent(code)}`;
+  const path =
+    code === activeCode ? boxPath : `/boxes/${encodeURIComponent(code)}`;
   await page.goto(new URL(path, base).href, { waitUntil: 'domcontentloaded' });
   const response = await responsePromise;
   assert(response.ok(), `${role} ${width}px ${code}: detail request failed`);
@@ -127,13 +127,22 @@ async function checkView(page, role, width, code, boxPath, orgId) {
     const rect = (node) => {
       if (!node) return null;
       const { x, y, width, height } = node.getBoundingClientRect();
-      return { x, y, width, height, bottom: y + height, centerY: y + height / 2 };
+      return {
+        x,
+        y,
+        width,
+        height,
+        bottom: y + height,
+        centerY: y + height / 2,
+      };
     };
     const fields = element.querySelector('.box-header-fields');
     const code = element.querySelector('.box-code-line h2');
     const codeLine = element.querySelector('.box-code-line');
     const species = element.querySelector('.box-species-name');
-    const more = element.querySelector('.box-header-tools .row-action-menu-trigger');
+    const more = element.querySelector(
+      '.box-header-tools .row-action-menu-trigger',
+    );
     const value = fields?.querySelector('dd');
     const label = fields?.querySelector('dt');
     const select = fields?.querySelector('select');
@@ -176,7 +185,10 @@ async function checkView(page, role, width, code, boxPath, orgId) {
       `${role} ${width}px: native day options are not smaller regular text (${metrics.optionFontSize}/${metrics.optionFontWeight})`,
     );
   }
-  assert(metrics.borderWidth === '1px', `${role} ${width}px ${code}: border changed`);
+  assert(
+    metrics.borderWidth === '1px',
+    `${role} ${width}px ${code}: border changed`,
+  );
   assert(
     metrics.gradient !== 'none',
     `${role} ${width}px ${code}: status gradient is missing`,
@@ -259,7 +271,10 @@ async function inspectActions(page, header, layout, status) {
     .count();
   if (status === 'inactive') {
     assert(moves === 0, `${layout} inactive header still shows Déplacer`);
-    assert(reactivate === 1, `${layout} inactive header lost Réactiver le suivi`);
+    assert(
+      reactivate === 1,
+      `${layout} inactive header lost Réactiver le suivi`,
+    );
   } else {
     assert(moves === 1, `${layout} active header is missing Déplacer`);
   }
@@ -274,10 +289,18 @@ async function checkDnaDialog(page, header, role, layout) {
   const dialog = page.getByRole('dialog', { name: 'Ajouter une preuve ADN' });
   await dialog.waitFor();
   const input = dialog.getByRole('textbox');
-  assert((await input.getAttribute('type')) === 'url', `${role}/${layout}: DNA field is not URL`);
-  assert((await input.inputValue()) === '', `${role}/${layout}: add dialog did not start empty`);
   assert(
-    await page.evaluate(() => document.activeElement?.getAttribute('type')) === 'url',
+    (await input.getAttribute('type')) === 'url',
+    `${role}/${layout}: DNA field is not URL`,
+  );
+  assert(
+    (await input.inputValue()) === '',
+    `${role}/${layout}: add dialog did not start empty`,
+  );
+  assert(
+    (await page.evaluate(() =>
+      document.activeElement?.getAttribute('type'),
+    )) === 'url',
     `${role}/${layout}: focus did not move to the DNA URL field`,
   );
   await page.keyboard.press('Escape');
@@ -321,7 +344,12 @@ async function runGroup(group) {
             (group.role === 'admin' && [1440, 768, 390].includes(width)));
         if (shouldTestDna) {
           const opened = await checkDnaDialog(page, header, group.role, layout);
-          results.push({ role: group.role, width, layout, dnaDialogOpened: opened });
+          results.push({
+            role: group.role,
+            width,
+            layout,
+            dnaDialogOpened: opened,
+          });
         }
       }
     }
@@ -349,7 +377,6 @@ try {
     { cwd: repo, env, stdio: ['ignore', 'pipe', 'inherit'] },
   );
   backendExited = new Promise((resolve) => {
-    resolveBackendExit = resolve;
     backend.once('exit', resolve);
   });
   const lines = createInterface({ input: backend.stdout });

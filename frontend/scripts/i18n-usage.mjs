@@ -37,7 +37,6 @@ export const usageExceptions = Object.freeze({
   ),
   boxSalinityShort:
     'Box header repair: the header now uses the full zoneSalinity label. Retain the validated English and Japanese translations pending a dead-key batch.',
-
 });
 
 export function isUsageSource(filename) {

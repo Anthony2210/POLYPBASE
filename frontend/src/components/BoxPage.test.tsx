@@ -391,12 +391,10 @@ describe('BoxPage header actions by layout', () => {
       }
       expect(header.getByText('Premier relevé')).toBeDefined();
       if (device === 'phone') {
-        await userEvent.setup().click(
-          header.getByRole('button', { name: /Actions/ }),
-        );
-        expect(
-          screen.queryByRole('menuitem', { name: 'Déplacer' }),
-        ).toBeNull();
+        await userEvent
+          .setup()
+          .click(header.getByRole('button', { name: /Actions/ }));
+        expect(screen.queryByRole('menuitem', { name: 'Déplacer' })).toBeNull();
         expect(
           screen.getByRole('menuitem', { name: 'Réactiver le suivi' }),
         ).toBeDefined();
