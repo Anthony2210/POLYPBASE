@@ -142,7 +142,7 @@ function detailTree(isDesktop, zone, onBack) {
   });
   return {
     tree: exports.ZoneDetailPage({
-      boxes: [],
+      boxCount: 0,
       zone,
       isLoading: false,
       onBack,
