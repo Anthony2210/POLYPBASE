@@ -181,7 +181,6 @@ test('Box preserves capability expressions, shared back control and QR modal res
   );
   assert.match(header, /"identity tools" "fields fields"/);
   assert.match(header, /grid-template-columns: repeat\(5, auto\)/);
-
 });
 
 test('RowActionMenu skips disabled items for initial and arrow/Home/End focus and blocks their callback', () => {

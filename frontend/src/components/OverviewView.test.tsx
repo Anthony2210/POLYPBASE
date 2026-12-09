@@ -110,6 +110,20 @@ function headingNames() {
     .map((node) => node.textContent);
 }
 
+it('uses the shared species label on the existing box navigation button', async () => {
+  const user = userEvent.setup();
+  const onSelectBox = vi.fn();
+  render(
+    <OverviewView {...props} overview={overview} onSelectBox={onSelectBox} />,
+  );
+  const button = screen.getByText('DEMO-1').closest('button');
+  if (!button) throw new Error('Overview box identity must remain a button');
+  const species = within(button).getByText('Demo species A');
+  expect(species.classList.contains('box-species-name')).toBe(true);
+  await user.click(species);
+  expect(onSelectBox).toHaveBeenCalledExactlyOnceWith(1);
+});
+
 it('filters by server status and counts box–week anomalies, not distinct cards', async () => {
   const user = userEvent.setup();
   render(<OverviewView {...props} overview={overview} />);
