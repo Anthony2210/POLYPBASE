@@ -1,14 +1,9 @@
 import { type FormEvent, useMemo, useState } from 'react';
 
-import type {
-  BoxDetail,
-  BoxItem,
-  BoxLocation,
-  BoxMovePayload,
-  ThermalZone,
-} from '../types';
-import { createTranslator, getLanguageLocale, type Language } from '../i18n';
+import type { BoxDetail, BoxItem, BoxMovePayload, ThermalZone } from '../types';
+import { createTranslator, type Language } from '../i18n';
 import useMutationDialog from '../hooks/useMutationDialog';
+import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import './box-utility-dialogs.css';
@@ -53,7 +48,6 @@ export default function MoveBoxModal({
   )
     ? targetZoneId
     : String(availableZones[0]?.id ?? '');
-  const locations = getBoxLocations(box);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,11 +65,13 @@ export default function MoveBoxModal({
 
   return (
     <ModalPortal>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on click. */}
       <div
         className="modal-backdrop box-dialog-backdrop"
         role="presentation"
         onClick={close}
       >
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: Clicks inside the dialog must not reach the backdrop; Escape closes via the dialog key handler. */}
         <section
           ref={dialogRef}
           tabIndex={-1}
@@ -104,16 +100,14 @@ export default function MoveBoxModal({
 
           <form className="move-form box-dialog-form" onSubmit={handleSubmit}>
             <div className="box-dialog-body">
-              <div className="move-subject-panel">
-                <p className="utility-dialog-identity">
-                  <strong>{box.global_code}</strong>
-                  <small>{box.species.scientific_name}</small>
-                </p>
-                <div className="move-current-zone">
-                  <span>{t('commonCurrentLocation')}</span>
-                  <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
-                </div>
-              </div>
+              <BoxDialogIdentity
+                code={box.local_code}
+                species={box.species.scientific_name}
+                fact={{
+                  label: t('commonCurrentLocation'),
+                  value: box.thermal_zone?.name ?? t('noZone'),
+                }}
+              />
               <div className="box-dialog-location-flow">
                 <label className="move-destination">
                   {t('moveDialogNewZone')}
@@ -156,56 +150,6 @@ export default function MoveBoxModal({
                   {error}
                 </p>
               ) : null}
-
-              <details className="move-location-history">
-                <summary
-                  tabIndex={isBusy ? -1 : 0}
-                  aria-disabled={isBusy}
-                  onClick={(event) => {
-                    if (isBusy) event.preventDefault();
-                  }}
-                >
-                  {t('movementHistoryTitle')}
-                  <span className="move-history-count">{locations.length}</span>
-                </summary>
-                {!locations.length ? (
-                  <p className="muted compact-text">
-                    {t('moveDialogNoHistory')}
-                  </p>
-                ) : null}
-                {locations.map((location) => (
-                  <article key={location.id} className="move-location-row">
-                    <strong>{location.thermal_zone.name}</strong>
-                    <dl className="move-location-dates">
-                      <div>
-                        <dt>{t('moveHistoryArrival')}</dt>
-                        <dd>
-                          <time dateTime={location.starts_at}>
-                            {formatDateTime(location.starts_at, language)}
-                          </time>
-                        </dd>
-                      </div>
-                      {location.ends_at || location.end_date_unknown ? (
-                        <div>
-                          <dt>{t('moveHistoryDeparture')}</dt>
-                          <dd>
-                            {location.end_date_unknown ? (
-                              t('moveDialogUnknownEnd')
-                            ) : location.ends_at ? (
-                              <time dateTime={location.ends_at}>
-                                {formatDateTime(location.ends_at, language)}
-                              </time>
-                            ) : (
-                              t('moveDialogCurrent')
-                            )}
-                          </dd>
-                        </div>
-                      ) : null}
-                    </dl>
-                    {location.notes ? <p>{location.notes}</p> : null}
-                  </article>
-                ))}
-              </details>
             </div>
 
             <footer className="subculture-actions box-dialog-actions">
@@ -230,21 +174,4 @@ export default function MoveBoxModal({
       </div>
     </ModalPortal>
   );
-}
-
-function getBoxLocations(box: BoxItem | BoxDetail): BoxLocation[] {
-  if ('locations' in box) {
-    return box.locations;
-  }
-  return [];
-}
-
-function formatDateTime(value: string, language: Language) {
-  return new Intl.DateTimeFormat(getLanguageLocale(language), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
 }

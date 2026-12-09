@@ -167,6 +167,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "subcultureAvailablePolyps": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2dc85bf0b5250677362a56ff4d344f327f51f787b205b5e03d22d930f47623fd"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2dc85bf0b5250677362a56ff4d344f327f51f787b205b5e03d22d930f47623fd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9d03c6f1299721333d11b380814c46cf9239776988cb23923a34a1f398ae7afc"
+    }
+  },
   "subcultureChild": {
     "fr": {
       "status": "validated",

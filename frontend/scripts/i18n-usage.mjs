@@ -35,6 +35,20 @@ export const usageExceptions = Object.freeze({
       'Location chart rework: the thermal summary was removed. Retain the validated English and Japanese translations.',
     ]),
   ),
+  boxLifecycleReuseLastLocation:
+    'Reactivation uses a shorter action label. Retain the reviewed translations until a dead-key batch.',
+  ...Object.fromEntries(
+    [
+      'moveDialogCurrent',
+      'moveDialogNoHistory',
+      'moveDialogUnknownEnd',
+      'moveHistoryArrival',
+      'moveHistoryDeparture',
+    ].map((key) => [
+      key,
+      'Location history no longer appears in the Move dialog. Retain the reviewed translations until a dead-key batch.',
+    ]),
+  ),
   boxSalinityShort:
     'Box header repair: the header now uses the full zoneSalinity label. Retain the validated English and Japanese translations pending a dead-key batch.',
   noPlannedWeekday:

@@ -176,6 +176,8 @@ function environment() {
       current.effects[phase].push({ index, fn, deps });
   }
   const modules = new Map();
+  // Inline only stateless children; hook-backed dialogs mount as separate instances.
+  const inlineComponents = new Set();
   function load(path) {
     const url = new URL(path, import.meta.url);
     if (modules.has(url.href)) return modules.get(url.href);
@@ -194,6 +196,12 @@ function environment() {
     const exports = {};
     modules.set(url.href, exports);
     const require = (name) => {
+      if (name.endsWith('.module.css')) {
+        const moduleName = name.split('/').pop().replace('.module.css', '');
+        return {
+          default: new Proxy({}, { get: (_, key) => `${moduleName}__${key}` }),
+        };
+      }
       if (name.endsWith('.css')) return {};
       if (name === 'react') return hooks;
       if (name === 'lucide-react')
@@ -204,12 +212,18 @@ function environment() {
           ]),
         );
       if (name === 'react/jsx-runtime') {
-        const jsx = (type, props, key) => ({ type, props, key });
+        const jsx = (type, props, key) =>
+          inlineComponents.has(type) ? type(props) : { type, props, key };
         return { jsx, jsxs: jsx, Fragment: 'test-fragment' };
       }
       // Portals are represented in document order; icons have no interactive DOM.
       if (name === './ModalPortal' || name === './PolypbaseIcon')
         return { default: name };
+      if (name === './BoxDialogIdentity') {
+        const identity = load(new URL(`${name}.tsx`, url).href);
+        inlineComponents.add(identity.default);
+        return identity;
+      }
       if (name === '../i18n') return loadI18n();
       if (name === '../hooks/useSubcultureCodePreview')
         return { default: () => [] };
@@ -378,6 +392,7 @@ function fixture(spec, overrides = {}, env = environment()) {
   const box = {
     id: 17,
     global_code: '1-ATL.001',
+    local_code: 'ATL.001',
     species: { scientific_name: 'Aurelia aurita' },
     strain: { code: '1-ATL' },
     organization: { id: 1, name: 'Test institution' },
@@ -426,6 +441,39 @@ function hasClass(node, name) {
 }
 function byClass(modal, name) {
   return modal.nodes.find((node) => hasClass(node, name));
+}
+function dialogIdentity(modal) {
+  const summary = byClass(modal, 'BoxDialogIdentity__summary');
+  assert.ok(summary, 'Dialog renders the shared box identity');
+  return summary;
+}
+function assertDialogIdentity(modal, code, species, fact) {
+  const summary = dialogIdentity(modal);
+  const identity = byClass(modal, 'BoxDialogIdentity__identity');
+  assert.ok(summary.contains(identity));
+  assert.deepEqual(identity.children.map(text), [code, species]);
+  if (!fact) return;
+  const detail = byClass(modal, 'BoxDialogIdentity__fact');
+  assert.ok(summary.contains(detail));
+  assert.equal(detail.type, 'dl');
+  assert.deepEqual(
+    detail.children.map((node) => node.type),
+    ['dt', 'dd'],
+  );
+  assert.equal(text(detail.children[0]), fact[0]);
+  assert.equal(text(detail.children[1].children[0]), fact[1]);
+  if (fact[2]) assert.equal(text(detail.children[1].children[1]), fact[2]);
+}
+function allocationValues(modal) {
+  const summary = byClass(modal, 'quantitative-subculture-summary');
+  assert.ok(summary, 'Allocation stats are visible');
+  return modal.nodes
+    .filter(
+      (node) =>
+        node.type === 'dd' &&
+        (dialogIdentity(modal).contains(node) || summary.contains(node)),
+    )
+    .map(text);
 }
 function submitButton(modal) {
   return modal.controls.find((node) => node.props.type === 'submit');
@@ -514,19 +562,6 @@ function assertBusy(h, checkInitialFocus = true) {
     2,
     'Both header and footer close buttons are covered',
   );
-  const history = byClass(modal, 'move-location-history');
-  if (history) {
-    const summary = history.children[0];
-    assert.equal(summary.props.tabIndex, -1);
-    assert.equal(summary.props['aria-disabled'], true);
-    const event = submitEvent();
-    summary.props.onClick(event);
-    assert.equal(
-      event.defaultPrevented,
-      true,
-      'History cannot be expanded while the move is pending',
-    );
-  }
   if (checkInitialFocus)
     assert.ok(
       env.document.activeElement === modal.dialog,
@@ -555,10 +590,7 @@ for (const spec of cases) {
       const body = byClass(modal, 'box-dialog-body');
       const footer = byClass(modal, 'box-dialog-actions');
       const heading = byClass(modal, 'box-dialog-heading');
-      const context = byClass(
-        modal,
-        isMove ? 'utility-dialog-identity' : 'quantitative-subculture-parent',
-      );
+      const context = dialogIdentity(modal);
       const close = byClass(modal, 'box-dialog-close');
       const title = modal.nodes.find(
         (node) => node.props.id === modal.dialog.props['aria-labelledby'],
@@ -631,30 +663,22 @@ for (const spec of cases) {
       assert.equal(env.document.activeElement, initial);
       assert.equal(initial.props.required, isMove ? true : undefined);
       assert.equal(initial.type, spec.initialType);
-      assert.ok(text(context).includes('1-ATL.001'));
+      assert.ok(body.contains(context));
+      assert.equal(heading.contains(context), false);
+      const catalogue = loadI18n().createTranslator(language);
+      assertDialogIdentity(modal, 'ATL.001', 'Aurelia aurita', [
+        catalogue(isMove ? 'commonCurrentLocation' : 'subcultureAvailable'),
+        isMove
+          ? 'Current zone'
+          : catalogue('subcultureAvailablePolyps').replace('{count}', '12'),
+      ]);
       if (isMove) {
-        const flow = byClass(modal, 'box-dialog-location-flow');
-        const current = byClass(modal, 'move-current-zone');
-        assert.equal(current.parent, byClass(modal, 'move-subject-panel'));
-        assert.ok(current.parent.contains(context));
-        assert.equal(initial.parent.parent, flow);
         assert.equal(byClass(modal, 'move-direction'), undefined);
-        assert.deepEqual(flow.children, [initial.parent]);
-        assert.ok(body.contains(flow));
-        assert.ok(body.contains(byClass(modal, 'move-location-history')));
-        assert.equal(heading.contains(context), false);
-        assert.ok(body.contains(context));
       } else {
-        assert.equal(heading.contains(context), false);
-        assert.ok(text(context).includes('Aurelia aurita'));
-        assert.ok(text(context).includes('1-ATL'));
         assert.equal(
-          body.contains(context),
-          true,
-          'Parent identity shares the body with the available state',
-        );
-        assert.ok(
           context.contains(byClass(modal, 'quantitative-subculture-summary')),
+          false,
+          'Allocation stats are separate from the parent identity',
         );
         assert.equal(initial.props.type, 'number');
         assert.equal(initial.props.name, 'children.0.allocated_polyps');
@@ -1023,7 +1047,7 @@ for (const spec of cases) {
 }
 
 for (const currentZone of [{ id: 2, name: 'Current zone' }, null]) {
-  test(`MoveBoxModal: location flow preserves exact payload with ${currentZone ? 'known' : 'null'} current zone and historical display`, async () => {
+  test(`MoveBoxModal: location flow preserves exact payload with ${currentZone ? 'known' : 'null'} current zone and no history`, async () => {
     const organization = { id: 1, name: 'Test institution' };
     const locations = Array.from({ length: 7 }, (_, index) => ({
       id: index + 1,
@@ -1038,6 +1062,7 @@ for (const currentZone of [{ id: 2, name: 'Current zone' }, null]) {
       box: {
         id: 17,
         global_code: '1-ATL.001',
+        local_code: 'ATL.001',
         species: { scientific_name: 'Aurelia aurita' },
         organization,
         thermal_zone: currentZone,
@@ -1063,40 +1088,15 @@ for (const currentZone of [{ id: 2, name: 'Current zone' }, null]) {
       destination.children.map((option) => option.props.value),
       currentZone ? [3] : [2, 3],
     );
-    assert.ok(
-      text(byClass(h.modal, 'move-current-zone')).includes(
-        currentZone ? 'Current zone' : 'No location',
-      ),
-    );
+    assertDialogIdentity(h.modal, 'ATL.001', 'Aurelia aurita', [
+      'Current location',
+      currentZone?.name ?? 'No location',
+    ]);
     assert.equal(
-      h.modal.nodes.filter((node) => hasClass(node, 'move-location-row'))
-        .length,
-      7,
-    );
-    const historyNode = byClass(h.modal, 'move-location-history');
-    assert.equal(historyNode.type, 'details');
-    assert.equal(historyNode.props.open, undefined, 'History starts collapsed');
-    assert.equal(historyNode.children[0].type, 'summary');
-    assert.equal(text(byClass(h.modal, 'move-history-count')), '7');
-    const history = text(historyNode);
-    assert.ok(history.includes('end date unknown'));
-    const currentHistoryRows = h.modal.nodes.filter(
-      (node) =>
-        hasClass(node, 'move-location-row') &&
-        text(node).includes('History zone 2'),
-    );
-    assert.equal(currentHistoryRows.length, 1);
-    assert.equal(
-      text(currentHistoryRows[0]).includes('Departure'),
+      h.modal.nodes.some((node) => node.type === 'details'),
       false,
-      'Current location has no departure',
     );
-    assert.ok(history.includes('Historical note'));
-    assert.equal(
-      history.includes('History zone 7'),
-      true,
-      'Collapsed history preserves every location',
-    );
+    assert.doesNotMatch(text(h.modal.dialog), /History zone|Historical note/);
     change(destination, '3');
     change(
       h.modal.fields.find((field) => field.type === 'textarea'),
@@ -1118,13 +1118,18 @@ for (const currentZone of [{ id: 2, name: 'Current zone' }, null]) {
   });
 }
 
-test('SubcultureModal: expanded children preserve explicit zero versus empty, focus, trimming and payload after removal', async () => {
+test('SubcultureModal: expanded children preserve zero versus empty, focus, trimming and weekday opt-out in child payloads after removal', async () => {
   const payloads = [];
   const h = fixture(cases[1], {
     onSubmit: async (payload) => {
       payloads.push(plain(payload));
     },
   });
+  const copyWeekday = h.modal.fields.find(
+    (field) => field.props.name === 'copy_planned_weekday',
+  );
+  assert.equal(copyWeekday.props.type, 'checkbox');
+  assert.equal(copyWeekday.props.checked, true);
   addSecondChild(cases[1], h.modal);
   assert.equal(
     h.env.document.activeElement.props.name,
@@ -1211,10 +1216,7 @@ test('SubcultureModal: expanded children preserve explicit zero versus empty, fo
     false,
     'Blank is an unknown allocation, not zero',
   );
-  assert.deepEqual(
-    h.modal.nodes.filter((node) => node.type === 'dd').map(text),
-    ['12 Polyps'],
-  );
+  assert.deepEqual(allocationValues(h.modal), ['12 polyps']);
   change(
     h.modal.fields.find(
       (field) => field.props.name === 'children.1.allocated_polyps',
@@ -1223,10 +1225,13 @@ test('SubcultureModal: expanded children preserve explicit zero versus empty, fo
   );
   h.modal.flush();
   assert.equal(submitButton(h.modal).disabled, false);
+  copyWeekday.props.onChange({ target: { checked: false } });
+  h.modal.flush();
+  assert.equal(copyWeekday.props.checked, false);
   const children = [0, 0, 12].map((count, index) => ({
     thermal_zone_id: index === 2 ? 3 : 2,
     copy_origin: true,
-    copy_planned_weekday: true,
+    copy_planned_weekday: false,
     allocated_polyps: count,
     notes: '',
   }));
@@ -1320,10 +1325,11 @@ for (const language of ['en', 'fr']) {
       catalogue.subcultureStateChanged,
     );
     assert.deepEqual(draftValues(h.modal), before);
-    assert.deepEqual(
-      h.modal.nodes.filter((node) => node.type === 'dd').map(text),
-      [`10 ${catalogue.polyps}`, '12', '-2'],
-    );
+    assert.deepEqual(allocationValues(h.modal), [
+      catalogue.subcultureAvailablePolyps.replace('{count}', '10'),
+      '12',
+      '-2',
+    ]);
     assert.equal(submitButton(h.modal).disabled, true);
     assert.equal(
       h.modal.nodes.some((node) => node.props.role === 'alert'),
@@ -1430,8 +1436,8 @@ for (const current of [
     await h.modal.form.props.onSubmit(submitEvent());
     assert.equal(calls, 0);
     assert.deepEqual(
-      h.modal.nodes.filter((node) => node.type === 'dd').map(text),
-      current?.polyp_count === 0 ? ['0 Polyps', '0', '0'] : ['Unknown'],
+      allocationValues(h.modal),
+      current?.polyp_count === 0 ? ['0 polyps', '0', '0'] : ['Unknown'],
     );
     h.modal.unmount();
   });
@@ -1456,10 +1462,7 @@ test('SubcultureModal: known current zero preserves optional blank versus explic
     },
   });
   assert.equal(submitButton(h.modal).disabled, false);
-  assert.deepEqual(
-    h.modal.nodes.filter((node) => node.type === 'dd').map(text),
-    ['0 Polyps'],
-  );
+  assert.deepEqual(allocationValues(h.modal), ['0 polyps']);
   change(
     h.modal.fields.find(
       (node) => node.props.name === 'children.0.allocated_polyps',
@@ -1467,10 +1470,7 @@ test('SubcultureModal: known current zero preserves optional blank versus explic
     '0',
   );
   h.modal.flush();
-  assert.deepEqual(
-    h.modal.nodes.filter((node) => node.type === 'dd').map(text),
-    ['0 Polyps', '0', '0'],
-  );
+  assert.deepEqual(allocationValues(h.modal), ['0 polyps', '0', '0']);
   assert.equal(submitButton(h.modal).disabled, false);
   await h.modal.form.props.onSubmit(submitEvent());
   h.modal.flush();
@@ -1507,12 +1507,7 @@ for (const spec of cases) {
         (field) => field.parent.type === 'label' && text(field.parent).trim(),
       ),
     );
-    if (spec.name === 'MoveBoxModal')
-      assert.ok(
-        text(byClass(h.modal, 'move-location-history')).includes(
-          'No location history for this box.',
-        ),
-      );
+
     h.modal.unmount();
   });
 }
@@ -1590,6 +1585,59 @@ function operationalFixture(spec, overrides = {}) {
     },
   };
 }
+test('BoxLifecycleModal: deactivation identifies the box and its current location', () => {
+  const h = operationalFixture(
+    { name: 'BoxLifecycleModal', action: 'deactivate' },
+    {
+      box: {
+        id: 17,
+        global_code: '1-ATL.001',
+        local_code: 'ATL.001',
+        status: 'active',
+        species: { scientific_name: 'Test species' },
+        thermal_zone: { id: 3, name: 'Zone 3' },
+      },
+    },
+  );
+  assertDialogIdentity(h.modal, 'ATL.001', 'Test species', [
+    'commonCurrentLocation',
+    'Zone 3',
+  ]);
+  h.modal.unmount();
+});
+test('BoxLifecycleModal: reactivation without location history shows no location fact or reuse action', () => {
+  const h = operationalFixture(
+    { name: 'BoxLifecycleModal', action: 'reactivate' },
+    {
+      box: {
+        id: 17,
+        global_code: '1-ATL.001',
+        local_code: 'ATL.001',
+        status: 'inactive',
+        species: { scientific_name: 'Test species' },
+        thermal_zone: null,
+        last_location: null,
+        locations: [],
+      },
+    },
+  );
+  editLifecycle(h, 'select', '');
+  const summary = dialogIdentity(h.modal);
+  assertDialogIdentity(h.modal, 'ATL.001', 'Test species');
+  assert.equal(byClass(h.modal, 'BoxDialogIdentity__fact'), undefined);
+  assert.equal(
+    h.modal.controls.some(
+      (node) => text(node) === 'boxLifecycleReuseLocationAction',
+    ),
+    false,
+  );
+  const zone = h.modal.fields.find((node) => node.type === 'select');
+  assert.equal(zone.props.required, true);
+  assert.equal(zone.props.value, '');
+  assert.equal(submitButton(h.modal).disabled, true);
+  assert.doesNotMatch(text(summary), /Zone 3|commonLastKnownLocation/);
+  h.modal.unmount();
+});
 function operationalCloseButtons(modal) {
   return modal.controls.filter(
     (node) =>
@@ -1839,7 +1887,7 @@ function lifecycleDraftControls(modal) {
   return [
     ...modal.fields,
     ...modal.controls.filter(
-      (node) => text(node) === 'boxLifecycleReuseLastLocation',
+      (node) => text(node) === 'boxLifecycleReuseLocationAction',
     ),
   ];
 }
@@ -1867,6 +1915,8 @@ const lifecycleDraftCases = [
     action: 'qualify',
     variant: 'active',
     setup(h) {
+      const zone = h.modal.fields.find((node) => node.type === 'select');
+      assert.equal(zone.props.required, false);
       editLifecycle(h, 'select', '3');
     },
     edit(h) {
@@ -1944,6 +1994,8 @@ const lifecycleDraftCases = [
     action: 'deactivate',
     variant: 'reason',
     setup(h) {
+      const reason = h.modal.fields.find((node) => node.type === 'textarea');
+      assert.equal(reason.props.required, true);
       editLifecycle(h, 'textarea', '  Draft A reason  ');
     },
     edit(h) {
@@ -1956,6 +2008,8 @@ const lifecycleDraftCases = [
     action,
     variant: 'zone and notes',
     setup(h) {
+      const zone = h.modal.fields.find((node) => node.type === 'select');
+      assert.equal(zone.props.required, true);
       editLifecycle(h, 'textarea', '  Draft A notes  ');
     },
     edit(h) {
@@ -1969,18 +2023,40 @@ const lifecycleDraftCases = [
     action: 'reactivate',
     variant: 'reuse last zone',
     setup(h) {
+      editLifecycle(h, 'select', '');
+      const zone = h.modal.fields.find((node) => node.type === 'select');
+      assert.equal(zone.props.required, true);
+      assert.equal(zone.props.value, '');
+      assert.equal(submitButton(h.modal).disabled, true);
+      assertDialogIdentity(h.modal, 'ATL.001', 'Test species', [
+        'commonLastKnownLocation',
+        'Zone 4',
+        'boxLifecycleReuseLocationAction',
+      ]);
+      const summary = byClass(h.modal, 'BoxDialogIdentity__fact');
+      assert.equal(text(summary).match(/Zone 4/g)?.length, 1);
+      assert.equal(summary.children[1].children[1].type, 'button');
+      assert.equal(
+        text(summary.children[1].children[1]),
+        'boxLifecycleReuseLocationAction',
+      );
+      editLifecycle(h, 'select', '3');
       editLifecycle(h, 'textarea', '  Draft A notes  ');
     },
     edit(h) {
       assert.equal(
         interactLifecycle(
           lifecycleDraftControls(h.modal).find(
-            (node) => text(node) === 'boxLifecycleReuseLastLocation',
+            (node) => text(node) === 'boxLifecycleReuseLocationAction',
           ),
         ),
         true,
       );
       h.modal.flush();
+      const zone = h.modal.fields.find((node) => node.type === 'select');
+      assert.equal(zone.props.value, 4);
+      assert.equal(zone.props.required, true);
+      assert.equal(submitButton(h.modal).disabled, false);
     },
     payload: { thermal_zone_id: 3, notes: 'Draft A notes' },
     editedPayload: { thermal_zone_id: 4, notes: 'Draft A notes' },
@@ -2016,6 +2092,7 @@ for (const spec of lifecycleDraftCases) {
         box: {
           id: 17,
           global_code: '1-ATL.001',
+          local_code: 'ATL.001',
           status: 'pending_review',
           species: { scientific_name: 'Test species' },
           thermal_zone: null,
