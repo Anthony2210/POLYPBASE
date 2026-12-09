@@ -358,6 +358,52 @@ async function checkDnaDialog(page, header, role, layout) {
   return true;
 }
 
+async function checkWeekdayRequests(page, header) {
+  const select = header.locator('select[name="planned_weekday"]');
+  const original = await select.inputValue();
+  const next = original === '1' ? '2' : '1';
+  const endpoint = /\/api\/boxes\/\d+\/planned-weekday\/$/;
+  const requests = [];
+  const recordRequest = (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) {
+      requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    }
+  };
+  page.on('request', recordRequest);
+  try {
+    for (const [value, reject] of [
+      [next, false],
+      [original, true],
+    ]) {
+      requests.length = 0;
+      if (reject) {
+        await page.route(endpoint, (route) => route.fulfill({ status: 500 }), {
+          times: 1,
+        });
+      }
+      const response = page.waitForResponse((response) =>
+        endpoint.test(response.url()),
+      );
+      await select.selectOption(value);
+      const result = await response;
+      assert(result.ok() !== reject, 'unexpected weekday PATCH status');
+      await header.locator('select[name="planned_weekday"]:enabled').waitFor();
+      await page.waitForLoadState('networkidle');
+      const path = new URL(result.url()).pathname;
+      assert(
+        requests.length === 1 && requests[0] === `PATCH ${path}`,
+        `weekday save sent unexpected requests: ${requests.join(', ')}`,
+      );
+      assert(
+        (await select.inputValue()) === next,
+        'weekday save did not retain the last successful value',
+      );
+    }
+  } finally {
+    page.off('request', recordRequest);
+  }
+}
+
 async function runGroup(group) {
   const context = await browser.newContext({
     viewport: { width: group.widths[0], height: 900 },
@@ -394,6 +440,9 @@ async function runGroup(group) {
             (group.role === 'admin' && [1440, 768, 390].includes(width)));
         if (shouldTestDna) {
           const opened = await checkDnaDialog(page, header, group.role, layout);
+          if (group.role === 'admin' && width === 1440) {
+            await checkWeekdayRequests(page, header);
+          }
           results.push({
             role: group.role,
             width,

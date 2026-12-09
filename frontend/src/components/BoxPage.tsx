@@ -1349,7 +1349,10 @@ export default function BoxPage({
               temperatures={
                 'temperature_history' in box ? box.temperature_history : []
               }
-              historicalTemperatureRefreshKey={box}
+              // A weekday-only update retains the detail's history snapshot.
+              historicalTemperatureRefreshKey={
+                'movements' in box ? box.movements : box.id
+              }
               measurements={measurements}
               biologicalTimeline={
                 'biological_timeline' in box
