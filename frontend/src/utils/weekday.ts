@@ -12,9 +12,10 @@ export const PLANNED_WEEKDAYS: readonly PlannedWeekday[] = [
 export function formatWeekdayName(
   weekday: PlannedWeekday,
   locale: string,
+  width: 'long' | 'short' | 'narrow' = 'long',
 ): string {
   return new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
+    weekday: width,
     timeZone: 'UTC',
   }).format(new Date(ISO_WEEK_MONDAY_UTC_MS + (weekday - 1) * DAY_MS));
 }

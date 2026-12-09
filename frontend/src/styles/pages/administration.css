@@ -1776,7 +1776,7 @@ button.account-overview-card.is-active::after {
   gap: 0;
 }
 
-.box-inventory-identity a {
+.box-inventory-identity a:where(:not(.inventory-box-link)) {
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-086);
   font-weight: var(--font-weight-heavy);

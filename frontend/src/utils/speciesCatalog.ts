@@ -301,6 +301,15 @@ export type WormsSearchResponse = {
 
 export const SPECIES_ADMIN_PATH = '/administration/species-strains';
 
+export function boxSpeciesTarget(
+  canOpenSpecies: boolean,
+  speciesId: number | undefined,
+): AdminSpeciesTarget | null {
+  return canOpenSpecies && speciesId != null
+    ? { kind: 'historical', id: speciesId }
+    : null;
+}
+
 export function adminSpeciesPath(target: AdminSpeciesTarget) {
   return target.kind === 'historical'
     ? `${SPECIES_ADMIN_PATH}/historical/${target.id}`

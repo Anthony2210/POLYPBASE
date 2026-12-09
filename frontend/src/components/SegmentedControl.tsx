@@ -7,11 +7,19 @@ export default function SegmentedControl<Value extends string>({
   options,
   value,
   onChange,
+  compact = false,
+  inline = false,
+  manual = false,
+  disabled = false,
 }: {
   label: string;
-  options: readonly { value: Value; label: string }[];
+  options: readonly { value: Value; label: string; ariaLabel?: string }[];
   value: Value;
   onChange: (value: Value) => void;
+  compact?: boolean;
+  inline?: boolean;
+  manual?: boolean;
+  disabled?: boolean;
 }) {
   const tabStop = Math.max(
     0,
@@ -45,15 +53,26 @@ export default function SegmentedControl<Value extends string>({
     event.currentTarget.parentElement
       ?.querySelectorAll<HTMLButtonElement>('button')
       [next]?.focus();
-    if (options[next].value !== value) onChange(options[next].value);
+    if (!manual && options[next].value !== value) onChange(options[next].value);
   }
 
   return (
-    <fieldset className={styles.control} aria-label={label}>
+    <fieldset
+      className={[
+        styles.control,
+        compact && styles.compact,
+        inline && styles.inline,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-label={label}
+      disabled={disabled}
+    >
       {options.map((option, index) => (
         <button
           key={option.value}
           type="button"
+          aria-label={option.ariaLabel}
           aria-pressed={option.value === value}
           tabIndex={index === tabStop ? 0 : -1}
           onKeyDown={(event) => handleKeyDown(event, index)}

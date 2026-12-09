@@ -58,6 +58,55 @@ class OverviewPlanningTestBase(PlannedWeekdayTestBase):
 
 
 class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
+    def test_weekday_patch_can_return_current_planning_without_chart_history(self):
+        instant = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        path = (
+            reverse("api_box_planned_weekday", args=[self.box.pk]) + "?return=planning"
+        )
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+        with patch.object(timezone, "now", return_value=instant):
+            forbidden = self.client.patch(
+                path, {"planned_weekday": 2}, content_type="application/json", **headers
+            )
+            self.client.force_login(self.admin)
+            response = self.client.patch(
+                path, {"planned_weekday": 2}, content_type="application/json", **headers
+            )
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        planning, rows = self.overview(instant, planning_only=1)
+        self.assertEqual(
+            response.json(), {"planning": planning, "results": list(rows.values())}
+        )
+        self.assertEqual(rows[self.box.pk]["planned_weekday"], 2)
+        self.assertEqual(planning["counters"]["to_record"], 1)
+
+    def test_planning_only_preserves_server_status_without_chart_reads(self):
+        instant = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        planning, full_rows = self.overview(instant, history="full")
+        with patch(
+            "apps.cultures.api_views.OverviewActiveBoxesAPIView._box_payload",
+            side_effect=AssertionError("Unexpected chart payload"),
+        ):
+            compact_planning, compact_rows = self.overview(instant, planning_only=1)
+        self.assertEqual(compact_planning, planning)
+        self.assertEqual(
+            compact_rows,
+            {
+                box_id: {
+                    key: row[key]
+                    for key in (
+                        "id",
+                        "planned_weekday",
+                        "weekly_status",
+                        "recorded_current_week",
+                        "missed_weeks",
+                    )
+                }
+                for box_id, row in full_rows.items()
+            },
+        )
+
     def test_sunday_rolls_to_monday_in_server_timezone_and_iso_year(self):
         sunday_box = self.planned_box(2, 7)
         sunday = datetime(2025, 12, 28, 22, 59, tzinfo=utc_timezone.utc)
@@ -65,11 +114,13 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
         with timezone.override("Pacific/Honolulu"):
             planning, rows = self.overview(sunday)
             self.assertEqual(planning["current_week"], "2025-W52")
+            self.assertEqual(planning["reference_date"], "2025-12-28")
             self.assert_status(rows, sunday_box, "due_today", "2025-W51")
             planning, rows = self.overview(monday)
         self.assertEqual(
             planning,
             {
+                "reference_date": "2025-12-29",
                 "current_week": "2026-W01",
                 "previous_week": "2025-W52",
                 "counters": {"to_record": 1, "done": 0, "anomalies": 2},

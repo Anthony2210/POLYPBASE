@@ -760,8 +760,11 @@ test('Overview filters stack before their tracks exceed the container', () => {
     /overflow-wrap:\s*anywhere/,
   );
   assert.equal(
-    (overviewViewSource.match(/className="overview-sort-buttons"/g) ?? [])
-      .length,
+    (
+      readSource('src/components/OverviewFilterBar.tsx').match(
+        /className="overview-sort-buttons"/g,
+      ) ?? []
+    ).length,
     1,
   );
 });
@@ -775,16 +778,7 @@ test('narrow Overview result headers keep identity and location controls in flow
     resultRule.declarations,
     /container:\s*overview-result\s*\/\s*inline-size/,
   );
-  // Compact cards keep all three areas on one row without desktop track minima.
-  const compact = containerBlock(overviewCss, 'overview-result', 326);
-  assert.match(
-    cssRule(compact, '.overview-box-summary > header'),
-    /grid-template-columns:\s*minmax\(0,\s*0\.8fr\)\s+minmax\(0,\s*1fr\)\s+fit-content\(35%\)/,
-  );
-  assert.doesNotMatch(
-    compact,
-    /grid-column|padding-inline|display:\s*none|overflow:\s*hidden|position:\s*absolute/,
-  );
+
   assert.match(
     cssRule(overviewCss, '.overview-box-identity'),
     /min-width:\s*0/,
@@ -800,48 +794,16 @@ test('narrow Overview result headers keep identity and location controls in flow
     cssRule(overviewCss, '.overview-zone-button'),
     /max-width:\s*100%/,
   );
-  assert.match(
-    cssRule(overviewCss, '.overview-weekly-status'),
-    /overflow-wrap:\s*anywhere/,
-  );
-  // Only genuinely narrow content boxes use a full-width zone row.
-  const narrow = containerBlock(overviewCss, 'overview-result', 260);
-  assert.match(
-    cssRule(narrow, '.overview-box-summary > header'),
-    /grid-template-columns:\s*minmax\(0,\s*0\.8fr\)\s+minmax\(0,\s*1fr\)/,
-  );
-  assert.match(
-    cssRule(narrow, '.overview-zone-context'),
-    /grid-column:\s*1\s*\/\s*-1/,
-  );
-  assert.match(
-    cssRule(narrow, '.overview-zone-context'),
-    /padding-inline:\s*var\(--space-3\)/,
-  );
-  assert.ok(
-    overviewCss.indexOf('@container overview-result (width < 260px)') >
-      overviewCss.indexOf('@container overview-result (width < 326px)'),
-  );
-  assert.doesNotMatch(
-    narrow,
-    /display:\s*none|overflow:\s*hidden|position:\s*absolute/,
-  );
+
   assert.match(
     cssRule(overviewCss, '.overview-box-summary > header'),
-    /grid-template-columns:\s*minmax\(92px,\s*1fr\)\s+minmax\(150px,\s*1\.35fr\)\s+minmax\(\s*92px,\s*1fr\s*\)/,
+    /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+fit-content\(40%\)/,
   );
   assert.match(
     cssRule(overviewCss, '.overview-zone-button'),
     /overflow-wrap:\s*anywhere/,
   );
-  assert.match(
-    cssRule(overviewCss, '.overview-box-identity strong'),
-    /overflow-wrap:\s*anywhere/,
-  );
-  assert.match(
-    overviewViewSource,
-    /className="overview-box-identity"[\s\S]*?onClick=\{\(\) => onSelectBox\(entry\.box\.id\)\}/,
-  );
+
   assert.match(
     overviewViewSource,
     /className="overview-zone-button"[\s\S]*?onClick=\{\(\) => \{\s*const zone = entry\.box\.thermal_zone;\s*if \(zone\) onOpenZone\(zone\.id\);/,

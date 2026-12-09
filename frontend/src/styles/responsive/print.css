@@ -3,6 +3,127 @@
     margin: 8mm;
   }
 
+  @page overview-plan {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  body:has(.overview-print-plan) {
+    page: overview-plan;
+  }
+
+  body:has(.overview-print-plan) :is(.app-shell, .workspace, .workspace-page) {
+    min-height: 0;
+  }
+
+  body:has(.overview-print-plan)
+    :is(
+      .overview-screen,
+      .demo-mode-banner,
+      .login-notice,
+      .box-tracking-preview
+    ) {
+    display: none;
+  }
+
+  .overview-print-plan {
+    display: block;
+    page: overview-plan;
+    color: var(--color-print-ink);
+    padding: 8mm;
+    background: none;
+    font-size: 8pt;
+    line-height: var(--line-height-compact);
+  }
+
+  .overview-print-plan header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    break-after: avoid;
+  }
+
+  .overview-print-plan footer {
+    position: fixed;
+    inset-inline-start: 8mm;
+    inset-block-end: 5mm;
+  }
+
+  .overview-print-plan :is(h1, p) {
+    margin: 0;
+    color: inherit;
+  }
+
+  .overview-print-plan h1 {
+    font-size: 11pt;
+    white-space: nowrap;
+  }
+
+  .overview-print-plan table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: inherit;
+  }
+
+  .overview-print-plan thead {
+    display: table-header-group;
+    break-inside: avoid;
+    border-block-end: 1px solid currentColor;
+  }
+
+  .overview-print-plan tfoot {
+    display: table-footer-group;
+    break-inside: avoid;
+  }
+
+  .overview-print-plan tbody tr {
+    break-inside: avoid;
+  }
+
+  .overview-print-plan tbody tr + tr {
+    border-block-start: 1px solid var(--color-line-strong);
+  }
+
+  .overview-print-plan :is(th, td) {
+    padding: var(--space-half) var(--space-1);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .overview-print-plan th {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .overview-print-plan thead :is(th, td) {
+    padding-block-start: 4mm;
+  }
+
+  .overview-print-plan tbody :is(th, td) {
+    padding-block: var(--space-2);
+  }
+
+  .overview-print-plan tfoot td {
+    /* Keep the last row on each sheet clear of the fixed print date. */
+    padding-block-end: 12mm;
+  }
+
+  .overview-print-plan td ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .overview-print-plan td li {
+    break-inside: avoid;
+  }
+
+  .overview-print-plan td li + li {
+    margin-block-start: var(--space-half);
+  }
+
   .sidebar,
   .page-heading,
   .text-button,

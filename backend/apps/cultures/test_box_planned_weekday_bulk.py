@@ -94,11 +94,21 @@ class BulkPlannedWeekdayTests(PlannedWeekdayTestBase):
         foreign.refresh_from_db()
         self.assertIsNone(foreign.planned_weekday)
 
+    def test_accepts_500_boxes_in_one_audited_batch(self):
+        boxes = [self.make_box(f"AWD-QA-1.{index:03d}") for index in range(2, 501)]
+        ids = [self.box.pk, *(box.pk for box in boxes)]
+        self.assertEqual(self.post(ids, 3).status_code, 200)
+        self.assertEqual(Box.objects.filter(pk__in=ids, planned_weekday=3).count(), 500)
+        self.assertEqual(self.audits().count(), 500)
+        self.assertEqual(
+            BoxPlannedWeekdayChange.objects.filter(box_id__in=ids).count(), 500
+        )
+
     def test_validate_payload_before_writing(self):
         for ids, weekday in (
             ([], 1),
             ([self.box.pk, self.box.pk], 1),
-            (list(range(1, 102)), 1),
+            (list(range(1, 502)), 1),
             ([0], 1),
             ([2**63], 1),
             ([self.box.pk], 8),

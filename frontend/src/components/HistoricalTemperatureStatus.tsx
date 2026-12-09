@@ -1,6 +1,5 @@
 import { createTranslator, type Language } from '../i18n';
 
-// Compact inline feedback for the week-only series; sits in the chart's series feedback area.
 export default function HistoricalTemperatureStatus({
   loading,
   failed,
@@ -13,14 +12,13 @@ export default function HistoricalTemperatureStatus({
   language: Language;
 }) {
   const t = createTranslator(language);
-  if (!loading && !failed) return null;
   return (
-    <span className="bio-trend-series-status">
-      {loading ? (
-        <span role="status">{t('historicalTemperatureLoading')}</span>
-      ) : null}
+    <>
+      <span className="sr-only" role="status">
+        {loading ? t('historicalTemperatureLoading') : null}
+      </span>
       {failed ? (
-        <span role="alert">
+        <span className="bio-trend-series-status" role="alert">
           {t('historicalTemperatureFailed')}{' '}
           <button
             type="button"
@@ -31,6 +29,6 @@ export default function HistoricalTemperatureStatus({
           </button>
         </span>
       ) : null}
-    </span>
+    </>
   );
 }
