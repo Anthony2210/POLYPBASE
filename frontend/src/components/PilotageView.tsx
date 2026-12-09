@@ -20,6 +20,7 @@ import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
 import PageLoader from './PageLoader';
+import PilotageToday from './PilotageToday';
 import RecentAccessList from './RecentAccessList';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
@@ -51,6 +52,7 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
+  onOpenZone,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -74,6 +76,7 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
+  onOpenZone: (id: number) => void;
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -301,6 +304,17 @@ export default function PilotageView({
             </div>
           </>
         )}
+
+        {activeOrganizationId != null ? (
+          <PilotageToday
+            key={activeOrganizationId}
+            activeOrganizationId={activeOrganizationId}
+            isPhoneLayout={isPhoneLayout}
+            onOpenBox={onSelectBox}
+            onOpenZone={onOpenZone}
+            t={t}
+          />
+        ) : null}
 
         {!hasSearch || isPhoneLayout ? (
           <RecentAccessList

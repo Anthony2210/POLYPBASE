@@ -1,0 +1,75 @@
+@layer components {
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    aspect-ratio: 4 / 5;
+    min-inline-size: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--today-location-border, var(--color-success));
+    border-radius: var(--radius-md);
+  }
+
+  .card[data-status="missed"] {
+    --today-location-border: var(--color-danger);
+  }
+
+  .card[data-status="due_today"] {
+    --today-location-border: var(--color-warning);
+  }
+
+  .name {
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+    overflow-wrap: anywhere;
+  }
+
+  .name > :global(.entity-link) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .slot {
+    position: relative;
+    flex: 1;
+    min-block-size: var(--control-height-base);
+    overflow: clip;
+    overflow-clip-margin: var(--space-1);
+  }
+
+  .list {
+    margin: 0;
+    padding-inline-start: var(--space-5);
+    list-style: disc;
+    overflow-wrap: anywhere;
+    line-height: var(--line-height-prose);
+  }
+
+  .list li {
+    padding-block: var(--space-half);
+  }
+
+  .slot .list {
+    position: absolute;
+    inset-inline: 0;
+  }
+
+  .recorded {
+    text-decoration: line-through;
+  }
+
+  .disclosure:global(.entity-link) {
+    position: absolute;
+    inset: auto 0 0;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    min-block-size: var(--control-height-base);
+    text-align: start;
+  }
+
+  .hidden {
+    visibility: hidden;
+  }
+}

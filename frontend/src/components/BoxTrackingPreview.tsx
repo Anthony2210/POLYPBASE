@@ -260,7 +260,7 @@ export default function BoxTrackingPreview({
                 t={t}
               />
             </div>,
-            document.body,
+            anchorRef.current?.closest('dialog[open]') ?? document.body,
           )
         : null}
     </>

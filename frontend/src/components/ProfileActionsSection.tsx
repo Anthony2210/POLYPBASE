@@ -35,18 +35,25 @@ export default function ProfileActionsSection({
   language,
   onOpenBox,
   t,
+  preview = false,
+  embedded = false,
 }: {
   activeOrganizationId: number | null;
   language: Language;
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
+  preview?: boolean;
+  embedded?: boolean;
 }) {
+  const pageSize = preview ? 5 : PROFILE_ACTIONS_PAGE_SIZE;
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PersonalActionsState>(
     EMPTY_PERSONAL_ACTIONS_STATE,
   );
   const [isLoading, setIsLoading] = useState(activeOrganizationId != null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry uses the same URL.
   useEffect(() => {
     if (activeOrganizationId == null) {
       setState(EMPTY_PERSONAL_ACTIONS_STATE);
@@ -62,7 +69,7 @@ export default function ProfileActionsSection({
 
       try {
         const page = await apiGet<PersonalActionsResponse>(
-          `/api/profile/actions/?limit=${PROFILE_ACTIONS_PAGE_SIZE}&offset=0`,
+          `/api/profile/actions/?limit=${pageSize}&offset=0`,
         );
         if (!isActive) return;
         setState((current) =>
@@ -85,7 +92,7 @@ export default function ProfileActionsSection({
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId]);
+  }, [activeOrganizationId, attempt, pageSize]);
 
   async function loadMoreActions() {
     if (isLoadingMore || !state.hasMore || state.nextOffset == null) return;
@@ -116,17 +123,35 @@ export default function ProfileActionsSection({
   );
 
   return (
-    <section className="profile-block profile-actions">
-      <div className="section-title">
-        <div>
-          <h2>{t('profileActionsTitle')}</h2>
+    <section
+      className={embedded ? 'profile-actions' : 'profile-block profile-actions'}
+    >
+      {!embedded ? (
+        <div className="section-title">
+          <div>
+            <h2>{t('profileActionsTitle')}</h2>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {isLoading ? (
-        <SkeletonRows count={4} />
+        <div role="status">
+          <span className="sr-only">{t('loading')}</span>
+          <SkeletonRows count={preview ? pageSize : 4} />
+        </div>
       ) : state.error && !state.entries.length ? (
-        <p className="inline-error">{state.error}</p>
+        <div>
+          <p className="inline-error" role="alert">
+            {embedded ? t('pilotageActionsError') : state.error}
+          </p>
+          <button
+            type="button"
+            className="entity-link"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            {t('commonRetry')}
+          </button>
+        </div>
       ) : dayGroups.length ? (
         <div className="profile-actions-stream">
           {dayGroups.map((group) => (
@@ -150,7 +175,7 @@ export default function ProfileActionsSection({
         <p className="muted compact-text">{t('profileActionsEmpty')}</p>
       )}
 
-      {!isLoading && state.hasMore ? (
+      {!preview && !isLoading && state.hasMore ? (
         <div className="profile-actions-pagination">
           {state.loadMoreError ? (
             <p className="profile-actions-pagination-error" role="alert">
