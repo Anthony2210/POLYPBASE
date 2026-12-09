@@ -9,11 +9,6 @@ export const movements = {
     en: 'Move this box',
     ja: 'この容器を移動',
   },
-  latestMovement: {
-    fr: 'Dernier déplacement',
-    en: 'Last movement',
-    ja: '最新の移動',
-  },
   locationPeriodChange: {
     fr: 'Changement de période',
     en: 'Period change',
@@ -201,11 +196,6 @@ export const movements = {
     fr: 'Provenance non établie',
     en: 'Provenance not established',
     ja: '移動の経緯を確認できません',
-  },
-  movementNoNotes: {
-    fr: 'Aucun commentaire.',
-    en: 'No comment.',
-    ja: 'コメントはありません。',
   },
   movementNoOrigin: { fr: 'Non renseignée', en: 'Not recorded', ja: '未記録' },
   movementNotes: { fr: 'Commentaire', en: 'Comment', ja: 'コメント' },

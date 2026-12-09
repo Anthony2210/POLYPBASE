@@ -102,7 +102,7 @@ const failure = (code, status = 409) =>
 
 // This deliberately models only hook slots, keyed remounts, JSX and layout effects.
 // It tests component state/handlers, not browser layout, native focus or DOM semantics.
-function bannerHarness(overrides = {}) {
+function editorHarness(overrides = {}) {
   let slots = [],
     cleanups = [],
     effects = [],
@@ -153,17 +153,12 @@ function bannerHarness(overrides = {}) {
     },
   };
   const jsx = (type, props, key) => ({ type, props, key });
-  const Metric = load('components/Metric.tsx', {
-    'react/jsx-runtime': { jsx, jsxs: jsx },
-  });
-  const Banner = load(
-    'components/LatestMovementBanner.tsx',
+  const Editor = load(
+    'components/MovementCorrectionEditor.tsx',
     {
       react: hooks,
       'react/jsx-runtime': { jsx, jsxs: jsx },
-      'lucide-react': { ArrowRight: 'arrow-icon', Pencil: 'pencil-icon' },
       '../utils/boxMovementCorrection': helpers,
-      './Metric': Metric,
       './MeasurementSaveButton': {
         default: (props) =>
           jsx('button', {
@@ -207,7 +202,7 @@ function bannerHarness(overrides = {}) {
   props.t = i18n.createTranslator(props.language);
   function render() {
     assert.ok(alive);
-    const wrapper = Banner(props);
+    const wrapper = Editor(props);
     if (key !== wrapper.key) {
       cleanups.forEach((cleanup) => {
         cleanup?.();
@@ -270,6 +265,18 @@ function bannerHarness(overrides = {}) {
       await tick();
       this.flush();
     },
+    trigger: {
+      focus() {
+        h.focused = h.trigger;
+      },
+    },
+    openMovement(movementId = movement().id) {
+      this.setProps({
+        correctionRequest: { movementId, returnFocus: this.trigger },
+      });
+      this.flush();
+      this.setProps({ correctionRequest: null });
+    },
     click(name) {
       const button = this.button(name);
       assert.ok(button, `Missing button ${name}`);
@@ -306,8 +313,8 @@ function bannerHarness(overrides = {}) {
 
 for (const language of ['fr', 'en']) {
   test(`editor ${language}: route precedes date and comment, with visible labels and linked help`, () => {
-    const h = bannerHarness({ language });
-    h.click('movementCorrect');
+    const h = editorHarness({ language });
+    h.openMovement();
     const content = text(h.tree);
     const labels = [
       'movementOrigin',
@@ -355,7 +362,11 @@ for (const language of ['fr', 'en']) {
         `${name} has a visible translated label`,
       );
     }
-    assert.equal(h.field('date').props.autoFocus, true);
+    assert.equal(
+      h.focused?.props.id,
+      h.field('date').props.id,
+      'date field receives focus on open',
+    );
     assert.equal(h.field('date').props.min, '2026-07-06T00:00:00');
     assert.equal(h.field('date').props.max, '2026-07-12T23:59:59');
     assert.equal(
@@ -364,7 +375,7 @@ for (const language of ['fr', 'en']) {
       'unchanged form has no save action',
     );
     h.click('cancel');
-    assert.ok(h.button('movementCorrect'), 'a closed editor can be reopened');
+    assert.equal(h.tree, null);
     h.setProps({
       box: box({
         movements: [
@@ -376,152 +387,42 @@ for (const language of ['fr', 'en']) {
         ],
       }),
     });
-    assert.equal(
-      h.button('movementCorrect'),
-      undefined,
-      'no notes-only editor for an unlinked legacy movement',
-    );
-    assert.ok(
-      text(h.tree).includes('Recorded comment'),
-      'the movement stays visible',
-    );
-  });
-}
-
-test('summary titles match the measurement family in French and English', () => {
-  assert.equal(catalogues.fr.latestMovement, 'Dernier déplacement');
-  assert.equal(catalogues.en.latestMovement, 'Last movement');
-});
-
-for (const language of ['fr', 'en']) {
-  test(`banner ${language}: latest persisted summary, ordered information, empty and unavailable states, no modal`, () => {
-    const older = movement({
-      id: 99,
-      moved_at: '2026-07-01T10:00:00Z',
-      notes: 'Old comment',
-    });
-    const movements = [older, movement()];
-    const h = bannerHarness({ language, box: box({ movements }) });
-    assert.equal(
-      text(h.find((node) => node.type === 'h2')),
-      h.t('latestMovement'),
-    );
-    const summary = text(h.tree);
-    assert.ok(
-      summary.indexOf(h.t('movementOrigin')) <
-        summary.indexOf(h.t('movementDestination')),
-    );
-    assert.ok(
-      summary.indexOf(h.t('movementDestination')) <
-        summary.indexOf(h.t('movementNotes')),
-    );
-    assert.ok(summary.includes('Recorded comment'));
-    assert.ok(!summary.includes('Old comment'));
-    assert.ok(!summary.includes(h.t('movementKindOrdinary')));
-    assert.equal(
-      h.find((node) => node.type === 'time').props.dateTime,
-      movement().moved_at,
-    );
-    assert.equal(
-      h.find((node) => node.props.role === 'dialog' || node.type === 'portal'),
-      undefined,
-    );
-    assert.equal(
-      movements[0],
-      older,
-      'sorting must not mutate persisted history',
-    );
-    h.setProps({ box: box({ movements: [] }) });
-    assert.equal(h.tree, null, 'no section, heading, border or reserved space');
-    assert.equal(h.button('movementCorrect'), undefined);
-    const item = box();
-    delete item.movements;
-    h.setProps({ box: item });
+    h.openMovement();
     assert.equal(
       h.tree,
       null,
-      'no summary while movement history is unavailable',
+      'no notes-only editor for an unlinked legacy movement',
     );
   });
-
-  for (const kind of ['initial_location', 'qualification', 'reactivation']) {
-    test(`banner ${language}: ${kind} alone is not a movement summary`, () => {
-      const lifecycle = movement({
-        id: 99,
-        kind,
-        from_thermal_zone: null,
-        moved_at: '2026-07-07T10:00:00Z',
-      });
-      const h = bannerHarness({
-        language,
-        box: box({ movements: [lifecycle] }),
-      });
-      assert.equal(h.tree, null);
-      h.setProps({ box: box({ movements: [movement(), lifecycle] }) });
-      assert.equal(
-        h.find((node) => node.type === 'time').props.dateTime,
-        movement().moved_at,
-      );
-      assert.ok(text(h.tree).includes('Recorded comment'));
-      h.click('movementCorrect');
-      assert.equal(
-        h.field('date').props.type,
-        'datetime-local',
-        'ordinary movement correction remains available',
-      );
-    });
-  }
-
-  for (const kind of ['unclassified']) {
-    test(`banner ${language}: ${kind} is explicitly not ordinary and has a readonly date`, () => {
-      const recorded = movement({ kind, from_thermal_zone: null, notes: '' });
-      const h = bannerHarness({
-        language,
-        box: box({ movements: [recorded] }),
-      });
-      assert.ok(text(h.tree).includes(h.t(helpers.movementKindKey(recorded))));
-      assert.ok(text(h.tree).includes(h.t('movementNoOrigin')));
-      assert.ok(text(h.tree).includes(h.t('movementNoNotes')));
-      h.click('movementCorrect');
-      assert.equal(h.field('date').props.readOnly, true);
-      assert.equal(h.field('origin').props.readOnly, true);
-      assert.equal(h.field('destination').type, 'select');
-    });
-  }
 }
 
-test('a redacted destination keeps the latest movement visible but does not open a correction', () => {
-  const latest = movement({ to_thermal_zone: null });
-  const h = bannerHarness({
-    box: box({
-      movements: [
-        movement({ id: 11, moved_at: '2026-07-01T10:00:00Z' }),
-        latest,
-      ],
-    }),
+test('the correction editor renders nothing until requested by movement history', () => {
+  const h = editorHarness();
+  assert.equal(h.tree, null);
+  h.openMovement();
+  assert.ok(h.field('date'));
+});
+
+test('a redacted destination does not open a correction', () => {
+  const h = editorHarness({
+    box: box({ movements: [movement({ to_thermal_zone: null })] }),
   });
-  assert.equal(
-    h.find((node) => node.type === 'time').props.dateTime,
-    latest.moved_at,
-  );
-  assert.ok(text(h.tree).includes(origin.name));
-  assert.ok(text(h.tree).includes(h.t('historyNoDestination')));
-  assert.ok(!text(h.tree).includes(destination.name));
-  assert.equal(h.button('movementCorrect'), undefined);
+  h.openMovement();
+  assert.equal(h.tree, null);
 });
 
 test('a redacted origin is never inferred in a destination correction', () => {
   const latest = movement({ from_thermal_zone: null });
-  const h = bannerHarness({ box: box({ movements: [latest] }) });
-  h.click('movementCorrect');
+  const h = editorHarness({ box: box({ movements: [latest] }) });
+  h.openMovement();
   assert.equal(h.field('origin').props.value, h.t('movementNoOrigin'));
   assert.equal(h.field('date').props.readOnly, true);
   assert.equal(h.field('destination').props.value, destination.id);
 });
 
-test('pencil opens a prefilled inline editor with immutable origin and scoped active destinations; cancel discards changes', () => {
-  const h = bannerHarness();
-  h.click('movementCorrect');
+test('movement history opens a prefilled inline editor with immutable origin and scoped active destinations; cancel discards changes', () => {
+  const h = editorHarness();
+  h.openMovement();
   assert.equal(h.field('date').props.value, '2026-07-06T12:12:13');
   assert.equal(h.field('date').props.type, 'datetime-local');
   assert.equal(h.field('date').props.step, '1');
@@ -543,15 +444,15 @@ test('pencil opens a prefilled inline editor with immutable origin and scoped ac
     undefined,
   );
   assert.equal(h.calls.length, 0);
-  assert.equal(h.focused, h.button('movementCorrect'));
-  h.click('movementCorrect');
+  assert.equal(h.focused, h.trigger);
+  h.openMovement();
   assert.equal(h.field('notes').props.value, 'Recorded comment');
 });
 
 for (const language of ['fr', 'en']) {
   test(`editor ${language}: visibly labelled date with help and normalized dirty actions`, () => {
-    const h = bannerHarness({ language });
-    h.click('movementCorrect');
+    const h = editorHarness({ language });
+    h.openMovement();
     const label = h.find(
       (node) =>
         node.type === 'label' &&
@@ -586,15 +487,15 @@ for (const language of ['fr', 'en']) {
       );
     }
     h.click('cancel');
-    h.click('movementCorrect');
+    h.openMovement();
     assert.equal(h.button('movementSave'), undefined, 'reopen starts clean');
     assert.equal(h.calls.length, 0);
   });
 }
 
 test('tablet uses the shared hold-save control and ignores direct form submission', async () => {
-  const h = bannerHarness({ isDesktop: false });
-  h.click('movementCorrect');
+  const h = editorHarness({ isDesktop: false });
+  h.openMovement();
   h.change('notes', 'Tablet correction');
   const save = h.button('movementSave');
   assert.equal(save.props.type, 'button');
@@ -615,7 +516,7 @@ test('notes-only save preserves fractional timestamp/revision zero, locks pendin
     refresh = deferred(),
     calls = [],
     refreshes = [];
-  const h = bannerHarness({
+  const h = editorHarness({
     onCorrect(...args) {
       calls.push(args);
       return save.promise;
@@ -625,7 +526,7 @@ test('notes-only save preserves fractional timestamp/revision zero, locks pendin
       return refresh.promise;
     },
   });
-  h.click('movementCorrect');
+  h.openMovement();
   h.change('notes', '  Corrected comment  ');
   h.submit();
   assert.deepEqual(plain(calls), [
@@ -654,13 +555,16 @@ test('notes-only save preserves fractional timestamp/revision zero, locks pendin
     h.find((node) => node.type === 'form'),
     undefined,
   );
-  assert.ok(text(h.tree).includes('Corrected comment'));
-  assert.equal(h.focused, h.button('movementCorrect'));
+  assert.equal(h.tree, null);
+  h.openMovement();
+  assert.equal(h.field('notes').props.value, 'Corrected comment');
+  h.click('cancel');
+  assert.equal(h.focused, h.trigger);
 });
 
 test('no-change submit and invalid Paris DST input are rejected locally without a save', () => {
-  const h = bannerHarness();
-  h.click('movementCorrect');
+  const h = editorHarness();
+  h.openMovement();
   h.submit();
   assert.equal(h.button('movementSave'), undefined);
   assert.ok(!text(h.tree).includes(h.t('movementErrorNoChange')));
@@ -677,14 +581,14 @@ test('stale revision refresh freezes the submitted draft until review/reopen; ne
   const save = deferred(),
     refresh = deferred(),
     calls = [];
-  const h = bannerHarness({
+  const h = editorHarness({
     onCorrect(...args) {
       calls.push(args);
       return save.promise;
     },
     onRefresh: () => refresh.promise,
   });
-  h.click('movementCorrect');
+  h.openMovement();
   h.change('notes', 'My draft');
   h.submit();
   save.reject(failure('box_movement_changed'));
@@ -701,13 +605,14 @@ test('stale revision refresh freezes the submitted draft until review/reopen; ne
   assert.equal(calls.length, 1);
   assert.equal(calls[0][2].expected_revision, 0);
   h.click('movementReview');
-  assert.ok(text(h.tree).includes('Other editor'));
+  assert.equal(h.tree, null);
   h.setProps({
     onCorrect: async (...args) => {
       calls.push(args);
     },
   });
-  h.click('movementCorrect');
+  h.openMovement();
+  assert.equal(h.field('notes').props.value, 'Other editor');
   h.change('notes', 'Reviewed draft');
   h.submit();
   await h.settle();
@@ -715,12 +620,12 @@ test('stale revision refresh freezes the submitted draft until review/reopen; ne
 });
 
 test('week conflict keeps the editable draft and reports the translated server refusal without refresh', async () => {
-  const h = bannerHarness({
+  const h = editorHarness({
     onCorrect: async () => {
       throw failure('box_movement_week_conflict');
     },
   });
-  h.click('movementCorrect');
+  h.openMovement();
   h.change('notes', 'Keep this');
   h.submit();
   await h.settle();
@@ -736,7 +641,7 @@ test('week conflict keeps the editable draft and reports the translated server r
 
 test('saved correction with failed refresh stays locked; retry refresh closes without submitting twice', async () => {
   let attempts = 0;
-  const h = bannerHarness({
+  const h = editorHarness({
     onRefresh: async () => {
       if (++attempts === 1) throw new Error('Offline');
       return box({
@@ -744,7 +649,7 @@ test('saved correction with failed refresh stays locked; retry refresh closes wi
       });
     },
   });
-  h.click('movementCorrect');
+  h.openMovement();
   h.change('notes', 'Saved notes');
   h.submit();
   await h.settle();
@@ -766,8 +671,8 @@ test('saved correction with failed refresh stays locked; retry refresh closes wi
 for (const invalidation of ['organization', 'box', 'guard', 'unmount']) {
   test(`pending save ignores continuations after ${invalidation} invalidation`, async () => {
     const save = deferred();
-    const h = bannerHarness({ onCorrect: () => save.promise });
-    h.click('movementCorrect');
+    const h = editorHarness({ onCorrect: () => save.promise });
+    h.openMovement();
     h.change('notes', 'Old scope');
     h.submit();
     if (invalidation === 'organization')
@@ -790,19 +695,21 @@ for (const invalidation of ['organization', 'box', 'guard', 'unmount']) {
 }
 
 test('new prop revision locks an existing draft and readOnly removes editing capability', () => {
-  const h = bannerHarness();
-  h.click('movementCorrect');
+  const h = editorHarness();
+  h.openMovement();
   h.change('notes', 'Frozen');
   h.setProps({ box: box({ movements: [movement({ revision: 1 })] }) });
   assert.equal(h.field('notes').props.value, 'Frozen');
   assert.equal(h.find((node) => node.type === 'fieldset').props.disabled, true);
   h.click('movementReview');
   h.setProps({ canEdit: false });
-  assert.equal(h.button('movementCorrect'), undefined);
-  const missingRevision = bannerHarness({
+  h.openMovement();
+  assert.equal(h.tree, null);
+  const missingRevision = editorHarness({
     box: box({ movements: [movement({ revision: undefined })] }),
   });
-  assert.equal(missingRevision.button('movementCorrect'), undefined);
+  missingRevision.openMovement();
+  assert.equal(missingRevision.tree, null);
 });
 
 test('Paris helper handles winter/summer, DST gaps/folds, invalid dates and unchanged precision', () => {
@@ -913,10 +820,10 @@ test('normalized zero seconds retain the exact original fractional timestamp and
       original,
       'a datetime-local control omitting zero seconds must not drop fractional precision or reinterpret a DST fold',
     );
-    const h = bannerHarness({
+    const h = editorHarness({
       box: box({ movements: [movement({ moved_at: original })] }),
     });
-    h.click('movementCorrect');
+    h.openMovement();
     h.change('date', normalizedByControl);
     h.change('notes', 'Notes correction only');
     h.submit();
@@ -933,7 +840,7 @@ for (const kind of ['initial_location', 'qualification', 'reactivation']) {
     const lifecycle = movement({ id: 99, kind, from_thermal_zone: null });
     const detail = box({ movements: [lifecycle] });
     // Visibility rule: a lifecycle entry never produces the last-movement banner.
-    const h = bannerHarness({ box: detail });
+    const h = editorHarness({ box: detail });
     assert.equal(h.tree, null);
     assert.equal(helpers.correctableLifecycleMovement(detail).id, 99);
     // Accessibility rule: a history request opens the same editor with the destination correction.
@@ -974,7 +881,7 @@ test('lifecycle correction: failed refresh stays recoverable after the editor cl
   });
   const detail = box({ movements: [lifecycle] });
   let refreshAttempts = 0;
-  const h = bannerHarness({
+  const h = editorHarness({
     box: detail,
     onRefresh: async () => {
       refreshAttempts += 1;
@@ -1037,7 +944,7 @@ test('lifecycle correction: the visible retry button also recovers after dismiss
   });
   const detail = box({ movements: [lifecycle] });
   let refreshAttempts = 0;
-  const h = bannerHarness({
+  const h = editorHarness({
     box: detail,
     onRefresh: async () => {
       refreshAttempts += 1;
@@ -1080,7 +987,7 @@ test('history correction requests honour the unchanged eligibility rules', () =>
   };
   // Read-only role, stale id, ordinary latest movement and an older lifecycle entry are not offered.
   assert.equal(
-    bannerHarness({
+    editorHarness({
       box: box({ movements: [lifecycle] }),
       canEdit: false,
       ...request,
@@ -1088,7 +995,7 @@ test('history correction requests honour the unchanged eligibility rules', () =>
     null,
   );
   assert.equal(
-    bannerHarness({
+    editorHarness({
       box: box({ movements: [lifecycle] }),
       correctionRequest: { movementId: 5 },
       onCorrectionRequestHandled() {},
@@ -1113,20 +1020,24 @@ test('history correction requests honour the unchanged eligibility rules', () =>
     ),
     null,
   );
-  // The history lists the shortcut only for the correctable entry and passes the id back.
-  const source = read('components/BoxInsights.tsx');
-  assert.match(
-    source,
-    /movement\.can_correct &&\s*movement\.recorded_movement_id != null\s*&&\s*movement\.recorded_movement_id === correctableMovementId/,
+  assert.deepEqual(
+    plain(helpers.correctableHistoryMovements(box()).map((entry) => entry.id)),
+    [movement().id],
   );
-  assert.match(source, /if \(movementId\) onCorrectMovement\(movementId\)/);
-  assert.match(
-    read('components/BoxPage.tsx'),
-    /correctableLifecycleMovement\(box\)/,
-  );
-  assert.match(
-    read('components/BoxPage.tsx'),
-    /canWriteLabData \? correctableLifecycleMovement/,
+  assert.deepEqual(
+    plain(
+      helpers
+        .correctableHistoryMovements(
+          box({
+            movements: [
+              movement(),
+              { ...lifecycle, moved_at: '2026-07-07T10:00:00Z' },
+            ],
+          }),
+        )
+        .map((entry) => entry.id),
+    ),
+    [lifecycle.id],
   );
 });
 
@@ -1335,183 +1246,16 @@ for (const operation of ['correctMovement', 'refreshMovementState']) {
   });
 }
 
-test('CSS source: movement has a named full-width area before insights in every box grid template', () => {
-  const css = read('styles/pages/box-detail.css');
-  const area = css.match(
-    /\.box-page-grid\s*>\s*\.measurement-module:is\(\.latest-movement-banner,\s*\.latest-movement-editor\)\s*\{([^}]+)\}/,
-  )?.[1];
-  assert.ok(area);
-  assert.match(area, /grid-area:\s*movement\s*;/);
-  assert.match(area, /grid-column:\s*1\s*\/\s*-1\s*;/);
-  const templates = [
-    ...css.matchAll(/([^{}]+)\{([^{}]*\bgrid-template\s*:[^{}]*)\}/g),
-  ].filter((match) => match[1].includes('.box-page-grid'));
-  assert.ok(
-    templates.length >= 7,
-    'cover desktop, readonly, inactive, measurement module, tablet and phone grids',
-  );
-  for (const [, selector, declarations] of templates) {
-    const template = declarations.match(/\bgrid-template\s*:([^;]+);/)[1];
-    const rows = [...template.matchAll(/"([^"]+)"/g)].map((match) =>
-      match[1].trim().split(/\s+/),
-    );
-    const movementRow = rows.findIndex((row) => row.includes('movement'));
-    const insightsRow = rows.findIndex((row) => row.includes('insights'));
-    assert.ok(
-      movementRow >= 0 && insightsRow > movementRow,
-      `${selector.trim()}: movement must precede insights`,
-    );
-    assert.ok(
-      rows[movementRow].every((cell) => cell === 'movement'),
-      `${selector.trim()}: movement must span the row`,
-    );
-  }
-});
-
-test('CSS source: tablet and phone order is last reading, movement, then measurement form', () => {
-  const css = read('styles/pages/box-detail.css');
-  for (const [name, media] of [
-    ['tablet', /@media\s*\(min-width:\s*760px\)[^{]*\{/],
-    ['phone', /@media\s*\(max-width:\s*759px\)[^{]*\{/],
-  ]) {
-    const start = css.search(media);
-    assert.ok(start >= 0, `Missing ${name} media query`);
-    const nextMedia = css.indexOf('@media', start + 6);
-    const section = css.slice(start, nextMedia < 0 ? undefined : nextMedia);
-    const template = section.match(
-      /\.box-page-grid\s*\{[^}]*\bgrid-template\s*:([^;]+);/,
-    )?.[1];
-    assert.ok(template, `Missing ${name} base box grid template`);
-    assert.deepEqual(
-      [...template.matchAll(/"([^"]+)"/g)].map((match) => match[1]),
-      ['last', 'movement', 'form', 'insights'],
-      `${name} reading/movement/form order`,
-    );
-  }
-});
-
-test('long zone names remain complete without decorative disclosures, including read-only mode', () => {
-  const originName = 'Origin laboratory with a very long zone name '.repeat(30);
-  const destinationName =
-    'Destination laboratory with a very long zone name '.repeat(30);
-  for (const canEdit of [true, false]) {
-    const h = bannerHarness({
-      canEdit,
-      box: box({
-        movements: [
-          movement({
-            from_thermal_zone: zone(1, originName),
-            to_thermal_zone: zone(2, destinationName),
-          }),
-        ],
-      }),
-    });
-    assert.equal(h.nodes.filter((node) => node.type === 'details').length, 0);
-    assert.equal(
-      h.nodes.filter((node) => node.type === 'chevron-icon').length,
-      0,
-    );
-    const route = h.find((node) => node.props.className === 'movement-route');
-    assert.ok(route);
-    assert.deepEqual(
-      h.nodes
-        .filter((node) => node.props.className === 'metric movement-zone')
-        .map((node) => text(node.props.children[1])),
-      [originName, destinationName],
-    );
-    const arrow = h.find((node) => node.type === 'arrow-icon');
-    assert.equal(arrow.props['aria-hidden'], 'true');
-    assert.equal(
-      route.props.children[1],
-      arrow,
-      'one explicit arrow between origin and destination',
-    );
-    const comment = h.find(
-      (node) => node.props.className === 'last-reading-comment',
-    );
-    assert.equal(
-      comment.props.children[0].props.className,
-      'last-reading-comment-header',
-    );
-    assert.equal(
-      h.calls.length,
-      0,
-      'disclosure rendering does not mutate business data',
-    );
-  }
-});
-
-test('movement route inherits measurement typography and wraps complete names without a height cap', () => {
-  const css = read('styles/pages/box-detail.css');
-  assert.doesNotMatch(
-    css,
-    /\.latest-movement-banner \.metric strong\s*\{[^}]*font-size/,
-  );
-  assert.match(
-    css,
-    /\.movement-zone strong\s*\{[^}]*overflow-wrap:\s*anywhere;/,
-  );
-  assert.match(
-    css,
-    /\.movement-route\s*\{[^}]*grid-column:\s*span 2;[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto minmax\(0, 1fr\)/,
-  );
-  assert.match(
-    css,
-    /@media \(min-width: 1181px\)\s*\{\s*\.box-page\s+\.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\s*\.is-empty\s*\)\s*\{[^}]*minmax\(0, 1\.8fr\)/,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 1180px\)\s*\{\s*\.box-page\s+\.last-reading-card\.measurement-summary\.latest-movement-banner:not\(\s*\.is-empty\s*\)\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/,
-  );
-  const disclosureRules = [
-    ...css.matchAll(/([^{}]*movement-zone[^{}]*)\{([^{}]*)\}/g),
-  ];
-  assert.ok(disclosureRules.length > 0);
-  for (const [, , declarations] of disclosureRules)
-    assert.doesNotMatch(declarations, /(?:max-)?height\s*:/);
-});
-
-test('CSS source: movement notes override summary clipping with block display and unrestricted lines', () => {
-  const css = read('styles/pages/box-detail.css');
-  const selector = '.latest-movement-banner .last-reading-comment p';
-  const start = css.indexOf(selector);
-  assert.ok(
-    start > css.indexOf('.last-reading-comment p'),
-    'movement override follows the shared clipped-note rule',
-  );
-  const declarations = css.slice(start).match(/^[^{]+\{([^}]+)\}/)?.[1];
-  assert.ok(declarations);
-  assert.match(declarations, /display:\s*block\s*;/);
-  assert.match(declarations, /overflow:\s*visible\s*;/);
-  assert.match(declarations, /-webkit-line-clamp:\s*(?:unset|none)\s*;/);
-  const notes =
-    'A long recorded movement comment with details that must remain available. '.repeat(
-      20,
-    );
-  const h = bannerHarness({ box: box({ movements: [movement({ notes })] }) });
-  const comment = h.find(
-    (node) => node.props.className === 'last-reading-comment',
-  );
-  assert.equal(
-    text(comment.props.children[1]),
-    notes,
-    'render the complete comment, not a truncated string',
-  );
-});
-
-test('source contracts: banner wiring stays independent of measurement editor and responsive CSS permits narrow fields/actions', () => {
+test('source contracts: movement editor wiring stays independent of measurement editor and responsive CSS permits narrow fields/actions', () => {
   assert.match(appSource, /onCorrectMovement=\{correctMovement\}/);
   assert.match(appSource, /onRefreshMovementState=\{refreshMovementState\}/);
-  assert.doesNotMatch(appSource, /<LatestMovementBanner\b/);
+  assert.doesNotMatch(appSource, /<MovementCorrectionEditor\b/);
   assert.match(
     boxSource,
-    /<LatestMovementBanner[\s\S]*?canEdit=\{canWriteLabData\}[\s\S]*?onCorrect=\{onCorrectMovement\}[\s\S]*?onRefresh=\{onRefreshMovementState\}/,
+    /<MovementCorrectionEditor[\s\S]*?canEdit=\{canWriteLabData\}[\s\S]*?onCorrect=\{onCorrectMovement\}[\s\S]*?onRefresh=\{onRefreshMovementState\}/,
   );
   const css = read('styles/pages/box-detail.css');
-  assert.match(
-    css,
-    /\.box-page-grid\s*>\s*\.measurement-module:is\(\.latest-movement-banner,\s*\.latest-movement-editor\)\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/,
-  );
+  assert.match(css, /\.box-history-stack \{[^}]*grid-area: insights/);
   for (const selector of ['movement-correction-fields']) {
     const block = css.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)\\}`))?.[1];
     assert.ok(block, `Missing ${selector}`);
@@ -1521,7 +1265,7 @@ test('source contracts: banner wiring stays independent of measurement editor an
     );
   }
   assert.match(
-    read('components/LatestMovementBanner.tsx'),
+    read('components/MovementCorrectionEditor.tsx'),
     /className="measurement-actions-row"/,
   );
   assert.match(
@@ -1530,13 +1274,13 @@ test('source contracts: banner wiring stays independent of measurement editor an
   );
   assert.match(
     css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.latest-movement-editor[^}]*animation:\s*none/,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.movement-correction-editor[^}]*animation:\s*none/,
   );
 });
 
 test('editor refuses a date outside the original Paris week locally and saves one inside it', async () => {
-  const h = bannerHarness();
-  h.click('movementCorrect');
+  const h = editorHarness();
+  h.openMovement();
   h.change('date', '2026-07-13T00:00:00'); // Monday after the original Monday week
   h.submit();
   await h.settle();
@@ -1563,16 +1307,12 @@ test('movements without a safe date or destination correction expose no editor, 
   ];
   for (const language of ['fr', 'en'])
     for (const recorded of cases) {
-      const h = bannerHarness({
+      const h = editorHarness({
         language,
         box: box({ movements: [recorded] }),
       });
-      assert.equal(h.button('movementCorrect'), undefined);
-      if (recorded.kind !== 'initial_location')
-        assert.ok(
-          text(h.tree).includes(recorded.notes),
-          'the summary stays visible',
-        );
+      h.openMovement();
+      assert.equal(h.tree, null);
     }
   const nonTerminal = box({
     movements: [
@@ -1602,6 +1342,7 @@ test('movements without a safe date or destination correction expose no editor, 
     helpers.canCorrectMovement({ notes: false, date: true, destination: true }),
     false,
   );
-  const readOnly = bannerHarness({ canEdit: false });
-  assert.equal(readOnly.button('movementCorrect'), undefined);
+  const readOnly = editorHarness({ canEdit: false });
+  readOnly.openMovement();
+  assert.equal(readOnly.tree, null);
 });

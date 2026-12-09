@@ -117,14 +117,19 @@ test('BoxPage and every moved helper/handler have one real owner, never an App f
   );
 });
 
-test('BoxPage alone imports and renders the original movement banner with exact callback identities', () => {
-  imports(boxAst, './LatestMovementBanner', 'LatestMovementBanner', true);
+test('BoxPage alone imports and renders the movement history correction editor with exact callback identities', () => {
+  imports(
+    boxAst,
+    './MovementCorrectionEditor',
+    'MovementCorrectionEditor',
+    true,
+  );
   assert.equal(
     nodes(
       ast,
       (node) =>
         ts.isImportDeclaration(node) &&
-        node.moduleSpecifier.text.endsWith('/LatestMovementBanner'),
+        node.moduleSpecifier.text.endsWith('/MovementCorrectionEditor'),
     ).length,
     0,
   );
@@ -133,7 +138,7 @@ test('BoxPage alone imports and renders the original movement banner with exact 
       file,
       (node) =>
         (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
-        node.tagName.getText() === 'LatestMovementBanner',
+        node.tagName.getText() === 'MovementCorrectionEditor',
     );
   assert.equal(banners(ast).length, 0);
   const calls = banners(boxAst);
@@ -166,7 +171,7 @@ test('BoxPage alone imports and renders the original movement banner with exact 
   });
   const context = {
     React: { createElement: (type, props) => ({ type, props }) },
-    LatestMovementBanner: 'LatestMovementBanner',
+    MovementCorrectionEditor: 'MovementCorrectionEditor',
     box: { id: 7, movements: [{ id: 9, revision: 0 }] },
     zones: [{ id: 12 }],
     language: 'fr',
@@ -181,7 +186,7 @@ test('BoxPage alone imports and renders the original movement banner with exact 
     setMovementCorrectionRequest: () => {},
   };
   const render = () => evaluate(`(() => (${calls[0].getText()}))()`, context);
-  assert.equal(render().type, context.LatestMovementBanner);
+  assert.equal(render().type, context.MovementCorrectionEditor);
   for (const [prop, expression] of Object.entries(expressions)) {
     if (!['isOperationCurrent', 'onCorrectionRequestHandled'].includes(prop))
       assert.equal(render().props[prop], context[expression], prop);

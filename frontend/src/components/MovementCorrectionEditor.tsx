@@ -1,4 +1,3 @@
-import { ArrowRight, Pencil } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Language, TranslationKey, Translator } from '../i18n';
 import type {
@@ -10,7 +9,7 @@ import type {
 } from '../types';
 import {
   canCorrectMovement,
-  correctableLifecycleMovement,
+  correctableHistoryMovements,
   formatMovementTimestamp,
   isLifecycleMovement,
   latestPersistedMovement,
@@ -25,22 +24,12 @@ import {
 
 import MeasurementSaveButton from './MeasurementSaveButton';
 
-function MovementZoneMetric({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="metric movement-zone">
-      <small>{label}</small>
-      <strong>{value}</strong>
-    </div>
-  );
-}
+export type MovementCorrectionRequest = {
+  movementId: number;
+  returnFocus?: HTMLButtonElement;
+};
 
-export type LatestMovementBannerProps = {
+export type MovementCorrectionEditorProps = {
   box: BoxItem | BoxDetail;
   zones: ThermalZone[];
   language: Language;
@@ -53,8 +42,7 @@ export type LatestMovementBannerProps = {
   ) => Promise<void>;
   onRefresh: (boxId: number) => Promise<BoxDetail>;
   isOperationCurrent: () => boolean;
-  /** Opens the editor for a lifecycle movement chosen in the movement history. */
-  correctionRequest?: { movementId: number } | null;
+  correctionRequest?: MovementCorrectionRequest | null;
   onCorrectionRequestHandled?: () => void;
   t: Translator;
 };
@@ -70,16 +58,18 @@ type MovementDraft = {
 };
 
 /** A box/organization switch discards drafts synchronously and invalidates old continuations. */
-export default function LatestMovementBanner(props: LatestMovementBannerProps) {
+export default function MovementCorrectionEditor(
+  props: MovementCorrectionEditorProps,
+) {
   return (
-    <MovementBannerState
+    <MovementCorrectionState
       key={`${props.box.organization.id}:${props.box.id}`}
       {...props}
     />
   );
 }
 
-function MovementBannerState({
+function MovementCorrectionState({
   box,
   zones,
   language,
@@ -91,7 +81,7 @@ function MovementBannerState({
   correctionRequest,
   onCorrectionRequestHandled,
   t,
-}: LatestMovementBannerProps) {
+}: MovementCorrectionEditorProps) {
   const [refreshed, setRefreshed] = useState<{
     base: BoxItem | BoxDetail;
     detail: BoxDetail;
@@ -106,7 +96,10 @@ function MovementBannerState({
   const busy = useRef(false);
   const latestProps = useRef({ box, isOperationCurrent });
   latestProps.current = { box, isOperationCurrent };
-  const editButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLButtonElement>();
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const notesInputRef = useRef<HTMLTextAreaElement>(null);
+  const focusOnOpen = useRef(false);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -116,19 +109,13 @@ function MovementBannerState({
   }, []);
 
   const displayedBox = refreshed?.base === box ? refreshed.detail : box;
-  // Lifecycle entries remain in the history, not in the last-movement summary.
-  const movement = latestPersistedMovement(
-    displayedBox,
-    (entry) => !isLifecycleMovement(entry),
-  );
-  const capabilities = movement
-    ? movementCorrectionCapabilities(displayedBox, movement)
+  const draftReference = draft
+    ? latestPersistedMovement(
+        displayedBox,
+        (entry) =>
+          isLifecycleMovement(draft.movement) || !isLifecycleMovement(entry),
+      )
     : null;
-  // A lifecycle draft is compared with the newest movement overall, an ordinary one with the banner movement.
-  const draftReference =
-    draft && isLifecycleMovement(draft.movement)
-      ? latestPersistedMovement(displayedBox)
-      : movement;
   const draftChanged = Boolean(
     draft &&
       (draft.movement.id !== draftReference?.id ||
@@ -142,12 +129,6 @@ function MovementBannerState({
       zone.organization.id === box.organization.id &&
       zone.id !== draft?.movement.from_thermal_zone?.id,
   );
-  const canOpen =
-    canEdit &&
-    capabilities &&
-    canCorrectMovement(capabilities) &&
-    !pending &&
-    !refreshRequired;
   const draftTime = draft?.capabilities.date
     ? resolveParisMovementTime(draft.time, draft.movement.moved_at)
     : null;
@@ -164,7 +145,7 @@ function MovementBannerState({
           draft.destination !== draft.movement.to_thermal_zone.id)),
   );
 
-  function openEditor(target = movement) {
+  function openEditor(target: BoxMovement) {
     const destination = target?.to_thermal_zone;
     const targetCapabilities = target
       ? movementCorrectionCapabilities(displayedBox, target)
@@ -180,6 +161,7 @@ function MovementBannerState({
       !isOperationCurrent()
     )
       return;
+    focusOnOpen.current = true;
     setDraft({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
@@ -193,9 +175,21 @@ function MovementBannerState({
   }
 
   useEffect(() => {
+    if (!draft || !focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    const input = draft.capabilities.date ? dateInputRef : notesInputRef;
+    input.current?.focus();
+  }, [draft]);
+
+  // Handle each parent request once; local state changes must not replay an editor open or refresh.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: correctionRequest owns this one-shot effect lifecycle.
+  useEffect(() => {
     if (!correctionRequest) return;
-    const target = correctableLifecycleMovement(displayedBox);
-    if (target?.id === correctionRequest.movementId) {
+    const target = correctableHistoryMovements(displayedBox).find(
+      (movement) => movement.id === correctionRequest.movementId,
+    );
+    if (target) {
+      returnFocus.current = correctionRequest.returnFocus;
       // After a saved correction whose refresh failed, reopening only recovers the data; it never writes again.
       if (refreshRequired) {
         if (!pending) void retryRefresh();
@@ -209,9 +203,8 @@ function MovementBannerState({
     setDraft(null);
     setReviewRequired(false);
     setError(refreshRequired ? 'movementErrorRefresh' : null);
-    // The summary replaces the editor before restoring keyboard focus.
     requestAnimationFrame(() => {
-      if (mounted.current) editButton.current?.focus();
+      if (mounted.current) returnFocus.current?.focus();
     });
   }
 
@@ -259,7 +252,7 @@ function MovementBannerState({
         setDraft(null);
         setReviewRequired(false);
         requestAnimationFrame(() => {
-          if (current()) editButton.current?.focus();
+          if (current()) returnFocus.current?.focus();
         });
       }
     }
@@ -274,8 +267,12 @@ function MovementBannerState({
       !isOperationCurrent()
     )
       return false;
+    if (draft.movement.revision == null) {
+      setError('movementErrorValidation');
+      return false;
+    }
     const payload: BoxMovementCorrectionPayload = {
-      expected_revision: draft.movement.revision!,
+      expected_revision: draft.movement.revision,
     };
     if (draft.notes.trim() !== draft.movement.notes)
       payload.notes = draft.notes.trim();
@@ -335,7 +332,7 @@ function MovementBannerState({
         setDraft(null);
         setReviewRequired(false);
         requestAnimationFrame(() => {
-          if (current()) editButton.current?.focus();
+          if (current()) returnFocus.current?.focus();
         });
       }
     }
@@ -345,17 +342,17 @@ function MovementBannerState({
   const feedback = (
     <>
       {saved ? (
-        <p className="movement-banner-feedback" role="status">
+        <p className="movement-correction-feedback" role="status">
           {t('movementSaved')}
         </p>
       ) : null}
       {error ? (
-        <p className="inline-error movement-banner-feedback" role="alert">
+        <p className="inline-error movement-correction-feedback" role="alert">
           {t(error)}
         </p>
       ) : null}
       {pending ? (
-        <p className="movement-banner-feedback" role="status">
+        <p className="movement-correction-feedback" role="status">
           {t(saved || reviewRequired || refreshRequired ? 'loading' : 'saving')}
         </p>
       ) : null}
@@ -375,7 +372,7 @@ function MovementBannerState({
     const id = `movement-${box.organization.id}-${box.id}-${draft.movement.id}`;
     return (
       <section
-        className="box-section measurement-form-section measurement-module is-expanded latest-movement-editor"
+        className="box-section measurement-form-section measurement-module is-expanded movement-correction-editor"
         aria-busy={pending}
       >
         <form
@@ -457,7 +454,7 @@ function MovementBannerState({
                     value={draft.time}
                     min={weekBounds?.min}
                     max={weekBounds?.max}
-                    autoFocus
+                    ref={dateInputRef}
                     onChange={(event) =>
                       setDraft({ ...draft, time: event.target.value })
                     }
@@ -477,8 +474,8 @@ function MovementBannerState({
                 {t('movementNotes')}
                 <textarea
                   id={`${id}-notes`}
+                  ref={notesInputRef}
                   value={draft.notes}
-                  autoFocus={!draft.capabilities.date}
                   rows={3}
                   onChange={(event) =>
                     setDraft({ ...draft, notes: event.target.value })
@@ -521,62 +518,5 @@ function MovementBannerState({
     );
   }
 
-  // A lifecycle-only box has no banner, but a pending refresh recovery must stay reachable after the editor closes.
-  if (!movement)
-    return refreshRequired ? (
-      <div className="latest-movement-recovery">{feedback}</div>
-    ) : null;
-
-  return (
-    <section
-      className={`last-reading-card measurement-summary measurement-module latest-movement-banner${canOpen ? ' has-edit-capability' : ''}`}
-      aria-busy={pending}
-    >
-      <div>
-        <h2>{t('latestMovement')}</h2>
-        <time dateTime={movement.moved_at}>
-          {formatMovementTimestamp(movement.moved_at, language)}
-        </time>
-        {movement.kind !== 'ordinary' ? (
-          <p className="movement-kind-label">{t(movementKindKey(movement))}</p>
-        ) : null}
-      </div>
-      <>
-        <div className="movement-route">
-          <MovementZoneMetric
-            label={t('movementOrigin')}
-            value={movement.from_thermal_zone?.name ?? t('movementNoOrigin')}
-          />
-          <ArrowRight
-            className="movement-route-arrow"
-            aria-hidden="true"
-            size={20}
-          />
-          <MovementZoneMetric
-            label={t('movementDestination')}
-            value={movement.to_thermal_zone?.name ?? t('historyNoDestination')}
-          />
-        </div>
-        <div className="last-reading-comment">
-          <div className="last-reading-comment-header">
-            <small>{t('movementNotes')}</small>
-          </div>
-          <p>{movement.notes || t('movementNoNotes')}</p>
-        </div>
-        {canOpen ? (
-          <button
-            ref={editButton}
-            className="icon-button measurement-summary-edit-button"
-            type="button"
-            aria-label={t('movementCorrect')}
-            title={t('movementCorrect')}
-            onClick={() => openEditor()}
-          >
-            <Pencil aria-hidden="true" size={18} />
-          </button>
-        ) : null}
-      </>
-      {feedback}
-    </section>
-  );
+  return refreshRequired ? <div>{feedback}</div> : null;
 }

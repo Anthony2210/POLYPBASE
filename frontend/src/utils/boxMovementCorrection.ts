@@ -151,7 +151,7 @@ export function movementKindKey(movement: BoxMovement): TranslationKey {
   );
 }
 
-// Lifecycle entries stay in the history; they never appear in the last-movement banner.
+// Lifecycle entries use the most recent movement overall for eligibility.
 export function isLifecycleMovement(movement: BoxMovement) {
   return ['initial_location', 'qualification', 'reactivation'].includes(
     movement.kind ?? '',
@@ -168,6 +168,17 @@ export function correctableLifecycleMovement(
     canCorrectMovement(movementCorrectionCapabilities(box, latest))
     ? latest
     : null;
+}
+
+/** Only the newest recorded movement can be offered for correction in history. */
+export function correctableHistoryMovements(
+  box: BoxItem | BoxDetail,
+): BoxMovement[] {
+  const latest = latestPersistedMovement(box);
+  return latest &&
+    canCorrectMovement(movementCorrectionCapabilities(box, latest))
+    ? [latest]
+    : [];
 }
 
 /** A notes-only correction is never offered: the editor needs a date or a destination the server can verify. */

@@ -81,10 +81,7 @@ function harness(extra = {}, language = 'fr') {
       slots[i] ??= { current: initial };
       return slots[i];
     },
-    useCallback(fn) {
-      index++;
-      return fn;
-    },
+    useId: () => 'dna',
     useEffect() {
       index++;
     },
@@ -97,16 +94,9 @@ function harness(extra = {}, language = 'fr') {
     {
       react: hooks,
       'react/jsx-runtime': runtime,
-      'react-dom': { createPortal: (x) => x },
-      'lucide-react': lucide,
       '../api/client': { ApiError },
-      '../hooks/useAnchoredPopover': {
-        useAnchoredPopover: () => ({
-          anchorRef: { current: null },
-          panelRef: { current: null },
-          position: {},
-          id: 'dna',
-        }),
+      './DnaValidationBadge.module.css': {
+        default: { badge: 'badge', facts: 'facts' },
       },
       '../utils/dateFormat': { formatDisplayDateTime: (value) => value },
       './ModalPortal': { default: 'portal' },
@@ -152,7 +142,9 @@ function harness(extra = {}, language = 'fr') {
       nodes(tree).find(
         (n) =>
           n.type === 'button' &&
-          (n.props['aria-label'] === label || n.props.children === label),
+          (n.props['aria-label'] === label ||
+            n.props.title === label ||
+            n.props.children === label),
       ),
     form: () => nodes(tree).find((n) => n.type === 'form'),
     input: () => nodes(tree).find((n) => n.type === 'input'),
@@ -161,37 +153,20 @@ function harness(extra = {}, language = 'fr') {
 
 for (const language of ['fr', 'en']) {
   const copy = language === 'fr' ? fr : en;
-  test(`${language}: missing reader badge is static with no invitation`, () => {
-    const h = harness({ canEdit: false }, language);
-    assert.equal(h.all().filter((n) => n.type === 'button').length, 0);
-    assert.ok(
-      h
-        .all()
-        .some(
-          (n) =>
-            n.props?.role === 'img' &&
-            n.props['aria-label'] === copy.dnaMissing,
-        ),
-    );
-    assert.ok(!JSON.stringify(h.render()).includes(copy.dnaAdd));
-  });
-  test(`${language}: validated reader can inspect evidence, never edit`, () => {
-    const h = harness({ canEdit: false, validation }, language);
-    h.button(copy.dnaValidated).props.onClick();
-    h.render();
-    assert.ok(
-      h
-        .all()
-        .some(
-          (n) =>
-            n.type === links.DnaEvidenceLink &&
-            n.props.url === validation.evidence_url,
-        ),
-    );
-    assert.ok(JSON.stringify(h.render()).includes('QA Validator'));
-    assert.equal(h.button(copy.dnaEdit), undefined);
-    assert.equal(h.button(copy.dnaRevoke), undefined);
-  });
+  for (const [proof, state] of [
+    [null, copy.dnaMissing],
+    [validation, copy.dnaValidated],
+  ]) {
+    test(`${language}: readers see ${state} without an interactive proof control`, () => {
+      const h = harness({ canEdit: false, validation: proof }, language);
+      assert.equal(h.all().filter((n) => n.type === 'button').length, 0);
+      const badge = h.all().find((node) => node.props?.role === 'img');
+      assert.equal(badge?.props['aria-label'], state);
+      assert.equal(badge?.props.title, state);
+      assert.equal(badge?.props.children.type, 'svg');
+      assert.equal(h.form(), undefined);
+    });
+  }
 }
 
 test('both badge states retain the DNA helix and differ by question mark or check', () => {
@@ -217,14 +192,6 @@ test('both badge states retain the DNA helix and differ by question mark or chec
       'non-color status marker',
     );
   }
-});
-
-test('reduced-motion popovers avoid visibility transitions that discard initial focus', () => {
-  const css = read('../src/styles/components/popovers.css');
-  assert.match(
-    css,
-    /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.dna-validation-popover,\s*\.dna-validation-popover \*\s*\{\s*transition-property: none;/,
-  );
 });
 
 test('URL validation trims, requires http(s), rejects empty/oversized/dangerous links', () => {
@@ -313,8 +280,6 @@ test('edit and revoke use the server revision, revoke requires confirmation', as
   const h = harness({ validation });
   h.button(fr.dnaValidated).props.onClick();
   h.render();
-  h.button(fr.dnaEdit).props.onClick();
-  h.render();
   h.input().props.onChange({ target: { value: 'https://lab.example/new' } });
   h.render();
   h.form().props.onSubmit({ preventDefault() {} });
@@ -341,7 +306,7 @@ for (const role of ['admin', 'lab_technician']) {
     const v = harness({ canEdit: true, validation });
     v.button(fr.dnaValidated).props.onClick();
     v.render();
-    assert.ok(v.button(fr.dnaEdit));
+    assert.equal(v.input()?.props.value, validation.evidence_url);
     assert.ok(v.button(fr.dnaRevoke));
   });
 }
@@ -349,8 +314,6 @@ for (const role of ['admin', 'lab_technician']) {
 test('editor retains the revision observed when opened, even after detail refresh/replacement', async () => {
   const h = harness({ validation });
   h.button(fr.dnaValidated).props.onClick();
-  h.render();
-  h.button(fr.dnaEdit).props.onClick();
   h.render();
   h.props.validation = {
     ...validation,
@@ -473,7 +436,6 @@ test('badge wiring uses only explicit detail capability and shared accessibility
     "event.key === 'Escape'",
     "event.key !== 'Tab'",
     'trigger?.focus',
-    'useAnchoredPopover',
   ])
     assert.ok(source.includes(text), text);
   assert.ok(
@@ -483,7 +445,7 @@ test('badge wiring uses only explicit detail capability and shared accessibility
 
 for (const language of ['fr', 'en']) {
   const copy = language === 'fr' ? fr : en;
-  test(`${language}: validated popover is a titled info block with no close button`, () => {
+  test(`${language}: the editor preserves evidence and attribution`, () => {
     const h = harness({ validation }, language);
     h.button(copy.dnaValidated).props.onClick();
     h.render();
@@ -496,15 +458,10 @@ for (const language of ['fr', 'en']) {
     ]) {
       assert.ok(text.includes(value), value);
     }
-    assert.ok(!text.includes(copy.close), 'no close button copy');
-    assert.equal(h.button(copy.close), undefined);
+    assert.equal(h.input()?.props.value, validation.evidence_url);
+    assert.ok(h.button(copy.cancel));
     assert.ok(
-      h
-        .all()
-        .some(
-          (n) =>
-            n.type === 'dl' && n.props.className === 'dna-validation-facts',
-        ),
+      h.all().some((n) => n.type === 'dl' && n.props.className === 'facts'),
     );
     assert.ok(
       h
@@ -516,25 +473,6 @@ for (const language of ['fr', 'en']) {
     );
   });
 }
-
-test('popover header shows only the title, without a state chip', () => {
-  const h = harness({ validation });
-  h.button(fr.dnaValidated).props.onClick();
-  h.render();
-  assert.ok(
-    !h.all().some((n) => n.props?.className === 'dna-validation-state'),
-  );
-  const source = read('../src/components/DnaValidationBadge.tsx');
-  assert.doesNotMatch(source, /dnaStateValidated|dna-validation-state/);
-  assert.doesNotMatch(
-    read('../src/styles/components/popovers.css'),
-    /dna-validation-state/,
-  );
-  assert.ok(
-    !Object.hasOwn(fr, 'dnaStateValidated') &&
-      !Object.hasOwn(en, 'dnaStateValidated'),
-  );
-});
 
 test('editor reuses the shared dialog shell, header, field and button classes', () => {
   const h = harness();
@@ -603,16 +541,4 @@ test('URL error appears only after a save attempt or leaving a modified field', 
     fr.dnaInvalidUrl,
     'error after save attempt',
   );
-});
-
-test('popover closes through the anchored popover contract, never a close button', () => {
-  const source = read('../src/components/DnaValidationBadge.tsx');
-  assert.ok(source.includes('useAnchoredPopover'));
-  assert.doesNotMatch(source, /t\('close'\)/);
-  // Re-clicking the badge toggles the popover; Escape and outside clicks are the hook's job.
-  assert.match(
-    source,
-    /onClick=\{\(\) => \(?validation \|\| blocked \? setOpen\(!open\)/,
-  );
-  assert.match(source, /const close = useCallback\(\(restoreFocus = false\)/);
 });

@@ -177,17 +177,14 @@ test('salinity utility repeated fractional steps never display binary drift or m
   assert.match(app, /const SALINITY_STEP = 1;/);
   assert.match(app, /SALINITY_STEP\.toLocaleString\(language\)/);
 });
-test('header fields use two columns when narrow and one aligned row when wide', () => {
+test('phone fields use two columns and non-phone fields can wrap', () => {
   const header = readBoxHeaderCss();
   assert.doesNotMatch(app, /box-small-facts|box-summary-metadata/);
   assert.match(
     header,
     /\.fields \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
   );
-  assert.match(
-    header,
-    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.fields \{\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/,
-  );
+  assert.match(header, /\.fields \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
   assert.match(header, /\.field \{[^}]*overflow-wrap: anywhere;/);
   assert.doesNotMatch(header, /display: none/);
 });

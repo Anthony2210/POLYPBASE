@@ -14,7 +14,6 @@ import {
   getLanguageLocale,
   selectPluralForm,
   type Language,
-  type TranslationKey,
   type Translator,
 } from '../i18n';
 import type { DnaValidationMutation, EditableMeasurement } from '../types';
@@ -32,14 +31,15 @@ import DetailBackButton from './DetailBackButton';
 import BoxHeader, { type BoxHeaderAction } from './BoxHeader';
 import DnaValidationBadge from './DnaValidationBadge';
 import Metric from './Metric';
-import LatestMovementBanner from './LatestMovementBanner';
-import { correctableLifecycleMovement } from '../utils/boxMovementCorrection';
+import MovementCorrectionEditor, {
+  type MovementCorrectionRequest,
+} from './MovementCorrectionEditor';
+import { correctableHistoryMovements } from '../utils/boxMovementCorrection';
 import StepperButton from './StepperButton';
 import type { RowActionMenuItem } from './RowActionMenu';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
-import PlannedWeekdayDialog from './PlannedWeekdayDialog';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
@@ -64,9 +64,11 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  getActiveOrganizationId,
   userCanWriteLabData,
   userHasAdminRole,
 } from '../utils/profilePermissions';
+import { boxSpeciesPageHref } from '../utils/speciesLinks';
 import { isBoxLocationChangedError } from '../utils/boxErrors';
 import {
   findMeasurementForWeek,
@@ -198,7 +200,8 @@ export default function BoxPage({
   onMeasurementPrefillConsumed: () => void;
   onOpenBox: (boxId: number, globalCode: string) => void;
   onOpenZone: (zoneId: number) => void;
-  onOpenSpecies: (speciesId: number) => void;
+  /** Opens the species page; the link shows only when the user may open it. */
+  onOpenSpecies?: (speciesId: number) => void;
   onAddQrLabel: (label: QrLabelItem) => void;
   onBack: () => void;
   onOpenQrLabelSelection: () => void;
@@ -221,9 +224,8 @@ export default function BoxPage({
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [movementCorrectionRequest, setMovementCorrectionRequest] = useState<{
-    movementId: number;
-  } | null>(null);
+  const [movementCorrectionRequest, setMovementCorrectionRequest] =
+    useState<MovementCorrectionRequest | null>(null);
   const [lineageGraph, setLineageGraph] = useState<LineageGraph | null>(null);
   const [isLineageGraphLoading, setIsLineageGraphLoading] = useState(false);
   const [lineageGraphError, setLineageGraphError] = useState<string | null>(
@@ -258,11 +260,6 @@ export default function BoxPage({
   // button can say "correct" rather than "record": the technician is fixing an
   // existing measurement, not adding one.
   const [isCorrectingFromHistory, setIsCorrectingFromHistory] = useState(false);
-  const [isPlannedWeekdayOpen, setIsPlannedWeekdayOpen] = useState(false);
-  const [isSavingPlannedWeekday, setIsSavingPlannedWeekday] = useState(false);
-  const [plannedWeekdayError, setPlannedWeekdayError] = useState<string | null>(
-    null,
-  );
   const [subcultureError, setSubcultureError] = useState<string | null>(null);
   const [subcultureSuccess, setSubcultureSuccess] =
     useState<SubcultureResult | null>(null);
@@ -380,9 +377,6 @@ export default function BoxPage({
     setMeasurementReferenceDate(getTodayDateValue());
     setSubcultureError(null);
     setSubcultureSuccess(null);
-    setIsPlannedWeekdayOpen(false);
-    setIsSavingPlannedWeekday(false);
-    setPlannedWeekdayError(null);
     setActiveInsightTab('measurements');
     setIsCorrectingFromHistory(false);
   }, [box?.id]);
@@ -505,36 +499,42 @@ export default function BoxPage({
   const lastComment = getLatestComment(measurements, box);
   const summaryComment = weeklyMeasurement?.notes?.trim() || lastComment;
   const qr =
-    'qr_image_url' in box
+    box.status !== 'inactive' && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
       : null;
   const lineage = getBoxLineage(box);
   const currentZone = getCurrentThermalZone(box, zones);
-  const correction = canWriteLabData ? correctableLifecycleMovement(box) : null;
+  const correctableMovementIds = canWriteLabData
+    ? correctableHistoryMovements(box).map((movement) => movement.id)
+    : undefined;
 
-  const displayDate = getBoxDisplayDate(box, measurements);
+  const speciesHref = onOpenSpecies
+    ? boxSpeciesPageHref(box.species.id, profile)
+    : null;
+
   const statusPresentation = getBoxStatusPresentation(box.status, language);
   const canChangeBoxStatus = userCanArchiveBox(profile, box.organization.id);
   const canShowStatusButton =
     canChangeBoxStatus && ['active', 'inactive'].includes(box.status);
   // The interface hides the editor for non-admins; Django still rejects a 403.
-  const canEditPlannedWeekday = userHasAdminRole(profile, box.organization.id);
+  const canEditPlannedWeekday =
+    getActiveOrganizationId(profile) === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
+  const weekdayLocale = getLanguageLocale(language);
   const plannedWeekday = box.planned_weekday ?? null;
   const plannedWeekdayValue =
     plannedWeekday == null
       ? t('plannedWeekdayValueNone')
-      : formatWeekdayName(plannedWeekday, getLanguageLocale(language));
+      : formatWeekdayName(plannedWeekday, weekdayLocale);
   type BoxAction = BoxHeaderAction;
   const boxActions: RowActionMenuItem<BoxAction>[] = [
     ...(qr && canWriteLabData
       ? [{ action: 'qr' as const, label: t('qrLabelTitle') }]
       : []),
-    ...(canWriteLabData
+    ...(canWriteLabData && isBoxActive
       ? [
           { action: 'move' as const, label: t('moveAction') },
-          ...(isBoxActive
-            ? [{ action: 'subculture' as const, label: t('subcultureAction') }]
-            : []),
+          { action: 'subculture' as const, label: t('subcultureAction') },
         ]
       : []),
     ...(canShowStatusButton
@@ -721,30 +721,6 @@ export default function BoxPage({
     }
   }
 
-  async function handleUpdatePlannedWeekday(
-    plannedWeekday: PlannedWeekday | null,
-  ) {
-    if (!box || isSavingPlannedWeekday) return;
-    setIsSavingPlannedWeekday(true);
-    setPlannedWeekdayError(null);
-    try {
-      await onUpdatePlannedWeekday(box.id, plannedWeekday);
-      if (!operationLifetimeRef.current || !isOperationCurrent()) return;
-      setIsPlannedWeekdayOpen(false);
-    } catch (requestError) {
-      if (
-        !operationLifetimeRef.current ||
-        !isOperationCurrent() ||
-        requestError instanceof ApiResourceCancelledError
-      )
-        return;
-      setPlannedWeekdayError(getPlannedWeekdayError(requestError, t));
-    } finally {
-      if (operationLifetimeRef.current && isOperationCurrent())
-        setIsSavingPlannedWeekday(false);
-    }
-  }
-
   async function handleMove(payload: BoxMovePayload) {
     if (!box || isSavingMove) return;
     const targetZone =
@@ -863,9 +839,16 @@ export default function BoxPage({
         layout={isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : 'tablet'}
         code={box.global_code}
         speciesName={box.species.scientific_name}
-        speciesId={box.species.id}
-        onOpenSpecies={onOpenSpecies}
+        speciesHref={speciesHref}
+        onOpenSpecies={
+          onOpenSpecies ? () => onOpenSpecies(box.species.id) : undefined
+        }
         statusTone={statusPresentation.tone}
+        statusLabel={
+          box.status === 'active'
+            ? t('boxHeaderTrackingActive')
+            : statusPresentation.label
+        }
         dnaBadge={
           'dna_validation' in box ? (
             <DnaValidationBadge
@@ -887,17 +870,17 @@ export default function BoxPage({
         actions={boxActions}
         onAction={dispatchBoxAction}
         isBoxActive={isBoxActive}
-        isChangingBoxStatus={isChangingBoxStatus}
         date={{
-          label: t(displayDate.labelKey),
-          value: displayDate.date
-            ? formatDisplayDate(displayDate.date)
+          label: t('firstMeasurementOn'),
+          value: box.first_measurement_on
+            ? formatDisplayDate(box.first_measurement_on)
             : t('noDate'),
         }}
         location={{
           label: t('zoneLabel'),
           value: box.thermal_zone ? box.thermal_zone.name : t('noZone'),
-          onActivate: box.thermal_zone
+          href: box.thermal_zone ? `/zones/${box.thermal_zone.id}` : undefined,
+          onNavigate: box.thermal_zone
             ? () => {
                 const zoneId = box.thermal_zone?.id;
                 if (zoneId != null) onOpenZone(zoneId);
@@ -907,10 +890,12 @@ export default function BoxPage({
         plannedWeekday={{
           label: t('plannedWeekdayLabel'),
           value: plannedWeekdayValue,
-          onActivate: canEditPlannedWeekday
-            ? () => {
-                setPlannedWeekdayError(null);
-                setIsPlannedWeekdayOpen(true);
+          editor: canEditPlannedWeekday
+            ? {
+                boxId: box.id,
+                value: plannedWeekday,
+                locale: weekdayLocale,
+                onSave: (weekday) => onUpdatePlannedWeekday(box.id, weekday),
               }
             : undefined,
         }}
@@ -992,22 +977,6 @@ export default function BoxPage({
             ) : null}
           </section>
         ) : null}
-
-        <LatestMovementBanner
-          box={box}
-          zones={zones}
-          language={language}
-          canEdit={canWriteLabData}
-          isDesktop={isDesktopApp}
-          onCorrect={onCorrectMovement}
-          onRefresh={onRefreshMovementState}
-          isOperationCurrent={() =>
-            operationLifetimeRef.current && isOperationCurrent()
-          }
-          correctionRequest={movementCorrectionRequest}
-          onCorrectionRequestHandled={() => setMovementCorrectionRequest(null)}
-          t={t}
-        />
 
         {canShowMeasurementForm ? (
           <section
@@ -1347,37 +1316,62 @@ export default function BoxPage({
           </p>
         ) : null}
 
-        <section className="box-insights-section">
-          <BoxInsights
-            boxId={box.id}
-            activeTab={activeInsightTab}
-            graph={lineageGraph}
-            graphError={lineageGraphError}
-            isGraphLoading={isLineageGraphLoading}
-            labels={getBoxInsightsLabels(t)}
+        <div className="box-history-stack">
+          <MovementCorrectionEditor
+            box={box}
+            zones={zones}
             language={language}
-            lineage={lineage}
-            locations={'locations' in box ? box.locations : []}
-            temperatures={
-              'temperature_history' in box ? box.temperature_history : []
+            canEdit={canWriteLabData}
+            isDesktop={isDesktopApp}
+            onCorrect={onCorrectMovement}
+            onRefresh={onRefreshMovementState}
+            isOperationCurrent={() =>
+              operationLifetimeRef.current && isOperationCurrent()
             }
-            historicalTemperatureRefreshKey={box}
-            measurements={measurements}
-            biologicalTimeline={
-              'biological_timeline' in box ? box.biological_timeline : undefined
+            correctionRequest={movementCorrectionRequest}
+            onCorrectionRequestHandled={() =>
+              setMovementCorrectionRequest(null)
             }
-            movements={getBoxMovements(box)}
-            correctableMovementId={correction?.id ?? null}
-            correctMovementLabel={t('movementCorrect')}
-            onCorrectMovement={(movementId) =>
-              setMovementCorrectionRequest({ movementId })
-            }
-            onLoadLineageGraph={handleLoadLineageGraph}
-            onOpenHistory={() => setIsHistoryOpen(true)}
-            onSelectBox={onOpenBox}
-            onSelectTab={setActiveInsightTab}
+            t={t}
           />
-        </section>
+
+          <section className="box-insights-section">
+            <BoxInsights
+              boxId={box.id}
+              activeTab={activeInsightTab}
+              graph={lineageGraph}
+              graphError={lineageGraphError}
+              isGraphLoading={isLineageGraphLoading}
+              labels={getBoxInsightsLabels(t)}
+              language={language}
+              lineage={lineage}
+              locations={'locations' in box ? box.locations : []}
+              temperatures={
+                'temperature_history' in box ? box.temperature_history : []
+              }
+              // A weekday-only update retains the detail's history snapshot.
+              historicalTemperatureRefreshKey={
+                'movements' in box ? box.movements : box.id
+              }
+              measurements={measurements}
+              biologicalTimeline={
+                'biological_timeline' in box
+                  ? box.biological_timeline
+                  : undefined
+              }
+              movements={getBoxMovements(box)}
+              correctableMovementIds={correctableMovementIds}
+              correctMovementLabel={t('movementCorrect')}
+              onCorrectMovement={(movementId, returnFocus) =>
+                setMovementCorrectionRequest({ movementId, returnFocus })
+              }
+              onLoadLineageGraph={handleLoadLineageGraph}
+              onOpenHistory={() => setIsHistoryOpen(true)}
+              onSelectBox={onOpenBox}
+              onSelectTab={setActiveInsightTab}
+            />
+          </section>
+        </div>
 
         {isHistoryOpen ? (
           <MeasurementHistoryModal
@@ -1413,17 +1407,6 @@ export default function BoxPage({
             error={subcultureError}
             onClose={() => setIsSubcultureOpen(false)}
             onSubmit={handleSubculture}
-          />
-        ) : null}
-
-        {isPlannedWeekdayOpen ? (
-          <PlannedWeekdayDialog
-            box={box}
-            language={language}
-            isSaving={isSavingPlannedWeekday}
-            error={plannedWeekdayError}
-            onClose={() => setIsPlannedWeekdayOpen(false)}
-            onSubmit={handleUpdatePlannedWeekday}
           />
         ) : null}
 
@@ -1562,37 +1545,6 @@ function getLatestComment(
   );
 }
 
-function getBoxCreatedDate(box: BoxItem | BoxDetail) {
-  if ('created_on' in box) {
-    return box.created_on ?? null;
-  }
-  return box.entered_on;
-}
-
-function getFirstMeasurementDate(measurements: BiologicalMeasurement[]) {
-  if (!measurements.length) return null;
-  return (
-    measurements
-      .map((measurement) => measurement.measured_on)
-      .filter((date) => parseIsoCalendarDate(date) !== null)
-      .sort((first, second) => first.localeCompare(second))[0] ?? null
-  );
-}
-
-function getBoxDisplayDate(
-  box: BoxItem | BoxDetail,
-  measurements: BiologicalMeasurement[],
-): { labelKey: TranslationKey; date: string | null } {
-  const createdOn = getBoxCreatedDate(box);
-  const firstMeasurementOn = getFirstMeasurementDate(measurements);
-
-  if (firstMeasurementOn && (!createdOn || firstMeasurementOn < createdOn)) {
-    return { labelKey: 'firstMeasurementOn', date: firstMeasurementOn };
-  }
-
-  return { labelKey: 'createdOn', date: createdOn };
-}
-
 // Builds the payload sent to the API. Kept in one place so the dirty-state
 // check compares exactly what a save would send.
 function buildMeasurementPayload(form: {
@@ -1694,13 +1646,6 @@ function getSubcultureSaveError(error: unknown, t: TFunction) {
     error.data.code === 'subculture_current_state_changed'
   ) {
     return t('subcultureStateChanged');
-  }
-  return getErrorMessage(error);
-}
-
-function getPlannedWeekdayError(error: unknown, t: TFunction) {
-  if (error instanceof ApiError && error.status === 403) {
-    return t('plannedWeekdayForbidden');
   }
   return getErrorMessage(error);
 }

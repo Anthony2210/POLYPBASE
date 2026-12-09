@@ -356,6 +356,7 @@ export default function SpeciesStrainsAdminSection({
                 {codeIssues.map((entry) => (
                   <li key={`${entry.target.kind}-${entry.target.id}`}>
                     <a
+                      className="entity-link"
                       href={memberSpeciesPath(entry.speciesId)}
                       onClick={(event) =>
                         followInApp(event, () =>
@@ -501,7 +502,7 @@ function SpeciesRow({
     <li className="species-list-row">
       <div className="box-inventory-cell box-inventory-identity">
         <a
-          className="species-list-name"
+          className="species-list-name entity-link"
           href={memberSpeciesPath(entry.speciesId)}
           onClick={(event) => followInApp(event, onOpen)}
         >

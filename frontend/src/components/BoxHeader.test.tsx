@@ -8,6 +8,7 @@ import {
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator, type Language } from '../i18n';
+import DnaValidationBadge from './DnaValidationBadge';
 import BoxHeader, {
   type BoxHeaderAction,
   type BoxHeaderLayout,
@@ -41,7 +42,9 @@ function actionsFor(
   return [
     ...(write
       ? [
-          { action: 'qr' as const, label: t('qrLabelTitle') },
+          ...(active
+            ? [{ action: 'qr' as const, label: t('qrLabelTitle') }]
+            : []),
           { action: 'move' as const, label: t('moveAction') },
           ...(active
             ? [{ action: 'subculture' as const, label: t('subcultureAction') }]
@@ -83,25 +86,27 @@ function renderHeader({
     layout,
     code: 'DEMO-AAU-1.001',
     speciesName: 'Aurelia aurita',
+    speciesHref: null,
     statusTone: active ? 'alive' : 'dead',
-    qr: write
-      ? {
-          item: {
-            globalCode: 'DEMO-AAU-1.001',
-            qrImageUrl: '/api/boxes/7/qr.svg',
-          } as BoxHeaderProps['qr'] extends infer Q
-            ? Q extends { item: infer I }
-              ? I
-              : never
-            : never,
-          scanUrl: '/bac/7',
-        }
-      : null,
+    statusLabel: active ? t('boxHeaderTrackingActive') : 'Inactive',
+    qr:
+      write && active
+        ? {
+            item: {
+              globalCode: 'DEMO-AAU-1.001',
+              qrImageUrl: '/api/boxes/7/qr.svg',
+            } as BoxHeaderProps['qr'] extends infer Q
+              ? Q extends { item: infer I }
+                ? I
+                : never
+              : never,
+            scanUrl: '/bac/7',
+          }
+        : null,
     actions: actionsFor(t, { active, busy, write, status }),
     onAction,
     isBoxActive: active,
-    isChangingBoxStatus: busy,
-    date: { label: 'Créée le', value: '01/11/2026' },
+    date: { label: 'Premier relevé', value: '01/11/2026' },
     location: { label: t('zoneLabel'), value: 'Demo rack 4' },
     plannedWeekday: {
       label: t('plannedWeekdayLabel'),
@@ -117,30 +122,121 @@ function renderHeader({
 }
 
 function fieldValue(label: string) {
-  const field = screen.getByText(label).parentElement as HTMLElement;
-  return field.querySelector('strong')?.textContent;
+  const field = screen.getByText(label).closest('div') as HTMLElement;
+  return field.querySelector('dd')?.textContent;
+}
+
+function labels(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('dt'), (term) =>
+    (term.querySelector('.sr-only') ?? term).textContent?.trim(),
+  );
 }
 
 describe('BoxHeader fields', () => {
   for (const layout of layouts) {
     it(`shows every field on ${layout}`, () => {
       renderHeader({ layout });
-      expect(fieldValue('Créée le')).toBe('01/11/2026');
+      expect(fieldValue('Premier relevé')).toBe('01/11/2026');
       expect(fieldValue('Emplacement')).toBe('Demo rack 4');
       expect(fieldValue('Jour de relevé')).toBe('Aucun');
-      expect(fieldValue('Salinité')).toBe('31.0');
-      expect(fieldValue('Température')).toBe('24.5°C');
+      expect(fieldValue('Salinité (PSU)')).toBe('31.0');
+      expect(fieldValue('Température (°C)')).toBe('24.5');
     });
   }
 
+  it.each(layouts)(
+    'starts the %s info row with location and no tracking field',
+    (layout) => {
+      const { container } = renderHeader({ layout });
+      expect(labels(container)).toEqual([
+        'Emplacement',
+        'Jour de relevé',
+        'Température (°C)',
+        'Salinité (PSU)',
+        'Premier relevé',
+      ]);
+      expect(screen.queryByText('Suivi actif')).toBeNull();
+    },
+  );
+
+  it('uses the complete label above each phone value in grid order', () => {
+    const { container } = renderHeader({ layout: 'phone' });
+    const fields = container.querySelectorAll('.box-header-fields > div');
+    expect(
+      Array.from(fields, (field) => field.querySelector('dt')?.textContent),
+    ).toEqual([
+      'Emplacement',
+      'Jour de relevé',
+      'Température (°C)',
+      'Salinité (PSU)',
+      'Premier relevé',
+    ]);
+    expect(
+      Array.from(
+        fields,
+        (field) => field.firstElementChild?.nextElementSibling?.tagName,
+      ),
+    ).toEqual(Array(5).fill('DD'));
+  });
+
+  it.each(layouts)(
+    'renders the %s admin weekday value over a labeled native select',
+    (layout) => {
+      const { container } = renderHeader({
+        layout,
+        plannedWeekday: {
+          label: 'Jour de relevé',
+          value: 'mercredi',
+          editor: { boxId: 7, value: 3, locale: 'fr-FR', onSave: vi.fn() },
+        },
+      });
+      const select = screen.getByRole('combobox', { name: 'Jour de relevé' });
+      expect(select.tagName).toBe('SELECT');
+      expect(select.classList.contains('box-planned-weekday-select')).toBe(
+        true,
+      );
+      const display = container.querySelector('.box-planned-weekday-value');
+      expect(display?.textContent).toBe('mercredi');
+      expect(display?.querySelector('svg')).not.toBeNull();
+      expect(select.closest('dd')).toBe(display?.closest('dd'));
+    },
+  );
+
+  it('shows no select or chevron to a reader', () => {
+    const { container } = renderHeader();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(container.querySelector('.box-planned-weekday-value')).toBeNull();
+    expect(fieldValue('Jour de relevé')).toBe('Aucun');
+  });
+
+  it.each([
+    ['alive', 'Actif'],
+    ['warning', 'À vérifier'],
+    ['dead', 'Inactive'],
+  ] as const)(
+    'marks the header border as %s and keeps a text alternative',
+    (statusTone, statusLabel) => {
+      const { container } = renderHeader({ statusTone, statusLabel });
+      expect(container.querySelector('header')?.getAttribute('data-tone')).toBe(
+        statusTone,
+      );
+      expect(container.querySelector('.box-tracking-rule')).toBeNull();
+      expect(
+        screen
+          .getByText(`Suivi : ${statusLabel}`)
+          .classList.contains('sr-only'),
+      ).toBe(true);
+    },
+  );
+
   it('keeps recorded zero distinct from a missing reading', () => {
     renderHeader({ salinityPsu: 0, temperatureC: 0 });
-    expect(fieldValue('Salinité')).toBe('0.0');
-    expect(fieldValue('Température')).toBe('0.0°C');
+    expect(fieldValue('Salinité (PSU)')).toBe('0.0');
+    expect(fieldValue('Température (°C)')).toBe('0.0');
     cleanup();
     renderHeader({ salinityPsu: null, temperatureC: undefined });
-    expect(fieldValue('Salinité')).toBe('-');
-    expect(fieldValue('Température')).toBe('-');
+    expect(fieldValue('Salinité (PSU)')).toBe('-');
+    expect(fieldValue('Température (°C)')).toBe('-');
   });
 
   for (const [language, none] of [
@@ -161,25 +257,28 @@ describe('BoxHeader fields', () => {
     });
   }
 
-  it('opens the location and record day only when they are actionable', () => {
+  it('applies the shared link style only to the zone name', () => {
     const openZone = vi.fn();
-    const editDay = vi.fn();
     renderHeader({
-      location: { label: 'Emplacement', value: 'Rack', onActivate: openZone },
-      plannedWeekday: {
-        label: 'Jour de relevé',
-        value: 'mercredi',
-        onActivate: editDay,
+      location: {
+        label: 'Emplacement',
+        value: 'Rack',
+        href: '/zones/4',
+        onNavigate: openZone,
       },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Rack/ }));
-    fireEvent.click(screen.getByRole('button', { name: /mercredi/ }));
+    const zone = screen.getByRole('link', { name: 'Rack' });
+    expect(zone.getAttribute('href')).toBe('/zones/4');
+    expect(zone.classList.contains('entity-link')).toBe(true);
+    // A modified click keeps the browser behavior (new tab or window).
+    expect(fireEvent.click(zone, { ctrlKey: true })).toBe(true);
+    expect(openZone).not.toHaveBeenCalled();
+    expect(fireEvent.click(zone)).toBe(false);
     expect(openZone).toHaveBeenCalledTimes(1);
-    expect(editDay).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /Salinité/ })).toBeNull();
+    expect(screen.getByText('Emplacement').closest('a')).toBeNull();
   });
 
-  it('keeps the code as an upright heading without the old page label', () => {
+  it('keeps the code as a focusable heading without the old page label', () => {
     renderHeader();
     const heading = screen.getByRole('heading', { name: 'DEMO-AAU-1.001' });
     expect(heading.tabIndex).toBe(-1);
@@ -187,21 +286,75 @@ describe('BoxHeader fields', () => {
     expect(screen.queryByText('Fiche de la boîte')).toBeNull();
   });
 
-  it('links the species name to the member species page with the shared box-link class', () => {
-    const onOpenSpecies = vi.fn();
-    renderHeader({ speciesId: 7, onOpenSpecies });
-    const link = screen.getByRole('link', { name: 'Aurelia aurita' });
-    expect(link.getAttribute('href')).toBe('/species/7');
-    expect(link.classList.contains('box-tracking-preview-link')).toBe(true);
-    fireEvent.click(link);
-    expect(onOpenSpecies).toHaveBeenCalledWith(7);
+  it('draws no status band, dot or chip', () => {
+    const { container } = renderHeader();
+    expect(container.querySelector('header')?.hasAttribute('data-status')).toBe(
+      false,
+    );
+    expect(container.querySelector('.box-life-status')).toBeNull();
   });
+});
 
-  it('keeps the species name as plain text without a species id', () => {
-    renderHeader();
-    expect(screen.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
-    expect(screen.getByText('Aurelia aurita')).toBeTruthy();
-  });
+describe('BoxHeader species and DNA', () => {
+  for (const layout of layouts) {
+    it(`links the species on ${layout} only when a page is available`, () => {
+      const openSpecies = vi.fn();
+      renderHeader({ layout });
+      expect(screen.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
+      expect(
+        screen
+          .getByText('Aurelia aurita')
+          .classList.contains('box-species-name'),
+      ).toBe(true);
+      cleanup();
+      renderHeader({
+        layout,
+        speciesHref: '/species/3',
+        onOpenSpecies: openSpecies,
+      });
+      const link = screen.getByRole('link', { name: 'Aurelia aurita' });
+      expect(link.getAttribute('href')).toBe('/species/3');
+      expect(link.classList.contains('box-species-name')).toBe(true);
+      expect(link.classList.contains('entity-link')).toBe(true);
+      const codeLine = screen
+        .getByRole('heading', { name: 'DEMO-AAU-1.001' })
+        .closest('.box-code-line');
+      expect(codeLine?.nextElementSibling).toBe(link.parentElement);
+      expect(codeLine?.contains(link)).toBe(false);
+      fireEvent.click(link);
+      expect(openSpecies).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  for (const layout of layouts) {
+    it(`keeps the DNA badge next to the code clickable on ${layout}`, () => {
+      const t = createTranslator('fr');
+      const { container } = renderHeader({
+        layout,
+        dnaBadge: (
+          <DnaValidationBadge
+            validation={null}
+            canEdit
+            onMutate={vi.fn()}
+            onReload={vi.fn()}
+            isOperationCurrent={() => true}
+            confirmAction={vi.fn()}
+            t={t}
+          />
+        ),
+      });
+      const badge = container.querySelector<HTMLButtonElement>(
+        '.box-code-line .dna-validation-badge',
+      );
+      expect(badge?.tagName).toBe('BUTTON');
+      expect(badge?.disabled).toBe(false);
+      expect(badge?.classList.contains('entity-link')).toBe(true);
+      expect(badge?.getAttribute('aria-label')).toBe(t('dnaMissing'));
+      expect(badge?.textContent).toBe('');
+      fireEvent.click(badge as HTMLButtonElement);
+      expect(screen.getByRole('dialog')).toBeDefined();
+    });
+  }
 });
 
 describe('BoxHeader QR and actions', () => {
@@ -240,102 +393,101 @@ describe('BoxHeader QR and actions', () => {
       ).toEqual(
         active
           ? ['QR code label', 'Move', 'Transplanting', 'Disable tracking']
-          : ['QR code label', 'Move', 'Enable tracking'],
+          : ['Move', 'Enable tracking'],
       );
     });
   }
 
-  for (const active of [true, false]) {
-    it(`tablet uses labeled move and subculture, icon-only tracking (${active ? 'active' : 'inactive'})`, () => {
-      const { onAction, container } = renderHeader({
-        layout: 'tablet',
-        active,
-        language: 'en',
-      });
-      const move = screen.getByRole('button', { name: 'Move' });
-      expect(move.title).toBe('Move');
-      expect(within(move).getByText('Move')).toBeDefined();
-      expect(container.querySelector('.lucide-route')).not.toBeNull();
-      const tracking = screen.getByRole('button', {
-        name: active ? 'Disable tracking' : 'Enable tracking',
-      });
-      expect(tracking.textContent).toBe('');
-      expect(
-        tracking.querySelector(
-          active ? '.lucide-circle-pause' : '.lucide-circle-play',
-        ),
-      ).not.toBeNull();
-      if (active) {
-        fireEvent.click(screen.getByRole('button', { name: 'Transplanting' }));
-        expect(onAction).toHaveBeenCalledWith('subculture');
-      } else {
-        expect(
-          screen.queryByRole('button', { name: 'Transplanting' }),
-        ).toBeNull();
+  for (const layout of ['desktop', 'tablet'] as const) {
+    it(`${layout} shows text buttons and puts deactivation in the more menu`, () => {
+      const { container, onAction } = renderHeader({ layout });
+      for (const name of ['Déplacer', 'Repiquer']) {
+        const button = screen.getByRole('button', { name });
+        expect(button.textContent).toBe(name);
+        expect(button.querySelector('svg')).toBeNull();
       }
-      fireEvent.click(move);
-      fireEvent.click(tracking);
-      expect(onAction).toHaveBeenCalledWith('move');
+      expect(
+        screen.queryByRole('button', { name: 'Désactiver le suivi' }),
+      ).toBeNull();
+      const more = screen.getByRole('button', {
+        name: 'Plus d’actions DEMO-AAU-1.001',
+      });
+      expect(more.closest('.box-header-more')).not.toBeNull();
+      expect(more.querySelector('.lucide-ellipsis')).not.toBeNull();
+      fireEvent.click(more);
+      const items = screen.getAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Désactiver le suivi',
+      ]);
+      expect(items[0].classList.contains('is-danger')).toBe(true);
+      fireEvent.click(items[0]);
       expect(onAction).toHaveBeenCalledWith('tracking');
-      expect(screen.queryByRole('button', { name: /^Actions / })).toBeNull();
+      expect(
+        container.querySelector('.lucide-route, .lucide-git-fork'),
+      ).toBeNull();
+    });
+
+    it(`${layout} shows reactivation as a plain button without a more menu`, () => {
+      const { onAction } = renderHeader({ layout, active: false });
+      const reactivate = screen.getByRole('button', {
+        name: 'Réactiver le suivi',
+      });
+      expect(reactivate.querySelector('svg')).toBeNull();
+      expect(reactivate.classList.contains('activate-box-trigger')).toBe(true);
+      expect(
+        screen.queryByRole('button', { name: /^Plus d’actions/ }),
+      ).toBeNull();
+      fireEvent.click(reactivate);
+      expect(onAction).toHaveBeenCalledWith('tracking');
     });
   }
 
-  it('tablet labels move and subculture in French with 20 px glyphs and a 36 px tracking glyph', () => {
-    const { container } = renderHeader({ layout: 'tablet' });
-    for (const name of ['Déplacer', 'Repiquer']) {
-      const button = screen.getByRole('button', { name });
-      expect(button.title).toBe(name);
-      expect(button.getAttribute('type')).toBe('button');
-      expect(button.querySelector('svg')?.getAttribute('width')).toBe('20');
-      expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
-        'true',
-      );
-    }
-    const tracking = screen.getByRole('button', {
-      name: 'Désactiver le suivi',
-    });
-    expect(tracking.querySelector('svg')?.getAttribute('width')).toBe('36');
+  it('desktop uses the shared secondary button style', () => {
+    const { container } = renderHeader({ layout: 'desktop', active: false });
+    for (const hook of ['.move-trigger', '.activate-box-trigger'])
+      expect(
+        container.querySelector(hook)?.classList.contains('secondary-button'),
+      ).toBe(true);
+  });
+
+  it('tablet uses the desktop action buttons and a separate QR tile', () => {
+    const { container } = renderHeader({ layout: 'tablet', language: 'en' });
+    const buttons = container.querySelectorAll('.box-header-actions > button');
     expect(
-      container.querySelectorAll('.lucide-git-fork, .lucide-route'),
-    ).toHaveLength(2);
-  });
-
-  it('tablet keeps tracking visible but disabled while saving', () => {
-    renderHeader({ layout: 'tablet', busy: true, language: 'en' });
-    const tracking = screen.getByRole('button', { name: 'Saving...' });
-    expect((tracking as HTMLButtonElement).disabled).toBe(true);
+      Array.from(buttons, (button) =>
+        button.classList.contains('secondary-button'),
+      ),
+    ).toEqual([true, true]);
+    expect(Array.from(buttons, (button) => button.textContent)).toEqual([
+      'Move',
+      'Transplanting',
+    ]);
     expect(
-      (screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
+      container.querySelector('.box-header-actions .box-header-more'),
+    ).not.toBeNull();
   });
 
-  it('desktop keeps labeled buttons and the distinct tracking treatment', () => {
-    const { container, onAction } = renderHeader({ layout: 'desktop' });
-    expect(container.querySelector('.move-trigger')?.textContent).toBe(
-      'Déplacer',
+  it('desktop disables deactivation while saving and blocks its callback', () => {
+    const { onAction } = renderHeader({ layout: 'desktop', busy: true });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Plus d’actions DEMO-AAU-1.001' }),
     );
-    expect(container.querySelector('.subculture-trigger')).not.toBeNull();
-    const tracking = container.querySelector<HTMLButtonElement>(
-      '.archive-box-trigger',
-    );
-    expect(tracking?.disabled).toBe(false);
-    fireEvent.click(tracking as HTMLButtonElement);
-    expect(onAction).toHaveBeenCalledWith('tracking');
-    expect(container.querySelector('.row-action-menu-trigger')).toBeNull();
+    const item = screen.getByRole('menuitem', { name: 'Enregistrement...' });
+    expect((item as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(item);
+    expect(onAction).not.toHaveBeenCalledWith('tracking');
   });
 
-  it('desktop shows the reactivate treatment and the busy state', () => {
+  it('desktop disables reactivation while saving', () => {
     const { container } = renderHeader({
       layout: 'desktop',
       active: false,
       busy: true,
     });
-    const tracking = container.querySelector<HTMLButtonElement>(
-      '.activate-box-trigger',
-    );
-    expect(tracking?.disabled).toBe(true);
+    expect(
+      container.querySelector<HTMLButtonElement>('.activate-box-trigger')
+        ?.disabled,
+    ).toBe(true);
   });
 
   for (const layout of layouts) {
@@ -357,7 +509,7 @@ describe('BoxHeader permission and busy variants', () => {
       busy: true,
       language: 'en',
     });
-    expect(container.querySelector('.box-tablet-actions')).toBeNull();
+    expect(container.querySelector('.box-header-actions')).toBeNull();
     expect(container.querySelector('.move-trigger')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }));
     const tracking = screen.getByRole('menuitem', { name: 'Saving...' });
@@ -376,19 +528,11 @@ describe('BoxHeader permission and busy variants', () => {
         language: 'en',
       });
       expect(screen.queryByTestId('qr-label')).toBeNull();
-      if (layout === 'phone') {
-        fireEvent.click(
-          screen.getByRole('button', { name: /DEMO-AAU-1\.001$/ }),
-        );
-        expect(
-          screen.getAllByRole('menuitem').map((item) => item.textContent),
-        ).toEqual(['Disable tracking']);
-      } else {
-        expect(
-          screen.getByRole('button', { name: 'Disable tracking' }),
-        ).toBeDefined();
-        expect(container.querySelectorAll('button')).toHaveLength(1);
-      }
+      expect(container.querySelectorAll('button')).toHaveLength(1);
+      fireEvent.click(container.querySelector('button') as HTMLButtonElement);
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual(['Disable tracking']);
     });
 
     it(`no QR on ${layout} keeps move and subculture without a QR control`, () => {

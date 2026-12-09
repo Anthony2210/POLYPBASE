@@ -5,7 +5,7 @@ import {
   type MutableRefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical } from 'lucide-react';
+import { MoreHorizontal, MoreVertical } from 'lucide-react';
 
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 
@@ -22,6 +22,8 @@ export interface RowActionMenuProps<TAction extends string> {
   onAction: (action: TAction) => void;
   ariaLabel: string;
   triggerRef?: MutableRefObject<HTMLButtonElement | null>;
+  /** Vertical dots by default; horizontal next to a row of buttons. */
+  orientation?: 'vertical' | 'horizontal';
 }
 
 export function RowActionMenu<TAction extends string>({
@@ -30,6 +32,7 @@ export function RowActionMenu<TAction extends string>({
   onAction,
   ariaLabel,
   triggerRef,
+  orientation = 'vertical',
 }: RowActionMenuProps<TAction>) {
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback((restoreFocus = false) => {
@@ -68,7 +71,11 @@ export function RowActionMenu<TAction extends string>({
           }
         }}
       >
-        <MoreVertical size={18} aria-hidden="true" />
+        {orientation === 'horizontal' ? (
+          <MoreHorizontal size={18} aria-hidden="true" />
+        ) : (
+          <MoreVertical size={18} aria-hidden="true" />
+        )}
       </button>
       {isOpen
         ? createPortal(

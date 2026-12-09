@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,11 +7,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../api/client';
+import * as boxHistory from '../hooks/useBoxHistory';
 import { createTranslator } from '../i18n';
 import type { BoxDetail, BoxItem, ThermalZone, UserProfile } from '../types';
+import type { HistoryEvent } from '../utils/boxHistory';
 import BoxPage from './BoxPage';
 
 // jsdom does not implement window.matchMedia, which the layout hooks query
@@ -143,12 +148,18 @@ function renderBoxPage({
   profile = makeProfile(),
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
+  onOpenSpecies = vi.fn(),
+  onUpdatePlannedWeekday = vi.fn(),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
   profile?: UserProfile;
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
+  onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
+  onUpdatePlannedWeekday?: ComponentProps<
+    typeof BoxPage
+  >['onUpdatePlannedWeekday'];
 } = {}) {
   const { container } = render(
     // App mounts BoxPage inside a Suspense boundary for its lazy insights
@@ -169,7 +180,7 @@ function renderBoxPage({
         onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
         onMutateDnaValidation={vi.fn()}
         onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
-        onUpdatePlannedWeekday={vi.fn()}
+        onUpdatePlannedWeekday={onUpdatePlannedWeekday}
         onCreateSubculture={vi.fn()}
         onMoveBox={vi.fn(async () => makeBoxDetail())}
         onDeactivateBox={onDeactivateBox}
@@ -179,7 +190,7 @@ function renderBoxPage({
         onMeasurementPrefillConsumed={vi.fn()}
         onOpenBox={vi.fn()}
         onOpenZone={vi.fn()}
-        onOpenSpecies={vi.fn()}
+        onOpenSpecies={onOpenSpecies}
         onAddQrLabel={vi.fn()}
         onBack={vi.fn()}
         onOpenQrLabelSelection={vi.fn()}
@@ -210,10 +221,10 @@ describe('BoxPage header', () => {
     expect(header.getByText('Aurelia aurita')).toBeDefined();
     expect(header.getByText('Emplacement')).toBeDefined();
     expect(header.getByText('Armoire 4')).toBeDefined();
-    expect(header.getByText('Salinité')).toBeDefined();
+    expect(header.getByText('Salinité (PSU)')).toBeDefined();
     expect(header.getByText('31.0')).toBeDefined();
-    expect(header.getByText('Température')).toBeDefined();
-    expect(header.getByText('24.5°C')).toBeDefined();
+    expect(header.getByText('Température (°C)')).toBeDefined();
+    expect(header.getByText('24.5')).toBeDefined();
   });
 
   it('renders the summary without a zone and still no zone salinity', async () => {
@@ -223,7 +234,7 @@ describe('BoxPage header', () => {
     });
     expect(header.queryByText('Sal. armoire')).toBeNull();
     expect(header.getByText('Sans emplacement')).toBeDefined();
-    const salinityField = header.getByText('Salinité').parentElement;
+    const salinityField = header.getByText('Salinité (PSU)').parentElement;
     expect(salinityField).not.toBeNull();
     expect(within(salinityField as HTMLElement).getByText('-')).toBeDefined();
   });
@@ -234,6 +245,15 @@ describe('BoxPage header', () => {
     });
     const dayField = header.getByText('Jour de relevé').parentElement;
     expect(within(dayField as HTMLElement).getByText('Aucun')).toBeDefined();
+  });
+
+  it('shows the server’s first record date, not the creation date', async () => {
+    const header = await renderBoxPage({
+      box: makeBox({ first_measurement_on: '2026-11-07' }),
+    });
+    const dateField = header.getByText('Premier relevé')
+      .parentElement as HTMLElement;
+    expect(dateField.querySelector('dd')?.textContent).toBe('7 nov. 2026');
   });
 
   it('drops the small "Fiche de la boîte" label and keeps the code as the focus heading', async () => {
@@ -262,12 +282,302 @@ describe('BoxPage header actions by layout', () => {
     cleanup();
   });
 
+  it.each(['admin', 'lab_technician', 'viewer'] as const)(
+    'uses the server DNA capability for a %s with existing proof',
+    async (role) => {
+      const profile = makeProfile();
+      profile.memberships[0].role = role;
+      const box = {
+        ...makeBox(),
+        can_edit_dna_validation: role !== 'viewer',
+        dna_validation: {
+          id: 1,
+          evidence_url: 'https://example.test/demo-proof',
+          revision: 1,
+          created_by: 'Demo account',
+          created_at: '2026-11-01T10:00:00Z',
+        },
+      };
+      const header = await renderBoxPage({ box, profile });
+      const proof = header.queryByRole('button', { name: /ADN.*validée/i });
+      if (role === 'viewer') {
+        expect(proof).toBeNull();
+        const icon = header.getByRole('img', { name: /ADN.*validée/i });
+        expect(icon.textContent).toBe('');
+        fireEvent.click(icon);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        return;
+      }
+      fireEvent.click(proof as HTMLButtonElement);
+      expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe(
+        'true',
+      );
+      expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+        'https://example.test/demo-proof',
+      );
+    },
+  );
+
+  it.each(
+    (['admin', 'lab_technician'] as const).flatMap((role) =>
+      (['desktop', 'tablet', 'phone'] as const).map(
+        (device) => [role, device] as const,
+      ),
+    ),
+  )(
+    'opens the original add-proof URL dialog for %s on %s',
+    async (role, device) => {
+      layout = device;
+      const profile = makeProfile();
+      profile.memberships[0].role = role;
+      const header = await renderBoxPage({
+        profile,
+        box: {
+          ...makeBox(),
+          dna_validation: null,
+          can_edit_dna_validation: true,
+        } as BoxDetail,
+      });
+      const icon = header.getByRole('button', {
+        name: 'Validation ADN : non renseignée',
+      });
+      expect(icon.getAttribute('title')).toBe(
+        'Validation ADN : non renseignée',
+      );
+      expect(icon.textContent).toBe('');
+      await userEvent.setup().click(icon);
+      const dialog = screen.getByRole('dialog', {
+        name: 'Ajouter une preuve ADN',
+      });
+      const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+      expect(input.type).toBe('url');
+      expect(input.value).toBe('');
+      expect(document.activeElement).toBe(input);
+      await userEvent.setup().type(input, 'https://example.test/demo-proof');
+      expect(input.value).toBe('https://example.test/demo-proof');
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'shows all active info and actions on %s',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({ profile: admin() });
+      for (const label of [
+        'Emplacement',
+        'Jour de relevé',
+        'Température (°C)',
+        'Salinité (PSU)',
+        'Premier relevé',
+      ]) {
+        expect(header.getByText(label)).toBeDefined();
+      }
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'hides inactive info and movement while keeping reactivation on %s',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        box: makeBox({ status: 'inactive' }),
+        profile: admin(),
+      });
+      for (const label of [
+        'Emplacement',
+        'Jour de relevé',
+        'Température (°C)',
+        'Salinité (PSU)',
+      ]) {
+        expect(header.queryByText(label)).toBeNull();
+      }
+      expect(header.getByText('Premier relevé')).toBeDefined();
+      if (device === 'phone') {
+        await userEvent
+          .setup()
+          .click(header.getByRole('button', { name: /Actions/ }));
+        expect(screen.queryByRole('menuitem', { name: 'Déplacer' })).toBeNull();
+        expect(
+          screen.getByRole('menuitem', { name: 'Réactiver le suivi' }),
+        ).toBeDefined();
+      } else {
+        expect(header.queryByRole('button', { name: 'Déplacer' })).toBeNull();
+        expect(
+          header.getByRole('button', { name: 'Réactiver le suivi' }),
+        ).toBeDefined();
+      }
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'offers the weekday select in the %s admin header',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        profile: admin(),
+        box: makeBox({ planned_weekday: 3 }),
+      });
+      const select = header.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Jour de relevé',
+      });
+      expect(select.value).toBe('3');
+      expect(Array.from(select.options, (option) => option.label)).toEqual([
+        'Aucun',
+        'lundi',
+        'mardi',
+        'mercredi',
+        'jeudi',
+        'vendredi',
+        'samedi',
+        'dimanche',
+      ]);
+    },
+  );
+
+  it.each(['lab_technician', 'viewer', 'foreign_admin'] as const)(
+    'renders plain weekday text for %s',
+    async (role) => {
+      const profile = role === 'foreign_admin' ? admin() : makeProfile();
+      if (role === 'foreign_admin')
+        profile.active_organization = { ...organization, id: 2 };
+      else profile.memberships[0].role = role;
+      const header = await renderBoxPage({
+        profile,
+        box: makeBox({ planned_weekday: 3 }),
+      });
+      expect(header.queryByRole('combobox')).toBeNull();
+      expect(header.getByText('mercredi').tagName).toBe('DD');
+    },
+  );
+
+  it('saves a selection once and clears feedback on success', async () => {
+    let complete!: () => void;
+    const onUpdatePlannedWeekday = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve;
+        }),
+    );
+    const header = await renderBoxPage({
+      profile: admin(),
+      box: makeBox({ planned_weekday: 3 }),
+      onUpdatePlannedWeekday,
+    });
+    const select = header.getByRole<HTMLSelectElement>('combobox');
+    fireEvent.change(select, { target: { value: '5' } });
+    expect(select.value).toBe('5');
+    expect(select.disabled).toBe(true);
+    expect(select.getAttribute('aria-busy')).toBe('true');
+    expect(header.getByRole('status').textContent).toBe('');
+    fireEvent.change(select, { target: { value: '7' } });
+    expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, 5);
+    await act(async () => complete());
+    expect(select.disabled).toBe(false);
+    expect(header.getByRole('status').textContent).toBe('');
+    expect(header.queryByText('Jour de relevé enregistré.')).toBeNull();
+  });
+
+  it.each([
+    [new Error('Offline'), 'Impossible d’enregistrer le jour de relevé.'],
+    [new ApiError(403, 'Forbidden'), /Merci de contacter un administrateur/],
+  ] as const)(
+    'restores the previous day and reports a translated error (%s)',
+    async (error, message) => {
+      const onUpdatePlannedWeekday = vi.fn().mockRejectedValue(error);
+      const header = await renderBoxPage({
+        profile: admin(),
+        box: makeBox({ planned_weekday: 3 }),
+        onUpdatePlannedWeekday,
+      });
+      const select = header.getByRole<HTMLSelectElement>('combobox');
+      fireEvent.change(select, { target: { value: '' } });
+      expect(onUpdatePlannedWeekday).toHaveBeenCalledExactlyOnceWith(17, null);
+      await waitFor(() =>
+        expect(header.getByRole('status').textContent).toMatch(message),
+      );
+      expect(select.value).toBe('3');
+      expect(select.disabled).toBe(false);
+    },
+  );
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'omits the last movement card and keeps the remaining sections on %s',
+    async (device) => {
+      layout = device;
+      await renderBoxPage({
+        profile: admin(),
+        box: {
+          ...makeBox(),
+          movements: [
+            {
+              id: 8,
+              kind: 'ordinary',
+              moved_at: '2026-11-18T10:00:00Z',
+              notes: 'Demo move',
+              from_thermal_zone: { id: 1, name: 'Demo origin' },
+              to_thermal_zone: { id: 2, name: 'Armoire 4' },
+            },
+          ],
+        } as BoxDetail,
+      });
+      expect(
+        screen.queryByRole('heading', { name: 'Dernier déplacement' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('tab', {
+          name: createTranslator('fr')('analysisTabMovements'),
+        }),
+      ).toBeDefined();
+    },
+  );
+
+  it.each(['active', 'pending_review', 'inactive'])(
+    'shows the desktop QR only for an active or pending box (%s)',
+    async (status) => {
+      layout = 'desktop';
+      const box = {
+        ...makeBox({ status }),
+        qr_image_url: '/api/boxes/17/qr.svg',
+        scan_url: '/bac/demo-box',
+      };
+      const header = await renderBoxPage({ box, profile: admin() });
+      const qr = header.queryByRole('button', { name: /QR.*ATL-AAU-1\.001/ });
+      if (status === 'inactive') {
+        expect(qr).toBeNull();
+        expect(
+          header
+            .getByRole('heading', { name: 'ATL-AAU-1.001' })
+            .closest('header')
+            ?.querySelector('.box-header-tools'),
+        ).toBeNull();
+      } else {
+        expect(qr?.classList.contains('box-hero-qr')).toBe(true);
+      }
+    },
+  );
+
+  it('offers no QR action for an inactive box on the phone', async () => {
+    layout = 'phone';
+    const box = {
+      ...makeBox({ status: 'inactive' }),
+      qr_image_url: '/api/boxes/17/qr.svg',
+      scan_url: '/bac/demo-box',
+    };
+    const header = await renderBoxPage({ box, profile: admin() });
+    fireEvent.click(header.getByRole('button', { name: /ATL-AAU-1\.001$/ }));
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Réactiver le suivi']);
+  });
+
   it('desktop deactivation asks for confirmation before calling the API', async () => {
     layout = 'desktop';
     const onDeactivateBox = vi.fn(async () => {});
     const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    // Deactivation is destructive: it sits behind the more-actions menu.
+    fireEvent.click(header.getByRole('button', { name: /^Plus d’actions / }));
     fireEvent.click(
-      header.getByRole('button', { name: 'Désactiver le suivi' }),
+      screen.getByRole('menuitem', { name: 'Désactiver le suivi' }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Désactiver la boîte')).toBeDefined();
@@ -290,8 +600,10 @@ describe('BoxPage header actions by layout', () => {
     layout = 'desktop';
     const onDeactivateBox = vi.fn(async () => {});
     const header = await renderBoxPage({ profile: admin(), onDeactivateBox });
+    // Deactivation is destructive: it sits behind the more-actions menu.
+    fireEvent.click(header.getByRole('button', { name: /^Plus d’actions / }));
     fireEvent.click(
-      header.getByRole('button', { name: 'Désactiver le suivi' }),
+      screen.getByRole('menuitem', { name: 'Désactiver le suivi' }),
     );
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
@@ -310,7 +622,7 @@ describe('BoxPage header actions by layout', () => {
     const reactivate = header.getByRole('button', {
       name: 'Réactiver le suivi',
     });
-    expect(reactivate.className).toBe('activate-box-trigger');
+    expect(reactivate.classList.contains('activate-box-trigger')).toBe(true);
     fireEvent.click(reactivate);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Réactiver la boîte')).toBeDefined();
@@ -319,6 +631,90 @@ describe('BoxPage header actions by layout', () => {
     ).toBeDefined();
     expect(onReactivateBox).not.toHaveBeenCalled();
   });
+
+  for (const device of ['desktop', 'tablet', 'phone'] as const) {
+    it.each(['admin', 'lab_technician', 'viewer'] as const)(
+      `links an active %s to the member species page on ${device}`,
+      async (role) => {
+        layout = device;
+        const profile = makeProfile();
+        profile.memberships = profile.memberships.map((membership) => ({
+          ...membership,
+          role,
+        }));
+        const onOpenSpecies = vi.fn();
+        const header = await renderBoxPage({ profile, onOpenSpecies });
+        const link = header.getByRole('link', { name: 'Aurelia aurita' });
+        expect(link.getAttribute('href')).toBe(
+          `/species/${makeBox().species.id}`,
+        );
+        fireEvent.click(link);
+        expect(onOpenSpecies).toHaveBeenCalledWith(makeBox().species.id);
+      },
+    );
+  }
+
+  it.each(['admin', 'lab_technician', 'viewer'] as const)(
+    'offers correction only for the latest movement to %s when permitted',
+    async (role) => {
+      const profile = makeProfile();
+      profile.memberships = profile.memberships.map((membership) => ({
+        ...membership,
+        role,
+      }));
+      const movements: BoxDetail['movements'] = [1, 2].map((id) => ({
+        id,
+        kind: 'ordinary',
+        revision: 1,
+        has_origin_link: true,
+        has_destination_link: true,
+        from_thermal_zone: makeZone({ id: 8, name: 'Origin' }),
+        to_thermal_zone: makeZone(),
+        moved_at: `2026-11-${id === 1 ? '07' : '14'}T10:00:00Z`,
+        notes: `Movement ${id}`,
+        user: null,
+        user_identity: null,
+      }));
+      const events: HistoryEvent[] = movements.map((movement) => ({
+        id: `movement:${movement.id}`,
+        kind: 'ordinary',
+        temporal_precision: 'exact',
+        occurred_at: movement.moved_at,
+        iso_year: 2026,
+        iso_week: movement.id === 1 ? 45 : 46,
+        from_thermal_zone: movement.from_thermal_zone,
+        to_thermal_zone: movement.to_thermal_zone,
+        actor: null,
+        provenance: 'box_movement',
+        evidence: {},
+        reconciliation_status: 'recorded',
+        recorded_movement_id: movement.id,
+        can_correct: true,
+        notes: movement.notes,
+      }));
+      const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+        events,
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      });
+      try {
+        const box = { ...makeBoxDetail(), movements, locations: [] };
+        await renderBoxPage({ box, profile });
+        await userEvent.click(screen.getByRole('tab', { name: /mouvements/i }));
+        const latest = screen.getByText('Movement 2').closest('li');
+        const older = screen.getByText('Movement 1').closest('li');
+        if (!latest || !older) throw new Error('Missing movement rows');
+        const action = { name: 'Corriger ce mouvement' };
+        expect(within(older).queryByRole('button', action)).toBeNull();
+        expect(within(latest).queryAllByRole('button', action)).toHaveLength(
+          role === 'viewer' ? 0 : 1,
+        );
+      } finally {
+        history.mockRestore();
+      }
+    },
+  );
 
   it('phone read-only viewers get no menu, QR or mutation control in the header', async () => {
     layout = 'phone';
@@ -334,16 +730,17 @@ describe('BoxPage header actions by layout', () => {
         ],
       }),
     });
-    // Only the location link stays: it navigates and changes nothing.
-    expect(
-      header.queryAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['EmplacementArmoire 4']);
+    // Both links navigate without changing box data.
+    expect(header.queryAllByRole('button')).toEqual([]);
+    expect(header.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      ['Aurelia aurita', 'Armoire 4'],
+    );
     // Every field is still visible.
     for (const label of [
       'Emplacement',
       'Jour de relevé',
-      'Salinité',
-      'Température',
+      'Salinité (PSU)',
+      'Température (°C)',
     ])
       expect(header.getByText(label)).toBeDefined();
   });

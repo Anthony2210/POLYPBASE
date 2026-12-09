@@ -228,7 +228,7 @@ export default function OverviewView({
     const speciesId = box.species_id;
     return speciesId != null ? (
       <a
-        className="box-tracking-preview-link"
+        className="entity-link box-species-name"
         href={memberSpeciesPath(speciesId)}
         onClick={(event) =>
           followOverviewLink(event, () => onOpenSpecies(speciesId))
@@ -395,7 +395,7 @@ export default function OverviewView({
                               {grouping === 'location' ? (
                                 <small className="overview-zone-label">
                                   {entry.box.planned_weekday == null
-                                    ? t('plannedWeekdayNone')
+                                    ? t('plannedWeekdayValueNone')
                                     : formatWeekdayName(
                                         entry.box.planned_weekday,
                                         getLanguageLocale(language),

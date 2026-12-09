@@ -6,11 +6,16 @@ export function createOneDecimalFormatter(locale?: string): Intl.NumberFormat {
   });
 }
 
-export function formatTemperature(value: string | number | null | undefined) {
+export function formatTemperature(
+  value: string | number | null | undefined,
+  { includeUnit = true } = {},
+) {
   if (value === null || value === undefined || value === '') return '-';
   const numericValue =
     typeof value === 'number' ? value : Number.parseFloat(value);
-  return Number.isFinite(numericValue) ? `${numericValue.toFixed(1)}°C` : '-';
+  return Number.isFinite(numericValue)
+    ? `${numericValue.toFixed(1)}${includeUnit ? '°C' : ''}`
+    : '-';
 }
 
 /** Signed difference in °C, without its unit. A rounded zero has no sign. */

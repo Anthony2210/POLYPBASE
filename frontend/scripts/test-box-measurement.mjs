@@ -376,7 +376,7 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
   );
   const summarySource = appSource.slice(
     summaryStart,
-    appSource.indexOf('\n        </section>', summaryStart),
+    appSource.indexOf('\n          </section>', summaryStart),
   );
   assert.notEqual(summaryStart, -1);
   assert.match(
@@ -521,7 +521,7 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   );
   assert.match(
     css,
-    /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "movement" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,
+    /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,
   );
   assert.match(
     css,

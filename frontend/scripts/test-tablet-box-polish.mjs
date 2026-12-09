@@ -8,7 +8,6 @@ import {
   boxAst as ast,
   boxSource as source,
 } from './app-operation-test-harness.mjs';
-import { resolveControlSizes } from './resolve-style-values.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const exports = {};
@@ -158,44 +157,16 @@ test('quick buttons expose the salinity accessible label and never submit the fo
   }
   assert.deepEqual(additions, [20, 33]);
 });
-test('tablet header keeps its touch targets and moves its tools under the identity when narrow', () => {
+test('tablet header shares the non-phone identity and action tracks', () => {
   const header = readBoxHeaderCss();
   const tablet = read('../src/styles/responsive/tablet.css');
   assert.doesNotMatch(
     tablet,
     /entity-header--box|box-hero-qr|box-compact-action/,
   );
-  assert.match(
-    header,
-    /\.header\[data-layout="tablet"\] \.grid \{[^}]*grid-template-areas: "identity" "tools" "fields";/,
-  );
-  assert.match(
-    header,
-    /@container box-header \(width >= 36rem\) \{[\s\S]*?\.header\[data-layout="tablet"\] \.grid \{[^}]*"identity tools" "fields fields"/,
-  );
-  assert.match(
-    header,
-    /\.tools \{[\s\S]*?display: flex;[\s\S]*?flex-wrap: wrap;/,
-  );
-  assert.match(
-    header,
-    /\.header\[data-layout="tablet"\] \.qr \{\s*width: 64px;\s*min-width: 64px;/,
-  );
-  assert.match(
-    header,
-    /\.compactAction \{[^}]*width: 64px;[^}]*min-width: 64px;[^}]*height: 64px;[^}]*min-height: 64px;/,
-  );
-  assert.match(
-    header,
-    /\.compactActionLabeled \{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;/,
-  );
-  assert.match(header, /\.subcultureGlyph \{\s*transform: rotate\(90deg\);/);
-  assert.match(header, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
-  assert.doesNotMatch(header, /display: none/);
-  assert.match(
-    resolveControlSizes(header),
-    /\.tools :global\(\.row-action-menu-trigger\) \{[^}]*width: 48px;[^}]*height: 48px;/,
-  );
+  assert.match(header, /"tools identity actions"/);
+  assert.match(header, /"tools identity"\s+"actions actions"/);
+  assert.doesNotMatch(header, /\.compactAction|display: none/);
   const boxCss = read('../src/styles/pages/box-detail.css');
   assert.match(boxCss, /quick-counts button\) \{\s*min-height: 52px/);
   assert.match(boxCss, /quick-counts button\) \{\s*min-height: 56px/);

@@ -1,22 +1,74 @@
-import { CirclePause, CirclePlay, GitFork, Route } from 'lucide-react';
-import type { MouseEvent, ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, useId } from 'react';
 
 import type { BoxStatusTone } from '../boxStatus';
 import type { Translator } from '../i18n';
+import type { PlannedWeekday } from '../types';
 import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
-import { memberSpeciesPath } from '../utils/memberSpecies';
 import type { QrLabelItem } from '../utils/qrLabels';
-import PolypbaseIcon from './PolypbaseIcon';
+import PlannedWeekdaySelect from './PlannedWeekdaySelect';
 import QrLabel from './QrLabel';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import styles from './BoxHeader.module.css';
 
-// Plain left-clicks stay in the app; modified clicks keep the browser behavior.
-function followInApp(
-  event: MouseEvent<HTMLAnchorElement>,
-  navigate: () => void,
-) {
+export type BoxHeaderAction = 'qr' | 'move' | 'subculture' | 'tracking';
+export type BoxHeaderLayout = 'desktop' | 'tablet' | 'phone';
+
+export interface BoxHeaderField {
+  label: string;
+  value: string;
+
+  /** Same-origin page the field links to (location). */
+  href?: string;
+  /** Client-side navigation for a plain click on `href`. */
+  onNavigate?: () => void;
+}
+
+export interface BoxHeaderProps {
+  layout: BoxHeaderLayout;
+  code: string;
+  speciesName: string;
+  /** The species page when the user may already open it, otherwise null. */
+  speciesHref: string | null;
+  onOpenSpecies?: () => void;
+  statusTone: BoxStatusTone;
+  /** Text alternative for the colored tracking border. */
+  statusLabel: string;
+  /** The DNA proof control or read-only state, next to the code. */
+  dnaBadge?: ReactNode;
+  /** The QR to show in the header; null when the QR action is unavailable. */
+  qr: { item: QrLabelItem; scanUrl: string } | null;
+  actions: RowActionMenuItem<BoxHeaderAction>[];
+  onAction: (action: BoxHeaderAction) => void;
+  isBoxActive: boolean;
+  date: BoxHeaderField;
+  location: BoxHeaderField;
+  plannedWeekday: {
+    label: string;
+    value: string;
+    editor?: {
+      boxId: number;
+      value: PlannedWeekday | null;
+      locale: string;
+      onSave: (weekday: PlannedWeekday | null) => Promise<void>;
+    };
+  };
+  /** Raw values: `0` is a measurement, null or undefined is no reading. */
+  salinityPsu: string | number | null | undefined;
+  temperatureC: string | number | null | undefined;
+  t: Translator;
+}
+
+type HeaderField = BoxHeaderField & {
+  key: string;
+  hook?: string;
+  controlId?: string;
+  content?: ReactNode;
+};
+
+/** Keep browser behavior for modified clicks; navigate in-app otherwise. */
+function handleLinkClick(event: MouseEvent, navigate?: () => void) {
   if (
+    !navigate ||
     event.button !== 0 ||
     event.ctrlKey ||
     event.metaKey ||
@@ -28,56 +80,21 @@ function followInApp(
   navigate();
 }
 
-export type BoxHeaderAction = 'qr' | 'move' | 'subculture' | 'tracking';
-export type BoxHeaderLayout = 'desktop' | 'tablet' | 'phone';
-
-export interface BoxHeaderField {
-  label: string;
-  value: string;
-  /** Present only when the field opens something (location, record day). */
-  onActivate?: () => void;
-}
-
-export interface BoxHeaderProps {
-  layout: BoxHeaderLayout;
-  code: string;
-  speciesName: string;
-  /** Shared Species reference; when set with onOpenSpecies, the name links to the member species page. */
-  speciesId?: number | null;
-  onOpenSpecies?: (speciesId: number) => void;
-  statusTone: BoxStatusTone;
-  /** The DNA validation badge, rendered unchanged next to the code. */
-  dnaBadge?: ReactNode;
-  /** The QR to show in the header; null when the QR action is unavailable. */
-  qr: { item: QrLabelItem; scanUrl: string } | null;
-  actions: RowActionMenuItem<BoxHeaderAction>[];
-  onAction: (action: BoxHeaderAction) => void;
-  isBoxActive: boolean;
-  isChangingBoxStatus: boolean;
-  date: BoxHeaderField;
-  location: BoxHeaderField;
-  plannedWeekday: BoxHeaderField;
-  /** Raw values: `0` is a measurement, null or undefined is no reading. */
-  salinityPsu: string | number | null | undefined;
-  temperatureC: string | number | null | undefined;
-  t: Translator;
-}
-
 // The `box-*` names next to module classes are stable hooks for the visual and
 // browser QA scripts; they carry no styles.
 export default function BoxHeader({
   layout,
   code,
   speciesName,
-  speciesId,
+  speciesHref,
   onOpenSpecies,
   statusTone,
+  statusLabel,
   dnaBadge,
   qr,
   actions,
   onAction,
   isBoxActive,
-  isChangingBoxStatus,
   date,
   location,
   plannedWeekday,
@@ -85,20 +102,103 @@ export default function BoxHeader({
   temperatureC,
   t,
 }: BoxHeaderProps) {
-  const buttonActions = actions.filter((item) => item.action !== 'qr');
-  const fields: (BoxHeaderField & { hook?: string })[] = [
-    date,
-    { ...location, hook: 'box-zone-link' },
-    { ...plannedWeekday, hook: 'box-planned-weekday-link' },
-    { label: t('zoneSalinity'), value: formatSalinity(salinityPsu) },
-    { label: t('temperature'), value: formatTemperature(temperatureC) },
+  const isPhone = layout === 'phone';
+  const weekdayId = useId();
+  const weekdayEditor = plannedWeekday.editor;
+  const buttonActions = actions.filter(
+    (item) =>
+      item.action !== 'qr' && !(item.action === 'tracking' && isBoxActive),
+  );
+  // Deactivation is destructive and stays behind the more-actions menu.
+  const menuActions = actions
+    .filter((item) => item.action === 'tracking' && isBoxActive)
+    .map((item) => ({ ...item, danger: true }));
+  const fields: HeaderField[] = [
+    ...(isBoxActive
+      ? [
+          {
+            ...location,
+            key: 'location',
+            hook: 'box-zone-link',
+          },
+          {
+            ...plannedWeekday,
+            key: 'planned-weekday',
+            controlId: weekdayEditor ? weekdayId : undefined,
+            content: weekdayEditor ? (
+              <PlannedWeekdaySelect
+                key={weekdayEditor.boxId}
+                id={weekdayId}
+                {...weekdayEditor}
+                t={t}
+              />
+            ) : undefined,
+          },
+          {
+            key: 'temperature',
+            label: t('boxHeaderTemperature'),
+            value: formatTemperature(temperatureC, { includeUnit: false }),
+          },
+          {
+            key: 'salinity',
+            label: t('boxHeaderSalinity'),
+            value: formatSalinity(salinityPsu),
+          },
+        ]
+      : []),
+    { ...date, key: 'date' },
   ];
+
+  const species = speciesHref ? (
+    <a
+      className="box-species-name entity-link"
+      href={speciesHref}
+      onClick={(event) => handleLinkClick(event, onOpenSpecies)}
+    >
+      {speciesName}
+    </a>
+  ) : (
+    <span className="box-species-name">{speciesName}</span>
+  );
+
+  const moreMenu =
+    menuActions.length > 0 ? (
+      <span className={`${styles.more} box-header-more`}>
+        <RowActionMenu
+          actions={menuActions}
+          onAction={onAction}
+          ariaLabel={`${t('boxHeaderMoreActions')} ${code}`}
+          orientation="horizontal"
+        />
+      </span>
+    ) : null;
+
+  const actionButtons = buttonActions.map((item) => {
+    const hook =
+      item.action === 'tracking'
+        ? 'activate-box-trigger'
+        : `${item.action}-trigger`;
+    return (
+      <button
+        key={item.action}
+        className={`secondary-button ${hook}`}
+        type="button"
+        disabled={item.disabled}
+        onClick={() => onAction(item.action)}
+      >
+        {item.label}
+      </button>
+    );
+  });
+
+  const hasTools = isPhone ? actions.length > 0 : qr != null;
+  const trackingText = `${t('boxHeaderTracking')} : ${statusLabel}`;
 
   return (
     <header
       className={styles.header}
       data-layout={layout}
-      data-status={statusTone}
+      data-tone={statusTone}
     >
       <div className={styles.grid}>
         <div className={`${styles.identity} box-sheet-identity`}>
@@ -112,140 +212,74 @@ export default function BoxHeader({
             </h2>
             {dnaBadge}
           </div>
-          <p className={styles.species}>
-            {speciesId != null && onOpenSpecies ? (
-              // Same shared class as the box links in Administration > Inventaire.
-              <a
-                className="box-tracking-preview-link"
-                href={memberSpeciesPath(speciesId)}
-                onClick={(event) =>
-                  followInApp(event, () => onOpenSpecies(speciesId))
-                }
-              >
-                {speciesName}
-              </a>
-            ) : (
-              speciesName
-            )}
-          </p>
+          <p className={styles.speciesLine}>{species}</p>
+          <span className="sr-only">{trackingText}</span>
         </div>
 
-        <div className={`${styles.tools} box-header-tools`}>
-          {layout !== 'phone' && qr ? (
-            <button
-              className={`${styles.qr} box-hero-qr`}
-              type="button"
-              aria-label={`${t('qrLabelTitle')} ${code}`}
-              title={qr.scanUrl}
-              onClick={() => onAction('qr')}
-            >
-              <QrLabel
-                altLabel={t('qrCode')}
-                item={qr.item}
-                showMetadata={false}
-                variant="trigger"
+        {hasTools ? (
+          <div className={`${styles.tools} box-header-tools`}>
+            {!isPhone && qr ? (
+              <button
+                className={`${styles.qr} box-hero-qr`}
+                type="button"
+                aria-label={`${t('qrLabelTitle')} ${code}`}
+                title={qr.scanUrl}
+                onClick={() => onAction('qr')}
+              >
+                <QrLabel
+                  altLabel={t('qrCode')}
+                  item={qr.item}
+                  showMetadata={false}
+                  variant="trigger"
+                />
+              </button>
+            ) : null}
+            {isPhone && actions.length > 0 ? (
+              <RowActionMenu
+                actions={actions}
+                onAction={onAction}
+                ariaLabel={`${t('boxInventoryActions')} ${code}`}
               />
-            </button>
-          ) : null}
-          {layout === 'tablet' && buttonActions.length > 0 ? (
-            <div className={`${styles.tabletActions} box-tablet-actions`}>
-              {buttonActions.map((item) => {
-                const labeled = item.action !== 'tracking';
-                return (
-                  <button
-                    key={item.action}
-                    className={`icon-button ${styles.compactAction}${labeled ? ` ${styles.compactActionLabeled}` : ''}`}
-                    type="button"
-                    aria-label={item.label}
-                    title={item.label}
-                    disabled={item.disabled}
-                    onClick={() => onAction(item.action)}
-                  >
-                    {item.action === 'move' ? (
-                      <>
-                        <Route aria-hidden="true" size={20} />
-                        <span>{item.label}</span>
-                      </>
-                    ) : item.action === 'subculture' ? (
-                      <>
-                        <GitFork
-                          className={styles.subcultureGlyph}
-                          aria-hidden="true"
-                          size={20}
-                        />
-                        <span>{item.label}</span>
-                      </>
-                    ) : isBoxActive ? (
-                      <CirclePause aria-hidden="true" size={36} />
-                    ) : (
-                      <CirclePlay aria-hidden="true" size={36} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          {layout === 'phone' && actions.length > 0 ? (
-            <RowActionMenu
-              actions={actions}
-              onAction={onAction}
-              ariaLabel={`${t('boxInventoryActions')} ${code}`}
-            />
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
-        <div className={styles.fields}>
-          {fields.map((field) =>
-            field.onActivate ? (
-              <button
-                key={field.label}
-                className={`${styles.field} ${styles.fieldButton}${field.hook ? ` ${field.hook}` : ''}`}
-                type="button"
-                onClick={field.onActivate}
-              >
-                <span className={styles.label}>{field.label}</span>
-                <strong className={styles.value}>{field.value}</strong>
-              </button>
-            ) : (
-              <div key={field.label} className={styles.field}>
-                <span className={styles.label}>{field.label}</span>
-                <strong className={styles.value}>{field.value}</strong>
+        <dl className={`${styles.fields} box-header-fields`}>
+          {fields.map((field) => {
+            const hook = field.hook ? ` ${field.hook}` : '';
+            return (
+              <div key={field.key} className={styles.field}>
+                <dt className={styles.label}>
+                  {field.controlId ? (
+                    <label htmlFor={field.controlId}>{field.label}</label>
+                  ) : (
+                    field.label
+                  )}
+                </dt>
+                <dd className={styles.value}>
+                  {field.href ? (
+                    <a
+                      className={`entity-link${hook}`}
+                      href={field.href}
+                      onClick={(event) =>
+                        handleLinkClick(event, field.onNavigate)
+                      }
+                    >
+                      {field.value}
+                    </a>
+                  ) : (
+                    (field.content ?? field.value)
+                  )}
+                </dd>
               </div>
-            ),
-          )}
-        </div>
+            );
+          })}
+        </dl>
 
-        {layout === 'desktop' && buttonActions.length > 0 ? (
-          <div className={styles.actions}>
-            {buttonActions.map((item) => (
-              <button
-                key={item.action}
-                className={
-                  item.action === 'tracking'
-                    ? isBoxActive
-                      ? 'archive-box-trigger'
-                      : 'activate-box-trigger'
-                    : `${item.action}-trigger`
-                }
-                type="button"
-                disabled={item.disabled}
-                onClick={() => onAction(item.action)}
-              >
-                {item.action === 'tracking' ? (
-                  <span className="button-icon-label">
-                    {!isChangingBoxStatus ? (
-                      <PolypbaseIcon
-                        name={isBoxActive ? 'archive' : 'restore'}
-                        size={17}
-                      />
-                    ) : null}
-                    {item.label}
-                  </span>
-                ) : (
-                  item.label
-                )}
-              </button>
-            ))}
+        {!isPhone && (actionButtons.length > 0 || moreMenu) ? (
+          <div className={`${styles.actions} box-header-actions`}>
+            {actionButtons}
+            {moreMenu}
           </div>
         ) : null}
       </div>

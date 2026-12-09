@@ -1,16 +1,13 @@
-import { Pencil } from 'lucide-react';
 import {
-  useCallback,
+  useId,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { ApiError } from '../api/client';
-import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Translator } from '../i18n';
 import type { DnaValidation, DnaValidationMutation } from '../types';
 import { formatDisplayDateTime } from '../utils/dateFormat';
@@ -19,6 +16,7 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 
 import { DnaEvidenceLink, isDnaEvidenceUrl } from './DnaEvidenceLink';
+import styles from './DnaValidationBadge.module.css';
 
 export default function DnaValidationBadge({
   validation,
@@ -37,7 +35,6 @@ export default function DnaValidationBadge({
   confirmAction: (options: ConfirmActionOptions) => Promise<boolean>;
   t: Translator;
 }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -57,12 +54,8 @@ export default function DnaValidationBadge({
   const revision = validation?.revision ?? null;
   // A committed write must not be repeated if its detail refresh failed.
   const blocked = conflict || completed === revision;
-  const close = useCallback((restoreFocus = false) => {
-    setOpen(false);
-    if (restoreFocus) anchorRef.current?.focus({ preventScroll: true });
-  }, []);
-  const { anchorRef, panelRef, position, id } =
-    useAnchoredPopover<HTMLButtonElement>(open, close);
+  const id = useId();
+  const anchorRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -72,19 +65,7 @@ export default function DnaValidationBadge({
   const current = () => alive.current && isOperationCurrent();
 
   useLayoutEffect(() => {
-    if (!open) return;
-    // Wait for the anchored panel's measured position to reach the DOM before
-    // focusing: focusing a still-hidden link is ignored by the browser.
-    const frame = requestAnimationFrame(() => {
-      panelRef.current
-        ?.querySelector<HTMLElement>('a, button')
-        ?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [open, position.visibility, panelRef]);
-
-  useLayoutEffect(() => {
-    if (!editing) return;
+    if (!editing || !canEdit) return;
     const dialog = dialogRef.current;
     const backdrop = dialog?.closest('.modal-backdrop');
     const background = Array.from(document.body.children).filter(
@@ -97,6 +78,10 @@ export default function DnaValidationBadge({
     });
     dialog?.querySelector('input')?.focus();
     function onKey(event: KeyboardEvent) {
+      const dialogs = document.querySelectorAll(
+        '[role="dialog"][aria-modal="true"]',
+      );
+      if (dialogs[dialogs.length - 1] !== dialog) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!busyRef.current) setEditing(false);
@@ -104,7 +89,7 @@ export default function DnaValidationBadge({
       if (event.key !== 'Tab' || !dialog) return;
       const nodes = Array.from(
         dialog.querySelectorAll<HTMLElement>(
-          'input:not(:disabled), button:not(:disabled)',
+          'a[href], input:not(:disabled), button:not(:disabled)',
         ),
       );
       const first = nodes[0],
@@ -139,13 +124,12 @@ export default function DnaValidationBadge({
       });
       trigger?.focus({ preventScroll: true });
     };
-  }, [editing, anchorRef]);
+  }, [editing, canEdit]);
 
   function startEdit() {
-    close();
     setEditValidation(validation);
     setUrl(validation?.evidence_url ?? '');
-    setError('');
+    if (!blocked) setError('');
     setDirty(false);
     setEditing(true);
   }
@@ -160,10 +144,8 @@ export default function DnaValidationBadge({
       if (!current()) return;
       setCompleted(revision);
       setEditing(false);
-      close(true);
     } catch (requestError) {
       if (!current()) return;
-      if (!editing) setOpen(true);
       if (requestError instanceof ApiError && requestError.status === 409) {
         setConflict(true);
         setError(t('dnaConflict'));
@@ -193,7 +175,6 @@ export default function DnaValidationBadge({
       setCompleted(undefined);
       setError('');
       setEditing(false);
-      close(true);
     } catch {
       if (current()) setError(t('dnaReloadError'));
     } finally {
@@ -203,8 +184,7 @@ export default function DnaValidationBadge({
   }
 
   async function revoke() {
-    if (!validation || !canEdit || blocked || busyRef.current) return;
-    close(true);
+    if (!editValidation || !canEdit || blocked || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     const confirmed = await confirmAction({
@@ -217,15 +197,15 @@ export default function DnaValidationBadge({
     busyRef.current = false;
     if (!current()) return;
     setBusy(false);
-    anchorRef.current?.focus({ preventScroll: true });
     if (confirmed)
       await mutate({
         operation: 'revoke',
-        expected_revision: validation.revision,
+        expected_revision: editValidation.revision,
       });
   }
 
   const label = t(validation ? 'dnaValidated' : 'dnaMissing');
+
   const icon = (
     <svg
       width="26"
@@ -257,7 +237,7 @@ export default function DnaValidationBadge({
   const reloadButton = blocked ? (
     <button
       type="button"
-      className="dna-reload"
+      className="secondary-button"
       disabled={busy}
       onClick={() => void reload()}
     >
@@ -278,23 +258,23 @@ export default function DnaValidationBadge({
 
   return (
     <>
-      {validation || canEdit ? (
+      {canEdit ? (
         <button
           ref={anchorRef}
-          className={`dna-validation-badge${validation ? ' is-validated' : ''}`}
+          className={`entity-link dna-validation-badge ${styles.badge}`}
           type="button"
           aria-label={label}
           title={label}
           aria-haspopup="dialog"
-          aria-expanded={open || editing}
-          aria-controls={open ? id : editing ? `${id}-editor` : undefined}
-          onClick={() => (validation || blocked ? setOpen(!open) : startEdit())}
+          aria-expanded={editing}
+          aria-controls={editing ? `${id}-editor` : undefined}
+          onClick={startEdit}
         >
           {icon}
         </button>
       ) : (
         <span
-          className="dna-validation-badge"
+          className={`dna-validation-badge ${styles.badge}`}
           role="img"
           aria-label={label}
           title={label}
@@ -302,76 +282,7 @@ export default function DnaValidationBadge({
           {icon}
         </span>
       )}
-      {open
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={id}
-              role="dialog"
-              aria-labelledby={`${id}-title`}
-              className="anchored-popover dna-validation-popover"
-              style={position}
-            >
-              <header className="dna-validation-heading">
-                <h3 id={`${id}-title`}>{t('dnaTitle')}</h3>
-              </header>
-              {validation ? (
-                <dl className="dna-validation-facts">
-                  <div>
-                    <dt>{t('dnaEvidenceLabel')}</dt>
-                    <dd>
-                      <DnaEvidenceLink url={validation.evidence_url} />
-                      {canEdit ? (
-                        <button
-                          type="button"
-                          className="dna-evidence-edit"
-                          aria-label={t('dnaEdit')}
-                          title={t('dnaEdit')}
-                          disabled={busy || blocked}
-                          onClick={startEdit}
-                        >
-                          <Pencil aria-hidden="true" size={16} />
-                        </button>
-                      ) : null}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t('dnaAddedByLabel')}</dt>
-                    <dd>{validation.created_by}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('dnaDateLabel')}</dt>
-                    <dd>
-                      <time dateTime={validation.created_at}>
-                        {formatDisplayDateTime(validation.created_at)}
-                      </time>
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
-              {error ? (
-                <p role="alert" className="dna-error">
-                  {error}
-                </p>
-              ) : null}
-              {reloadButton}
-              {validation && canEdit ? (
-                <div className="dna-validation-actions">
-                  <button
-                    type="button"
-                    className="is-danger"
-                    disabled={busy || blocked}
-                    onClick={() => void revoke()}
-                  >
-                    {t('dnaRevoke')}
-                  </button>
-                </div>
-              ) : null}
-            </div>,
-            document.body,
-          )
-        : null}
-      {editing ? (
+      {editing && canEdit ? (
         <ModalPortal>
           <div
             className="modal-backdrop box-dialog-backdrop"
@@ -433,6 +344,28 @@ export default function DnaValidationBadge({
                 }}
               >
                 <div className="box-dialog-body">
+                  {editValidation ? (
+                    <dl className={styles.facts}>
+                      <div>
+                        <dt>{t('dnaEvidenceLabel')}</dt>
+                        <dd>
+                          <DnaEvidenceLink url={editValidation.evidence_url} />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t('dnaAddedByLabel')}</dt>
+                        <dd>{editValidation.created_by}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('dnaDateLabel')}</dt>
+                        <dd>
+                          <time dateTime={editValidation.created_at}>
+                            {formatDisplayDateTime(editValidation.created_at)}
+                          </time>
+                        </dd>
+                      </div>
+                    </dl>
+                  ) : null}
                   <label htmlFor={`${id}-url`}>{t('dnaEvidenceUrl')}</label>
                   <input
                     id={`${id}-url`}
@@ -460,6 +393,16 @@ export default function DnaValidationBadge({
                   {reloadButton}
                 </div>
                 <footer className="subculture-actions box-dialog-actions">
+                  {editValidation ? (
+                    <button
+                      type="button"
+                      className="danger-button"
+                      disabled={busy || blocked}
+                      onClick={() => void revoke()}
+                    >
+                      {t('dnaRevoke')}
+                    </button>
+                  ) : null}
                   <button
                     className="secondary-button"
                     type="button"

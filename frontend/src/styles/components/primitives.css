@@ -221,3 +221,50 @@
   white-space: nowrap !important;
   border: 0 !important;
 }
+
+/* The secondary species label is shared by box headers and Overview blocks. */
+.box-species-name {
+  /* Hosts can strengthen secondary text on a tinted surface. */
+  color: var(--box-species-ink, var(--color-muted));
+  font-size: var(--font-size-ui-076);
+  font-style: italic;
+  line-height: var(--line-height-heading);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+button:is(:hover, :focus-visible) > .box-species-name,
+a.box-species-name:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+@media (min-width: 760px) and (max-width: 1180px) {
+  .box-species-name {
+    font-size: var(--font-size-ui-078);
+  }
+}
+
+/* Inline link to another record (box, location, species), matching the box
+   and location links of the Administration inventory. Also styles a button
+   that opens an editor in place of a page. */
+.entity-link {
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.entity-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+button.entity-link {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  text-align: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}

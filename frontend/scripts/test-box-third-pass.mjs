@@ -72,7 +72,7 @@ test('BoxPage hands the shared action list, dispatcher and QR to BoxHeader', () 
   );
   assert.match(
     body,
-    /actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}\s*isBoxActive=\{isBoxActive\}\s*isChangingBoxStatus=\{isChangingBoxStatus\}/,
+    /actions=\{boxActions\}\s*onAction=\{dispatchBoxAction\}\s*isBoxActive=\{isBoxActive\}/,
   );
 });
 
@@ -81,9 +81,7 @@ for (const active of [true, false]) {
     const { actions, calls, context } = render({ active });
     assert.deepEqual(
       Array.from(actions, (item) => item.action),
-      active
-        ? ['qr', 'move', 'subculture', 'tracking']
-        : ['qr', 'move', 'tracking'],
+      active ? ['qr', 'move', 'subculture', 'tracking'] : ['qr', 'tracking'],
     );
     assert.equal(
       actions.at(-1).label,
@@ -103,7 +101,6 @@ for (const active of [true, false]) {
           ]
         : [
             ['qr', true],
-            ['move', true],
             ['error', null],
             ['tracking', 'reactivate'],
           ],
@@ -175,13 +172,7 @@ test('Box preserves capability expressions, shared back control and QR modal res
     /<QrLabelModal[\s\S]*box=\{box\}[\s\S]*qrImageUrl=\{qr.imageUrl\}/,
   );
   const header = readBoxHeaderCss();
-  assert.match(
-    header,
-    /\.header\[data-layout="tablet"\] \.qr \{[^}]*min-width: 64px/,
-  );
-  assert.match(header, /"identity tools" "fields fields"/);
-  assert.match(header, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
-  assert.match(header, /\.species \{[^}]*overflow-wrap: anywhere;/);
+  assert.match(header, /"tools identity actions"/);
 });
 
 test('RowActionMenu skips disabled items for initial and arrow/Home/End focus and blocks their callback', () => {

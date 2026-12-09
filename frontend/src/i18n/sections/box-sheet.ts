@@ -6,6 +6,31 @@ export const boxSheet = {
     ja: '測定記録',
   },
   analysisTabMovements: { fr: 'Mouvements', en: 'Movements', ja: '移動履歴' },
+  boxHeaderMoreActions: {
+    fr: 'Plus d’actions',
+    en: 'More actions',
+    ja: 'その他の操作',
+  },
+  boxHeaderSalinity: {
+    fr: 'Salinité (PSU)',
+    en: 'Salinity (PSU)',
+    ja: '塩分（PSU）',
+  },
+  boxHeaderTemperature: {
+    fr: 'Température (°C)',
+    en: 'Temperature (°C)',
+    ja: '温度（°C）',
+  },
+  boxHeaderTracking: {
+    fr: 'Suivi',
+    en: 'Tracking',
+    ja: '管理',
+  },
+  boxHeaderTrackingActive: {
+    fr: 'Actif',
+    en: 'Active',
+    ja: '有効',
+  },
   boxNotFound: {
     fr: 'Boîte introuvable',
     en: 'Box not found',
@@ -185,23 +210,17 @@ export const boxSheet = {
     en: 'Quick lab note',
     ja: '飼育メモ',
   },
-  plannedWeekdayDialogHelp: {
-    fr: 'Jour prévu pour le relevé hebdomadaire de cette boîte.',
-    en: 'Day planned for this box’s weekly record.',
-    ja: 'この容器で週次記録を行う予定の曜日です。',
-  },
-  plannedWeekdayDialogTitle: {
-    fr: 'Modifier le jour de relevé',
-    en: 'Edit the record day',
-    ja: '記録日を編集',
-  },
   plannedWeekdayForbidden: {
     fr: 'Ce compte ne peut pas modifier le jour de relevé. Merci de contacter un administrateur.',
     en: 'This account cannot change the record day. Please contact your administrator.',
     ja: 'このアカウントでは記録日を変更できません。管理者に連絡してください。',
   },
   plannedWeekdayLabel: { fr: 'Jour de relevé', en: 'Record day', ja: '記録日' },
-  plannedWeekdayNone: { fr: 'Aucun jour', en: 'No day', ja: '曜日なし' },
+  plannedWeekdaySaveError: {
+    fr: 'Impossible d’enregistrer le jour de relevé.',
+    en: 'Could not save the record day.',
+    ja: '記録日を保存できませんでした。',
+  },
   plannedWeekdayValueNone: { fr: 'Aucun', en: 'None', ja: 'なし' },
   saveMeasurement: {
     fr: 'Enregistrer le relevé',
