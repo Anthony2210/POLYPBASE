@@ -23,7 +23,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             password="secret",
         )
         self.organization = Organization.objects.create(name="History laboratory")
-        self.other_organization = Organization.objects.create(name="Other history laboratory")
+        self.other_organization = Organization.objects.create(
+            name="Other history laboratory"
+        )
         for organization in (self.organization, self.other_organization):
             OrganizationMembership.objects.create(
                 user=self.user,
@@ -127,7 +129,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
 
         self.assertIn(response.status_code, {401, 403})
 
-    def test_history_lists_arrivals_and_departures_for_repeated_visits_newest_first(self):
+    def test_history_lists_arrivals_and_departures_for_repeated_visits_newest_first(
+        self,
+    ):
         self.create_repeated_visit_history()
 
         response = self.history(self.zone)
@@ -143,8 +147,12 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             [entry["box_id"] for entry in payload["results"]],
             [self.box.id, self.box.id, self.box.id],
         )
-        self.assertEqual(payload["results"][0]["related_zone_name"], self.second_zone.name)
-        self.assertEqual(payload["results"][1]["related_zone_name"], self.second_zone.name)
+        self.assertEqual(
+            payload["results"][0]["related_zone_name"], self.second_zone.name
+        )
+        self.assertEqual(
+            payload["results"][1]["related_zone_name"], self.second_zone.name
+        )
         self.assertIsNone(payload["results"][2]["related_zone_name"])
 
     def test_history_filters_each_direction(self):
@@ -200,7 +208,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         results = response.json()["results"]
-        self.assertEqual([entry["event_type"] for entry in results], ["departure", "arrival"])
+        self.assertEqual(
+            [entry["event_type"] for entry in results], ["departure", "arrival"]
+        )
         self.assertIsNone(results[0]["related_zone_id"])
         self.assertIsNone(results[0]["related_zone_name"])
 
@@ -242,12 +252,15 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
         response = self.history(self.empty_zone)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {
-            "count": 0,
-            "next": None,
-            "previous": None,
-            "results": [],
-        })
+        self.assertEqual(
+            response.json(),
+            {
+                "count": 0,
+                "next": None,
+                "previous": None,
+                "results": [],
+            },
+        )
 
     def test_summary_limits_and_orders_arrivals_and_departures_independently(self):
         base = self.aware(2026, 9, 1, 9)
@@ -260,7 +273,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
                 ends_at=arrived_at + timedelta(hours=index + 1),
             )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
@@ -287,17 +302,23 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
         self.client.force_authenticate(self.user)
         base = self.aware(2026, 9, 7, 9)
         for start, end in ((0, 1), (1, 50)):
-            BoxLocation.objects.bulk_create([
-                BoxLocation(
-                    box=self.box, thermal_zone=self.zone,
-                    starts_at=base + timedelta(hours=index),
-                    ends_at=base + timedelta(hours=index, minutes=30),
-                )
-                for index in range(start, end)
-            ])
+            BoxLocation.objects.bulk_create(
+                [
+                    BoxLocation(
+                        box=self.box,
+                        thermal_zone=self.zone,
+                        starts_at=base + timedelta(hours=index),
+                        ends_at=base + timedelta(hours=index, minutes=30),
+                    )
+                    for index in range(start, end)
+                ]
+            )
             with (
                 self.subTest(visits=end),
-                patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)),
+                patch(
+                    "apps.cultures.api_views.timezone.localdate",
+                    return_value=date(2026, 9, 13),
+                ),
                 self.assertNumQueries(5),
             ):
                 response = self.summary(self.zone)
@@ -315,7 +336,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             starts_at=self.aware(2026, 9, 8, 9),
         )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
@@ -336,7 +359,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             ends_at=self.aware(2026, 1, 1, 10),
         )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 1, 1)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 1, 1)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
@@ -365,10 +390,15 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             (next_monday, None),
         ):
             BoxLocation.objects.create(
-                box=self.box, thermal_zone=self.zone, starts_at=start, ends_at=end,
+                box=self.box,
+                thermal_zone=self.zone,
+                starts_at=start,
+                ends_at=end,
             )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
@@ -392,17 +422,22 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
                 ends_at=self.aware(2026, 9, day, 10),
             )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["weeks"][-1], {
-            "week_start": "2026-09-07",
-            "iso_year": 2026,
-            "iso_week": 37,
-            "entry_count": 3,
-            "exit_count": 3,
-        })
+        self.assertEqual(
+            response.json()["weeks"][-1],
+            {
+                "week_start": "2026-09-07",
+                "iso_year": 2026,
+                "iso_week": 37,
+                "entry_count": 3,
+                "exit_count": 3,
+            },
+        )
 
     def test_summary_uses_iso_year_for_early_january_sunday(self):
         BoxLocation.objects.create(
@@ -412,22 +447,36 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             ends_at=self.aware(2021, 1, 4, 10),
         )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2021, 1, 4)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2021, 1, 4)
+        ):
             response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json()["weeks"][-2:],
             [
-                {"week_start": "2020-12-28", "iso_year": 2020, "iso_week": 53,
-                 "entry_count": 1, "exit_count": 0},
-                {"week_start": "2021-01-04", "iso_year": 2021, "iso_week": 1,
-                 "entry_count": 0, "exit_count": 1},
+                {
+                    "week_start": "2020-12-28",
+                    "iso_year": 2020,
+                    "iso_week": 53,
+                    "entry_count": 1,
+                    "exit_count": 0,
+                },
+                {
+                    "week_start": "2021-01-04",
+                    "iso_year": 2021,
+                    "iso_week": 1,
+                    "entry_count": 0,
+                    "exit_count": 1,
+                },
             ],
         )
 
     def test_summary_zero_fills_all_weeks_for_an_empty_zone(self):
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)
+        ):
             response = self.summary(self.empty_zone)
 
         self.assertEqual(response.status_code, 200)
@@ -436,11 +485,17 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
         self.assertEqual(payload["recent_departures"], [])
         self.assertEqual(
             [week["week_start"] for week in payload["weeks"]],
-            [(date(2026, 7, 20) + timedelta(weeks=index)).isoformat() for index in range(8)],
+            [
+                (date(2026, 7, 20) + timedelta(weeks=index)).isoformat()
+                for index in range(8)
+            ],
         )
-        self.assertTrue(all(
-            week["entry_count"] == week["exit_count"] == 0 for week in payload["weeks"]
-        ))
+        self.assertTrue(
+            all(
+                week["entry_count"] == week["exit_count"] == 0
+                for week in payload["weeks"]
+            )
+        )
 
     def test_summary_groups_utc_instants_by_local_week(self):
         for day, hour in ((7, 6), (7, 7), (14, 6), (14, 7)):
@@ -451,7 +506,10 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             )
 
         with timezone.override(ZoneInfo("America/Los_Angeles")):
-            with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 13)):
+            with patch(
+                "apps.cultures.api_views.timezone.localdate",
+                return_value=date(2026, 9, 13),
+            ):
                 response = self.summary(self.zone)
 
         self.assertEqual(response.status_code, 200)
@@ -477,7 +535,9 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
             starts_at=self.aware(2026, 9, 8, 9),
         )
 
-        with patch("apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)):
+        with patch(
+            "apps.cultures.api_views.timezone.localdate", return_value=date(2026, 9, 8)
+        ):
             allowed_response = self.summary(self.zone)
         denied_response = self.summary(self.zone, organization=self.other_organization)
 

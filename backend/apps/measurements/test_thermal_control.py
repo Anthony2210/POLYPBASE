@@ -14,7 +14,12 @@ from apps.cultures.models import ThermalZone
 from apps.cultures.serializers import ThermalZoneSerializer
 from apps.organizations.models import Organization
 
-from .models import DailyTemperature, Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    DailyTemperature,
+    Probe,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .thermal_control import thermal_control_probes, zone_thermal_control
 
 
@@ -24,28 +29,41 @@ NOW = datetime(2026, 11, 4, 12, tzinfo=timezone.utc)
 class ThermalControlTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Thermal lab")
-        self.zone = ThermalZone.objects.create(organization=self.organization, name="Control")
+        self.zone = ThermalZone.objects.create(
+            organization=self.organization, name="Control"
+        )
         self.other = Organization.objects.create(name="Other lab")
-        self.other_zone = ThermalZone.objects.create(organization=self.other, name="Other control")
+        self.other_zone = ThermalZone.objects.create(
+            organization=self.other, name="Other control"
+        )
 
     def probe(self, **kwargs):
         return Probe.objects.create(
-            organization=self.organization, thermal_zone=self.zone,
-            code=f"probe-{Probe.objects.count()}", **kwargs,
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code=f"probe-{Probe.objects.count()}",
+            **kwargs,
         )
 
     def raw(self, probe, value="0", age=0):
         return TemperatureMeasurement.objects.create(
-            probe=probe, temperature_c=Decimal(value), measured_at=NOW - timedelta(seconds=age),
+            probe=probe,
+            temperature_c=Decimal(value),
+            measured_at=NOW - timedelta(seconds=age),
         )
 
     def bucket(self, probe, value="0", age=0, start_age=900):
         return ProbeTemperatureBucket.objects.create(
-            probe=probe, period_start=NOW - timedelta(seconds=start_age), period_minutes=15,
+            probe=probe,
+            period_start=NOW - timedelta(seconds=start_age),
+            period_minutes=15,
             last_measured_at=NOW - timedelta(seconds=age),
             last_temperature_c=Decimal(value) if value is not None else None,
-            min_temperature_c=0, max_temperature_c=99, average_temperature_c=42,
-            temperature_sum_c=4200, measurement_count=100,
+            min_temperature_c=0,
+            max_temperature_c=99,
+            average_temperature_c=42,
+            temperature_sum_c=4200,
+            measurement_count=100,
         )
 
     def summary(self):
@@ -81,15 +99,23 @@ class ThermalControlTests(TestCase):
         # Offset bucket and probe primary keys to expose incorrect nested OuterRef.
         first = self.probe()
         second = self.probe()
-        ProbeTemperatureBucket.objects.bulk_create([
-            ProbeTemperatureBucket(
-                probe=first, period_start=NOW - timedelta(minutes=15 * (i + 2)),
-                period_minutes=15, last_measured_at=NOW - timedelta(minutes=15 * (i + 2)),
-                last_temperature_c=None if i % 2 else Decimal("99"),
-                min_temperature_c=0, max_temperature_c=99, average_temperature_c=42,
-                temperature_sum_c=42, measurement_count=1,
-            ) for i in range(200)
-        ])
+        ProbeTemperatureBucket.objects.bulk_create(
+            [
+                ProbeTemperatureBucket(
+                    probe=first,
+                    period_start=NOW - timedelta(minutes=15 * (i + 2)),
+                    period_minutes=15,
+                    last_measured_at=NOW - timedelta(minutes=15 * (i + 2)),
+                    last_temperature_c=None if i % 2 else Decimal("99"),
+                    min_temperature_c=0,
+                    max_temperature_c=99,
+                    average_temperature_c=42,
+                    temperature_sum_c=42,
+                    measurement_count=1,
+                )
+                for i in range(200)
+            ]
+        )
         self.bucket(first, "0", age=1)
         self.bucket(second, "10", age=2)
         self.bucket(second, "10", age=2, start_age=1800)
@@ -103,7 +129,8 @@ class ThermalControlTests(TestCase):
     def test_bucket_latest_lookup_index_is_installed(self):
         with connection.cursor() as cursor:
             constraints = connection.introspection.get_constraints(
-                cursor, ProbeTemperatureBucket._meta.db_table,
+                cursor,
+                ProbeTemperatureBucket._meta.db_table,
             )
         index = constraints["bucket_probe_last_measured_idx"]
         self.assertTrue(index["index"])
@@ -111,18 +138,27 @@ class ThermalControlTests(TestCase):
 
     def test_sqlite_query_plan_uses_index_for_latest_and_exact_timestamp_ties(self):
         if connection.vendor != "sqlite":
-            self.skipTest("SQLite EXPLAIN QUERY PLAN regression; PostgreSQL needs its own QA plan")
+            self.skipTest(
+                "SQLite EXPLAIN QUERY PLAN regression; PostgreSQL needs its own QA plan"
+            )
         self.probe()
         plan = thermal_control_probes(self.zone).explain()
-        index_lookups = [line for line in plan.splitlines() if "bucket_probe_last_measured_idx" in line]
+        index_lookups = [
+            line
+            for line in plan.splitlines()
+            if "bucket_probe_last_measured_idx" in line
+        ]
         # One latest timestamp seek and one exact-instant aggregate for ties.
         self.assertEqual(len(index_lookups), 2, plan)
-        raw_lookups = [line for line in plan.splitlines() if "temperaturemeasurement" in line]
+        raw_lookups = [
+            line for line in plan.splitlines() if "temperaturemeasurement" in line
+        ]
         self.assertEqual(len(raw_lookups), 1, plan)
         self.assertIn("probe_id=?", raw_lookups[0])
-        self.assertTrue(any(
-            "probe_id=? AND last_measured_at=?" in line for line in index_lookups
-        ), plan)
+        self.assertTrue(
+            any("probe_id=? AND last_measured_at=?" in line for line in index_lookups),
+            plan,
+        )
         self.assertNotIn("USE TEMP B-TREE", plan)
 
     def test_all_probe_types_are_eligible_without_collection(self):
@@ -135,8 +171,12 @@ class ThermalControlTests(TestCase):
     def test_freshness_boundaries_for_each_cadence(self):
         for cadence in (60, 600, 900):
             probe = self.probe(sampling_interval_seconds=cadence)
-            for age, category in ((0, "included"), (3 * cadence, "included"),
-                                  (3 * cadence + 0.000001, "stale"), (-0.000001, "future")):
+            for age, category in (
+                (0, "included"),
+                (3 * cadence, "included"),
+                (3 * cadence + 0.000001, "stale"),
+                (-0.000001, "future"),
+            ):
                 with self.subTest(cadence=cadence, age=age):
                     TemperatureMeasurement.objects.filter(probe=probe).delete()
                     self.raw(probe, age=age)
@@ -232,9 +272,12 @@ class ThermalControlTests(TestCase):
     def test_invalid_intervals_are_safely_excluded(self):
         # Database constraints disallow these; still fail closed for legacy rows.
         for interval in (None, 0, -60, 61):
-            with self.subTest(interval=interval), patch(
-                "apps.measurements.thermal_control.thermal_control_probes",
-                return_value=[Probe(sampling_interval_seconds=interval)],
+            with (
+                self.subTest(interval=interval),
+                patch(
+                    "apps.measurements.thermal_control.thermal_control_probes",
+                    return_value=[Probe(sampling_interval_seconds=interval)],
+                ),
             ):
                 result = self.summary()
                 self.assertEqual(result["invalid_interval_probe_count"], 1)
@@ -244,7 +287,9 @@ class ThermalControlTests(TestCase):
         self.raw(self.probe(), "0")
         self.raw(self.probe(is_active=False), "99")
         foreign = Probe.objects.create(
-            organization=self.other, thermal_zone=self.other_zone, code="foreign",
+            organization=self.other,
+            thermal_zone=self.other_zone,
+            code="foreign",
         )
         self.raw(foreign, "99")
         self.bucket(foreign, "99")
@@ -260,16 +305,23 @@ class ThermalControlTests(TestCase):
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
         self.assertIn(client.get(url, **headers).status_code, (401, 403))
         user = get_user_model().objects.create_user(
-                    username="thermal-viewer", email="thermal-viewer@example.org",
-                )
+            username="thermal-viewer",
+            email="thermal-viewer@example.org",
+        )
         OrganizationMembership.objects.create(
-            user=user, organization=self.organization, role=OrganizationMembership.Role.VIEWER,
+            user=user,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
         )
         client.force_authenticate(user)
         self.raw(self.probe(), "0")
         daily = DailyTemperature.objects.create(
-            thermal_zone=self.zone, date=NOW.date(), average_temperature_c=42,
-            min_temperature_c=40, max_temperature_c=44, measurement_count=100,
+            thermal_zone=self.zone,
+            date=NOW.date(),
+            average_temperature_c=42,
+            min_temperature_c=40,
+            max_temperature_c=44,
+            measurement_count=100,
         )
         before = ThermalZoneSerializer(self.zone).data
         with patch("apps.measurements.thermal_control.timezone.now", return_value=NOW):
@@ -277,10 +329,15 @@ class ThermalControlTests(TestCase):
             listed = client.get("/api/thermal-zones/", **headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(listed.status_code, 200)
-        data = next(item for item in listed.json()["results"] if item["id"] == self.zone.pk)
+        data = next(
+            item for item in listed.json()["results"] if item["id"] == self.zone.pk
+        )
         self.assertEqual(data["thermal_control"]["temperature_c"], 0)
         self.assertEqual(data["thermal_control"]["included_probe_count"], 1)
-        self.assertEqual(data["thermal_control"]["evaluated_at"], NOW.isoformat().replace("+00:00", "Z"))
+        self.assertEqual(
+            data["thermal_control"]["evaluated_at"],
+            NOW.isoformat().replace("+00:00", "Z"),
+        )
         self.assertEqual(data["latest_temperature"]["average_temperature_c"], 42)
         self.assertEqual(data["latest_temperature"]["measurement_count"], 100)
         self.assertEqual(data["probe_monitoring"], before["probe_monitoring"])
@@ -289,15 +346,25 @@ class ThermalControlTests(TestCase):
         self.assertEqual(daily.average_temperature_c, 42)
         self.assertEqual(daily.measurement_count, 100)
 
-        self.assertEqual(client.get(f"/api/thermal-zones/{self.other_zone.pk}/", **headers).status_code, 404)
-        self.assertEqual(client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 403)
+        self.assertEqual(
+            client.get(
+                f"/api/thermal-zones/{self.other_zone.pk}/", **headers
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 403
+        )
 
     def thermal_client(self):
         user = get_user_model().objects.create_user(
-            username="thermal-refresh", email="thermal-refresh@example.org",
+            username="thermal-refresh",
+            email="thermal-refresh@example.org",
         )
         OrganizationMembership.objects.create(
-            user=user, organization=self.organization, role=OrganizationMembership.Role.VIEWER,
+            user=user,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
         )
         client = APIClient()
         client.force_authenticate(user)
@@ -317,13 +384,19 @@ class ThermalControlTests(TestCase):
         url = f"/api/thermal-zones/{self.zone.pk}/thermal-control/"
         for age, included in ((0, 1), (180, 1), (180.000001, 0)):
             instant = NOW + timedelta(seconds=age)
-            with self.subTest(age=age), patch(
-                "apps.measurements.thermal_control.timezone.now", return_value=instant,
+            with (
+                self.subTest(age=age),
+                patch(
+                    "apps.measurements.thermal_control.timezone.now",
+                    return_value=instant,
+                ),
             ):
                 response = client.get(url, **headers)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response["Cache-Control"], "no-store")
-                self.assertEqual(response.data, zone_thermal_control(self.zone, now=instant))
+                self.assertEqual(
+                    response.data, zone_thermal_control(self.zone, now=instant)
+                )
                 self.assertEqual(response.json()["included_probe_count"], included)
                 listed = client.get("/api/thermal-zones/", **headers).json()["results"]
                 zone = next(item for item in listed if item["id"] == self.zone.pk)
@@ -335,13 +408,29 @@ class ThermalControlTests(TestCase):
         foreign_url = f"/api/thermal-zones/{self.other_zone.pk}/thermal-control/"
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
         self.assertEqual(client.get(foreign_url, **headers).status_code, 404)
-        self.assertEqual(client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 403)
+        self.assertEqual(
+            client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 403
+        )
         membership = OrganizationMembership.objects.create(
-            user=user, organization=self.other, role=OrganizationMembership.Role.VIEWER,
+            user=user,
+            organization=self.other,
+            role=OrganizationMembership.Role.VIEWER,
         )
         self.assertEqual(client.get(foreign_url, **headers).status_code, 404)
-        self.assertEqual(client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 404)
-        self.assertEqual(client.get(foreign_url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 200)
+        self.assertEqual(
+            client.get(url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 404
+        )
+        self.assertEqual(
+            client.get(
+                foreign_url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)
+            ).status_code,
+            200,
+        )
         membership.is_active = False
         membership.save(update_fields=["is_active"])
-        self.assertEqual(client.get(foreign_url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)).status_code, 403)
+        self.assertEqual(
+            client.get(
+                foreign_url, HTTP_X_ORGANIZATION_ID=str(self.other.pk)
+            ).status_code,
+            403,
+        )

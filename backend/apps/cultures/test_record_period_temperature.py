@@ -404,7 +404,9 @@ class RecordPeriodTemperatureTests(TestCase):
             {"2026-09-28": "0", "2026-10-05": "0", "2026-10-19": "17"},
         )
 
-    def test_overview_weekly_fallback_masks_merged_foreign_stays_at_fixed_query_cost(self):
+    def test_overview_weekly_fallback_masks_merged_foreign_stays_at_fixed_query_cost(
+        self,
+    ):
         def add_box(number, **kwargs):
             return Box.objects.create(
                 organization=self.organization,
@@ -455,7 +457,9 @@ class RecordPeriodTemperatureTests(TestCase):
                 point = rows[local.pk]["measurements"][0]
                 self.assertEqual(point["polyp_count"], 0)
                 self.assertEqual(point["period_temperature"]["mean_c"], "0")
-                self.assertIsNone(rows[masked.pk]["measurements"][0]["period_temperature"])
+                self.assertIsNone(
+                    rows[masked.pk]["measurements"][0]["period_temperature"]
+                )
 
     def test_period_without_data_is_null_never_zero(self):
         self.record(date(2024, 1, 5))

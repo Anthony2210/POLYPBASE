@@ -34,8 +34,14 @@ from apps.measurements.models import BiologicalMeasurement, Probe, SalinityMeasu
 from apps.measurements.serializers import (
     BiologicalMeasurementCreateSerializer as BiologicalMeasurementCreateSerializer,
 )
-from apps.measurements.probe_readings import probe_monitoring_status, zone_probe_monitoring
-from apps.measurements.thermal_control import probe_observation_time, zone_thermal_control
+from apps.measurements.probe_readings import (
+    probe_monitoring_status,
+    zone_probe_monitoring,
+)
+from apps.measurements.thermal_control import (
+    probe_observation_time,
+    zone_thermal_control,
+)
 from apps.measurements.services import (
     get_active_measurement_role,
     get_measurement_editability,
@@ -1329,7 +1335,9 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         boxes = getattr(obj, "current_state_boxes", None)
         if boxes is not None:
             return len(boxes)
-        return obj.boxes.filter(organization_id=obj.organization_id, status=Box.Status.ACTIVE).count()
+        return obj.boxes.filter(
+            organization_id=obj.organization_id, status=Box.Status.ACTIVE
+        ).count()
 
     def get_current_polyp_totals(self, obj):
         boxes = getattr(obj, "current_state_boxes", None)
@@ -1420,8 +1428,12 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
             return zone_probe_monitoring(obj)
         # The summary only falls back to condensed readings when no raw reading exists.
         for tier in ("latest_raw", "latest_bucket"):
-            times = (probe_observation_time(getattr(probe, tier)) for probe in collected)
-            last_reading_at = max((instant for instant in times if instant is not None), default=None)
+            times = (
+                probe_observation_time(getattr(probe, tier)) for probe in collected
+            )
+            last_reading_at = max(
+                (instant for instant in times if instant is not None), default=None
+            )
             if last_reading_at is not None:
                 break
         return probe_monitoring_status(bool(collected), last_reading_at)
@@ -1430,7 +1442,11 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         probes = _prefetched_list(obj, "probes")
         if probes is None:
             return zone_thermal_control(obj)
-        active = [probe for probe in probes if probe.is_active and probe.organization_id == obj.organization_id]
+        active = [
+            probe
+            for probe in probes
+            if probe.is_active and probe.organization_id == obj.organization_id
+        ]
         if not all(hasattr(probe, "latest_raw") for probe in active):
             return zone_thermal_control(obj)
         return zone_thermal_control(obj, probes=active)

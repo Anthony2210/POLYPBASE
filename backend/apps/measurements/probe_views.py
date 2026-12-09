@@ -45,7 +45,9 @@ class ThermalZoneThermalControlAPIView(APIView):
             pk=pk,
             organization_id__in=get_active_organization_ids(request),
         )
-        return Response(zone_thermal_control(zone), headers={"Cache-Control": "no-store"})
+        return Response(
+            zone_thermal_control(zone), headers={"Cache-Control": "no-store"}
+        )
 
 
 class ThermalZoneThermalMonitoringAPIView(APIView):
@@ -57,7 +59,9 @@ class ThermalZoneThermalMonitoringAPIView(APIView):
             pk=pk,
             organization_id__in=get_active_organization_ids(request),
         )
-        return Response(zone_thermal_monitoring(zone), headers={"Cache-Control": "no-store"})
+        return Response(
+            zone_thermal_monitoring(zone), headers={"Cache-Control": "no-store"}
+        )
 
 
 class ThermalZoneProbeReadingsAPIView(APIView):
@@ -69,8 +73,12 @@ class ThermalZoneProbeReadingsAPIView(APIView):
             ThermalZone.objects.prefetch_related(
                 Prefetch(
                     "probes",
-                    queryset=with_latest_collected_reading_times(collected_probes()).order_by(
-                        "external_serial", "external_channel", "code",
+                    queryset=with_latest_collected_reading_times(
+                        collected_probes()
+                    ).order_by(
+                        "external_serial",
+                        "external_channel",
+                        "code",
                     ),
                 )
             ),
@@ -80,19 +88,27 @@ class ThermalZoneProbeReadingsAPIView(APIView):
         end_value = request.query_params.get("end")
         start_value = request.query_params.get("start")
         end = _parse_instant(end_value, "end") if end_value else timezone.now()
-        start = _parse_instant(start_value, "start") if start_value else end - DEFAULT_SPAN
+        start = (
+            _parse_instant(start_value, "start") if start_value else end - DEFAULT_SPAN
+        )
         if start >= end:
             raise ValidationError({"start": "The start must be before the end."})
         if end - start > MAX_SERIES_SPAN:
-            raise ValidationError({"start": "The requested period cannot exceed 366 days."})
+            raise ValidationError(
+                {"start": "The requested period cannot exceed 366 days."}
+            )
 
         probes = list(zone.probes.all())
         resolution, series, average = zone_probe_series_and_average(
-            probes, start, end, group_sources=request.query_params.get("group_sources") == "1",
+            probes,
+            start,
+            end,
+            group_sources=request.query_params.get("group_sources") == "1",
         )
         last_reading_at = max(
             (
-                instant for probe in probes
+                instant
+                for probe in probes
                 for instant in (probe.latest_minute, probe.latest_bucket)
                 if instant is not None
             ),
@@ -106,7 +122,8 @@ class ThermalZoneProbeReadingsAPIView(APIView):
                 "resolution_minutes": resolution,
                 "target_temperature_c": zone.target_temperature_c,
                 "monitoring": probe_monitoring_status(
-                    any(probe.is_active for probe in probes), last_reading_at,
+                    any(probe.is_active for probe in probes),
+                    last_reading_at,
                 ),
                 "probes": [
                     {

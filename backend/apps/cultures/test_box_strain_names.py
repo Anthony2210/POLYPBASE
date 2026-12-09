@@ -157,7 +157,9 @@ class BoxStrainNameTests(TestCase):
 
     def test_labels_project_the_scoped_rows_in_order_with_related_data_masked(self):
         self.client.force_login(self.user)
-        local_zone = ThermalZone.objects.create(organization=self.lab, name="Label zone")
+        local_zone = ThermalZone.objects.create(
+            organization=self.lab, name="Label zone"
+        )
         foreign_zone = ThermalZone.objects.create(
             organization=self.other_lab, name="Foreign zone"
         )
@@ -193,7 +195,10 @@ class BoxStrainNameTests(TestCase):
             rows,
             [
                 {
-                    **{key: row[key] for key in ("id", "global_code", "local_code", "status")},
+                    **{
+                        key: row[key]
+                        for key in ("id", "global_code", "local_code", "status")
+                    },
                     "organization": {"id": row["organization"]["id"]},
                     "species": {
                         key: row["species"][key] for key in ("id", "scientific_name")
@@ -215,8 +220,9 @@ class BoxStrainNameTests(TestCase):
         self.assertIsNone(rows[2]["strain"]["name"])
         self.assertIsNone(rows[2]["thermal_zone"])
         self.assertEqual(
-            self.get("api_box_list", view="labels", organization=self.other_lab.pk)
-            .json()["count"],
+            self.get(
+                "api_box_list", view="labels", organization=self.other_lab.pk
+            ).json()["count"],
             0,
         )
         filtered = self.get(
