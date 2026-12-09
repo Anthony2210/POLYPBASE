@@ -13,6 +13,7 @@ import type {
   BoxQualifyPayload,
   ThermalZone,
 } from '../types';
+import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 
 export type BoxLifecycleAction =
@@ -93,6 +94,38 @@ export default function BoxLifecycleModal({
         ) ?? null)
       : null;
   const isQualification = action === 'qualify';
+  const showsIdentitySummary =
+    action === 'deactivate' || action === 'reactivate';
+  const locationFact =
+    action === 'reactivate'
+      ? lastLocation
+        ? {
+            label: t('commonLastKnownLocation'),
+            value: lastLocation.thermal_zone.name,
+            action: reusableLastZone ? (
+              <button
+                className="text-button"
+                type="button"
+                disabled={isBusy}
+                onClick={() => setZoneId(reusableLastZone.id)}
+              >
+                {t('boxLifecycleReuseLocationAction')}
+              </button>
+            ) : (
+              <small className="muted">
+                {t('boxLifecycleLastLocationUnavailable')}
+              </small>
+            ),
+          }
+        : undefined
+      : box.thermal_zone
+        ? { label: t('commonCurrentLocation'), value: box.thermal_zone.name }
+        : lastLocation
+          ? {
+              label: t('commonLastKnownLocation'),
+              value: lastLocation.thermal_zone.name,
+            }
+          : undefined;
   const qualifyingAsActive = isQualification && targetStatus === 'active';
   const needsRequiredZone = action === 'reactivate' || action === 'assign';
   const showsZoneChoice =
@@ -165,6 +198,7 @@ export default function BoxLifecycleModal({
 
   return (
     <ModalPortal>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on pointer down. */}
       <div
         className="modal-backdrop box-lifecycle-backdrop"
         role="presentation"
@@ -197,13 +231,21 @@ export default function BoxLifecycleModal({
           </header>
 
           <form className="box-lifecycle-form" onSubmit={handleSubmit}>
-            <div className="box-lifecycle-identity">
-              <span>
-                <strong>{box.global_code}</strong>
-                <small>{box.species.scientific_name}</small>
-              </span>
-              {box.thermal_zone ? <em>{box.thermal_zone.name}</em> : null}
-            </div>
+            {showsIdentitySummary ? (
+              <BoxDialogIdentity
+                code={box.local_code}
+                species={box.species.scientific_name}
+                fact={locationFact}
+              />
+            ) : (
+              <div className="box-lifecycle-identity">
+                <span>
+                  <strong>{box.global_code}</strong>
+                  <small>{box.species.scientific_name}</small>
+                </span>
+                {box.thermal_zone ? <em>{box.thermal_zone.name}</em> : null}
+              </div>
+            )}
 
             {isQualification ? (
               <fieldset className="box-lifecycle-status-choice">
@@ -246,25 +288,6 @@ export default function BoxLifecycleModal({
 
             {showsZoneChoice ? (
               <>
-                {action === 'reactivate' && lastLocation ? (
-                  <div className="box-lifecycle-last-location">
-                    <span>
-                      <small>{t('commonLastKnownLocation')}</small>
-                      <strong>{lastLocation.thermal_zone.name}</strong>
-                    </span>
-                    {reusableLastZone ? (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setZoneId(reusableLastZone.id)}
-                      >
-                        {t('boxLifecycleReuseLastLocation')}
-                      </button>
-                    ) : (
-                      <small>{t('boxLifecycleLastLocationUnavailable')}</small>
-                    )}
-                  </div>
-                ) : null}
                 <label className="box-lifecycle-field">
                   <span>
                     {t(

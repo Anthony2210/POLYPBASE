@@ -2596,6 +2596,7 @@ function loadOverview(overrides = {}) {
       projectBoxHistory,
       projectRecordedMovements,
     },
+    '../utils/memberSpecies': loadModule('../src/utils/memberSpecies.ts'),
     '../hooks/useTemperatureHistory': {
       useTemperatureHistory() {
         return { points: [], loading: false, failed: false, retry() {} };

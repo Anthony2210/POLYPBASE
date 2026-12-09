@@ -630,31 +630,27 @@ describe('BoxPage header actions by layout', () => {
     expect(onReactivateBox).not.toHaveBeenCalled();
   });
 
-  it('links the species only for a desktop administrator of the box institution', async () => {
-    layout = 'desktop';
-    const onOpenSpecies = vi.fn();
-    let header = await renderBoxPage({ profile: admin(), onOpenSpecies });
-    const link = header.getByRole('link', { name: 'Aurelia aurita' });
-    const box = makeBox();
-    expect(link.getAttribute('href')).toBe(
-      `/administration/species-strains/historical/${box.species.id}`,
+  for (const device of ['desktop', 'tablet', 'phone'] as const) {
+    it.each(['admin', 'lab_technician', 'viewer'] as const)(
+      `links an active %s to the member species page on ${device}`,
+      async (role) => {
+        layout = device;
+        const profile = makeProfile();
+        profile.memberships = profile.memberships.map((membership) => ({
+          ...membership,
+          role,
+        }));
+        const onOpenSpecies = vi.fn();
+        const header = await renderBoxPage({ profile, onOpenSpecies });
+        const link = header.getByRole('link', { name: 'Aurelia aurita' });
+        expect(link.getAttribute('href')).toBe(
+          `/species/${makeBox().species.id}`,
+        );
+        fireEvent.click(link);
+        expect(onOpenSpecies).toHaveBeenCalledWith(makeBox().species.id);
+      },
     );
-    fireEvent.click(link);
-    expect(onOpenSpecies).toHaveBeenCalledWith({
-      kind: 'historical',
-      id: box.species.id,
-    });
-    cleanup();
-    // A technician cannot open Administration today.
-    header = await renderBoxPage({ onOpenSpecies });
-    expect(header.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
-    expect(header.getByText('Aurelia aurita')).toBeDefined();
-    cleanup();
-    // Administration is desktop-only.
-    layout = 'tablet';
-    header = await renderBoxPage({ profile: admin(), onOpenSpecies });
-    expect(header.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
-  });
+  }
 
   it('phone read-only viewers get no menu, QR or mutation control in the header', async () => {
     layout = 'phone';
@@ -670,10 +666,10 @@ describe('BoxPage header actions by layout', () => {
         ],
       }),
     });
-    // Only the location link stays: it navigates and changes nothing.
+    // Both links navigate without changing box data.
     expect(header.queryAllByRole('button')).toEqual([]);
     expect(header.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      ['Armoire 4'],
+      ['Aurelia aurita', 'Armoire 4'],
     );
     // Every field is still visible.
     for (const label of [

@@ -66,7 +66,7 @@ The form uses `POST /api/boxes/automatic/intents/` and then `/intents/execute/`:
 
 ## Administration: Espèces
 
-The catalogue and detail page use institution-scoped routes with `X-Organization-Id`. Navigation uses the profile ID or, if needed, the shared reference ID. After association, the old URL returns the full profile and its revision. Box counts and dates remain hidden until the box collection is complete. Retrying after an error does not switch institutions.
+The catalogue uses an institution-scoped route with `X-Organization-Id` at `/administration/species`; legacy `/administration/species-strains` URLs redirect there. Catalogue links, including admin clicks, open the shared member page at `/species/<species_id>`. Box counts and dates remain hidden until the box collection is complete. Retrying after an error does not switch institutions.
 
 A species already used by the institution offers the same actions with or without a profile. Opening or closing the detail page or a dialog writes nothing. “Nom scientifique et WoRMS” is prefilled and cannot submit an unchanged state. The normalized name is limited to 150 characters and follows the format validated by Django; an invalid non-empty name shows a field-level error and blocks saving, even without a WoRMS reference. The server remains the authority. If the revision is stale, the interface offers to reload. “Nouvelle souche” follows `can_create_strain` and `strain_creation_issue`, never the displayed code; after creation, the detail page is fetched again. See the [taxonomy contracts](taxonomy-species.md#institutional-catalogue).
 

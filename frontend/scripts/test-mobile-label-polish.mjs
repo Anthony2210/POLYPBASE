@@ -506,6 +506,9 @@ const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
     formatSalinity: (value) => String(value ?? '-'),
     formatTemperature: (value) => String(value ?? '-'),
   },
+  '../utils/memberSpecies': {
+    memberSpeciesPath: (speciesId) => `/species/${speciesId}`,
+  },
   './PolypbaseIcon': { default: PolypbaseIcon },
   './PlannedWeekdaySelect': { default: EmptyIcon },
   './QrLabel': { default: QrLabel },

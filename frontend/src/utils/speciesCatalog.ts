@@ -47,6 +47,10 @@ export type SpeciesStrain = {
   recorded_provenance_name: string | null;
   // ISO 3166-1 alpha-2 country recorded for that BBB; null or absent when none is recorded.
   recorded_country_code?: string | null;
+  // Explicit "unknown" markers of the recorded BBB (taxonomy.0016); absent on
+  // older responses. "inconnu" is only ever one of these recorded markers.
+  recorded_country_unknown?: boolean;
+  recorded_location_unknown?: boolean;
   // Optional on creation responses and older detail responses.
   translations?: Record<string, { name: string; description: string }>;
   origin?: {
@@ -295,7 +299,17 @@ export type WormsSearchResponse = {
   limit: number;
 };
 
-export const SPECIES_ADMIN_PATH = '/administration/species-strains';
+export const SPECIES_ADMIN_PATH = '/administration/species';
+
+export function legacySpeciesAdminRedirect(pathname: string): string | null {
+  const isLegacyPath =
+    pathname === '/administration/species-strains' ||
+    pathname === '/administration/species-strains/' ||
+    /^\/administration\/species-strains\/(?:(?:historical)\/)?\d+\/?$/.test(
+      pathname,
+    );
+  return isLegacyPath ? SPECIES_ADMIN_PATH : null;
+}
 
 export function boxSpeciesTarget(
   canOpenSpecies: boolean,
@@ -567,13 +581,15 @@ export function splitTemplate(template: string) {
 // A Box of the complete institutional collection, reduced to what grouping needs.
 type GroupableBox = {
   organization: { id: number };
-  strain: { id: number; species: { id: number } };
+  strain: { id: number };
 };
+
+type SpeciesBox = GroupableBox & { strain: { species: { id: number } } };
 
 // Box totals per shared Species reference, for the active institution only.
 // Only meaningful on the complete Box collection, never on a partial cache.
 export function countBoxesBySpecies(
-  boxes: readonly GroupableBox[],
+  boxes: readonly SpeciesBox[],
   organizationId: number,
 ) {
   const counts = new Map<number, number>();
@@ -597,7 +613,7 @@ export type SpeciesBoxSummary = {
 // Reduce authoritative per-Box MIN/MAX dates only after the complete collection
 // is ready. Inactive Boxes retain their scientific history in these bounds.
 export function summarizeBoxesBySpecies(
-  boxes: readonly (GroupableBox & {
+  boxes: readonly (SpeciesBox & {
     status: string;
     first_measurement_on?: string | null;
     last_measurement_on?: string | null;

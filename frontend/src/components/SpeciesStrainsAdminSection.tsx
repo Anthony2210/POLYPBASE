@@ -17,10 +17,11 @@ import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { fillTemplate } from '../utils/auditPresentation';
 import { formatDisplayDate } from '../utils/dateFormat';
+import { memberSpeciesPath } from '../utils/memberSpecies';
+import type { SpeciesTableBox } from '../utils/memberSpecies';
 import {
   type AdminSpeciesTarget,
   acceptedRecordFrom,
-  adminSpeciesPath,
   adminSpeciesTargetFor,
   buildEditPayload,
   buildExistingSpeciesEditPayload,
@@ -74,7 +75,7 @@ import PageLoader from './PageLoader';
 import { RowActionMenu } from './RowActionMenu';
 import PolypbaseIcon from './PolypbaseIcon';
 
-import SpeciesStrainsPanel from './SpeciesStrainsPanel';
+import SpeciesPageView from './SpeciesPageView';
 import provenanceStyles from './StrainProvenanceFields.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
@@ -148,11 +149,13 @@ export default function SpeciesStrainsAdminSection({
   target,
   organizationId,
   organizationName,
+  boxTableVersion,
   boxes,
   boxCollectionStatus,
   onRetryBoxCollection,
   language,
   onOpenSpecies,
+  onOpenMemberSpecies,
   onOpenBox,
   onOpenZone,
   onBack,
@@ -160,6 +163,7 @@ export default function SpeciesStrainsAdminSection({
   t,
 }: {
   target: AdminSpeciesTarget | null;
+  boxTableVersion: number;
   // Known Boxes of the active institution; complete only when the status is 'ready'.
   boxes: readonly BoxItem[];
   boxCollectionStatus: BoxCollectionStatus;
@@ -169,6 +173,7 @@ export default function SpeciesStrainsAdminSection({
   organizationName: string;
   language: Language;
   onOpenSpecies: (target: AdminSpeciesTarget) => void;
+  onOpenMemberSpecies: (speciesId: number) => void;
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
   onBack: () => void;
@@ -237,10 +242,10 @@ export default function SpeciesStrainsAdminSection({
   // Box totals exist only once the complete institutional collection is loaded.
   const boxSummaries = useMemo(
     () =>
-      boxCollectionStatus === 'ready'
+      isListShown && boxCollectionStatus === 'ready'
         ? summarizeBoxesBySpecies(boxes, organizationId)
         : null,
-    [boxCollectionStatus, boxes, organizationId],
+    [isListShown, boxCollectionStatus, boxes, organizationId],
   );
 
   // The registration notice belongs to the newly opened profile only.
@@ -268,9 +273,7 @@ export default function SpeciesStrainsAdminSection({
         onCreateBox={onCreateBox}
         organizationId={organizationId}
         organizationName={organizationName}
-        boxes={boxes}
-        boxCollectionStatus={boxCollectionStatus}
-        onRetryBoxCollection={onRetryBoxCollection}
+        boxTableVersion={boxTableVersion}
         language={language}
         onOpenBox={onOpenBox}
         onOpenZone={onOpenZone}
@@ -353,9 +356,11 @@ export default function SpeciesStrainsAdminSection({
                 {codeIssues.map((entry) => (
                   <li key={`${entry.target.kind}-${entry.target.id}`}>
                     <a
-                      href={adminSpeciesPath(entry.target)}
+                      href={memberSpeciesPath(entry.speciesId)}
                       onClick={(event) =>
-                        followInApp(event, () => open(entry.target))
+                        followInApp(event, () =>
+                          onOpenMemberSpecies(entry.speciesId),
+                        )
                       }
                     >
                       <em>{entry.scientificName}</em>
@@ -431,7 +436,7 @@ export default function SpeciesStrainsAdminSection({
                       boxCollectionStatus !== 'ready' &&
                       boxCollectionStatus !== 'error'
                     }
-                    onOpen={() => open(entry.target)}
+                    onOpen={() => onOpenMemberSpecies(entry.speciesId)}
                     t={t}
                   />
                 ))}
@@ -497,7 +502,7 @@ function SpeciesRow({
       <div className="box-inventory-cell box-inventory-identity">
         <a
           className="species-list-name"
-          href={adminSpeciesPath(entry.target)}
+          href={memberSpeciesPath(entry.speciesId)}
           onClick={(event) => followInApp(event, onOpen)}
         >
           <em>{`${entry.scientificName}${entry.code ? ` (${entry.code})` : ''}`}</em>
@@ -534,9 +539,12 @@ function SpeciesRow({
   );
 }
 
+type WithBoxTable<T> = T & { box_table: SpeciesTableBox[] };
 type DetailData =
-  | { kind: 'profile'; data: InstitutionSpeciesDetail }
-  | { kind: 'historical'; data: HistoricalSpeciesDetail };
+  | { kind: 'profile'; data: WithBoxTable<InstitutionSpeciesDetail> }
+  | { kind: 'historical'; data: WithBoxTable<HistoricalSpeciesDetail> };
+
+const withBoxTable = (path: string) => `${path}?include=box_table`;
 
 function SpeciesDetail({
   target,
@@ -545,9 +553,7 @@ function SpeciesDetail({
   onStrainOffered,
   onCreateBox,
   organizationId,
-  boxes,
-  boxCollectionStatus,
-  onRetryBoxCollection,
+  boxTableVersion,
   language,
   onOpenBox,
   onOpenZone,
@@ -561,9 +567,7 @@ function SpeciesDetail({
   offerStrain: boolean;
   onStrainOffered: () => void;
   onCreateBox?: (strainId: number) => void;
-  boxes: readonly BoxItem[];
-  boxCollectionStatus: BoxCollectionStatus;
-  onRetryBoxCollection: () => void;
+  boxTableVersion: number;
   // Present only right after this profile was registered.
   createdCode: string | null | undefined;
   organizationId: number;
@@ -588,23 +592,30 @@ function SpeciesDetail({
   const [boxOffer, setBoxOffer] = useState<SpeciesStrain | null>(null);
   const strainOfferRef = useRef(false);
 
+  // The detail must reload after edits, organization changes, or box-table refreshes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each route and data version starts a fresh scoped read.
   useEffect(() => {
     let isCurrent = true;
+    const controller = new AbortController();
     setState({ status: 'loading' });
+    const options = { cache: 'no-store', signal: controller.signal } as const;
+    const readProfile = (id: number) =>
+      apiGet<WithBoxTable<InstitutionSpeciesDetail>>(
+        withBoxTable(profilePath(id)),
+        options,
+      );
     const request =
       target.kind === 'profile'
-        ? apiGet<InstitutionSpeciesDetail>(profilePath(target.id), {
-            cache: 'no-store',
-          }).then((data): DetailData => ({ kind: 'profile', data }))
-        : apiGet<HistoricalSpeciesDetail>(historicalPath(target.id), {
-            cache: 'no-store',
-          }).then(async (data): Promise<DetailData> => {
+        ? readProfile(target.id).then(
+            (data): DetailData => ({ kind: 'profile', data }),
+          )
+        : apiGet<WithBoxTable<HistoricalSpeciesDetail>>(
+            withBoxTable(historicalPath(target.id)),
+            options,
+          ).then(async (data): Promise<DetailData> => {
             // Old URLs remain valid after association; fetch the revision-protected local detail.
             if (isCurrent && data.institution_species_id != null) {
-              const profile = await apiGet<InstitutionSpeciesDetail>(
-                profilePath(data.institution_species_id),
-                { cache: 'no-store' },
-              );
+              const profile = await readProfile(data.institution_species_id);
               return { kind: 'profile', data: profile };
             }
             return { kind: 'historical', data };
@@ -618,8 +629,9 @@ function SpeciesDetail({
       });
     return () => {
       isCurrent = false;
+      controller.abort();
     };
-  }, [target.kind, target.id, version, organizationId]);
+  }, [target.kind, target.id, version, organizationId, boxTableVersion]);
 
   // Readiness comes from verified server evidence, never from a displayed AAA.
   const canCreateStrain =
@@ -738,107 +750,55 @@ function SpeciesDetail({
   const strains = detail.data.strains;
   const wormsId = detail.data.worms_aphia_id;
   const strainIssue = detail.data.strain_creation_issue;
-  const strainIssueKey: TranslationKey =
-    strainIssue === 'species_code_missing'
-      ? 'speciesStrainSpeciesCodeMissing'
-      : strainIssue === 'species_code_unusable'
-        ? 'speciesStrainSpeciesCodeUnusable'
-        : 'speciesCodeDataIssue';
 
-  // Total of the Boxes of the listed Strains, only from the complete collection.
+  // Preserve the Administration collection's ordering and count only displayed strains.
   const strainIds = new Set(strains.map((strain) => strain.id));
-  const boxCount =
-    boxCollectionStatus === 'ready'
-      ? boxes.filter(
-          (box) =>
-            box.organization.id === organizationId &&
-            strainIds.has(box.strain.id),
-        ).length
-      : null;
+  const boxes = detail.data.box_table
+    .filter(
+      (box) =>
+        box.organization.id === organizationId && strainIds.has(box.strain.id),
+    )
+    .sort((left, right) => left.global_code.localeCompare(right.global_code));
+  const activeBoxCount = boxes.filter((box) => box.status === 'active').length;
 
   return (
-    <section
-      className="admin-section species-detail-page"
-      aria-labelledby="species-detail-title"
-    >
-      {back}
-
-      <header className="entity-header entity-header--species species-sheet-hero">
-        <div className="entity-header__identity species-sheet-identity">
-          <p className="box-page-label">{t('speciesDetailLabel')}</p>
-          {/* The institutional code sits beside the name: no separate identification card. */}
-          <h2 id="species-detail-title">
-            {name}
-            {code ? (
-              <span className="species-sheet-code">{`(${code})`}</span>
-            ) : null}
-          </h2>
-          <ul className="species-sheet-context">
-            <li>
-              {strains.length}{' '}
-              {t(
-                strains.length === 1
-                  ? 'speciesCatalogStrain'
-                  : 'speciesCatalogStrains',
-              )}
-            </li>
-            {boxCount !== null ? (
-              <li>
-                {boxCount}{' '}
-                {t(
-                  boxCount === 1 ? 'speciesDetailBox' : 'commonBoxCountPlural',
-                )}
-              </li>
-            ) : null}
-
-            {/* A recorded reference, without any reloaded taxonomic status. */}
-            {wormsId != null ? (
-              <li>
-                <a
-                  href={detail.data.worms_url ?? undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('speciesCreateWormsReference')} {wormsId}
-                  <ExternalLink aria-hidden="true" size={12} />
-                </a>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-        <div className="entity-header__actions box-action-stack species-action-stack">
-          <button
-            className="primary-button"
-            type="button"
-            disabled={!canCreateStrain}
-            aria-describedby={
-              !canCreateStrain ? 'species-code-issue' : undefined
-            }
-            onClick={() => {
-              openSpeciesAction('strain');
-            }}
-          >
-            <PolypbaseIcon name="plus" size={16} />
-            {t('speciesStrainNew')}
-          </button>
-          {/* Editing is independent of AAA readiness and of any WoRMS link. */}
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => {
-              openSpeciesAction('edit');
-            }}
-          >
-            {t('speciesDetailIdentification')}
-          </button>
-        </div>
-      </header>
-
-      {!canCreateStrain ? (
-        <p id="species-code-issue" className="species-code-issues" role="alert">
-          {t(strainIssueKey)}
-        </p>
-      ) : null}
+    <section className="admin-section species-detail-page">
+      {/* The same page component as the member-facing /species/<id> entry;
+          only the Administration shell (layout, back navigation) wraps it. */}
+      <SpeciesPageView
+        back={back}
+        name={name}
+        code={code}
+        strainCount={strains.length}
+        boxCount={boxes.length}
+        activeBoxCount={activeBoxCount}
+        wormsAphiaId={wormsId ?? null}
+        wormsUrl={detail.data.worms_url ?? null}
+        capabilities={{
+          can_add_box: onCreateBox != null,
+          can_add_strain: true,
+          can_edit_species: true,
+          can_use_worms: true,
+        }}
+        canCreateStrain={canCreateStrain}
+        strainCreationIssue={strainIssue}
+        strains={strains}
+        boxes={boxes}
+        boxCollectionStatus="ready"
+        onRetryBoxCollection={() => setVersion((value) => value + 1)}
+        organizationId={organizationId}
+        language={language}
+        onOpenBox={onOpenBox}
+        onOpenZone={onOpenZone}
+        onCreateBox={onCreateBox}
+        onAddStrain={() => {
+          openSpeciesAction('strain');
+        }}
+        onEditSpecies={() => {
+          openSpeciesAction('edit');
+        }}
+        t={t}
+      />
       {createdCode !== undefined && !isUpdated ? (
         <p className="species-detail-message" role="status">
           {createdCode
@@ -848,20 +808,6 @@ function SpeciesDetail({
             : t('speciesDetailCreatedWithoutCode')}
         </p>
       ) : null}
-
-      <SpeciesStrainsPanel
-        strains={strains}
-        boxes={boxes}
-        boxCollectionStatus={boxCollectionStatus}
-        onRetryBoxCollection={onRetryBoxCollection}
-        organizationId={organizationId}
-        speciesName={name}
-        language={language}
-        onOpenBox={onOpenBox}
-        onOpenZone={onOpenZone}
-        onCreateBox={onCreateBox}
-        t={t}
-      />
 
       {isStrainCreateOpen && isUsableSpeciesCode(code) ? (
         <StrainCreateDialog
@@ -913,6 +859,7 @@ function SpeciesDetail({
                   can_create_strain: base.can_create_strain,
                   strain_creation_issue: base.strain_creation_issue,
                   strains: base.strains,
+                  box_table: base.box_table,
                 },
               },
             });
@@ -1013,7 +960,7 @@ type Feedback = {
     | { kind: 'reload' };
 };
 
-function SpeciesFormDialog({
+export function SpeciesFormDialog({
   mode,
   profile,
   existing,
@@ -1847,7 +1794,7 @@ const COORDINATE_PROBLEM_KEYS: Record<CoordinateProblem, TranslationKey> = {
 
 // Provenance comes before acquisition type, donor (donation only),
 // GPS, then the optional name. The Species is already known.
-function StrainCreateDialog({
+export function StrainCreateDialog({
   speciesName,
   createPath,
   speciesCode,

@@ -68,7 +68,6 @@ import {
   userCanWriteLabData,
   userHasAdminRole,
 } from '../utils/profilePermissions';
-import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
 import { boxSpeciesPageHref } from '../utils/speciesLinks';
 import { isBoxLocationChangedError } from '../utils/boxErrors';
 import {
@@ -202,7 +201,7 @@ export default function BoxPage({
   onOpenBox: (boxId: number, globalCode: string) => void;
   onOpenZone: (zoneId: number) => void;
   /** Opens the species page; the link shows only when the user may open it. */
-  onOpenSpecies?: (target: AdminSpeciesTarget) => void;
+  onOpenSpecies?: (speciesId: number) => void;
   onAddQrLabel: (label: QrLabelItem) => void;
   onBack: () => void;
   onOpenQrLabelSelection: () => void;
@@ -510,11 +509,7 @@ export default function BoxPage({
     : undefined;
 
   const speciesHref = onOpenSpecies
-    ? boxSpeciesPageHref(box.species.id, {
-        profile,
-        boxOrganizationId: box.organization.id,
-        isDesktopApp,
-      })
+    ? boxSpeciesPageHref(box.species.id, profile)
     : null;
 
   const statusPresentation = getBoxStatusPresentation(box.status, language);
@@ -846,9 +841,7 @@ export default function BoxPage({
         speciesName={box.species.scientific_name}
         speciesHref={speciesHref}
         onOpenSpecies={
-          onOpenSpecies
-            ? () => onOpenSpecies({ kind: 'historical', id: box.species.id })
-            : undefined
+          onOpenSpecies ? () => onOpenSpecies(box.species.id) : undefined
         }
         statusTone={statusPresentation.tone}
         statusLabel={

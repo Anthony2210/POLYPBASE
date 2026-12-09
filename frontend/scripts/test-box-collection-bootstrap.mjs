@@ -325,11 +325,19 @@ test('only list-dependent routes and interactions ask for the complete Box list'
     'zone movement history',
   );
   assert.equal(need({ activeTab: 'labels' }), true);
-  // Species pages group every Box by Strain, so they need the complete list too.
   assert.equal(
     need({ activeTab: 'admin', adminSection: 'species' }),
     true,
-    'Administration species',
+    'Administration species catalogue',
+  );
+  assert.equal(
+    need({
+      activeTab: 'admin',
+      adminSection: 'species',
+      isAdminSpeciesDetail: true,
+    }),
+    false,
+    'Administration species detail loads only its own boxes',
   );
   assert.equal(
     need({

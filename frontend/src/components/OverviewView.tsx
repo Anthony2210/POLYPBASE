@@ -48,10 +48,7 @@ import OverviewFilterBar, {
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 import type { SaveOverviewWeekday } from './OverviewWeekdayBadge';
 import { formatWeekdayName } from '../utils/weekday';
-import {
-  adminSpeciesPath,
-  type AdminSpeciesTarget,
-} from '../utils/speciesCatalog';
+import { memberSpeciesPath } from '../utils/memberSpecies';
 import {
   compareWeeklyRecording,
   groupOverviewEntries,
@@ -82,7 +79,6 @@ export default function OverviewView({
   onOpenZone,
   onQuickSavePlanning,
   institutionName = '',
-  speciesTarget,
   onOpenSpecies,
   awaitingPlanningRefresh = false,
   t,
@@ -95,8 +91,7 @@ export default function OverviewView({
   onOpenZone: (zoneId: number) => void;
   onQuickSavePlanning?: SaveOverviewWeekday;
   institutionName?: string;
-  speciesTarget?: (id: number | undefined) => AdminSpeciesTarget | null;
-  onOpenSpecies?: (target: AdminSpeciesTarget) => void;
+  onOpenSpecies: (speciesId: number) => void;
   awaitingPlanningRefresh?: boolean;
   t: Translator;
 }) {
@@ -230,13 +225,13 @@ export default function OverviewView({
   ] as const;
 
   function renderSpecies(box: OverviewBox) {
-    const target = speciesTarget?.(box.species_id);
-    return target && onOpenSpecies ? (
+    const speciesId = box.species_id;
+    return speciesId != null ? (
       <a
-        className="overview-species-link"
-        href={adminSpeciesPath(target)}
+        className="box-tracking-preview-link"
+        href={memberSpeciesPath(speciesId)}
         onClick={(event) =>
-          followOverviewLink(event, () => onOpenSpecies(target))
+          followOverviewLink(event, () => onOpenSpecies(speciesId))
         }
       >
         {box.species_name}

@@ -309,12 +309,12 @@ describe('BoxHeader species and DNA', () => {
       cleanup();
       renderHeader({
         layout,
-        speciesHref: '/administration/species-strains/historical/3',
+        speciesHref: '/species/3',
         onOpenSpecies: openSpecies,
       });
       const link = screen.getByRole('link', { name: 'Aurelia aurita' });
       expect(link.getAttribute('href')).toBe(
-        '/administration/species-strains/historical/3',
+        '/species/3',
       );
       expect(link.classList.contains('box-species-name')).toBe(true);
       const codeLine = screen

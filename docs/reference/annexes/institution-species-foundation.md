@@ -85,6 +85,50 @@ the evidence and collisions in its own transaction. No such applicator exists.
 `institution_species_api.py` exposes them. Every route requires explicit
 `X-Organization-Id` and active Admin authority on it.
 
+## Member-facing species page API
+
+`member_species_api.py` exposes the member-facing species page, outside
+`/api/admin/`. Every route requires explicit `X-Organization-Id` and an active
+membership in the active institution — any role: viewer, technician, admin.
+A shared Species is visible only when the active institution uses it (own
+profile or recorded history); otherwise 404, so another institution's data is
+never returned.
+
+| Route | Behavior |
+|---|---|
+| `GET /api/species/<species_id>/` | Detail: shared/local names, own code, WoRMS reference, strain/box counts, `capabilities`, eligible `strains` |
+| `GET /api/species/<species_id>/strains/` | Eligible strains of the species, scoped to the active institution |
+| `GET /api/species/<species_id>/boxes/` | The institution's boxes of the species, serialized like the ordinary box list. With `?view=table`, return only the fields used by the strain box tables. |
+| `POST /api/species/<species_id>/strains/<strain_id>/boxes/` | Box creation from a strain. Explicit role check (technician or admin; viewers get 403), then delegation to `create_automatic_box` with its validations, audit, institution checks and `request_id` idempotency. The URL strain must belong to the species and be eligible here; a client-supplied `strain` that disagrees is a 400 |
+
+Read payloads carry `capabilities` computed from the membership role:
+
+| Role | `can_add_box` | `can_add_strain` | `can_edit_species` | `can_use_worms` |
+|---|---|---|---|---|
+| viewer | false | false | false | false |
+| lab_technician | true | false | false | false |
+| admin | true | true | true | true |
+
+The detail payload also carries `can_create_strain` / `strain_creation_issue`,
+the same read-only readiness the Administration detail reports, so both page
+entries show the same "Ajouter une souche" state. Strain payloads include the
+institution-scoped `recorded_country_unknown` / `recorded_location_unknown`
+flags of the recorded BBB: "inconnu" is only ever one of those recorded
+markers, never a guess about missing data.
+
+The frontend shows actions only from these capabilities; every write still
+checks the role server-side. Species, strains, rename and WoRMS mutations stay
+Admin-only on the `/api/admin/` routes above. The profile and historical detail
+GETs accept `?include=box_table` to embed the same scoped table rows, avoiding a
+read of every box in the institution. Both projections preserve the canonical
+record dates and latest counts and mask foreign zones, just like the box list.
+
+Box creation applies exactly the Administration rule, with no new rule: the
+member path and `/api/boxes/automatic/` (the route the Administration species
+page uses) both delegate to the same `create_automatic_box` service, so a
+historical species no longer in the institution profile is accepted or refused
+identically on both paths (covered by parity tests).
+
 | Route | Behavior |
 |---|---|
 | `GET /api/admin/institution-species/` | Own profiles (`id`, shared `species_id`, local name/AphiaID, own code, revision, strain count) plus `historical_species` used here without a profile, labeled `requires_historical_adoption` |

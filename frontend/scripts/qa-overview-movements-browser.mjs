@@ -692,7 +692,7 @@ for (const [device, options] of [
   ['wide touch tablet', { tablet: true, width: 1024 }],
   ['phone', { phone: true }],
 ]) {
-  test(`Overview hides planning actions from admins on ${device}`, async (t) => {
+  test(`Overview hides planning actions but keeps species links for admins on ${device}`, async (t) => {
     const { page, card } = await openOverview(t, {
       ...options,
       admin: true,
@@ -708,7 +708,8 @@ for (const [device, options] of [
       0,
     );
     assert.equal(await page.locator('.overview-print-plan').count(), 0);
-    assert.equal(await cardSpeciesLinks(page), 0);
+    // Admins are members too, so the shared species page remains available.
+    assert.equal(await cardSpeciesLinks(page), 4);
     assert.ok(await card.isVisible());
     if (device === 'tablet') await screenshot(page, 'planning-tablet');
   });

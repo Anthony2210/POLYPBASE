@@ -116,6 +116,10 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/shared-boxes/<uuid:public_id>/` | `GET` | `apps.sharing.api_views.SharedBoxDetailAPIView` |
 | `/api/shared-boxes/invitations/accept/` | `POST` | `apps.sharing.api_views.SharedBoxInvitationAcceptAPIView` |
 | `/api/shared-boxes/invitations/inspect/` | `POST` | `apps.sharing.api_views.SharedBoxInvitationInspectAPIView` |
+| `/api/species/<int:species_id>/` | `GET` | `apps.taxonomy.member_species_api.MemberSpeciesDetailAPIView` |
+| `/api/species/<int:species_id>/boxes/` | `GET` | `apps.taxonomy.member_species_api.MemberSpeciesBoxesAPIView` |
+| `/api/species/<int:species_id>/strains/` | `GET` | `apps.taxonomy.member_species_api.MemberSpeciesStrainsAPIView` |
+| `/api/species/<int:species_id>/strains/<int:strain_id>/boxes/` | `POST` | `apps.taxonomy.member_species_api.MemberSpeciesStrainBoxesAPIView` |
 | `/api/taxonomy/biological-provenances/` | `GET` | `apps.taxonomy.api_views.BiologicalProvenanceListAPIView` |
 | `/api/taxonomy/provenance-codes/` | `GET` | `apps.taxonomy.api_views.ProvenanceCodeListAPIView` |
 | `/api/taxonomy/references/` | `GET` | `apps.taxonomy.api_views.TaxonomyReferenceListAPIView` |
