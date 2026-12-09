@@ -278,14 +278,19 @@ async function demoPage(
       if (path === '/api/thermal-zones/')
         return json({ count: 0, next: null, previous: null, results: [] });
       if (path === '/api/boxes/') {
+        if (url.searchParams.get('view') === 'occupancy')
+          return url.searchParams.size === 1 ? json({}) : reject();
+        const view = url.searchParams.get('view');
         if (
+          (view !== null && view !== 'labels') ||
           url.searchParams.get('limit') !== '100' ||
           url.searchParams.has('q')
         )
           return reject();
         const offset = Number(url.searchParams.get('offset') ?? 0);
         offsets.push(offset);
-        const pageUrl = (start) => `${origin}${path}?limit=100&offset=${start}`;
+        const pageUrl = (start) =>
+          `${origin}${path}?${view ? `view=${view}&` : ''}limit=100&offset=${start}`;
         return json({
           count: boxes.length,
           next: offset + 100 < boxes.length ? pageUrl(offset + 100) : null,
