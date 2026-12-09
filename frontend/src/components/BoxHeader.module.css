@@ -17,6 +17,18 @@
     border-radius: var(--radius-md);
   }
 
+  .header[data-tone="alive"] {
+    border-color: var(--color-success);
+  }
+
+  .header[data-tone="warning"] {
+    border-color: var(--color-warning);
+  }
+
+  .header[data-tone="dead"] {
+    border-color: var(--color-muted);
+  }
+
   .header :is(a, button, select):focus-visible {
     outline: var(--space-half) solid var(--color-primary);
     outline-offset: var(--space-half);
@@ -105,23 +117,6 @@
 
   .header[data-layout="phone"] .speciesLine {
     margin-top: 0;
-  }
-
-  .species {
-    overflow-wrap: anywhere;
-    font-size: var(--font-size-ui-090);
-    font-style: italic;
-  }
-
-  .statusRule {
-    inline-size: calc(var(--space-8) * 2 + var(--space-2));
-    block-size: var(--space-half);
-    margin-block-start: var(--space-2);
-    background: currentColor;
-  }
-
-  .header[data-layout="phone"] .statusRule {
-    margin-block-start: var(--space-1);
   }
 
   .tools {
@@ -309,18 +304,6 @@
     color: var(--color-ink);
     font-size: var(--font-size-ui-090);
     font-weight: var(--font-weight-semibold-strong);
-  }
-
-  .statusRule[data-tone="alive"] {
-    color: var(--color-success);
-  }
-
-  .statusRule[data-tone="warning"] {
-    color: var(--color-warning);
-  }
-
-  .statusRule[data-tone="dead"] {
-    color: var(--color-muted);
   }
 
   .actions {

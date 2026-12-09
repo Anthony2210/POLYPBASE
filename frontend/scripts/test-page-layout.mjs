@@ -713,7 +713,6 @@ test('compact Box header wraps identity and facts instead of clipping them', () 
   assert.match(cssRule(boxHeaderCss, '.code'), /white-space:\s*normal/);
   assert.match(cssRule(boxHeaderCss, '.code'), /overflow-wrap:\s*anywhere/);
 
-  assert.match(cssRule(boxHeaderCss, '.species'), /overflow-wrap:\s*anywhere/);
   assert.match(cssRule(boxHeaderCss, '.field'), /overflow-wrap:\s*anywhere/);
   assert.match(cssRule(boxHeaderCss, '.field'), /min-width:\s*0/);
   assert.match(
@@ -788,7 +787,7 @@ test('narrow Overview result headers keep identity and location controls in flow
     /min-width:\s*0/,
   );
   assert.match(
-    cssRule(overviewCss, '.overview-box-identity span, .overview-zone-label'),
+    cssRule(overviewCss, '.overview-zone-label'),
     /overflow-wrap:\s*anywhere/,
   );
   assert.match(

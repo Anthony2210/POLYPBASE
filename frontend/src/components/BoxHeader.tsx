@@ -31,7 +31,7 @@ export interface BoxHeaderProps {
   speciesHref: string | null;
   onOpenSpecies?: () => void;
   statusTone: BoxStatusTone;
-  /** Text alternative for the colored tracking rule. */
+  /** Text alternative for the colored tracking border. */
   statusLabel: string;
   /** The DNA proof control or read-only state, next to the code. */
   dnaBadge?: ReactNode;
@@ -153,14 +153,14 @@ export default function BoxHeader({
 
   const species = speciesHref ? (
     <a
-      className={`entity-link ${styles.species} box-species-link`}
+      className="box-species-name box-species-link"
       href={speciesHref}
       onClick={(event) => handleLinkClick(event, onOpenSpecies)}
     >
       {speciesName}
     </a>
   ) : (
-    <span className={styles.species}>{speciesName}</span>
+    <span className="box-species-name">{speciesName}</span>
   );
 
   const moreMenu =
@@ -213,7 +213,11 @@ export default function BoxHeader({
   const trackingText = `${t('boxHeaderTracking')} : ${statusLabel}`;
 
   return (
-    <header className={styles.header} data-layout={layout}>
+    <header
+      className={styles.header}
+      data-layout={layout}
+      data-tone={statusTone}
+    >
       <div className={styles.grid}>
         <div className={`${styles.identity} box-sheet-identity`}>
           <div className={`${styles.codeLine} box-code-line`}>
@@ -225,18 +229,9 @@ export default function BoxHeader({
               {code}
             </h2>
             {dnaBadge}
-            {layout === 'desktop' ? species : null}
           </div>
-          {layout !== 'desktop' ? (
-            <p className={styles.speciesLine}>{species}</p>
-          ) : null}
-          <div
-            className={`${styles.statusRule} box-tracking-rule`}
-            data-tone={statusTone}
-            title={trackingText}
-          >
-            <span className="sr-only">{trackingText}</span>
-          </div>
+          <p className={styles.speciesLine}>{species}</p>
+          <span className="sr-only">{trackingText}</span>
         </div>
 
         {hasTools ? (

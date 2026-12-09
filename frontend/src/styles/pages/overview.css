@@ -457,7 +457,6 @@
   overflow-wrap: anywhere;
 }
 
-.overview-box-identity span,
 .overview-zone-label {
   color: var(--color-muted);
   font-size: var(--font-size-ui-076);
@@ -574,7 +573,6 @@
   .overview-box-identity strong {
     font-size: var(--font-size-ui-100);
   }
-  .overview-box-identity span,
   .overview-zone-label {
     font-size: var(--font-size-ui-078);
   }

@@ -409,7 +409,9 @@ export default function OverviewView({
                       onClick={() => onSelectBox(entry.box.id)}
                     >
                       <strong>{entry.box.global_code}</strong>
-                      <span>{entry.box.species_name}</span>
+                      <span className="box-species-name">
+                        {entry.box.species_name}
+                      </span>
                     </button>
                     <div className="overview-zone-context">
                       {entry.box.thermal_zone ? (

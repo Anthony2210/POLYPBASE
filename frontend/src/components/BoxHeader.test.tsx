@@ -180,14 +180,18 @@ describe('BoxHeader fields', () => {
     ['warning', 'À vérifier'],
     ['dead', 'Inactive'],
   ] as const)(
-    'keeps the %s tracking rule with a text alternative',
+    'marks the header border as %s and keeps a text alternative',
     (statusTone, statusLabel) => {
       const { container } = renderHeader({ statusTone, statusLabel });
-      const rule = container.querySelector('.box-tracking-rule');
-      expect(rule?.getAttribute('data-tone')).toBe(statusTone);
-      expect(rule?.querySelector('.sr-only')?.textContent).toBe(
-        `Suivi : ${statusLabel}`,
+      expect(container.querySelector('header')?.getAttribute('data-tone')).toBe(
+        statusTone,
       );
+      expect(container.querySelector('.box-tracking-rule')).toBeNull();
+      expect(
+        screen
+          .getByText(`Suivi : ${statusLabel}`)
+          .classList.contains('sr-only'),
+      ).toBe(true);
     },
   );
 
@@ -263,7 +267,11 @@ describe('BoxHeader species and DNA', () => {
       const openSpecies = vi.fn();
       renderHeader({ layout });
       expect(screen.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
-      expect(screen.getByText('Aurelia aurita')).toBeDefined();
+      expect(
+        screen
+          .getByText('Aurelia aurita')
+          .classList.contains('box-species-name'),
+      ).toBe(true);
       cleanup();
       renderHeader({
         layout,
@@ -274,7 +282,12 @@ describe('BoxHeader species and DNA', () => {
       expect(link.getAttribute('href')).toBe(
         '/administration/species-strains/historical/3',
       );
-      expect(link.classList.contains('entity-link')).toBe(true);
+      expect(link.classList.contains('box-species-name')).toBe(true);
+      const codeLine = screen
+        .getByRole('heading', { name: 'DEMO-AAU-1.001' })
+        .closest('.box-code-line');
+      expect(codeLine?.nextElementSibling).toBe(link.parentElement);
+      expect(codeLine?.contains(link)).toBe(false);
       fireEvent.click(link);
       expect(openSpecies).toHaveBeenCalledTimes(1);
     });
@@ -303,7 +316,8 @@ describe('BoxHeader species and DNA', () => {
       expect(badge?.tagName).toBe('BUTTON');
       expect(badge?.disabled).toBe(false);
       expect(badge?.classList.contains('entity-link')).toBe(true);
-      expect(badge?.getAttribute('aria-label')).toContain('À vérifier');
+      expect(badge?.getAttribute('aria-label')).toBe(t('dnaMissing'));
+      expect(badge?.textContent).toBe('');
       fireEvent.click(badge as HTMLButtonElement);
       expect(screen.getByRole('dialog')).toBeDefined();
     });
