@@ -75,6 +75,10 @@
     }
   },
   "donationBoxNoIdentityError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "776d917a71645115279590c2918d5458e1ac3aa3368c81b653d549d30e0ab8f3"
+    },
     "en": {
       "status": "ai",
       "source_sha256": "776d917a71645115279590c2918d5458e1ac3aa3368c81b653d549d30e0ab8f3"
