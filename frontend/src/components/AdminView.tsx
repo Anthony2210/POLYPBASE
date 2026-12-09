@@ -950,6 +950,7 @@ export default function AdminView({
   onReactivateBox,
   onEditMeasurement,
   speciesTarget,
+  speciesBoxTableVersion,
   onOpenSpecies,
   onCloseSpecies,
   onCreateBoxForStrain,
@@ -960,12 +961,13 @@ export default function AdminView({
   activeSection: AdminSectionKey;
   // Species page opened from the Administration > Species catalog.
   speciesTarget: AdminSpeciesTarget | null;
+  speciesBoxTableVersion: number;
   onOpenSpecies: (target: AdminSpeciesTarget) => void;
   onCloseSpecies: () => void;
   // Continues a Strain creation with the existing New Box form (absent: no offer).
   onCreateBoxForStrain?: (strainId: number) => void;
   onEditMeasurement: (measurement: EditableMeasurement) => void;
-  // Species pages need every box; sharing uses bounded server-side lookup.
+  // Only the species catalogue uses the complete institutional box collection.
   boxes: BoxItem[];
   boxCollectionStatus: BoxCollectionStatus;
   onRetryBoxCollection: () => void;
@@ -1073,6 +1075,7 @@ export default function AdminView({
               onOpenZone={onOpenZone}
               onBack={onCloseSpecies}
               onCreateBox={onCreateBoxForStrain}
+              boxTableVersion={speciesBoxTableVersion}
               t={t}
             />
           ) : null}

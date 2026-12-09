@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const section = read('../src/components/SpeciesStrainsAdminSection.tsx');
 const adminView = read('../src/components/AdminView.tsx');
 const app = read('../src/App.tsx');
-const DETAIL_PATH = '/api/admin/institution-species/1/';
+const DETAIL_PATH = '/api/admin/institution-species/1/?include=box_table';
 const NESTED = new Set([
   'SpeciesDetail',
   'SpeciesPageView',
@@ -38,6 +38,7 @@ const detailStrain = (id, code, extra = {}) => ({
 });
 const detail = {
   ...profile,
+  box_table: [],
   strains: [
     detailStrain(10, 'CAN-FGU-2', {
       strain_number: 2,
@@ -157,14 +158,18 @@ test('Species detail hides the code-change action and mounts no preview', async 
 
 test('a historical Species or a Species without code offers no code-change preview', async () => {
   let h = mount({ target: { kind: 'historical', id: 7 } });
-  await h.respond('/api/admin/institution-species/historical/7/', {
-    species_id: 7,
-    shared_scientific_name: 'Aurelia aurita',
-    species_code: 'AUR',
-    strain_count: 0,
-    requires_historical_adoption: true,
-    strains: [],
-  });
+  await h.respond(
+    '/api/admin/institution-species/historical/7/?include=box_table',
+    {
+      box_table: [],
+      species_id: 7,
+      shared_scientific_name: 'Aurelia aurita',
+      species_code: 'AUR',
+      strain_count: 0,
+      requires_historical_adoption: true,
+      strains: [],
+    },
+  );
   assert.equal(h.trigger, undefined);
   h = mount();
   await h.respond(DETAIL_PATH, { ...detail, species_code: null });

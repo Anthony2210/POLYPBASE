@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 
 import { getBoxStatusPresentation } from '../boxStatus';
 import type { Language, Translator } from '../i18n';
-import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { formatDisplayDate } from '../utils/dateFormat';
+import type { SpeciesTableBox } from '../utils/memberSpecies';
 import {
   countryName,
   groupBoxesByStrain,
@@ -35,7 +35,7 @@ export default function SpeciesStrainsPanel({
   t,
 }: {
   strains: readonly SpeciesStrain[];
-  boxes: readonly BoxItem[];
+  boxes: readonly SpeciesTableBox[];
   boxCollectionStatus: BoxCollectionStatus;
   onRetryBoxCollection: () => void;
   organizationId: number;
@@ -126,7 +126,7 @@ function StrainItem({
   key?: number;
   strain: SpeciesStrain;
 
-  boxes: readonly BoxItem[] | null;
+  boxes: readonly SpeciesTableBox[] | null;
   isCollectionLoading: boolean;
 
   speciesName: string;
@@ -341,7 +341,7 @@ function SpeciesBoxRow({
   t,
 }: {
   key?: number;
-  box: BoxItem;
+  box: SpeciesTableBox;
   speciesName: string;
   language: Language;
   onOpenBox: (boxId: number, code: string) => void;

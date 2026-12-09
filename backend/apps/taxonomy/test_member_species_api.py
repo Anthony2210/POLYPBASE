@@ -10,16 +10,23 @@ their own tests still pass unchanged.
 
 import json
 import uuid
+from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import OrganizationMembership
+from apps.accounts.models import OrganizationMembership, UserPreference
 from apps.audit.models import AuditLog
 from apps.cultures.models import Box, ThermalZone
+from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
-from apps.taxonomy.models import OrganizationSpeciesCode, Species, Strain
+from apps.taxonomy.models import (
+    InstitutionSpecies,
+    OrganizationSpeciesCode,
+    Species,
+    Strain,
+)
 
 DETAIL_URL = "api_member_species_detail"
 STRAINS_URL = "api_member_species_strains"
@@ -164,6 +171,105 @@ class MemberSpeciesApiBase(TestCase):
         )
 
 
+class MemberSpeciesQueryTests(MemberSpeciesApiBase):
+    def setUp(self):
+        super().setUp()
+        self.a_inactive_box.delete()
+        self.a_strain_2.delete()
+
+    def grow_species(self):
+        for number in range(2, 17):
+            strain = Strain.objects.create(
+                organization=self.a,
+                species=self.species,
+                code=f"AUR-LOC-{number}",
+                number=number,
+                origin_code="LOC",
+            )
+            Box.objects.create(
+                organization=self.a,
+                strain=strain,
+                global_code=f"AUR-LOC-{number}.001",
+                box_number="001",
+                thermal_zone=self.zone,
+            )
+
+    def test_species_reads_have_fixed_query_budgets(self):
+        for user in (self.viewer, self.admin):
+            UserPreference.objects.get_or_create(user=user)
+
+        endpoints = (
+            (DETAIL_URL, self.species.pk, self.viewer, {}, 23, "strains"),
+            (STRAINS_URL, self.species.pk, self.viewer, {}, 15, "strains"),
+            (BOXES_URL, self.species.pk, self.viewer, {}, 16, "boxes"),
+            (BOXES_URL, self.species.pk, self.viewer, {"view": "table"}, 11, "boxes"),
+            (
+                "api_admin_historical_species_detail",
+                self.species.pk,
+                self.admin,
+                {"include": "box_table"},
+                23,
+                "box_table",
+            ),
+        )
+
+        for size in (1, 16):
+            if size > 1:
+                self.grow_species()
+            for endpoint, pk, user, params, budget, key in endpoints:
+                self.login(user)
+                with self.subTest(endpoint=endpoint, params=params, size=size):
+                    with self.assertNumQueries(budget):
+                        response = self.client.get(
+                            reverse(endpoint, args=[pk]),
+                            params,
+                            **self.headers(self.a),
+                        )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(len(response.json()[key]), size)
+
+            profile, _ = InstitutionSpecies.objects.get_or_create(
+                organization=self.a,
+                species=self.species,
+                defaults={"scientific_name": "Aurelia aurita"},
+            )
+            with self.subTest(endpoint="admin profile", size=size):
+                with self.assertNumQueries(21):
+                    response = self.client.get(
+                        reverse(
+                            "api_admin_institution_species_detail", args=[profile.pk]
+                        ),
+                        {"include": "box_table"},
+                        **self.headers(self.a),
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.json()["box_table"]), size)
+            profile.delete()
+
+    def test_strain_box_creation_has_a_fixed_query_budget(self):
+        UserPreference.objects.get_or_create(user=self.tech)
+        self.login(self.tech)
+        path = reverse(CREATE_BOX_URL, args=[self.species.pk, self.a_strain.pk])
+        for size in (1, 16):
+            if size > 1:
+                self.grow_species()
+            payload = {
+                "request_id": str(uuid.uuid4()),
+                "thermal_zone": self.zone.pk,
+                "entered_on": "2026-12-08",
+                "initial_polyp_count": 0,
+            }
+            with self.subTest(size=size):
+                with self.assertNumQueries(80):
+                    response = self.client.post(
+                        path,
+                        payload,
+                        content_type="application/json",
+                        **self.headers(self.a),
+                    )
+                self.assertEqual(response.status_code, 201)
+
+
 class MemberSpeciesReadTests(MemberSpeciesApiBase):
     def test_every_active_member_reads_the_detail_and_capabilities_follow_the_role(
         self,
@@ -231,6 +337,46 @@ class MemberSpeciesReadTests(MemberSpeciesApiBase):
             self.assertEqual(box["organization"]["id"], self.a.pk)
             self.assertEqual(box["species"]["id"], self.species.pk)
         self.assertEqual(boxes[0]["global_code"], "AUR-LOC-1.001")
+
+    def test_compact_box_table_matches_list_values_and_masks_foreign_zones(self):
+        # Simulate a legacy box pointing at a foreign zone without relaxing write validation.
+        Box.objects.filter(pk=self.a_box.pk).update(thermal_zone=self.b_zone)
+        Box.objects.filter(pk=self.a_inactive_box.pk).update(thermal_zone=self.zone)
+        BiologicalMeasurement.objects.create(
+            box=self.a_box,
+            measured_on=date(2026, 12, 1),
+            polyp_count=2,
+            ephyrae_count=8,
+        )
+        BiologicalMeasurement.objects.create(
+            box=self.a_box,
+            measured_on=date(2026, 12, 8),
+            polyp_count=0,
+            ephyrae_count=0,
+        )
+        self.login(self.viewer)
+        path = reverse(BOXES_URL, args=[self.species.pk])
+        ordinary = self.client.get(path, **self.headers(self.a)).json()["boxes"]
+        compact = self.client.get(path, {"view": "table"}, **self.headers(self.a))
+        self.assertEqual(compact.status_code, 200)
+        rows = compact.json()["boxes"]
+        self.assertEqual(
+            [row["id"] for row in rows], [self.a_box.pk, self.a_inactive_box.pk]
+        )
+        for row, full in zip(rows, ordinary, strict=True):
+            for key, value in row.items():
+                expected = full[key]
+                if isinstance(value, dict):
+                    expected = {field: expected[field] for field in value}
+                self.assertEqual(value, expected, key)
+        self.assertIsNone(rows[0]["thermal_zone"])
+        self.assertEqual(
+            rows[1]["thermal_zone"], {"id": self.zone.pk, "name": self.zone.name}
+        )
+        self.assertEqual(
+            rows[0]["latest_measurement"], {"polyp_count": 0, "ephyrae_count": 0}
+        )
+        self.assertIsNone(rows[1]["latest_measurement"])
 
     def test_reader_gets_no_action_capability_but_still_reads(self):
         response = self.get(DETAIL_URL, self.species.pk, self.viewer, self.a)

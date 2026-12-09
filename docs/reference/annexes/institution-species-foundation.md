@@ -98,7 +98,7 @@ never returned.
 |---|---|
 | `GET /api/species/<species_id>/` | Detail: shared/local names, own code, WoRMS reference, strain/box counts, `capabilities`, eligible `strains` |
 | `GET /api/species/<species_id>/strains/` | Eligible strains of the species, scoped to the active institution |
-| `GET /api/species/<species_id>/boxes/` | The institution's boxes of the species, serialized like the ordinary box list |
+| `GET /api/species/<species_id>/boxes/` | The institution's boxes of the species, serialized like the ordinary box list. With `?view=table`, return only the fields used by the strain box tables. |
 | `POST /api/species/<species_id>/strains/<strain_id>/boxes/` | Box creation from a strain. Explicit role check (technician or admin; viewers get 403), then delegation to `create_automatic_box` with its validations, audit, institution checks and `request_id` idempotency. The URL strain must belong to the species and be eligible here; a client-supplied `strain` that disagrees is a 400 |
 
 Read payloads carry `capabilities` computed from the membership role:
@@ -118,7 +118,10 @@ markers, never a guess about missing data.
 
 The frontend shows actions only from these capabilities; every write still
 checks the role server-side. Species, strains, rename and WoRMS mutations stay
-Admin-only on the `/api/admin/` routes above, which are unchanged.
+Admin-only on the `/api/admin/` routes above. The profile and historical detail
+GETs accept `?include=box_table` to embed the same scoped table rows, avoiding a
+read of every box in the institution. Both projections preserve the canonical
+record dates and latest counts and mask foreign zones, just like the box list.
 
 Box creation applies exactly the Administration rule, with no new rule: the
 member path and `/api/boxes/automatic/` (the route the Administration species

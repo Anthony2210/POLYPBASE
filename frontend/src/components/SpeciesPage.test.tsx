@@ -193,7 +193,7 @@ function renderPage({
   failure = null;
   responses = {
     '/api/species/7/': detail,
-    '/api/species/7/boxes/': boxesResponse,
+    '/api/species/7/boxes/?view=table': boxesResponse,
   };
   return render(
     <SpeciesPage

@@ -17,6 +17,7 @@ import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { fillTemplate } from '../utils/auditPresentation';
 import { formatDisplayDate } from '../utils/dateFormat';
+import type { SpeciesTableBox } from '../utils/memberSpecies';
 import {
   type AdminSpeciesTarget,
   acceptedRecordFrom,
@@ -148,6 +149,7 @@ export default function SpeciesStrainsAdminSection({
   target,
   organizationId,
   organizationName,
+  boxTableVersion,
   boxes,
   boxCollectionStatus,
   onRetryBoxCollection,
@@ -160,6 +162,7 @@ export default function SpeciesStrainsAdminSection({
   t,
 }: {
   target: AdminSpeciesTarget | null;
+  boxTableVersion: number;
   // Known Boxes of the active institution; complete only when the status is 'ready'.
   boxes: readonly BoxItem[];
   boxCollectionStatus: BoxCollectionStatus;
@@ -237,10 +240,10 @@ export default function SpeciesStrainsAdminSection({
   // Box totals exist only once the complete institutional collection is loaded.
   const boxSummaries = useMemo(
     () =>
-      boxCollectionStatus === 'ready'
+      isListShown && boxCollectionStatus === 'ready'
         ? summarizeBoxesBySpecies(boxes, organizationId)
         : null,
-    [boxCollectionStatus, boxes, organizationId],
+    [isListShown, boxCollectionStatus, boxes, organizationId],
   );
 
   // The registration notice belongs to the newly opened profile only.
@@ -268,9 +271,7 @@ export default function SpeciesStrainsAdminSection({
         onCreateBox={onCreateBox}
         organizationId={organizationId}
         organizationName={organizationName}
-        boxes={boxes}
-        boxCollectionStatus={boxCollectionStatus}
-        onRetryBoxCollection={onRetryBoxCollection}
+        boxTableVersion={boxTableVersion}
         language={language}
         onOpenBox={onOpenBox}
         onOpenZone={onOpenZone}
@@ -534,9 +535,12 @@ function SpeciesRow({
   );
 }
 
+type WithBoxTable<T> = T & { box_table: SpeciesTableBox[] };
 type DetailData =
-  | { kind: 'profile'; data: InstitutionSpeciesDetail }
-  | { kind: 'historical'; data: HistoricalSpeciesDetail };
+  | { kind: 'profile'; data: WithBoxTable<InstitutionSpeciesDetail> }
+  | { kind: 'historical'; data: WithBoxTable<HistoricalSpeciesDetail> };
+
+const withBoxTable = (path: string) => `${path}?include=box_table`;
 
 function SpeciesDetail({
   target,
@@ -545,9 +549,7 @@ function SpeciesDetail({
   onStrainOffered,
   onCreateBox,
   organizationId,
-  boxes,
-  boxCollectionStatus,
-  onRetryBoxCollection,
+  boxTableVersion,
   language,
   onOpenBox,
   onOpenZone,
@@ -561,9 +563,7 @@ function SpeciesDetail({
   offerStrain: boolean;
   onStrainOffered: () => void;
   onCreateBox?: (strainId: number) => void;
-  boxes: readonly BoxItem[];
-  boxCollectionStatus: BoxCollectionStatus;
-  onRetryBoxCollection: () => void;
+  boxTableVersion: number;
   // Present only right after this profile was registered.
   createdCode: string | null | undefined;
   organizationId: number;
@@ -590,21 +590,26 @@ function SpeciesDetail({
 
   useEffect(() => {
     let isCurrent = true;
+    const controller = new AbortController();
     setState({ status: 'loading' });
+    const options = { cache: 'no-store', signal: controller.signal } as const;
+    const readProfile = (id: number) =>
+      apiGet<WithBoxTable<InstitutionSpeciesDetail>>(
+        withBoxTable(profilePath(id)),
+        options,
+      );
     const request =
       target.kind === 'profile'
-        ? apiGet<InstitutionSpeciesDetail>(profilePath(target.id), {
-            cache: 'no-store',
-          }).then((data): DetailData => ({ kind: 'profile', data }))
-        : apiGet<HistoricalSpeciesDetail>(historicalPath(target.id), {
-            cache: 'no-store',
-          }).then(async (data): Promise<DetailData> => {
+        ? readProfile(target.id).then(
+            (data): DetailData => ({ kind: 'profile', data }),
+          )
+        : apiGet<WithBoxTable<HistoricalSpeciesDetail>>(
+            withBoxTable(historicalPath(target.id)),
+            options,
+          ).then(async (data): Promise<DetailData> => {
             // Old URLs remain valid after association; fetch the revision-protected local detail.
             if (isCurrent && data.institution_species_id != null) {
-              const profile = await apiGet<InstitutionSpeciesDetail>(
-                profilePath(data.institution_species_id),
-                { cache: 'no-store' },
-              );
+              const profile = await readProfile(data.institution_species_id);
               return { kind: 'profile', data: profile };
             }
             return { kind: 'historical', data };
@@ -618,8 +623,9 @@ function SpeciesDetail({
       });
     return () => {
       isCurrent = false;
+      controller.abort();
     };
-  }, [target.kind, target.id, version, organizationId]);
+  }, [target.kind, target.id, version, organizationId, boxTableVersion]);
 
   // Readiness comes from verified server evidence, never from a displayed AAA.
   const canCreateStrain =
@@ -739,20 +745,15 @@ function SpeciesDetail({
   const wormsId = detail.data.worms_aphia_id;
   const strainIssue = detail.data.strain_creation_issue;
 
-  // Totals of the Boxes of the listed Strains, only from the complete collection.
+  // Preserve the Administration collection's ordering and count only displayed strains.
   const strainIds = new Set(strains.map((strain) => strain.id));
-  const ownBoxes =
-    boxCollectionStatus === 'ready'
-      ? boxes.filter(
-          (box) =>
-            box.organization.id === organizationId &&
-            strainIds.has(box.strain.id),
-        )
-      : null;
-  const boxCount = ownBoxes ? ownBoxes.length : null;
-  const activeBoxCount = ownBoxes
-    ? ownBoxes.filter((box) => box.status === 'active').length
-    : null;
+  const boxes = detail.data.box_table
+    .filter(
+      (box) =>
+        box.organization.id === organizationId && strainIds.has(box.strain.id),
+    )
+    .sort((left, right) => left.global_code.localeCompare(right.global_code));
+  const activeBoxCount = boxes.filter((box) => box.status === 'active').length;
 
   return (
     <section className="admin-section species-detail-page">
@@ -763,7 +764,7 @@ function SpeciesDetail({
         name={name}
         code={code}
         strainCount={strains.length}
-        boxCount={boxCount}
+        boxCount={boxes.length}
         activeBoxCount={activeBoxCount}
         wormsAphiaId={wormsId ?? null}
         wormsUrl={detail.data.worms_url ?? null}
@@ -777,8 +778,8 @@ function SpeciesDetail({
         strainCreationIssue={strainIssue}
         strains={strains}
         boxes={boxes}
-        boxCollectionStatus={boxCollectionStatus}
-        onRetryBoxCollection={onRetryBoxCollection}
+        boxCollectionStatus="ready"
+        onRetryBoxCollection={() => setVersion((value) => value + 1)}
         organizationId={organizationId}
         language={language}
         onOpenBox={onOpenBox}
@@ -852,6 +853,7 @@ function SpeciesDetail({
                   can_create_strain: base.can_create_strain,
                   strain_creation_issue: base.strain_creation_issue,
                   strains: base.strains,
+                  box_table: base.box_table,
                 },
               },
             });

@@ -45,9 +45,29 @@ export type MemberSpeciesStrainsResponse = {
   strains: SpeciesStrain[];
 };
 
+export type SpeciesTableBox = Pick<
+  BoxItem,
+  | 'id'
+  | 'global_code'
+  | 'status'
+  | 'first_measurement_on'
+  | 'last_measurement_on'
+> & {
+  organization: Pick<BoxItem['organization'], 'id'>;
+  strain: Pick<BoxItem['strain'], 'id'>;
+  thermal_zone: Pick<
+    NonNullable<BoxItem['thermal_zone']>,
+    'id' | 'name'
+  > | null;
+  latest_measurement: Pick<
+    NonNullable<BoxItem['latest_measurement']>,
+    'polyp_count' | 'ephyrae_count'
+  > | null;
+};
+
 export type MemberSpeciesBoxesResponse = {
   species_id: number;
-  boxes: BoxItem[];
+  boxes: SpeciesTableBox[];
 };
 
 export function memberSpeciesPath(speciesId: number) {
@@ -72,7 +92,7 @@ export function memberSpeciesStrainsPath(speciesId: number) {
 }
 
 export function memberSpeciesBoxesPath(speciesId: number) {
-  return `/api/species/${speciesId}/boxes/`;
+  return `/api/species/${speciesId}/boxes/?view=table`;
 }
 
 export function memberSpeciesStrainBoxesPath(

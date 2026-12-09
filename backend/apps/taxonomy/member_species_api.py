@@ -45,9 +45,10 @@ from .institution_species import (
     strain_creation_issue,
 )
 from .institution_species_api import _strains
-from .institution_species_services import historical_species_ids
+from .institution_species_services import _has_history
 from .models import InstitutionSpecies, Species
 from .scoping import eligible_strains
+from .species_box_table import species_box_table
 
 
 def _require_member_organization(request):
@@ -87,14 +88,15 @@ def _species_for_member(organization, species_id):
     profile = (
         InstitutionSpecies.objects.for_organization(organization)
         .filter(species_id=species_id)
+        .select_related("species")
         .first()
     )
-    if profile is None and species_id not in historical_species_ids(organization):
-        return None, None
+    if profile is not None:
+        return profile.species, profile
     species = Species.objects.filter(pk=species_id).first()
-    if species is None:
+    if species is None or not _has_history(organization, species):
         return None, None
-    return species, profile
+    return species, None
 
 
 def _box_counts(organization, species_id):
@@ -113,14 +115,18 @@ def _detail_payload(request, organization, species_id):
     species, profile = _species_for_member(organization, species_id)
     if species is None:
         return None
-    codes, _issues = resolve_institution_species_codes(organization, [species_id])
+    code_resolution = resolve_institution_species_codes(organization, [species_id])
+    codes, _ = code_resolution
     strains = _strains(organization, species_id)
     box_count, active_box_count = _box_counts(organization, species_id)
     aphia_id = profile.worms_aphia_id if profile else species.worms_aphia_id
     # Same read-only readiness the Administration detail reports, so both
     # entries show the same "Ajouter une souche" state for the same species.
     creation_issue = strain_creation_issue(
-        organization, species_id, include_recoverable=True
+        organization,
+        species_id,
+        include_recoverable=True,
+        code_resolution=code_resolution,
     )
     return {
         "species_id": species.pk,
@@ -186,6 +192,13 @@ class MemberSpeciesBoxesAPIView(APIView):
         species, _profile = _species_for_member(organization, species_id)
         if species is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
+        if request.query_params.get("view") == "table":
+            return Response(
+                {
+                    "species_id": species.pk,
+                    "boxes": species_box_table(organization, species_id),
+                }
+            )
         boxes = list(
             box_list_queryset_for_user(request.user, organization_ids=[organization.pk])
             .filter(strain__species_id=species_id)

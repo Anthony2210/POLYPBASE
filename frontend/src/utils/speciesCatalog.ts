@@ -562,13 +562,15 @@ export function splitTemplate(template: string) {
 // A Box of the complete institutional collection, reduced to what grouping needs.
 type GroupableBox = {
   organization: { id: number };
-  strain: { id: number; species: { id: number } };
+  strain: { id: number };
 };
+
+type SpeciesBox = GroupableBox & { strain: { species: { id: number } } };
 
 // Box totals per shared Species reference, for the active institution only.
 // Only meaningful on the complete Box collection, never on a partial cache.
 export function countBoxesBySpecies(
-  boxes: readonly GroupableBox[],
+  boxes: readonly SpeciesBox[],
   organizationId: number,
 ) {
   const counts = new Map<number, number>();
@@ -592,7 +594,7 @@ export type SpeciesBoxSummary = {
 // Reduce authoritative per-Box MIN/MAX dates only after the complete collection
 // is ready. Inactive Boxes retain their scientific history in these bounds.
 export function summarizeBoxesBySpecies(
-  boxes: readonly (GroupableBox & {
+  boxes: readonly (SpeciesBox & {
     status: string;
     first_measurement_on?: string | null;
     last_measurement_on?: string | null;

@@ -2,9 +2,11 @@ import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { Language, TranslationKey, Translator } from '../i18n';
-import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
-import type { MemberSpeciesCapabilities } from '../utils/memberSpecies';
+import type {
+  MemberSpeciesCapabilities,
+  SpeciesTableBox,
+} from '../utils/memberSpecies';
 import type { SpeciesStrain } from '../utils/speciesCatalog';
 import PolypbaseIcon from './PolypbaseIcon';
 import SpeciesStrainsPanel from './SpeciesStrainsPanel';
@@ -58,7 +60,7 @@ export default function SpeciesPageView({
     | 'species_code_inconsistent'
     | null;
   strains: readonly SpeciesStrain[];
-  boxes: readonly BoxItem[];
+  boxes: readonly SpeciesTableBox[];
   boxCollectionStatus: BoxCollectionStatus;
   onRetryBoxCollection: () => void;
   organizationId: number;

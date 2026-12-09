@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, apiGet } from '../api/client';
 import type { Language, TranslationKey, Translator } from '../i18n';
-import type { BoxItem } from '../types';
+
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import {
   memberSpeciesBoxesPath,
   memberSpeciesDetailPath,
   type MemberSpeciesBoxesResponse,
   type MemberSpeciesDetail,
+  type SpeciesTableBox,
 } from '../utils/memberSpecies';
 import {
   type HistoricalSpeciesDetail,
@@ -77,7 +78,7 @@ export default function SpeciesPage({
   const [detail, setDetail] = useState<LoadState<MemberSpeciesDetail>>({
     status: 'loading',
   });
-  const [boxes, setBoxes] = useState<LoadState<BoxItem[]>>({
+  const [boxes, setBoxes] = useState<LoadState<SpeciesTableBox[]>>({
     status: 'loading',
   });
   const [version, setVersion] = useState(0);
@@ -93,20 +94,21 @@ export default function SpeciesPage({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the effect reads no prop directly but must rerun on institution and retry changes.
   useEffect(() => {
     let isCurrent = true;
+    const controller = new AbortController();
+    const options = { cache: 'no-store', signal: controller.signal } as const;
     setDetail({ status: 'loading' });
     setBoxes({ status: 'loading' });
-    apiGet<MemberSpeciesDetail>(memberSpeciesDetailPath(speciesId), {
-      cache: 'no-store',
-    })
+    apiGet<MemberSpeciesDetail>(memberSpeciesDetailPath(speciesId), options)
       .then((data) => {
         if (isCurrent) setDetail({ status: 'ready', data });
       })
       .catch((error) => {
         if (isCurrent) setDetail(failedState(error));
       });
-    apiGet<MemberSpeciesBoxesResponse>(memberSpeciesBoxesPath(speciesId), {
-      cache: 'no-store',
-    })
+    apiGet<MemberSpeciesBoxesResponse>(
+      memberSpeciesBoxesPath(speciesId),
+      options,
+    )
       .then((data) => {
         if (isCurrent) setBoxes({ status: 'ready', data: data.boxes });
       })
@@ -115,6 +117,7 @@ export default function SpeciesPage({
       });
     return () => {
       isCurrent = false;
+      controller.abort();
     };
   }, [speciesId, organizationId, version]);
 

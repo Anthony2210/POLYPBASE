@@ -317,6 +317,7 @@ export default function App() {
   const [isCreateBoxOpen, setIsCreateBoxOpen] = useState(false);
   // New Box form opened from an Administration Strain context.
   const [adminBoxStrainId, setAdminBoxStrainId] = useState<number | null>(null);
+  const [adminSpeciesBoxVersion, setAdminSpeciesBoxVersion] = useState(0);
   // New Box form opened from a member-facing species page Strain context.
   const [speciesBoxStrainId, setSpeciesBoxStrainId] = useState<number | null>(
     null,
@@ -1276,6 +1277,7 @@ export default function App() {
     zoneId: route.zoneId,
     zoneHistory: route.zoneHistory,
     adminSection: route.adminSection,
+    isAdminSpeciesDetail: route.adminSpecies != null,
     isAdminAvailable: canUseAdmin && isDesktopApp,
   });
 
@@ -3384,6 +3386,7 @@ export default function App() {
                   activeOrganizationId={activeOrganizationId}
                   activeSection={route.adminSection ?? 'accounts'}
                   speciesTarget={route.adminSpecies ?? null}
+                  speciesBoxTableVersion={adminSpeciesBoxVersion}
                   onOpenSpecies={openAdminSpecies}
                   onCloseSpecies={closeAdminSpecies}
                   boxes={data.boxes}
@@ -3433,7 +3436,11 @@ export default function App() {
                   presentation="modal"
                   profile={data.profile}
                   t={t}
-                  onCreateBox={createBox}
+                  onCreateBox={async (payload) => {
+                    const box = await createBox(payload);
+                    setAdminSpeciesBoxVersion((version) => version + 1);
+                    return box;
+                  }}
                   onResolveBoxCreation={resolveBoxCreation}
                   isOperationCurrent={() =>
                     operationGeneration ===
