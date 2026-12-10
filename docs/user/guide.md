@@ -63,8 +63,8 @@ On desktop, choose **Administration** in the main navigation. It appears only
 if you can administer the active institution. The shortcut is no longer in
 **Profile**; everything else in Profile is unchanged.
 
-Administration opens on **Team**. The active institution is shown above the
-section links, which appear in this order: **Team**, **Inventory**, **Species**,
+Administration opens on **Team**. The active institution is shown beside the
+page title. The links below appear in this order: **Team**, **Inventory**, **Species**,
 **Locations**, **Sending and receiving**, **History**. Detail pages do not show the section
 links. On a tablet or phone, the Administration entry is hidden and opening
 an Administration link takes you straight to the home page without a message.
