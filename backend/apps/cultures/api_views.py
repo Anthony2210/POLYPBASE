@@ -828,6 +828,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 thermal_zone_id__in=zone_ids,
                 thermal_zone__organization_id__in=organization_ids,
                 date__gte=history_start_date,
+                date__lte=reference_date,
             )
             .order_by("thermal_zone_id", "date")
             .values_list("thermal_zone_id", "date", "average_temperature_c")

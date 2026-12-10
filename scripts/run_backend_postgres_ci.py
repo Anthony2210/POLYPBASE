@@ -22,6 +22,8 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_shared_temperature_wire_format_matches_legacy_and_masks_foreign_zone",
     "apps.cultures.test_box_detail_organization_scoping",
     "apps.cultures.test_zone_visibility_audit",
     "apps.cultures.test_zone_visibility_projections",
