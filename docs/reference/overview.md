@@ -83,6 +83,117 @@ The shared period selector shows the selected dates next to the slider. It
 keeps the accessible period label but no longer displays a caption; the unused
 `chartFullHistory` translation was retired.
 
+## Real-volume performance sweep
+
+The Overview page also requests `projection=charts`. This omits only
+`results[].tracked_in_app` and `results[].current_polyp_state`, which no Overview
+consumer reads. The existing response for clients without the flag is unchanged.
+Neither flag changes history, chart points, temperature tooltips, movement or
+lifecycle markers, or weekly planning.
+
+### Run the synthetic regression scenario
+
+From the repository root, use a **new disposable PostgreSQL 18 cluster** and the
+repository's Python environment (`uv sync --frozen`). The following commands
+assume the PostgreSQL binaries are on `PATH`. Use an unused port 55439 and never
+substitute an existing cluster or database. The harness disables dotenv, checks
+that the loopback server uses `.venv/overview-pg`, and will not reseed a populated
+fixture. `--seed` runs the full migration graph with the synthetic cluster's
+required roles before inserting the fixture and marks `subculture_qa` with the
+`polypbase-overview-benchmark:v1` database comment required by the read-only
+measurement command. The command checks the database name and marker before any
+application-table query.
+
+```sh
+initdb -D .venv/overview-pg -A trust -U subculture_qa --no-locale -E UTF8
+pg_ctl -D .venv/overview-pg -l .venv/overview-pg.log -o '-p 55439 -h 127.0.0.1' -w start
+createdb -h 127.0.0.1 -p 55439 -U subculture_qa subculture_qa
+uv run --no-sync python scripts/benchmark_overview_volume.py --seed
+uv run --no-sync python scripts/benchmark_overview_volume.py --chart-projection --max-queries 18 --runs 5 --profile --explain
+pg_ctl -D .venv/overview-pg -m fast stop
+```
+
+On Windows, if the shell cleans up child processes on exit, run cluster startup,
+seed, sweeps and shutdown in one shell invocation. To compare revisions on the
+same fixture, create detached checkouts for `origin/main` and `79e00d6` and pass
+`--checkout <path>` on separate runs without `--seed` or `--chart-projection`.
+Compare `digest` for exact decoded legacy-response parity and `chart_digest` to
+compare the chart input across response formats. Budget 18 queries on this
+fixture for the chart response. Do not enforce the wall-clock results in CI.
+
+The fixture freezes the request on 2026-12-07 and creates 100 boxes in five
+zones, 25,800 weekly biological records from 2022, 23,600 confirmed historical
+readings with synthetic evidence, five setpoints, and 460 zone-day aggregates.
+It activates the historical reconstruction rule for that synthetic institution.
+Recent probe data follows `probe_collection.py`: one reading per minute per
+probe for 14 days (100,800 rows), with the preceding 78 days represented by
+15-minute buckets (37,440 rows), one probe per zone. The Overview endpoint
+uses `DailyTemperature`, not minute rows or buckets.
+
+### Measured results
+
+Medians of five in-process DRF requests on the same local PostgreSQL 18 fixture;
+SQL measures driver execution time. Total includes JSON rendering, not gzip,
+HTTP, network transfer, or the browser. Sizes are bytes (gzip level 6).
+
+| Request | Total (ms) | Queries | SQL (ms) | Other dispatch (ms) | JSON (ms) | Raw | Gzip |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `79e00d6` (before #149) | 3,955.0 | 21 | 2,686.4 | 1,200.6 | 64.8 | 5,991,155 | 510,878 |
+| `62a615e` (`origin/main`, #149) | 3,250.0 | 21 | 1,732.0 | 1,406.0 | 66.7 | 5,543,770 | 479,181 |
+| Revised code, same request | 1,033.5 | 21 | 264.3 | 744.7 | 67.7 | 5,543,770 | 479,181 |
+| Revised chart projection (page request) | 543.5 | 18 | 113.9 | 405.3 | 27.6 | 5,523,617 | 468,390 |
+
+- #149 improved the synthetic median and payload size. It did not remove the
+  separate reconstruction query's latest-stay lookup: PostgreSQL executed it
+  23,600 times in the baseline plan (~1.54 s for that query). The revised batch
+  checks for foreign candidates once and runs exact attribution only for them;
+  the correlated branch did not execute on this fixture. No index or migration
+  was needed. Existing foreign-stay rules still apply.
+- Profiling attributed about 0.67 s to building record periods before the
+  change versus 0.30 s with the chart projection. Bounded day/week lookups
+  replace scanning the whole history for each record. Windowed reads aggregate
+  the preceding record date in SQL rather than loading and building periods
+  for records older than the window. Django queryset evaluation (including SQL
+  and materialization) went from 1.73 s to 0.41 s under the profiler. Serializer
+  representation was about 0.12 s in both profiles; JSON rendering is separate.
+- The chart projection removes three current-state reads, including a query
+  that sorted 25,800 rows to return 100. The original request's decoded
+  response matched exactly; chart-input digests matched across all four runs.
+
+Product alternatives, **not enabled** (three-run medians after the change):
+
+| Alternative | Total | Raw / gzip bytes | Change to the experience |
+|---|---:|---:|---|
+| Three-month history only | 419 ms (125 ms faster) | 1,096,461 / 51,337 | Removes older biological chart points from the initial response |
+| One-month history only | 385 ms (158 ms faster) | 909,490 / 44,020 | Also shortens the initial history period |
+| Planning-only first response | 4 ms (539 ms faster) | 10,553 / 641 | Lower bound for a progressive design; excludes fetching and rendering the graphs |
+
+The reported live 26.6 s was not reproduced in the synthetic sweep. Database
+size outside the fixture, institution history distribution, HTTP compression,
+network transfer, and browser behavior are not inferred from these numbers.
+
+### Measure an existing local copy without exporting rows
+
+The product owner can run this from the checkout configured for the local
+PostgreSQL copy, using an existing active user ID authorized for the chosen
+organization. Replace the numeric examples with local IDs. Omit
+`--chart-projection` to replay the original request instead.
+
+```sh
+uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --chart-projection
+```
+
+This command does not create a session or make writes. It accepts only two
+targets: the PR's synthetic `subculture_qa` database with its fixture-written
+marker, or a database ending in `_prodcopy` that passes the existing PR #90
+local marker-file, server-comment, and system-identifier check. It keeps the
+production-signature refusal and requires direct loopback PostgreSQL plus a
+verified local server and `postmaster.pid`. Unmarked local databases, remote
+hosts, and forwarded connections are refused before looking up a user or
+querying application tables. It prints only request, SQL, rendering and gzip
+timings, request query count, and sizes. The count excludes local-server proof,
+target verification, and user lookup. Do not run it on a VM or production.
+
 ## Weekly planning
 
 Weeks run Monday through Sunday in Django's configured `TIME_ZONE`

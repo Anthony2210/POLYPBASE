@@ -270,6 +270,33 @@ class OverviewHistoryTests(TestCase):
         for private_value in (foreign_zone.name, "37.2", "38.29"):
             self.assertNotIn(private_value, str(shared))
 
+    def test_chart_projection_preserves_the_shared_chart_payload(self):
+        BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=date(2022, 1, 3),
+            polyp_count=0,
+            ephyrae_count=0,
+            salinity_psu=0,
+            user=self.user,
+        )
+        BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=date(2026, 9, 28),
+            polyp_count=1,
+        )
+        for history in ("full", "windowed"):
+            with self.subTest(history=history):
+                params = {"history": history, "temperature_format": "shared"}
+                with CaptureQueriesContext(connection) as legacy_queries:
+                    expected = self.get_overview(params=params)
+                with CaptureQueriesContext(connection) as chart_queries:
+                    chart = self.get_overview(params={**params, "projection": "charts"})
+                for box in expected["results"]:
+                    del box["current_polyp_state"]
+                    del box["tracked_in_app"]
+                self.assertEqual(chart, expected)
+                self.assertLessEqual(len(chart_queries), len(legacy_queries) - 3)
+
     def test_complete_scoped_location_succession_matches_detail_in_initial_window(self):
         previous_zone = ThermalZone.objects.create(
             organization=self.organization,
@@ -821,7 +848,8 @@ class OverviewHistoryTests(TestCase):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
         self.assertEqual(sum(len(box["movements"]) for box in small["results"]), 2)
-        with self.assertNumQueries(22):
+        # No records fall inside either recent window; period reads are skipped.
+        with self.assertNumQueries(18):
             small_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in small_windowed["results"]), 1
@@ -858,7 +886,7 @@ class OverviewHistoryTests(TestCase):
             large = self.get_overview(params=params)
         self.assertEqual(len(large["results"]), 8)
         self.assertEqual(sum(len(box["movements"]) for box in large["results"]), 20)
-        with self.assertNumQueries(22):
+        with self.assertNumQueries(18):
             large_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in large_windowed["results"]), 13

@@ -388,8 +388,8 @@ export type OverviewBox = {
   weekly_status: OverviewWeeklyStatus;
   recorded_current_week: boolean;
   missed_weeks: string[];
-  tracked_in_app: boolean;
-  current_polyp_state: CurrentPolypState;
+  tracked_in_app?: boolean;
+  current_polyp_state?: CurrentPolypState;
   thermal_zone: {
     id: number;
     name: string;

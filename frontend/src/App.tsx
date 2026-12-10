@@ -245,7 +245,7 @@ type AppData = {
 };
 
 const OVERVIEW_PATH =
-  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared';
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts';
 
 type ApplicationError = {
   message: string;
