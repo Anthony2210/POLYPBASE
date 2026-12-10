@@ -790,7 +790,7 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
     .waitFor();
   await toggle.click();
   await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-  await groupedCard.getByText('None', { exact: true }).waitFor();
+  await groupedCard.getByText('no day', { exact: true }).waitFor();
   assert.equal(weekdayPatches.length, 3);
   assert.equal(overviewRequests.length, requestsBefore);
   await verifyPlanningPdf(page);
