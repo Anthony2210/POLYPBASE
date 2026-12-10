@@ -643,12 +643,18 @@ class DashboardAPIView(APIView):
         )
 
 
-def _active_overview_boxes(organization_ids, today, tz):
-    return Box.objects.filter(
+def _active_overview_boxes(organization_ids, today, tz, *, today_only=False):
+    boxes = Box.objects.filter(
         organization_id__in=organization_ids,
         status=Box.Status.ACTIVE,
         merged_into__isnull=True,
-    ).annotate(**weekly_record_annotations(today, tz))
+    )
+    annotations = weekly_record_annotations(today, tz)
+    if today_only:
+        return boxes.filter(planned_weekday=today.isoweekday()).annotate(
+            recorded_current_week=annotations["recorded_current_week"]
+        )
+    return boxes.annotate(**annotations)
 
 
 def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
@@ -669,6 +675,69 @@ def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
     }
 
 
+def _overview_next_planned_day(*, today, organization_ids):
+    counts_by_weekday = dict(
+        Box.objects.filter(
+            organization_id__in=organization_ids,
+            status=Box.Status.ACTIVE,
+            merged_into__isnull=True,
+            planned_weekday__isnull=False,
+        )
+        .values("planned_weekday")
+        .annotate(box_count=Count("pk"))
+        .values_list("planned_weekday", "box_count")
+    )
+    if not counts_by_weekday:
+        return None
+
+    today_weekday = today.isoweekday()
+    next_weekday = min(
+        counts_by_weekday,
+        key=lambda weekday: (weekday - today_weekday) % 7 or 7,
+    )
+    days_ahead = (next_weekday - today_weekday) % 7 or 7
+    return {
+        "date": (today + timedelta(days=days_ahead)).isoformat(),
+        "count": counts_by_weekday[next_weekday],
+    }
+
+
+def _overview_today_payload(*, today, active_boxes, organization_ids):
+    boxes = (
+        active_boxes.select_related("thermal_zone")
+        .only(
+            "local_code",
+            "global_code",
+            "organization_id",
+            "thermal_zone__name",
+            "thermal_zone__organization_id",
+        )
+        .order_by("pk")
+    )
+    results = []
+    for box in boxes:
+        zone = visible_zone(box.thermal_zone, box.organization_id)
+        results.append(
+            {
+                "id": box.pk,
+                "local_code": box.local_code,
+                "global_code": box.global_code,
+                "thermal_zone": {"id": zone.pk, "name": zone.name} if zone else None,
+                "status": "recorded" if box.recorded_current_week else "due_today",
+            }
+        )
+    next_planned_day = (
+        _overview_next_planned_day(today=today, organization_ids=organization_ids)
+        if not results
+        else None
+    )
+    return {
+        "reference_date": today.isoformat(),
+        "results": results,
+        "next_planned_day": next_planned_day,
+    }
+
+
 class OverviewActiveBoxesAPIView(APIView):
     """Return active boxes with biological history, recent temperatures and movements."""
 
@@ -680,9 +749,18 @@ class OverviewActiveBoxesAPIView(APIView):
             reference_date = timezone.localdate()
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
+        today_only = request.query_params.get("today_only") == "1"
         active_boxes = _active_overview_boxes(
-            organization_ids, reference_date, server_tz
+            organization_ids, reference_date, server_tz, today_only=today_only
         )
+        if today_only:
+            return Response(
+                _overview_today_payload(
+                    today=reference_date,
+                    active_boxes=active_boxes,
+                    organization_ids=organization_ids,
+                )
+            )
         if request.query_params.get("planning_only") == "1":
             return Response(
                 _overview_planning_payload(

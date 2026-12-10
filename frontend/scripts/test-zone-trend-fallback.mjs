@@ -195,6 +195,7 @@ function bench({
   }).default;
   const chartView = () => null;
   const probePeriod = load('../src/utils/probePeriod.ts');
+  const thermalZoneOrdering = load('../src/utils/thermalZoneOrdering.ts');
   const charts = load('../src/components/ZoneProbeCharts.tsx', {
     react: hooks,
     'react/jsx-runtime': jsxRuntime,
@@ -244,6 +245,7 @@ function bench({
       },
       '../utils/dateFormat': load('../src/utils/dateFormat.ts'),
       '../utils/errors': errors,
+      '../utils/thermalZoneOrdering': thermalZoneOrdering,
       './BoxTrackingPreview': { default: noop },
       './DetailBackButton': { default: noop },
       './ModalPortal': { default: noop },

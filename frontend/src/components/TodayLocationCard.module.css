@@ -1,0 +1,119 @@
+@layer components {
+  .location {
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+
+  .heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .remaining {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .heading h3 {
+    margin: 0;
+    font-size: var(--font-size-ui-090);
+    overflow-wrap: anywhere;
+  }
+
+  .count {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-082);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    block-size: calc((var(--space-1) + var(--space-half)) / 2);
+    background: var(--color-line);
+  }
+
+  .fill {
+    block-size: 100%;
+    background: var(--color-primary);
+  }
+
+  .location[data-complete="true"] {
+    border-color: var(--color-success);
+  }
+
+  .location[data-complete="true"] .fill {
+    background: var(--color-success);
+  }
+
+  .codes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-ui-088);
+  }
+
+  .codes li {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .singleLine {
+    flex-wrap: nowrap;
+    inline-size: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .singleLine li {
+    flex: none;
+    max-inline-size: none;
+    white-space: nowrap;
+  }
+
+  .singleLine a {
+    white-space: nowrap;
+  }
+
+  .measurement {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: max-content;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .more:global(.entity-link) {
+    flex: none;
+    padding-inline: var(--space-1);
+    min-block-size: var(--space-6);
+    font-size: var(--font-size-ui-088);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .done {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--font-size-ui-088);
+    color: var(--color-muted);
+  }
+
+  .done svg {
+    color: var(--color-success);
+  }
+}

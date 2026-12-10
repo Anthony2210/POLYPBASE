@@ -33,6 +33,8 @@ function loadModule(path, imports = {}, globals = {}, extra = '') {
   return exports;
 }
 
+const thermalZoneOrdering = loadModule('../src/utils/thermalZoneOrdering.ts');
+
 // Explicit render/commit phases exercise the frame before passive effects.
 // Browser focus, touch and screen-reader behavior still require browser QA.
 function harness(
@@ -301,6 +303,7 @@ function manualEntry({
       formatDisplayDateTime: (value) => value,
     },
     '../utils/errors': errors,
+    '../utils/thermalZoneOrdering': thermalZoneOrdering,
     './ZoneProbeCharts': {
       ZoneProbeChart,
       useZoneChartReadings: (_zone, enabled) => {

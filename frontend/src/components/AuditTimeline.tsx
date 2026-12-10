@@ -201,6 +201,40 @@ function AuditBoxReferenceLink({
   );
 }
 
+export function AuditPlannedWeekdayChange({
+  entry,
+  inline = false,
+  t,
+}: {
+  entry: AuditEntryLike;
+  inline?: boolean;
+  t: Translator;
+}) {
+  const change = getAuditPlannedWeekdayChange(entry, t);
+  if (!change) return null;
+
+  const content = (
+    <span className="audit-inline-business-item">
+      <span className="sr-only">{t('auditPrevious')}: </span>
+      <span className="audit-inline-value audit-inline-value-old">
+        {change.before}
+      </span>
+      <span className="audit-change-arrow" aria-hidden="true">
+        →
+      </span>
+      <span className="sr-only">{t('auditNew')}: </span>
+      <span className="audit-inline-value audit-inline-value-new">
+        {change.after}
+      </span>
+    </span>
+  );
+  return inline ? (
+    <> {content}</>
+  ) : (
+    <p className="audit-inline-business-summary">{content}</p>
+  );
+}
+
 export function AuditInlineBusinessSummary({
   description,
   details,
@@ -238,30 +272,10 @@ export function AuditInlineBusinessSummary({
       </p>
     );
   }
-  const plannedWeekdayChange = entry
-    ? getAuditPlannedWeekdayChange(entry, t)
-    : null;
   const items = getAuditInlineBusinessItems(details, t, description, entry);
-  if (!plannedWeekdayChange && !items.length) return null;
   return (
     <>
-      {plannedWeekdayChange ? (
-        <p className="audit-inline-business-summary">
-          <span className="audit-inline-business-item">
-            <span className="sr-only">{t('auditPrevious')}: </span>
-            <span className="audit-inline-value audit-inline-value-old">
-              {plannedWeekdayChange.before}
-            </span>
-            <span className="audit-change-arrow" aria-hidden="true">
-              →
-            </span>
-            <span className="sr-only">{t('auditNew')}: </span>
-            <span className="audit-inline-value audit-inline-value-new">
-              {plannedWeekdayChange.after}
-            </span>
-          </span>
-        </p>
-      ) : null}
+      {entry ? <AuditPlannedWeekdayChange entry={entry} t={t} /> : null}
       {items.length ? (
         <p className="audit-inline-business-summary">
           {items.map((item, index) => (

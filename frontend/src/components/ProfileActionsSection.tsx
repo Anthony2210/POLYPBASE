@@ -17,6 +17,7 @@ import {
   applyPersonalActionsOutcome,
   EMPTY_PERSONAL_ACTIONS_STATE,
   type PersonalActionsState,
+  PROFILE_ACTIONS_ID,
 } from '../utils/personalActions';
 import {
   AuditBusinessNote,
@@ -41,12 +42,20 @@ export default function ProfileActionsSection({
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
+  useEffect(() => {
+    if (window.location.hash === `#${PROFILE_ACTIONS_ID}`) {
+      document.getElementById(PROFILE_ACTIONS_ID)?.focus();
+    }
+  }, []);
+
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PersonalActionsState>(
     EMPTY_PERSONAL_ACTIONS_STATE,
   );
   const [isLoading, setIsLoading] = useState(activeOrganizationId != null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry uses the same URL.
   useEffect(() => {
     if (activeOrganizationId == null) {
       setState(EMPTY_PERSONAL_ACTIONS_STATE);
@@ -85,7 +94,7 @@ export default function ProfileActionsSection({
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId]);
+  }, [activeOrganizationId, attempt]);
 
   async function loadMoreActions() {
     if (isLoadingMore || !state.hasMore || state.nextOffset == null) return;
@@ -119,14 +128,30 @@ export default function ProfileActionsSection({
     <section className="profile-block profile-actions">
       <div className="section-title">
         <div>
-          <h2>{t('profileActionsTitle')}</h2>
+          <h2 id={PROFILE_ACTIONS_ID} tabIndex={-1}>
+            {t('profileActionsTitle')}
+          </h2>
         </div>
       </div>
 
       {isLoading ? (
-        <SkeletonRows count={4} />
+        <div role="status">
+          <span className="sr-only">{t('loading')}</span>
+          <SkeletonRows count={4} />
+        </div>
       ) : state.error && !state.entries.length ? (
-        <p className="inline-error">{state.error}</p>
+        <div>
+          <p className="inline-error" role="alert">
+            {state.error}
+          </p>
+          <button
+            type="button"
+            className="entity-link"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            {t('commonRetry')}
+          </button>
+        </div>
       ) : dayGroups.length ? (
         <div className="profile-actions-stream">
           {dayGroups.map((group) => (

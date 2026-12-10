@@ -7,6 +7,7 @@ import type {
   BoxDetail,
   BoxItem,
   ExportOptions,
+  ThermalZone,
   UserProfile,
 } from '../types';
 import type { BoxCollectionState } from '../utils/boxCollection';
@@ -20,6 +21,8 @@ import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
 import PageLoader from './PageLoader';
+import PilotageToday from './PilotageToday';
+import planningStyles from './PilotageToday.module.css';
 import RecentAccessList from './RecentAccessList';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
@@ -51,6 +54,10 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
+  onOpenZone,
+  onOpenProfileActions,
+  onOpenOverview,
+  zones,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -74,6 +81,10 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
+  onOpenZone: (id: number) => void;
+  onOpenProfileActions: () => void;
+  onOpenOverview: () => void;
+  zones: ThermalZone[];
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -302,14 +313,29 @@ export default function PilotageView({
           </>
         )}
 
-        {!hasSearch || isPhoneLayout ? (
-          <RecentAccessList
-            boxes={recentBoxes}
-            isPhoneLayout={isPhoneLayout}
-            onSelectBox={onSelectBox}
-            t={t}
-          />
-        ) : null}
+        <div className={isPhoneLayout ? undefined : planningStyles.dashboard}>
+          {!hasSearch || isPhoneLayout ? (
+            <RecentAccessList
+              boxes={recentBoxes}
+              isPhoneLayout={isPhoneLayout}
+              onSelectBox={onSelectBox}
+              t={t}
+            />
+          ) : null}
+
+          {!isPhoneLayout && activeOrganizationId != null ? (
+            <PilotageToday
+              key={activeOrganizationId}
+              activeOrganizationId={activeOrganizationId}
+              onOpenBox={onSelectBox}
+              onOpenZone={onOpenZone}
+              onOpenProfileActions={onOpenProfileActions}
+              onOpenOverview={onOpenOverview}
+              zones={zones}
+              t={t}
+            />
+          ) : null}
+        </div>
 
         {canCreateBox ? (
           <CreateBoxPanel

@@ -1,5 +1,8 @@
 import type { PersonalAction, PersonalActionsResponse } from '../types';
 
+export const PROFILE_ACTIONS_ID = 'profile-actions';
+export const PROFILE_ACTIONS_PATH = `/profile#${PROFILE_ACTIONS_ID}`;
+
 /**
  * Append one page of personal actions, ignoring rows already displayed. The
  * endpoint paginates by offset, so a row can legitimately appear twice when the

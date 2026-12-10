@@ -1,0 +1,22 @@
+@layer components {
+  .dialog {
+    box-sizing: border-box;
+    --read-dialog-content-width: calc(20 * var(--space-6));
+    inline-size: min(90%, var(--read-dialog-content-width));
+    max-block-size: 90%;
+    padding: var(--space-5);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .header {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block-end: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+}

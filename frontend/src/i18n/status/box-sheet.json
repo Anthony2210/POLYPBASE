@@ -937,17 +937,16 @@
   },
   "plannedWeekdayValueNone": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "4679b3b12de0b53ab1cf09d1072580aac0e1f6e16b1185d109c3a70565b006bb",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "72ed6ccb97066b17f82d0e6d790c6ba75227fa98d723dd13c3fe76ddf38f90e3"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "4679b3b12de0b53ab1cf09d1072580aac0e1f6e16b1185d109c3a70565b006bb"
+      "source_sha256": "72ed6ccb97066b17f82d0e6d790c6ba75227fa98d723dd13c3fe76ddf38f90e3"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91"
+      "source_sha256": "a7d359c78268ea568c7e03162dd87b31222169f1437a22cbce18b397ab0e6ea9"
     }
   },
   "saveMeasurement": {

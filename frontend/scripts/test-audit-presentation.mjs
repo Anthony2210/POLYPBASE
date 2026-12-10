@@ -166,21 +166,21 @@ test('planned weekday audit entries render a translated title and weekday-only c
   const cases = [
     {
       t: tFr,
-      none: 'Aucun',
+      none: 'aucun jour',
       wednesday: 'mercredi',
       monday: 'lundi',
       title: `Modification du jour de relevé de ${code} :`,
     },
     {
       t: tEn,
-      none: 'None',
+      none: 'no day',
       wednesday: 'Wednesday',
       monday: 'Monday',
       title: `Record day changed for ${code}:`,
     },
     {
       t: tJa,
-      none: 'なし',
+      none: '曜日なし',
       wednesday: '水曜日',
       monday: '月曜日',
       title: `${code} の記録日の変更:`,

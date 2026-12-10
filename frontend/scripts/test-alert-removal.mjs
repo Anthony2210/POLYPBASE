@@ -54,6 +54,15 @@ function loadFunctions(path, names, globals = {}) {
 
 const t = (key) => key;
 const noop = () => {};
+const orderingSource = readSource('utils/thermalZoneOrdering.ts');
+const { outputText: orderingCode } = ts.transpileModule(orderingSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
+});
+const thermalZoneOrdering = {};
+vm.runInNewContext(orderingCode, { exports: thermalZoneOrdering });
 const zoneFunctions = loadFunctions(
   'components/ZonesView.tsx',
   [
@@ -62,12 +71,12 @@ const zoneFunctions = loadFunctions(
     'getZoneThermalStatus',
     'getZoneOccupancyPercentage',
     'getTemperatureMarkerPosition',
-    'parseTemperatureNumber',
     'formatTemperature',
     'formatSalinity',
     'formatZoneOccupancy',
   ],
   {
+    ...thermalZoneOrdering,
     PageLoader: ({ label }) =>
       React.createElement('p', { role: 'status' }, label),
   },
@@ -94,7 +103,12 @@ const presentationModules = {
 };
 const boxFunctions = {
   BoxSearchStatus: loadComponent('BoxSearchStatus', runtimeModules),
-  RecentAccessList: loadComponent('RecentAccessList', presentationModules),
+  RecentAccessList: loadComponent('RecentAccessList', {
+    ...presentationModules,
+    './RecentAccessList.module.css': {
+      default: { compact: 'compact', compactPanel: 'compactPanel' },
+    },
+  }),
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
     '../utils/dateFormat': dateFormatExports,
@@ -451,6 +465,29 @@ for (const isPhoneLayout of [false, true]) {
         (node) => node.props['aria-selected'] === false,
       ),
     );
+  });
+
+  test(`recent access displays exact stored global codes (phone=${isPhoneLayout})`, () => {
+    const codes = ['TUB-NOR-1.001', 'CSO-JKA-4.010', 'AAL-FGU-12.100'];
+    const boxes = codes.map((code, index) => ({
+      ...sampleBoxes[0],
+      id: index + 1,
+      global_code: code,
+      local_code: `BOX-${index + 1}`,
+    }));
+    const tree = boxFunctions.RecentAccessList({
+      boxes,
+      isPhoneLayout,
+      onSelectBox: noop,
+      t,
+    });
+    const buttons = nodes(tree, (node) => node.type === 'button');
+    assert.equal(buttons.length, codes.length);
+    buttons.forEach((button, index) => {
+      const row = renderToStaticMarkup(button);
+      assert.ok(row.includes(`>${codes[index]}<`));
+      assert.ok(!row.includes(boxes[index].local_code));
+    });
   });
 
   test(`real recent access preserves empty feedback, input ordering and responsive chevrons (phone=${isPhoneLayout})`, () => {

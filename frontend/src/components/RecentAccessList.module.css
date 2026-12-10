@@ -1,0 +1,32 @@
+@layer responsive {
+  .compactPanel {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+
+  .compactPanel > * {
+    grid-column: 1 / -1;
+  }
+
+  .compact:global(.recent-strip) {
+    display: grid;
+    grid-template-columns: subgrid;
+    column-gap: normal;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .compact:global(.recent-strip) > button {
+    min-inline-size: 0;
+    min-block-size: var(--control-height-base);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+
+  .compact:global(.recent-strip) > button:is(:hover, :focus-visible) {
+    border-color: var(--color-primary);
+  }
+}
