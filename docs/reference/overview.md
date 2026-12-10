@@ -99,7 +99,10 @@ assume the PostgreSQL binaries are on `PATH`. Use an unused port 55439 and never
 substitute an existing cluster or database. The harness disables dotenv, checks
 that the loopback server uses `.venv/overview-pg`, and will not reseed a populated
 fixture. `--seed` runs the full migration graph with the synthetic cluster's
-required roles before inserting the fixture.
+required roles before inserting the fixture and marks `subculture_qa` with the
+`polypbase-overview-benchmark:v1` database comment required by the read-only
+measurement command. The command checks the database name and marker before any
+application-table query.
 
 ```sh
 initdb -D .venv/overview-pg -A trust -U subculture_qa --no-locale -E UTF8
@@ -180,12 +183,16 @@ organization. Replace the numeric examples with local IDs. Omit
 uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --chart-projection
 ```
 
-This command does not create a session or make writes. It requires a direct
-loopback PostgreSQL connection and permission to verify the server metadata and
-local `postmaster.pid`; it refuses an unproven connection. It prints only
-request, SQL, rendering and gzip timings, request query count, and sizes. The
-count excludes the local-server proof and user lookup. Do not run it on a VM,
-production, or a forwarded connection.
+This command does not create a session or make writes. It accepts only two
+targets: the PR's synthetic `subculture_qa` database with its fixture-written
+marker, or a database ending in `_prodcopy` that passes the existing PR #90
+local marker-file, server-comment, and system-identifier check. It keeps the
+production-signature refusal and requires direct loopback PostgreSQL plus a
+verified local server and `postmaster.pid`. Unmarked local databases, remote
+hosts, and forwarded connections are refused before looking up a user or
+querying application tables. It prints only request, SQL, rendering and gzip
+timings, request query count, and sizes. The count excludes local-server proof,
+target verification, and user lookup. Do not run it on a VM or production.
 
 ## Weekly planning
 
