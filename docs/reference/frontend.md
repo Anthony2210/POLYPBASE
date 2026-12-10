@@ -61,7 +61,7 @@ The form uses `POST /api/boxes/automatic/intents/` and then `/intents/execute/`:
 
 Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.
 
-Administration section pages show the active institution beside the page title, followed by a row of links in the order below. Use semantic navigation links, not an ARIA tab interface, and mark the current page with `aria-current="page"` and an underline. Do not repeat the tab label as a section heading. Keep counts and secondary actions on the filter or action row. Detail pages omit the section links and retain their existing back navigation.
+Administration section pages show the active institution beside the page title, followed by a row of links in the order below. Use semantic navigation links, not an ARIA tab interface, and mark the current page with `aria-current="page"` and an underline. Keep section headings available to assistive technology without repeating the tab labels visually. Keep counts and secondary actions on the filter or action row. Detail pages omit the section links and retain their existing back navigation.
 
 | Section | Canonical path |
 |---|---|

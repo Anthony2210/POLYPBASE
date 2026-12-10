@@ -144,8 +144,11 @@ export default function LabConfigurationAdminSection({
     <section
       className="admin-section lab-configuration"
       id="admin-environment"
-      aria-label={t('adminLabLocationsTitle')}
+      aria-labelledby="admin-environment-title"
     >
+      <h2 className="sr-only" id="admin-environment-title">
+        {t('adminLabLocationsTitle')}
+      </h2>
       <div className="admin-section-toolbar">
         <button
           ref={addButtonRef}

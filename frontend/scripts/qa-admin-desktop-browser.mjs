@@ -16,19 +16,27 @@ const sections = [
     path: 'team',
     label: 'Équipe',
     id: 'admin-accounts',
+    heading: 'Équipe et accès',
     action: 'Nouvel accès',
   },
-  { path: 'box-inventory', label: 'Inventaire', id: 'admin-inventory' },
+  {
+    path: 'box-inventory',
+    label: 'Inventaire',
+    id: 'admin-inventory',
+    heading: 'Inventaire des boîtes',
+  },
   {
     path: 'species',
     label: 'Espèces',
     id: 'admin-species',
+    heading: 'Espèces',
     action: 'Nouvelle espèce',
   },
   {
     path: 'laboratory',
     label: 'Emplacements',
     id: 'admin-environment',
+    heading: 'Emplacements',
     action: 'Ajouter un emplacement',
   },
   {
@@ -37,7 +45,12 @@ const sections = [
     id: 'admin-transfers',
     action: 'Envoyer',
   },
-  { path: 'history', label: 'Historique', id: 'admin-history' },
+  {
+    path: 'history',
+    label: 'Historique',
+    id: 'admin-history',
+    heading: "Actions de l'institution",
+  },
 ];
 const href = (section) => `/administration/${section.path}`;
 const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
@@ -294,8 +307,7 @@ async function readyPanel(page, section, count) {
 }
 
 async function checkSectionHeadings(page, panel, section) {
-  // Team still has its Invitations subheading, and the two transfer lists
-  // keep their own titles. Only the repeated page-level section titles go away.
+  // The two transfer lists already have visible headings below the page title.
   if (section.path === 'transfers') {
     const outgoing = panel.getByRole('heading', { name: 'Envois', ...exact });
     const incomingPanel = page.locator('#admin-receipts');
@@ -316,10 +328,42 @@ async function checkSectionHeadings(page, panel, section) {
       'No combined Transfers heading',
     );
   } else {
+    const heading = panel.getByRole('heading', {
+      name: section.heading,
+      level: 2,
+      ...exact,
+    });
+    assert.equal(await heading.count(), 1, 'Section heading is accessible');
+    assert.equal(await panel.getByRole('heading', { level: 2 }).count(), 1);
     assert.equal(
-      await panel.getByRole('heading', { level: 2 }).count(),
-      0,
-      `${section.label}: no redundant section heading`,
+      await panel
+        .and(page.getByRole('region', { name: section.heading, ...exact }))
+        .count(),
+      1,
+      'The region remains named',
+    );
+    assert.deepEqual(
+      await heading.evaluate((element) => {
+        const { position, clip, overflow } = getComputedStyle(element);
+        const { width, height } = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          position,
+          clip,
+          overflow,
+          width,
+          height,
+        };
+      }),
+      {
+        tag: 'H2',
+        position: 'absolute',
+        clip: 'rect(0px, 0px, 0px, 0px)',
+        overflow: 'hidden',
+        width: 1,
+        height: 1,
+      },
+      'The native heading is clipped and does not occupy space in the layout',
     );
   }
 }

@@ -489,18 +489,17 @@ function AccountManagementSection({
     }
   }
 
-  if (isLoading) {
+  if (isLoading || (loadError && !data)) {
     return (
-      <section className="profile-block" aria-label={t('manageAccountsTitle')}>
-        <SkeletonRows count={3} />
-      </section>
-    );
-  }
-
-  if (loadError && !data) {
-    return (
-      <section className="profile-block" aria-label={t('manageAccountsTitle')}>
-        <p className="inline-error">{loadError}</p>
+      <section className="profile-block" aria-labelledby="admin-accounts-title">
+        <h2 className="sr-only" id="admin-accounts-title">
+          {t('manageAccountsTitle')}
+        </h2>
+        {isLoading ? (
+          <SkeletonRows count={3} />
+        ) : (
+          <p className="inline-error">{loadError}</p>
+        )}
       </section>
     );
   }
@@ -528,8 +527,11 @@ function AccountManagementSection({
     <section
       className="admin-section account-management"
       id="admin-accounts"
-      aria-label={t('manageAccountsTitle')}
+      aria-labelledby="admin-accounts-title"
     >
+      <h2 className="sr-only" id="admin-accounts-title">
+        {t('manageAccountsTitle')}
+      </h2>
       <div className="admin-section-toolbar">
         <strong className="admin-section-count">
           {t(

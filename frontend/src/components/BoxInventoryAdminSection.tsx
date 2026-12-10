@@ -402,8 +402,11 @@ export default function BoxInventoryAdminSection({
     <section
       className="admin-section box-inventory-section"
       id="admin-inventory"
-      aria-label={t('commonBoxInventory')}
+      aria-labelledby="admin-inventory-title"
     >
+      <h2 className="sr-only" id="admin-inventory-title">
+        {t('commonBoxInventory')}
+      </h2>
       {SHOW_INVENTORY_SUMMARY ? (
         <div
           className="box-inventory-summary"

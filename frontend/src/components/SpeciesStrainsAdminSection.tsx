@@ -291,8 +291,11 @@ export default function SpeciesStrainsAdminSection({
     <section
       className="admin-section species-admin-section"
       id="admin-species"
-      aria-label={t('commonSpeciesCatalog')}
+      aria-labelledby="admin-species-title"
     >
+      <h2 className="sr-only" id="admin-species-title">
+        {t('commonSpeciesCatalog')}
+      </h2>
       {refreshError && list.status === 'ready' ? (
         <p className="inline-error" role="alert">
           {t('speciesCatalogLoadError')}
