@@ -99,26 +99,34 @@ class OverviewTodayTests(OverviewPlanningTestBase):
             organization=self.other_org,
         )
 
-    def test_only_active_unmerged_scheduled_boxes_are_eligible(self):
-        self.configure(self.box, weekday=3)
-        self.planned_box(2, 3, status=Box.Status.INACTIVE)
-        self.planned_box(3, 3, status=Box.Status.PENDING_REVIEW)
-        merged = self.planned_box(4, 3, status=Box.Status.INACTIVE)
+    def test_location_denominator_only_includes_boxes_currently_planned_today(self):
+        recorded = self.planned_box(2, 3)
+        missed_other_day = self.planned_box(3, 1)
+        moved_later = self.planned_box(4, 1)
+        cleared = self.planned_box(5, 1)
+        unscheduled = self.planned_box(6, None)
+        self.planned_box(7, 5)  # Upcoming with no current-week miss.
+        self.planned_box(8, 3, status=Box.Status.INACTIVE)
+        self.planned_box(9, 3, status=Box.Status.PENDING_REVIEW)
+        merged = self.planned_box(10, 3, status=Box.Status.INACTIVE)
         Box.objects.filter(pk=merged.pk).update(merged_into=self.box, thermal_zone=None)
-        self.planned_box(5, None)
-
-        self.assert_today(self.row(self.box, "due_today", zone=self.zone))
-
-    def test_current_miss_outranks_due_today_but_cleared_schedule_is_excluded(self):
-        moved_later = self.planned_box(2, 1)
-        cleared = self.planned_box(3, 1)
+        recorded_other_day = self.planned_box(11, 1)
         self.change_weekday(self.box, 3)
         self.change_weekday(moved_later, 5)
         self.change_weekday(cleared, None)
+        for box in (recorded, unscheduled, recorded_other_day):
+            BiologicalMeasurement.objects.create(
+                box=box, measured_on=self.tuesday.date(), polyp_count=0
+            )
 
+        planning, rows = self.overview(self.now, planning_only=1)
+        for box in (self.box, missed_other_day, moved_later, cleared):
+            self.assertIn(planning["current_week"], rows[box.pk]["missed_weeks"])
+
+        # The location's Today count is 1 recorded out of 2 scheduled.
         self.assert_today(
-            self.row(self.box, "missed", zone=self.zone),
-            self.row(moved_later, "missed", zone=self.zone),
+            self.row(self.box, "due_today", zone=self.zone),
+            self.row(recorded, "recorded", zone=self.zone),
         )
 
     def test_previous_week_miss_does_not_promote_or_include_a_box(self):
@@ -127,26 +135,36 @@ class OverviewTodayTests(OverviewPlanningTestBase):
 
         self.assert_today(self.row(self.box, "due_today", zone=self.zone))
 
-    def test_zero_completes_current_week_but_only_todays_schedule_is_included(self):
-        self.change_weekday(self.box, 3)
-        other_day = self.planned_box(2, 1)
-        for box in (self.box, other_day):
-            BiologicalMeasurement.objects.create(
-                box=box, measured_on=self.tuesday.date(), polyp_count=0
-            )
+    def test_future_and_creation_records_do_not_complete_today(self):
+        self.configure(self.box, weekday=3)
+        bonus_only = self.planned_box(2, 3)
+        BiologicalMeasurement.objects.create(
+            box=self.box, measured_on=date(2026, 1, 1), polyp_count=1
+        )
+        BiologicalMeasurement.objects.create(
+            box=bonus_only,
+            measured_on=self.today,
+            polyp_count=1,
+            origin=BiologicalMeasurement.Origin.BOX_CREATION,
+            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+            original_observer=self.admin,
+        )
 
-        self.assert_today(self.row(self.box, "recorded", zone=self.zone))
+        self.assert_today(
+            self.row(self.box, "due_today", zone=self.zone),
+            self.row(bonus_only, "due_today", zone=self.zone),
+        )
 
-    def test_query_budget_is_constant_with_weekday_history_and_miss_candidates(self):
+    def test_query_budget_is_constant_without_historical_planning_reads(self):
         UserPreference.objects.create(user=self.viewer)
         self.change_weekday(self.box, 3)
-        expected = [self.row(self.box, "missed", zone=self.zone)]
-        with self.assertNumQueries(10):
+        expected = [self.row(self.box, "due_today", zone=self.zone)]
+        with self.assertNumQueries(8):
             self.assert_today(*expected)
 
         for number in range(2, 9):
             box = self.planned_box(number, 1)
             self.change_weekday(box, 3)
-            expected.append(self.row(box, "missed", zone=self.zone))
-        with self.assertNumQueries(10):
+            expected.append(self.row(box, "due_today", zone=self.zone))
+        with self.assertNumQueries(8):
             self.assert_today(*expected)

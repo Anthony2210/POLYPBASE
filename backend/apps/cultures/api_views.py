@@ -643,12 +643,18 @@ class DashboardAPIView(APIView):
         )
 
 
-def _active_overview_boxes(organization_ids, today, tz):
-    return Box.objects.filter(
+def _active_overview_boxes(organization_ids, today, tz, *, today_only=False):
+    boxes = Box.objects.filter(
         organization_id__in=organization_ids,
         status=Box.Status.ACTIVE,
         merged_into__isnull=True,
-    ).annotate(**weekly_record_annotations(today, tz))
+    )
+    annotations = weekly_record_annotations(today, tz)
+    if today_only:
+        return boxes.filter(planned_weekday=today.isoweekday()).annotate(
+            recorded_current_week=annotations["recorded_current_week"]
+        )
+    return boxes.annotate(**annotations)
 
 
 def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
@@ -669,13 +675,10 @@ def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
     }
 
 
-def _overview_today_payload(*, organization_ids, today, tz, active_boxes):
-    boxes = list(
-        active_boxes.filter(planned_weekday__isnull=False)
-        .select_related("thermal_zone")
+def _overview_today_payload(*, today, active_boxes):
+    boxes = (
+        active_boxes.select_related("thermal_zone")
         .only(
-            "planned_weekday",
-            "created_on",
             "local_code",
             "global_code",
             "organization_id",
@@ -684,18 +687,8 @@ def _overview_today_payload(*, organization_ids, today, tz, active_boxes):
         )
         .order_by("pk")
     )
-    statuses, planning = overview_weekly_status(
-        boxes=boxes, organization_ids=organization_ids, today=today, tz=tz
-    )
     results = []
     for box in boxes:
-        weekly = statuses[box.pk]
-        if planning["current_week"] in weekly["missed_weeks"]:
-            status = "missed"
-        elif box.planned_weekday != today.isoweekday():
-            continue
-        else:
-            status = weekly["weekly_status"]
         zone = visible_zone(box.thermal_zone, box.organization_id)
         results.append(
             {
@@ -703,10 +696,10 @@ def _overview_today_payload(*, organization_ids, today, tz, active_boxes):
                 "local_code": box.local_code,
                 "global_code": box.global_code,
                 "thermal_zone": {"id": zone.pk, "name": zone.name} if zone else None,
-                "status": status,
+                "status": "recorded" if box.recorded_current_week else "due_today",
             }
         )
-    return {"reference_date": planning["reference_date"], "results": results}
+    return {"reference_date": today.isoformat(), "results": results}
 
 
 class OverviewActiveBoxesAPIView(APIView):
@@ -720,17 +713,13 @@ class OverviewActiveBoxesAPIView(APIView):
             reference_date = timezone.localdate()
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
+        today_only = request.query_params.get("today_only") == "1"
         active_boxes = _active_overview_boxes(
-            organization_ids, reference_date, server_tz
+            organization_ids, reference_date, server_tz, today_only=today_only
         )
-        if request.query_params.get("today_only") == "1":
+        if today_only:
             return Response(
-                _overview_today_payload(
-                    organization_ids=organization_ids,
-                    today=reference_date,
-                    tz=server_tz,
-                    active_boxes=active_boxes,
-                )
+                _overview_today_payload(today=reference_date, active_boxes=active_boxes)
             )
         if request.query_params.get("planning_only") == "1":
             return Response(
