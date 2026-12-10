@@ -501,10 +501,7 @@ function AccountManagementSection({
 
   if (isLoading) {
     return (
-      <section className="profile-block">
-        <div className="section-title">
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
+      <section className="profile-block" aria-label={t('manageAccountsTitle')}>
         <SkeletonRows count={3} />
       </section>
     );
@@ -512,10 +509,7 @@ function AccountManagementSection({
 
   if (loadError && !data) {
     return (
-      <section className="profile-block">
-        <div className="section-title">
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
+      <section className="profile-block" aria-label={t('manageAccountsTitle')}>
         <p className="inline-error">{loadError}</p>
       </section>
     );
@@ -541,13 +535,21 @@ function AccountManagementSection({
         : t('roleDescViewer');
 
   return (
-    <section className="admin-section account-management" id="admin-accounts">
-      <div className="admin-section-heading account-management-heading section-title">
-        <div>
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
+    <section
+      className="admin-section account-management"
+      id="admin-accounts"
+      aria-label={t('manageAccountsTitle')}
+    >
+      <div className="admin-section-toolbar">
+        <strong className="admin-section-count">
+          {t(
+            memberCounts.all === 1
+              ? 'manageAccountCountOne'
+              : 'manageAccountCountMany',
+          ).replace('{count}', String(memberCounts.all))}
+        </strong>
         <button
-          className="admin-primary-action"
+          className="secondary-button"
           type="button"
           onClick={() => {
             setFormError(null);
@@ -556,7 +558,6 @@ function AccountManagementSection({
             setIsMemberFormOpen(true);
           }}
         >
-          <PolypbaseIcon name="plus" size={18} />
           {t('manageAddTitle')}
         </button>
       </div>
@@ -883,46 +884,41 @@ function AccountManagementSection({
 
 function AdminSectionNav({
   activeSection,
-  organizationName,
   sectionPaths,
   onSelect,
   t,
 }: {
   activeSection: AdminSectionKey;
-  organizationName: string;
   sectionPaths: Readonly<Record<AdminSectionKey, string>>;
   onSelect: (section: AdminSectionKey) => void;
   t: Translator;
 }) {
   return (
-    <header className={sectionNavStyles.header}>
-      <p className={sectionNavStyles.context}>{organizationName}</p>
-      <nav className={sectionNavStyles.links} aria-label={t('adminFlowLabel')}>
-        {ADMIN_SECTIONS.map(({ key, label }) => (
-          <a
-            key={key}
-            className={sectionNavStyles.link}
-            href={sectionPaths[key]}
-            aria-current={activeSection === key ? 'page' : undefined}
-            onClick={(event) => {
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey
-              )
-                return;
-              event.preventDefault();
-              onSelect(key);
-            }}
-          >
-            {t(label)}
-          </a>
-        ))}
-      </nav>
-    </header>
+    <nav className={sectionNavStyles.links} aria-label={t('adminFlowLabel')}>
+      {ADMIN_SECTIONS.map(({ key, label }) => (
+        <a
+          key={key}
+          className={sectionNavStyles.link}
+          href={sectionPaths[key]}
+          aria-current={activeSection === key ? 'page' : undefined}
+          onClick={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            )
+              return;
+            event.preventDefault();
+            onSelect(key);
+          }}
+        >
+          {t(label)}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -1028,7 +1024,6 @@ export default function AdminView({
         {isSpeciesPage ? null : (
           <AdminSectionNav
             activeSection={activeSection}
-            organizationName={activeOrganizationName}
             sectionPaths={sectionPaths}
             onSelect={onSelectSection}
             t={t}

@@ -4,6 +4,8 @@ import { spec } from 'node:test/reporters';
 import { fileURLToPath } from 'node:url';
 
 const required = new Set([
+  'Administration header and section controls at 1440 px',
+  'Administration header and section controls at 1024 px',
   'box dialogs share a compact identity and usable controls at 1440 and 390 px',
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',
@@ -34,6 +36,7 @@ async function* observe(events) {
 }
 
 const files = [
+  fileURLToPath(new URL('./qa-admin-desktop-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-box-dialogs-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
   fileURLToPath(

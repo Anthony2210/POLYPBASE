@@ -3218,10 +3218,15 @@ export default function App() {
             className={
               activeTab === 'pilotage'
                 ? 'page-heading pilotage-page-heading'
-                : 'page-heading'
+                : activeTab === 'admin'
+                  ? 'page-heading admin-page-heading'
+                  : 'page-heading'
             }
           >
             <h1>{getTitle(activeTab, t)}</h1>
+            {activeTab === 'admin' && data.profile?.active_organization ? (
+              <span>{data.profile.active_organization.name}</span>
+            ) : null}
             {activeTab === 'pilotage' && !isPhoneLayout && canCreateBox ? (
               <button
                 className="secondary-button button-icon-label pilotage-create-action"

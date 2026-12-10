@@ -1,0 +1,419 @@
+// From frontend/: node --test scripts/qa-admin-desktop-browser.mjs
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { adminFixtures, organization } from './fixtures/admin-desktop.mjs';
+
+const sections = [
+  {
+    path: 'team',
+    label: 'Équipe',
+    id: 'admin-accounts',
+    action: 'Nouvel accès',
+  },
+  { path: 'box-inventory', label: 'Inventaire', id: 'admin-inventory' },
+  {
+    path: 'species',
+    label: 'Espèces',
+    id: 'admin-species',
+    action: 'Nouvelle espèce',
+  },
+  {
+    path: 'laboratory',
+    label: 'Emplacements',
+    id: 'admin-environment',
+    action: 'Ajouter un emplacement',
+  },
+  {
+    path: 'transfers',
+    label: 'Envois et réceptions',
+    id: 'admin-transfers',
+    action: 'Envoyer',
+  },
+  { path: 'history', label: 'Historique', id: 'admin-history' },
+];
+const href = (section) => `/administration/${section.path}`;
+const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
+const exact = { exact: true };
+let vite, server, cacheDir, browser, origin;
+
+before(async () => {
+  cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-admin-qa-'));
+  server = createHttpServer();
+  // Use the real app and styles without reading env files or enabling Vite's API proxy.
+  vite = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)),
+    cacheDir,
+    configFile: false,
+    envDir: false,
+    plugins: [react()],
+    define: { __API_PROXY_ORIGIN__: 'null', __LABO_STYLEGUIDE__: 'false' },
+    server: {
+      middlewareMode: true,
+      host: '127.0.0.1',
+      ws: { server },
+      watch: null,
+    },
+  });
+  server.on('request', (request, response) => {
+    if (apiPath.test(new URL(request.url, 'http://127.0.0.1').pathname)) {
+      response.writeHead(500).end('API requests must be intercepted');
+      return;
+    }
+    vite.middlewares(request, response);
+  });
+  await new Promise((resolve, reject) =>
+    server.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({
+    args: [
+      '--disable-background-networking',
+      '--proxy-server=http://127.0.0.1:1',
+    ],
+  });
+});
+
+after(async () => {
+  await browser?.close();
+  await vite?.close();
+  if (server?.listening) {
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+  if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+});
+
+async function openPage(t, width, count) {
+  const fixtures = adminFixtures(count);
+  const context = await browser.newContext({
+    viewport: { width, height: 900 },
+    locale: 'fr-FR',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  });
+  const unexpected = [];
+  const errors = [];
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(unexpected, [], 'Unexpected requests were blocked');
+    assert.deepEqual(errors, [], 'Uncaught browser errors');
+  });
+  await context.routeWebSocket('**/*', (route) => {
+    if (new URL(route.url()).origin === origin.replace('http:', 'ws:')) {
+      route.connectToServer();
+    } else {
+      unexpected.push(route.url());
+      return route.close();
+    }
+  });
+  await context.route('**/*', (route) => {
+    const request = route.request();
+    const { origin: target, pathname } = new URL(request.url());
+    if (target === origin && request.method() === 'GET') {
+      if (!apiPath.test(pathname)) return route.continue();
+      const unscoped = ['/api/profile/', '/api/auth/session/'].includes(
+        pathname,
+      );
+      if (
+        Object.hasOwn(fixtures, pathname) &&
+        (unscoped ||
+          request.headers()['x-organization-id'] === String(organization.id))
+      ) {
+        return route.fulfill({ json: fixtures[pathname] });
+      }
+    }
+    unexpected.push(`${request.method()} ${target}${pathname}`);
+    return route.abort();
+  });
+  await context.addInitScript((id) => {
+    localStorage.setItem('polypbase.activeOrganizationId', String(id));
+  }, organization.id);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.setDefaultTimeout(10_000);
+  return page;
+}
+
+async function assertSameLine(first, second, message) {
+  assert.equal(await first.count(), 1, `${message}: ${first}`);
+  assert.equal(await second.count(), 1, `${message}: ${second}`);
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+  assert.ok(a && b, `${message}: both elements must be visible`);
+  // Use overlap, not equal top edges: a count and a button have different heights.
+  const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  const sideBySide = a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1;
+  assert.ok(overlap >= Math.min(a.height, b.height) / 2 && sideBySide, message);
+}
+
+function adminNav(page) {
+  return page.getByRole('navigation', {
+    name: 'Navigation administrateur',
+    ...exact,
+  });
+}
+
+async function assertActiveLink(nav, section) {
+  const current = nav.locator('a[aria-current="page"]');
+  const link = nav.getByRole('link', { name: section.label, ...exact });
+  await link.and(current).waitFor();
+  assert.equal(
+    await current.count(),
+    1,
+    'Only the current section is marked active',
+  );
+}
+
+async function checkHeader(page) {
+  const nav = adminNav(page);
+  await nav.waitFor();
+  const heading = page.getByRole('heading', { level: 1 });
+  assert.equal(await heading.count(), 1, 'Exactly one page-level heading');
+  const header = page.locator('.page-heading').filter({ has: heading });
+  const title = header.locator('h1').and(
+    header.getByRole('heading', {
+      name: 'Administration',
+      level: 1,
+      ...exact,
+    }),
+  );
+  const institution = header.getByText(organization.name, exact);
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(
+    await header.evaluate((el) => getComputedStyle(el).alignItems),
+    'baseline',
+  );
+  await assertSameLine(
+    title,
+    institution,
+    'Administration title and institution sit side by side',
+  );
+}
+
+function underlineStyles(link) {
+  return link.evaluate((element) => {
+    const marker = document.createElement('span');
+    marker.style.color = 'var(--color-primary)';
+    marker.hidden = true;
+    element.append(marker);
+    const primary = getComputedStyle(marker).color;
+    marker.remove();
+    const style = getComputedStyle(element);
+    return {
+      primary,
+      width: style.borderBlockEndWidth,
+      color: style.borderBlockEndColor,
+      line: style.borderBlockEndStyle,
+      background: style.backgroundColor,
+      image: style.backgroundImage,
+    };
+  });
+}
+
+async function checkSectionNavigation(page) {
+  const nav = adminNav(page);
+  await nav.waitFor();
+  assert.deepEqual(
+    await nav
+      .getByRole('link')
+      .evaluateAll((anchors) =>
+        anchors.map((a) => [a.textContent.trim(), a.getAttribute('href')]),
+      ),
+    sections.map((section) => [section.label, href(section)]),
+  );
+  assert.equal(await nav.getByRole('tab').count(), 0);
+  assert.equal(await nav.getByRole('tablist').count(), 0);
+  await assertActiveLink(nav, sections[0]);
+  const active = nav.getByRole('link', { name: 'Équipe', ...exact });
+  await page.mouse.move(0, 0);
+  const rest = await underlineStyles(active);
+  await active.hover();
+  const hover = await underlineStyles(active);
+
+  const inventory = nav.getByRole('link', { name: 'Inventaire', ...exact });
+  const inactive = await underlineStyles(inventory);
+  await inventory.hover();
+  const inactiveHover = await underlineStyles(inventory);
+  for (const style of [inactive, inactiveHover]) {
+    assert.equal(style.color, 'rgba(0, 0, 0, 0)', 'No inactive underline');
+    assert.equal(style.background, 'rgba(0, 0, 0, 0)', 'No inactive tint');
+    assert.equal(style.image, 'none');
+  }
+  assert.equal(
+    await nav.evaluate((el) => getComputedStyle(el).borderBlockEndWidth),
+    '1px',
+  );
+  await inventory.click();
+  await page.waitForURL(`${origin}${href(sections[1])}`);
+  await assertActiveLink(nav, sections[1]);
+  const expected = ({ primary }) => ({
+    primary,
+    width: '2px',
+    color: primary,
+    line: 'solid',
+    background: 'rgba(0, 0, 0, 0)',
+    image: 'none',
+  });
+  assert.deepEqual(
+    { rest, hover },
+    { rest: expected(rest), hover: expected(hover) },
+    'Active underline uses the primary token without a background at rest or on hover',
+  );
+}
+
+async function readyPanel(page, section, count) {
+  await page.goto(`${origin}${href(section)}`);
+  await assertActiveLink(adminNav(page), section);
+  const panel = page.locator(`#${section.id}`);
+  await panel.waitFor();
+  const readyText = {
+    team: count
+      ? 'member-11@example.test'
+      : 'Aucun compte à afficher pour cet aquarium.',
+    'box-inventory': count
+      ? 'QA-BOX-10'
+      : 'Aucune boîte ne correspond à ces filtres',
+    transfers: 'Aucune proposition de don',
+    history: 'Aucune action enregistrée.',
+  }[section.path];
+  if (readyText) await panel.getByText(readyText, exact).waitFor();
+  else
+    await panel
+      .getByRole('button', { name: section.action, ...exact })
+      .waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return panel;
+}
+
+async function checkSectionHeadings(page, panel, section) {
+  // Team still has its Invitations subheading, and the two transfer lists
+  // keep their own titles. Only the repeated page-level section titles go away.
+  if (section.path === 'transfers') {
+    const outgoing = panel.getByRole('heading', { name: 'Envois', ...exact });
+    const incomingPanel = page.locator('#admin-receipts');
+    const incoming = incomingPanel.getByRole('heading', {
+      name: 'Réceptions',
+      ...exact,
+    });
+    await outgoing.waitFor();
+    await incoming.waitFor();
+    assert.equal(await panel.getByRole('heading').count(), 1);
+    assert.equal(await incomingPanel.getByRole('heading').count(), 1);
+    await incomingPanel.getByText('Aucune proposition de don', exact).waitFor();
+    assert.equal(
+      await page
+        .getByRole('heading', { name: section.label, ...exact })
+        .count(),
+      0,
+      'No combined Transfers heading',
+    );
+  } else {
+    assert.equal(
+      await panel.getByRole('heading', { level: 2 }).count(),
+      0,
+      `${section.label}: no redundant section heading`,
+    );
+  }
+}
+
+async function checkAction(panel, name) {
+  const action = panel.getByRole('button', { name, ...exact });
+  await action.waitFor();
+  assert.equal(
+    await action.evaluate((el) => el.classList.contains('secondary-button')),
+    true,
+    `${name} uses the shared secondary button`,
+  );
+  assert.equal(
+    await action.locator('svg, img, [role="img"]').count(),
+    0,
+    `${name} is iconless`,
+  );
+  const search = panel.getByRole('searchbox');
+  if (await search.count()) {
+    await assertSameLine(action, search, `${name} stays on the filter line`);
+  }
+}
+
+async function checkTeamCount(panel, count) {
+  const action = panel.getByRole('button', { name: 'Nouvel accès', ...exact });
+  const total = panel.getByText(
+    new RegExp(`^${count} (?:comptes?|membres?|accès)$`),
+  );
+  await assertSameLine(
+    action,
+    total,
+    'Team count is on the New access action line',
+  );
+}
+
+async function checkInventoryCount(panel, count) {
+  const total = panel.getByText(`${count} boîtes`, exact);
+  const filters = [
+    panel.getByRole('searchbox', { name: 'Rechercher', ...exact }),
+    ...['Statut', 'Emplacement', 'Année de création'].map((name) =>
+      panel.getByRole('combobox', { name, ...exact }),
+    ),
+  ];
+  for (const filter of filters) {
+    await assertSameLine(
+      filter,
+      total,
+      'Inventory count stays on the filter line',
+    );
+  }
+}
+
+for (const width of [1440, 1024]) {
+  test(`Administration header and section controls at ${width} px`, {
+    timeout: 90_000,
+  }, async (t) => {
+    const count = 2;
+    const page = await openPage(t, width, count);
+    await page.goto(`${origin}${href(sections[0])}`);
+    await t.test('one page heading with adjacent institution', () =>
+      checkHeader(page),
+    );
+    await t.test('section landmark, current link and underline', () =>
+      checkSectionNavigation(page),
+    );
+    for (const section of sections) {
+      await t.test(section.label, async (sectionTest) => {
+        const panel = await readyPanel(page, section, count);
+        await sectionTest.test('section headings', () =>
+          checkSectionHeadings(page, panel, section),
+        );
+        if (section.action) {
+          await sectionTest.test('secondary action without icon', () =>
+            checkAction(panel, section.action),
+          );
+        }
+        if (section.path === 'team')
+          await sectionTest.test('positive count', () =>
+            checkTeamCount(panel, count),
+          );
+        if (section.path === 'box-inventory')
+          await sectionTest.test('positive count', () =>
+            checkInventoryCount(panel, count),
+          );
+      });
+    }
+    const emptyPage = await openPage(t, width, 0);
+    for (const [section, checkCount] of [
+      [sections[0], checkTeamCount],
+      [sections[1], checkInventoryCount],
+    ]) {
+      await t.test(`${section.label} shows zero on the same line`, async () => {
+        await checkCount(await readyPanel(emptyPage, section, 0), 0);
+      });
+    }
+  });
+}

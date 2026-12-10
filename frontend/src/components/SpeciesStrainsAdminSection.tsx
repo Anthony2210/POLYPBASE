@@ -291,39 +291,8 @@ export default function SpeciesStrainsAdminSection({
     <section
       className="admin-section species-admin-section"
       id="admin-species"
-      aria-labelledby="species-admin-title"
+      aria-label={t('commonSpeciesCatalog')}
     >
-      <header className="box-inventory-heading species-admin-heading">
-        <h2 id="species-admin-title">{t('commonSpeciesCatalog')}</h2>
-        {list.status === 'ready' ? (
-          <div className="species-admin-actions">
-            {/* Rereads POLYPBASE data only: it never queries WoRMS or changes an identification. */}
-            <button
-              className="icon-button"
-              type="button"
-              disabled={isRefreshing}
-              aria-label={t(isRefreshing ? 'loading' : 'speciesCatalogRefresh')}
-              aria-busy={isRefreshing || undefined}
-              onClick={() => {
-                setIsRefreshing(true);
-                setListVersion((value) => value + 1);
-                onRetryBoxCollection();
-              }}
-            >
-              <RefreshCw aria-hidden="true" size={16} />
-            </button>
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-            >
-              <PolypbaseIcon name="plus" size={17} />
-              {t('speciesCatalogNewSpecies')}
-            </button>
-          </div>
-        ) : null}
-      </header>
-
       {refreshError && list.status === 'ready' ? (
         <p className="inline-error" role="alert">
           {t('speciesCatalogLoadError')}
@@ -384,6 +353,32 @@ export default function SpeciesStrainsAdminSection({
                 />
               </span>
             </label>
+            <div className="species-admin-actions">
+              {/* Rereads POLYPBASE data only: it never queries WoRMS or changes an identification. */}
+              <button
+                className="icon-button"
+                type="button"
+                disabled={isRefreshing}
+                aria-label={t(
+                  isRefreshing ? 'loading' : 'speciesCatalogRefresh',
+                )}
+                aria-busy={isRefreshing || undefined}
+                onClick={() => {
+                  setIsRefreshing(true);
+                  setListVersion((value) => value + 1);
+                  onRetryBoxCollection();
+                }}
+              >
+                <RefreshCw aria-hidden="true" size={16} />
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+              >
+                {t('speciesCatalogNewSpecies')}
+              </button>
+            </div>
           </div>
 
           {!entries.length ? (

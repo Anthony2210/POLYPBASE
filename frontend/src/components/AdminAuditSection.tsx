@@ -238,13 +238,8 @@ export default function AdminAuditSection({
     <section
       className="admin-section admin-audit-section admin-audit-page"
       id="admin-history"
+      aria-label={t('commonInstitutionActions')}
     >
-      <header className="box-inventory-heading">
-        <div>
-          <h2>{t('commonInstitutionActions')}</h2>
-        </div>
-      </header>
-
       <div className="admin-audit-filter-bar">
         <div
           className="admin-audit-family-filters"

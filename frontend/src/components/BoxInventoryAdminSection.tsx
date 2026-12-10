@@ -402,18 +402,8 @@ export default function BoxInventoryAdminSection({
     <section
       className="admin-section box-inventory-section"
       id="admin-inventory"
+      aria-label={t('commonBoxInventory')}
     >
-      <header className="box-inventory-heading">
-        <div>
-          <h2>{t('commonBoxInventory')}</h2>
-        </div>
-        {response ? (
-          <strong>
-            {totalCount} {t('commonBoxCountPlural')}
-          </strong>
-        ) : null}
-      </header>
-
       {SHOW_INVENTORY_SUMMARY ? (
         <div
           className="box-inventory-summary"
@@ -454,7 +444,7 @@ export default function BoxInventoryAdminSection({
         </div>
       ) : null}
 
-      <div className="box-inventory-filters">
+      <div className="box-inventory-filters inventory-filters-with-count">
         <label className="box-inventory-search">
           <span>{t('commonBoxSearch')}</span>
           <span className="box-inventory-search-control">
@@ -528,6 +518,11 @@ export default function BoxInventoryAdminSection({
             </button>
           ) : null}
         </div>
+        {response ? (
+          <strong className="admin-section-count inventory-filter-count">
+            {totalCount} {t('commonBoxCountPlural')}
+          </strong>
+        ) : null}
       </div>
 
       {isQualificationWorkflow ? (

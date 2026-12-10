@@ -92,7 +92,10 @@ export async function captureAdminCases({ page, go, capture, width }) {
     'admin-tab',
     page.locator('nav a[href="/administration/box-inventory"]'),
   );
-  const addMember = page.locator('#admin-accounts .admin-primary-action');
+  const addMember = page.locator('#admin-accounts').getByRole('button', {
+    name: 'Nouvel accès',
+    exact: true,
+  });
   await captureInteraction('admin-button', addMember);
   await addMember.click();
   await recordDialog('admin-team-add-member', '.admin-action-panel');
@@ -134,7 +137,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
     '.species-catalog-list .species-list-name',
   );
   await capture('admin-species');
-  await page.locator('.species-admin-actions .primary-button').click();
+  await page
+    .locator('#admin-species')
+    .getByRole('button', {
+      name: 'Nouvelle espèce',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-species-add', '.species-form-dialog');
   // Open the existing species without submitting a WoRMS search or following an external link.
   await page
@@ -153,7 +162,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
   const locationTable = '.lab-location-table';
   await go('/administration/laboratory', `${locationTable} tbody tr`);
   await capture('admin-locations');
-  await page.locator('#admin-environment .admin-primary-action').click();
+  await page
+    .locator('#admin-environment')
+    .getByRole('button', {
+      name: 'Ajouter un emplacement',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-locations-add', '.lab-location-modal');
   const location = page
     .locator(`${locationTable} tbody tr`)
@@ -177,7 +192,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await go('/administration/transfers', `#admin-transfers ${emptyExchanges}`);
   await page.locator(`#admin-receipts ${emptyExchanges}`).waitFor();
   await capture('admin-exchanges');
-  await page.locator('#admin-transfers .admin-primary-action').click();
+  await page
+    .locator('#admin-transfers')
+    .getByRole('button', {
+      name: 'Envoyer',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-exchanges-send', '.lab-location-modal');
 
   const auditBox =
