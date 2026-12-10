@@ -284,9 +284,6 @@ export default function SpeciesStrainsAdminSection({
     );
   }
 
-  if (list.status === 'loading')
-    return <PageLoader variant="admin" label={t('commonSpeciesCatalog')} />;
-
   return (
     <section
       className="admin-section species-admin-section"
@@ -296,6 +293,9 @@ export default function SpeciesStrainsAdminSection({
       <h2 className="sr-only" id="admin-species-title">
         {t('commonSpeciesCatalog')}
       </h2>
+      {list.status === 'loading' ? (
+        <PageLoader variant="admin" label={t('commonSpeciesCatalog')} />
+      ) : null}
       {refreshError && list.status === 'ready' ? (
         <p className="inline-error" role="alert">
           {t('speciesCatalogLoadError')}
@@ -419,7 +419,7 @@ export default function SpeciesStrainsAdminSection({
               </div>
               <ul
                 className="species-list"
-                aria-labelledby="species-admin-title"
+                aria-labelledby="admin-species-title"
               >
                 {matches.map((entry) => (
                   <SpeciesRow

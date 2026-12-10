@@ -450,6 +450,39 @@ for (const width of [1440, 1024]) {
           );
       });
     }
+    await t.test(
+      'Species keeps its heading while the catalogue request is pending',
+      async () => {
+        const species = sections.find(({ path }) => path === 'species');
+        const catalogueUrl = `${origin}/api/admin/institution-species/`;
+        const { promise: held, resolve: release } = Promise.withResolvers();
+        const holdCatalogue = async (route) => {
+          await held;
+          await route.fallback();
+        };
+        await page.route(catalogueUrl, holdCatalogue);
+        try {
+          await Promise.all([
+            page.waitForRequest(catalogueUrl),
+            page.goto(`${origin}${href(species)}`),
+          ]);
+          await page
+            .locator('.admin-flow-panel .page-loader[aria-busy="true"]')
+            .waitFor();
+          const panel = page.locator(`#${species.id}`);
+          await checkSectionHeadings(page, panel, species);
+          assert.equal(await panel.locator('[aria-busy="true"]').count(), 1);
+          release();
+          await panel
+            .getByRole('button', { name: species.action, ...exact })
+            .waitFor();
+          await checkSectionHeadings(page, panel, species);
+        } finally {
+          release();
+          await page.unroute(catalogueUrl, holdCatalogue);
+        }
+      },
+    );
     const emptyPage = await openPage(t, width, 0);
     for (const [section, checkCount] of [
       [sections[0], checkTeamCount],
