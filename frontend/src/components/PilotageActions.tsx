@@ -48,7 +48,7 @@ function ActionSummary({
   const code = box.global_code;
   const boxLink = (
     <a
-      className="entity-link"
+      className={`${styles.boxCode} entity-link`}
       href={`/boxes/${encodeURIComponent(code)}`}
       onClick={(event) => followEntityLink(event, () => onOpenBox(box.id))}
     >

@@ -69,6 +69,10 @@
     max-inline-size: 100%;
   }
 
+  .codes a {
+    white-space: nowrap;
+  }
+
   .singleLine {
     flex-wrap: nowrap;
     inline-size: 100%;

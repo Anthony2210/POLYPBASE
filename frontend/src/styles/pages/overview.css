@@ -351,6 +351,10 @@
   color: inherit;
 }
 
+.overview-box-identity > .inventory-box-link {
+  line-height: var(--line-height-single);
+}
+
 .overview-box-code {
   padding: 0;
   color: inherit;
@@ -385,6 +389,7 @@
 
 .overview-box-identity span {
   font-style: italic;
+  line-height: var(--line-height-heading);
 }
 
 .overview-box-summary-priority:not(.is-neutral) {
