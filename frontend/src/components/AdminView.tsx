@@ -77,6 +77,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
+import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
 import sectionNavStyles from './AdminSectionNav.module.css';
 
@@ -92,17 +93,6 @@ const ADMIN_SECTIONS = [
 ] as const;
 
 export type AdminSectionKey = (typeof ADMIN_SECTIONS)[number]['key'];
-
-function userHasAdminRole(profile: UserProfile | null) {
-  if (!profile) return false;
-  if (profile.is_superuser) return true;
-  if (!profile.active_organization) return false;
-  return profile.memberships.some(
-    (membership) =>
-      membership.role === 'admin' &&
-      membership.organization.id === profile.active_organization?.id,
-  );
-}
 
 const INVITATIONS_PATH = '/api/accounts/invitations/';
 
@@ -1006,11 +996,12 @@ export default function AdminView({
   t: Translator;
   zones: ThermalZone[];
 }) {
+  if (!profile || !userCanAccessAdministration(profile, activeOrganizationId))
+    return null;
+
   if (isLoading) {
     return <PageLoader variant="admin" label={t('admin')} />;
   }
-
-  if (!profile || !userHasAdminRole(profile)) return null;
 
   const activeOrganizationName = profile.active_organization?.name ?? '-';
 

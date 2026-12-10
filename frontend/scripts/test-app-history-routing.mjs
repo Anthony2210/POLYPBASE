@@ -185,6 +185,10 @@ function harness(initialPath = '/zones', organization = 1) {
       context.syncRoute();
     },
     guard() {
+      context.isAdministrationPath =
+        location.pathname.startsWith('/administration');
+      context.error = null;
+      context.canChooseAdminOrganization = false;
       const app = functionNode('App');
       const effect = app.body.statements.find(
         (node) =>

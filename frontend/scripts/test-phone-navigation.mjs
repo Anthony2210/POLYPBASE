@@ -9,6 +9,7 @@ import ts from 'typescript';
 import {
   boxAst as ast,
   createHistoryFixture,
+  deferred,
   functionNode,
   tick,
 } from './app-operation-test-harness.mjs';
@@ -247,13 +248,36 @@ test('profile no longer renders the removed explanatory copy', () => {
   assert.match(profileSource, /className="profile-sign-out"/);
 });
 
-function navigationFixture(path, { device = 'desktop', role = 'admin' } = {}) {
+const sessionUrl = '/api/auth/session/';
+const profileUrl = '/api/profile/';
+const zonesUrl = '/api/thermal-zones/?limit=80';
+const dashboardUrl = '/api/dashboard/';
+const scopedUrls = [zonesUrl, dashboardUrl];
+
+function navigationFixture(
+  path,
+  {
+    device = 'desktop',
+    role = 'admin',
+    otherRole = 'admin',
+    superuser = false,
+    adminOrganizationIds,
+    preferredOrganizationId = 1,
+  } = {},
+) {
   const browser = createHistoryFixture(path);
   const requests = [];
   const runtime = hookRuntime();
   const entryRuntime = hookRuntime();
   const organization = { id: 1, name: 'Test aquarium' };
   const otherOrganization = { id: 2, name: 'Other test aquarium' };
+  const organizations = [organization, otherOrganization];
+  const memberships = superuser
+    ? []
+    : [
+        { role, organization },
+        { role: otherRole, organization: otherOrganization },
+      ];
   const profile = {
     id: 1,
     username: 'test-member',
@@ -263,18 +287,34 @@ function navigationFixture(path, { device = 'desktop', role = 'admin' } = {}) {
     interface_language: 'en',
     available_languages: [{ code: 'en', label: 'English' }],
     active_organization: organization,
-    organizations: [organization, otherOrganization],
-    memberships: [
-      { role, organization },
-      { role: 'admin', organization: otherOrganization },
-    ],
+    is_superuser: superuser,
+    organizations,
+    memberships,
+    admin_organization_ids:
+      adminOrganizationIds ??
+      (superuser
+        ? organizations.map(({ id }) => id)
+        : memberships
+            .filter((membership) => membership.role === 'admin')
+            .map((membership) => membership.organization.id)),
   };
   const responses = {
-    '/api/auth/session/': {},
-    '/api/profile/': profile,
-    '/api/thermal-zones/?limit=80': { results: [], next: null },
-    '/api/dashboard/': { recent_accesses: [] },
+    [sessionUrl]: { detail: 'CSRF cookie set' },
+    [profileUrl]: profile,
+    [zonesUrl]: { results: [], next: null },
+    [dashboardUrl]: { recent_accesses: [] },
   };
+  const heldResponses = new Map();
+  function holdResponse(url) {
+    const response = deferred();
+    heldResponses.set(url, response);
+    return () => {
+      heldResponses.delete(url);
+      response.resolve(responses[url]);
+    };
+  }
+  const scopedRequests = [];
+  let organizationContext = null;
   const popstateListeners = new Set();
   const window = {
     location: browser.location,
@@ -307,15 +347,19 @@ function navigationFixture(path, { device = 'desktop', role = 'admin' } = {}) {
         react: { ...React, ...componentRuntime.hooks },
         'src/api/client.ts': {
           ApiError: class extends Error {},
-          getStoredActiveOrganizationId: () => organization.id,
-          setActiveOrganizationContext() {},
+          getStoredActiveOrganizationId: () => preferredOrganizationId,
+          setActiveOrganizationContext(id) {
+            organizationContext = id;
+          },
           async apiGet(url) {
             requests.push(url);
+            if (scopedUrls.includes(url))
+              scopedRequests.push([organizationContext, url]);
             assert.ok(
               Object.hasOwn(responses, url),
               `Unexpected request: ${url}`,
             );
-            return responses[url];
+            return heldResponses.get(url)?.promise ?? responses[url];
           },
         },
       },
@@ -342,6 +386,14 @@ function navigationFixture(path, { device = 'desktop', role = 'admin' } = {}) {
   return {
     browser,
     requests,
+    scopedRequests,
+    holdResponse,
+    holdScopedResponses() {
+      const releases = scopedUrls.map(holdResponse);
+      return () => {
+        for (const release of releases) release();
+      };
+    },
     load,
     renderComponent(file, props) {
       const componentRuntime = hookRuntime();
@@ -537,6 +589,215 @@ test('desktop users without admin access in the active institution cannot open A
     '/api/profile/',
     '/api/thermal-zones/?limit=80',
     '/api/dashboard/',
+  ]);
+});
+
+function administrationCount(tree) {
+  const nav = mainNavigation(tree);
+  return nav ? namedControl(nav, 'Administration').length : null;
+}
+
+for (const role of ['admin', 'viewer', 'lab_technician', 'superuser']) {
+  test(`desktop ${role}: first primary navigation uses the profile while scoped data is pending`, async (t) => {
+    const app = navigationFixture('/', {
+      role,
+      superuser: role === 'superuser',
+    });
+    t.after(() => app.runtime.unmount());
+    const releaseProfile = app.holdResponse(profileUrl);
+    const releaseScoped = app.holdScopedResponses();
+    const expectedAdministration = ['admin', 'superuser'].includes(role)
+      ? 1
+      : 0;
+
+    const firstRender = app.renderWorkspace();
+    await tick();
+    const afterSession = app.renderWorkspace();
+    assert.deepEqual(app.requests, [sessionUrl, profileUrl]);
+
+    releaseProfile();
+    await tick();
+    const afterProfile = app.renderWorkspace();
+    assert.deepEqual(
+      app.scopedRequests,
+      scopedUrls.map((url) => [1, url]),
+    );
+    releaseScoped();
+    await tick();
+    const afterScoped = app.renderWorkspace();
+    assert.deepEqual(
+      {
+        menuBeforeProfile: Boolean(mainNavigation(firstRender)),
+        menuAfterCsrf: Boolean(mainNavigation(afterSession)),
+        administrationInFirstMenu: administrationCount(afterProfile),
+        administrationAfterScopedData: administrationCount(afterScoped),
+      },
+      {
+        menuBeforeProfile: false,
+        menuAfterCsrf: false,
+        administrationInFirstMenu: expectedAdministration,
+        administrationAfterScopedData: expectedAdministration,
+      },
+    );
+  });
+}
+
+function administrationUi(tree) {
+  return elements(
+    tree,
+    (node) =>
+      node.props?.activeSection != null ||
+      (node.type === 'h1' &&
+        visibleText(node.props.children) === 'Administration'),
+  ).length;
+}
+
+for (const role of ['viewer', 'lab_technician']) {
+  for (const path of [
+    '/administration',
+    '/administration/species?source=bookmark#catalogue',
+    '/administration/species-strains/historical/7/',
+    '/administration/unknown',
+  ]) {
+    test(`desktop ${role}: ${path} redirects silently as soon as the profile commits`, async (t) => {
+      const app = navigationFixture(path, { role });
+      t.after(() => app.runtime.unmount());
+      const releaseProfile = app.holdResponse(profileUrl);
+      app.holdScopedResponses();
+
+      const firstRender = app.renderWorkspace();
+      await tick();
+      const afterSession = app.renderWorkspace();
+      const pathWhileWaiting = app.browser.path;
+
+      releaseProfile();
+      await tick();
+      const profileCommit = app.renderWorkspace();
+      const pathAfterProfileCommit = app.browser.path;
+      const afterRedirect = app.renderWorkspace();
+      const ErrorNotice = app.load(
+        'src/components/ApplicationErrorNotice.tsx',
+      ).default;
+
+      assert.deepEqual(app.requests, [sessionUrl, profileUrl, ...scopedUrls]);
+      assert.deepEqual(
+        {
+          pathWhileWaiting,
+          pathAfterProfileCommit,
+          historyPushes: app.browser.pushCalls,
+          administrationUi: [
+            firstRender,
+            afterSession,
+            profileCommit,
+            afterRedirect,
+          ].map(administrationUi),
+          notices: [
+            firstRender,
+            afterSession,
+            profileCommit,
+            afterRedirect,
+          ].map(
+            (tree) =>
+              elements(
+                tree,
+                (node) =>
+                  node.type === ErrorNotice || node.props.role === 'alert',
+              ).length,
+          ),
+          administrationInMenu: administrationCount(afterRedirect),
+        },
+        {
+          pathWhileWaiting: path,
+          pathAfterProfileCommit: '/',
+          historyPushes: 0,
+          administrationUi: [0, 0, 0, 0],
+          notices: [0, 0, 0, 0],
+          administrationInMenu: 0,
+        },
+      );
+    });
+  }
+}
+
+test('desktop viewer with no admin institution is redirected before choosing an institution', async (t) => {
+  const app = navigationFixture('/administration', {
+    role: 'viewer',
+    otherRole: 'lab_technician',
+    preferredOrganizationId: null,
+  });
+  t.after(() => app.runtime.unmount());
+  app.renderWorkspace();
+  await tick();
+  assert.equal(app.renderWorkspace(), null);
+  assert.equal(app.browser.path, '/');
+  assert.deepEqual(app.requests, [sessionUrl, profileUrl]);
+});
+
+test('desktop superuser is denied outside the server-provided administration scope', async (t) => {
+  const app = navigationFixture('/administration', {
+    superuser: true,
+    adminOrganizationIds: [2],
+  });
+  t.after(() => app.runtime.unmount());
+  const firstRender = app.renderWorkspace();
+  assert.equal(administrationUi(firstRender), 0);
+  assert.equal(administrationCount(firstRender), null);
+  await tick();
+  assert.equal(administrationUi(app.renderWorkspace()), 0);
+  assert.equal(app.browser.path, '/');
+  assert.equal(administrationCount(app.renderWorkspace()), 0);
+});
+
+test('desktop organization navigation updates Administration immediately in both directions', async (t) => {
+  const app = navigationFixture('/', { otherRole: 'viewer' });
+  t.after(() => app.runtime.unmount());
+  const home = await app.boot();
+  assert.equal(administrationCount(home), 1);
+  app.holdScopedResponses();
+
+  function selectOrganization(tree, name) {
+    const [switcher] = elements(
+      tree,
+      (node) =>
+        node.type === 'button' && node.props['aria-haspopup'] === 'menu',
+    );
+    assert.ok(switcher, 'institution switcher is available');
+    switcher.props.onClick();
+    const [option] = elements(
+      app.renderWorkspace(),
+      (node) =>
+        node.props.role === 'menuitem' &&
+        elements(
+          node,
+          (label) =>
+            label.type === 'strong' &&
+            visibleText(label.props.children) === name,
+        ).length > 0,
+    );
+    assert.ok(option, `institution is selectable: ${name}`);
+    option.props.onClick();
+    return app.renderWorkspace();
+  }
+
+  const viewer = selectOrganization(home, 'Other test aquarium');
+  assert.equal(administrationCount(viewer), 0);
+  await tick();
+  assert.equal(administrationCount(app.renderWorkspace()), 0);
+
+  const admin = selectOrganization(viewer, 'Test aquarium');
+  assert.equal(administrationCount(admin), 1);
+  await tick();
+  assert.equal(administrationCount(app.renderWorkspace()), 1);
+  assert.deepEqual(
+    app.scopedRequests,
+    [1, 2, 1].flatMap((id) => scopedUrls.map((url) => [id, url])),
+  );
+  assert.deepEqual(app.requests, [
+    sessionUrl,
+    profileUrl,
+    ...scopedUrls,
+    ...scopedUrls,
+    ...scopedUrls,
   ]);
 });
 

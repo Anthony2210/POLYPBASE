@@ -79,15 +79,6 @@ test('Laboratory configuration is an enabled Administration section on its exist
   assert.equal(en.adminLabLocationsTitle, 'Locations');
 });
 
-test('Administration stays desktop-only and admin-only around the new section', () => {
-  assert.match(
-    adminView,
-    /if \(!profile \|\| !userHasAdminRole\(profile\)\) return null/,
-  );
-  assert.match(app, /activeTab === 'admin' && !isDesktopApp/);
-  assert.match(app, /activeTab === 'admin' && isDesktopApp/);
-});
-
 test('the old environment workspace and its probe controls are gone', () => {
   for (const name of [
     'EnvironmentAdminSection',

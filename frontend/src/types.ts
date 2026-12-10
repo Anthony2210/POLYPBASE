@@ -813,6 +813,7 @@ export type UserProfile = {
   first_name: string;
   last_name: string;
   is_superuser: boolean;
+  admin_organization_ids?: number[];
   interface_language: string;
   organizations: Organization[];
   active_organization: Organization | null;

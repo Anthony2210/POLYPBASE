@@ -28,6 +28,7 @@ export function adminFixtures(count) {
       organizations: [organization],
       memberships: [member],
       is_superuser: false,
+      admin_organization_ids: [organization.id],
       interface_language: 'fr',
       available_languages: [{ code: 'fr', label: 'Français' }],
     },

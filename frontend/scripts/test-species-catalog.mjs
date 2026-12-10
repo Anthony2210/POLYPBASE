@@ -4124,7 +4124,11 @@ test('Administration section navigation is present on the Species catalog but no
       transfers: '/administration/transfers',
       history: '/administration/history',
     },
-    profile: { is_superuser: true, active_organization: { id: 1 } },
+    profile: {
+      is_superuser: true,
+      admin_organization_ids: [1],
+      active_organization: { id: 1 },
+    },
     t: (key) => en[key],
   };
   function navigation(speciesTarget) {
