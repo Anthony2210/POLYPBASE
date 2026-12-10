@@ -176,7 +176,7 @@ class NginxConfigTests(unittest.TestCase):
         self.assertIn("listen [::]:443 ssl ipv6only=on;", https)
         self.assertIn("server_name polypbase.org www.polypbase.org;", https)
         self.assertIn("gzip on;", https)
-        self.assertIn("gzip_proxied expired no-cache no-store private auth;", https)
+        self.assertIn("gzip_proxied any;", https)
         self.assertIn("gzip_types application/json;", https)
         self.assertIn("gzip_vary on;", https)
         self.assertIn("gzip_min_length 64;", https)
