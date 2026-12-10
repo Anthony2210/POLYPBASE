@@ -42,6 +42,45 @@ class BenchmarkOverviewTests(SimpleTestCase):
             stdout=self.out,
         )
 
+    def test_accepts_only_the_marked_synthetic_database_and_cluster(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = (
+            benchmark.SYNTHETIC_DATABASE_NAME,
+            benchmark.SYNTHETIC_DATABASE_MARKER,
+        )
+        with patch.object(benchmark, "require_local_prodcopy_server") as prodcopy:
+            benchmark._require_allowed_target(cursor)
+        cursor.execute.assert_called_once()
+        self.assertIn("current_database()", cursor.execute.call_args.args[0])
+        prodcopy.assert_not_called()
+
+    def test_accepts_a_marked_local_copy_through_the_existing_check(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = ("polypbase_prodcopy", None)
+        with patch.object(benchmark, "require_local_prodcopy_server") as prodcopy:
+            benchmark._require_allowed_target(cursor)
+        prodcopy.assert_called_once_with()
+
+    def test_refuses_unmarked_local_database_before_measuring(self):
+        cursor = self.db.cursor.return_value.__enter__.return_value
+        cursor.fetchone.return_value = ("subculture_qa", None)
+        with (
+            patch.object(benchmark.transaction, "atomic"),
+            patch.object(benchmark, "refuse_production_signs"),
+            patch.object(
+                benchmark, "server_facts", return_value={"data_directory": "unused"}
+            ),
+            patch.object(benchmark, "prove_local_server"),
+            patch.object(benchmark, "_measure") as measure,
+        ):
+            with self.assertRaisesMessage(
+                benchmark._BenchmarkRefusal, benchmark.TARGET_ERROR
+            ):
+                benchmark._run_local(self.db, "127.0.0.1", 123, 456, False)
+        measure.assert_not_called()
+        self.assertEqual(cursor.execute.call_count, 2)
+        self.db.close.assert_called_once_with()
+
     def test_refuses_remote_or_redirectable_targets_before_connecting(self):
         with patch.object(benchmark, "_run_local") as run_local:
             with patch.dict(self.db.settings_dict, HOST="192.0.2.1"):
@@ -110,6 +149,7 @@ class BenchmarkOverviewTests(SimpleTestCase):
             patch.object(benchmark, "refuse_production_signs"),
             patch.object(benchmark, "server_facts") as facts,
             patch.object(benchmark, "prove_local_server") as prove_local,
+            patch.object(benchmark, "_require_allowed_target"),
             patch.object(manager, "filter") as users,
             patch.object(OverviewActiveBoxesAPIView, "get", get),
         ):
@@ -153,6 +193,7 @@ class BenchmarkOverviewTests(SimpleTestCase):
             patch.object(benchmark, "refuse_production_signs"),
             patch.object(benchmark, "server_facts"),
             patch.object(benchmark, "prove_local_server"),
+            patch.object(benchmark, "_require_allowed_target"),
             patch.object(get_user_model()._default_manager, "filter") as users,
             patch(
                 "apps.cultures.api_views.get_active_organization_ids",

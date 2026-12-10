@@ -18,12 +18,23 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from apps.accounts.prodcopy_server import (
     prove_local_server,
     refuse_production_signs,
+    require_local_prodcopy_server,
     server_facts,
 )
 
 
 LOCAL_ADDRESSES = {"localhost": "127.0.0.1", "127.0.0.1": "127.0.0.1", "::1": "::1"}
 LOCAL_ERROR = "The benchmark requires a direct, local PostgreSQL connection."
+TARGET_ERROR = (
+    "Refusing the database: use only the explicitly marked synthetic Overview "
+    "benchmark database or the marked local *_prodcopy database."
+)
+PRODCOPY_ERROR = (
+    "Refusing the database: the *_prodcopy target is not the marked local "
+    "anonymized copy."
+)
+SYNTHETIC_DATABASE_NAME = "subculture_qa"
+SYNTHETIC_DATABASE_MARKER = "polypbase-overview-benchmark:v1"
 ACCESS_ERROR = "The selected user and organization could not be authorized."
 BENCHMARK_ERROR = "The Overview benchmark could not complete safely."
 
@@ -67,6 +78,31 @@ def _local_address(db):
     ):
         raise _BenchmarkRefusal(LOCAL_ERROR)
     return address
+
+
+def _require_allowed_target(cursor):
+    """Allow only this PR's marked fixture or the established marked prod-copy."""
+    cursor.execute(
+        "SELECT current_database(), shobj_description(oid, 'pg_database') "
+        "FROM pg_database WHERE datname = current_database()"
+    )
+    target = cursor.fetchone()
+    if (
+        target is not None
+        and target[0] == SYNTHETIC_DATABASE_NAME
+        and target[1] == SYNTHETIC_DATABASE_MARKER
+    ):
+        return
+
+    if target is not None and target[0].endswith("_prodcopy"):
+        try:
+            # Reuse PR #90's fixed marker-file, server-comment and system-id proof.
+            require_local_prodcopy_server()
+        except Exception:
+            raise _BenchmarkRefusal(PRODCOPY_ERROR) from None
+        return
+
+    raise _BenchmarkRefusal(TARGET_ERROR)
 
 
 def _measure(db, user_id, organization_id, chart_projection):
@@ -138,7 +174,11 @@ def _run_local(db, address, user_id, organization_id, chart_projection):
                 cursor.execute("SET TRANSACTION READ ONLY")
                 try:
                     refuse_production_signs(cursor)
-                    prove_local_server(server_facts(cursor))
+                    facts = server_facts(cursor)
+                    prove_local_server(facts)
+                    _require_allowed_target(cursor)
+                except _BenchmarkRefusal:
+                    raise
                 except Exception:
                     raise _BenchmarkRefusal(LOCAL_ERROR) from None
             result = _measure(db, user_id, organization_id, chart_projection)

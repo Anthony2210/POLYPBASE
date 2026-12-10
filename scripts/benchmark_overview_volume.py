@@ -27,6 +27,9 @@ def migrate_synthetic_database():
     from django.db.migrations.recorder import MigrationRecorder
 
     from apps.measurements import box_1902_sql as contract
+    from apps.cultures.management.commands.benchmark_overview import (
+        SYNTHETIC_DATABASE_MARKER,
+    )
     from config.migration_test_utils import historical_targets
 
     if MigrationRecorder(connection).has_table():
@@ -37,6 +40,9 @@ def migrate_synthetic_database():
     with connection.cursor() as cursor:
         cursor.execute("CREATE ROLE polypbase LOGIN NOINHERIT")
         cursor.execute("ALTER DATABASE subculture_qa OWNER TO polypbase")
+        cursor.execute(
+            f"COMMENT ON DATABASE subculture_qa IS '{SYNTHETIC_DATABASE_MARKER}'"
+        )
     admin_config = connection.settings_dict.copy()
     try:
         connection.close()
