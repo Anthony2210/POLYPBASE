@@ -59,38 +59,39 @@ release or deployment date.
 
 - **Order and layout:** Search or scanning comes first, then Recent Access (up
   to three boxes on desktop and tablet), then Today's records and My actions.
-  On desktop, place Today's records on the left and My actions on the right in
-  a 2:1 grid with matching card heights. On tablet, stack Today's records above
-  My actions. Today's records uses two columns of location cards on both layouts.
+  Use one three-column grid on desktop and tablet. Recent accesses occupy
+  individual columns; Today's records spans the first two columns and My actions
+  occupies the third, at a matching height. Today's records uses two columns of
+  location blocks.
   On phone, omit both cards and make neither the compact records GET nor the
   personal actions preview GET from Home.
-- **Planning scope:** Include only active, unmerged boxes with a planned
-  weekday in the active institution. Include boxes planned for today whether
-  recorded or not, plus boxes missed in the current week, once per box. Omit
-  future days without a current-week miss and boxes missed only last week
-  unless planned today. Reuse [Overview's weekly planning rules](overview.md#weekly-planning),
-  including its Europe/Paris day and ISO week, schedule and lifecycle history,
-  and canonical-record rules. A real record with `0` counts; a bonus record
-  does not. Refetch the day view each time the user returns to Home.
+- **Planning scope:** Include only active, unmerged boxes in the active
+  institution whose current planned weekday matches today's Europe/Paris date.
+  Omit unscheduled boxes and every other weekday, even if a box was missed
+  earlier this week. Keep [Overview's ISO-week completion rules](overview.md#weekly-planning):
+  a canonical record earlier in the week satisfies today's obligation, even
+  when its value is `0`; a bonus or future-dated record does not. Refetch the
+  day view each time the user returns to Home.
 - **Compact read:** `GET /api/overview/active-boxes/?today_only=1` uses the same
   permissions and active-institution scoping as Overview. The response adds
   `reference_date` (the server's Europe/Paris date, `YYYY-MM-DD`) alongside
   `results`. Each result still has `id`, `local_code`, `global_code`, `status`,
   and `thermal_zone`. The location is `{id, name}` only when visible in scope,
-  otherwise `null`. The read stays chart-free and keeps the 10-query budget.
+  otherwise `null`. Results use `due_today` or `recorded`. The read is chart-free
+  and uses 8 queries in the size-regression fixture, with one box or many.
 - **Date and location gauges:** In the Today's records header, show the server's
   `reference_date`, not the device's date. For each location, the gauge shows boxes
   recorded in the reference ISO week out of all boxes returned for that
   location, not all boxes in the location or all weekly obligations. Keep
   Overview location order, with the no-location group last. Link visible
-  location names to their detail pages. Show only remaining box links: missed
-  first, then due today, sorted by code within each status. Show at most three
-  links per location; `+N` counts the additional boxes and opens a dialog with
-  the full remaining list. When none remain for a location, show **All recorded**
-  instead of struck-through codes. If the response is empty, show the
-  no-boxes-planned state.
+  location names to their detail pages. Show only remaining box links, sorted
+  by code. Show at most three links per location; `+N` opens the full remaining
+  list. A zero value has an empty track; a partial value has an accent fill.
+  When none remain, show a green border, a full green gauge, and **All recorded**.
+  If the response is empty, show the no-boxes-planned state.
 - **My actions:** Preview the signed-in user's recent actions in the active
-  institution via `/api/profile/actions/`, not the administrative audit.
+  institution via `/api/profile/actions/`, not the administrative audit. Planned
+  weekday changes use the same headline and localized weekdays as History.
   On desktop, show at least three recent action rows when available and fit
   as many additional whole rows as the matching card height allows, without
   inner scrolling. On tablet, show up to five rows. **View all** opens the
