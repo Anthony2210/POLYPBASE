@@ -30,7 +30,7 @@ These boundaries are client-side tokens, **not a server commit order** or a glob
 
 The tablet layout uses a permanent 88px side rail, not top navigation: it applies from 760 to 1023px, extending to 1180px with `pointer: coarse`, except where the phone layout applies (under 760px, or portrait up to 900px). The `useIsTabletLayout` / `useIsPhoneLayout` hooks and `styles/responsive/tablet.css` implement this contract.
 
-Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On non-desktop devices, the Administration navigation entry is absent and any `/administration...` route is replaced with `/` before the view renders. There must be no intermediate admin screen, no message asking users to switch to a computer, and no attempt to make these pages responsive without a new product decision. This display rule never replaces backend permissions. The active sections are Équipe, Inventaire, Espèces, Emplacements, Envois et réceptions, and Historique. The former sections Référentiels partagés and Institutions are no longer routed; their old URLs on desktop return to Pilotage.
+Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. Do not make Administration responsive without a new product decision. The device guard does not replace backend permissions.
 
 ## Internationalization
 
@@ -49,7 +49,7 @@ Use `npm run i18n:find -- <key or text>` from `frontend/` to find the owning sec
 - Do not display the same information twice when it is already clear within the same block.
 - Do not duplicate in React a permission, transition, or validation for which Django is the authority.
 
-For significant changes, inspect the result in a real browser on the devices actually affected. Check Administration on desktop; on tablets, check only that the menu is absent and the redirect works. Remove temporary screenshots and QA artifacts afterward.
+For significant changes, inspect the result in a real browser on the devices actually affected. On desktop, check that the Administration entry follows the active institution's permissions and that its section links work with the keyboard. On tablets and phones, check only that the entry is absent and direct Administration URLs redirect silently. Remove temporary screenshots and QA artifacts afterward.
 
 ## Home: today's records and personal Journal
 
@@ -106,10 +106,27 @@ The home button opens `CreateBoxPanel` as a modal on desktop and tablet; phones 
 
 The form uses `POST /api/boxes/automatic/intents/` and then `/intents/execute/`: first it durably registers an immutable intent tied to the actor, institution, UUID, and an independent recovery secret, then the server allocates the code atomically. No additional confirmation is requested. Before any request, the session saves the raw UUID and a complete v2 envelope containing the scope, secret, parameters, and integrity fingerprint. After an interruption or reload, an intact envelope resumes registration with exactly the same identity and parameters, even if the first registration never reached Django. The panel resumes automatically with bounded delays, including on reconnection and reopening. A committed creation is recovered; a durable rejection releases the draft, unlike a plain `4xx`. Bare UUIDs, old records without a secret, corrupted envelopes, and mismatched UUIDs remain inspection-only: no automatic execution or cancellation, and no replacement after `unknown`/`pending`. Committed boxes stay visible even if another candidate remains uncertain. No identifier, secret, or technical control is shown to the researcher. See the [creation contract](boxes-lifecycle.md#automatic-creation-of-an-ordinary-box).
 
+## Administration navigation
+
+Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.
+
+Administration section pages show the active institution beside the page title, followed by a row of links in the order below. Use semantic navigation links, not an ARIA tab interface, and mark the current page with `aria-current="page"` and an underline. Keep section headings available to assistive technology without repeating the tab labels visually. Keep counts and secondary actions on the filter or action row. Detail pages omit the section links and retain their existing back navigation.
+
+| Section | Canonical path |
+|---|---|
+| Team | `/administration/team` |
+| Inventory | `/administration/box-inventory` |
+| Species | `/administration/species` |
+| Locations | `/administration/laboratory` |
+| Sending and receiving | `/administration/transfers` |
+| History | `/administration/history` |
+
+`/administration` opens Team. Canonical and legacy paths and their guards are unchanged: legacy `/administration/species-strains` URLs still redirect to the Species catalogue, and the retired `/administration/reference-data` and `/administration/institutions` URLs still return to Pilotage (`/`). This is a navigation-only change; authorization remains with Django.
+
 ## Administration: references by domain
 
-- [Espèces: catalogue, detail page, and dialogs](taxonomy-species.md).
-- [Envois et réceptions: donations between institutions](imports-exports-transfers.md#whole-box-donations-between-institutions).
+- [Species: catalogue, detail page, and dialogs](taxonomy-species.md).
+- [Transfers: donations between institutions](imports-exports-transfers.md#whole-box-donations-between-institutions).
 - [Box creation, events, and detail history](boxes-lifecycle.md).
 - [Tests and QA by device](../operations/development-qa.md); [catalogues and vocabulary](terminology-i18n.md).
 

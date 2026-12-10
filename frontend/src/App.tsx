@@ -109,6 +109,7 @@ import type {
 } from './types/admin';
 import { getAccountMemberRoleLabel } from './utils/accountMembers';
 import {
+  userCanAccessAdministration,
   userCanCreateBoxes,
   userCanWriteLabData,
   userHasAdminRole,
@@ -299,6 +300,7 @@ const desktopTabs: TabId[] = [
   'zones',
   'exports',
   'labels',
+  'admin',
   'profile',
 ];
 
@@ -440,6 +442,12 @@ export default function App() {
   // The tablet rail is always icon-only, so it hides labels just like the collapsed desktop sidebar.
   const isNavLabelHidden = isEffectiveCollapsed || isTabletLayout;
   const hasAdminRole = userHasAdminRole(data.profile, activeOrganizationId);
+  const canUseAdmin = userCanAccessAdministration(
+    data.profile,
+    activeOrganizationId,
+  );
+  const isAdministrationPath =
+    window.location.pathname.startsWith('/administration');
   const canCreateBox = userCanCreateBoxes(data.profile);
 
   useEffect(() => {
@@ -452,7 +460,7 @@ export default function App() {
     if (activeTab !== 'admin' || isBoxRoute || !isDesktopApp)
       setAdminBoxStrainId(null);
   }, [activeTab, isBoxRoute, isPhoneLayout, isDesktopApp]);
-  const canUseAdmin = hasAdminRole;
+
   const navigationPolicyRef = useRef({ isDesktopApp, canUseAdmin });
   navigationPolicyRef.current = { isDesktopApp, canUseAdmin };
 
@@ -480,14 +488,21 @@ export default function App() {
     () => getSelectableOrganizations(data.profile),
     [data.profile],
   );
+  const canChooseAdminOrganization =
+    needsOrganizationChoice &&
+    selectableOrganizations.some(({ id }) =>
+      userCanAccessAdministration(data.profile, id),
+    );
   const activeOrganization = useMemo(
     () => getOrganizationById(data.profile, activeOrganizationId),
     [activeOrganizationId, data.profile],
   );
   const availableTabs = useMemo(() => {
     if (!isDesktopApp) return labTabs;
-    return desktopTabs;
-  }, [isDesktopApp]);
+    return canUseAdmin
+      ? desktopTabs
+      : desktopTabs.filter((tab) => tab !== 'admin');
+  }, [canUseAdmin, isDesktopApp]);
 
   const operationGeneration = organizationRequestGenerationRef.current;
 
@@ -1114,6 +1129,15 @@ export default function App() {
 
         updateNavigationOrganization(resolvedOrganizationId);
         setNeedsOrganizationChoice(false);
+        // Publish the scoped profile before slower workspace reads so the
+        // first desktop menu already reflects the institution's permissions.
+        setData((current) => ({
+          ...current,
+          profile: setProfileActiveOrganization(
+            profile,
+            resolvedOrganizationId,
+          ),
+        }));
 
         const { zoneRead, ...nextData } = await fetchScopedData(
           profile,
@@ -1895,14 +1919,20 @@ export default function App() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Run the navigation guard for route and device changes before the view paints.
   useLayoutEffect(() => {
-    if (route.tab === 'admin' && !isDesktopApp) {
+    if (
+      isAdministrationPath &&
+      (!isDesktopApp ||
+        (data.profile
+          ? !canUseAdmin && !canChooseAdminOrganization
+          : error !== null))
+    ) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
       return;
     }
     const legacySpeciesPath = legacySpeciesAdminRedirect(
       window.location.pathname,
     );
-    if (route.tab === 'admin' && legacySpeciesPath) {
+    if (route.tab === 'admin' && canUseAdmin && legacySpeciesPath) {
       replaceRoute(
         { tab: 'admin', boxCode: null, boxId: null, adminSection: 'species' },
         legacySpeciesPath,
@@ -1911,21 +1941,20 @@ export default function App() {
       return;
     }
     if (isLoading || !data.profile) return;
-    if (
-      availableTabs.includes(activeTab) ||
-      (activeTab === 'admin' && canUseAdmin && isDesktopApp)
-    )
-      return;
+    if (availableTabs.includes(activeTab)) return;
 
     replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
   }, [
     activeTab,
     availableTabs,
-    route,
     canUseAdmin,
+    canChooseAdminOrganization,
     data.profile,
+    error,
+    isAdministrationPath,
     isDesktopApp,
     isLoading,
+    route,
   ]);
 
   useEffect(() => {
@@ -3085,6 +3114,12 @@ export default function App() {
     );
   }
 
+  if (
+    isAdministrationPath &&
+    (!isDesktopApp || (!canUseAdmin && !canChooseAdminOrganization))
+  )
+    return null;
+
   if (needsOrganizationChoice && data.profile) {
     return (
       <>
@@ -3099,8 +3134,6 @@ export default function App() {
       </>
     );
   }
-
-  if (activeTab === 'admin' && !isDesktopApp) return null;
 
   // Routes that need every box wait for the list on their own, so the rest of
   // the application stays usable while it loads or if it fails.
@@ -3217,40 +3250,42 @@ export default function App() {
           </button>
         ) : null}
 
-        <nav className="tabbar" aria-label={t('mainNavigation')}>
-          {availableTabs.map((tab) => {
-            const label = t(tab);
-            return (
-              <button
-                key={tab}
-                className={
-                  tab === activeTab
-                    ? `tab tab-${tab} is-active`
-                    : `tab tab-${tab}`
-                }
-                type="button"
-                aria-label={isNavLabelHidden ? label : undefined}
-                title={isNavLabelHidden ? label : undefined}
-                onClick={() => openTab(tab)}
-              >
-                {isDesktopApp || isTabletLayout ? (
-                  <span className="tab-icon-slot" aria-hidden="true">
-                    <PolypbaseIcon
-                      name={
-                        tab === 'labels' && isTabletLayout
-                          ? 'label-qr'
-                          : TAB_ICONS[tab]
-                      }
-                      size={isTabletLayout ? 22 : 19}
-                      className="tab-icon"
-                    />
-                  </span>
-                ) : null}
-                <span className="tab-label">{label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {!isDesktopApp || data.profile ? (
+          <nav className="tabbar" aria-label={t('mainNavigation')}>
+            {availableTabs.map((tab) => {
+              const label = t(tab);
+              return (
+                <button
+                  key={tab}
+                  className={
+                    tab === activeTab
+                      ? `tab tab-${tab} is-active`
+                      : `tab tab-${tab}`
+                  }
+                  type="button"
+                  aria-label={isNavLabelHidden ? label : undefined}
+                  title={isNavLabelHidden ? label : undefined}
+                  onClick={() => openTab(tab)}
+                >
+                  {isDesktopApp || isTabletLayout ? (
+                    <span className="tab-icon-slot" aria-hidden="true">
+                      <PolypbaseIcon
+                        name={
+                          tab === 'labels' && isTabletLayout
+                            ? 'label-qr'
+                            : TAB_ICONS[tab]
+                        }
+                        size={isTabletLayout ? 22 : 19}
+                        className="tab-icon"
+                      />
+                    </span>
+                  ) : null}
+                  <span className="tab-label">{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
 
         {isPhoneLayout ? (
           <PhoneBottomNavigation
@@ -3299,10 +3334,15 @@ export default function App() {
             className={
               activeTab === 'pilotage'
                 ? 'page-heading pilotage-page-heading'
-                : 'page-heading'
+                : activeTab === 'admin'
+                  ? 'page-heading admin-page-heading'
+                  : 'page-heading'
             }
           >
             <h1>{getTitle(activeTab, t)}</h1>
+            {activeTab === 'admin' && data.profile?.active_organization ? (
+              <span>{data.profile.active_organization.name}</span>
+            ) : null}
             {activeTab === 'pilotage' && !isPhoneLayout && canCreateBox ? (
               <button
                 className="secondary-button button-icon-label pilotage-create-action"
@@ -3562,10 +3602,11 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'admin' && isDesktopApp && (
+              {activeTab === 'admin' && isDesktopApp && canUseAdmin && (
                 <AdminView
                   activeOrganizationId={activeOrganizationId}
                   activeSection={route.adminSection ?? 'accounts'}
+                  sectionPaths={ADMIN_SECTION_PATHS}
                   speciesTarget={route.adminSpecies ?? null}
                   speciesBoxTableVersion={adminSpeciesBoxVersion}
                   onOpenSpecies={openAdminSpecies}
@@ -3700,11 +3741,9 @@ export default function App() {
                   language={language}
                   profile={data.profile}
                   activeOrganizationId={activeOrganizationId}
-                  canOpenAdmin={canUseAdmin && isDesktopApp}
                   onSelectOrganization={(organizationId) =>
                     void chooseOrganization(organizationId)
                   }
-                  onOpenAdmin={() => openTab('admin')}
                   onOpenBox={openBox}
                   onLogout={logoutCurrentUser}
                   onUpdateLanguage={updateLanguage}

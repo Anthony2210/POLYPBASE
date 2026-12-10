@@ -284,46 +284,18 @@ export default function SpeciesStrainsAdminSection({
     );
   }
 
-  if (list.status === 'loading')
-    return <PageLoader variant="admin" label={t('commonSpeciesCatalog')} />;
-
   return (
     <section
       className="admin-section species-admin-section"
       id="admin-species"
-      aria-labelledby="species-admin-title"
+      aria-labelledby="admin-species-title"
     >
-      <header className="box-inventory-heading species-admin-heading">
-        <h2 id="species-admin-title">{t('commonSpeciesCatalog')}</h2>
-        {list.status === 'ready' ? (
-          <div className="species-admin-actions">
-            {/* Rereads POLYPBASE data only: it never queries WoRMS or changes an identification. */}
-            <button
-              className="icon-button"
-              type="button"
-              disabled={isRefreshing}
-              aria-label={t(isRefreshing ? 'loading' : 'speciesCatalogRefresh')}
-              aria-busy={isRefreshing || undefined}
-              onClick={() => {
-                setIsRefreshing(true);
-                setListVersion((value) => value + 1);
-                onRetryBoxCollection();
-              }}
-            >
-              <RefreshCw aria-hidden="true" size={16} />
-            </button>
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-            >
-              <PolypbaseIcon name="plus" size={17} />
-              {t('speciesCatalogNewSpecies')}
-            </button>
-          </div>
-        ) : null}
-      </header>
-
+      <h2 className="sr-only" id="admin-species-title">
+        {t('commonSpeciesCatalog')}
+      </h2>
+      {list.status === 'loading' ? (
+        <PageLoader variant="admin" label={t('commonSpeciesCatalog')} />
+      ) : null}
       {refreshError && list.status === 'ready' ? (
         <p className="inline-error" role="alert">
           {t('speciesCatalogLoadError')}
@@ -384,6 +356,32 @@ export default function SpeciesStrainsAdminSection({
                 />
               </span>
             </label>
+            <div className="species-admin-actions">
+              {/* Rereads POLYPBASE data only: it never queries WoRMS or changes an identification. */}
+              <button
+                className="icon-button"
+                type="button"
+                disabled={isRefreshing}
+                aria-label={t(
+                  isRefreshing ? 'loading' : 'speciesCatalogRefresh',
+                )}
+                aria-busy={isRefreshing || undefined}
+                onClick={() => {
+                  setIsRefreshing(true);
+                  setListVersion((value) => value + 1);
+                  onRetryBoxCollection();
+                }}
+              >
+                <RefreshCw aria-hidden="true" size={16} />
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+              >
+                {t('speciesCatalogNewSpecies')}
+              </button>
+            </div>
           </div>
 
           {!entries.length ? (
@@ -421,7 +419,7 @@ export default function SpeciesStrainsAdminSection({
               </div>
               <ul
                 className="species-list"
-                aria-labelledby="species-admin-title"
+                aria-labelledby="admin-species-title"
               >
                 {matches.map((entry) => (
                   <SpeciesRow

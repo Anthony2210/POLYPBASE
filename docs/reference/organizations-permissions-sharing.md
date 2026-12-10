@@ -64,7 +64,7 @@ This mechanism is only the starting point. Each endpoint must still scope the fo
 - aggregates, counts, and suggestions;
 - exports and bulk actions.
 
-Hiding a button or filtering a list in React does not protect the API. Django remains the source of truth for permissions.
+Hiding a button or filtering a list in React does not protect the API. Django remains the source of truth for permissions. `/api/profile/` reports the read-only `admin_organization_ids` scope used by desktop Administration: active institutions where the account has an active Admin membership, or active institutions without the membership requirement for superusers. Individual endpoints still enforce their server-side rules.
 
 Resolving a QR link and accessing protected QR SVG resources require the explicit context of the active `Organization`. Membership in another institution does not widen the box search when that institution is not the active context. `/bac/<id>/` is a login-protected relay, with no box lookup or SCAN audit entry; the API performs authorized resolution and preserves its SCAN audit entry, with no success audit entry for a denied cross-institution lookup. The frontend passes context to QR resources and discards stale scan and resource responses when the institution changes; camera scan behavior is unchanged.
 

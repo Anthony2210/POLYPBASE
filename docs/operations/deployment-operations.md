@@ -1328,9 +1328,12 @@ Run these steps on the VM, from the production checkout
    sudo diff /etc/nginx/sites-available/polypbase.backup-<timestamp> /srv/polypbase/app/deploy/nginx/polypbase.conf
    ```
 
-   Review every difference by hand. The expected differences are exactly the
-   Host guard and the two default servers; anything else must be understood
-   before proceeding.
+   Review every difference by hand. Expected differences include the Host guard,
+   the two default servers, and the gzip directives for proxied JSON; anything
+   else must be understood before proceeding. `gzip_proxied any` allows gzip for
+   proxied requests; it does not exclude `no-store` or `private` responses. PR
+   #151's BREACH review found no API JSON response combining a secret with
+   reflected input. Any such response added later must not be compressed.
 
 3. Overwrite that same file with the template:
 
@@ -1353,6 +1356,18 @@ Run these steps on the VM, from the production checkout
    curl -sk -o /dev/null -w '%{http_code}\n' https://www.polypbase.org/
    # Expected: 200 and 200
 
+   # Public JSON health response is compressed when requested.
+   curl -sk -D - -o /dev/null -H 'Accept-Encoding: gzip' https://polypbase.org/api/health/ | grep -i '^Content-Encoding: gzip'
+   # Expected: Content-Encoding: gzip
+   ```
+
+   Then, in a browser signed in to the production site, open the Overview and
+   inspect `/api/overview/active-boxes/` in the Network tab. Confirm the response
+   has `Content-Encoding: gzip` and that its transferred size is far below its
+   full (uncompressed) size. Do not enter or alter scientific data for this
+   check.
+
+   ```bash
    # HTTP still redirects to HTTPS.
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
    # Expected: 301 https://polypbase.org/

@@ -77,39 +77,22 @@ import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
+import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
+import sectionNavStyles from './AdminSectionNav.module.css';
 
 export type { EditableMeasurement } from '../types';
 
-const ADMIN_FLOW_ITEMS = [
-  { key: 'accounts', panelId: 'admin-accounts', label: 'adminTabUsers' },
-  { key: 'inventory', panelId: 'admin-inventory', label: 'commonBoxInventory' },
-  { key: 'species', panelId: 'admin-species', label: 'commonSpeciesCatalog' },
-  {
-    key: 'environment',
-    panelId: 'admin-environment',
-    label: 'adminTabLocations',
-  },
-  { key: 'transfers', panelId: 'admin-transfers', label: 'adminTabTransfers' },
-  {
-    key: 'history',
-    panelId: 'admin-history',
-    label: 'commonInstitutionActions',
-  },
+const ADMIN_SECTIONS = [
+  { key: 'accounts', label: 'adminTabUsers' },
+  { key: 'inventory', label: 'adminSectionInventory' },
+  { key: 'species', label: 'commonSpeciesCatalog' },
+  { key: 'environment', label: 'adminLabLocationsTitle' },
+  { key: 'transfers', label: 'adminTabTransfers' },
+  { key: 'history', label: 'adminSectionHistory' },
 ] as const;
 
-export type AdminSectionKey = (typeof ADMIN_FLOW_ITEMS)[number]['key'];
-
-function userHasAdminRole(profile: UserProfile | null) {
-  if (!profile) return false;
-  if (profile.is_superuser) return true;
-  if (!profile.active_organization) return false;
-  return profile.memberships.some(
-    (membership) =>
-      membership.role === 'admin' &&
-      membership.organization.id === profile.active_organization?.id,
-  );
-}
+export type AdminSectionKey = (typeof ADMIN_SECTIONS)[number]['key'];
 
 const INVITATIONS_PATH = '/api/accounts/invitations/';
 
@@ -506,24 +489,17 @@ function AccountManagementSection({
     }
   }
 
-  if (isLoading) {
+  if (isLoading || (loadError && !data)) {
     return (
-      <section className="profile-block">
-        <div className="section-title">
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
-        <SkeletonRows count={3} />
-      </section>
-    );
-  }
-
-  if (loadError && !data) {
-    return (
-      <section className="profile-block">
-        <div className="section-title">
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
-        <p className="inline-error">{loadError}</p>
+      <section className="profile-block" aria-labelledby="admin-accounts-title">
+        <h2 className="sr-only" id="admin-accounts-title">
+          {t('manageAccountsTitle')}
+        </h2>
+        {isLoading ? (
+          <SkeletonRows count={3} />
+        ) : (
+          <p className="inline-error">{loadError}</p>
+        )}
       </section>
     );
   }
@@ -548,13 +524,24 @@ function AccountManagementSection({
         : t('roleDescViewer');
 
   return (
-    <section className="admin-section account-management" id="admin-accounts">
-      <div className="admin-section-heading account-management-heading section-title">
-        <div>
-          <h2>{t('manageAccountsTitle')}</h2>
-        </div>
+    <section
+      className="admin-section account-management"
+      id="admin-accounts"
+      aria-labelledby="admin-accounts-title"
+    >
+      <h2 className="sr-only" id="admin-accounts-title">
+        {t('manageAccountsTitle')}
+      </h2>
+      <div className="admin-section-toolbar">
+        <strong className="admin-section-count">
+          {t(
+            memberCounts.all === 1
+              ? 'manageAccountCountOne'
+              : 'manageAccountCountMany',
+          ).replace('{count}', String(memberCounts.all))}
+        </strong>
         <button
-          className="admin-primary-action"
+          className="secondary-button"
           type="button"
           onClick={() => {
             setFormError(null);
@@ -563,7 +550,6 @@ function AccountManagementSection({
             setIsMemberFormOpen(true);
           }}
         >
-          <PolypbaseIcon name="plus" size={18} />
           {t('manageAddTitle')}
         </button>
       </div>
@@ -888,47 +874,50 @@ function AccountManagementSection({
   );
 }
 
-function AdminFlowNav({
+function AdminSectionNav({
   activeSection,
-  aquariumName,
+  sectionPaths,
   onSelect,
   t,
 }: {
   activeSection: AdminSectionKey;
-  aquariumName: string;
+  sectionPaths: Readonly<Record<AdminSectionKey, string>>;
   onSelect: (section: AdminSectionKey) => void;
   t: Translator;
 }) {
   return (
-    <aside className="admin-sidebar">
-      <nav className="admin-flow-nav" aria-label={t('adminFlowLabel')}>
-        <div className="admin-nav-group">
-          <span className="admin-nav-group-label">{aquariumName}</span>
-          {ADMIN_FLOW_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={
-                activeSection === item.key
-                  ? 'admin-flow-step is-active'
-                  : 'admin-flow-step'
-              }
-              aria-controls={item.panelId}
-              aria-current={activeSection === item.key ? 'page' : undefined}
-              onClick={() => onSelect(item.key)}
-            >
-              {t(item.label)}
-            </button>
-          ))}
-        </div>
-      </nav>
-    </aside>
+    <nav className={sectionNavStyles.links} aria-label={t('adminFlowLabel')}>
+      {ADMIN_SECTIONS.map(({ key, label }) => (
+        <a
+          key={key}
+          className={sectionNavStyles.link}
+          href={sectionPaths[key]}
+          aria-current={activeSection === key ? 'page' : undefined}
+          onClick={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            )
+              return;
+            event.preventDefault();
+            onSelect(key);
+          }}
+        >
+          {t(label)}
+        </a>
+      ))}
+    </nav>
   );
 }
 
 export default function AdminView({
   activeOrganizationId,
   activeSection,
+  sectionPaths,
   boxes,
   boxCollectionStatus,
   onRetryBoxCollection,
@@ -960,6 +949,7 @@ export default function AdminView({
 }: {
   activeOrganizationId: number | null;
   activeSection: AdminSectionKey;
+  sectionPaths: Readonly<Record<AdminSectionKey, string>>;
   // Species page opened from the Administration > Species catalog.
   speciesTarget: AdminSpeciesTarget | null;
   speciesBoxTableVersion: number;
@@ -1008,11 +998,12 @@ export default function AdminView({
   t: Translator;
   zones: ThermalZone[];
 }) {
+  if (!profile || !userCanAccessAdministration(profile, activeOrganizationId))
+    return null;
+
   if (isLoading) {
     return <PageLoader variant="admin" label={t('admin')} />;
   }
-
-  if (!profile || !userHasAdminRole(profile)) return null;
 
   const activeOrganizationName = profile.active_organization?.name ?? '-';
 
@@ -1022,15 +1013,11 @@ export default function AdminView({
 
   return (
     <section className="admin-panel">
-      <div
-        className={
-          isSpeciesPage ? 'admin-workspace is-entity-page' : 'admin-workspace'
-        }
-      >
+      <div className="admin-workspace">
         {isSpeciesPage ? null : (
-          <AdminFlowNav
+          <AdminSectionNav
             activeSection={activeSection}
-            aquariumName={activeOrganizationName}
+            sectionPaths={sectionPaths}
             onSelect={onSelectSection}
             t={t}
           />

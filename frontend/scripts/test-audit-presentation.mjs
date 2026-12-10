@@ -3036,19 +3036,12 @@ test('family options render eight choices in laboratory-first presentation order
   assert.match(sectionSource, /aria-pressed=\{isSelected\}/);
 });
 
-test('administration header stacks the date filter below the family filters', () => {
+test('administration audit places the date filter after the family filters', () => {
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const inventorySource = readSource(
-    '../src/components/BoxInventoryAdminSection.tsx',
-  );
   const administrationCss = readSource(
     '../src/styles/pages/administration.css',
   );
-  const headingStart = sectionSource.indexOf(
-    '<header className="box-inventory-heading">',
-  );
-  const headingEnd = sectionSource.indexOf('</header>', headingStart);
-  const headingSource = sectionSource.slice(headingStart, headingEnd);
+
   const filterBarStart = sectionSource.indexOf(
     '<div className="admin-audit-filter-bar">',
   );
@@ -3064,17 +3057,11 @@ test('administration header stacks the date filter below the family filters', ()
     '<label className="admin-audit-date-filter">',
   );
 
-  assert.match(inventorySource, /<header className="box-inventory-heading">/);
-  assert.equal(headingStart >= 0, true);
-  assert.doesNotMatch(
-    headingSource,
-    /admin-audit-date-filter|admin-audit-result-count|<p>/,
-  );
   assert.doesNotMatch(
     sectionSource,
     /admin-audit-result-count|adminAuditCount|admin-audit-filter-meta/,
   );
-  assert.equal(filterBarStart > headingEnd, true);
+  assert.ok(filterBarStart >= 0 && filterBarEnd > filterBarStart);
   assert.equal(
     familyFiltersStart > filterBarStart && familyFiltersStart < filterBarEnd,
     true,

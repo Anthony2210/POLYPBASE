@@ -35,13 +35,6 @@
   font-size: 1.45rem;
 }
 
-.profile-identity-actions {
-  display: grid;
-  flex-shrink: 0;
-  gap: var(--space-2);
-  justify-items: end;
-}
-
 .profile-identity-meta {
   display: flex;
   flex-wrap: wrap;
@@ -160,11 +153,6 @@
   font-size: var(--font-size-ui-082);
 }
 
-.profile-admin-action {
-  min-height: 40px;
-  font-size: var(--font-size-ui-082);
-}
-
 /* Full-width session action at the bottom of the page, separated from the
    ordinary Profile actions by a hairline. */
 .profile-logout-row {
@@ -182,10 +170,6 @@
   .profile-identity-card {
     align-items: stretch;
     flex-wrap: wrap;
-  }
-
-  .profile-identity-actions {
-    justify-items: stretch;
   }
 
   .profile-organization-options {

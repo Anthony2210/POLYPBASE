@@ -1,4 +1,32 @@
 {
+  "manageAccountCountMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "85aea90c299a74e3fba2821c8a82a0869cfcb6fc34c11c48dd6693ebaf481e0b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "85aea90c299a74e3fba2821c8a82a0869cfcb6fc34c11c48dd6693ebaf481e0b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2600ec6423cf46adb0e651354664e83d6939ca27606021ecdcff644a0cc55d3b"
+    }
+  },
+  "manageAccountCountOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1a2b944aa7f45ecb1c125cd2de160c0018e96625ba27b908a83e8895fd2ee808"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1a2b944aa7f45ecb1c125cd2de160c0018e96625ba27b908a83e8895fd2ee808"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "80b947f2431e6731381ddf88a3a8af7d07328b9684523a70617fe0f895a6d3ca"
+    }
+  },
   "manageAccountsTitle": {
     "fr": {
       "status": "validated",

@@ -192,7 +192,7 @@ test('the tracking preview loads Box detail only when opened', () => {
   );
 });
 
-test('Species detail receives the active institution and keeps the preview hidden in desktop-only Administration', () => {
+test('Species detail receives the active institution without mounting the retired preview', () => {
   assert.match(
     adminView,
     /<SpeciesStrainsAdminSection\s+key=\{activeOrganizationId\}\s+target=\{speciesTarget\}\s+organizationId=\{activeOrganizationId\}/,
@@ -204,11 +204,7 @@ test('Species detail receives the active institution and keeps the preview hidde
   assert.doesNotMatch(section, /SpeciesCodeChangePreview|setIsCodeChangeOpen/);
   // The retired preview has no route or mount in the desktop-only Species detail.
   assert.doesNotMatch(app, /code-change/);
-  assert.match(
-    app,
-    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
-  );
-  assert.match(app, /canOpenAdmin=\{canUseAdmin && isDesktopApp\}/);
+
   assert.doesNotMatch(
     read('../src/styles/responsive/tablet.css') +
       read('../src/styles/responsive/phone.css'),
