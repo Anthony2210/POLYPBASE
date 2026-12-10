@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from functools import cached_property
 
-from django.conf import settings
+
 from django.db.models import Max, Min
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -34,8 +34,14 @@ from apps.measurements.models import BiologicalMeasurement, Probe, SalinityMeasu
 from apps.measurements.serializers import (
     BiologicalMeasurementCreateSerializer as BiologicalMeasurementCreateSerializer,
 )
-from apps.measurements.probe_readings import zone_probe_monitoring
-from apps.measurements.thermal_control import zone_thermal_control
+from apps.measurements.probe_readings import (
+    probe_monitoring_status,
+    zone_probe_monitoring,
+)
+from apps.measurements.thermal_control import (
+    probe_observation_time,
+    zone_thermal_control,
+)
 from apps.measurements.services import (
     get_active_measurement_role,
     get_measurement_editability,
@@ -328,6 +334,45 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
 class BoxThermalZoneSummarySerializer(ThermalZoneSummarySerializer):
     def get_attribute(self, box):
         return visible_zone(super().get_attribute(box), box.organization_id)
+
+
+class _LabelSpeciesSerializer(SpeciesSummarySerializer):
+    class Meta(SpeciesSummarySerializer.Meta):
+        fields = ["id", "scientific_name"]
+
+
+class _LabelStrainSerializer(NamedStrainSummarySerializer):
+    class Meta(NamedStrainSummarySerializer.Meta):
+        fields = ["code", "name"]
+
+
+class _LabelZoneSerializer(BoxThermalZoneSummarySerializer):
+    class Meta(BoxThermalZoneSummarySerializer.Meta):
+        fields = ["id", "name"]
+
+
+class _LabelOrganizationSerializer(serializers.Serializer):
+    id = serializers.IntegerField(source="organization_id", read_only=True)
+
+
+class BoxLabelSerializer(serializers.ModelSerializer):
+    organization = _LabelOrganizationSerializer(source="*", read_only=True)
+    species = _LabelSpeciesSerializer(source="strain.species", read_only=True)
+    strain = _LabelStrainSerializer(read_only=True)
+    thermal_zone = _LabelZoneSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Box
+        fields = [
+            "id",
+            "global_code",
+            "local_code",
+            "status",
+            "organization",
+            "species",
+            "strain",
+            "thermal_zone",
+        ]
 
 
 class BoxListSerializer(serializers.ModelSerializer):
@@ -1278,13 +1323,21 @@ class SalinityMeasurementSerializer(serializers.ModelSerializer):
 
 class ThermalZoneSerializer(serializers.ModelSerializer):
     organization = OrganizationSummarySerializer(read_only=True)
-    box_count = serializers.IntegerField(read_only=True)
+    box_count = serializers.SerializerMethodField()
     latest_temperature = serializers.SerializerMethodField()
     latest_salinity = serializers.SerializerMethodField()
     probes = serializers.SerializerMethodField()
     probe_monitoring = serializers.SerializerMethodField()
     thermal_control = serializers.SerializerMethodField()
     current_polyp_totals = serializers.SerializerMethodField()
+
+    def get_box_count(self, obj):
+        boxes = getattr(obj, "current_state_boxes", None)
+        if boxes is not None:
+            return len(boxes)
+        return obj.boxes.filter(
+            organization_id=obj.organization_id, status=Box.Status.ACTIVE
+        ).count()
 
     def get_current_polyp_totals(self, obj):
         boxes = getattr(obj, "current_state_boxes", None)
@@ -1315,7 +1368,7 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         ]
 
     def get_latest_temperature(self, obj):
-        temperatures = _prefetched_list(obj, "daily_temperatures")
+        temperatures = getattr(obj, "latest_daily_temperatures", None)
         temperature = (
             obj.daily_temperatures.order_by("-date", "-id").first()
             if temperatures is None
@@ -1333,7 +1386,7 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         }
 
     def get_latest_salinity(self, obj):
-        salinities = _prefetched_list(obj, "salinity_measurements")
+        salinities = getattr(obj, "latest_salinity_measurements", None)
         salinity = (
             obj.salinity_measurements.order_by("-measured_on", "-id").first()
             if salinities is None
@@ -1371,38 +1424,32 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
             and probe.probe_type == Probe.ProbeType.IMINILIDE
             and probe.organization_id == obj.organization_id
         ]
-        if not all(hasattr(probe, "latest_bucket_reading_at") for probe in collected):
+        if not all(hasattr(probe, "latest_raw") for probe in collected):
             return zone_probe_monitoring(obj)
         # The summary only falls back to condensed readings when no raw reading exists.
-        last_reading_at = max(
-            (
-                probe.latest_reading_at
-                for probe in collected
-                if probe.latest_reading_at is not None
-            ),
-            default=None,
-        )
-        if last_reading_at is None:
-            last_reading_at = max(
-                (
-                    probe.latest_bucket_reading_at
-                    for probe in collected
-                    if probe.latest_bucket_reading_at is not None
-                ),
-                default=None,
+        for tier in ("latest_raw", "latest_bucket"):
+            times = (
+                probe_observation_time(getattr(probe, tier)) for probe in collected
             )
-        if last_reading_at is not None:
-            return zone_probe_monitoring(obj, last_reading_at=last_reading_at)
-        # The annotations already established that neither storage tier has a reading.
-        return {
-            "has_collected_probes": bool(collected),
-            "last_reading_at": None,
-            "manual_entry_available": True,
-            "fallback_after_hours": settings.PROBE_MANUAL_FALLBACK_HOURS,
-        }
+            last_reading_at = max(
+                (instant for instant in times if instant is not None), default=None
+            )
+            if last_reading_at is not None:
+                break
+        return probe_monitoring_status(bool(collected), last_reading_at)
 
     def get_thermal_control(self, obj):
-        return zone_thermal_control(obj)
+        probes = _prefetched_list(obj, "probes")
+        if probes is None:
+            return zone_thermal_control(obj)
+        active = [
+            probe
+            for probe in probes
+            if probe.is_active and probe.organization_id == obj.organization_id
+        ]
+        if not all(hasattr(probe, "latest_raw") for probe in active):
+            return zone_thermal_control(obj)
+        return zone_thermal_control(obj, probes=active)
 
 
 THERMAL_ZONE_DUPLICATE_NAME_MESSAGE = "Une zone porte déjà ce nom dans cette structure."

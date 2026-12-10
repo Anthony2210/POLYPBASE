@@ -146,6 +146,130 @@ class OverviewHistoryTests(TestCase):
         explicit_payload = self.get_overview(params={"months": 3})
         self.assertEqual(explicit_payload, payload)
 
+    def test_shared_temperature_wire_format_matches_legacy_and_masks_foreign_zone(
+        self,
+    ):
+        history_start = date(2026, 9, 3)
+        history_end = date(2026, 10, 3)
+        middle = date(2026, 9, 16)
+        visible_zones = [
+            self.zone,
+            ThermalZone.objects.create(
+                organization=self.organization,
+                name="Second visible overview zone",
+            ),
+            ThermalZone.objects.create(
+                organization=self.organization,
+                name="Third visible overview zone",
+            ),
+        ]
+        foreign_zone = ThermalZone.objects.create(
+            pk=987654,
+            organization=self.foreign_organization,
+            name="FOREIGN-OVERVIEW-ZONE-SECRET",
+            target_temperature_c="37.2",
+        )
+        boxes = [self.box]
+        for number, zone in enumerate(visible_zones[1:], start=3):
+            boxes.append(
+                Box.objects.create(
+                    organization=self.organization,
+                    strain=self.strain,
+                    global_code=f"AOV-1.{number:03d}",
+                    box_number=f"{number:03d}",
+                    thermal_zone=zone,
+                )
+            )
+        boxes.append(
+            Box.objects.create(
+                organization=self.organization,
+                strain=self.strain,
+                global_code="AOV-1.005",
+                box_number="005",
+                thermal_zone=self.zone,
+            )
+        )
+
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 8, 1, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=foreign_zone,
+            starts_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 9, 20, tzinfo=timezone.utc),
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 9, 20, tzinfo=timezone.utc),
+        )
+
+        sample_dates = (
+            history_start - timedelta(days=1),
+            history_start,
+            middle,
+            history_end,
+            history_end + timedelta(days=1),
+        )
+        for zone_index, zone in enumerate(visible_zones):
+            if zone_index:
+                BoxLocation.objects.create(
+                    box=boxes[zone_index],
+                    thermal_zone=zone,
+                    starts_at=datetime(2026, 8, 1, tzinfo=timezone.utc),
+                )
+            for day_index, sample_date in enumerate(sample_dates):
+                DailyTemperature.objects.create(
+                    thermal_zone=zone,
+                    date=sample_date,
+                    average_temperature_c=(
+                        0 if day_index == 1 else 12 + zone_index + day_index
+                    ),
+                )
+        DailyTemperature.objects.create(
+            thermal_zone=foreign_zone,
+            date=middle,
+            average_temperature_c="38.29",
+        )
+
+        params = {"months": 1}
+        legacy = self.get_overview(params=params)
+        shared = self.get_overview(params={**params, "temperature_format": "shared"})
+        self.assertEqual(shared["history_start_date"], history_start.isoformat())
+        self.assertEqual(shared["history_end_date"], history_end.isoformat())
+        self.assertNotIn("temperatures", shared["results"][0])
+        self.assertEqual(
+            set(shared["temperatures_by_zone"]),
+            {str(zone.pk) for zone in visible_zones},
+        )
+
+        legacy_boxes = {box["id"]: box for box in legacy["results"]}
+        shared_series = shared["temperatures_by_zone"]
+        expected_dates = [
+            history_start.isoformat(),
+            middle.isoformat(),
+            history_end.isoformat(),
+        ]
+        for box in shared["results"]:
+            zone_id = box["thermal_zone"]["id"] if box["thermal_zone"] else None
+            decoded_temperatures = shared_series.get(str(zone_id), [])
+            self.assertEqual(
+                decoded_temperatures, legacy_boxes[box["id"]]["temperatures"]
+            )
+            if zone_id is not None:
+                self.assertEqual(
+                    [point["date"] for point in decoded_temperatures], expected_dates
+                )
+                self.assertEqual(decoded_temperatures[0]["average_temperature_c"], 0.0)
+
+        self.assertNotIn(str(foreign_zone.pk), str(shared))
+        for private_value in (foreign_zone.name, "37.2", "38.29"):
+            self.assertNotIn(private_value, str(shared))
+
     def test_complete_scoped_location_succession_matches_detail_in_initial_window(self):
         previous_zone = ThermalZone.objects.create(
             organization=self.organization,

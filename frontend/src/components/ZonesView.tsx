@@ -41,19 +41,21 @@ type ZoneOverviewEntry = {
 };
 
 export function ZonesView({
-  boxes,
+  occupancy,
   isLoading,
   zones,
   onOpenZone,
   t,
 }: {
-  boxes: BoxItem[];
+  occupancy: Record<number, { active: number }>;
   isLoading: boolean;
   zones: ThermalZone[];
   onOpenZone: (id: number) => void;
   t: Translator;
 }) {
-  const zoneEntries = zones.map((zone) => buildZoneOverviewEntry(zone, boxes));
+  const zoneEntries = zones.map((zone) =>
+    buildZoneOverviewEntry(zone, occupancy[zone.id]?.active ?? 0),
+  );
   const sortedEntries = [...zoneEntries].sort((first, second) => {
     const firstTemperature =
       first.referenceTemperature ?? Number.POSITIVE_INFINITY;
@@ -177,7 +179,7 @@ export function ZonesView({
 }
 
 export function ZoneDetailPage({
-  boxes,
+  boxCount,
   isLoading,
   language,
   zone,
@@ -192,7 +194,7 @@ export function ZoneDetailPage({
   onUpdateManualSalinity,
   t,
 }: {
-  boxes: BoxItem[];
+  boxCount: number;
   isLoading: boolean;
   language: Language;
   zone: ThermalZone | null;
@@ -238,7 +240,6 @@ export function ZoneDetailPage({
     );
   }
 
-  const zoneBoxes = boxes.filter((box) => box.thermal_zone?.id === zone.id);
   const boxDirectoryLabel = t('zoneBoxesDirectoryAction');
 
   return (
@@ -266,7 +267,7 @@ export function ZoneDetailPage({
         language={language}
         onOpenBox={onOpenBox}
         onOpenHistory={(direction) => onOpenHistory(zone.id, direction)}
-        boxCount={zoneBoxes.length}
+        boxCount={boxCount}
         canRecordManualSalinity={canRecordManualTemperature}
         boxDirectoryLabel={boxDirectoryLabel}
         onOpenBoxes={onOpenBoxes}
@@ -843,10 +844,8 @@ function buildZoneBoxSpeciesGroups(
 
 function buildZoneOverviewEntry(
   zone: ThermalZone,
-  boxes: BoxItem[],
+  livingBoxes: number,
 ): ZoneOverviewEntry {
-  const zoneBoxes = boxes.filter((box) => box.thermal_zone?.id === zone.id);
-  const activeBoxes = zoneBoxes.filter((box) => box.status === 'active');
   const targetTemperature = parseTemperatureNumber(zone.target_temperature_c);
   const measuredTemperature = parseTemperatureNumber(
     zone.latest_temperature?.average_temperature_c,
@@ -854,7 +853,7 @@ function buildZoneOverviewEntry(
 
   return {
     zone,
-    livingBoxes: activeBoxes.length,
+    livingBoxes,
     targetTemperature,
     measuredTemperature,
     referenceTemperature: targetTemperature ?? measuredTemperature,
