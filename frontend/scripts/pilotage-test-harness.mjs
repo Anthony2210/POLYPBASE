@@ -36,6 +36,7 @@ export function pilotageHarness(initialProps = {}) {
     isOptionsLoading: false,
     profile: null,
     recentBoxes: [],
+    zones: [],
     search: '',
     searchResults: [],
     t: (key) => key,

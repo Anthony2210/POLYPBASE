@@ -87,9 +87,11 @@ release or deployment date.
 - **Date and location gauges:** In the Today's records header, show the server's
   `reference_date`, not the device's date. For each location, the gauge shows boxes
   recorded in the reference ISO week out of all boxes returned for that
-  location, not all boxes in the location or all weekly obligations. Keep
-  Overview location order, with the no-location group last. Link visible
-  location names to their detail pages. Show complete remaining box identifiers,
+  location, not all boxes in the location or all weekly obligations. Use the same
+  ascending reference-temperature order as the Locations page: target temperature,
+  otherwise latest measured temperature, with unknown values last and stable input
+  order for ties. Keep the no-location group last. Link visible location names to
+  their detail pages. Show complete remaining box identifiers,
   sorted by the full stored `global_code`, on one line: fit as many codes as the
   available width permits, then place `+N` immediately after the last visible code.
   Use that identifier verbatim throughout Home, never the legacy `local_code`.

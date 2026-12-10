@@ -4,6 +4,10 @@ import { apiGet } from '../api/client';
 import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
 import { getLanguageLocale, type Translator } from '../i18n';
 import { followEntityLink } from '../utils/entityLink';
+import {
+  sortZonesByReferenceTemperature,
+  type ZoneTemperatureOrderSource,
+} from '../utils/thermalZoneOrdering';
 import PilotageActions from './PilotageActions';
 import styles from './PilotageToday.module.css';
 import SkeletonRows from './SkeletonRows';
@@ -30,10 +34,15 @@ type PilotageTodayProps = {
   onOpenZone: (id: number) => void;
   onOpenProfileActions: () => void;
   onOpenOverview: () => void;
+  zones: ZoneTemperatureOrderSource[];
   t: Translator;
 };
 
-function groupByLocation(boxes: TodayBox[], locale: string) {
+function groupByLocation(
+  boxes: TodayBox[],
+  locale: string,
+  zones: ZoneTemperatureOrderSource[],
+) {
   const groups = new Map<number | null, TodayLocation>();
   for (const box of boxes) {
     const id = box.thermal_zone?.id ?? null;
@@ -44,28 +53,50 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
   for (const { boxes: rows } of groups.values()) {
     rows.sort((a, b) => a.global_code.localeCompare(b.global_code, locale));
   }
-  return [...groups.values()].sort(
-    (a, b) =>
-      Number(!a.zone) - Number(!b.zone) ||
-      (a.zone?.name ?? '').localeCompare(b.zone?.name ?? '', locale),
+
+  const zoneOrder = new Map(
+    sortZonesByReferenceTemperature(zones).map(({ id }, index) => [id, index]),
   );
+  const collator = new Intl.Collator(locale, {
+    numeric: true,
+    sensitivity: 'base',
+  });
+  return [...groups.values()].sort((first, second) => {
+    const noZoneOrder = Number(!first.zone) - Number(!second.zone);
+    if (noZoneOrder) return noZoneOrder;
+
+    const firstOrder = first.zone ? zoneOrder.get(first.zone.id) : undefined;
+    const secondOrder = second.zone ? zoneOrder.get(second.zone.id) : undefined;
+    if (firstOrder !== undefined || secondOrder !== undefined) {
+      const locationOrder =
+        (firstOrder ?? Number.POSITIVE_INFINITY) -
+        (secondOrder ?? Number.POSITIVE_INFINITY);
+      if (locationOrder) return locationOrder;
+    }
+
+    return collator.compare(first.zone?.name ?? '', second.zone?.name ?? '');
+  });
 }
 
 function TodayRecords({
   onOpenBox,
   onOpenOverview,
   onOpenZone,
+  zones,
   t,
 }: Pick<
   PilotageTodayProps,
-  'onOpenBox' | 'onOpenOverview' | 'onOpenZone' | 't'
+  'onOpenBox' | 'onOpenOverview' | 'onOpenZone' | 'zones' | 't'
 >) {
   const [read, setRead] = useState<TodayRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const locale = getLanguageLocale(t.language);
   const groups = useMemo(
-    () => (read.kind === 'ready' ? groupByLocation(read.results, locale) : []),
-    [read, locale],
+    () =>
+      read.kind === 'ready'
+        ? groupByLocation(read.results, locale, zones)
+        : [],
+    [read, locale, zones],
   );
 
   // Home remounts on return from recording. Don't share an earlier in-flight GET.
@@ -181,6 +212,7 @@ export default function PilotageToday({
   onOpenZone,
   onOpenOverview,
   onOpenProfileActions,
+  zones,
   t,
 }: PilotageTodayProps) {
   const isTablet = useIsTabletLayout();
@@ -191,6 +223,7 @@ export default function PilotageToday({
         onOpenBox={onOpenBox}
         onOpenOverview={onOpenOverview}
         onOpenZone={onOpenZone}
+        zones={zones}
         t={t}
       />
       <PilotageActions

@@ -24,6 +24,11 @@ import {
   getProbeElapsedTime,
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
+import {
+  getZoneReferenceTemperature,
+  parseZoneTemperature,
+  sortZonesByReferenceTemperature,
+} from '../utils/thermalZoneOrdering';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import ModalPortal from './ModalPortal';
@@ -53,16 +58,9 @@ export function ZonesView({
   onOpenZone: (id: number) => void;
   t: Translator;
 }) {
-  const zoneEntries = zones.map((zone) =>
+  const sortedEntries = sortZonesByReferenceTemperature(zones).map((zone) =>
     buildZoneOverviewEntry(zone, occupancy[zone.id]?.active ?? 0),
   );
-  const sortedEntries = [...zoneEntries].sort((first, second) => {
-    const firstTemperature =
-      first.referenceTemperature ?? Number.POSITIVE_INFINITY;
-    const secondTemperature =
-      second.referenceTemperature ?? Number.POSITIVE_INFINITY;
-    return firstTemperature - secondTemperature;
-  });
 
   return (
     <section className="zone-overview-shell">
@@ -846,8 +844,8 @@ function buildZoneOverviewEntry(
   zone: ThermalZone,
   livingBoxes: number,
 ): ZoneOverviewEntry {
-  const targetTemperature = parseTemperatureNumber(zone.target_temperature_c);
-  const measuredTemperature = parseTemperatureNumber(
+  const targetTemperature = parseZoneTemperature(zone.target_temperature_c);
+  const measuredTemperature = parseZoneTemperature(
     zone.latest_temperature?.average_temperature_c,
   );
 
@@ -856,7 +854,7 @@ function buildZoneOverviewEntry(
     livingBoxes,
     targetTemperature,
     measuredTemperature,
-    referenceTemperature: targetTemperature ?? measuredTemperature,
+    referenceTemperature: getZoneReferenceTemperature(zone),
   };
 }
 
@@ -1267,12 +1265,6 @@ function formatTemperature(value: number | undefined) {
   return value === undefined ? '-' : `${value.toFixed(1)}°C`;
 }
 
-function parseTemperatureNumber(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === '') return null;
-  const numericValue =
-    typeof value === 'number' ? value : Number.parseFloat(value);
-  return Number.isFinite(numericValue) ? numericValue : null;
-}
 
 function getTodayInputValue() {
   const today = new Date();

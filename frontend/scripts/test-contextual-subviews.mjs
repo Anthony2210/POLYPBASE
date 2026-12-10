@@ -11,6 +11,10 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const backSource = read('../src/components/DetailBackButton.tsx');
 const zonesSource = read('../src/components/ZonesView.tsx');
 const historySource = read('../src/components/ZoneMovementHistory.tsx');
+const thermalZoneOrdering = load(
+  read('../src/utils/thermalZoneOrdering.ts'),
+  {},
+);
 const buttonsCss = read('../src/styles/components/buttons.css');
 const zonesCss = read('../src/styles/pages/zones.css');
 
@@ -77,6 +81,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
 
     './PageLoader': { default: Placeholder },
     '../utils/errors': { getErrorMessage: (error) => error.message },
+    '../utils/thermalZoneOrdering': thermalZoneOrdering,
   };
   const zones = load(zonesSource, {
     ...common,

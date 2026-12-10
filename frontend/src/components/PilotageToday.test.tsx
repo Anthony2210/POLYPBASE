@@ -124,6 +124,7 @@ function today(
       onOpenZone={vi.fn()}
       onOpenProfileActions={vi.fn()}
       onOpenOverview={vi.fn()}
+      zones={[]}
       t={t}
       {...props}
     />
@@ -299,6 +300,25 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   expect(onOpenBox).not.toHaveBeenCalled();
   await user.click(boxLink);
   expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(globalOnly.id);
+});
+
+it('orders location blocks by the Locations page temperature order', async () => {
+  const locations = [
+    { id: 30, name: 'Zone 30.0°C', target_temperature_c: '30.0', latest_temperature: null },
+    { id: 10, name: 'Zone 10.0°C', target_temperature_c: '10.0', latest_temperature: null },
+    { id: 5, name: 'Zone 5.0°C', target_temperature_c: '5.0', latest_temperature: null },
+  ];
+  mockReads(
+    locations.map(({ id, name }) =>
+      box(id, { thermal_zone: { id, name } }),
+    ),
+  );
+  renderWithLocale('en', (t) => today(t, { zones: locations }));
+
+  const cards = await screen.findAllByRole('article');
+  expect(
+    cards.map((card) => within(card).getByRole('heading').textContent),
+  ).toEqual(['Zone 5.0°C', 'Zone 10.0°C', 'Zone 30.0°C']);
 });
 
 it('opens +N with only remaining boxes and restores focus on close and cancel', async () => {

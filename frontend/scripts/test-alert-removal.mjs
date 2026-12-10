@@ -54,6 +54,15 @@ function loadFunctions(path, names, globals = {}) {
 
 const t = (key) => key;
 const noop = () => {};
+const orderingSource = readSource('utils/thermalZoneOrdering.ts');
+const { outputText: orderingCode } = ts.transpileModule(orderingSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
+});
+const thermalZoneOrdering = {};
+vm.runInNewContext(orderingCode, { exports: thermalZoneOrdering });
 const zoneFunctions = loadFunctions(
   'components/ZonesView.tsx',
   [
@@ -62,12 +71,12 @@ const zoneFunctions = loadFunctions(
     'getZoneThermalStatus',
     'getZoneOccupancyPercentage',
     'getTemperatureMarkerPosition',
-    'parseTemperatureNumber',
     'formatTemperature',
     'formatSalinity',
     'formatZoneOccupancy',
   ],
   {
+    ...thermalZoneOrdering,
     PageLoader: ({ label }) =>
       React.createElement('p', { role: 'status' }, label),
   },

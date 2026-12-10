@@ -7,6 +7,7 @@ import type {
   BoxDetail,
   BoxItem,
   ExportOptions,
+  ThermalZone,
   UserProfile,
 } from '../types';
 import type { BoxCollectionState } from '../utils/boxCollection';
@@ -56,6 +57,7 @@ export default function PilotageView({
   onOpenZone,
   onOpenProfileActions,
   onOpenOverview,
+  zones,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -82,6 +84,7 @@ export default function PilotageView({
   onOpenZone: (id: number) => void;
   onOpenProfileActions: () => void;
   onOpenOverview: () => void;
+  zones: ThermalZone[];
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -328,6 +331,7 @@ export default function PilotageView({
               onOpenZone={onOpenZone}
               onOpenProfileActions={onOpenProfileActions}
               onOpenOverview={onOpenOverview}
+              zones={zones}
               t={t}
             />
           ) : null}

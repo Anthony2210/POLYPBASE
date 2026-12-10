@@ -3499,6 +3499,7 @@ export default function App() {
                   onOpenZone={openZone}
                   onOpenProfileActions={openProfileActions}
                   onOpenOverview={() => openTab('overview')}
+                  zones={data.zones}
                   t={t}
                 />
               )}
