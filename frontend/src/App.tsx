@@ -1268,13 +1268,11 @@ export default function App() {
     async (
       boxIds: number[],
       signal: AbortSignal,
-      includeSharedTemperatures: boolean,
+      knownZoneIds: number[],
     ) => {
       const query = new URLSearchParams({
         box_ids: boxIds.join(','),
-        ...(includeSharedTemperatures
-          ? { include_shared_temperatures: '1' }
-          : {}),
+        known_zone_ids: knownZoneIds.join(','),
       });
       const response = await apiGet<OverviewChartBatchResponse>(
         `${OVERVIEW_CHART_BATCH_PATH}&${query}`,

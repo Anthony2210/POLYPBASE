@@ -351,6 +351,10 @@ export type OverviewMeasurementPoint = {
 export type OverviewTemperaturePoint = {
   date: string;
   average_temperature_c: number;
+  min_temperature_c?: number | null;
+  max_temperature_c?: number | null;
+  computed_from_probes?: boolean;
+  probe_started?: boolean;
   zone_id?: number;
   zone_name?: string;
 };
@@ -457,7 +461,7 @@ export type OverviewChartBatchResponse = {
   history_end_date: string;
   complete_history: boolean;
   results: OverviewChartBatchBox[];
-  temperatures_by_zone?: Record<string, OverviewTemperaturePoint[]>;
+  temperatures_by_zone: Record<string, OverviewTemperaturePoint[]>;
 };
 
 export type DnaValidation = {

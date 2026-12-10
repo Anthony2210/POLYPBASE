@@ -94,7 +94,7 @@ export default function OverviewView({
   loadChartBatch?: (
     boxIds: number[],
     signal: AbortSignal,
-    includeSharedTemperatures: boolean,
+    knownZoneIds: number[],
   ) => Promise<OverviewChartBatchResponse>;
   overview: OverviewResponse | null;
   isLoading: boolean;
@@ -119,22 +119,21 @@ export default function OverviewView({
   >({});
   const [chartErrors, setChartErrors] = useState<Record<number, boolean>>({});
   const [temperaturesByZone, setTemperaturesByZone] = useState<
-    NonNullable<OverviewChartBatchResponse['temperatures_by_zone']>
+    OverviewChartBatchResponse['temperatures_by_zone']
   >({});
-  const [hasSharedTemperatures, setHasSharedTemperatures] = useState(false);
   const cardElements = useRef(new Map<number, HTMLElement>());
   const chartDataRef = useRef(chartDataById);
   chartDataRef.current = chartDataById;
-  const hasSharedTemperaturesRef = useRef(hasSharedTemperatures);
-  hasSharedTemperaturesRef.current = hasSharedTemperatures;
+  const temperaturesByZoneRef = useRef(temperaturesByZone);
+  temperaturesByZoneRef.current = temperaturesByZone;
   const schedulerRef = useRef<{
     controller: AbortController;
     retryQueue: number[][];
     priorityQueue: number[][];
     backgroundQueue: number[][];
     active: number;
-    sharedSeriesRequested: boolean;
-    sharedSeriesLoaded: boolean;
+    requiredZoneIds: number[];
+    zoneIdsByBox: Map<number, number | null>;
     pump: () => void;
   } | null>(null);
   const temperatureLoaders = useMemo<OverviewTemperatureLoaders>(() => {
@@ -214,6 +213,26 @@ export default function OverviewView({
     group.entries.map(({ box }) => box.id),
   );
   const chartOrderKey = chartOrderIds.join(',');
+  const zoneIdsByBox = useMemo(
+    () =>
+      new Map(
+        (overviewBoxes ?? []).map((box) => [
+          box.id,
+          box.thermal_zone?.id ?? null,
+        ]),
+      ),
+    [overviewBoxes],
+  );
+  const chartZoneKey = Array.from(
+    new Set(
+      chartOrderIds.flatMap((id) => {
+        const zoneId = zoneIdsByBox.get(id);
+        return zoneId == null ? [] : [zoneId];
+      }),
+    ),
+  )
+    .sort((first, second) => first - second)
+    .join(',');
   const chartQueueKey = JSON.stringify([
     focusFilter,
     grouping,
@@ -339,8 +358,10 @@ export default function OverviewView({
       priorityQueue: chunks(priorityIds),
       backgroundQueue: chunks(backgroundIds),
       active: 0,
-      sharedSeriesRequested: hasSharedTemperaturesRef.current,
-      sharedSeriesLoaded: hasSharedTemperaturesRef.current,
+      requiredZoneIds: chartZoneKey
+        ? chartZoneKey.split(',').map(Number)
+        : [],
+      zoneIdsByBox,
       pump: () => {},
     };
     schedulerRef.current = scheduler;
@@ -348,6 +369,13 @@ export default function OverviewView({
       if (controller.signal.aborted || schedulerRef.current !== scheduler)
         return;
       while (scheduler.active < 2) {
+        const allZoneSeriesLoaded = scheduler.requiredZoneIds.every((zoneId) =>
+          Object.prototype.hasOwnProperty.call(
+            temperaturesByZoneRef.current,
+            String(zoneId),
+          ),
+        );
+        if (scheduler.active >= (allZoneSeriesLoaded ? 2 : 1)) return;
         const ids =
           scheduler.retryQueue.shift() ??
           scheduler.priorityQueue.shift() ??
@@ -355,11 +383,22 @@ export default function OverviewView({
             ? scheduler.backgroundQueue.shift()
             : undefined);
         if (!ids) return;
-        const includeTemperatures =
-          !scheduler.sharedSeriesLoaded && !scheduler.sharedSeriesRequested;
-        if (includeTemperatures) scheduler.sharedSeriesRequested = true;
+        const knownZoneIds = Array.from(
+          new Set(
+            ids
+              .map((id) => scheduler.zoneIdsByBox.get(id))
+              .filter(
+                (zoneId): zoneId is number =>
+                  zoneId != null &&
+                  Object.prototype.hasOwnProperty.call(
+                    temperaturesByZoneRef.current,
+                    String(zoneId),
+                  ),
+              ),
+          ),
+        );
         scheduler.active += 1;
-        void loadChartBatch(ids, controller.signal, includeTemperatures)
+        void loadChartBatch(ids, controller.signal, knownZoneIds)
           .then((batch) => {
             if (controller.signal.aborted || schedulerRef.current !== scheduler)
               return;
@@ -376,21 +415,17 @@ export default function OverviewView({
               });
               return next;
             });
-            if (batch.temperatures_by_zone !== undefined) {
-              scheduler.sharedSeriesLoaded = true;
-              hasSharedTemperaturesRef.current = true;
-              setHasSharedTemperatures(true);
-              setTemperaturesByZone((current) => ({
-                ...current,
-                ...batch.temperatures_by_zone,
-              }));
-            }
+            const nextTemperaturesByZone = {
+              ...temperaturesByZoneRef.current,
+              ...batch.temperatures_by_zone,
+            };
+            temperaturesByZoneRef.current = nextTemperaturesByZone;
+            setTemperaturesByZone(nextTemperaturesByZone);
           })
           .catch(() => {
             if (controller.signal.aborted || schedulerRef.current !== scheduler)
               return;
-            if (includeTemperatures && !scheduler.sharedSeriesLoaded)
-              scheduler.sharedSeriesRequested = false;
+
             setChartErrors((current) => {
               const next = { ...current };
               ids.forEach((id) => {
@@ -413,9 +448,11 @@ export default function OverviewView({
   }, [
     chartQueueKey,
     chartOrderKey,
+    chartZoneKey,
     initialVisibleCharts,
     loadChartBatch,
     overview,
+    zoneIdsByBox,
   ]);
 
   function registerChartRetry(boxId: number) {
@@ -644,7 +681,13 @@ export default function OverviewView({
                             </div>
                           </header>
 
-                          {loadChartBatch && !chartDataById[entry.box.id] ? (
+                          {loadChartBatch &&
+                          (!chartDataById[entry.box.id] ||
+                            (entry.box.thermal_zone != null &&
+                              !Object.prototype.hasOwnProperty.call(
+                                temperaturesByZone,
+                                String(entry.box.thermal_zone.id),
+                              ))) ? (
                             chartErrors[entry.box.id] ? (
                               <div
                                 className="overview-chart-error"
@@ -839,14 +882,25 @@ function OverviewMiniChart({
     box,
     temperatureLoaders.setpoints,
   );
+  const dailyTemperatures = useMemo(() => {
+    const points = new Map<
+      string,
+      (typeof history.temperatures)[number] | (typeof temperatureHistory.points)[number]
+    >();
+    for (const point of history.temperatures)
+      points.set(`${point.date}:${point.zone_id ?? ''}`, point);
+    for (const point of temperatureHistory.points)
+      points.set(`${point.date}:${point.zone_id}`, point);
+    return Array.from(points.values());
+  }, [history.temperatures, temperatureHistory.points]);
   const chartTemperatures = useMemo(
     () => [
-      ...temperatureHistory.points,
+      ...dailyTemperatures,
       ...weeklyTrendTemperatures(historicalTemperatures.points),
       ...setpointTrendTemperatures(setpointTemperatures.points),
     ],
     [
-      temperatureHistory.points,
+      dailyTemperatures,
       historicalTemperatures.points,
       setpointTemperatures.points,
     ],

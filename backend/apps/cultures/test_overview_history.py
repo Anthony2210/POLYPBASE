@@ -279,6 +279,12 @@ class OverviewHistoryTests(TestCase):
             name="Hidden progressive zone",
             target_temperature_c="37.2",
         )
+        second_zone = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Second progressive zone",
+        )
+        self.empty_box.thermal_zone = second_zone
+        self.empty_box.save(update_fields=("thermal_zone",))
         BoxLocation.objects.create(
             box=self.box,
             thermal_zone=self.zone,
@@ -320,6 +326,7 @@ class OverviewHistoryTests(TestCase):
                 thermal_zone=self.zone,
                 date=sample_date,
                 average_temperature_c=value,
+                computed_from_probes=sample_date >= middle,
             )
         DailyTemperature.objects.create(
             thermal_zone=foreign_zone,
@@ -345,7 +352,6 @@ class OverviewHistoryTests(TestCase):
                 "projection": "charts",
                 "chart_batch": 1,
                 "box_ids": str(self.box.pk),
-                "include_shared_temperatures": 1,
             }
         )
         second = self.get_overview(
@@ -355,6 +361,17 @@ class OverviewHistoryTests(TestCase):
                 "projection": "charts",
                 "chart_batch": 1,
                 "box_ids": str(self.empty_box.pk),
+                "known_zone_ids": str(self.zone.pk),
+            }
+        )
+        repeated_zone = self.get_overview(
+            params={
+                **params,
+                "temperature_format": "shared",
+                "projection": "charts",
+                "chart_batch": 1,
+                "box_ids": str(self.box.pk),
+                "known_zone_ids": str(self.zone.pk),
             }
         )
 
@@ -364,8 +381,41 @@ class OverviewHistoryTests(TestCase):
             box["id"]: box for batch in (first, second) for box in batch["results"]
         }
         self.assertEqual(set(chart_by_id), set(page_by_id))
-        self.assertEqual(first["temperatures_by_zone"], single["temperatures_by_zone"])
-        self.assertNotIn("temperatures_by_zone", second)
+        first_series = first["temperatures_by_zone"][str(self.zone.pk)]
+        self.assertEqual(
+            [
+                {key: point[key] for key in ("date", "average_temperature_c")}
+                for point in first_series
+            ],
+            single["temperatures_by_zone"][str(self.zone.pk)],
+        )
+        self.assertEqual(second["temperatures_by_zone"], {str(second_zone.pk): []})
+        self.assertNotIn(str(second_zone.pk), single["temperatures_by_zone"])
+        self.assertEqual(
+            first["temperatures_by_zone"][str(self.zone.pk)][0][
+                "average_temperature_c"
+            ],
+            0.0,
+        )
+        self.assertTrue(
+            first["temperatures_by_zone"][str(self.zone.pk)][1]["probe_started"]
+        )
+        self.assertTrue(
+            first["temperatures_by_zone"][str(self.zone.pk)][1]["computed_from_probes"]
+        )
+        self.assertEqual(repeated_zone["temperatures_by_zone"], {})
+        merged_temperatures = {
+            **first["temperatures_by_zone"],
+            **second["temperatures_by_zone"],
+        }
+        self.assertEqual(
+            [
+                {key: point[key] for key in ("date", "average_temperature_c")}
+                for point in merged_temperatures[str(self.zone.pk)]
+            ],
+            single["temperatures_by_zone"][str(self.zone.pk)],
+        )
+        self.assertEqual(merged_temperatures[str(second_zone.pk)], [])
         single_by_id = {box["id"]: box for box in single["results"]}
         for box_id, planning_box in page_by_id.items():
             expected = {
@@ -377,6 +427,10 @@ class OverviewHistoryTests(TestCase):
             self.assertEqual(expected, actual)
         self.assertNotIn(foreign_zone.name, str(first))
         self.assertNotIn("38.29", str(first))
+        self.assertNotIn(str(foreign_zone.pk), first["temperatures_by_zone"])
+        self.assertNotIn(foreign_zone.name, str(second))
+        self.assertNotIn("38.29", str(second))
+        self.assertNotIn(str(foreign_zone.pk), second["temperatures_by_zone"])
         self.assertEqual(first["results"][0]["measurements"][0]["polyp_count"], 0)
 
     def test_chart_batch_filters_untrusted_ids_and_rejects_oversized_batches(self):

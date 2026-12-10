@@ -12,7 +12,13 @@ import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 
-vi.mock('./BiologicalTrendChart', () => ({ default: () => null }));
+const chartSnapshots = vi.hoisted(() => ({ temperatures: [] as unknown[][] }));
+vi.mock('./BiologicalTrendChart', () => ({
+  default: (props: { temperatures: unknown[] }) => {
+    chartSnapshots.temperatures.push(props.temperatures);
+    return null;
+  },
+}));
 vi.mock('../hooks/useTemperatureChartActivation', () => ({
   useTemperatureChartActivation: () => ({ active: false, ref: null }),
 }));
@@ -21,7 +27,14 @@ const history = {
   history_start_date: '2025-09-30',
   history_end_date: '2025-12-30',
 };
-const rack = { id: 1, name: 'Demo rack' };
+const rack = {
+  id: 1,
+  name: 'Demo rack',
+  zone_type: 'cabinet',
+  target_temperature_c: null,
+  capacity: null,
+  is_active: true,
+};
 const coldRack = { id: 2, name: 'Demo cold rack' };
 
 function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
@@ -98,14 +111,36 @@ const overview: OverviewResponse = {
   ],
 };
 
-function chartBatch(boxIds: number[], includeTemperatures: boolean) {
+function chartBatch(
+  boxIds: number[],
+  knownZoneIds: number[],
+  sourceOverview: OverviewResponse = overview,
+) {
+  const temperaturesByZone: OverviewChartBatchResponse['temperatures_by_zone'] =
+    {};
+  for (const id of boxIds) {
+    const source = sourceOverview.results.find((entry) => entry.id === id);
+    if (!source) throw new Error(`Missing synthetic Overview box ${id}.`);
+    const zoneId = source.thermal_zone?.id;
+    if (zoneId == null || knownZoneIds.includes(zoneId)) continue;
+    temperaturesByZone[String(zoneId)] = [
+      {
+        date: history.history_end_date,
+        average_temperature_c: 0,
+        min_temperature_c: 0,
+        max_temperature_c: 0,
+        computed_from_probes: true,
+        probe_started: true,
+      },
+    ];
+  }
   return {
     months: 3,
     history_start_date: history.history_start_date,
     history_end_date: history.history_end_date,
     complete_history: true,
     results: boxIds.map((id) => {
-      const source = overview.results.find((entry) => entry.id === id);
+      const source = sourceOverview.results.find((entry) => entry.id === id);
       if (!source) throw new Error(`Missing synthetic Overview box ${id}.`);
       return {
         id,
@@ -118,7 +153,7 @@ function chartBatch(boxIds: number[], includeTemperatures: boolean) {
         lifecycle_events: source.lifecycle_events,
       };
     }),
-    ...(includeTemperatures ? { temperatures_by_zone: {} } : {}),
+    temperatures_by_zone: temperaturesByZone,
   } satisfies OverviewChartBatchResponse;
 }
 
@@ -197,7 +232,7 @@ it('renders planning immediately and cancels chart batches when grouping changes
   expect(loadChartBatch).toHaveBeenCalledWith(
     [2],
     expect.any(AbortSignal),
-    true,
+    [],
   );
 
   await user.selectOptions(
@@ -205,6 +240,95 @@ it('renders planning immediately and cancels chart batches when grouping changes
     'species',
   );
   expect(signals[0].aborted).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it('publishes a chart together with its missing zone temperatures', async () => {
+  chartSnapshots.temperatures = [];
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const loadedBox = box(20, {
+    locations: [
+      {
+        id: 20,
+        thermal_zone: rack,
+        starts_at: `${history.history_start_date}T00:00:00Z`,
+        ends_at: null,
+        end_date_unknown: false,
+        notes: '',
+      },
+    ],
+  });
+  const singleBoxOverview = { ...overview, results: [loadedBox] };
+  let resolveBatch!: (batch: OverviewChartBatchResponse) => void;
+  const loadChartBatch = vi.fn(
+    (_ids: number[], _signal: AbortSignal, _knownZoneIds: number[]) =>
+      new Promise<OverviewChartBatchResponse>((resolve) => {
+        resolveBatch = resolve;
+      }),
+  );
+  render(
+    <OverviewView
+      {...props}
+      overview={singleBoxOverview}
+      loadChartBatch={loadChartBatch}
+    />,
+  );
+  await act(async () => observer.trigger(20));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
+  expect(loadChartBatch).toHaveBeenCalledWith(
+    [20],
+    expect.any(AbortSignal),
+    [],
+  );
+  expect(chartSnapshots.temperatures).toHaveLength(0);
+
+  await act(async () => {
+    resolveBatch(chartBatch([20], [], singleBoxOverview));
+  });
+  await waitFor(() =>
+    expect(chartSnapshots.temperatures.length).toBeGreaterThan(0),
+  );
+  expect(
+    chartSnapshots.temperatures[chartSnapshots.temperatures.length - 1],
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        date: history.history_end_date,
+        average_temperature_c: 0,
+        computed_from_probes: true,
+        probe_started: true,
+        zone_id: rack.id,
+      }),
+    ]),
+  );
   vi.unstubAllGlobals();
 });
 
@@ -239,16 +363,12 @@ it('shows a per-chart error and retries only that chart', async () => {
     }
   }
   vi.stubGlobal('IntersectionObserver', TestObserver);
-  const calls: { ids: number[]; includeTemperatures: boolean }[] = [];
+  const calls: { ids: number[]; knownZoneIds: number[] }[] = [];
   const loadChartBatch = vi.fn(
-    async (
-      ids: number[],
-      _signal: AbortSignal,
-      includeTemperatures: boolean,
-    ) => {
-      calls.push({ ids, includeTemperatures });
+    async (ids: number[], _signal: AbortSignal, knownZoneIds: number[]) => {
+      calls.push({ ids, knownZoneIds });
       if (calls.length === 1) throw new Error('synthetic request failure');
-      return chartBatch(ids, includeTemperatures);
+      return chartBatch(ids, knownZoneIds);
     },
   );
   render(
@@ -269,7 +389,7 @@ it('shows a per-chart error and retries only that chart', async () => {
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
   expect(calls[calls.length - 1]).toEqual({
     ids: [1],
-    includeTemperatures: false,
+    knownZoneIds: [1],
   });
   vi.unstubAllGlobals();
 });

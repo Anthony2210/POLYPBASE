@@ -508,37 +508,48 @@ async function openOverview(
             .get('box_ids')
             .split(',')
             .map((id) => Number(id));
-          chartBatchRequests.push({
-            orgId,
-            boxIds,
-            includesSharedTemperatures:
-              url.searchParams.get('include_shared_temperatures') === '1',
-          });
+          const knownZoneIds = (url.searchParams.get('known_zone_ids') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .map(Number);
+          chartBatchRequests.push({ orgId, boxIds, knownZoneIds });
           if (chartBatchDelayMs > 0)
             await new Promise((resolve) =>
               setTimeout(resolve, chartBatchDelayMs),
             );
           const ids = new Set(boxIds);
+          const chartBoxes = results.filter((box) => ids.has(box.id));
+          const temperaturesByZone = {};
+          for (const box of chartBoxes) {
+            const zoneId = box.thermal_zone?.id;
+            if (zoneId != null && !knownZoneIds.includes(zoneId))
+              temperaturesByZone[String(zoneId)] = [
+                {
+                  date: today,
+                  average_temperature_c: 0,
+                  min_temperature_c: 0,
+                  max_temperature_c: 0,
+                  computed_from_probes: true,
+                  probe_started: true,
+                },
+              ];
+          }
           return json({
             months: 3,
             history_start_date: cutoff,
             history_end_date: today,
             complete_history: !partial,
-            results: results
-              .filter((box) => ids.has(box.id))
-              .map((box) => ({
-                id: box.id,
-                earliest_biological_measurement_on:
-                  box.earliest_biological_measurement_on,
-                locations: box.locations,
-                movements: box.movements,
-                measurements: box.measurements,
-                historical_transitions: box.historical_transitions,
-                lifecycle_events: box.lifecycle_events,
-              })),
-            ...(url.searchParams.get('include_shared_temperatures') === '1'
-              ? { temperatures_by_zone: {} }
-              : {}),
+            results: chartBoxes.map((box) => ({
+              id: box.id,
+              earliest_biological_measurement_on:
+                box.earliest_biological_measurement_on,
+              locations: box.locations,
+              movements: box.movements,
+              measurements: box.measurements,
+              historical_transitions: box.historical_transitions,
+              lifecycle_events: box.lifecycle_events,
+            })),
+            temperatures_by_zone: temperaturesByZone,
           });
         }
         return json({
@@ -1001,7 +1012,7 @@ test('Overview renders planning before chart batches without chart layout shift'
   assert.deepEqual(chartBatchRequests[0], {
     orgId: alpha.id,
     boxIds: [901],
-    includesSharedTemperatures: true,
+    knownZoneIds: [],
   });
   const loadingHeight = await card
     .locator('.overview-mini-chart')
