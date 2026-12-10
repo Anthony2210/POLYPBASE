@@ -321,6 +321,10 @@ async function openOverview(
     chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
+  let observeChartBatchRequest;
+  const chartBatchStarted = new Promise((resolve) => {
+    observeChartBatchRequest = resolve;
+  });
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -513,6 +517,7 @@ async function openOverview(
             .filter(Boolean)
             .map(Number);
           chartBatchRequests.push({ orgId, boxIds, knownZoneIds });
+          observeChartBatchRequest();
           if (chartBatchDelayMs > 0)
             await new Promise((resolve) =>
               setTimeout(resolve, chartBatchDelayMs),
@@ -680,6 +685,7 @@ async function openOverview(
     card,
     overviewRequests,
     chartBatchRequests,
+    chartBatchStarted,
     detailRequests,
     weekdayPatches,
   };
@@ -999,16 +1005,18 @@ test('Overview print paginates a dense planning on A4 landscape', async (t) => {
 });
 
 test('Overview renders planning before chart batches without chart layout shift', async (t) => {
-  const { page, card, chartBatchRequests } = await openOverview(t, {
-    admin: true,
-    chartBatchDelayMs: 500,
-    waitForChart: false,
-  });
+  const { page, card, chartBatchRequests, chartBatchStarted } =
+    await openOverview(t, {
+      admin: true,
+      chartBatchDelayMs: 500,
+      waitForChart: false,
+    });
   await page.getByRole('heading', { name: 'Overview' }).waitFor();
   await page.getByRole('link', { name: 'QA-ALPHA-901' }).waitFor();
   await page.getByRole('button', { name: 'Edit planning' }).waitFor();
   await page.getByRole('button', { name: 'Print' }).waitFor();
   assert.equal(await plot(card).count(), 0);
+  await chartBatchStarted;
   assert.deepEqual(chartBatchRequests[0], {
     orgId: alpha.id,
     boxIds: [901],
