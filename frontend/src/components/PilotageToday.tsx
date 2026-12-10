@@ -93,9 +93,7 @@ function TodayRecords({
   const locale = getLanguageLocale(t.language);
   const groups = useMemo(
     () =>
-      read.kind === 'ready'
-        ? groupByLocation(read.results, locale, zones)
-        : [],
+      read.kind === 'ready' ? groupByLocation(read.results, locale, zones) : [],
     [read, locale, zones],
   );
 

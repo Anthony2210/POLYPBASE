@@ -304,14 +304,27 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
 
 it('orders location blocks by the Locations page temperature order', async () => {
   const locations = [
-    { id: 30, name: 'Zone 30.0°C', target_temperature_c: '30.0', latest_temperature: null },
-    { id: 10, name: 'Zone 10.0°C', target_temperature_c: '10.0', latest_temperature: null },
-    { id: 5, name: 'Zone 5.0°C', target_temperature_c: '5.0', latest_temperature: null },
+    {
+      id: 30,
+      name: 'Zone 30.0°C',
+      target_temperature_c: '30.0',
+      latest_temperature: null,
+    },
+    {
+      id: 10,
+      name: 'Zone 10.0°C',
+      target_temperature_c: '10.0',
+      latest_temperature: null,
+    },
+    {
+      id: 5,
+      name: 'Zone 5.0°C',
+      target_temperature_c: '5.0',
+      latest_temperature: null,
+    },
   ];
   mockReads(
-    locations.map(({ id, name }) =>
-      box(id, { thermal_zone: { id, name } }),
-    ),
+    locations.map(({ id, name }) => box(id, { thermal_zone: { id, name } })),
   );
   renderWithLocale('en', (t) => today(t, { zones: locations }));
 

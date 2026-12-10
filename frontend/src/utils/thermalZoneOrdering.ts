@@ -29,8 +29,7 @@ export function compareZoneReferenceTemperatures(
   second: number | null,
 ): number {
   return (
-    (first ?? Number.POSITIVE_INFINITY) -
-    (second ?? Number.POSITIVE_INFINITY)
+    (first ?? Number.POSITIVE_INFINITY) - (second ?? Number.POSITIVE_INFINITY)
   );
 }
 

@@ -33,9 +33,7 @@ function loadModule(path, imports = {}, globals = {}, extra = '') {
   return exports;
 }
 
-const thermalZoneOrdering = loadModule(
-  '../src/utils/thermalZoneOrdering.ts',
-);
+const thermalZoneOrdering = loadModule('../src/utils/thermalZoneOrdering.ts');
 
 // Explicit render/commit phases exercise the frame before passive effects.
 // Browser focus, touch and screen-reader behavior still require browser QA.
