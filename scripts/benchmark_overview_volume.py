@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import pstats
+import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -431,6 +432,65 @@ def progressive_sweep(args):
             "gzip_bytes": len(gzip.compress(raw, compresslevel=6)),
         }
 
+    def field_differences(single, progressive):
+        differences = {}
+
+        def record(path, left, right):
+            summary_path = re.sub(r"\[(?:id|date|zone)=[^]]+\]", "[*]", path)
+            difference = differences.setdefault(
+                summary_path, {"count": 0, "examples": []}
+            )
+            difference["count"] += 1
+            if len(difference["examples"]) < 2:
+                difference["examples"].append(
+                    {"path": path, "single": left, "merged": right}
+                )
+
+        def walk(left, right, path):
+            if isinstance(left, dict) and isinstance(right, dict):
+                for key in sorted(left.keys() | right.keys()):
+                    child_path = f"{path}.{key}"
+                    if key not in right:
+                        record(child_path, "present", "missing")
+                    elif key not in left:
+                        record(child_path, "missing", "present")
+                    else:
+                        walk(left[key], right[key], child_path)
+                return
+            if isinstance(left, list) and isinstance(right, list):
+                if all(
+                    isinstance(item, dict) and "id" in item for item in left + right
+                ):
+                    key = "id"
+                elif all(
+                    isinstance(item, dict) and "date" in item for item in left + right
+                ):
+                    key = "date"
+                else:
+                    key = None
+                if key:
+                    left_by_key = {item[key]: item for item in left}
+                    right_by_key = {item[key]: item for item in right}
+                    for value in sorted(left_by_key.keys() | right_by_key.keys()):
+                        item_path = f"{path}[{key}={value}]"
+                        if value not in right_by_key:
+                            record(item_path, "present", "missing")
+                        elif value not in left_by_key:
+                            record(item_path, "missing", "present")
+                        else:
+                            walk(left_by_key[value], right_by_key[value], item_path)
+                    return
+                if len(left) != len(right):
+                    record(f"{path}.length", len(left), len(right))
+                for index, (left_item, right_item) in enumerate(zip(left, right)):
+                    walk(left_item, right_item, f"{path}[{index}]")
+                return
+            if left != right:
+                record(path, left, right)
+
+        walk(single, progressive, "$")
+        return [{"field": path, **differences[path]} for path in sorted(differences)]
+
     def chart_digest(payload):
         result = json.loads(json.dumps(payload))
         shared = result.pop("temperatures_by_zone", None)
@@ -553,6 +613,11 @@ def progressive_sweep(args):
                     "chart_digest_match": digest_match,
                     "baseline_chart_digest": baseline_chart_digest,
                     "progressive_chart_digest": progressive_chart_digest,
+                    "response_field_differences": (
+                        field_differences(baseline["payload"], assembled)
+                        if not digest_match
+                        else []
+                    ),
                 }
             )
         )
