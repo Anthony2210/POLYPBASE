@@ -177,7 +177,11 @@ class NginxConfigTests(unittest.TestCase):
         self.assertIn("server_name polypbase.org www.polypbase.org;", https)
         self.assertIn("gzip on;", https)
         self.assertIn("gzip_proxied any;", https)
-        self.assertIn("gzip_types application/json;", https)
+        self.assertIn(
+            "gzip_types application/json application/javascript text/javascript "
+            "text/css image/svg+xml;",
+            https,
+        )
         self.assertIn("gzip_vary on;", https)
         self.assertIn("gzip_min_length 64;", https)
         self.assertIn("gzip_comp_level 5;", https)
