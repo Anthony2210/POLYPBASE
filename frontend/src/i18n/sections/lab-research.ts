@@ -41,6 +41,16 @@ export const labResearch = {
     en: 'View {count} more boxes to record at {location}',
     ja: '{location}の未記録の容器をあと{count}件表示',
   },
+  pilotageNextPlannedDayMany: {
+    fr: 'Prochain relevé : {date}, {count} boîtes',
+    en: 'Next record: {date}, {count} boxes',
+    ja: '次の測定予定：{date}、{count}箱',
+  },
+  pilotageNextPlannedDayOne: {
+    fr: 'Prochain relevé : {date}, {count} boîte',
+    en: 'Next record: {date}, {count} box',
+    ja: '次の測定予定：{date}、{count}箱',
+  },
   pilotageRecordsHeading: {
     fr: 'Relevés du jour',
     en: 'Today’s records',

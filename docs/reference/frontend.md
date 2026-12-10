@@ -77,24 +77,35 @@ release or deployment date.
   `reference_date` (the server's Europe/Paris date, `YYYY-MM-DD`) alongside
   `results`. Each result still has `id`, `local_code`, `global_code`, `status`,
   and `thermal_zone`. The location is `{id, name}` only when visible in scope,
-  otherwise `null`. Results use `due_today` or `recorded`. The read is chart-free
-  and uses 8 queries in the size-regression fixture, with one box or many.
+  otherwise `null`. Results use `due_today` or `recorded`. When `results` is empty,
+  the same response includes `next_planned_day` (`{date, count}` or `null`): the
+  closest future weekday with active, unmerged, scheduled boxes, including the
+  next ISO week when needed. It counts only boxes in the active institution.
+  This aggregate runs only for the empty-day response, so the existing 8-query
+  budget for a populated day is unchanged and the frontend makes no extra request.
+  The read is chart-free.
 - **Date and location gauges:** In the Today's records header, show the server's
   `reference_date`, not the device's date. For each location, the gauge shows boxes
   recorded in the reference ISO week out of all boxes returned for that
   location, not all boxes in the location or all weekly obligations. Keep
   Overview location order, with the no-location group last. Link visible
-  location names to their detail pages. Show only remaining box links, sorted
-  by the full stored `global_code`. Use that identifier verbatim throughout Home,
-  never the legacy `local_code`. Show at most three links per location; `+N` opens
-  the full remaining list. The header ends with a thin, straight separator that
-  doubles as the gauge: neutral at zero and accent-filled in proportion to progress.
-  When none remain, show a green border, a full green line, and a check icon with
-  **All recorded**. If the response is empty, show the no-boxes-planned state.
+  location names to their detail pages. Show complete remaining box identifiers,
+  sorted by the full stored `global_code`, on one line: fit as many codes as the
+  available width permits, then place `+N` immediately after the last visible code.
+  Use that identifier verbatim throughout Home, never the legacy `local_code`.
+  `+N` opens the full remaining list. The header ends with a thin, straight
+  separator that doubles as the gauge: neutral at zero and accent-filled in
+  proportion to progress. When none remain, show a green border, a full green line,
+  and a check icon with **All recorded**. If the response is empty, show the
+  no-boxes-planned state and, when supplied, a link to the next planned day and
+  its active-box count. If no active box has a planned weekday, show only the
+  no-boxes-planned sentence.
 - **My actions:** Preview the signed-in user's recent actions in the active
   institution via `/api/profile/actions/`, not the administrative audit. Planned
-  weekday changes use the same headline and localized weekdays as History.
-  On desktop, show at least three recent action rows when available and fit
+  weekday changes use the same headline and localized weekdays as History; a
+  cleared day uses the shared no-day label (FR `aucun jour`, EN `no day`, JA
+  `曜日なし`, with EN/JA pending review). On desktop, show at least three recent
+  action rows when available and fit
   as many additional whole rows as the matching card height allows, without
   inner scrolling. On tablet, show up to five rows. **View all** opens the
   paginated personal actions section at `/profile#profile-actions`, replacing

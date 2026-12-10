@@ -55,6 +55,7 @@ export default function PilotageView({
   onSelectBox,
   onOpenZone,
   onOpenProfileActions,
+  onOpenOverview,
 }: {
   activeOrganizationId: number | null;
   boxes: BoxItem[];
@@ -80,6 +81,7 @@ export default function PilotageView({
   onSelectBox: (id: number) => void;
   onOpenZone: (id: number) => void;
   onOpenProfileActions: () => void;
+  onOpenOverview: () => void;
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
@@ -325,6 +327,7 @@ export default function PilotageView({
               onOpenBox={onSelectBox}
               onOpenZone={onOpenZone}
               onOpenProfileActions={onOpenProfileActions}
+              onOpenOverview={onOpenOverview}
               t={t}
             />
           ) : null}

@@ -30,8 +30,11 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         response = self.get_today(organization)
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(set(payload), {"reference_date", "results"})
+        self.assertEqual(
+            set(payload), {"reference_date", "results", "next_planned_day"}
+        )
         self.assertEqual(payload["reference_date"], self.today.isoformat())
+        self.assertIsNone(payload["next_planned_day"])
         self.assertCountEqual(payload["results"], expected)
 
     def row(self, box, status, *, zone=None):
@@ -62,6 +65,87 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         self.configure(self.box, weekday=None)
         with timezone.override(utc_timezone.utc):
             self.assert_today()
+
+    def test_empty_payload_includes_the_next_scheduled_day_and_active_count(self):
+        self.configure(self.box, weekday=None)
+        next_day = self.planned_box(2, 4)
+        self.planned_box(3, 4)
+        self.planned_box(4, 5)
+        self.planned_box(5, 4, status=Box.Status.INACTIVE)
+        merged = self.planned_box(6, 4, status=Box.Status.INACTIVE)
+        Box.objects.filter(pk=merged.pk).update(
+            merged_into=next_day, thermal_zone=None
+        )
+
+        response = self.get_today()
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()["next_planned_day"],
+            {"date": "2026-01-01", "count": 2},
+        )
+
+    def test_next_planned_day_wraps_to_the_following_iso_week(self):
+        self.configure(self.box, weekday=None)
+        self.planned_box(2, 1)
+
+        response = self.get_today()
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()["next_planned_day"],
+            {"date": "2026-01-05", "count": 1},
+        )
+
+    def test_next_planned_day_count_is_scoped_to_the_selected_institution(self):
+        self.configure(self.box, weekday=None)
+        self.planned_box(2, 4)
+        OrganizationMembership.objects.create(
+            user=self.viewer,
+            organization=self.other_org,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        foreign_strain = Strain.objects.create(
+            organization=self.other_org,
+            species=self.strain.species,
+            code="AWD-QA-OTHER",
+        )
+        for number in (3, 4):
+            foreign_box = Box.objects.create(
+                organization=self.other_org,
+                strain=foreign_strain,
+                global_code=f"AWD-QA-OTHER.{number:03d}",
+                box_number=f"{number:03d}",
+            )
+            self.configure(foreign_box, weekday=4)
+
+        own_response = self.get_today(self.org)
+        foreign_response = self.get_today(self.other_org)
+
+        self.assertEqual(own_response.status_code, 200, own_response.content)
+        self.assertEqual(foreign_response.status_code, 200, foreign_response.content)
+        self.assertEqual(
+            own_response.json()["next_planned_day"],
+            {"date": "2026-01-01", "count": 1},
+        )
+        self.assertEqual(
+            foreign_response.json()["next_planned_day"],
+            {"date": "2026-01-01", "count": 2},
+        )
+
+    def test_empty_next_day_query_budget_is_constant_as_boxes_grow(self):
+        UserPreference.objects.create(user=self.viewer)
+        self.configure(self.box, weekday=None)
+        self.planned_box(2, 4)
+        with self.assertNumQueries(9):
+            response = self.get_today()
+        self.assertEqual(response.status_code, 200, response.content)
+
+        for number in range(3, 10):
+            self.planned_box(number, 4)
+        with self.assertNumQueries(9):
+            response = self.get_today()
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_anonymous_and_nonmember_cannot_read_the_institution(self):
         self.configure(self.box, weekday=3)

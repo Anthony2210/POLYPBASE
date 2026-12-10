@@ -3498,6 +3498,7 @@ export default function App() {
                   onSelectBox={openBox}
                   onOpenZone={openZone}
                   onOpenProfileActions={openProfileActions}
+                  onOpenOverview={() => openTab('overview')}
                   t={t}
                 />
               )}

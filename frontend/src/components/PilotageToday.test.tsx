@@ -12,11 +12,16 @@ import {
 } from 'vitest';
 
 import { apiGet, apiPost } from '../api/client';
-import { createTranslator, type Translator } from '../i18n';
+import {
+  createTranslator,
+  getLanguageLocale,
+  type Translator,
+} from '../i18n';
 import { renderWithLocale } from '../test/renderWithLocale';
 import type { PersonalAction, PersonalActionsResponse } from '../types';
 import actionStyles from './PilotageActions.module.css';
 import PilotageToday from './PilotageToday';
+import todayStyles from './TodayLocationCard.module.css';
 import type { TodayBox } from './TodayLocationCard';
 
 vi.mock('../api/client', async (importOriginal) => ({
@@ -88,6 +93,7 @@ function mockReads(
   boxes: TodayBox[],
   actions: PersonalAction[] = [],
   failOnce?: string,
+  nextPlannedDay: { date: string; count: number } | null = null,
 ) {
   get.mockImplementation(async (path) => {
     if (path === failOnce) {
@@ -95,7 +101,11 @@ function mockReads(
       throw new Error(`Synthetic read failure: ${path}`);
     }
     if (path === todayPath)
-      return { reference_date: referenceDate, results: boxes };
+      return {
+        reference_date: referenceDate,
+        results: boxes,
+        next_planned_day: nextPlannedDay,
+      };
     if (path === actionsPath) {
       return {
         results: actions,
@@ -117,6 +127,7 @@ function today(
       onOpenBox={vi.fn()}
       onOpenZone={vi.fn()}
       onOpenProfileActions={vi.fn()}
+      onOpenOverview={vi.fn()}
       t={t}
       {...props}
     />
@@ -178,6 +189,42 @@ it.each(['fr', 'en', 'ja'] as const)(
       { fr: '15 avr. 2026', en: '15 Apr 2026', ja: '2026/04/15' }[language],
     );
     expect(records.queryByRole('article')).toBeNull();
+    expect(records.queryByRole('link', { name: /Next record|Prochain relevé|次の測定予定/ })).toBeNull();
+  },
+);
+
+it.each([
+  { language: 'fr', count: 1, key: 'pilotageNextPlannedDayOne' },
+  { language: 'en', count: 14, key: 'pilotageNextPlannedDayMany' },
+  { language: 'ja', count: 14, key: 'pilotageNextPlannedDayMany' },
+] as const)(
+  'links the empty-day state to the next scheduled day in $language with the correct plural',
+  async ({ language, count, key }) => {
+    const user = userEvent.setup();
+    const onOpenOverview = vi.fn();
+    const nextDate = '2026-04-17';
+    mockReads([], [], undefined, { date: nextDate, count });
+    renderWithLocale(language, (t) => today(t, { onOpenOverview }));
+
+    const t = createTranslator(language);
+    const records = within(
+      screen.getByRole('region', { name: t('pilotageRecordsHeading') }),
+    );
+    const date = new Intl.DateTimeFormat(getLanguageLocale(language), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(`${nextDate}T00:00:00Z`));
+    const expected = t(key)
+      .replace('{date}', date)
+      .replace('{count}', String(count));
+    const link = await records.findByRole('link', { name: expected });
+    expect(link.getAttribute('href')).toBe('/overview');
+    expect(records.getByText(t('pilotageTodayEmpty'))).toBeTruthy();
+    await user.click(link);
+    expect(onOpenOverview).toHaveBeenCalledExactlyOnceWith();
+    expect(requestedPaths()).toEqual([todayPath, actionsPath]);
   },
 );
 
@@ -344,6 +391,39 @@ it.each(['location block', '+N dialog'] as const)(
   },
 );
 
+it('fits complete box codes on one line before the adjacent overflow control', async () => {
+  const longCodes = [
+    'AAL-FGU-12.100',
+    'CSO-JKA-4.010',
+    'TUB-NOR-1.001',
+    'ZZZ-DEMO-1.001',
+  ];
+  mockReads(longCodes.map((global_code, index) => box(index + 1, { global_code })));
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+    function (this: HTMLElement) {
+      return this.classList.contains(todayStyles.remaining) ? 180 : 0;
+    },
+  );
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      if (this.hasAttribute('data-overflow-count'))
+        return new DOMRect(0, 0, 40, 20);
+      if (this.parentElement?.classList.contains(todayStyles.measurement))
+        return new DOMRect(0, 0, 100, 20);
+      return new DOMRect();
+    },
+  );
+  renderWithLocale('en', (t) => today(t));
+
+  const card = within(await screen.findByRole('article', { name: atlas.name }));
+  const list = card.getByRole('list');
+  expect(list.classList.contains(todayStyles.singleLine)).toBe(true);
+  expect(linkLabels(list)).toEqual([longCodes[0]]);
+  const more = within(list).getByRole('button', { name: /View 3 more/ });
+  expect(more.textContent).toBe('+3');
+  expect(more.parentElement).toBe(list.lastElementChild);
+});
+
 it('keeps three compact actions available on desktop and links to the full profile actions', async () => {
   const user = userEvent.setup();
   const onOpenBox = vi.fn();
@@ -375,6 +455,9 @@ it('keeps three compact actions available on desktop and links to the full profi
   renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenProfileActions }));
 
   const panel = actionsPanel();
+  expect(
+    panel.getByRole('heading').parentElement?.classList.contains('section-title'),
+  ).toBe(true);
   await panel.findByRole('list');
   // The Vitest config does not apply the CSS Module's visibility rule.
   const visibleRows = panel

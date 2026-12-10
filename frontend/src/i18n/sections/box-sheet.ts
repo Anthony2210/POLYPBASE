@@ -221,7 +221,11 @@ export const boxSheet = {
     en: 'Could not save the record day.',
     ja: '記録日を保存できませんでした。',
   },
-  plannedWeekdayValueNone: { fr: 'Aucun', en: 'None', ja: 'なし' },
+  plannedWeekdayValueNone: {
+    fr: 'aucun jour',
+    en: 'no day',
+    ja: '曜日なし',
+  },
   saveMeasurement: {
     fr: 'Enregistrer le relevé',
     en: 'Save this record',

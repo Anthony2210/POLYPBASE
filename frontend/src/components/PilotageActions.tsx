@@ -252,7 +252,7 @@ export default function PilotageActions({
       className={styles.card}
       data-layout={isTablet ? 'tablet' : 'desktop'}
     >
-      <header className={styles.header}>
+      <header className={`${styles.header} section-title`}>
         <h2 id={headingId}>{t('pilotageActionsHeading')}</h2>
         <a
           className="entity-link"

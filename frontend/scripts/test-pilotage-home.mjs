@@ -604,7 +604,7 @@ for (const isPhoneLayout of [false, true])
     assert.equal(panel().props.isBoxCollectionReady, undefined);
   });
 
-test('App imports the actual default module once and wires all 24 Pilotage props', () => {
+test('App imports the actual default module once and wires all 25 Pilotage props', () => {
   const imports = ast.statements.filter(
     (node) =>
       ts.isImportDeclaration(node) &&
@@ -627,7 +627,7 @@ test('App imports the actual default module once and wires all 24 Pilotage props
   }
   visit(ast);
   assert.equal(elements.length, 1);
-  assert.equal(elements[0].attributes.properties.length, 24);
+  assert.equal(elements[0].attributes.properties.length, 25);
   const h = pilotageHarness();
   const PilotageView = h.env.load('../src/components/PilotageView.tsx').default;
   const names = [
@@ -649,6 +649,7 @@ test('App imports the actual default module once and wires all 24 Pilotage props
     'openBox',
     'openZone',
     'openProfileActions',
+    'openTab',
     't',
   ];
   const bindings = Object.fromEntries(names.map((name) => [name, { name }]));
@@ -662,6 +663,7 @@ test('App imports the actual default module once and wires all 24 Pilotage props
     isDesktopApp: true,
     setIsCreateBoxOpen: (value) => calls.push(['open', value]),
     openAdminSection: (value) => calls.push(['admin', value]),
+    openTab: (value) => calls.push(['tab', value]),
     setExportOptionsRequested: (value) => calls.push(['options', value]),
     React: { createElement: (type, props) => ({ type, props }) },
   });
@@ -706,7 +708,9 @@ test('App imports the actual default module once and wires all 24 Pilotage props
   bindings.organizationRequestGenerationRef.current++;
   assert.equal(result.props.isOperationCurrent(), false);
   result.props.onRequestOptions();
-  assert.deepEqual(calls, [['options', true]]);
+  assert.equal(typeof result.props.onOpenOverview, 'function');
+  result.props.onOpenOverview();
+  assert.deepEqual(calls, [['options', true], ['tab', 'overview']]);
   for (const prop of ['confirmAction', 'onManageSpeciesCodes'])
     assert.equal(result.props[prop], undefined, prop);
 });

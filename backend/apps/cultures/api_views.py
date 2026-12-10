@@ -675,7 +675,34 @@ def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
     }
 
 
-def _overview_today_payload(*, today, active_boxes):
+def _overview_next_planned_day(*, today, organization_ids):
+    counts_by_weekday = dict(
+        Box.objects.filter(
+            organization_id__in=organization_ids,
+            status=Box.Status.ACTIVE,
+            merged_into__isnull=True,
+            planned_weekday__isnull=False,
+        )
+        .values("planned_weekday")
+        .annotate(box_count=Count("pk"))
+        .values_list("planned_weekday", "box_count")
+    )
+    if not counts_by_weekday:
+        return None
+
+    today_weekday = today.isoweekday()
+    next_weekday = min(
+        counts_by_weekday,
+        key=lambda weekday: (weekday - today_weekday) % 7 or 7,
+    )
+    days_ahead = (next_weekday - today_weekday) % 7 or 7
+    return {
+        "date": (today + timedelta(days=days_ahead)).isoformat(),
+        "count": counts_by_weekday[next_weekday],
+    }
+
+
+def _overview_today_payload(*, today, active_boxes, organization_ids):
     boxes = (
         active_boxes.select_related("thermal_zone")
         .only(
@@ -699,7 +726,16 @@ def _overview_today_payload(*, today, active_boxes):
                 "status": "recorded" if box.recorded_current_week else "due_today",
             }
         )
-    return {"reference_date": today.isoformat(), "results": results}
+    next_planned_day = (
+        _overview_next_planned_day(today=today, organization_ids=organization_ids)
+        if not results
+        else None
+    )
+    return {
+        "reference_date": today.isoformat(),
+        "results": results,
+        "next_planned_day": next_planned_day,
+    }
 
 
 class OverviewActiveBoxesAPIView(APIView):
@@ -719,7 +755,11 @@ class OverviewActiveBoxesAPIView(APIView):
         )
         if today_only:
             return Response(
-                _overview_today_payload(today=reference_date, active_boxes=active_boxes)
+                _overview_today_payload(
+                    today=reference_date,
+                    active_boxes=active_boxes,
+                    organization_ids=organization_ids,
+                )
             )
         if request.query_params.get("planning_only") == "1":
             return Response(

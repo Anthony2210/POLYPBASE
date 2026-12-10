@@ -134,6 +134,34 @@
       "source_sha256": "2ca487d8bb7dfc7a0f50e7e543e5b6d1f01db8250ddbab4d256a49d364135e3f"
     }
   },
+  "pilotageNextPlannedDayMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a3d1b1adcfed7cae749c2c16bb61580ec51a12f7ebd557cd92d5e44c1663ad8f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a3d1b1adcfed7cae749c2c16bb61580ec51a12f7ebd557cd92d5e44c1663ad8f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9c5337b79169e6f838835854699e0e93302e5b7d9e4fcedb6156bfc994c86855"
+    }
+  },
+  "pilotageNextPlannedDayOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e21652032f1f8fe8c6cb21c291e0d8895c056e113400ad1b7a34fca43bc27dfe"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e21652032f1f8fe8c6cb21c291e0d8895c056e113400ad1b7a34fca43bc27dfe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6baea5ad37105043f2ca863aa779e9cf57f2f9315d80c4e563c4fb0eb5c37666"
+    }
+  },
   "pilotageRecordsHeading": {
     "fr": {
       "status": "ai",

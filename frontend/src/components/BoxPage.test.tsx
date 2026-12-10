@@ -239,12 +239,12 @@ describe('BoxPage header', () => {
     expect(within(salinityField as HTMLElement).getByText('-')).toBeDefined();
   });
 
-  it('shows "Aucun" as the record day value when no day is planned', async () => {
+  it('shows the no-day label when no day is planned', async () => {
     const header = await renderBoxPage({
       box: makeBox({ planned_weekday: null }),
     });
     const dayField = header.getByText('Jour de relevé').parentElement;
-    expect(within(dayField as HTMLElement).getByText('Aucun')).toBeDefined();
+    expect(within(dayField as HTMLElement).getByText('aucun jour')).toBeDefined();
   });
 
   it('shows the server’s first record date, not the creation date', async () => {
@@ -422,7 +422,7 @@ describe('BoxPage header actions by layout', () => {
       });
       expect(select.value).toBe('3');
       expect(Array.from(select.options, (option) => option.label)).toEqual([
-        'Aucun',
+        'aucun jour',
         'lundi',
         'mardi',
         'mercredi',

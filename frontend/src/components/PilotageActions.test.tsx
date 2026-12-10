@@ -25,7 +25,7 @@ it.each([
     isTablet: true,
     after: null,
     headline: `Modification du jour de relevé de ${code} :`,
-    changeText: 'Avant: lundi→Après: Aucun',
+    changeText: 'Avant: lundi→Après: aucun jour',
   },
 ] as const)(
   'shows the localized weekday change in $language',

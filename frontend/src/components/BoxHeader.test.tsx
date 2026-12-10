@@ -138,7 +138,7 @@ describe('BoxHeader fields', () => {
       renderHeader({ layout });
       expect(fieldValue('Premier relevé')).toBe('01/11/2026');
       expect(fieldValue('Emplacement')).toBe('Demo rack 4');
-      expect(fieldValue('Jour de relevé')).toBe('Aucun');
+      expect(fieldValue('Jour de relevé')).toBe('aucun jour');
       expect(fieldValue('Salinité (PSU)')).toBe('31.0');
       expect(fieldValue('Température (°C)')).toBe('24.5');
     });
@@ -206,7 +206,7 @@ describe('BoxHeader fields', () => {
     const { container } = renderHeader();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(container.querySelector('.box-planned-weekday-value')).toBeNull();
-    expect(fieldValue('Jour de relevé')).toBe('Aucun');
+    expect(fieldValue('Jour de relevé')).toBe('aucun jour');
   });
 
   it.each([
@@ -240,9 +240,9 @@ describe('BoxHeader fields', () => {
   });
 
   for (const [language, none] of [
-    ['fr', 'Aucun'],
-    ['en', 'None'],
-    ['ja', 'なし'],
+    ['fr', 'aucun jour'],
+    ['en', 'no day'],
+    ['ja', '曜日なし'],
   ] as const) {
     it(`labels the empty record day "${none}" in ${language}`, () => {
       const t = createTranslator(language);

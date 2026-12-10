@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../api/client';
 import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
 import { getLanguageLocale, type Translator } from '../i18n';
+import { followEntityLink } from '../utils/entityLink';
 import PilotageActions from './PilotageActions';
 import styles from './PilotageToday.module.css';
 import SkeletonRows from './SkeletonRows';
@@ -13,7 +14,11 @@ import TodayLocationCard, {
 
 const TODAY_PATH = '/api/overview/active-boxes/?today_only=1';
 
-type TodayPayload = { reference_date: string; results: TodayBox[] };
+type TodayPayload = {
+  reference_date: string;
+  results: TodayBox[];
+  next_planned_day: { date: string; count: number } | null;
+};
 type TodayRead =
   | { kind: 'loading' }
   | { kind: 'error' }
@@ -24,6 +29,7 @@ type PilotageTodayProps = {
   onOpenBox: (id: number) => void;
   onOpenZone: (id: number) => void;
   onOpenProfileActions: () => void;
+  onOpenOverview: () => void;
   t: Translator;
 };
 
@@ -47,9 +53,13 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
 
 function TodayRecords({
   onOpenBox,
+  onOpenOverview,
   onOpenZone,
   t,
-}: Pick<PilotageTodayProps, 'onOpenBox' | 'onOpenZone' | 't'>) {
+}: Pick<
+  PilotageTodayProps,
+  'onOpenBox' | 'onOpenOverview' | 'onOpenZone' | 't'
+>) {
   const [read, setRead] = useState<TodayRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const locale = getLanguageLocale(t.language);
@@ -80,7 +90,7 @@ function TodayRecords({
 
   return (
     <section className={styles.card} aria-labelledby="pilotage-day-heading">
-      <header className={styles.header}>
+      <header className={`${styles.header} section-title`}>
         <h2 id="pilotage-day-heading">{t('pilotageRecordsHeading')}</h2>
         {read.kind === 'ready' ? (
           <time dateTime={read.reference_date}>
@@ -130,7 +140,38 @@ function TodayRecords({
           ))}
         </div>
       ) : (
-        <p className="muted compact-text">{t('pilotageTodayEmpty')}</p>
+        <div>
+          <p className="muted compact-text">{t('pilotageTodayEmpty')}</p>
+          {read.next_planned_day ? (
+            <p className="muted compact-text">
+              <a
+                className="entity-link"
+                href="/overview"
+                onClick={(event) =>
+                  followEntityLink(event, onOpenOverview)
+                }
+              >
+                {t(
+                  read.next_planned_day.count === 1
+                    ? 'pilotageNextPlannedDayOne'
+                    : 'pilotageNextPlannedDayMany',
+                )
+                  .replace(
+                    '{date}',
+                    new Intl.DateTimeFormat(locale, {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'short',
+                      timeZone: 'UTC',
+                    }).format(
+                      new Date(`${read.next_planned_day.date}T00:00:00Z`),
+                    ),
+                  )
+                  .replace('{count}', String(read.next_planned_day.count))}
+              </a>
+            </p>
+          ) : null}
+        </div>
       )}
     </section>
   );
@@ -140,6 +181,7 @@ export default function PilotageToday({
   activeOrganizationId,
   onOpenBox,
   onOpenZone,
+  onOpenOverview,
   onOpenProfileActions,
   t,
 }: PilotageTodayProps) {
@@ -149,6 +191,7 @@ export default function PilotageToday({
       <TodayRecords
         key={activeOrganizationId}
         onOpenBox={onOpenBox}
+        onOpenOverview={onOpenOverview}
         onOpenZone={onOpenZone}
         t={t}
       />
