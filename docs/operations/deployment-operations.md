@@ -1367,6 +1367,9 @@ Run these steps on the VM, from the production checkout
    full (uncompressed) size. Do not enter or alter scientific data for this
    check.
 
+   After reload, hard-refresh any page; a `/assets/*.js` file shows
+   `Content-Encoding: gzip` and a transferred size well below its size.
+
    ```bash
    # HTTP still redirects to HTTPS.
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://polypbase.org/
