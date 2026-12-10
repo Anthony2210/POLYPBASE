@@ -55,6 +55,7 @@ from apps.measurements.models import (
     TemperatureMeasurement,
 )
 from apps.measurements.probe_readings import zone_probe_monitoring
+from apps.measurements.thermal_control import with_latest_probe_observations
 from apps.measurements.services import (
     MeasurementNotFound,
     MeasurementWeekConflict,
@@ -107,6 +108,7 @@ from .serializers import (
     BoxDetailSerializer,
     BoxInitialLocationSerializer,
     BoxInventorySerializer,
+    BoxLabelSerializer,
     BoxLocationSerializer,
     BoxMoveCreateSerializer,
     BoxMovementSerializer,
@@ -442,18 +444,6 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
 
 def thermal_zone_summary_queryset(queryset):
     """Attach only the latest readings needed by the zone summary serializer."""
-    from apps.measurements.models import ProbeTemperatureBucket
-
-    latest_temperature_id = Subquery(
-        DailyTemperature.objects.filter(thermal_zone_id=OuterRef("thermal_zone_id"))
-        .order_by("-date", "-id")
-        .values("id")[:1]
-    )
-    latest_salinity_id = Subquery(
-        SalinityMeasurement.objects.filter(thermal_zone_id=OuterRef("thermal_zone_id"))
-        .order_by("-measured_on", "-id")
-        .values("id")[:1]
-    )
 
     # Explicit lookups avoid Django re-traversing the original reverse one-to-one
     # after the nested prefetch has already stored it under a different attribute.
@@ -465,60 +455,36 @@ def thermal_zone_summary_queryset(queryset):
         )
         for prefetch in current_state_prefetches()
     ]
-    return (
-        queryset.select_related("organization")
-        .prefetch_related(
-            Prefetch(
-                "boxes",
-                queryset=Box.objects.filter(
-                    status=Box.Status.ACTIVE,
-                    organization_id=F("thermal_zone__organization_id"),
-                ),
-                to_attr="current_state_boxes",
-            ),
-            *state_prefetches,
-            Prefetch(
-                "daily_temperatures",
-                queryset=DailyTemperature.objects.filter(
-                    id__in=latest_temperature_id
-                ).order_by("-date", "-id"),
-            ),
-            Prefetch(
-                "salinity_measurements",
-                queryset=(
-                    SalinityMeasurement.objects.filter(id__in=latest_salinity_id)
-                    .select_related("user")
-                    .order_by("-measured_on", "-id")
-                ),
-            ),
-            Prefetch(
-                "probes",
-                # Latest reading per probe: one backward step on the (probe, measured_at) index.
-                queryset=Probe.objects.filter(
-                    organization_id=F("thermal_zone__organization_id")
-                ).annotate(
-                    latest_reading_at=Subquery(
-                        TemperatureMeasurement.objects.filter(probe_id=OuterRef("pk"))
-                        .order_by("-measured_at")
-                        .values("measured_at")[:1]
-                    ),
-                    latest_bucket_reading_at=Subquery(
-                        ProbeTemperatureBucket.objects.filter(probe_id=OuterRef("pk"))
-                        .order_by("-last_measured_at")
-                        .values("last_measured_at")[:1]
-                    ),
-                ),
-            ),
-        )
-        .annotate(
-            box_count=Count(
-                "boxes",
-                filter=Q(
-                    boxes__status=Box.Status.ACTIVE,
-                    boxes__organization_id=F("organization_id"),
-                ),
+    return queryset.select_related("organization").prefetch_related(
+        Prefetch(
+            "boxes",
+            queryset=Box.objects.filter(
+                status=Box.Status.ACTIVE,
+                organization_id=F("thermal_zone__organization_id"),
             )
-        )
+            .only("thermal_zone", "organization", "polyp_state_revision")
+            .order_by(),
+            to_attr="current_state_boxes",
+        ),
+        *state_prefetches,
+        Prefetch(
+            "daily_temperatures",
+            queryset=DailyTemperature.objects.order_by("-date", "-id")[:1],
+            to_attr="latest_daily_temperatures",
+        ),
+        Prefetch(
+            "salinity_measurements",
+            queryset=SalinityMeasurement.objects.order_by("-measured_on", "-id")[:1],
+            to_attr="latest_salinity_measurements",
+        ),
+        Prefetch(
+            "probes",
+            queryset=with_latest_probe_observations(
+                Probe.objects.filter(
+                    organization_id=F("thermal_zone__organization_id")
+                ),
+            ),
+        ),
     )
 
 
@@ -775,6 +741,7 @@ class OverviewActiveBoxesAPIView(APIView):
                     active_boxes=active_boxes,
                 )
             )
+        shared_temperatures = request.query_params.get("temperature_format") == "shared"
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
             BoxLocation.objects.filter(
@@ -910,6 +877,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 thermal_zone_id__in=zone_ids,
                 thermal_zone__organization_id__in=organization_ids,
                 date__gte=history_start_date,
+                date__lte=reference_date,
             )
             .order_by("thermal_zone_id", "date")
             .values_list("thermal_zone_id", "date", "average_temperature_c")
@@ -970,9 +938,9 @@ class OverviewActiveBoxesAPIView(APIView):
                         **self._box_payload(
                             box,
                             measurements_by_box[box.id],
-                            temperatures_by_zone[box.thermal_zone_id]
-                            if box.thermal_zone_id
-                            else [],
+                            None
+                            if shared_temperatures
+                            else temperatures_by_zone.get(box.thermal_zone_id, []),
                             box.id in app_tracked_box_ids,
                             earliest_measurement_by_box.get(box.id),
                         ),
@@ -982,6 +950,11 @@ class OverviewActiveBoxesAPIView(APIView):
                     }
                     for box in boxes
                 ],
+                **(
+                    {"temperatures_by_zone": temperatures_by_zone}
+                    if shared_temperatures
+                    else {}
+                ),
             }
         )
 
@@ -1034,7 +1007,11 @@ class OverviewActiveBoxesAPIView(APIView):
             "movements": BoxMovementSerializer(box.overview_movements, many=True).data,
             "current_polyp_state": resolve_current_polyp_state(box),
             "measurements": measurements,
-            "temperatures": temperatures if zone else [],
+            **(
+                {"temperatures": temperatures if zone else []}
+                if temperatures is not None
+                else {}
+            ),
         }
 
 
@@ -1162,15 +1139,48 @@ class BoxListAPIView(generics.ListAPIView):
     # choose Box identifiers, so this collection endpoint is read-only.
     serializer_class = ScopedBoxListSerializer
 
+    def get_serializer_class(self):
+        if self.request.query_params.get("view") == "labels":
+            return BoxLabelSerializer
+        return super().get_serializer_class()
+
     def list(self, request, *args, **kwargs):
+        if request.query_params.get("view") == "occupancy":
+            return self._occupancy(request)
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         boxes = page if page is not None else list(queryset)
         context = self.get_serializer_context()
-        context["box_list_environment_locations"] = self._environment_locations(boxes)
+        if self.get_serializer_class() is not BoxLabelSerializer:
+            context["box_list_environment_locations"] = self._environment_locations(
+                boxes
+            )
         context["box_strain_names"] = box_strain_display_names(boxes)
         data = self.get_serializer(boxes, many=True, context=context).data
         return self.get_paginated_response(data) if page is not None else Response(data)
+
+    @staticmethod
+    def _occupancy(request):
+        # The former Box list excluded merged boxes and hid foreign zones.
+        rows = (
+            Box.objects.filter(
+                organization_id__in=get_active_organization_ids(request),
+                merged_into__isnull=True,
+                thermal_zone__organization_id=F("organization_id"),
+            )
+            .order_by()
+            .values("thermal_zone_id")
+            .annotate(
+                total=Count("pk"),
+                active=Count("pk", filter=Q(status=Box.Status.ACTIVE)),
+            )
+        )
+        return Response(
+            {
+                row["thermal_zone_id"]: {"total": row["total"], "active": row["active"]}
+                for row in rows
+            }
+        )
 
     @staticmethod
     def _environment_locations(boxes):
@@ -1204,10 +1214,31 @@ class BoxListAPIView(generics.ListAPIView):
         organization_ids = get_active_organization_ids(self.request)
         if not organization_ids:
             return Box.objects.none()
-        queryset = box_list_queryset_for_user(
-            self.request.user,
-            organization_ids=organization_ids,
-        ).order_by("global_code")
+        if self.get_serializer_class() is BoxLabelSerializer:
+            # Keep all statuses: a previously selected inactive box is still printable.
+            queryset = (
+                Box.objects.filter(
+                    organization_id__in=organization_ids, merged_into__isnull=True
+                )
+                .select_related("strain__species", "thermal_zone")
+                .only(
+                    "global_code",
+                    "local_code",
+                    "status",
+                    "organization_id",
+                    "strain__code",
+                    "strain__organization_id",
+                    "strain__species__scientific_name",
+                    "thermal_zone__name",
+                    "thermal_zone__organization_id",
+                )
+            )
+        else:
+            queryset = box_list_queryset_for_user(
+                self.request.user,
+                organization_ids=organization_ids,
+            )
+        queryset = queryset.order_by("global_code")
 
         status_filter = self.request.query_params.get("status")
         if status_filter:
@@ -2535,42 +2566,28 @@ class ThermalZoneMovementHistorySummaryAPIView(APIView):
             thermal_zone=zone,
             box__organization_id=zone.organization_id,
         )
-        arrival_counts = (
-            scoped_locations.filter(
-                starts_at__gte=window_start,
-                starts_at__lt=window_end,
-            )
-            .annotate(
-                week=TruncWeek("starts_at", tzinfo=current_timezone),
-            )
-            .values("week")
-            .annotate(
-                count=Count("id"),
-            )
-            .order_by("week")
-        )
-        departure_counts = (
-            scoped_locations.filter(
-                ends_at__gte=window_start,
-                ends_at__lt=window_end,
-            )
-            .annotate(
-                week=TruncWeek("ends_at", tzinfo=current_timezone),
-            )
-            .values("week")
-            .annotate(
-                count=Count("id"),
-            )
-            .order_by("week")
-        )
 
-        entries_by_week = {
-            timezone.localtime(item["week"], current_timezone).date(): item["count"]
-            for item in arrival_counts
-        }
-        exits_by_week = {
-            timezone.localtime(item["week"], current_timezone).date(): item["count"]
-            for item in departure_counts
+        def weekly_counts(field, direction):
+            return (
+                scoped_locations.filter(
+                    **{f"{field}__gte": window_start, f"{field}__lt": window_end}
+                )
+                .order_by()
+                .annotate(week=TruncWeek(field, tzinfo=current_timezone))
+                .values("week")
+                .annotate(count=Count("pk"), direction=Value(direction))
+            )
+
+        # Keep each direction's own date range while returning both in one statement.
+        counts = {
+            (
+                item["direction"],
+                timezone.localtime(item["week"], current_timezone).date(),
+            ): item["count"]
+            for item in weekly_counts("starts_at", "entry").union(
+                weekly_counts("ends_at", "exit"),
+                all=True,
+            )
         }
         weeks = []
         for index in range(self.week_count):
@@ -2581,8 +2598,8 @@ class ThermalZoneMovementHistorySummaryAPIView(APIView):
                     "week_start": week_start.isoformat(),
                     "iso_year": iso_year,
                     "iso_week": iso_week,
-                    "entry_count": entries_by_week.get(week_start, 0),
-                    "exit_count": exits_by_week.get(week_start, 0),
+                    "entry_count": counts.get(("entry", week_start), 0),
+                    "exit_count": counts.get(("exit", week_start), 0),
                 }
             )
 
@@ -2632,13 +2649,21 @@ class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
         return ThermalZoneSerializer
 
     def get_queryset(self):
-        organization_ids = get_active_organization_ids(self.request)
-        return thermal_zone_summary_queryset(
-            ThermalZone.objects.filter(organization_id__in=organization_ids)
-        ).order_by(
-            "organization__name",
-            "name",
+        self.active_organization = get_active_organization_from_request(self.request)
+        queryset = (
+            ThermalZone.objects.filter(organization=self.active_organization)
+            if self.active_organization is not None
+            else ThermalZone.objects.none()
         )
+        return thermal_zone_summary_queryset(queryset).order_by(
+            "organization__name", "name"
+        )
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if hasattr(self, "active_organization"):
+            context["salinity_active_organization"] = self.active_organization
+        return context
 
     @transaction.atomic
     def perform_create(self, serializer):

@@ -54,6 +54,20 @@ gets `[]`.
 
 ## Temperature charts
 
+For a full Overview response (not `planning_only=1`), clients can opt in with
+`temperature_format=shared`. The response omits `results[].temperatures` and
+returns `temperatures_by_zone` at the top level, keyed by the string form of
+the visible current `thermal_zone.id`. Each entry is the same ordered array of
+`{date, average_temperature_c}` points as in the default response. Zones without
+points have no entry; a missing entry or a null `thermal_zone` decodes to `[]`.
+Only zones already visible on the returned boxes can contribute temperatures.
+The flag changes neither the temperature window nor the per-box measurements,
+locations, markers, or planning. The default response is unchanged.
+
+`decodeOverviewResponse()` in `frontend/src/api/overview.ts` accepts either wire
+shape and restores the per-box arrays and history metadata before the data is
+used by the charts. The shared series should be treated as read-only.
+
 Overview and box detail use the same per-box daily, confirmed weekly, and
 eligible setpoint read APIs and chart geometry. Setpoints are display-only
 continuations of the temperature series, not a second series. They stop and

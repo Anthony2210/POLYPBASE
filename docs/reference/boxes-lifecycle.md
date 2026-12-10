@@ -13,6 +13,12 @@ Despite its technical name, `Box.global_code` is the institution's **Local ID** 
 
 **Two codes and donation (December 7, 2026 decision).** A box has two codes: a permanent global identity used by the box page link and QR code, and a local code in each institution's naming scheme. This is a decided change, not current behavior: today the link uses the local ID (`Box.global_code`). The global-identity link will work at every holder, with each institution seeing only what it is allowed to see. Old `/boxes/<local ID>` links will keep working. A donated box keeps the same box page and identity: it changes institution and local code and keeps its full history, with no starting count entered. If it returns, new data appear on the same box page and it takes back its former local code, which stays reserved while the box is away. Data model direction: one box row per institution, all linked by the permanent identity; the box page assembles the history slices each viewer may see, and on return the former row is reused. Not implemented yet; see [DECISIONS.md](../DECISIONS.md) and [donations](imports-exports-transfers.md#whole-box-donations-between-institutions).
 
+## Label box collection
+
+`GET /api/boxes/?view=labels` uses the ordinary collection's active-organization read scope, filters, ordering, and pagination. It returns only box IDs, codes and status, organization ID, species ID and scientific name, strain code and localized display name, and the visible current location's ID and name. Foreign strain names and foreign locations remain masked. The default `/api/boxes/` response is unchanged.
+
+Fetch all pages without a status filter: only active boxes can be added from the Labels view, but a previously selected inactive box remains printable if it is still within scope. The QR image is fetched separately using the existing protected route.
+
 ## Boxes and statuses
 
 `Box` is the main culture unit. Its `global_code` is unique in the database. Django enforces the rules below, mainly through the services in `backend/apps/cultures/services.py`. Views and the frontend must not reimplement them.

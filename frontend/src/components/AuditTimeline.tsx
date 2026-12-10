@@ -12,6 +12,7 @@ import {
   getAuditBoxSummaryParts,
   getAuditBusinessNote,
   getAuditBusinessSummary,
+  getAuditPlannedWeekdayChange,
   getDnaAuditSummary,
   getDnaAuditDetails,
   getAuditInlineBusinessItems,
@@ -237,55 +238,79 @@ export function AuditInlineBusinessSummary({
       </p>
     );
   }
+  const plannedWeekdayChange = entry
+    ? getAuditPlannedWeekdayChange(entry, t)
+    : null;
   const items = getAuditInlineBusinessItems(details, t, description, entry);
-  if (!items.length) return null;
+  if (!plannedWeekdayChange && !items.length) return null;
   return (
-    <p className="audit-inline-business-summary">
-      {items.map((item, index) => (
-        <span className="audit-inline-business-item" key={item.key}>
-          {index ? (
-            <span className="audit-inline-separator" aria-hidden="true">
-              /
+    <>
+      {plannedWeekdayChange ? (
+        <p className="audit-inline-business-summary">
+          <span className="audit-inline-business-item">
+            <span className="sr-only">{t('auditPrevious')}: </span>
+            <span className="audit-inline-value audit-inline-value-old">
+              {plannedWeekdayChange.before}
             </span>
-          ) : null}
-          {item.showLabel === false ? null : (
-            <span className="audit-inline-label">{item.label} </span>
-          )}
-          {item.before !== undefined && item.after !== undefined ? (
-            <>
-              <span className="sr-only">{t('auditPrevious')}: </span>
-              <span
-                className={
-                  !item.isDelta
-                    ? 'audit-inline-value'
-                    : 'audit-inline-value audit-inline-value-old'
-                }
-              >
-                {item.before}
-              </span>
-              <span className="audit-change-arrow" aria-hidden="true">
-                →
-              </span>
-              <span className="sr-only">{t('auditNew')}: </span>
-              <span
-                className={
-                  !item.isDelta
-                    ? 'audit-inline-value'
-                    : 'audit-inline-value audit-inline-value-new'
-                }
-              >
-                {item.after}
-              </span>
-            </>
-          ) : (
-            <span className="audit-inline-value">{item.value}</span>
-          )}
-          {item.unit ? (
-            <span className="audit-inline-unit">{item.unit}</span>
-          ) : null}
-        </span>
-      ))}
-    </p>
+            <span className="audit-change-arrow" aria-hidden="true">
+              →
+            </span>
+            <span className="sr-only">{t('auditNew')}: </span>
+            <span className="audit-inline-value audit-inline-value-new">
+              {plannedWeekdayChange.after}
+            </span>
+          </span>
+        </p>
+      ) : null}
+      {items.length ? (
+        <p className="audit-inline-business-summary">
+          {items.map((item, index) => (
+            <span className="audit-inline-business-item" key={item.key}>
+              {index ? (
+                <span className="audit-inline-separator" aria-hidden="true">
+                  /
+                </span>
+              ) : null}
+              {item.showLabel === false ? null : (
+                <span className="audit-inline-label">{item.label} </span>
+              )}
+              {item.before !== undefined && item.after !== undefined ? (
+                <>
+                  <span className="sr-only">{t('auditPrevious')}: </span>
+                  <span
+                    className={
+                      !item.isDelta
+                        ? 'audit-inline-value'
+                        : 'audit-inline-value audit-inline-value-old'
+                    }
+                  >
+                    {item.before}
+                  </span>
+                  <span className="audit-change-arrow" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="sr-only">{t('auditNew')}: </span>
+                  <span
+                    className={
+                      !item.isDelta
+                        ? 'audit-inline-value'
+                        : 'audit-inline-value audit-inline-value-new'
+                    }
+                  >
+                    {item.after}
+                  </span>
+                </>
+              ) : (
+                <span className="audit-inline-value">{item.value}</span>
+              )}
+              {item.unit ? (
+                <span className="audit-inline-unit">{item.unit}</span>
+              ) : null}
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </>
   );
 }
 
