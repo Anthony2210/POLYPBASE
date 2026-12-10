@@ -85,10 +85,12 @@ release or deployment date.
   location, not all boxes in the location or all weekly obligations. Keep
   Overview location order, with the no-location group last. Link visible
   location names to their detail pages. Show only remaining box links, sorted
-  by code. Show at most three links per location; `+N` opens the full remaining
-  list. A zero value has an empty track; a partial value has an accent fill.
-  When none remain, show a green border, a full green gauge, and **All recorded**.
-  If the response is empty, show the no-boxes-planned state.
+  by the full stored `global_code`. Use that identifier verbatim throughout Home,
+  never the legacy `local_code`. Show at most three links per location; `+N` opens
+  the full remaining list. The header ends with a thin, straight separator that
+  doubles as the gauge: neutral at zero and accent-filled in proportion to progress.
+  When none remain, show a green border, a full green line, and a check icon with
+  **All recorded**. If the response is empty, show the no-boxes-planned state.
 - **My actions:** Preview the signed-in user's recent actions in the active
   institution via `/api/profile/actions/`, not the administrative audit. Planned
   weekday changes use the same headline and localized weekdays as History.
