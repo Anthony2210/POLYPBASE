@@ -110,9 +110,9 @@ location, movement, or marker projection. The ordinary endpoint response remains
 unchanged.
 
 The batch query budget is at most 18 queries per request on the synthetic
-100-box fixture; the planning response is measured separately. The progressive
-The benchmark reports its planning response, first visible batch with temperature,
-all-batch server-time sum, query counts per request, request count, single-chart
+100-box fixture; the planning response is measured separately. The benchmark
+reports its planning response, first visible batch with temperature, all-batch
+server-time sum, query counts per request, request count, single-chart
 comparison, and chart input digest parity. Its single-request control opts into
 `temperature_format=shared_chart` so it carries the same min/max and probe metadata
 as batches; the existing `temperature_format=shared` response stays unchanged.
@@ -122,8 +122,9 @@ HTTP, and network latency. The opt-in
 fixture on its attested disposable PostgreSQL 18 service and prints measurements
 to the workflow log.
 
-**Not verified:** the total progressive server-time ratio has not yet been
-measured on the CI PostgreSQL fixture.
+Verified on synthetic PostgreSQL 18 in [CI run 48617554973](https://github.com/Anthony2210/POLYPBASE/actions/runs/48617554973), with three samples and a 25-box batch size. All samples had identical chart-input digests and no remaining response-field differences. Median timings: single request 692.7 ms; planning response 31.1 ms; first visible batch with temperature 58.3 ms (89.4 ms cumulative from request start); all chart batches 774.8 ms; total progressive server time 806.8 ms, or 1.165x the single request. The observed ratio range was 1.056x–1.293x, so one sample exceeded 1.2x.
+
+There were six progressive requests (planning plus five batches) versus one comparison request. Query counts were 2 for planning, 18 for each batch, 18 for the single request, and 92 total across progressive requests.
 
 ## Real-volume performance sweep
 
