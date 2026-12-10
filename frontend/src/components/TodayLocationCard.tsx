@@ -10,7 +10,7 @@ export type TodayBox = {
   local_code: string;
   global_code: string;
   thermal_zone: { id: number; name: string } | null;
-  status: 'missed' | 'due_today' | 'recorded';
+  status: 'due_today' | 'recorded';
 };
 
 export type TodayLocation = {
@@ -67,7 +67,11 @@ export default function TodayLocationCard({
   const overflow = remaining.length - VISIBLE_BOXES;
 
   return (
-    <article aria-labelledby={headingId} className={styles.location}>
+    <article
+      aria-labelledby={headingId}
+      className={styles.location}
+      data-complete={remaining.length === 0}
+    >
       <header className={styles.heading}>
         <h3 id={headingId}>
           {zone ? (
@@ -98,10 +102,12 @@ export default function TodayLocationCard({
         aria-valuenow={recorded}
         aria-valuetext={`${recorded} / ${boxes.length}`}
       >
-        <div
-          className={styles.fill}
-          style={{ inlineSize: `${(100 * recorded) / boxes.length}%` }}
-        />
+        {recorded > 0 ? (
+          <div
+            className={styles.fill}
+            style={{ inlineSize: `${(100 * recorded) / boxes.length}%` }}
+          />
+        ) : null}
       </div>
       {remaining.length ? (
         <div className={styles.remaining}>

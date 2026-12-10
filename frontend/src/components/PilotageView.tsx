@@ -21,6 +21,7 @@ import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
 import PageLoader from './PageLoader';
 import PilotageToday from './PilotageToday';
+import planningStyles from './PilotageToday.module.css';
 import RecentAccessList from './RecentAccessList';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
@@ -307,25 +308,27 @@ export default function PilotageView({
           </>
         )}
 
-        {!hasSearch || isPhoneLayout ? (
-          <RecentAccessList
-            boxes={recentBoxes}
-            isPhoneLayout={isPhoneLayout}
-            onSelectBox={onSelectBox}
-            t={t}
-          />
-        ) : null}
+        <div className={isPhoneLayout ? undefined : planningStyles.dashboard}>
+          {!hasSearch || isPhoneLayout ? (
+            <RecentAccessList
+              boxes={recentBoxes}
+              isPhoneLayout={isPhoneLayout}
+              onSelectBox={onSelectBox}
+              t={t}
+            />
+          ) : null}
 
-        {!isPhoneLayout && activeOrganizationId != null ? (
-          <PilotageToday
-            key={activeOrganizationId}
-            activeOrganizationId={activeOrganizationId}
-            onOpenBox={onSelectBox}
-            onOpenZone={onOpenZone}
-            onOpenProfileActions={onOpenProfileActions}
-            t={t}
-          />
-        ) : null}
+          {!isPhoneLayout && activeOrganizationId != null ? (
+            <PilotageToday
+              key={activeOrganizationId}
+              activeOrganizationId={activeOrganizationId}
+              onOpenBox={onSelectBox}
+              onOpenZone={onOpenZone}
+              onOpenProfileActions={onOpenProfileActions}
+              t={t}
+            />
+          ) : null}
+        </div>
 
         {canCreateBox ? (
           <CreateBoxPanel

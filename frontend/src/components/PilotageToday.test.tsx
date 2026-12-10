@@ -50,7 +50,7 @@ function box(id: number, overrides: Partial<TodayBox> = {}): TodayBox {
 
 const recorded = box(1, { status: 'recorded' });
 const due = box(2);
-const missed = box(3, { status: 'missed' });
+const anotherDue = box(3);
 
 function action(id: number): PersonalAction {
   const code = `DEMO-ACTION-BOX-${id}`;
@@ -184,7 +184,6 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   const globalOnly = box(5, {
     local_code: '',
     global_code: 'DEMO/BOX 5',
-    status: 'missed',
   });
   mockReads([
     box(6, { thermal_zone: null, status: 'recorded' }),
@@ -192,7 +191,7 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
     recorded,
     due,
     globalOnly,
-    missed,
+    anotherDue,
   ]);
   renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenZone }));
 
@@ -209,10 +208,21 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   expect(meter.getAttribute('aria-valuenow')).toBe('1');
   expect(location.getByText('1 / 4')).toBeTruthy();
   expect(linkLabels(location.getByRole('list'))).toEqual([
+    'BOX-2',
     'BOX-3',
     'DEMO/BOX 5',
-    'BOX-2',
   ]);
+  expect(cards[0].getAttribute('data-complete')).toBe('false');
+  expect(meter.firstElementChild?.getAttribute('style')).toContain('25%');
+  expect(cards[1].getAttribute('data-complete')).toBe('false');
+  expect(within(cards[1]).getByRole('meter').firstElementChild).toBeNull();
+  expect(cards[2].getAttribute('data-complete')).toBe('true');
+  expect(
+    within(cards[2])
+      .getByRole('meter')
+      .firstElementChild?.getAttribute('style'),
+  ).toContain('100%');
+  expect(within(cards[2]).getByText(en('pilotageLocationDone'))).toBeTruthy();
 
   const zoneLink = location.getByRole('link', { name: atlas.name });
   expect(zoneLink.getAttribute('href')).toBe('/zones/8');
@@ -243,7 +253,7 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
 it('opens +N with only remaining boxes and restores focus on close and cancel', async () => {
   const user = userEvent.setup();
   const onOpenBox = vi.fn();
-  mockReads([recorded, due, missed, box(4), box(5), box(6)]);
+  mockReads([recorded, due, anotherDue, box(4), box(5), box(6)]);
   renderWithLocale('en', (t) => today(t, { onOpenBox }));
 
   const card = within(await screen.findByRole('article', { name: atlas.name }));
@@ -253,8 +263,8 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
   expect(more.textContent).toBe('+2');
   expect(more.getAttribute('aria-haspopup')).toBe('dialog');
   expect(linkLabels(card.getByRole('list'))).toEqual([
-    'BOX-3',
     'BOX-2',
+    'BOX-3',
     'BOX-4',
   ]);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -264,8 +274,8 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
   const close = within(dialog).getByRole('button', { name: en('close') });
   expect(document.activeElement).toBe(close);
   expect(linkLabels(dialog)).toEqual([
-    'BOX-3',
     'BOX-2',
+    'BOX-3',
     'BOX-4',
     'BOX-5',
     'BOX-6',

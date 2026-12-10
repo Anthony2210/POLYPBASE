@@ -33,7 +33,7 @@
   .track {
     block-size: var(--space-2);
     overflow: hidden;
-    background: var(--color-line-soft);
+    background: var(--color-line);
     border-radius: var(--radius-circle);
   }
 
@@ -45,6 +45,14 @@
       var(--color-primary),
       var(--color-primary-hover)
     );
+  }
+
+  .location[data-complete="true"] {
+    border-color: var(--color-success);
+  }
+
+  .location[data-complete="true"] .fill {
+    background: var(--color-success);
   }
 
   .codes {

@@ -96,7 +96,9 @@ const boxFunctions = {
   BoxSearchStatus: loadComponent('BoxSearchStatus', runtimeModules),
   RecentAccessList: loadComponent('RecentAccessList', {
     ...presentationModules,
-    './RecentAccessList.module.css': { default: { compact: 'compact' } },
+    './RecentAccessList.module.css': {
+      default: { compact: 'compact', compactPanel: 'compactPanel' },
+    },
   }),
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,

@@ -19,7 +19,12 @@ export default function RecentAccessList({
   }
 
   return (
-    <section className="recent-panel" aria-label={t('recentAccessAriaLabel')}>
+    <section
+      className={
+        isPhoneLayout ? 'recent-panel' : `recent-panel ${styles.compactPanel}`
+      }
+      aria-label={t('recentAccessAriaLabel')}
+    >
       <div className="section-title">
         <h2>{t('recentAccess')}</h2>
         <span>{t('scanSearch')}</span>

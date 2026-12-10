@@ -12,7 +12,7 @@ import TodayLocationCard, {
 } from './TodayLocationCard';
 
 const TODAY_PATH = '/api/overview/active-boxes/?today_only=1';
-const statusOrder = { missed: 0, due_today: 1, recorded: 2 };
+
 type TodayPayload = { reference_date: string; results: TodayBox[] };
 type TodayRead =
   | { kind: 'loading' }
@@ -36,13 +36,11 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
     groups.set(id, location);
   }
   for (const { boxes: rows } of groups.values()) {
-    rows.sort(
-      (a, b) =>
-        statusOrder[a.status] - statusOrder[b.status] ||
-        (a.local_code || a.global_code).localeCompare(
-          b.local_code || b.global_code,
-          locale,
-        ),
+    rows.sort((a, b) =>
+      (a.local_code || a.global_code).localeCompare(
+        b.local_code || b.global_code,
+        locale,
+      ),
     );
   }
   return [...groups.values()].sort(
