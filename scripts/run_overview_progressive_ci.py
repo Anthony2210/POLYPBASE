@@ -23,14 +23,14 @@ def main():
     check_environment()
     prepare_environment()
 
-    import django
-    from django.db import connections
-
-    django.setup()
-
-    from scripts import benchmark_overview_volume
-
     with Service() as service:
+        import django
+
+        django.setup()
+
+        from django.db import connections
+        from scripts import benchmark_overview_volume
+
         service.create_runtime_role()
         with database(service, "overview_progressive", owner="polypbase") as name:
             try:
