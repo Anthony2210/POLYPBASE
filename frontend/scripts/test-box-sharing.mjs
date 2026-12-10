@@ -269,7 +269,6 @@ test('routing retires the personal portal and keeps Administration desktop-only'
     /if \(!blockedAdministration && !retiredSharing\) return/,
   );
   assert.match(entry, /window\.history\.replaceState\(null, '', '\/'\)/);
-  assert.match(read('src/App.tsx'), /activeTab === 'admin' && !isDesktopApp/);
   assert.match(
     read('src/AppEntry.tsx'),
     /path\.startsWith\('\/administration'\) && !isDesktopApp/,

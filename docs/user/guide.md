@@ -59,13 +59,21 @@ species, strain, or child boxes.
 
 ## Administration on desktop
 
-Administrators can access **Team**, **Box inventory**, **Species**,
-**Laboratory configuration**, **Sending and receiving**, and
-**Institution actions**. The former **Shared references** and **Institutions**
-sections have been removed. A species already used by the institution offers
-the same actions with or without a profile. Opening its details does not save
-anything. Changing the name or WoRMS reference and creating a strain go through
-their respective forms and server-side validation.
+On desktop, choose **Administration** in the main navigation. It appears only
+if you can administer the active institution. The shortcut is no longer in
+**Profile**; everything else in Profile is unchanged.
+
+Administration opens on **Team**. The active institution is shown beside the
+page title. The links below appear in this order: **Team**, **Inventory**, **Species**,
+**Locations**, **Sending and receiving**, **History**. Detail pages do not show the section
+links. On a tablet or phone, the Administration entry is hidden and opening
+an Administration link takes you straight to the home page without a message.
+
+The former **Shared references** and **Institutions** sections have been
+removed. A species already used by the institution offers the same actions
+with or without a profile. Opening its details does not save anything.
+Changing the name or WoRMS reference and creating a strain go through their
+respective forms and server-side validation.
 
 ## Propose a donation of an entire box
 

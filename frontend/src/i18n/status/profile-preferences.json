@@ -32,23 +32,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "profileAdminAction": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "3b6a77d224e3add91d15d73da7beb09ee45eab1b21767e6b157a55a99802afe0",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "3b6a77d224e3add91d15d73da7beb09ee45eab1b21767e6b157a55a99802afe0",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "75475e99c6e2fd4d9a304f5fe9be4e7369ad8bce5feaeea7579b00cee21dbb7b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "profileAllOrganizationsAccess": {
     "fr": {
       "status": "validated",

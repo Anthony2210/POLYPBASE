@@ -25,6 +25,19 @@ export function userHasAdminRole(
   return getMembershipRole(profile, activeOrganizationId) === 'admin';
 }
 
+export function userCanAccessAdministration(
+  profile: UserProfile | null,
+  organizationId: number | null,
+) {
+  if (!profile || organizationId == null) return false;
+  // Older profile responses still prove active membership, but do not prove
+  // that a superuser's selected organization is active without a membership.
+  return (
+    profile.admin_organization_ids?.includes(organizationId) ??
+    getMembershipRole(profile, organizationId) === 'admin'
+  );
+}
+
 export function userCanCreateBoxes(profile: UserProfile | null) {
   if (!profile) return false;
   if (profile.is_superuser) return true;

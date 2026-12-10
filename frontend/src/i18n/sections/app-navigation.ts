@@ -17,6 +17,8 @@ export const appNavigation = {
     en: 'Previous page',
     ja: '前のページ',
   },
+  adminSectionHistory: { fr: 'Historique', en: 'History', ja: '履歴' },
+  adminSectionInventory: { fr: 'Inventaire', en: 'Inventory', ja: '容器一覧' },
   adminTabUsers: { fr: 'Équipe', en: 'Team', ja: 'メンバー' },
   back: { fr: 'Retour', en: 'Back', ja: '戻る' },
   boxCollectionLoadError: {

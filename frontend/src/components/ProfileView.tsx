@@ -16,7 +16,6 @@ type ProfileLabels = {
   logoutError: string;
   profileEmail: string;
   profileLanguage: string;
-  profileAdminAction: string;
   profileMemberships: string;
   profileNoEmail: string;
   profileNoMembership: string;
@@ -36,8 +35,6 @@ export default function ProfileView({
   isLoading,
   labels,
   language,
-  canOpenAdmin,
-  onOpenAdmin,
   onOpenBox,
   onSelectOrganization,
   onLogout,
@@ -48,10 +45,8 @@ export default function ProfileView({
 }: {
   isLoading: boolean;
   activeOrganizationId: number | null;
-  canOpenAdmin: boolean;
   labels: ProfileLabels;
   language: Language;
-  onOpenAdmin: () => void;
   onOpenBox: (boxId: number, code: string) => void;
   onSelectOrganization: (organizationId: number) => void;
   onLogout: () => Promise<void>;
@@ -110,18 +105,6 @@ export default function ProfileView({
               {profile.email || labels.profileNoEmail}
             </span>
           </div>
-        </div>
-        <div className="profile-identity-actions">
-          {canOpenAdmin ? (
-            <button
-              className="secondary-button button-icon-label profile-admin-action"
-              type="button"
-              onClick={onOpenAdmin}
-            >
-              <PolypbaseIcon name="settings" size={17} />
-              {labels.profileAdminAction}
-            </button>
-          ) : null}
         </div>
       </header>
 

@@ -5,11 +5,6 @@ export const profilePreferences = {
     en: 'Working institution',
     ja: '所属機関',
   },
-  profileAdminAction: {
-    fr: 'Ouvrir l’administration',
-    en: 'Open admin panel',
-    ja: '管理画面を開く',
-  },
   profileAllOrganizationsAccess: {
     fr: 'Accès à toutes les structures.',
     en: 'Access to every institution.',

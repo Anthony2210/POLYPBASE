@@ -565,6 +565,9 @@ class UserProfileAPIView(APIView):
                 "is_superuser": user.is_superuser,
                 "interface_language": preference.interface_language,
                 "organizations": organizations,
+                "admin_organization_ids": get_admin_organizations(user)
+                .order_by("id")
+                .values_list("id", flat=True),
                 "active_organization": active_organization,
                 "memberships": [
                     {

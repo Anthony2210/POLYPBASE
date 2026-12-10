@@ -11,6 +11,11 @@ import {
   deferred,
   text as elementText,
 } from './create-box-harness.mjs';
+import {
+  elements,
+  moduleLoader,
+  read as readFrontend,
+} from './sharing-test-harness.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const utilSource = read('../src/utils/speciesCatalog.ts');
@@ -451,11 +456,7 @@ test('WoRMS query rule, accepted names and service failures follow the server', 
 
 // Source contracts ---------------------------------------------------------------
 
-test('Administration keeps one desktop Species entry', () => {
-  assert.match(
-    adminView,
-    /\{ key: 'species', panelId: 'admin-species', label: 'commonSpeciesCatalog' \}/,
-  );
+test('Administration keeps its institutional section components', () => {
   assert.match(adminView, /<LabConfigurationAdminSection\b/);
   assert.match(
     adminView,
@@ -469,12 +470,7 @@ test('Administration keeps one desktop Species entry', () => {
     adminView,
     /<SpeciesStrainsAdminSection\s+key=\{activeOrganizationId\}\s+target=\{speciesTarget\}/,
   );
-  assert.match(app, /species: '\/administration\/species',/);
-  assert.match(
-    app,
-    /if \(route\.tab === 'admin' && !isDesktopApp\) \{\s*replaceRoute\(\{ tab: 'pilotage', boxCode: null, boxId: null \}, '\/', true\);\s*return;\s*\}/,
-  );
-  assert.match(app, /canOpenAdmin=\{canUseAdmin && isDesktopApp\}/);
+
   // No legacy creation surface is mounted.
   assert.doesNotMatch(adminView + app, /<QuickStrainCreator\b/);
 });
@@ -4112,6 +4108,47 @@ test('detail retries only its scoped request and ignores the partial collection'
   );
 });
 
+test('Administration section navigation is present on the Species catalog but not its entity pages', () => {
+  const load = moduleLoader({}, {}, (file) =>
+    file.endsWith('.module.css.ts') ? 'export default {};' : readFrontend(file),
+  );
+  const { default: AdminView } = load('src/components/AdminView.tsx');
+  const props = {
+    activeSection: 'species',
+    activeOrganizationId: 1,
+    sectionPaths: {
+      accounts: '/administration/team',
+      inventory: '/administration/box-inventory',
+      species: '/administration/species',
+      environment: '/administration/laboratory',
+      transfers: '/administration/transfers',
+      history: '/administration/history',
+    },
+    profile: {
+      is_superuser: true,
+      admin_organization_ids: [1],
+      active_organization: { id: 1 },
+    },
+    t: (key) => en[key],
+  };
+  function navigation(speciesTarget) {
+    const tree = AdminView({ ...props, speciesTarget });
+    const isNavigation = (node) =>
+      node.type === 'nav' && node.props['aria-label'] === en.adminFlowLabel;
+    return [
+      ...elements(tree, isNavigation),
+      ...elements(
+        tree,
+        (node) =>
+          typeof node.type === 'function' && node.props.activeSection != null,
+      ).flatMap((node) => elements(node.type(node.props), isNavigation)),
+    ];
+  }
+  assert.equal(navigation(null).length, 1);
+  assert.equal(navigation({ kind: 'profile', id: 1 }).length, 0);
+  assert.equal(navigation({ kind: 'historical', id: 1 }).length, 0);
+});
+
 test('the Species page offers no unsupported control and no mutation of strains or boxes', () => {
   // The strain panel is read-only: no request helper at all.
   assert.doesNotMatch(
@@ -4131,12 +4168,7 @@ test('the Species page offers no unsupported control and no mutation of strains 
     section + strainsPanel,
     /mutation_available|code-change\/apply|species_code_change_apply/,
   );
-  // The page is a full entity page: the Administration section list is not kept beside it.
-  assert.match(
-    adminView,
-    /const isSpeciesPage = activeSection === 'species' && speciesTarget !== null;/,
-  );
-  assert.match(adminView, /\{isSpeciesPage \? null : \(\s*<AdminFlowNav/);
+
   assert.equal(fr.commonSpeciesCatalog, 'Espèces');
   assert.equal(en.commonSpeciesCatalog, 'Species');
   // The old "Fiche de l’espèce" eyebrow key is retired; the member page has its

@@ -1,4 +1,14 @@
 export const adminAccounts = {
+  manageAccountCountMany: {
+    fr: '{count} comptes',
+    en: '{count} accounts',
+    ja: '{count}件のアカウント',
+  },
+  manageAccountCountOne: {
+    fr: '{count} compte',
+    en: '{count} account',
+    ja: '{count}件のアカウント',
+  },
   manageAccountsTitle: {
     fr: 'Équipe et accès',
     en: 'Team and access',

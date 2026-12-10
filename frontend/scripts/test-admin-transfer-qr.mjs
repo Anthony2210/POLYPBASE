@@ -29,6 +29,7 @@ function administrationHarness(language = 'en', extraProps = {}) {
   );
   const overrides = {
     react: { ...React, ...hooks, useId: () => 'admin-donation-dialog' },
+    'src/components/AdminSectionNav.module.css.ts': { default: {} },
   };
   for (const name of [
     'AccountInvitationsPanel',
@@ -118,6 +119,7 @@ function administrationHarness(language = 'en', extraProps = {}) {
     profile: {
       id: 9,
       is_superuser: true,
+      admin_organization_ids: [1, 2],
       active_organization: { id: 1, name: 'Source' },
       organizations: [],
     },
@@ -636,7 +638,9 @@ test('Administration keys the donation page by account and institution and unmou
   context.after(h.cleanup);
   const sections = h.openSections();
   const oldKey = h.pageNode().key;
-  h.root.render({ profile: { id: 10, is_superuser: true, organizations: [] } });
+  h.root.render({
+    profile: { id: 10, is_superuser: true, admin_organization_ids: [1, 2] },
+  });
   assert.equal(h.pageNode().key, '10:1');
   assert.notEqual(h.pageNode().key, oldKey);
   for (const section of sections) section.unmount();

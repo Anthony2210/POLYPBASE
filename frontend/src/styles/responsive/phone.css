@@ -231,7 +231,6 @@
     flex-direction: column;
   }
 
-  .profile-identity-actions,
   .profile-sign-out {
     width: 100%;
   }
