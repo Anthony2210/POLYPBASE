@@ -153,9 +153,11 @@ function ActionRows({
                   {formatAuditDayLabel(entry.created_at)}{' '}
                 </span>
                 {formatAuditTime(entry.created_at)}
-              </time>{' '}
-              <ActionSummary entry={entry} onOpenBox={onOpenBox} t={t} />
-              <AuditPlannedWeekdayChange entry={entry} inline t={t} />
+              </time>
+              <span className={styles.summary}>
+                <ActionSummary entry={entry} onOpenBox={onOpenBox} t={t} />
+                <AuditPlannedWeekdayChange entry={entry} inline t={t} />
+              </span>
             </li>
           ),
         )}
