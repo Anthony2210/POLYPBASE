@@ -348,13 +348,13 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
         rule.start()
         self.addCleanup(rule.stop)
         today = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
-        # The measured page holds a record like the grown one, so the period
-        # computation runs in the same shape at every size.
+        # The short window has no chart records, so period reads are skipped.
+        # The wider window includes records and reads their temperature periods.
         BiologicalMeasurement.objects.create(
             box=self.box, measured_on=date(2025, 1, 1), polyp_count=0
         )
         self.overview(today)  # Initialize preferences before measuring.
-        with self.assertNumQueries(22):
+        with self.assertNumQueries(19):
             _, rows = self.overview(today, months=1)
         self.assertEqual(len(rows), 1)
         for number in range(2, 9):
@@ -362,7 +362,7 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
             BiologicalMeasurement.objects.create(
                 box=box, measured_on=date(2025, 1, 1), polyp_count=0
             )
-        with self.assertNumQueries(22):
+        with self.assertNumQueries(21):
             _, rows = self.overview(today, months=12)
         self.assertEqual(len(rows), 8)
         with self.assertNumQueries(20):

@@ -693,6 +693,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 )
             )
         shared_temperatures = request.query_params.get("temperature_format") == "shared"
+        chart_projection = request.query_params.get("projection") == "charts"
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
             BoxLocation.objects.filter(
@@ -730,12 +731,12 @@ class OverviewActiveBoxesAPIView(APIView):
                 "thermal_zone__name",
                 "thermal_zone__organization_id",
                 "organization_id",
-                "polyp_state_revision",
+                *(() if chart_projection else ("polyp_state_revision",)),
                 "planned_weekday",
                 "created_on",
             )
             .prefetch_related(
-                *current_state_prefetches(),
+                *(() if chart_projection else current_state_prefetches()),
                 Prefetch(
                     "locations", queryset=location_history, to_attr="overview_locations"
                 ),
@@ -773,20 +774,30 @@ class OverviewActiveBoxesAPIView(APIView):
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}
+        chain_days_by_box = defaultdict(list)
+        previous_days = {}
         measurements = BiologicalMeasurement.objects.canonical().filter(
             box_id__in=box_ids
         )
         if not complete_history:
-            # Metadata still covers the entire canonical history in a windowed response.
+            # Aggregate the one older anchor needed for each loaded chain instead
+            # of materialising all pre-window records and computing their periods.
             metadata = (
                 measurements.order_by()
                 .values("box_id")
-                .annotate(earliest=Min("measured_on"), tracked_count=Count("user_id"))
-                .values_list("box_id", "earliest", "tracked_count")
+                .annotate(
+                    earliest=Min("measured_on"),
+                    previous=Max(
+                        "measured_on", filter=Q(measured_on__lt=history_start_date)
+                    ),
+                    **({} if chart_projection else {"tracked_count": Count("user_id")}),
+                )
             )
-            for box_id, earliest, tracked_count in metadata:
-                earliest_measurement_by_box[box_id] = earliest
-                if tracked_count:
+            for row in metadata:
+                box_id = row["box_id"]
+                earliest_measurement_by_box[box_id] = row["earliest"]
+                previous_days[box_id] = row["previous"]
+                if row.get("tracked_count"):
                     app_tracked_box_ids.add(box_id)
             measurements = measurements.filter(measured_on__gte=history_start_date)
 
@@ -798,7 +809,7 @@ class OverviewActiveBoxesAPIView(APIView):
             "polyp_count",
             "ephyrae_count",
             "salinity_psu",
-            "user_id",
+            *(() if chart_projection or not complete_history else ("user_id",)),
         )
         for (
             box_id,
@@ -806,12 +817,13 @@ class OverviewActiveBoxesAPIView(APIView):
             polyp_count,
             ephyrae_count,
             salinity_psu,
-            user_id,
+            *author,
         ) in points:
+            chain_days_by_box[box_id].append(measured_on)
             if complete_history:
                 # The first chart point is also the earliest canonical measurement.
                 earliest_measurement_by_box.setdefault(box_id, measured_on)
-                if user_id is not None:
+                if author and author[0] is not None:
                     app_tracked_box_ids.add(box_id)
             measurements_by_box[box_id].append(
                 {
@@ -841,35 +853,17 @@ class OverviewActiveBoxesAPIView(APIView):
                 }
             )
 
-        # Period temperatures of the loaded records: one computation for the
-        # whole page, whatever the box and record counts. The chain needs every
-        # canonical record, not just the windowed page.
-        chain_days_by_box = defaultdict(list)
-        if complete_history:
-            for box_id, points in measurements_by_box.items():
-                chain_days_by_box[box_id] = [
-                    date.fromisoformat(point["date"]) for point in points
-                ]
-        else:
-            # The chain reaches before the window: one unwindowed query keeps
-            # the first loaded record's period anchored to its real previous
-            # record.
-            for box_id, measured_on in (
-                BiologicalMeasurement.objects.canonical()
-                .filter(box_id__in=box_ids)
-                .order_by()
-                .values_list("box_id", "measured_on")
-            ):
-                chain_days_by_box[box_id].append(measured_on)
         period_payloads_by_box = page_record_period_payloads(
-            boxes, chain_days_by_box, organization_ids, today=reference_date
+            boxes,
+            chain_days_by_box,
+            organization_ids,
+            today=reference_date,
+            previous_days=previous_days,
         )
         for box_id, points in measurements_by_box.items():
             payload_by_day = period_payloads_by_box.get(box_id, {})
-            for point in points:
-                point["period_temperature"] = payload_by_day.get(
-                    date.fromisoformat(point["date"])
-                )
+            for point, day in zip(points, chain_days_by_box[box_id], strict=True):
+                point["period_temperature"] = payload_by_day.get(day)
 
         per_box_status, planning = overview_weekly_status(
             boxes=boxes,
@@ -892,7 +886,7 @@ class OverviewActiveBoxesAPIView(APIView):
                             None
                             if shared_temperatures
                             else temperatures_by_zone.get(box.thermal_zone_id, []),
-                            box.id in app_tracked_box_ids,
+                            None if chart_projection else box.id in app_tracked_box_ids,
                             earliest_measurement_by_box.get(box.id),
                         ),
                         **per_box_status[box.id],
@@ -926,10 +920,11 @@ class OverviewActiveBoxesAPIView(APIView):
             # Shared Species reference, so the card can link to the member species page.
             "species_id": box.strain.species_id,
             "species_name": box.strain.species.scientific_name,
-            "species_id": box.strain.species_id,
             "strain_code": box.strain.code,
             "planned_weekday": box.planned_weekday,
-            "tracked_in_app": tracked_in_app,
+            **(
+                {"tracked_in_app": tracked_in_app} if tracked_in_app is not None else {}
+            ),
             "earliest_biological_measurement_on": (
                 earliest_measurement_on.isoformat()
                 if earliest_measurement_on is not None
@@ -956,7 +951,11 @@ class OverviewActiveBoxesAPIView(APIView):
                 ).data
             ],
             "movements": BoxMovementSerializer(box.overview_movements, many=True).data,
-            "current_polyp_state": resolve_current_polyp_state(box),
+            **(
+                {"current_polyp_state": resolve_current_polyp_state(box)}
+                if tracked_in_app is not None
+                else {}
+            ),
             "measurements": measurements,
             **(
                 {"temperatures": temperatures if zone else []}

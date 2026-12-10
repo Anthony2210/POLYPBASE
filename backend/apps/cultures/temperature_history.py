@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.db.models import (
     BigIntegerField,
+    Case,
     Count,
     Exists,
     F,
@@ -12,6 +13,7 @@ from django.db.models import (
     Q,
     Subquery,
     Value,
+    When,
 )
 from django.db.models.functions import Coalesce, TruncDate
 from django.db.models.lookups import Exact
@@ -257,6 +259,25 @@ def historical_reading_has_foreign_stay():
         output_field=BigIntegerField(),
     )
     return ~Exact(stay_organization, F(organization))
+
+
+def page_historical_reading_has_foreign_stay(organization_ids):
+    """Foreign-stay predicate for a batch of canonical (unmerged) box identities."""
+    # Keep the candidate set and exact attribution in the same SQL snapshot.
+    candidates = (
+        BoxLocation.objects.filter(box__organization_id__in=organization_ids)
+        .exclude(thermal_zone__organization_id=F("box__organization_id"))
+        .order_by()
+        .annotate(owner_id=Coalesce("box__merged_into_id", "box_id"))
+        .values("owner_id")
+    )
+    return Case(
+        When(
+            biological_measurement__box_id__in=candidates,
+            then=historical_reading_has_foreign_stay(),
+        ),
+        default=Value(False),
+    )
 
 
 def exclude_foreign_historical_readings(readings):
