@@ -24,30 +24,31 @@ def main():
     prepare_environment()
 
     with Service() as service:
-        import django
+        with database(service, "bootstrap"):
+            import django
 
-        django.setup()
+            django.setup()
 
-        from django.db import connections
-        from scripts import benchmark_overview_volume
+            from django.db import connections
+            from scripts import benchmark_overview_volume
 
-        service.create_runtime_role()
-        with database(service, "overview_progressive", owner="polypbase") as name:
-            try:
-                migrate_full_graph(service, name)
-                service.use_django_database(name)
-                benchmark_overview_volume.seed()
-                benchmark_overview_volume.progressive_sweep(
-                    Namespace(
-                        months=3,
-                        windowed=False,
-                        max_queries=18,
-                        runs=3,
-                        visible_boxes=4,
+            service.create_runtime_role()
+            with database(service, "overview_progressive", owner="polypbase") as name:
+                try:
+                    migrate_full_graph(service, name)
+                    service.use_django_database(name)
+                    benchmark_overview_volume.seed()
+                    benchmark_overview_volume.progressive_sweep(
+                        Namespace(
+                            months=3,
+                            windowed=False,
+                            max_queries=18,
+                            runs=3,
+                            visible_boxes=4,
+                        )
                     )
-                )
-            finally:
-                connections.close_all()
+                finally:
+                    connections.close_all()
 
 
 if __name__ == "__main__":
