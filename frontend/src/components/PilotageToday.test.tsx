@@ -37,10 +37,15 @@ const en = createTranslator('en');
 const get = vi.mocked(apiGet);
 const post = vi.mocked(apiPost);
 
-function box(id: number, overrides: Partial<TodayBox> = {}): TodayBox {
+type TodayBoxFixture = TodayBox & { local_code: string };
+
+function box(
+  id: number,
+  overrides: Partial<TodayBoxFixture> = {},
+): TodayBoxFixture {
   return {
     id,
-    local_code: `BOX-${id}`,
+    local_code: '',
     global_code: `DEMO-BOX-${id}`,
     thermal_zone: atlas,
     status: 'due_today',
@@ -52,8 +57,7 @@ const recorded = box(1, { status: 'recorded' });
 const due = box(2);
 const anotherDue = box(3);
 
-function action(id: number): PersonalAction {
-  const code = `DEMO-ACTION-BOX-${id}`;
+function action(id: number, globalCode: string): PersonalAction {
   return {
     id,
     user_identity: null,
@@ -73,7 +77,7 @@ function action(id: number): PersonalAction {
     business_details: { type: 'measurement' },
     box_reference: {
       id,
-      global_code: code,
+      global_code: globalCode,
       species_scientific_name: 'Demo species',
     },
     context: {},
@@ -181,10 +185,7 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   const user = userEvent.setup();
   const onOpenBox = vi.fn();
   const onOpenZone = vi.fn();
-  const globalOnly = box(5, {
-    local_code: '',
-    global_code: 'DEMO/BOX 5',
-  });
+  const globalOnly = box(5, { global_code: 'DEMO/BOX 5' });
   mockReads([
     box(6, { thermal_zone: null, status: 'recorded' }),
     box(4, { thermal_zone: boreal }),
@@ -208,8 +209,8 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   expect(meter.getAttribute('aria-valuenow')).toBe('1');
   expect(location.getByText('1 / 4')).toBeTruthy();
   expect(linkLabels(location.getByRole('list'))).toEqual([
-    'BOX-2',
-    'BOX-3',
+    'DEMO-BOX-2',
+    'DEMO-BOX-3',
     'DEMO/BOX 5',
   ]);
   expect(cards[0].getAttribute('data-complete')).toBe('false');
@@ -263,9 +264,9 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
   expect(more.textContent).toBe('+2');
   expect(more.getAttribute('aria-haspopup')).toBe('dialog');
   expect(linkLabels(card.getByRole('list'))).toEqual([
-    'BOX-2',
-    'BOX-3',
-    'BOX-4',
+    'DEMO-BOX-2',
+    'DEMO-BOX-3',
+    'DEMO-BOX-4',
   ]);
   expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -274,11 +275,11 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
   const close = within(dialog).getByRole('button', { name: en('close') });
   expect(document.activeElement).toBe(close);
   expect(linkLabels(dialog)).toEqual([
-    'BOX-2',
-    'BOX-3',
-    'BOX-4',
-    'BOX-5',
-    'BOX-6',
+    'DEMO-BOX-2',
+    'DEMO-BOX-3',
+    'DEMO-BOX-4',
+    'DEMO-BOX-5',
+    'DEMO-BOX-6',
   ]);
 
   await user.click(close);
@@ -296,7 +297,7 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
 
   await user.keyboard('{Enter}');
   const overflowBox = within(screen.getByRole('dialog')).getByRole('link', {
-    name: 'BOX-6',
+    name: 'DEMO-BOX-6',
   });
   expect(overflowBox.getAttribute('href')).toBe('/boxes/DEMO-BOX-6');
   await user.click(overflowBox);
@@ -304,11 +305,55 @@ it('opens +N with only remaining boxes and restores focus on close and cancel', 
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it.each(['location block', '+N dialog'] as const)(
+  'uses exact stored global codes for labels and links in the %s',
+  async (surface) => {
+    const user = userEvent.setup();
+    mockReads([
+      box(2, { global_code: 'TUB-NOR-1.001', local_code: 'BOX-1' }),
+      box(3, { global_code: 'CSO-JKA-4.010', local_code: 'BOX-2' }),
+      box(4, { global_code: 'AAL-FGU-12.100', local_code: 'BOX-3' }),
+      box(5, { global_code: 'ZZZ-DEMO-1.001', local_code: 'BOX-4' }),
+    ]);
+    renderWithLocale('en', (t) => today(t));
+
+    const card = within(
+      await screen.findByRole('article', { name: atlas.name }),
+    );
+    const expected = [
+      ['AAL-FGU-12.100', '/boxes/AAL-FGU-12.100'],
+      ['CSO-JKA-4.010', '/boxes/CSO-JKA-4.010'],
+      ['TUB-NOR-1.001', '/boxes/TUB-NOR-1.001'],
+    ];
+    let list = card.getByRole('list');
+    if (surface === '+N dialog') {
+      await user.click(card.getByRole('button'));
+      list = within(screen.getByRole('dialog', { name: atlas.name })).getByRole(
+        'list',
+      );
+      expected.push(['ZZZ-DEMO-1.001', '/boxes/ZZZ-DEMO-1.001']);
+    }
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual(expected);
+  },
+);
+
 it('keeps three compact actions available on desktop and links to the full profile actions', async () => {
   const user = userEvent.setup();
   const onOpenBox = vi.fn();
   const onOpenProfileActions = vi.fn();
-  mockReads([], [4, 3, 2, 1].map(action));
+  mockReads(
+    [],
+    [
+      action(4, 'TUB-NOR-1.001'),
+      action(3, 'CSO-JKA-4.010'),
+      action(2, 'AAL-FGU-12.100'),
+      action(1, 'DEMO-ACTION-BOX-1'),
+    ],
+  );
   // Simulate room for only two rows; the panel must make room for a third.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
@@ -332,11 +377,15 @@ it('keeps three compact actions available on desktop and links to the full profi
   const visibleRows = panel
     .getAllByRole('listitem')
     .filter((row) => !row.classList.contains(actionStyles.hidden));
+  const actionLinks = visibleRows.map((row) => within(row).getByRole('link'));
   expect(
-    visibleRows.map((row) => within(row).getByRole('link').textContent),
-  ).toEqual(['DEMO-ACTION-BOX-4', 'DEMO-ACTION-BOX-3', 'DEMO-ACTION-BOX-2']);
-  const actionLink = within(visibleRows[0]).getByRole('link');
-  expect(actionLink.getAttribute('href')).toBe('/boxes/DEMO-ACTION-BOX-4');
+    actionLinks.map((link) => [link.textContent, link.getAttribute('href')]),
+  ).toEqual([
+    ['TUB-NOR-1.001', '/boxes/TUB-NOR-1.001'],
+    ['CSO-JKA-4.010', '/boxes/CSO-JKA-4.010'],
+    ['AAL-FGU-12.100', '/boxes/AAL-FGU-12.100'],
+  ]);
+  const [actionLink] = actionLinks;
   await user.click(actionLink);
   expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(4);
 
@@ -393,7 +442,7 @@ it('reads each endpoint once per desktop mount and shows all done after recordin
   }
 
   const home = renderHome();
-  await screen.findByRole('link', { name: due.local_code });
+  await screen.findByRole('link', { name: due.global_code });
   expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('0');
   await actionsPanel().findByText(en('profileActionsEmpty'));
   expect(requestedPaths()).toEqual([todayPath, actionsPath]);

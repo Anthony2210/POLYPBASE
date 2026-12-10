@@ -458,6 +458,29 @@ for (const isPhoneLayout of [false, true]) {
     );
   });
 
+  test(`recent access displays exact stored global codes (phone=${isPhoneLayout})`, () => {
+    const codes = ['TUB-NOR-1.001', 'CSO-JKA-4.010', 'AAL-FGU-12.100'];
+    const boxes = codes.map((code, index) => ({
+      ...sampleBoxes[0],
+      id: index + 1,
+      global_code: code,
+      local_code: `BOX-${index + 1}`,
+    }));
+    const tree = boxFunctions.RecentAccessList({
+      boxes,
+      isPhoneLayout,
+      onSelectBox: noop,
+      t,
+    });
+    const buttons = nodes(tree, (node) => node.type === 'button');
+    assert.equal(buttons.length, codes.length);
+    buttons.forEach((button, index) => {
+      const row = renderToStaticMarkup(button);
+      assert.ok(row.includes(`>${codes[index]}<`));
+      assert.ok(!row.includes(boxes[index].local_code));
+    });
+  });
+
   test(`real recent access preserves empty feedback, input ordering and responsive chevrons (phone=${isPhoneLayout})`, () => {
     const selections = [];
     const props = {

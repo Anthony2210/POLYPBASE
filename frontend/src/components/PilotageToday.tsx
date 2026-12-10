@@ -36,12 +36,7 @@ function groupByLocation(boxes: TodayBox[], locale: string) {
     groups.set(id, location);
   }
   for (const { boxes: rows } of groups.values()) {
-    rows.sort((a, b) =>
-      (a.local_code || a.global_code).localeCompare(
-        b.local_code || b.global_code,
-        locale,
-      ),
-    );
+    rows.sort((a, b) => a.global_code.localeCompare(b.global_code, locale));
   }
   return [...groups.values()].sort(
     (a, b) =>

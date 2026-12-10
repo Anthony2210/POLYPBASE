@@ -7,7 +7,7 @@ import styles from './TodayLocationCard.module.css';
 
 export type TodayBox = {
   id: number;
-  local_code: string;
+
   global_code: string;
   thermal_zone: { id: number; name: string } | null;
   status: 'due_today' | 'recorded';
@@ -39,7 +39,7 @@ function BoxList({
               followEntityLink(event, () => onOpenBox(box.id))
             }
           >
-            {box.local_code || box.global_code}
+            {box.global_code}
           </a>
         </li>
       ))}
