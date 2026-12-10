@@ -57,9 +57,11 @@ gets `[]`.
 For a full Overview response (not `planning_only=1`), clients can opt in with
 `temperature_format=shared`. The response omits `results[].temperatures` and
 returns `temperatures_by_zone` at the top level, keyed by the string form of
-the visible current `thermal_zone.id`. Each entry is the same ordered array of
-`{date, average_temperature_c}` points as in the default response. Zones without
-points have no entry; a missing entry or a null `thermal_zone` decodes to `[]`.
+the visible current `thermal_zone.id`. The ordinary shared response retains its
+ordered `{date, average_temperature_c}` points. Progressive chart batches add
+min/max bounds and probe-source flags used by the chart. Zones without points
+have no entry in an ordinary response and an empty array in a chart batch; a
+missing entry or a null `thermal_zone` decodes to `[]`.
 Only zones already visible on the returned boxes can contribute temperatures.
 The flag changes neither the temperature window nor the per-box measurements,
 locations, markers, or planning. The default response is unchanged.
@@ -96,21 +98,29 @@ shape for other callers.
 The page then sends `chart_batch=1&projection=charts` requests with up to 25 box
 IDs. The server filters those IDs through the active institution's active,
 unmerged boxes and returns only their chart history and markers; weekly planning
-is not recomputed for each batch. The first successful batch also returns the
-shared daily-temperature series for the visible zones of all active boxes.
-Later batches omit that series, which the page reuses by zone. Each selected box
-is returned once, so batches do not repeat its measurement, location, movement,
-or marker projection. The ordinary endpoint response remains unchanged.
+is not recomputed for each batch. Each chart batch returns the shared daily-
+temperature series for zones needed by its boxes that the client does not
+already hold. The client sends those known
+zone IDs with each batch; it serializes requests until the filtered page's zone
+series are all available, then allows up to two batches in flight. This prevents
+concurrent requests from recomputing the same zone series. A chart is rendered
+only after its chart history and current-zone series arrive together. Each
+selected box is returned once, so batches do not repeat its measurement,
+location, movement, or marker projection. The ordinary endpoint response remains
+unchanged.
 
-The batch query budget target is at most 18 queries per request on the synthetic
-100-box fixture; the page planning response is measured separately. **Not
-verified:** the progressive query budget and the requirement that total server
-time stays within 1.2x the single chart request have not yet been measured. Run
-the synthetic `--progressive` benchmark before treating either target as met. It
-reports the planning response, first batch, all-batch server-time sum,
-request/query counts, a single-response comparison, and chart input digest
-parity. Its server timings do not include browser rendering, HTTP, or network
-latency.
+The batch query budget is at most 18 queries per request on the synthetic
+100-box fixture; the planning response is measured separately. The progressive
+benchmark reports its planning response, first visible batch with temperature,
+all-batch server-time sum, query counts per request, request count, single-chart
+comparison, and chart input digest parity. It does not assert wall-clock timing;
+server timings exclude browser rendering, HTTP, and network latency. The opt-in
+`overview_progressive` input on the CI `workflow_dispatch` runs the same 100-box
+fixture on its attested disposable PostgreSQL 18 service and prints measurements
+to the workflow log.
+
+**Not verified:** the total progressive server-time ratio has not yet been
+measured on the CI PostgreSQL fixture.
 
 ## Real-volume performance sweep
 
@@ -212,6 +222,18 @@ organization. Replace the numeric examples with local IDs. Omit
 ```sh
 uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --chart-projection
 ```
+
+To measure the progressive requests on the same authorized local copy, run this
+exact command with the owner's local user and organization IDs:
+
+```sh
+uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --progressive
+```
+
+The progressive mode compares the single chart projection with the planning
+response and visible-first batches, including the temperature series each batch
+returns. It reports per-request query counts and total server time without
+printing response data. This command was not run as part of this change.
 
 This command does not create a session or make writes. It accepts only two
 targets: the PR's synthetic `subculture_qa` database with its fixture-written

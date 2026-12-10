@@ -2,6 +2,8 @@
 
 import argparse
 import gzip
+import hashlib
+import json
 import logging
 import os
 import re
@@ -21,6 +23,7 @@ from apps.accounts.prodcopy_server import (
     require_local_prodcopy_server,
     server_facts,
 )
+from apps.cultures.api_views import OverviewActiveBoxesAPIView
 
 
 LOCAL_ADDRESSES = {"localhost": "127.0.0.1", "127.0.0.1": "127.0.0.1", "::1": "::1"}
@@ -105,7 +108,7 @@ def _require_allowed_target(cursor):
     raise _BenchmarkRefusal(TARGET_ERROR)
 
 
-def _measure(db, user_id, organization_id, chart_projection):
+def _measure(db, user_id, organization_id, chart_projection, request_params=None):
     user = get_user_model()._default_manager.filter(pk=user_id, is_active=True).first()
     if user is None:
         raise _BenchmarkRefusal(ACCESS_ERROR)
@@ -115,6 +118,7 @@ def _measure(db, user_id, organization_id, chart_projection):
     params = {"months": 3, "history": "full", "temperature_format": "shared"}
     if chart_projection:
         params["projection"] = "charts"
+    params.update(request_params or {})
     request = APIRequestFactory().get(
         path,
         params,
@@ -152,16 +156,167 @@ def _measure(db, user_id, organization_id, chart_projection):
     start_gzip = perf_counter()
     gzip_bytes = len(gzip.compress(raw, compresslevel=6, mtime=0))
     gzip_ms = (perf_counter() - start_gzip) * 1000
+    return {
+        "total_ms": (rendered - start) * 1000,
+        "sql_ms": sql_seconds * 1000,
+        "dispatch_ms": (dispatched - start) * 1000,
+        "render_ms": (rendered - dispatched) * 1000,
+        "gzip_ms": gzip_ms,
+        "queries": queries,
+        "raw_bytes": len(raw),
+        "gzip_bytes": gzip_bytes,
+        "payload": json.loads(raw),
+    }
+
+
+def _format_measurement(result):
     return (
-        f"total_ms={(rendered - start) * 1000:.3f} sql_ms={sql_seconds * 1000:.3f} "
-        f"dispatch_ms={(dispatched - start) * 1000:.3f} "
-        f"render_ms={(rendered - dispatched) * 1000:.3f} "
-        f"gzip_ms={gzip_ms:.3f} queries={queries} "
-        f"raw_bytes={len(raw)} gzip_bytes={gzip_bytes}"
+        f"total_ms={result['total_ms']:.3f} sql_ms={result['sql_ms']:.3f} "
+        f"dispatch_ms={result['dispatch_ms']:.3f} "
+        f"render_ms={result['render_ms']:.3f} "
+        f"gzip_ms={result['gzip_ms']:.3f} queries={result['queries']} "
+        f"raw_bytes={result['raw_bytes']} gzip_bytes={result['gzip_bytes']}"
     )
 
 
-def _run_local(db, address, user_id, organization_id, chart_projection):
+def _chart_digest(payload):
+    normalized = json.loads(json.dumps(payload))
+    shared = normalized.pop("temperatures_by_zone", None)
+    for box in normalized["results"]:
+        box.pop("tracked_in_app", None)
+        box.pop("current_polyp_state", None)
+        if shared is not None:
+            zone = box["thermal_zone"]
+            points = shared.get(str(zone["id"]), []) if zone else []
+            box["temperatures"] = [
+                {
+                    "date": point["date"],
+                    "average_temperature_c": point["average_temperature_c"],
+                }
+                for point in points
+            ]
+    normalized["results"].sort(key=lambda box: box["id"])
+    return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
+
+
+def _measure_progressive(db, user_id, organization_id, visible_boxes):
+    single = _measure(db, user_id, organization_id, True)
+    page = _measure(
+        db,
+        user_id,
+        organization_id,
+        False,
+        {"planning_only": "1", "projection": "page"},
+    )
+    page_payload = page["payload"]
+    page_boxes = {box["id"]: box for box in page_payload["results"]}
+    ordered_ids = list(page_boxes)
+    visible_ids = ordered_ids[:visible_boxes]
+    batch_ids = [visible_ids] if visible_ids else []
+    remaining = ordered_ids[len(visible_ids) :]
+    batch_size = OverviewActiveBoxesAPIView.chart_batch_size
+    batch_ids.extend(
+        remaining[offset : offset + batch_size]
+        for offset in range(0, len(remaining), batch_size)
+    )
+
+    known_series = {}
+    batches = []
+    for ids in batch_ids:
+        zone_ids = {
+            page_boxes[box_id]["thermal_zone"]["id"]
+            for box_id in ids
+            if page_boxes[box_id]["thermal_zone"] is not None
+        }
+        known_zone_ids = sorted(zone_ids & known_series.keys())
+        batch = _measure(
+            db,
+            user_id,
+            organization_id,
+            False,
+            {
+                "projection": "charts",
+                "chart_batch": "1",
+                "box_ids": ",".join(str(box_id) for box_id in ids),
+                "known_zone_ids": ",".join(str(zone_id) for zone_id in known_zone_ids),
+            },
+        )
+        known_series.update(batch["payload"]["temperatures_by_zone"])
+        batches.append(batch)
+
+    charts_by_id = {
+        box["id"]: box for batch in batches for box in batch["payload"]["results"]
+    }
+    identity_fields = (
+        "id",
+        "global_code",
+        "species_id",
+        "species_name",
+        "strain_code",
+        "planned_weekday",
+        "thermal_zone",
+    )
+    assembled = {
+        "months": page_payload["months"],
+        "history_start_date": page_payload["history_start_date"],
+        "history_end_date": page_payload["history_end_date"],
+        "complete_history": page_payload["complete_history"],
+        "temperatures_by_zone": known_series,
+        "results": [
+            {
+                **{field: page_boxes[box_id][field] for field in identity_fields},
+                **charts_by_id[box_id],
+            }
+            for box_id in ordered_ids
+        ],
+    }
+    baseline_digest = _chart_digest(single["payload"])
+    progressive_digest = _chart_digest(assembled)
+    if baseline_digest != progressive_digest:
+        raise _BenchmarkRefusal(BENCHMARK_ERROR)
+
+    measured = [page, *batches]
+    first_batch = batches[0] if batches else None
+    total_ms = sum(request["total_ms"] for request in measured)
+    return json.dumps(
+        {
+            "single_request_ms": round(single["total_ms"], 3),
+            "first_render_response_ms": round(page["total_ms"], 3),
+            "first_visible_batch_with_temperature_ms": (
+                round(first_batch["total_ms"], 3) if first_batch else None
+            ),
+            "time_to_first_visible_batch_with_temperature_ms": round(
+                page["total_ms"] + (first_batch["total_ms"] if first_batch else 0),
+                3,
+            ),
+            "all_batch_server_ms": round(
+                sum(batch["total_ms"] for batch in batches), 3
+            ),
+            "total_progressive_server_ms": round(total_ms, 3),
+            "server_time_ratio": round(total_ms / single["total_ms"], 3),
+            "progressive_request_count": len(measured),
+            "comparison_single_request_count": 1,
+            "batch_count": len(batches),
+            "visible_box_count": len(visible_ids),
+            "query_count_total": sum(request["queries"] for request in measured),
+            "comparison_single_queries": single["queries"],
+            "planning_queries": page["queries"],
+            "batch_queries": [batch["queries"] for batch in batches],
+            "chart_digest_match": True,
+        },
+        sort_keys=True,
+    )
+
+
+def _run_local(
+    db,
+    address,
+    user_id,
+    organization_id,
+    chart_projection,
+    progressive=False,
+    visible_boxes=4,
+):
     config = db.settings_dict
     options = config["OPTIONS"]
     # Pin localhost to a numeric loopback address without depending on DNS.
@@ -181,7 +336,14 @@ def _run_local(db, address, user_id, organization_id, chart_projection):
                     raise
                 except Exception:
                     raise _BenchmarkRefusal(LOCAL_ERROR) from None
-            result = _measure(db, user_id, organization_id, chart_projection)
+            if progressive:
+                result = _measure_progressive(
+                    db, user_id, organization_id, visible_boxes
+                )
+            else:
+                result = _format_measurement(
+                    _measure(db, user_id, organization_id, chart_projection)
+                )
             transaction.set_rollback(True, using=db.alias)
         return result
     finally:
@@ -204,8 +366,24 @@ class Command(BaseCommand):
             action="store_true",
             help="Use the Overview page's chart projection.",
         )
+        parser.add_argument(
+            "--progressive",
+            action="store_true",
+            help="Measure planning, visible-first chart batches, and parity.",
+        )
+        parser.add_argument(
+            "--visible-boxes",
+            type=int,
+            default=4,
+            help="Model initially visible boxes (default: 4).",
+        )
 
     def handle(self, *args, **options):
+        visible_boxes = options["visible_boxes"]
+        if not 1 <= visible_boxes <= OverviewActiveBoxesAPIView.chart_batch_size:
+            raise CommandError(
+                "--visible-boxes must be between 1 and the chart batch size."
+            )
         previous_logging_level = logging.root.manager.disable
         logging.disable(max(previous_logging_level, logging.CRITICAL))
         try:
@@ -219,6 +397,8 @@ class Command(BaseCommand):
                     user_id,
                     organization_id,
                     options["chart_projection"],
+                    options["progressive"],
+                    visible_boxes,
                 )
         except _BenchmarkRefusal as error:
             raise CommandError(str(error)) from None
