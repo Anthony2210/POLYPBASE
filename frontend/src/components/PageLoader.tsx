@@ -40,6 +40,20 @@ function Panel({
   return <div className={`loader-panel ${className}`.trim()}>{children}</div>;
 }
 
+export function InlineChartLoader({ label }: { label: string }) {
+  return (
+    <div className="overview-mini-chart">
+      <div className="overview-chart-placeholder" aria-busy="true">
+        <span className="sr-only" role="status">
+          {label}
+        </span>
+        <span className="loader-block is-tabs" aria-hidden="true" />
+        <span className="loader-block is-chart" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
 export default function PageLoader({
   label = 'Chargement',
   variant,

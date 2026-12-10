@@ -909,6 +909,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   const overviewHooks = {
     useState: (initial) => [initial, () => {}],
     useMemo: (factory) => factory(),
+    useRef: (initial) => ({ current: initial }),
     useEffect() {},
   };
   const overview = loadOverview({

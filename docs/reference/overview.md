@@ -83,6 +83,35 @@ The shared period selector shows the selected dates next to the slider. It
 keeps the accessible period label but no longer displays a caption; the unused
 `chartFullHistory` translation was retired.
 
+## Progressive page and chart data
+
+The Overview page first requests `planning_only=1&projection=page`. This returns
+counters, per-box planning status, codes, species, the current visible zone, and
+minimum/maximum biological dates used by the page's grouping and sort order. It
+contains no chart points, movement history, or temperature series, so the cards,
+edit controls, and print action can render before chart history arrives. The
+existing `planning_only=1` response without `projection=page` retains its compact
+shape for other callers.
+
+The page then sends `chart_batch=1&projection=charts` requests with up to 25 box
+IDs. The server filters those IDs through the active institution's active,
+unmerged boxes and returns only their chart history and markers; weekly planning
+is not recomputed for each batch. The first successful batch also returns the
+shared daily-temperature series for the visible zones of all active boxes.
+Later batches omit that series, which the page reuses by zone. Each selected box
+is returned once, so batches do not repeat its measurement, location, movement,
+or marker projection. The ordinary endpoint response remains unchanged.
+
+The batch query budget target is at most 18 queries per request on the synthetic
+100-box fixture; the page planning response is measured separately. **Not
+verified:** the progressive query budget and the requirement that total server
+time stays within 1.2x the single chart request have not yet been measured. Run
+the synthetic `--progressive` benchmark before treating either target as met. It
+reports the planning response, first batch, all-batch server-time sum,
+request/query counts, a single-response comparison, and chart input digest
+parity. Its server timings do not include browser rendering, HTTP, or network
+latency.
+
 ## Real-volume performance sweep
 
 The Overview page also requests `projection=charts`. This omits only
@@ -110,6 +139,7 @@ pg_ctl -D .venv/overview-pg -l .venv/overview-pg.log -o '-p 55439 -h 127.0.0.1' 
 createdb -h 127.0.0.1 -p 55439 -U subculture_qa subculture_qa
 uv run --no-sync python scripts/benchmark_overview_volume.py --seed
 uv run --no-sync python scripts/benchmark_overview_volume.py --chart-projection --max-queries 18 --runs 5 --profile --explain
+uv run --no-sync python scripts/benchmark_overview_volume.py --progressive --max-queries 18 --runs 5
 pg_ctl -D .venv/overview-pg -m fast stop
 ```
 

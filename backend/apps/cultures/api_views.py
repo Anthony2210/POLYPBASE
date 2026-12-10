@@ -52,7 +52,6 @@ from apps.measurements.models import (
     DailyTemperature,
     Probe,
     SalinityMeasurement,
-    TemperatureMeasurement,
 )
 from apps.measurements.probe_readings import zone_probe_monitoring
 from apps.measurements.thermal_control import with_latest_probe_observations
@@ -657,22 +656,77 @@ def _active_overview_boxes(organization_ids, today, tz, *, today_only=False):
     return boxes.annotate(**annotations)
 
 
-def _overview_planning_payload(*, organization_ids, today, tz, active_boxes):
-    boxes = list(active_boxes.only("planned_weekday", "created_on").order_by("pk"))
+def _overview_planning_payload(
+    *, organization_ids, today, tz, active_boxes, include_page_metadata=False
+):
+    boxes = active_boxes
+    if include_page_metadata:
+        measurement_dates = BiologicalMeasurement.objects.canonical().filter(
+            box_id=OuterRef("pk")
+        )
+        earliest_measurement = (
+            measurement_dates.order_by()
+            .values("box_id")
+            .annotate(earliest=Min("measured_on"))
+            .values("earliest")[:1]
+        )
+        latest_measurement = (
+            measurement_dates.order_by()
+            .values("box_id")
+            .annotate(latest=Max("measured_on"))
+            .values("latest")[:1]
+        )
+        boxes = boxes.select_related("strain__species", "thermal_zone").annotate(
+            earliest_biological_measurement_on=Subquery(earliest_measurement),
+            latest_biological_measurement_on=Subquery(latest_measurement),
+        )
+        boxes = boxes.only(
+            "global_code",
+            "organization_id",
+            "strain__code",
+            "strain__species__scientific_name",
+            "thermal_zone__name",
+            "thermal_zone__organization_id",
+            "planned_weekday",
+            "created_on",
+        )
+    else:
+        boxes = boxes.only("planned_weekday", "created_on")
+    boxes = list(boxes.order_by("pk"))
     per_box_status, planning = overview_weekly_status(
         boxes=boxes, organization_ids=organization_ids, today=today, tz=tz
     )
-    return {
-        "planning": planning,
-        "results": [
-            {
-                "id": box.pk,
-                "planned_weekday": box.planned_weekday,
-                **per_box_status[box.pk],
-            }
-            for box in boxes
-        ],
-    }
+    results = []
+    for box in boxes:
+        result = {
+            "id": box.pk,
+            "planned_weekday": box.planned_weekday,
+            **per_box_status[box.pk],
+        }
+        if include_page_metadata:
+            zone = visible_zone(box.thermal_zone, box.organization_id)
+            latest = box.latest_biological_measurement_on
+            result.update(
+                {
+                    "global_code": box.global_code,
+                    "species_id": box.strain.species_id,
+                    "species_name": box.strain.species.scientific_name,
+                    "strain_code": box.strain.code,
+                    "thermal_zone": (
+                        {"id": zone.id, "name": zone.name} if zone else None
+                    ),
+                    "earliest_biological_measurement_on": (
+                        box.earliest_biological_measurement_on.isoformat()
+                        if box.earliest_biological_measurement_on is not None
+                        else None
+                    ),
+                    "latest_biological_measurement_on": (
+                        latest.isoformat() if latest is not None else None
+                    ),
+                }
+            )
+        results.append(result)
+    return {"planning": planning, "results": results}
 
 
 def _overview_next_planned_day(*, today, organization_ids):
@@ -739,7 +793,9 @@ def _overview_today_payload(*, today, active_boxes, organization_ids):
 
 
 class OverviewActiveBoxesAPIView(APIView):
-    """Return active boxes with biological history, recent temperatures and movements."""
+    """Return authorized active boxes and their Overview data projections."""
+
+    chart_batch_size = 25
 
     def get(self, request):
         months = self._get_months(request)
@@ -750,9 +806,19 @@ class OverviewActiveBoxesAPIView(APIView):
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
         today_only = request.query_params.get("today_only") == "1"
-        active_boxes = _active_overview_boxes(
-            organization_ids, reference_date, server_tz, today_only=today_only
-        )
+        chart_batch = request.query_params.get("chart_batch") == "1"
+        if chart_batch:
+            requested_box_ids = self._get_chart_batch_box_ids(request)
+            active_boxes = Box.objects.filter(
+                organization_id__in=organization_ids,
+                status=Box.Status.ACTIVE,
+                merged_into__isnull=True,
+                pk__in=requested_box_ids,
+            )
+        else:
+            active_boxes = _active_overview_boxes(
+                organization_ids, reference_date, server_tz, today_only=today_only
+            )
         if today_only:
             return Response(
                 _overview_today_payload(
@@ -762,15 +828,37 @@ class OverviewActiveBoxesAPIView(APIView):
                 )
             )
         if request.query_params.get("planning_only") == "1":
+            include_page_metadata = request.query_params.get("projection") == "page"
+            planning_payload = _overview_planning_payload(
+                organization_ids=organization_ids,
+                today=reference_date,
+                tz=server_tz,
+                active_boxes=active_boxes,
+                include_page_metadata=include_page_metadata,
+            )
+            if not include_page_metadata:
+                return Response(planning_payload)
             return Response(
-                _overview_planning_payload(
-                    organization_ids=organization_ids,
-                    today=reference_date,
-                    tz=server_tz,
-                    active_boxes=active_boxes,
-                )
+                {
+                    "months": months,
+                    "history_start_date": history_start_date.isoformat(),
+                    "history_end_date": reference_date.isoformat(),
+                    "complete_history": complete_history,
+                    **planning_payload,
+                }
+            )
+        if chart_batch and request.query_params.get("projection") != "charts":
+            raise DRFValidationError(
+                {"projection": "Chart batches require projection=charts."}
             )
         shared_temperatures = request.query_params.get("temperature_format") == "shared"
+        if chart_batch and not shared_temperatures:
+            raise DRFValidationError(
+                {"temperature_format": "Chart batches require shared temperatures."}
+            )
+        include_shared_temperatures = not chart_batch or (
+            request.query_params.get("include_shared_temperatures") == "1"
+        )
         chart_projection = request.query_params.get("projection") == "charts"
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
@@ -832,6 +920,17 @@ class OverviewActiveBoxesAPIView(APIView):
             for box in boxes
             if visible_zone(box.thermal_zone, box.organization_id) is not None
         }
+        if chart_batch and include_shared_temperatures:
+            zone_ids = set(
+                Box.objects.filter(
+                    organization_id__in=organization_ids,
+                    status=Box.Status.ACTIVE,
+                    merged_into__isnull=True,
+                    thermal_zone__organization_id__in=organization_ids,
+                )
+                .values_list("thermal_zone_id", flat=True)
+                .distinct()
+            )
         # Same historical transitions as box history, batched per institution, so
         # the Overview draws the same reconstructed movement markers.
         transitions_by_box = defaultdict(list)
@@ -913,23 +1012,24 @@ class OverviewActiveBoxesAPIView(APIView):
             )
 
         temperatures_by_zone = defaultdict(list)
-        temperatures = (
-            DailyTemperature.objects.filter(
-                thermal_zone_id__in=zone_ids,
-                thermal_zone__organization_id__in=organization_ids,
-                date__gte=history_start_date,
-                date__lte=reference_date,
+        if include_shared_temperatures:
+            temperatures = (
+                DailyTemperature.objects.filter(
+                    thermal_zone_id__in=zone_ids,
+                    thermal_zone__organization_id__in=organization_ids,
+                    date__gte=history_start_date,
+                    date__lte=reference_date,
+                )
+                .order_by("thermal_zone_id", "date")
+                .values_list("thermal_zone_id", "date", "average_temperature_c")
             )
-            .order_by("thermal_zone_id", "date")
-            .values_list("thermal_zone_id", "date", "average_temperature_c")
-        )
-        for zone_id, sample_date, average_temperature_c in temperatures:
-            temperatures_by_zone[zone_id].append(
-                {
-                    "date": sample_date.isoformat(),
-                    "average_temperature_c": float(average_temperature_c),
-                }
-            )
+            for zone_id, sample_date, average_temperature_c in temperatures:
+                temperatures_by_zone[zone_id].append(
+                    {
+                        "date": sample_date.isoformat(),
+                        "average_temperature_c": float(average_temperature_c),
+                    }
+                )
 
         period_payloads_by_box = page_record_period_payloads(
             boxes,
@@ -942,6 +1042,49 @@ class OverviewActiveBoxesAPIView(APIView):
             payload_by_day = period_payloads_by_box.get(box_id, {})
             for point, day in zip(points, chain_days_by_box[box_id], strict=True):
                 point["period_temperature"] = payload_by_day.get(day)
+
+        if chart_batch:
+            results = []
+            for box in boxes:
+                payload = self._box_payload(
+                    box,
+                    measurements_by_box[box.id],
+                    None,
+                    None,
+                    earliest_measurement_by_box.get(box.id),
+                )
+                results.append(
+                    {
+                        "id": box.id,
+                        "earliest_biological_measurement_on": payload[
+                            "earliest_biological_measurement_on"
+                        ],
+                        "locations": payload["locations"],
+                        "movements": payload["movements"],
+                        "measurements": payload["measurements"],
+                        "historical_transitions": transitions_by_box.get(box.id, []),
+                        "lifecycle_events": lifecycle_by_box.get(box.id, []),
+                    }
+                )
+            return Response(
+                {
+                    "months": months,
+                    "history_start_date": history_start_date.isoformat(),
+                    "history_end_date": reference_date.isoformat(),
+                    "complete_history": complete_history,
+                    "results": results,
+                    **(
+                        {
+                            "temperatures_by_zone": {
+                                str(zone_id): values
+                                for zone_id, values in temperatures_by_zone.items()
+                            }
+                        }
+                        if include_shared_temperatures
+                        else {}
+                    ),
+                }
+            )
 
         per_box_status, planning = overview_weekly_status(
             boxes=boxes,
@@ -980,6 +1123,29 @@ class OverviewActiveBoxesAPIView(APIView):
                 ),
             }
         )
+
+    def _get_chart_batch_box_ids(self, request):
+        raw_ids = request.query_params.get("box_ids", "")
+        parts = raw_ids.split(",") if raw_ids else []
+        invalid_parts = any(
+            not part.isascii() or not part.isdigit() or len(part) > 19 for part in parts
+        )
+        box_ids = [] if invalid_parts else [int(part) for part in parts]
+        if (
+            not parts
+            or len(parts) > self.chart_batch_size
+            or invalid_parts
+            or any(box_id <= 0 or box_id > 2**63 - 1 for box_id in box_ids)
+            or len(set(box_ids)) != len(box_ids)
+        ):
+            raise DRFValidationError(
+                {
+                    "box_ids": (
+                        f"Provide 1 to {self.chart_batch_size} distinct positive box IDs."
+                    )
+                }
+            )
+        return box_ids
 
     def _get_months(self, request):
         try:

@@ -368,6 +368,181 @@ def sweep(args):
                 print("\n".join(row[0] for row in cursor))
 
 
+def progressive_sweep(args):
+    from django.contrib.auth import get_user_model
+    from django.db import connection
+    from rest_framework.test import APIRequestFactory, force_authenticate
+
+    from apps.cultures.api_views import OverviewActiveBoxesAPIView
+    from apps.organizations.models import Organization
+
+    user = get_user_model().objects.get(username="synthetic_overview")
+    org = Organization.objects.get(name="Synthetic Overview")
+    factory = APIRequestFactory()
+    view = OverviewActiveBoxesAPIView.as_view()
+    batch_size = OverviewActiveBoxesAPIView.chart_batch_size
+
+    def execute(params):
+        query_times = []
+
+        def timed(execute_query, sql, query_params, many, context):
+            started = perf_counter()
+            try:
+                return execute_query(sql, query_params, many, context)
+            finally:
+                query_times.append(perf_counter() - started)
+
+        request = factory.get(
+            "/api/overview/active-boxes/",
+            params,
+            HTTP_X_ORGANIZATION_ID=str(org.pk),
+        )
+        force_authenticate(request, user=user)
+        with (
+            patch("apps.cultures.api_views.timezone.localdate", return_value=TODAY),
+            patch(
+                "apps.cultures.historical_location_transitions.RULE_ORGANIZATION_ID",
+                org.pk,
+            ),
+            patch.dict(
+                "apps.cultures.historical_location_transitions.SOURCES",
+                {"synthetic.xlsx": (None, "0" * 64)},
+            ),
+        ):
+            started = perf_counter()
+            with connection.execute_wrapper(timed):
+                response = view(request)
+                response.render()
+            elapsed = perf_counter() - started
+        if response.status_code != 200:
+            raise SystemExit(f"Overview returned HTTP {response.status_code}.")
+        if args.max_queries is not None and len(query_times) > args.max_queries:
+            raise SystemExit(
+                f"Overview request used {len(query_times)} queries; "
+                f"budget is {args.max_queries}."
+            )
+        raw = response.content
+        return {
+            "payload": json.loads(raw),
+            "total_ms": elapsed * 1000,
+            "queries": len(query_times),
+            "sql_ms": sum(query_times) * 1000,
+            "raw_bytes": len(raw),
+            "gzip_bytes": len(gzip.compress(raw, compresslevel=6)),
+        }
+
+    def chart_digest(payload):
+        result = json.loads(json.dumps(payload))
+        shared = result.pop("temperatures_by_zone", None)
+        for box in result["results"]:
+            box.pop("tracked_in_app", None)
+            box.pop("current_polyp_state", None)
+            if shared is not None:
+                zone = box["thermal_zone"]
+                box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
+        result["results"].sort(key=lambda box: box["id"])
+        return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+
+    base_params = {"months": args.months, "temperature_format": "shared"}
+    if not args.windowed:
+        base_params["history"] = "full"
+    single = {**base_params, "projection": "charts"}
+    planning = {
+        "months": args.months,
+        "planning_only": "1",
+        "projection": "page",
+    }
+    if not args.windowed:
+        planning["history"] = "full"
+
+    for _ in range(args.runs):
+        baseline = execute(single)
+        page = execute(planning)
+        ids = [box["id"] for box in page["payload"]["results"]]
+        visible_ids = ids[: args.visible_boxes]
+        batch_ids = [visible_ids]
+        remaining_ids = ids[len(visible_ids) :]
+        batch_ids.extend(
+            remaining_ids[offset : offset + batch_size]
+            for offset in range(0, len(remaining_ids), batch_size)
+        )
+        batches = []
+        temperature_series = None
+        for box_ids in batch_ids:
+            batch_params = {
+                **base_params,
+                "projection": "charts",
+                "chart_batch": "1",
+                "box_ids": ",".join(str(box_id) for box_id in box_ids),
+            }
+            if temperature_series is None:
+                batch_params["include_shared_temperatures"] = "1"
+            result = execute(batch_params)
+            if "temperatures_by_zone" in result["payload"]:
+                temperature_series = result["payload"]["temperatures_by_zone"]
+            batches.append(result)
+        if temperature_series is None:
+            temperature_series = {}
+
+        page_payload = page["payload"]
+        chart_by_id = {
+            box["id"]: box for batch in batches for box in batch["payload"]["results"]
+        }
+        assembled = {
+            "months": page_payload["months"],
+            "history_start_date": page_payload["history_start_date"],
+            "history_end_date": page_payload["history_end_date"],
+            "complete_history": page_payload["complete_history"],
+            "planning": page_payload["planning"],
+            "temperatures_by_zone": temperature_series,
+            "results": [],
+        }
+        for planning_box in page_payload["results"]:
+            merged = {**planning_box, **chart_by_id[planning_box["id"]]}
+            merged.pop("latest_biological_measurement_on", None)
+            merged["history_start_date"] = page_payload["history_start_date"]
+            merged["history_end_date"] = page_payload["history_end_date"]
+            merged["history_complete"] = page_payload["complete_history"]
+            assembled["results"].append(merged)
+        progressive_chart_digest = chart_digest(assembled)
+        baseline_chart_digest = chart_digest(baseline["payload"])
+        timings = [page, *batches]
+        total_ms = sum(request["total_ms"] for request in timings)
+        first_batch = batches[0] if batches else None
+        print(
+            json.dumps(
+                {
+                    "single_request_ms": round(baseline["total_ms"], 1),
+                    "planning_response_ms": round(page["total_ms"], 1),
+                    "first_chart_batch_ms": (
+                        round(first_batch["total_ms"], 1) if first_batch else None
+                    ),
+                    "server_time_to_first_chart_ms": round(
+                        page["total_ms"]
+                        + (first_batch["total_ms"] if first_batch else 0),
+                        1,
+                    ),
+                    "all_batch_server_ms": round(
+                        sum(batch["total_ms"] for batch in batches), 1
+                    ),
+                    "progressive_total_server_ms": round(total_ms, 1),
+                    "server_time_ratio": round(total_ms / baseline["total_ms"], 3),
+                    "request_count": 1 + len(batches),
+                    "batch_count": len(batches),
+                    "visible_box_count": len(visible_ids),
+                    "query_count_total": sum(request["queries"] for request in timings),
+                    "planning_queries": page["queries"],
+                    "batch_queries": [batch["queries"] for batch in batches],
+                    "chart_digest_match": (
+                        baseline_chart_digest == progressive_chart_digest
+                    ),
+                    "baseline_chart_digest": baseline_chart_digest,
+                    "progressive_chart_digest": progressive_chart_digest,
+                }
+            )
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", type=Path, default=ROOT)
@@ -383,8 +558,23 @@ def main():
     parser.add_argument("--windowed", action="store_true")
     parser.add_argument("--planning-only", action="store_true")
     parser.add_argument("--chart-projection", action="store_true")
+    parser.add_argument(
+        "--progressive",
+        action="store_true",
+        help="Measure planning first, then chart batches and compare parity.",
+    )
+    parser.add_argument(
+        "--visible-boxes",
+        type=int,
+        default=4,
+        help="Model the number of initially visible cards (default: 4).",
+    )
     parser.add_argument("--months", type=int, default=3, choices=range(1, 13))
     args = parser.parse_args()
+    if args.progressive and args.planning_only:
+        parser.error("--progressive cannot be combined with --planning-only")
+    if not 1 <= args.visible_boxes <= 25:
+        parser.error("--visible-boxes must be between 1 and 25")
 
     if any(key.upper().startswith("PG") for key in os.environ):
         raise SystemExit(
@@ -424,7 +614,10 @@ def main():
         if args.seed:
             migrate_synthetic_database()
             seed()
-        sweep(args)
+        if args.progressive:
+            progressive_sweep(args)
+        else:
+            sweep(args)
 
 
 if __name__ == "__main__":

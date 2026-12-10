@@ -1,9 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
-import type { OverviewBox, OverviewResponse } from '../types';
+import type {
+  OverviewBox,
+  OverviewChartBatchResponse,
+  OverviewResponse,
+} from '../types';
 import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
@@ -94,6 +98,30 @@ const overview: OverviewResponse = {
   ],
 };
 
+function chartBatch(boxIds: number[], includeTemperatures: boolean) {
+  return {
+    months: 3,
+    history_start_date: history.history_start_date,
+    history_end_date: history.history_end_date,
+    complete_history: true,
+    results: boxIds.map((id) => {
+      const source = overview.results.find((entry) => entry.id === id);
+      if (!source) throw new Error(`Missing synthetic Overview box ${id}.`);
+      return {
+        id,
+        earliest_biological_measurement_on:
+          source.earliest_biological_measurement_on,
+        locations: source.locations,
+        movements: source.movements,
+        measurements: source.measurements,
+        historical_transitions: source.historical_transitions,
+        lifecycle_events: source.lifecycle_events,
+      };
+    }),
+    ...(includeTemperatures ? { temperatures_by_zone: {} } : {}),
+  } satisfies OverviewChartBatchResponse;
+}
+
 const props = {
   t: createTranslator('fr'),
   language: 'fr',
@@ -103,6 +131,148 @@ const props = {
   onOpenZone: vi.fn(),
   onOpenSpecies: vi.fn(),
 } as const;
+
+it('renders planning immediately and cancels chart batches when grouping changes', async () => {
+  const user = userEvent.setup();
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const signals: AbortSignal[] = [];
+  const loadChartBatch = vi.fn(
+    (
+      _ids: number[],
+      signal: AbortSignal,
+    ): Promise<OverviewChartBatchResponse> =>
+      new Promise((_resolve, reject) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        });
+      }),
+  );
+  const view = render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      loadChartBatch={loadChartBatch}
+      onQuickSavePlanning={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('heading', { level: 1, name: props.t('overview') }),
+  ).toBeTruthy();
+  expect(visibleCodes()).toHaveLength(6);
+  expect(screen.getByRole('button', { name: /imprimer/i })).toBeTruthy();
+  expect(
+    view.container.querySelector('.overview-chart-placeholder'),
+  ).toBeTruthy();
+  await act(async () => observer.trigger(2));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
+  expect(loadChartBatch).toHaveBeenCalledWith(
+    [2],
+    expect.any(AbortSignal),
+    true,
+  );
+
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: props.t('overviewGroupBy') }),
+    'species',
+  );
+  expect(signals[0].aborted).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it('shows a per-chart error and retries only that chart', async () => {
+  const user = userEvent.setup();
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const calls: { ids: number[]; includeTemperatures: boolean }[] = [];
+  const loadChartBatch = vi.fn(
+    async (
+      ids: number[],
+      _signal: AbortSignal,
+      includeTemperatures: boolean,
+    ) => {
+      calls.push({ ids, includeTemperatures });
+      if (calls.length === 1) throw new Error('synthetic request failure');
+      return chartBatch(ids, includeTemperatures);
+    },
+  );
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      loadChartBatch={loadChartBatch}
+    />,
+  );
+  await act(async () => observer.trigger(1));
+  const error = await screen.findByRole('alert');
+  expect(error.textContent).toContain(props.t('overviewChartFailed'));
+  await user.click(
+    within(error).getByRole('button', {
+      name: props.t('overviewChartRetry'),
+    }),
+  );
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
+  expect(calls[calls.length - 1]).toEqual({
+    ids: [1],
+    includeTemperatures: false,
+  });
+  vi.unstubAllGlobals();
+});
 
 function visibleCodes() {
   return screen

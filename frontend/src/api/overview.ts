@@ -1,5 +1,6 @@
 import type {
   OverviewBox,
+  OverviewPageResponse,
   OverviewResponse,
   OverviewTemperaturePoint,
 } from '../types';
@@ -22,6 +23,30 @@ export type OverviewWireResponse = OverviewEnvelope &
   );
 
 /** Normalize either wire format before publishing Overview data to the charts. */
+export function decodeOverviewPageResponse(
+  page: OverviewPageResponse,
+): OverviewResponse {
+  return {
+    months: page.months,
+    history_start_date: page.history_start_date,
+    history_end_date: page.history_end_date,
+    complete_history: page.complete_history,
+    planning: page.planning,
+    results: page.results.map((box) => ({
+      ...box,
+      history_start_date: page.history_start_date,
+      history_end_date: page.history_end_date,
+      history_complete: page.complete_history,
+      earliest_biological_measurement_on:
+        box.earliest_biological_measurement_on,
+      locations: [],
+      movements: [],
+      measurements: [],
+      temperatures: [],
+    })),
+  };
+}
+
 export function decodeOverviewResponse({
   temperatures_by_zone,
   results,

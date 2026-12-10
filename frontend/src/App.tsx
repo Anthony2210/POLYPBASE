@@ -41,10 +41,7 @@ import {
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
-import {
-  decodeOverviewResponse,
-  type OverviewWireResponse,
-} from './api/overview';
+import { decodeOverviewPageResponse } from './api/overview';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -91,6 +88,8 @@ import type {
   Organization,
   OverviewResponse,
   OverviewBox,
+  OverviewChartBatchResponse,
+  OverviewPageResponse,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -246,7 +245,9 @@ type AppData = {
 };
 
 const OVERVIEW_PATH =
-  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts';
+  '/api/overview/active-boxes/?months=3&history=full&planning_only=1&projection=page';
+const OVERVIEW_CHART_BATCH_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts&chart_batch=1';
 
 type ApplicationError = {
   message: string;
@@ -1263,6 +1264,29 @@ export default function App() {
     [activeOrganizationId, operationGeneration],
   );
 
+  const loadOverviewChartBatch = useCallback(
+    async (
+      boxIds: number[],
+      signal: AbortSignal,
+      includeSharedTemperatures: boolean,
+    ) => {
+      const query = new URLSearchParams({
+        box_ids: boxIds.join(','),
+        ...(includeSharedTemperatures
+          ? { include_shared_temperatures: '1' }
+          : {}),
+      });
+      const response = await apiGet<OverviewChartBatchResponse>(
+        `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
+        { signal },
+      );
+      if (operationGeneration !== organizationRequestGenerationRef.current)
+        throw new Error('Overview request was superseded.');
+      return response;
+    },
+    [operationGeneration],
+  );
+
   useEffect(() => {
     if (
       isLoginRoute ||
@@ -1281,11 +1305,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewWireResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: decodeOverviewResponse(overview),
+          overview: decodeOverviewPageResponse(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -2387,8 +2411,8 @@ export default function App() {
                   ...byId.get(box.id),
                 })),
               }
-            : decodeOverviewResponse(
-                await apiGet<OverviewWireResponse>(OVERVIEW_PATH, true),
+            : decodeOverviewPageResponse(
+                await apiGet<OverviewPageResponse>(OVERVIEW_PATH, true),
               );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>
@@ -3508,6 +3532,7 @@ export default function App() {
                 <OverviewView
                   key={activeOrganizationId}
                   loadHistory={loadOverviewHistory}
+                  loadChartBatch={loadOverviewChartBatch}
                   institutionName={activeOrganization?.name ?? ''}
                   onQuickSavePlanning={
                     hasAdminRole && isDesktopApp

@@ -270,6 +270,147 @@ class OverviewHistoryTests(TestCase):
         for private_value in (foreign_zone.name, "37.2", "38.29"):
             self.assertNotIn(private_value, str(shared))
 
+    def test_progressive_chart_batches_reassemble_the_single_chart_projection(self):
+        history_start = date(2026, 7, 3)
+        history_end = date(2026, 10, 3)
+        middle = date(2026, 8, 14)
+        foreign_zone = ThermalZone.objects.create(
+            organization=self.foreign_organization,
+            name="Hidden progressive zone",
+            target_temperature_c="37.2",
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 6, 1, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 8, 15, tzinfo=timezone.utc),
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=foreign_zone,
+            starts_at=datetime(2026, 8, 15, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 9, 15, tzinfo=timezone.utc),
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 9, 15, tzinfo=timezone.utc),
+        )
+        for measured_on, count in (
+            (date(2022, 1, 3), 0),
+            (history_start, 0),
+            (date(2026, 8, 10), 4),
+            (history_end, 9),
+        ):
+            BiologicalMeasurement.objects.create(
+                box=self.box,
+                measured_on=measured_on,
+                polyp_count=count,
+                ephyrae_count=0,
+                salinity_psu=0,
+            )
+        for sample_date, value in (
+            (history_start - timedelta(days=1), 11),
+            (history_start, 0),
+            (middle, 14),
+            (history_end, 15),
+            (history_end + timedelta(days=1), 16),
+        ):
+            DailyTemperature.objects.create(
+                thermal_zone=self.zone,
+                date=sample_date,
+                average_temperature_c=value,
+            )
+        DailyTemperature.objects.create(
+            thermal_zone=foreign_zone,
+            date=middle,
+            average_temperature_c="38.29",
+        )
+
+        params = {"months": 3, "history": "full"}
+        single = self.get_overview(
+            params={
+                **params,
+                "temperature_format": "shared",
+                "projection": "charts",
+            }
+        )
+        page = self.get_overview(
+            params={**params, "planning_only": 1, "projection": "page"}
+        )
+        first = self.get_overview(
+            params={
+                **params,
+                "temperature_format": "shared",
+                "projection": "charts",
+                "chart_batch": 1,
+                "box_ids": str(self.box.pk),
+                "include_shared_temperatures": 1,
+            }
+        )
+        second = self.get_overview(
+            params={
+                **params,
+                "temperature_format": "shared",
+                "projection": "charts",
+                "chart_batch": 1,
+                "box_ids": str(self.empty_box.pk),
+            }
+        )
+
+        self.assertEqual(page["history_start_date"], history_start.isoformat())
+        page_by_id = {box["id"]: box for box in page["results"]}
+        chart_by_id = {
+            box["id"]: box for batch in (first, second) for box in batch["results"]
+        }
+        self.assertEqual(set(chart_by_id), set(page_by_id))
+        self.assertEqual(first["temperatures_by_zone"], single["temperatures_by_zone"])
+        self.assertNotIn("temperatures_by_zone", second)
+        single_by_id = {box["id"]: box for box in single["results"]}
+        for box_id, planning_box in page_by_id.items():
+            expected = {
+                **planning_box,
+                **chart_by_id[box_id],
+            }
+            expected.pop("latest_biological_measurement_on")
+            actual = single_by_id[box_id]
+            self.assertEqual(expected, actual)
+        self.assertNotIn(foreign_zone.name, str(first))
+        self.assertNotIn("38.29", str(first))
+        self.assertEqual(first["results"][0]["measurements"][0]["polyp_count"], 0)
+
+    def test_chart_batch_filters_untrusted_ids_and_rejects_oversized_batches(self):
+        params = {
+            "months": 3,
+            "history": "full",
+            "temperature_format": "shared",
+            "projection": "charts",
+            "chart_batch": 1,
+            "box_ids": str(self.foreign_box.pk),
+        }
+        response = self.client.get(
+            reverse("api_overview_active_boxes"),
+            data=params,
+            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"], [])
+        self.assertNotIn("AOV-2.001", response.content.decode())
+
+        invalid_ids = (
+            ",".join(str(value) for value in range(1, 27)),
+            f"{self.box.pk},0{self.box.pk}",
+            str(2**63),
+        )
+        for box_ids in invalid_ids:
+            with self.subTest(box_ids=box_ids):
+                response = self.client.get(
+                    reverse("api_overview_active_boxes"),
+                    data={**params, "box_ids": box_ids},
+                    HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+                )
+                self.assertEqual(response.status_code, 400)
+
     def test_chart_projection_preserves_the_shared_chart_payload(self):
         BiologicalMeasurement.objects.create(
             box=self.box,
