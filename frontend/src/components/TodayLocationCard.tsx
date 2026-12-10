@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import type { Translator } from '../i18n';
 import { followEntityLink } from '../utils/entityLink';
+import PolypbaseIcon from './PolypbaseIcon';
 import ReadDialog from './ReadDialog';
 import styles from './TodayLocationCard.module.css';
 
@@ -91,24 +92,24 @@ export default function TodayLocationCard({
         <span className={styles.count} aria-hidden="true">
           {recorded} / {boxes.length}
         </span>
+        {/* biome-ignore lint/a11y/useSemanticElements: The header separator is the visual meter. */}
+        <div
+          className={styles.track}
+          role="meter"
+          aria-label={t('pilotageGaugeLabel').replace('{location}', name)}
+          aria-valuemin={0}
+          aria-valuemax={boxes.length}
+          aria-valuenow={recorded}
+          aria-valuetext={`${recorded} / ${boxes.length}`}
+        >
+          {recorded > 0 ? (
+            <div
+              className={styles.fill}
+              style={{ inlineSize: `${(100 * recorded) / boxes.length}%` }}
+            />
+          ) : null}
+        </div>
       </header>
-      {/* biome-ignore lint/a11y/useSemanticElements: Custom meter keeps the same tokenized track in all browser engines. */}
-      <div
-        className={styles.track}
-        role="meter"
-        aria-label={t('pilotageGaugeLabel').replace('{location}', name)}
-        aria-valuemin={0}
-        aria-valuemax={boxes.length}
-        aria-valuenow={recorded}
-        aria-valuetext={`${recorded} / ${boxes.length}`}
-      >
-        {recorded > 0 ? (
-          <div
-            className={styles.fill}
-            style={{ inlineSize: `${(100 * recorded) / boxes.length}%` }}
-          />
-        ) : null}
-      </div>
       {remaining.length ? (
         <div className={styles.remaining}>
           <BoxList
@@ -130,7 +131,10 @@ export default function TodayLocationCard({
           ) : null}
         </div>
       ) : (
-        <p className={styles.done}>{t('pilotageLocationDone')}</p>
+        <p className={styles.done}>
+          <PolypbaseIcon name="check" size={14} />
+          {t('pilotageLocationDone')}
+        </p>
       )}
       {isOpen ? (
         <ReadDialog title={name} onClose={() => setIsOpen(false)} t={t}>

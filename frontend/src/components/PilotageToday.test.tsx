@@ -207,7 +207,9 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   expect(meter.getAttribute('aria-valuemin')).toBe('0');
   expect(meter.getAttribute('aria-valuemax')).toBe('4');
   expect(meter.getAttribute('aria-valuenow')).toBe('1');
-  expect(location.getByText('1 / 4')).toBeTruthy();
+  const count = location.getByText('1 / 4');
+  expect(meter.parentElement).toBe(count.closest('header'));
+  expect(meter.parentElement?.lastElementChild).toBe(meter);
   expect(linkLabels(location.getByRole('list'))).toEqual([
     'DEMO-BOX-2',
     'DEMO-BOX-3',
@@ -223,7 +225,8 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
       .getByRole('meter')
       .firstElementChild?.getAttribute('style'),
   ).toContain('100%');
-  expect(within(cards[2]).getByText(en('pilotageLocationDone'))).toBeTruthy();
+  const done = within(cards[2]).getByText(en('pilotageLocationDone'));
+  expect(done.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 
   const zoneLink = location.getByRole('link', { name: atlas.name });
   expect(zoneLink.getAttribute('href')).toBe('/zones/8');
