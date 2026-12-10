@@ -13,6 +13,7 @@ import {
 } from '../utils/auditPresentation';
 import { followEntityLink } from '../utils/entityLink';
 import { PROFILE_ACTIONS_PATH } from '../utils/personalActions';
+import { AuditPlannedWeekdayChange } from './AuditTimeline';
 import styles from './PilotageActions.module.css';
 import SkeletonRows from './SkeletonRows';
 
@@ -154,6 +155,7 @@ function ActionRows({
                 {formatAuditTime(entry.created_at)}
               </time>{' '}
               <ActionSummary entry={entry} onOpenBox={onOpenBox} t={t} />
+              <AuditPlannedWeekdayChange entry={entry} inline t={t} />
             </li>
           ),
         )}
