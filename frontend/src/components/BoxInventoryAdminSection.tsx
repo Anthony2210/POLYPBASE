@@ -26,8 +26,10 @@ import type {
   BoxInventorySelectionItem,
   BoxQualifyPayload,
   ThermalZone,
+  UserProfile,
 } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
+import { followEntityLink } from '../utils/entityLink';
 import { getErrorMessage } from '../utils/errors';
 import {
   buildBoxInventoryQuery,
@@ -37,6 +39,7 @@ import {
   isZeroZeroMeasurement,
   type InventoryMeasurementFilter,
 } from '../utils/boxInventory';
+import { boxSpeciesPageHref } from '../utils/speciesLinks';
 import BoxLifecycleModal, {
   type BoxLifecycleAction,
   type BoxLifecycleSubmission,
@@ -84,8 +87,12 @@ export default function BoxInventoryAdminSection({
   onReactivate,
   t,
   zones,
+  profile,
+  onOpenMemberSpecies,
 }: {
   language: Language;
+  profile: UserProfile | null;
+  onOpenMemberSpecies: (speciesId: number) => void;
   onAssignLocation: (
     boxId: number,
     payload: BoxInitialLocationPayload,
@@ -748,6 +755,7 @@ export default function BoxInventoryAdminSection({
               referenceDate,
               Number(ageMonths),
             );
+            const speciesHref = boxSpeciesPageHref(box.species.id, profile);
             const reviewSignal =
               measurementAge == null
                 ? null
@@ -807,9 +815,23 @@ export default function BoxInventoryAdminSection({
                     onOpenBox={onOpenBox}
                     t={t}
                   />
-                  <span className="box-inventory-species">
-                    {box.species.scientific_name}
-                  </span>
+                  {speciesHref ? (
+                    <a
+                      className="box-inventory-species box-species-name entity-link"
+                      href={speciesHref}
+                      onClick={(event) =>
+                        followEntityLink(event, () =>
+                          onOpenMemberSpecies(box.species.id),
+                        )
+                      }
+                    >
+                      {box.species.scientific_name}
+                    </a>
+                  ) : (
+                    <span className="box-inventory-species">
+                      {box.species.scientific_name}
+                    </span>
+                  )}
                 </div>
                 <div
                   className="box-inventory-cell box-inventory-location"

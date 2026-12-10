@@ -1037,8 +1037,10 @@ export default function AdminView({
             <BoxInventoryAdminSection
               key={profile.active_organization?.id ?? 'no-organization'}
               language={language}
+              profile={profile}
               onAssignLocation={onAssignBoxLocation}
               onOpenBox={onOpenBox}
+              onOpenMemberSpecies={onOpenMemberSpecies}
               onOpenZone={onOpenZone}
               onBatchQualify={onBatchQualifyBoxes}
               onDeactivate={onDeactivateBox}

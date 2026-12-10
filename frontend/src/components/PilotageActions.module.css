@@ -33,7 +33,6 @@
   .card[data-layout="tablet"] .header a {
     display: inline-flex;
     align-items: center;
-    min-block-size: var(--control-height);
   }
 
   .slot {
@@ -75,6 +74,10 @@
   .summary {
     min-inline-size: 0;
     padding-inline-start: var(--space-1);
+  }
+
+  .boxCode {
+    white-space: nowrap;
   }
 
   .time {

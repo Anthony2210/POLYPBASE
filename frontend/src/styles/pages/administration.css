@@ -1609,7 +1609,8 @@ button.account-overview-card.is-active::after {
   gap: 0;
 }
 
-.box-inventory-identity a:where(:not(.inventory-box-link)) {
+.box-inventory-identity
+  a:where(:not(.inventory-box-link, .box-inventory-species)) {
   color: var(--color-primary-hover);
   font-size: var(--font-size-ui-086);
   font-weight: var(--font-weight-heavy);
@@ -1632,6 +1633,15 @@ button.account-overview-card.is-active::after {
   font-style: italic;
   line-height: var(--line-height-compact-relaxed);
   overflow-wrap: anywhere;
+}
+
+.box-inventory-species.entity-link {
+  color: var(--color-muted);
+  font-weight: inherit;
+}
+
+.box-inventory-species.entity-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 
 .box-inventory-location a {
