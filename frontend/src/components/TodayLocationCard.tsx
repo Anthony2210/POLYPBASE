@@ -60,10 +60,12 @@ function BoxList({
   singleLine?: boolean;
 }) {
   return (
-    // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none.
     <ul
-      className={singleLine ? `${styles.codes} ${styles.singleLine}` : styles.codes}
+      className={
+        singleLine ? `${styles.codes} ${styles.singleLine}` : styles.codes
+      }
       ref={listRef}
+      // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none.
       role="list"
     >
       {boxes.map((box) => (

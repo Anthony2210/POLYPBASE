@@ -73,9 +73,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         self.planned_box(4, 5)
         self.planned_box(5, 4, status=Box.Status.INACTIVE)
         merged = self.planned_box(6, 4, status=Box.Status.INACTIVE)
-        Box.objects.filter(pk=merged.pk).update(
-            merged_into=next_day, thermal_zone=None
-        )
+        Box.objects.filter(pk=merged.pk).update(merged_into=next_day, thermal_zone=None)
 
         response = self.get_today()
 

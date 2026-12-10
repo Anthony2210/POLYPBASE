@@ -710,7 +710,10 @@ test('App imports the actual default module once and wires all 25 Pilotage props
   result.props.onRequestOptions();
   assert.equal(typeof result.props.onOpenOverview, 'function');
   result.props.onOpenOverview();
-  assert.deepEqual(calls, [['options', true], ['tab', 'overview']]);
+  assert.deepEqual(calls, [
+    ['options', true],
+    ['tab', 'overview'],
+  ]);
   for (const prop of ['confirmAction', 'onManageSpeciesCodes'])
     assert.equal(result.props[prop], undefined, prop);
 });

@@ -12,11 +12,7 @@ import {
 } from 'vitest';
 
 import { apiGet, apiPost } from '../api/client';
-import {
-  createTranslator,
-  getLanguageLocale,
-  type Translator,
-} from '../i18n';
+import { createTranslator, getLanguageLocale, type Translator } from '../i18n';
 import { renderWithLocale } from '../test/renderWithLocale';
 import type { PersonalAction, PersonalActionsResponse } from '../types';
 import actionStyles from './PilotageActions.module.css';
@@ -189,7 +185,11 @@ it.each(['fr', 'en', 'ja'] as const)(
       { fr: '15 avr. 2026', en: '15 Apr 2026', ja: '2026/04/15' }[language],
     );
     expect(records.queryByRole('article')).toBeNull();
-    expect(records.queryByRole('link', { name: /Next record|Prochain relevé|次の測定予定/ })).toBeNull();
+    expect(
+      records.queryByRole('link', {
+        name: /Next record|Prochain relevé|次の測定予定/,
+      }),
+    ).toBeNull();
   },
 );
 
@@ -398,7 +398,9 @@ it('fits complete box codes on one line before the adjacent overflow control', a
     'TUB-NOR-1.001',
     'ZZZ-DEMO-1.001',
   ];
-  mockReads(longCodes.map((global_code, index) => box(index + 1, { global_code })));
+  mockReads(
+    longCodes.map((global_code, index) => box(index + 1, { global_code })),
+  );
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
     function (this: HTMLElement) {
       return this.classList.contains(todayStyles.remaining) ? 180 : 0;
@@ -456,7 +458,9 @@ it('keeps three compact actions available on desktop and links to the full profi
 
   const panel = actionsPanel();
   expect(
-    panel.getByRole('heading').parentElement?.classList.contains('section-title'),
+    panel
+      .getByRole('heading')
+      .parentElement?.classList.contains('section-title'),
   ).toBe(true);
   await panel.findByRole('list');
   // The Vitest config does not apply the CSS Module's visibility rule.

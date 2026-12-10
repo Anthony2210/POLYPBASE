@@ -147,9 +147,7 @@ function TodayRecords({
               <a
                 className="entity-link"
                 href="/overview"
-                onClick={(event) =>
-                  followEntityLink(event, onOpenOverview)
-                }
+                onClick={(event) => followEntityLink(event, onOpenOverview)}
               >
                 {t(
                   read.next_planned_day.count === 1

@@ -244,7 +244,9 @@ describe('BoxPage header', () => {
       box: makeBox({ planned_weekday: null }),
     });
     const dayField = header.getByText('Jour de relevé').parentElement;
-    expect(within(dayField as HTMLElement).getByText('aucun jour')).toBeDefined();
+    expect(
+      within(dayField as HTMLElement).getByText('aucun jour'),
+    ).toBeDefined();
   });
 
   it('shows the server’s first record date, not the creation date', async () => {
