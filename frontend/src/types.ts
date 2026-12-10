@@ -228,6 +228,16 @@ export type BoxItem = {
   readonly planned_weekday?: PlannedWeekday | null;
 };
 
+export type LabelBoxItem = Pick<
+  BoxItem,
+  'id' | 'global_code' | 'local_code' | 'status'
+> & {
+  organization: Pick<Organization, 'id'>;
+  species: Pick<Species, 'id' | 'scientific_name'>;
+  strain: Pick<Strain, 'code' | 'name'>;
+  thermal_zone: Pick<ThermalZoneSummary, 'id' | 'name'> | null;
+};
+
 export type PlannedWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type BoxInventoryItem = {

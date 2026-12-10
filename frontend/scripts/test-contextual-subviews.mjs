@@ -177,6 +177,7 @@ for (const desktop of [true, false]) {
                 probes: [],
               },
           boxes: [],
+          boxCount: 0,
           isLoading: false,
           language: 'en',
           direction: 'arrival',
@@ -359,7 +360,7 @@ for (const failure of [null, 'chart', 'history']) {
     const onOpenBox = () => {};
     const page = loaded.ZoneDetailPage({
       zone,
-      boxes: [],
+      boxCount: 0,
       isLoading: false,
       language: 'en',
       canRecordManualTemperature: false,

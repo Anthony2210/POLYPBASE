@@ -9,7 +9,7 @@ from apps.accounts.models import OrganizationMembership, UserPreference
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain, StrainTranslation
 
-from .models import Box
+from .models import Box, ThermalZone
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -60,8 +60,8 @@ class BoxStrainNameTests(TestCase):
             HTTP_X_ORGANIZATION_ID=str((lab or self.lab).pk),
         )
 
-    def list_strains(self, *, lab=None):
-        response = self.get("api_box_list", lab=lab)
+    def list_strains(self, *, lab=None, **query):
+        response = self.get("api_box_list", lab=lab, **query)
         self.assertEqual(response.status_code, 200)
         return {row["id"]: row["strain"] for row in response.json()["results"]}
 
@@ -92,6 +92,7 @@ class BoxStrainNameTests(TestCase):
                     user=self.user, defaults={"interface_language": language}
                 )
                 listed = self.list_strains()
+                labels = self.list_strains(view="labels")
                 for box, expected in (
                     (named, name),
                     (fallback, names["ja" if language == "ja" else "fr"]),
@@ -102,6 +103,9 @@ class BoxStrainNameTests(TestCase):
                     strain = self.detail_strain(box)
                     self.assertEqual(strain, listed[box.pk])
                     self.assertEqual(strain["name"], expected)
+                    self.assertEqual(
+                        labels[box.pk], {"code": strain["code"], "name": expected}
+                    )
                     self.assertEqual(
                         set(strain),
                         {"id", "code", "name", "number", "origin_code", "species"},
@@ -150,6 +154,113 @@ class BoxStrainNameTests(TestCase):
             self.detail_strain(foreign_legacy, lab=self.other_lab)["name"],
             "Other legacy name",
         )
+
+    def test_labels_project_the_scoped_rows_in_order_with_related_data_masked(self):
+        self.client.force_login(self.user)
+        local_zone = ThermalZone.objects.create(
+            organization=self.lab, name="Label zone"
+        )
+        foreign_zone = ThermalZone.objects.create(
+            organization=self.other_lab, name="Foreign zone"
+        )
+        active = self.box("TST-LOC-2", owner=self.lab)
+        inactive = self.box("TST-LOC-1", owner=None)
+        pending = self.box("TST-LOC-3", owner=self.other_lab)
+        merged = self.box("TST-LOC-4", owner=self.lab)
+        self.box("TST-LOC-5", owner=self.other_lab, lab=self.other_lab)
+        Box.objects.filter(pk=active.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=local_zone
+        )
+        Box.objects.filter(pk=inactive.pk).update(status=Box.Status.INACTIVE)
+        Box.objects.filter(pk=pending.pk).update(
+            status=Box.Status.PENDING_REVIEW, thermal_zone=foreign_zone
+        )
+        Box.objects.filter(pk=merged.pk).update(
+            merged_into=active, status=Box.Status.INACTIVE
+        )
+        self.record_name(inactive, "en", "Legacy label name")
+        self.record_name(pending, "en", "Foreign label name")
+
+        full = self.get("api_box_list").json()["results"]
+        first = self.get("api_box_list", view="labels", limit=1).json()
+        self.assertEqual(first["count"], 3)
+        self.assertIn("view=labels", first["next"])
+        rest = self.get("api_box_list", view="labels", limit=2, offset=1).json()
+        self.assertIsNone(rest["next"])
+        rows = first["results"] + rest["results"]
+        self.assertEqual(
+            [row["id"] for row in rows], [inactive.pk, active.pk, pending.pk]
+        )
+        self.assertEqual(
+            rows,
+            [
+                {
+                    **{
+                        key: row[key]
+                        for key in ("id", "global_code", "local_code", "status")
+                    },
+                    "organization": {"id": row["organization"]["id"]},
+                    "species": {
+                        key: row["species"][key] for key in ("id", "scientific_name")
+                    },
+                    "strain": {key: row["strain"][key] for key in ("code", "name")},
+                    "thermal_zone": (
+                        {key: row["thermal_zone"][key] for key in ("id", "name")}
+                        if row["thermal_zone"]
+                        else None
+                    ),
+                }
+                for row in full
+            ],
+        )
+        self.assertEqual(rows[0]["strain"]["name"], "Legacy label name")
+        self.assertEqual(
+            rows[1]["thermal_zone"], {"id": local_zone.pk, "name": local_zone.name}
+        )
+        self.assertIsNone(rows[2]["strain"]["name"])
+        self.assertIsNone(rows[2]["thermal_zone"])
+        self.assertEqual(
+            self.get(
+                "api_box_list", view="labels", organization=self.other_lab.pk
+            ).json()["count"],
+            0,
+        )
+        filtered = self.get(
+            "api_box_list", view="labels", q="TST-LOC-1", status="inactive"
+        )
+        self.assertEqual(filtered.json()["results"], [rows[0]])
+
+    def test_label_query_budget_is_constant_across_rows_and_read_roles(self):
+        boxes = [self.box(f"TST-LOC-{index}", owner=self.lab) for index in range(1, 13)]
+        for box in boxes:
+            self.record_name(box, "en", box.strain.code + " name")
+
+        client = APIClient()
+        client.force_authenticate(self.user)
+        membership = OrganizationMembership.objects.get(
+            user=self.user, organization=self.lab
+        )
+        for role in (
+            OrganizationMembership.Role.VIEWER,
+            OrganizationMembership.Role.LAB_TECHNICIAN,
+            OrganizationMembership.Role.ADMIN,
+        ):
+            membership.role = role
+            membership.save(update_fields=["role"])
+            for size in (1, len(boxes)):
+                with self.subTest(role=role, size=size):
+                    with self.assertNumQueries(4):
+                        response = self.get(
+                            "api_box_list", client=client, view="labels", limit=size
+                        )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(len(response.json()["results"]), size)
+
+        membership.is_active = False
+        membership.save(update_fields=["is_active"])
+        with self.assertNumQueries(1):
+            response = self.get("api_box_list", client=client, view="labels")
+        self.assertEqual(response.status_code, 403)
 
     def test_detail_by_code_respects_active_institution(self):
         self.client.force_login(self.user)

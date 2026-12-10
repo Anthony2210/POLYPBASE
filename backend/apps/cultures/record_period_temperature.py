@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from datetime import timezone as datetime_timezone
 
-from django.db.models import F, Q, Value
+from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDate
 
 from apps.measurements.models import (
@@ -29,7 +29,7 @@ from .models import BoxLocation
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
-    exclude_foreign_historical_readings,
+    historical_reading_has_foreign_stay,
 )
 
 # A period without daily values may fall back to week-precision readings whose
@@ -293,7 +293,25 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
         biological_measurement__week_start__lte=page_end
         + timedelta(days=WEEK_MARGIN_DAYS),
     )
-    rows = exclude_foreign_historical_readings(readings).values_list(
+    # PERF: Resolve the latest covering stay only for boxes that can have a
+    # foreign stay. CASE keeps that per-record lookup off the common path;
+    # the candidate set and the exact mask share one database snapshot.
+    boxes_with_foreign_stays = (
+        BoxLocation.objects.filter(box__organization_id__in=organization_ids)
+        .exclude(thermal_zone__organization_id=F("box__organization_id"))
+        .order_by()
+        .annotate(owner_id=Coalesce("box__merged_into_id", "box_id"))
+        .values("owner_id")
+    )
+    rows = readings.filter(
+        Case(
+            When(
+                biological_measurement__box_id__in=boxes_with_foreign_stays,
+                then=~historical_reading_has_foreign_stay(),
+            ),
+            default=Value(True),
+        )
+    ).values_list(
         "biological_measurement__box_id", "iso_year", "iso_week", "temperature_c"
     )
     for box_id, iso_year, iso_week, temperature_c in rows:

@@ -6,7 +6,9 @@ import {
   apiGetResource,
   getOrganizationResourceSignal,
 } from '../api/client';
-import type { BoxDetail, BoxItem } from '../types';
+import type { BoxDetail, LabelBoxItem } from '../types';
+
+type BoxQrSource = { id: number; qr_image_url?: string };
 
 export type QrLabelItem = {
   id: number;
@@ -66,7 +68,11 @@ export const DEFAULT_QR_LABEL_PRINT_SETTINGS: QrLabelPrintSettings = {
 };
 
 export function buildQrLabelItem(
-  box: BoxItem | BoxDetail,
+  box: Pick<
+    LabelBoxItem,
+    'global_code' | 'species' | 'strain' | 'thermal_zone'
+  > &
+    BoxQrSource,
   qrImageUrl?: string,
 ): QrLabelItem {
   return {
@@ -79,10 +85,7 @@ export function buildQrLabelItem(
   };
 }
 
-export function getBoxQrImageUrl(
-  box: BoxItem | BoxDetail,
-  explicitUrl?: string,
-) {
+export function getBoxQrImageUrl(box: BoxQrSource, explicitUrl?: string) {
   const source =
     explicitUrl ||
     ('qr_image_url' in box && box.qr_image_url) ||

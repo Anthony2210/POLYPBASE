@@ -41,6 +41,10 @@ import {
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
+import {
+  decodeOverviewResponse,
+  type OverviewWireResponse,
+} from './api/overview';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -83,6 +87,7 @@ import type {
   CurrentPolypState,
   ExportOptions,
   LineageGraph,
+  LabelBoxItem,
   Organization,
   OverviewResponse,
   OverviewBox,
@@ -222,6 +227,12 @@ type MutationRefreshRecovery = (() => Promise<void>) & {
   isFresh?: () => boolean;
 };
 
+type ZoneOccupancy = Record<number, { active: number; total: number }>;
+type RouteCollection =
+  | { kind: 'labels'; boxes: LabelBoxItem[] }
+  | { kind: 'occupancy'; counts: ZoneOccupancy }
+  | { kind: 'error' };
+
 type AppData = {
   boxes: BoxItem[];
   boxDetails: Record<number, BoxDetail>;
@@ -232,19 +243,8 @@ type AppData = {
   profile: UserProfile | null;
 };
 
-const OVERVIEW_PATH = '/api/overview/active-boxes/?months=3&history=full';
-
-function withOverviewHistory(overview: OverviewResponse): OverviewResponse {
-  return {
-    ...overview,
-    results: overview.results.map((box) => ({
-      ...box,
-      history_start_date: overview.history_start_date,
-      history_end_date: overview.history_end_date,
-      history_complete: overview.complete_history === true,
-    })),
-  };
-}
+const OVERVIEW_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared';
 
 type ApplicationError = {
   message: string;
@@ -330,6 +330,11 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
+  const [routeCollection, setRouteCollection] = useState<{
+    key: string;
+    value: RouteCollection;
+  } | null>(null);
+  const [routeCollectionAttempt, setRouteCollectionAttempt] = useState(0);
   const [isPhoneQrOpen, setIsPhoneQrOpen] = useState(false);
   const [isCreateBoxOpen, setIsCreateBoxOpen] = useState(false);
   // New Box form opened from an Administration Strain context.
@@ -1253,11 +1258,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewWireResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: withOverviewHistory(overview),
+          overview: decodeOverviewResponse(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -1280,14 +1285,63 @@ export default function App() {
     needsOrganizationChoice,
   ]);
 
+  const routeCollectionKind =
+    activeTab === 'labels'
+      ? 'labels'
+      : activeTab === 'zones' && !route.zoneBoxes && !route.zoneHistory
+        ? 'occupancy'
+        : null;
+  const routeCollectionKey =
+    !isLoginRoute &&
+    !isLoading &&
+    !needsOrganizationChoice &&
+    activeOrganizationId != null &&
+    data.profile &&
+    routeCollectionKind
+      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}:${routeCollectionAttempt}`
+      : null;
+  const currentRouteCollection =
+    routeCollection?.key === routeCollectionKey ? routeCollection.value : null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The key identifies the scope, language (for labels) and retry; box changes invalidate both projections.
+  useEffect(() => {
+    setRouteCollection(null);
+    if (!routeCollectionKey) return;
+    let current = true;
+    const generation = organizationRequestGenerationRef.current;
+    const publish = (value: RouteCollection) => {
+      if (current && generation === organizationRequestGenerationRef.current)
+        setRouteCollection({ key: routeCollectionKey, value });
+    };
+    if (routeCollectionKind === 'labels') {
+      void fetchAllPages<LabelBoxItem>(
+        `/api/boxes/?view=labels&limit=${BOX_LIST_LIMIT}`,
+        undefined,
+        true,
+      ).then(
+        (boxes) => publish({ kind: 'labels', boxes }),
+        () => publish({ kind: 'error' }),
+      );
+    } else {
+      void getOperationRequests(generation)
+        .apiGet<ZoneOccupancy>('/api/boxes/?view=occupancy', true)
+        .then(
+          (counts) => publish({ kind: 'occupancy', counts }),
+          () => publish({ kind: 'error' }),
+        );
+    }
+    return () => {
+      current = false;
+    };
+  }, [routeCollectionKey, data.boxes]);
+
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const hasSearch = search.trim() !== '';
   const needsBoxCollection = needsFullBoxCollection({
     activeTab,
     isBoxRoute,
     hasSearch,
-    zoneId: route.zoneId,
-    zoneHistory: route.zoneHistory,
+    zoneBoxes: route.zoneBoxes,
     adminSection: route.adminSection,
     isAdminSpeciesDetail: route.adminSpecies != null,
     isAdminAvailable: canUseAdmin && isDesktopApp,
@@ -2286,8 +2340,8 @@ export default function App() {
                   ...byId.get(box.id),
                 })),
               }
-            : withOverviewHistory(
-                await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+            : decodeOverviewResponse(
+                await apiGet<OverviewWireResponse>(OVERVIEW_PATH, true),
               );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>
@@ -3036,20 +3090,29 @@ export default function App() {
     !isBoxCollectionReady && boxCollection.status !== 'error';
   const requestBoxCollectionRetry = () =>
     void requestBoxCollection({ retry: true });
+  const renderCollectionError = (retry: () => void) => (
+    <section className="login-notice" role="alert">
+      <h2>{t('pageLoadErrorTitle')}</h2>
+      <p>{t('boxCollectionLoadError')}</p>
+      <button className="secondary-button" type="button" onClick={retry}>
+        {t('commonTryAgain')}
+      </button>
+    </section>
+  );
   const boxCollectionError =
-    boxCollection.status === 'error' ? (
-      <section className="login-notice" role="alert">
-        <h2>{t('pageLoadErrorTitle')}</h2>
-        <p>{t('boxCollectionLoadError')}</p>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={requestBoxCollectionRetry}
-        >
-          {t('commonTryAgain')}
-        </button>
-      </section>
-    ) : null;
+    boxCollection.status === 'error'
+      ? renderCollectionError(requestBoxCollectionRetry)
+      : null;
+  const routeCollectionError =
+    currentRouteCollection?.kind === 'error'
+      ? renderCollectionError(() =>
+          setRouteCollectionAttempt((attempt) => attempt + 1),
+        )
+      : null;
+  const zoneOccupancy =
+    currentRouteCollection?.kind === 'occupancy'
+      ? currentRouteCollection.counts
+      : null;
 
   const brandIdentity = (
     <>
@@ -3423,46 +3486,52 @@ export default function App() {
                       onOpenBox={openBox}
                       t={t}
                     />
-                  ) : boxCollectionError ? (
-                    boxCollectionError
                   ) : route.zoneBoxes ? (
-                    <ZoneBoxesPage
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
-                      language={language}
-                      zone={selectedZone}
-                      onBack={() => closeZoneSubview(route.zoneId as number)}
-                      onOpenBox={openBox}
-                      t={t}
-                    />
+                    (boxCollectionError ?? (
+                      <ZoneBoxesPage
+                        boxes={data.boxes}
+                        isLoading={isLoading || isBoxCollectionLoading}
+                        language={language}
+                        zone={selectedZone}
+                        onBack={() => closeZoneSubview(route.zoneId as number)}
+                        onOpenBox={openBox}
+                        t={t}
+                      />
+                    ))
                   ) : (
-                    <ZoneDetailPage
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
-                      language={language}
-                      zone={selectedZone}
-                      canRecordManualTemperature={userCanWriteLabData(
-                        data.profile,
-                        selectedZone?.organization.id ?? -1,
-                      )}
-                      onBack={closeZonePage}
-                      onOpenBox={openBox}
-                      onOpenBoxes={openZoneBoxes}
-                      onOpenHistory={openZoneHistory}
-                      onRecordManualSalinity={recordManualSalinity}
-                      onRefreshZoneSalinityCapability={
-                        refreshZoneSalinityCapability
-                      }
-                      onRecordManualTemperature={recordManualTemperature}
-                      onUpdateManualSalinity={updateManualSalinity}
-                      t={t}
-                    />
+                    (routeCollectionError ?? (
+                      <ZoneDetailPage
+                        boxCount={
+                          route.zoneId == null
+                            ? 0
+                            : (zoneOccupancy?.[route.zoneId]?.total ?? 0)
+                        }
+                        isLoading={isLoading || zoneOccupancy == null}
+                        language={language}
+                        zone={selectedZone}
+                        canRecordManualTemperature={userCanWriteLabData(
+                          data.profile,
+                          selectedZone?.organization.id ?? -1,
+                        )}
+                        onBack={closeZonePage}
+                        onOpenBox={openBox}
+                        onOpenBoxes={openZoneBoxes}
+                        onOpenHistory={openZoneHistory}
+                        onRecordManualSalinity={recordManualSalinity}
+                        onRefreshZoneSalinityCapability={
+                          refreshZoneSalinityCapability
+                        }
+                        onRecordManualTemperature={recordManualTemperature}
+                        onUpdateManualSalinity={updateManualSalinity}
+                        t={t}
+                      />
+                    ))
                   )
                 ) : (
-                  (boxCollectionError ?? (
+                  (routeCollectionError ?? (
                     <ZonesView
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
+                      occupancy={zoneOccupancy ?? {}}
+                      isLoading={isLoading || zoneOccupancy == null}
                       zones={data.zones}
                       onOpenZone={openZone}
                       t={t}
@@ -3588,10 +3657,16 @@ export default function App() {
               ) : null}
 
               {activeTab === 'labels' &&
-                (boxCollectionError ?? (
+                (routeCollectionError ?? (
                   <LabelsView
-                    boxes={data.boxes}
-                    isLoading={isLoading || isBoxCollectionLoading}
+                    boxes={
+                      currentRouteCollection?.kind === 'labels'
+                        ? currentRouteCollection.boxes
+                        : []
+                    }
+                    isLoading={
+                      isLoading || currentRouteCollection?.kind !== 'labels'
+                    }
                     labels={getLabelsViewLabels(t)}
                     language={language}
                     profile={data.profile}
