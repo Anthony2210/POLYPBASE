@@ -229,11 +229,7 @@ it('renders planning immediately and cancels chart batches when grouping changes
   ).toBeTruthy();
   await act(async () => observer.trigger(2));
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
-  expect(loadChartBatch).toHaveBeenCalledWith(
-    [2],
-    expect.any(AbortSignal),
-    [],
-  );
+  expect(loadChartBatch).toHaveBeenCalledWith([2], expect.any(AbortSignal), []);
 
   await user.selectOptions(
     screen.getByRole('combobox', { name: props.t('overviewGroupBy') }),

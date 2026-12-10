@@ -1265,11 +1265,7 @@ export default function App() {
   );
 
   const loadOverviewChartBatch = useCallback(
-    async (
-      boxIds: number[],
-      signal: AbortSignal,
-      knownZoneIds: number[],
-    ) => {
+    async (boxIds: number[], signal: AbortSignal, knownZoneIds: number[]) => {
       const query = new URLSearchParams({
         box_ids: boxIds.join(','),
         known_zone_ids: knownZoneIds.join(','),

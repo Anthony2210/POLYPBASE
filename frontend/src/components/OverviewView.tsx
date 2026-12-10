@@ -76,6 +76,13 @@ type OverviewEntry = {
   searchText: string;
 };
 
+function hasOverviewTemperatureSeries(
+  series: OverviewChartBatchResponse['temperatures_by_zone'],
+  zoneId: number,
+) {
+  return Object.keys(series).includes(String(zoneId));
+}
+
 export default function OverviewView({
   loadHistory,
   loadChartBatch,
@@ -358,9 +365,7 @@ export default function OverviewView({
       priorityQueue: chunks(priorityIds),
       backgroundQueue: chunks(backgroundIds),
       active: 0,
-      requiredZoneIds: chartZoneKey
-        ? chartZoneKey.split(',').map(Number)
-        : [],
+      requiredZoneIds: chartZoneKey ? chartZoneKey.split(',').map(Number) : [],
       zoneIdsByBox,
       pump: () => {},
     };
@@ -370,10 +375,7 @@ export default function OverviewView({
         return;
       while (scheduler.active < 2) {
         const allZoneSeriesLoaded = scheduler.requiredZoneIds.every((zoneId) =>
-          Object.prototype.hasOwnProperty.call(
-            temperaturesByZoneRef.current,
-            String(zoneId),
-          ),
+          hasOverviewTemperatureSeries(temperaturesByZoneRef.current, zoneId),
         );
         if (scheduler.active >= (allZoneSeriesLoaded ? 2 : 1)) return;
         const ids =
@@ -390,9 +392,9 @@ export default function OverviewView({
               .filter(
                 (zoneId): zoneId is number =>
                   zoneId != null &&
-                  Object.prototype.hasOwnProperty.call(
+                  hasOverviewTemperatureSeries(
                     temperaturesByZoneRef.current,
-                    String(zoneId),
+                    zoneId,
                   ),
               ),
           ),
@@ -684,9 +686,9 @@ export default function OverviewView({
                           {loadChartBatch &&
                           (!chartDataById[entry.box.id] ||
                             (entry.box.thermal_zone != null &&
-                              !Object.prototype.hasOwnProperty.call(
+                              !hasOverviewTemperatureSeries(
                                 temperaturesByZone,
-                                String(entry.box.thermal_zone.id),
+                                entry.box.thermal_zone.id,
                               ))) ? (
                             chartErrors[entry.box.id] ? (
                               <div
@@ -885,7 +887,8 @@ function OverviewMiniChart({
   const dailyTemperatures = useMemo(() => {
     const points = new Map<
       string,
-      (typeof history.temperatures)[number] | (typeof temperatureHistory.points)[number]
+      | (typeof history.temperatures)[number]
+      | (typeof temperatureHistory.points)[number]
     >();
     for (const point of history.temperatures)
       points.set(`${point.date}:${point.zone_id ?? ''}`, point);
