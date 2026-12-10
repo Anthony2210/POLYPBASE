@@ -494,26 +494,31 @@ def progressive_sweep(args):
     def chart_digest(payload):
         result = json.loads(json.dumps(payload))
         shared = result.pop("temperatures_by_zone", None)
+        result.pop("planning", None)
+        planning_fields = (
+            "weekly_status",
+            "recorded_current_week",
+            "missed_weeks",
+        )
         for box in result["results"]:
             box.pop("tracked_in_app", None)
             box.pop("current_polyp_state", None)
+            for field in planning_fields:
+                box.pop(field, None)
             if shared is not None:
                 zone = box["thermal_zone"]
-                points = shared.get(str(zone["id"]), []) if zone else []
-                box["temperatures"] = [
-                    {
-                        "date": point["date"],
-                        "average_temperature_c": point["average_temperature_c"],
-                    }
-                    for point in points
-                ]
+                box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
         result["results"].sort(key=lambda box: box["id"])
         return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
 
     base_params = {"months": args.months, "temperature_format": "shared"}
     if not args.windowed:
         base_params["history"] = "full"
-    single = {**base_params, "projection": "charts"}
+    single = {
+        **base_params,
+        "temperature_format": "shared_chart",
+        "projection": "charts",
+    }
     planning = {
         "months": args.months,
         "planning_only": "1",

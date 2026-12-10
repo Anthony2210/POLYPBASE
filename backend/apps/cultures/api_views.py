@@ -851,15 +851,25 @@ class OverviewActiveBoxesAPIView(APIView):
             raise DRFValidationError(
                 {"projection": "Chart batches require projection=charts."}
             )
-        shared_temperatures = request.query_params.get("temperature_format") == "shared"
-        if chart_batch and not shared_temperatures:
+        temperature_format = request.query_params.get("temperature_format")
+        # Keep shared stable for callers; the benchmark's single-request control
+        # opts into the same chart metadata that batches already return.
+        shared_temperatures = temperature_format in {"shared", "shared_chart"}
+        chart_temperature_details = chart_batch or temperature_format == "shared_chart"
+        chart_projection = request.query_params.get("projection") == "charts"
+        if temperature_format == "shared_chart" and not chart_projection:
+            raise DRFValidationError(
+                {
+                    "temperature_format": "Detailed shared temperatures require projection=charts."
+                }
+            )
+        if chart_batch and temperature_format != "shared":
             raise DRFValidationError(
                 {"temperature_format": "Chart batches require shared temperatures."}
             )
         known_temperature_zone_ids = (
             self._get_chart_batch_known_zone_ids(request) if chart_batch else set()
         )
-        chart_projection = request.query_params.get("projection") == "charts"
         # Complete succession is needed to resolve unknown ends without extending chart bands.
         location_history = (
             BoxLocation.objects.filter(
@@ -1012,7 +1022,7 @@ class OverviewActiveBoxesAPIView(APIView):
             date__gte=history_start_date,
             date__lte=reference_date,
         ).order_by("thermal_zone_id", "date")
-        if chart_batch:
+        if chart_temperature_details:
             probe_started = DailyTemperature.objects.filter(
                 thermal_zone_id=OuterRef("thermal_zone_id"),
                 computed_from_probes=True,
@@ -1039,7 +1049,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 "date": sample_date.isoformat(),
                 "average_temperature_c": float(average_temperature_c),
             }
-            if chart_batch:
+            if chart_temperature_details:
                 _, _, _, min_temperature_c, max_temperature_c, computed, started = row
                 point.update(
                     {

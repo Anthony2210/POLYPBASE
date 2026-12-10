@@ -326,6 +326,8 @@ class OverviewHistoryTests(TestCase):
                 thermal_zone=self.zone,
                 date=sample_date,
                 average_temperature_c=value,
+                min_temperature_c=value - 1 if sample_date >= middle else None,
+                max_temperature_c=value + 1 if sample_date >= middle else None,
                 computed_from_probes=sample_date >= middle,
             )
         DailyTemperature.objects.create(
@@ -338,7 +340,7 @@ class OverviewHistoryTests(TestCase):
         single = self.get_overview(
             params={
                 **params,
-                "temperature_format": "shared",
+                "temperature_format": "shared_chart",
                 "projection": "charts",
             }
         )
@@ -383,11 +385,7 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(set(chart_by_id), set(page_by_id))
         first_series = first["temperatures_by_zone"][str(self.zone.pk)]
         self.assertEqual(
-            [
-                {key: point[key] for key in ("date", "average_temperature_c")}
-                for point in first_series
-            ],
-            single["temperatures_by_zone"][str(self.zone.pk)],
+            first_series, single["temperatures_by_zone"][str(self.zone.pk)]
         )
         self.assertEqual(second["temperatures_by_zone"], {str(second_zone.pk): []})
         self.assertNotIn(str(second_zone.pk), single["temperatures_by_zone"])
@@ -400,8 +398,12 @@ class OverviewHistoryTests(TestCase):
         self.assertTrue(
             first["temperatures_by_zone"][str(self.zone.pk)][1]["probe_started"]
         )
-        self.assertTrue(
-            first["temperatures_by_zone"][str(self.zone.pk)][1]["computed_from_probes"]
+        middle_point = first["temperatures_by_zone"][str(self.zone.pk)][1]
+        self.assertTrue(middle_point["computed_from_probes"])
+        self.assertEqual(middle_point["min_temperature_c"], 13.0)
+        self.assertEqual(middle_point["max_temperature_c"], 15.0)
+        self.assertIsNone(
+            first["temperatures_by_zone"][str(self.zone.pk)][0]["min_temperature_c"]
         )
         self.assertEqual(repeated_zone["temperatures_by_zone"], {})
         merged_temperatures = {
@@ -409,10 +411,7 @@ class OverviewHistoryTests(TestCase):
             **second["temperatures_by_zone"],
         }
         self.assertEqual(
-            [
-                {key: point[key] for key in ("date", "average_temperature_c")}
-                for point in merged_temperatures[str(self.zone.pk)]
-            ],
+            merged_temperatures[str(self.zone.pk)],
             single["temperatures_by_zone"][str(self.zone.pk)],
         )
         self.assertEqual(merged_temperatures[str(second_zone.pk)], [])
@@ -425,6 +424,9 @@ class OverviewHistoryTests(TestCase):
             expected.pop("latest_biological_measurement_on")
             actual = single_by_id[box_id]
             self.assertEqual(expected, actual)
+        self.assertNotIn(foreign_zone.name, str(single))
+        self.assertNotIn("38.29", str(single))
+        self.assertNotIn(str(foreign_zone.pk), single["temperatures_by_zone"])
         self.assertNotIn(foreign_zone.name, str(first))
         self.assertNotIn("38.29", str(first))
         self.assertNotIn(str(foreign_zone.pk), first["temperatures_by_zone"])

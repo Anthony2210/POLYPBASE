@@ -111,10 +111,13 @@ unchanged.
 
 The batch query budget is at most 18 queries per request on the synthetic
 100-box fixture; the planning response is measured separately. The progressive
-benchmark reports its planning response, first visible batch with temperature,
+The benchmark reports its planning response, first visible batch with temperature,
 all-batch server-time sum, query counts per request, request count, single-chart
-comparison, and chart input digest parity. It does not assert wall-clock timing;
-server timings exclude browser rendering, HTTP, and network latency. The opt-in
+comparison, and chart input digest parity. Its single-request control opts into
+`temperature_format=shared_chart` so it carries the same min/max and probe metadata
+as batches; the existing `temperature_format=shared` response stays unchanged.
+It does not assert wall-clock timing; server timings exclude browser rendering,
+HTTP, and network latency. The opt-in
 `overview_progressive` input on the CI `workflow_dispatch` runs the same 100-box
 fixture on its attested disposable PostgreSQL 18 service and prints measurements
 to the workflow log.
