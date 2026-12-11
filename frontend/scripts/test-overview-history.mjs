@@ -727,14 +727,14 @@ test('actual App callback exposes cancellation rather than returning a stale det
   await rejected;
 });
 
-test('supplemental component wiring uses the controller, cleanup, retry and organization remount', () => {
+test('supplemental component wiring uses the controller, cleanup, retry and organization/window remount', () => {
   const view = readFileSync(
     new URL('../src/components/OverviewView.tsx', import.meta.url),
     'utf8',
   );
   assert.match(
     appSource,
-    /<OverviewView\s+key=\{activeOrganizationId\}\s+loadHistory=\{loadOverviewHistory\}/,
+    /<OverviewView\s+key=\{`\$\{activeOrganizationId\}:\$\{data\.overview\?\.history_start_date\}:\$\{data\.overview\?\.history_end_date\}`\}\s+loadHistory=\{loadOverviewHistory\}/,
   );
   assert.match(
     view,

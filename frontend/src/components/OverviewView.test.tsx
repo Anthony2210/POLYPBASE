@@ -229,7 +229,12 @@ it('renders planning immediately and cancels chart batches when grouping changes
   ).toBeTruthy();
   await act(async () => observer.trigger(2));
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
-  expect(loadChartBatch).toHaveBeenCalledWith([2], expect.any(AbortSignal), []);
+  expect(loadChartBatch).toHaveBeenCalledWith(
+    [2],
+    expect.any(AbortSignal),
+    [],
+    history.history_end_date,
+  );
 
   await user.selectOptions(
     screen.getByRole('combobox', { name: props.t('overviewGroupBy') }),
@@ -303,6 +308,7 @@ it('publishes a chart together with its missing zone temperatures', async () => 
     [20],
     expect.any(AbortSignal),
     [],
+    history.history_end_date,
   );
   expect(chartSnapshots.temperatures).toHaveLength(0);
 
@@ -328,7 +334,7 @@ it('publishes a chart together with its missing zone temperatures', async () => 
   vi.unstubAllGlobals();
 });
 
-it('shows a per-chart error and retries only that chart', async () => {
+it('rejects a batch from a different window and retries only that chart', async () => {
   const user = userEvent.setup();
   let observer: {
     observe: (target: Element) => void;
@@ -359,14 +365,14 @@ it('shows a per-chart error and retries only that chart', async () => {
     }
   }
   vi.stubGlobal('IntersectionObserver', TestObserver);
-  const calls: { ids: number[]; knownZoneIds: number[] }[] = [];
   const loadChartBatch = vi.fn(
-    async (ids: number[], _signal: AbortSignal, knownZoneIds: number[]) => {
-      calls.push({ ids, knownZoneIds });
-      if (calls.length === 1) throw new Error('synthetic request failure');
-      return chartBatch(ids, knownZoneIds);
-    },
+    async (ids: number[], _signal: AbortSignal, knownZoneIds: number[]) =>
+      chartBatch(ids, knownZoneIds),
   );
+  loadChartBatch.mockResolvedValueOnce({
+    ...chartBatch([1], []),
+    history_end_date: '2025-12-31',
+  });
   render(
     <OverviewView
       {...props}
@@ -383,10 +389,12 @@ it('shows a per-chart error and retries only that chart', async () => {
     }),
   );
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
-  expect(calls[calls.length - 1]).toEqual({
-    ids: [1],
-    knownZoneIds: [1],
-  });
+  expect(loadChartBatch).toHaveBeenLastCalledWith(
+    [1],
+    expect.any(AbortSignal),
+    [1],
+    history.history_end_date,
+  );
   vi.unstubAllGlobals();
 });
 

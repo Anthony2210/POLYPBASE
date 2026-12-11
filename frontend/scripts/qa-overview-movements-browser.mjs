@@ -297,6 +297,7 @@ async function openOverview(
     scopedDelayMs = 0,
     storedOrganizationId = null,
     chartBatchDelayMs = 0,
+    expiredPlanningDate = null,
     waitForChart = true,
   } = {},
 ) {
@@ -328,7 +329,16 @@ async function openOverview(
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() !== 'error') return;
+    if (
+      expiredPlanningDate &&
+      message
+        .location()
+        .url.includes(`reference_date=${expiredPlanningDate}`) &&
+      message.text().includes('400 (Bad Request)')
+    )
+      return;
+    errors.push(message.text());
   });
   t.after(async () => {
     await context.close();
@@ -409,7 +419,7 @@ async function openOverview(
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
-    const json = (data) => route.fulfill({ json: data });
+    const json = (data, status = 200) => route.fulfill({ json: data, status });
     // Hold the scoped bootstrap reads so the overview response can land first,
     // reproducing the concurrent load the organization switch starts.
     const delayScoped = () =>
@@ -481,12 +491,14 @@ async function openOverview(
         if (planningOnly) {
           overviewRequests.push(orgId);
           assert.equal(url.searchParams.get('projection'), 'page');
+          const stale = expiredPlanningDate && overviewRequests.length === 1;
+          const referenceDate = stale ? expiredPlanningDate : today;
           return json({
             months: 3,
-            history_start_date: cutoff,
-            history_end_date: today,
+            history_start_date: stale ? '2026-07-01' : cutoff,
+            history_end_date: referenceDate,
             complete_history: !partial,
-            planning,
+            planning: { ...planning, reference_date: referenceDate },
             results: results.map((box) => ({
               id: box.id,
               earliest_biological_measurement_on:
@@ -508,6 +520,12 @@ async function openOverview(
         if (chartBatch) {
           assert.equal(url.searchParams.get('projection'), 'charts');
           assert.equal(url.searchParams.get('temperature_format'), 'shared');
+          const referenceDate = url.searchParams.get('reference_date');
+          if (expiredPlanningDate && chartBatchRequests.length === 0) {
+            assert.equal(referenceDate, expiredPlanningDate);
+          } else {
+            assert.equal(referenceDate, today);
+          }
           const boxIds = url.searchParams
             .get('box_ids')
             .split(',')
@@ -516,8 +534,15 @@ async function openOverview(
             .split(',')
             .filter(Boolean)
             .map(Number);
-          chartBatchRequests.push({ orgId, boxIds, knownZoneIds });
+          chartBatchRequests.push({
+            orgId,
+            boxIds,
+            knownZoneIds,
+            referenceDate,
+          });
           observeChartBatchRequest();
+          if (expiredPlanningDate && referenceDate === expiredPlanningDate)
+            return json({ reference_date: 'Invalid reference date.' }, 400);
           if (chartBatchDelayMs > 0)
             await new Promise((resolve) =>
               setTimeout(resolve, chartBatchDelayMs),
@@ -1021,6 +1046,7 @@ test('Overview renders planning before chart batches without chart layout shift'
     orgId: alpha.id,
     boxIds: [901],
     knownZoneIds: [],
+    referenceDate: today,
   });
   const loadingHeight = await card
     .locator('.overview-mini-chart')
@@ -1033,6 +1059,20 @@ test('Overview renders planning before chart batches without chart layout shift'
     Math.abs(loadedHeight - loadingHeight) < 1,
     `Chart changed height from ${loadingHeight}px to ${loadedHeight}px`,
   );
+});
+
+test('Overview reloads planning and restarts charts after its reference date expires', async (t) => {
+  const expiredPlanningDate = '2026-10-01';
+  const { card, overviewRequests, chartBatchRequests } = await openOverview(t, {
+    expiredPlanningDate,
+  });
+  await plot(card).waitFor();
+  assert.deepEqual(overviewRequests, [alpha.id, alpha.id]);
+  assert.deepEqual(
+    chartBatchRequests.map(({ referenceDate }) => referenceDate),
+    [expiredPlanningDate, today],
+  );
+  assert.deepEqual(chartBatchRequests[1].knownZoneIds, []);
 });
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {

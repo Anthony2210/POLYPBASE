@@ -102,6 +102,7 @@ export default function OverviewView({
     boxIds: number[],
     signal: AbortSignal,
     knownZoneIds: number[],
+    referenceDate: string,
   ) => Promise<OverviewChartBatchResponse>;
   overview: OverviewResponse | null;
   isLoading: boolean;
@@ -400,10 +401,23 @@ export default function OverviewView({
           ),
         );
         scheduler.active += 1;
-        void loadChartBatch(ids, controller.signal, knownZoneIds)
+        void loadChartBatch(
+          ids,
+          controller.signal,
+          knownZoneIds,
+          overview.history_end_date,
+        )
           .then((batch) => {
             if (controller.signal.aborted || schedulerRef.current !== scheduler)
               return;
+            if (
+              batch.history_start_date !== overview.history_start_date ||
+              batch.history_end_date !== overview.history_end_date
+            ) {
+              throw new Error(
+                'Overview chart batch history bounds differ from planning.',
+              );
+            }
             const received = new Set(batch.results.map((box) => box.id));
             const nextChartData = { ...chartDataRef.current };
             for (const box of batch.results) nextChartData[box.id] = box;

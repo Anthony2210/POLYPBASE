@@ -96,8 +96,14 @@ existing `planning_only=1` response without `projection=page` retains its compac
 shape for other callers.
 
 The page then sends `chart_batch=1&projection=charts` requests with up to 25 box
-IDs. The server filters those IDs through the active institution's active,
-unmerged boxes and returns only their chart history and markers; weekly planning
+IDs. Each batch sends the planning response's `history_end_date` as
+`reference_date`, so the server keeps the same history window across local
+midnight. The field is required and must be today or yesterday in the server's
+Europe/Paris time zone, in `YYYY-MM-DD` format. A `400` on `reference_date`
+triggers a fresh planning request; the page restarts chart loading if the date
+changes. It rejects a batch with different bounds before caching its data.
+The server filters those IDs through the active institution's active, unmerged
+boxes and returns only their chart history and markers; weekly planning
 is not recomputed for each batch. Each chart batch returns the shared daily-
 temperature series for zones needed by its boxes that the client does not
 already hold. The client sends those known

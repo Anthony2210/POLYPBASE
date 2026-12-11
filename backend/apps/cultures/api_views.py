@@ -803,10 +803,14 @@ class OverviewActiveBoxesAPIView(APIView):
         server_tz = timezone.get_default_timezone()
         with timezone.override(server_tz):
             reference_date = timezone.localdate()
-        history_start_date = _subtract_calendar_months(reference_date, months)
-        organization_ids = get_active_organization_ids(request)
         today_only = request.query_params.get("today_only") == "1"
         chart_batch = request.query_params.get("chart_batch") == "1"
+        if chart_batch:
+            reference_date = self._get_chart_batch_reference_date(
+                request.query_params.get("reference_date", ""), reference_date
+            )
+        history_start_date = _subtract_calendar_months(reference_date, months)
+        organization_ids = get_active_organization_ids(request)
         if chart_batch:
             requested_box_ids = self._get_chart_batch_box_ids(request)
             active_boxes = Box.objects.filter(
@@ -1155,6 +1159,19 @@ class OverviewActiveBoxesAPIView(APIView):
                 ),
             }
         )
+
+    @staticmethod
+    def _get_chart_batch_reference_date(raw_date, server_today):
+        message = "Provide the server's current or previous date in YYYY-MM-DD format."
+        try:
+            reference_date = date.fromisoformat(raw_date)
+        except ValueError as error:
+            raise DRFValidationError({"reference_date": message}) from error
+        if reference_date.isoformat() != raw_date or not (
+            0 <= (server_today - reference_date).days <= 1
+        ):
+            raise DRFValidationError({"reference_date": message})
+        return reference_date
 
     def _get_chart_batch_box_ids(self, request):
         raw_ids = request.query_params.get("box_ids", "")

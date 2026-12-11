@@ -1265,18 +1265,51 @@ export default function App() {
   );
 
   const loadOverviewChartBatch = useCallback(
-    async (boxIds: number[], signal: AbortSignal, knownZoneIds: number[]) => {
+    async (
+      boxIds: number[],
+      signal: AbortSignal,
+      knownZoneIds: number[],
+      referenceDate: string,
+    ) => {
       const query = new URLSearchParams({
         box_ids: boxIds.join(','),
         known_zone_ids: knownZoneIds.join(','),
+        reference_date: referenceDate,
       });
-      const response = await apiGet<OverviewChartBatchResponse>(
-        `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
-        { signal },
-      );
-      if (operationGeneration !== organizationRequestGenerationRef.current)
-        throw new Error('Overview request was superseded.');
-      return response;
+      const isCurrent = () =>
+        !signal.aborted &&
+        operationGeneration === organizationRequestGenerationRef.current;
+      try {
+        const response = await apiGet<OverviewChartBatchResponse>(
+          `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
+          { signal },
+        );
+        if (!isCurrent()) throw new Error('Overview request was superseded.');
+        return response;
+      } catch (requestError) {
+        if (
+          isCurrent() &&
+          requestError instanceof ApiError &&
+          requestError.status === 400 &&
+          requestError.data != null &&
+          typeof requestError.data === 'object' &&
+          'reference_date' in requestError.data
+        ) {
+          const planning = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
+            cache: 'no-store',
+            signal,
+          });
+          if (planning.history_end_date !== referenceDate) {
+            setData((current) =>
+              isCurrent() &&
+              current.overview?.history_end_date === referenceDate
+                ? { ...current, overview: decodeOverviewPageResponse(planning) }
+                : current,
+            );
+          }
+        }
+        throw requestError;
+      }
     },
     [operationGeneration],
   );
@@ -3524,7 +3557,7 @@ export default function App() {
 
               {activeTab === 'overview' && (
                 <OverviewView
-                  key={activeOrganizationId}
+                  key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
                   loadHistory={loadOverviewHistory}
                   loadChartBatch={loadOverviewChartBatch}
                   institutionName={activeOrganization?.name ?? ''}
