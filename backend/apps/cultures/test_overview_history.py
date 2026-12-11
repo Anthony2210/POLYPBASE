@@ -549,8 +549,19 @@ class OverviewHistoryTests(TestCase):
         self.assertEqual(response.json()["results"], [])
         self.assertNotIn("AOV-2.001", response.content.decode())
 
+        max_batch_ids = ",".join(str(value) for value in range(1, 49))
+        max_batch = self.client.get(
+            reverse("api_overview_active_boxes"),
+            data={**params, "box_ids": max_batch_ids},
+            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        )
+        self.assertEqual(max_batch.status_code, 200)
+        self.assertNotIn(
+            self.foreign_box.pk, {box["id"] for box in max_batch.json()["results"]}
+        )
+
         invalid_ids = (
-            ",".join(str(value) for value in range(1, 27)),
+            f"{max_batch_ids},49",
             f"{self.box.pk},0{self.box.pk}",
             str(2**63),
         )

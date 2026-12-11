@@ -95,7 +95,7 @@ edit controls, and print action can render before chart history arrives. The
 existing `planning_only=1` response without `projection=page` retains its compact
 shape for other callers.
 
-The page then sends `chart_batch=1&projection=charts` requests with up to 25 box
+The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
 IDs. Each batch sends the planning response's `history_end_date` as
 `reference_date`, so the server keeps the same history window across local
 midnight. The field is required and must be today or yesterday in the server's

@@ -63,6 +63,8 @@ import {
   type OverviewGrouping,
 } from './overviewPlanning';
 
+const OVERVIEW_CHART_BATCH_SIZE = 48;
+
 type OverviewTemperatureLoaders = {
   daily: typeof loadTemperatureHistory;
   historical: typeof loadHistoricalTemperatures;
@@ -357,8 +359,13 @@ export default function OverviewView({
     const priorityIds = pendingIds.filter((id) => visibleSet.has(id));
     const backgroundIds = pendingIds.filter((id) => !visibleSet.has(id));
     const chunks = (ids: number[]) =>
-      Array.from({ length: Math.ceil(ids.length / 25) }, (_, index) =>
-        ids.slice(index * 25, index * 25 + 25),
+      Array.from(
+        { length: Math.ceil(ids.length / OVERVIEW_CHART_BATCH_SIZE) },
+        (_, index) =>
+          ids.slice(
+            index * OVERVIEW_CHART_BATCH_SIZE,
+            (index + 1) * OVERVIEW_CHART_BATCH_SIZE,
+          ),
       );
     const scheduler = {
       controller,

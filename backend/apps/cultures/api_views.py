@@ -795,7 +795,7 @@ def _overview_today_payload(*, today, active_boxes, organization_ids):
 class OverviewActiveBoxesAPIView(APIView):
     """Return authorized active boxes and their Overview data projections."""
 
-    chart_batch_size = 25
+    chart_batch_size = 48
 
     def get(self, request):
         months = self._get_months(request)
