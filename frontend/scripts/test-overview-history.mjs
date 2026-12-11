@@ -727,14 +727,14 @@ test('actual App callback exposes cancellation rather than returning a stale det
   await rejected;
 });
 
-test('supplemental component wiring uses the controller, cleanup, retry and organization remount', () => {
+test('supplemental component wiring uses the controller, cleanup, retry and organization/window remount', () => {
   const view = readFileSync(
     new URL('../src/components/OverviewView.tsx', import.meta.url),
     'utf8',
   );
   assert.match(
     appSource,
-    /<OverviewView\s+key=\{activeOrganizationId\}\s+loadHistory=\{loadOverviewHistory\}/,
+    /<OverviewView\s+key=\{`\$\{activeOrganizationId\}:\$\{data\.overview\?\.history_start_date\}:\$\{data\.overview\?\.history_end_date\}`\}\s+loadHistory=\{loadOverviewHistory\}/,
   );
   assert.match(
     view,
@@ -909,6 +909,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   const overviewHooks = {
     useState: (initial) => [initial, () => {}],
     useMemo: (factory) => factory(),
+    useRef: (initial) => ({ current: initial }),
     useEffect() {},
   };
   const overview = loadOverview({
@@ -1209,7 +1210,7 @@ test('actual mini-chart JSX defaults to the full history, loads it at once and k
   }
 });
 
-test('mini-chart loads in-range temperatures independently without bounded payload fallback', async () => {
+test('mini-chart combines shared current-zone temperatures with bounded history loads', async () => {
   const initialTemperatures = [
     { date: '2024-01-01', average_temperature_c: 99 },
     { date: '2026-06-01', average_temperature_c: 0 },
@@ -1235,7 +1236,14 @@ test('mini-chart loads in-range temperatures independently without bounded paylo
     },
   ];
   try {
-    assert.deepEqual(plain(view.chart.temperatures), []);
+    assert.deepEqual(plain(view.chart.temperatures), [
+      {
+        date: '2026-06-01',
+        average_temperature_c: 0,
+        zone_id: 1,
+        zone_name: 'Synthetic zone',
+      },
+    ]);
     assert.equal(view.temperatureRequests.length, 1);
     assert.equal(view.chart.labels.temperature, 'translated:temperature');
     await view.settle(view.requests[0], {
@@ -1246,13 +1254,13 @@ test('mini-chart loads in-range temperatures independently without bounded paylo
     });
     assert.deepEqual(
       plain(view.chart.temperatures),
-      [],
-      'Detail temperatures are not the chart data source',
+      loadedTemperatures,
+      'Full detail history becomes available without dropping the zero reading',
     );
     for (const range of [serverRange, olderRange]) {
       view.select(range);
       await view.flush();
-      assert.deepEqual(plain(view.chart.temperatures), []);
+      assert.deepEqual(plain(view.chart.temperatures), loadedTemperatures);
       const request = view.temperatureRequests.at(-1);
       const query = new URL(request.url, 'https://test').searchParams;
       assert.equal(query.get('start'), range.startDate);
@@ -1261,7 +1269,11 @@ test('mini-chart loads in-range temperatures independently without bounded paylo
         (point) => point.date >= range.startDate && point.date <= range.endDate,
       );
       await view.settleTemperature(request, inRange);
-      assert.deepEqual(plain(view.chart.temperatures), inRange);
+      assert.deepEqual(
+        plain(view.chart.temperatures),
+        loadedTemperatures,
+        'The chart keeps loaded history; its selected window controls visibility',
+      );
       assert.equal(view.temperatureStatus.loading, false);
       assert.equal(view.temperatureStatus.failed, false);
       assert.deepEqual(plain(view.temperatureStatus.points), inRange);
@@ -2315,8 +2327,21 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
   try {
     assert.deepEqual(
       plain(view.chart.temperatures),
-      [],
-      'Never backfill the range from current-zone temperatures',
+      [
+        {
+          date: movementDay,
+          average_temperature_c: 22,
+          zone_id: 22,
+          zone_name: 'Synthetic B',
+        },
+        {
+          date: '2026-06-22',
+          average_temperature_c: 23,
+          zone_id: 22,
+          zone_name: 'Synthetic B',
+        },
+      ],
+      'The initial shared series includes only current-zone B, not the prior A stay',
     );
     await view.settle(view.requests[0], {
       id: box.id,
@@ -2398,13 +2423,13 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
     );
     view.select(serverRange);
     await view.flush();
-    assert.deepEqual(plain(view.chart.temperatures), []);
-    await view.settleTemperature(view.temperatureRequests.at(-1), []);
     assert.deepEqual(
       plain(view.chart.temperatures),
-      [],
-      'June observations are outside a period ending June 3',
+      temperatures,
+      'Loaded history remains available while the chart window narrows',
     );
+    await view.settleTemperature(view.temperatureRequests.at(-1), []);
+    assert.deepEqual(plain(view.chart.temperatures), temperatures);
     const requestCount = view.temperatureRequests.length;
     view.select({ startDate: '2026-06-01', endDate: '2026-06-30' });
     assert.deepEqual(

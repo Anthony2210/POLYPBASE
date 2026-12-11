@@ -7,6 +7,12 @@ on:
     # A maintainer can trigger CI by marking the bot's draft ready for review.
     types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_dispatch:
+    inputs:
+      overview_progressive:
+        description: Run the synthetic PostgreSQL Overview progressive benchmark
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -426,6 +432,17 @@ jobs:
           POSTGRES_DB: postgres
           PYTHON_DOTENV_DISABLED: "1"
         run: uv run --frozen python -B scripts/run_backend_postgres_ci.py
+
+      - name: Measure synthetic progressive Overview
+        if: github.event_name == 'workflow_dispatch' && inputs.overview_progressive
+        env:
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: postgres
+          PYTHON_DOTENV_DISABLED: "1"
+        run: uv run --frozen python -B scripts/run_overview_progressive_ci.py
 
   deploy-scripts:
     name: Deployment script checks

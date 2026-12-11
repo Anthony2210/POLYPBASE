@@ -61,6 +61,34 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "overviewChartFailed": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bea7b7576f44ac5d24e04b047fe42a7a447d6447e5f1833b71cd10aed31b22fc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bea7b7576f44ac5d24e04b047fe42a7a447d6447e5f1833b71cd10aed31b22fc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "791aa501168a84a2d45d50eb1ed1fa1070591cdefba95c8cb816756ef92cbdd5"
+    }
+  },
+  "overviewChartRetry": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852"
+    }
+  },
   "overviewChartTitle": {
     "fr": {
       "status": "validated",

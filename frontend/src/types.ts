@@ -351,6 +351,10 @@ export type OverviewMeasurementPoint = {
 export type OverviewTemperaturePoint = {
   date: string;
   average_temperature_c: number;
+  min_temperature_c?: number | null;
+  max_temperature_c?: number | null;
+  computed_from_probes?: boolean;
+  probe_started?: boolean;
   zone_id?: number;
   zone_name?: string;
 };
@@ -376,6 +380,7 @@ export type OverviewPlanning = {
 export type OverviewBox = {
   id: number;
   earliest_biological_measurement_on: string | null;
+  latest_biological_measurement_on?: string | null;
   history_start_date: string;
   history_end_date: string;
   history_complete?: boolean;
@@ -411,6 +416,52 @@ export type OverviewResponse = {
   complete_history?: boolean;
   planning: OverviewPlanning;
   results: OverviewBox[];
+};
+
+export type OverviewPageBox = Pick<
+  OverviewBox,
+  | 'id'
+  | 'earliest_biological_measurement_on'
+  | 'global_code'
+  | 'species_id'
+  | 'species_name'
+  | 'strain_code'
+  | 'planned_weekday'
+  | 'weekly_status'
+  | 'recorded_current_week'
+  | 'missed_weeks'
+  | 'thermal_zone'
+> & {
+  latest_biological_measurement_on: string | null;
+};
+
+export type OverviewPageResponse = {
+  months: number;
+  history_start_date: string;
+  history_end_date: string;
+  complete_history: boolean;
+  planning: OverviewPlanning;
+  results: OverviewPageBox[];
+};
+
+export type OverviewChartBatchBox = Pick<
+  OverviewBox,
+  | 'id'
+  | 'earliest_biological_measurement_on'
+  | 'locations'
+  | 'movements'
+  | 'measurements'
+  | 'historical_transitions'
+  | 'lifecycle_events'
+>;
+
+export type OverviewChartBatchResponse = {
+  months: number;
+  history_start_date: string;
+  history_end_date: string;
+  complete_history: boolean;
+  results: OverviewChartBatchBox[];
+  temperatures_by_zone: Record<string, OverviewTemperaturePoint[]>;
 };
 
 export type DnaValidation = {

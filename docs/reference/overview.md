@@ -57,9 +57,11 @@ gets `[]`.
 For a full Overview response (not `planning_only=1`), clients can opt in with
 `temperature_format=shared`. The response omits `results[].temperatures` and
 returns `temperatures_by_zone` at the top level, keyed by the string form of
-the visible current `thermal_zone.id`. Each entry is the same ordered array of
-`{date, average_temperature_c}` points as in the default response. Zones without
-points have no entry; a missing entry or a null `thermal_zone` decodes to `[]`.
+the visible current `thermal_zone.id`. The ordinary shared response retains its
+ordered `{date, average_temperature_c}` points. Progressive chart batches add
+min/max bounds and probe-source flags used by the chart. Zones without points
+have no entry in an ordinary response and an empty array in a chart batch; a
+missing entry or a null `thermal_zone` decodes to `[]`.
 Only zones already visible on the returned boxes can contribute temperatures.
 The flag changes neither the temperature window nor the per-box measurements,
 locations, markers, or planning. The default response is unchanged.
@@ -82,6 +84,53 @@ available. Changing the institution or disposing a chart cancels its requests.
 The shared period selector shows the selected dates next to the slider. It
 keeps the accessible period label but no longer displays a caption; the unused
 `chartFullHistory` translation was retired.
+
+## Progressive page and chart data
+
+The Overview page first requests `planning_only=1&projection=page`. This returns
+counters, per-box planning status, codes, species, the current visible zone, and
+minimum/maximum biological dates used by the page's grouping and sort order. It
+contains no chart points, movement history, or temperature series, so the cards,
+edit controls, and print action can render before chart history arrives. The
+existing `planning_only=1` response without `projection=page` retains its compact
+shape for other callers.
+
+The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
+IDs. Each batch sends the planning response's `history_end_date` as
+`reference_date`, so the server keeps the same history window across local
+midnight. The field is required and must be today or yesterday in the server's
+Europe/Paris time zone, in `YYYY-MM-DD` format. A `400` on `reference_date`
+triggers a fresh planning request; the page restarts chart loading if the date
+changes. It rejects a batch with different bounds before caching its data.
+The server filters those IDs through the active institution's active, unmerged
+boxes and returns only their chart history and markers; weekly planning
+is not recomputed for each batch. Each chart batch returns the shared daily-
+temperature series for zones needed by its boxes that the client does not
+already hold. The client sends those known
+zone IDs with each batch; it serializes requests until the filtered page's zone
+series are all available, then allows up to two batches in flight. This prevents
+concurrent requests from recomputing the same zone series. A chart is rendered
+only after its chart history and current-zone series arrive together. Each
+selected box is returned once, so batches do not repeat its measurement,
+location, movement, or marker projection. The ordinary endpoint response remains
+unchanged.
+
+The batch query budget is at most 18 queries per request on the synthetic
+100-box fixture; the planning response is measured separately. The benchmark
+reports its planning response, first visible batch with temperature, all-batch
+server-time sum, query counts per request, request count, single-chart
+comparison, and chart input digest parity. Its single-request control opts into
+`temperature_format=shared_chart` so it carries the same min/max and probe metadata
+as batches; the existing `temperature_format=shared` response stays unchanged.
+It does not assert wall-clock timing; server timings exclude browser rendering,
+HTTP, and network latency. The opt-in
+`overview_progressive` input on the CI `workflow_dispatch` runs the same 100-box
+fixture on its attested disposable PostgreSQL 18 service and prints measurements
+to the workflow log.
+
+Verified on synthetic PostgreSQL 18 in [CI run 48617554973](https://github.com/Anthony2210/POLYPBASE/actions/runs/48617554973), with three samples and a 25-box batch size. All samples had identical chart-input digests and no remaining response-field differences. Median timings: single request 692.7 ms; planning response 31.1 ms; first visible batch with temperature 58.3 ms (89.4 ms cumulative from request start); all chart batches 774.8 ms; total progressive server time 806.8 ms, or 1.165x the single request. The observed ratio range was 1.056x–1.293x, so one sample exceeded 1.2x.
+
+There were six progressive requests (planning plus five batches) versus one comparison request. Query counts were 2 for planning, 18 for each batch, 18 for the single request, and 92 total across progressive requests.
 
 ## Real-volume performance sweep
 
@@ -110,6 +159,7 @@ pg_ctl -D .venv/overview-pg -l .venv/overview-pg.log -o '-p 55439 -h 127.0.0.1' 
 createdb -h 127.0.0.1 -p 55439 -U subculture_qa subculture_qa
 uv run --no-sync python scripts/benchmark_overview_volume.py --seed
 uv run --no-sync python scripts/benchmark_overview_volume.py --chart-projection --max-queries 18 --runs 5 --profile --explain
+uv run --no-sync python scripts/benchmark_overview_volume.py --progressive --max-queries 18 --runs 5
 pg_ctl -D .venv/overview-pg -m fast stop
 ```
 
@@ -182,6 +232,18 @@ organization. Replace the numeric examples with local IDs. Omit
 ```sh
 uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --chart-projection
 ```
+
+To measure the progressive requests on the same authorized local copy, run this
+exact command with the owner's local user and organization IDs:
+
+```sh
+uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --progressive
+```
+
+The progressive mode compares the single chart projection with the planning
+response and visible-first batches, including the temperature series each batch
+returns. It reports per-request query counts and total server time without
+printing response data. This command was not run as part of this change.
 
 This command does not create a session or make writes. It accepts only two
 targets: the PR's synthetic `subculture_qa` database with its fixture-written

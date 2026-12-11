@@ -181,6 +181,7 @@ function overviewBox(isAlpha, partial, redacted, historical = false) {
     // Reuse the box id across synthetic contexts to catch id-keyed client state.
     id: 901,
     earliest_biological_measurement_on: earliest,
+    latest_biological_measurement_on: measurements.at(-1).date,
     global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
     species_name: 'Synthetic species',
     species_id: 14,
@@ -221,6 +222,7 @@ function weeklyBox(
     missed_weeks,
     recorded_current_week: false,
     earliest_biological_measurement_on: null,
+    latest_biological_measurement_on: null,
     thermal_zone: null,
     locations: [],
     movements: [],
@@ -294,6 +296,9 @@ async function openOverview(
     admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
+    chartBatchDelayMs = 0,
+    expiredPlanningDate = null,
+    waitForChart = true,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -314,12 +319,26 @@ async function openOverview(
   const unexpected = [],
     errors = [],
     overviewRequests = [],
+    chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
+  let observeChartBatchRequest;
+  const chartBatchStarted = new Promise((resolve) => {
+    observeChartBatchRequest = resolve;
+  });
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() !== 'error') return;
+    if (
+      expiredPlanningDate &&
+      message
+        .location()
+        .url.includes(`reference_date=${expiredPlanningDate}`) &&
+      message.text().includes('400 (Bad Request)')
+    )
+      return;
+    errors.push(message.text());
   });
   t.after(async () => {
     await context.close();
@@ -400,7 +419,7 @@ async function openOverview(
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
-    const json = (data) => route.fulfill({ json: data });
+    const json = (data, status = 200) => route.fulfill({ json: data, status });
     // Hold the scoped bootstrap reads so the overview response can land first,
     // reproducing the concurrent load the organization switch starts.
     const delayScoped = () =>
@@ -462,15 +481,107 @@ async function openOverview(
         return delayScoped().then(() => json(emptyPage));
       if (path === '/api/overview/active-boxes/') {
         const planningOnly = url.searchParams.get('planning_only') === '1';
+        const chartBatch = url.searchParams.get('chart_batch') === '1';
         if (
-          !planningOnly &&
-          (url.searchParams.get('months') !== '3' ||
-            url.searchParams.get('history') !== 'full')
+          url.searchParams.get('months') !== '3' ||
+          url.searchParams.get('history') !== 'full'
         )
           return reject();
-        overviewRequests.push(orgId);
         const { planning, results } = overviewSnapshot(orgId);
-        if (planningOnly) return json(compactPlanning(planning, results));
+        if (planningOnly) {
+          overviewRequests.push(orgId);
+          assert.equal(url.searchParams.get('projection'), 'page');
+          const stale = expiredPlanningDate && overviewRequests.length === 1;
+          const referenceDate = stale ? expiredPlanningDate : today;
+          return json({
+            months: 3,
+            history_start_date: stale ? '2026-07-01' : cutoff,
+            history_end_date: referenceDate,
+            complete_history: !partial,
+            planning: { ...planning, reference_date: referenceDate },
+            results: results.map((box) => ({
+              id: box.id,
+              earliest_biological_measurement_on:
+                box.earliest_biological_measurement_on,
+              latest_biological_measurement_on:
+                box.latest_biological_measurement_on,
+              global_code: box.global_code,
+              species_id: box.species_id,
+              species_name: box.species_name,
+              strain_code: box.strain_code,
+              planned_weekday: box.planned_weekday,
+              weekly_status: box.weekly_status,
+              recorded_current_week: box.recorded_current_week,
+              missed_weeks: box.missed_weeks,
+              thermal_zone: box.thermal_zone,
+            })),
+          });
+        }
+        if (chartBatch) {
+          assert.equal(url.searchParams.get('projection'), 'charts');
+          assert.equal(url.searchParams.get('temperature_format'), 'shared');
+          const referenceDate = url.searchParams.get('reference_date');
+          if (expiredPlanningDate && chartBatchRequests.length === 0) {
+            assert.equal(referenceDate, expiredPlanningDate);
+          } else {
+            assert.equal(referenceDate, today);
+          }
+          const boxIds = url.searchParams
+            .get('box_ids')
+            .split(',')
+            .map((id) => Number(id));
+          const knownZoneIds = (url.searchParams.get('known_zone_ids') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .map(Number);
+          chartBatchRequests.push({
+            orgId,
+            boxIds,
+            knownZoneIds,
+            referenceDate,
+          });
+          observeChartBatchRequest();
+          if (expiredPlanningDate && referenceDate === expiredPlanningDate)
+            return json({ reference_date: 'Invalid reference date.' }, 400);
+          if (chartBatchDelayMs > 0)
+            await new Promise((resolve) =>
+              setTimeout(resolve, chartBatchDelayMs),
+            );
+          const ids = new Set(boxIds);
+          const chartBoxes = results.filter((box) => ids.has(box.id));
+          const temperaturesByZone = {};
+          for (const box of chartBoxes) {
+            const zoneId = box.thermal_zone?.id;
+            if (zoneId != null && !knownZoneIds.includes(zoneId))
+              temperaturesByZone[String(zoneId)] = [
+                {
+                  date: today,
+                  average_temperature_c: 0,
+                  min_temperature_c: 0,
+                  max_temperature_c: 0,
+                  computed_from_probes: true,
+                  probe_started: true,
+                },
+              ];
+          }
+          return json({
+            months: 3,
+            history_start_date: cutoff,
+            history_end_date: today,
+            complete_history: !partial,
+            results: chartBoxes.map((box) => ({
+              id: box.id,
+              earliest_biological_measurement_on:
+                box.earliest_biological_measurement_on,
+              locations: box.locations,
+              movements: box.movements,
+              measurements: box.measurements,
+              historical_transitions: box.historical_transitions,
+              lifecycle_events: box.lifecycle_events,
+            })),
+            temperatures_by_zone: temperaturesByZone,
+          });
+        }
         return json({
           months: 3,
           history_start_date: cutoff,
@@ -586,7 +697,8 @@ async function openOverview(
             .click({ timeout: startupTimeout })
         : undefined,
     ]);
-    await plot(card).waitFor({ timeout: startupTimeout });
+    if (waitForChart) await plot(card).waitFor({ timeout: startupTimeout });
+    else await card.locator('.overview-chart-placeholder').waitFor();
   } catch (error) {
     throw new Error(
       `Overview startup did not complete (Overview requests for orgs: ${overviewRequests.join(', ') || 'none'}). Page: ${await page.locator('body').textContent()}`,
@@ -597,6 +709,8 @@ async function openOverview(
     page,
     card,
     overviewRequests,
+    chartBatchRequests,
+    chartBatchStarted,
     detailRequests,
     weekdayPatches,
   };
@@ -913,6 +1027,52 @@ test('Overview print paginates a dense planning on A4 landscape', async (t) => {
   await sheet.waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Print', exact: true }).waitFor();
+});
+
+test('Overview renders planning before chart batches without chart layout shift', async (t) => {
+  const { page, card, chartBatchRequests, chartBatchStarted } =
+    await openOverview(t, {
+      admin: true,
+      chartBatchDelayMs: 500,
+      waitForChart: false,
+    });
+  await page.getByRole('heading', { name: 'Overview' }).waitFor();
+  await page.getByRole('link', { name: 'QA-ALPHA-901' }).waitFor();
+  await page.getByRole('button', { name: 'Edit planning' }).waitFor();
+  await page.getByRole('button', { name: 'Print' }).waitFor();
+  assert.equal(await plot(card).count(), 0);
+  await chartBatchStarted;
+  assert.deepEqual(chartBatchRequests[0], {
+    orgId: alpha.id,
+    boxIds: [901],
+    knownZoneIds: [],
+    referenceDate: today,
+  });
+  const loadingHeight = await card
+    .locator('.overview-mini-chart')
+    .evaluate((element) => element.getBoundingClientRect().height);
+  await plot(card).waitFor({ timeout: startupTimeout });
+  const loadedHeight = await card
+    .locator('.overview-mini-chart')
+    .evaluate((element) => element.getBoundingClientRect().height);
+  assert.ok(
+    Math.abs(loadedHeight - loadingHeight) < 1,
+    `Chart changed height from ${loadingHeight}px to ${loadedHeight}px`,
+  );
+});
+
+test('Overview reloads planning and restarts charts after its reference date expires', async (t) => {
+  const expiredPlanningDate = '2026-10-01';
+  const { card, overviewRequests, chartBatchRequests } = await openOverview(t, {
+    expiredPlanningDate,
+  });
+  await plot(card).waitFor();
+  assert.deepEqual(overviewRequests, [alpha.id, alpha.id]);
+  assert.deepEqual(
+    chartBatchRequests.map(({ referenceDate }) => referenceDate),
+    [expiredPlanningDate, today],
+  );
+  assert.deepEqual(chartBatchRequests[1].knownZoneIds, []);
 });
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {

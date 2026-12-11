@@ -12,6 +12,12 @@ export const overview = {
     en: 'By location',
     ja: 'エリア別',
   },
+  overviewChartFailed: {
+    fr: 'Impossible de charger ce graphique.',
+    en: 'Could not load this chart.',
+    ja: 'このグラフを読み込めませんでした。',
+  },
+  overviewChartRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   overviewChartTitle: {
     fr: 'Évolution des relevés',
     en: 'Record trend',

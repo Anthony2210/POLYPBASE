@@ -42,6 +42,74 @@ class BenchmarkOverviewTests(SimpleTestCase):
             stdout=self.out,
         )
 
+    def test_progressive_option_forwards_visible_batch_model_to_read_only_runner(self):
+        with (
+            patch.object(benchmark, "_local_address", return_value="127.0.0.1"),
+            patch.object(
+                benchmark, "_run_local", return_value='{"chart_digest_match": true}'
+            ) as run_local,
+        ):
+            call_command(
+                "benchmark_overview",
+                user_id=123,
+                organization_id=456,
+                progressive=True,
+                visible_boxes=3,
+                stdout=self.out,
+            )
+        run_local.assert_called_once_with(
+            self.db, "127.0.0.1", 123, 456, False, True, 3
+        )
+        self.assertEqual(self.out.getvalue(), '{"chart_digest_match": true}\n')
+
+    def test_progressive_digest_detects_changes_to_all_temperature_metadata(self):
+        point = {
+            "date": "2026-09-30",
+            "average_temperature_c": 0,
+            "min_temperature_c": None,
+            "max_temperature_c": 1,
+            "computed_from_probes": False,
+            "probe_started": False,
+        }
+        zone = {"id": 7}
+        payload = {
+            "results": [{"id": 1, "thermal_zone": zone}],
+            "temperatures_by_zone": {"7": [point]},
+        }
+        digest = benchmark._chart_digest(payload)
+        for field, value in (
+            ("min_temperature_c", 0),
+            ("max_temperature_c", 2),
+            ("computed_from_probes", True),
+            ("probe_started", True),
+        ):
+            with self.subTest(field=field):
+                self.assertNotEqual(
+                    digest,
+                    benchmark._chart_digest(
+                        {
+                            **payload,
+                            "temperatures_by_zone": {"7": [{**point, field: value}]},
+                        }
+                    ),
+                )
+
+    def test_progressive_mode_rejects_an_invalid_visible_box_count(self):
+        with patch.object(benchmark, "_run_local") as run_local:
+            with self.assertRaisesMessage(
+                CommandError,
+                "--visible-boxes must be between 1 and the chart batch size.",
+            ):
+                call_command(
+                    "benchmark_overview",
+                    user_id=123,
+                    organization_id=456,
+                    progressive=True,
+                    visible_boxes=0,
+                    stdout=self.out,
+                )
+        run_local.assert_not_called()
+
     def test_accepts_only_the_marked_synthetic_database_and_cluster(self):
         cursor = MagicMock()
         cursor.fetchone.return_value = (

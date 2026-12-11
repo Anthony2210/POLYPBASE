@@ -41,10 +41,7 @@ import {
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
-import {
-  decodeOverviewResponse,
-  type OverviewWireResponse,
-} from './api/overview';
+import { decodeOverviewPageResponse } from './api/overview';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -91,6 +88,8 @@ import type {
   Organization,
   OverviewResponse,
   OverviewBox,
+  OverviewChartBatchResponse,
+  OverviewPageResponse,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -246,7 +245,9 @@ type AppData = {
 };
 
 const OVERVIEW_PATH =
-  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts';
+  '/api/overview/active-boxes/?months=3&history=full&planning_only=1&projection=page';
+const OVERVIEW_CHART_BATCH_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts&chart_batch=1';
 
 type ApplicationError = {
   message: string;
@@ -1263,6 +1264,56 @@ export default function App() {
     [activeOrganizationId, operationGeneration],
   );
 
+  const loadOverviewChartBatch = useCallback(
+    async (
+      boxIds: number[],
+      signal: AbortSignal,
+      knownZoneIds: number[],
+      referenceDate: string,
+    ) => {
+      const query = new URLSearchParams({
+        box_ids: boxIds.join(','),
+        known_zone_ids: knownZoneIds.join(','),
+        reference_date: referenceDate,
+      });
+      const isCurrent = () =>
+        !signal.aborted &&
+        operationGeneration === organizationRequestGenerationRef.current;
+      try {
+        const response = await apiGet<OverviewChartBatchResponse>(
+          `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
+          { signal },
+        );
+        if (!isCurrent()) throw new Error('Overview request was superseded.');
+        return response;
+      } catch (requestError) {
+        if (
+          isCurrent() &&
+          requestError instanceof ApiError &&
+          requestError.status === 400 &&
+          requestError.data != null &&
+          typeof requestError.data === 'object' &&
+          'reference_date' in requestError.data
+        ) {
+          const planning = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
+            cache: 'no-store',
+            signal,
+          });
+          if (planning.history_end_date !== referenceDate) {
+            setData((current) =>
+              isCurrent() &&
+              current.overview?.history_end_date === referenceDate
+                ? { ...current, overview: decodeOverviewPageResponse(planning) }
+                : current,
+            );
+          }
+        }
+        throw requestError;
+      }
+    },
+    [operationGeneration],
+  );
+
   useEffect(() => {
     if (
       isLoginRoute ||
@@ -1281,11 +1332,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewWireResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: decodeOverviewResponse(overview),
+          overview: decodeOverviewPageResponse(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -2387,8 +2438,8 @@ export default function App() {
                   ...byId.get(box.id),
                 })),
               }
-            : decodeOverviewResponse(
-                await apiGet<OverviewWireResponse>(OVERVIEW_PATH, true),
+            : decodeOverviewPageResponse(
+                await apiGet<OverviewPageResponse>(OVERVIEW_PATH, true),
               );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>
@@ -3506,8 +3557,9 @@ export default function App() {
 
               {activeTab === 'overview' && (
                 <OverviewView
-                  key={activeOrganizationId}
+                  key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
                   loadHistory={loadOverviewHistory}
+                  loadChartBatch={loadOverviewChartBatch}
                   institutionName={activeOrganization?.name ?? ''}
                   onQuickSavePlanning={
                     hasAdminRole && isDesktopApp
