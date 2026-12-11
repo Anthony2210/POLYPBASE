@@ -182,25 +182,27 @@ def _format_measurement(result):
 def _chart_digest(payload):
     normalized = json.loads(json.dumps(payload))
     shared = normalized.pop("temperatures_by_zone", None)
+    normalized.pop("planning", None)
     for box in normalized["results"]:
-        box.pop("tracked_in_app", None)
-        box.pop("current_polyp_state", None)
+        for field in (
+            "tracked_in_app",
+            "current_polyp_state",
+            "weekly_status",
+            "recorded_current_week",
+            "missed_weeks",
+        ):
+            box.pop(field, None)
         if shared is not None:
             zone = box["thermal_zone"]
-            points = shared.get(str(zone["id"]), []) if zone else []
-            box["temperatures"] = [
-                {
-                    "date": point["date"],
-                    "average_temperature_c": point["average_temperature_c"],
-                }
-                for point in points
-            ]
+            box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
     normalized["results"].sort(key=lambda box: box["id"])
     return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
 
 def _measure_progressive(db, user_id, organization_id, visible_boxes):
-    single = _measure(db, user_id, organization_id, True)
+    single = _measure(
+        db, user_id, organization_id, True, {"temperature_format": "shared_chart"}
+    )
     page = _measure(
         db,
         user_id,
@@ -237,10 +239,16 @@ def _measure_progressive(db, user_id, organization_id, visible_boxes):
             {
                 "projection": "charts",
                 "chart_batch": "1",
+                "reference_date": page_payload["history_end_date"],
                 "box_ids": ",".join(str(box_id) for box_id in ids),
                 "known_zone_ids": ",".join(str(zone_id) for zone_id in known_zone_ids),
             },
         )
+        if any(
+            batch["payload"][bound] != page_payload[bound]
+            for bound in ("history_start_date", "history_end_date")
+        ):
+            raise _BenchmarkRefusal(BENCHMARK_ERROR)
         known_series.update(batch["payload"]["temperatures_by_zone"])
         batches.append(batch)
 

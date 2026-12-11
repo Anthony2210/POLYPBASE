@@ -530,7 +530,8 @@ def progressive_sweep(args):
     for _ in range(args.runs):
         baseline = execute(single)
         page = execute(planning)
-        ids = [box["id"] for box in page["payload"]["results"]]
+        page_payload = page["payload"]
+        ids = [box["id"] for box in page_payload["results"]]
         visible_ids = ids[: args.visible_boxes]
         batch_ids = [visible_ids]
         remaining_ids = ids[len(visible_ids) :]
@@ -552,14 +553,19 @@ def progressive_sweep(args):
                 **base_params,
                 "projection": "charts",
                 "chart_batch": "1",
+                "reference_date": page_payload["history_end_date"],
                 "box_ids": ",".join(str(box_id) for box_id in box_ids),
                 "known_zone_ids": ",".join(str(zone_id) for zone_id in known_zone_ids),
             }
             result = execute(batch_params)
+            if any(
+                result["payload"][bound] != page_payload[bound]
+                for bound in ("history_start_date", "history_end_date")
+            ):
+                raise SystemExit("Chart batch history bounds differ from planning.")
             temperature_series.update(result["payload"]["temperatures_by_zone"])
             batches.append(result)
 
-        page_payload = page["payload"]
         chart_by_id = {
             box["id"]: box for batch in batches for box in batch["payload"]["results"]
         }
