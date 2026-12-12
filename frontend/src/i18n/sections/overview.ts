@@ -17,6 +17,11 @@ export const overview = {
     en: 'Could not load this chart.',
     ja: 'このグラフを読み込めませんでした。',
   },
+  overviewChartLoading: {
+    fr: 'Chargement du graphique…',
+    en: 'Loading chart…',
+    ja: 'グラフを読み込み中…',
+  },
   overviewChartRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   overviewChartTitle: {
     fr: 'Évolution des relevés',

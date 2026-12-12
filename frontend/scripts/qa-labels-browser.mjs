@@ -533,7 +533,7 @@ for (const width of chartViewports) {
       hasTouch: touch,
     });
     await page.goto(`${origin}/boxes/${named.global_code}`);
-    await assertChartWindow(page, page.locator('.chart-window-header'), {
+    await assertChartWindow(page, page.locator('.measurement-chart'), {
       touch,
     });
   });

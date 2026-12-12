@@ -19,52 +19,62 @@ export async function assertChartWindow(page, chart, { touch }) {
   const start = scrubber.getByRole('slider', {
     name: 'Start of displayed period',
   });
-  const track = chart.locator('.chart-scrubber-track');
-  const date = chart.locator('.chart-scrubber-date').first();
-  const endDate = chart.locator('.chart-scrubber-date').last();
+  const end = scrubber.getByRole('slider', { name: 'End of displayed period' });
+  const track = start.locator('..');
+  const tooltip = start.locator('time');
   await start.scrollIntoViewIfNeeded();
   const initial = Number(await start.getAttribute('aria-valuenow'));
-  const initialDate = await date.getAttribute('datetime');
-  const [
-    leftDate,
-    rightDate,
-    rail,
-    startText,
-    endText,
-    visibleText,
-    trackText,
-  ] = await Promise.all([
-    date.boundingBox(),
-    endDate.boundingBox(),
-    track.boundingBox(),
-    date.textContent(),
-    endDate.textContent(),
-    scrubber.evaluate((node) =>
-      Array.from(node.childNodes).flatMap((child) => {
-        if (child.nodeType === 1 && child.classList.contains('sr-only'))
-          return [];
-        const text = child.textContent.trim();
-        return text ? [text] : [];
-      }),
-    ),
-    track.textContent(),
-  ]);
-  assert.deepEqual(visibleText, [startText.trim(), endText.trim()]);
-  assert.equal(trackText, '');
-  assert.ok(leftDate && rightDate && rail && rail.width > 24);
+  const initialDate = await start.getAttribute('aria-valuetext');
+  assert.equal(await scrubber.locator('time').count(), 0, 'No idle dates');
+  assert.equal(await track.textContent(), '', 'No stray zero on either handle');
+  const generated = await scrubber
+    .getByRole('slider')
+    .evaluateAll((sliders) =>
+      sliders.flatMap((slider) =>
+        ['::before', '::after'].map(
+          (pseudo) => getComputedStyle(slider, pseudo).content,
+        ),
+      ),
+    );
   assert.ok(
-    leftDate.x + leftDate.width <= rail.x && rail.x + rail.width <= rightDate.x,
+    generated.every(
+      (content) =>
+        content === 'none' || content === 'normal' || content === '""',
+    ),
+  );
+  const assertCurrentTooltip = async () => {
+    await tooltip.waitFor();
+    const [date, accessibleDate] = await start.evaluate((node) => [
+      node.querySelector('time')?.textContent,
+      node.getAttribute('aria-valuetext'),
+    ]);
+    assert.equal(date, accessibleDate);
+  };
+  await start.focus();
+  await tooltip.waitFor();
+  assert.equal(await tooltip.textContent(), initialDate);
+  await end.focus();
+  assert.equal(await tooltip.count(), 0);
+  const endTooltip = end.locator('time');
+  await endTooltip.waitFor();
+  assert.equal(
+    await endTooltip.textContent(),
+    await end.getAttribute('aria-valuetext'),
   );
   const centerY = (rect) => rect.y + rect.height / 2;
-  assert.ok(Math.abs(centerY(leftDate) - centerY(rail)) < 2);
-  assert.ok(Math.abs(centerY(rightDate) - centerY(rail)) < 2);
 
   const changedFrom = (value) =>
     start.and(page.locator(`[aria-valuenow]:not([aria-valuenow="${value}"])`));
-  await start.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(
+    await start.evaluate((node) => node === document.activeElement),
+    true,
+  );
+  await page.keyboard.press('Shift+ArrowRight');
   await changedFrom(initial).waitFor();
   assert.ok(Number(await start.getAttribute('aria-valuenow')) > initial);
-  assert.notEqual(await date.getAttribute('datetime'), initialDate);
+  assert.notEqual(await start.getAttribute('aria-valuetext'), initialDate);
+  await assertCurrentTooltip();
   assert.equal(
     await start.evaluate(
       (node) =>
@@ -73,7 +83,8 @@ export async function assertChartWindow(page, chart, { touch }) {
     ),
     true,
   );
-  if (!touch) return;
+  await start.evaluate((node) => node.blur());
+  assert.equal(await tooltip.count(), 0);
 
   const before = Number(await start.getAttribute('aria-valuemin'));
   await start.press('Home');
@@ -102,6 +113,16 @@ export async function assertChartWindow(page, chart, { touch }) {
     'The touch starts on the thumb, not a sticky overlay',
   );
   const distance = Math.min(42, Math.round(target.width / 3));
+  if (!touch) {
+    await start.evaluate((node) => node.blur());
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 4 });
+    await changedFrom(before).waitFor();
+    await assertCurrentTooltip();
+    await page.mouse.up();
+    return;
+  }
   const session = await page.context().newCDPSession(page);
   try {
     await session.send('Input.dispatchTouchEvent', {
@@ -114,6 +135,8 @@ export async function assertChartWindow(page, chart, { touch }) {
         touchPoints: [{ x: x + Math.round((distance * step) / 4), y }],
       });
     }
+    await changedFrom(before).waitFor();
+    await assertCurrentTooltip();
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
       touchPoints: [],

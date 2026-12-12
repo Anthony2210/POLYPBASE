@@ -449,6 +449,7 @@ export default function BiologicalTrendChart({
   labels,
   locations = [],
   measurements,
+  placeholder,
   polypStates = [],
   selectionScope,
   startDate,
@@ -461,6 +462,7 @@ export default function BiologicalTrendChart({
   labels: TrendLabels;
   locations?: TrendLocation[];
   measurements: TrendMeasurement[];
+  placeholder?: ReactNode;
   polypStates?: TrendPolypState[];
   selectionScope?: number | string;
   startDate: string;
@@ -1007,7 +1009,6 @@ export default function BiologicalTrendChart({
       className={`bio-trend${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
     >
       <div ref={canvasRef} className="bio-trend-canvas">
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: This is the plot background's pointer dismissal; focusable marks handle Escape and details follow hover and focus. */}
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}
         <svg
           ref={svgRef}
@@ -1015,6 +1016,7 @@ export default function BiologicalTrendChart({
           viewBox={`0 0 ${width} ${countHeight}`}
           role="group"
           aria-label={labels.chartTitle}
+          aria-hidden={placeholder ? true : undefined}
           onPointerDown={(pointerEvent) => {
             // Touch tooltips stay interactive and are dismissed by a scroll or a tap elsewhere.
             setPointerIsTouch(
@@ -1444,6 +1446,7 @@ export default function BiologicalTrendChart({
             </text>
           ))}
         </svg>
+        {placeholder}
       </div>
 
       {visibleDetail ? (
@@ -1577,6 +1580,7 @@ export default function BiologicalTrendChart({
       {/* biome-ignore lint/a11y/useSemanticElements: These are chart visibility controls, not a fieldset in a form. */}
       <div
         className="bio-trend-legend bio-trend-legend--footer"
+        aria-hidden={placeholder ? true : undefined}
         role="group"
         aria-label={labels.chartTitle}
       >

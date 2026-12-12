@@ -14,9 +14,13 @@ import OverviewPlanningPrint from './OverviewPlanningPrint';
 
 const chartSnapshots = vi.hoisted(() => ({ temperatures: [] as unknown[][] }));
 vi.mock('./BiologicalTrendChart', () => ({
-  default: (props: { temperatures: unknown[] }) => {
-    chartSnapshots.temperatures.push(props.temperatures);
-    return null;
+  default: (props: {
+    temperatures: unknown[];
+    placeholder?: React.ReactNode;
+  }) => {
+    if (!props.placeholder)
+      chartSnapshots.temperatures.push(props.temperatures);
+    return props.placeholder ?? null;
   },
 }));
 vi.mock('../hooks/useTemperatureChartActivation', () => ({
@@ -211,7 +215,7 @@ it('renders planning immediately and cancels chart batches when grouping changes
         });
       }),
   );
-  const view = render(
+  render(
     <OverviewView
       {...props}
       overview={overview}
@@ -224,9 +228,19 @@ it('renders planning immediately and cancels chart batches when grouping changes
   ).toBeTruthy();
   expect(visibleCodes()).toHaveLength(6);
   expect(screen.getByRole('button', { name: /imprimer/i })).toBeTruthy();
+  const card = screen
+    .getAllByRole('article')
+    .find((article) => within(article).queryByRole('link', { name: 'DEMO-2' }));
+  if (!card) throw new Error('Missing planning card');
+  const cardView = within(card);
+  expect(cardView.getByText('Demo species A')).toBeTruthy();
+  expect(cardView.getByRole('button', { name: 'Demo rack' })).toBeTruthy();
   expect(
-    view.container.querySelector('.overview-chart-placeholder'),
+    cardView.getByRole('slider', { name: props.t('chartStartPeriod') }),
   ).toBeTruthy();
+  expect(cardView.getByRole('status').textContent).toBe(
+    props.t('overviewChartLoading'),
+  );
   await act(async () => observer.trigger(2));
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
   expect(loadChartBatch).toHaveBeenCalledWith(

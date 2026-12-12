@@ -189,6 +189,12 @@
   border-radius: 0;
 }
 
+/* Keep the plot and wrapping legend in flow while their contents are pending. */
+.bio-trend-canvas > svg[aria-hidden="true"],
+.bio-trend-legend[aria-hidden="true"] {
+  visibility: hidden;
+}
+
 .bio-trend svg {
   display: block;
   width: 100%;

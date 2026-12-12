@@ -14,6 +14,7 @@ import {
   overviewDefaultRange,
   scopeOverviewTemperatures,
   type OverviewHistoryState,
+  type OverviewRange,
 } from '../utils/overviewHistory';
 import {
   applyHistoricalTransitions,
@@ -486,10 +487,11 @@ export default function OverviewView({
     scheduler.pump();
   }
 
-  if (isLoading) {
-    return <PageLoader variant="overview" label={t('overview')} />;
+  if (!overview) {
+    return isLoading ? (
+      <PageLoader variant="overview" label={t('overview')} />
+    ) : null;
   }
-  if (!overview) return null;
 
   const { counters } = overview.planning;
   const summaryActions = [
@@ -518,6 +520,40 @@ export default function OverviewView({
       box.species_name
     );
   }
+  function renderChart(box: OverviewBox) {
+    const chartData = chartDataById[box.id];
+    const zoneId = box.thermal_zone?.id;
+    const chartPending =
+      Boolean(loadChartBatch) &&
+      (!chartData ||
+        (zoneId != null &&
+          !hasOverviewTemperatureSeries(temperaturesByZone, zoneId)));
+    return (
+      <OverviewMiniChart
+        box={
+          !chartPending && chartData
+            ? {
+                ...box,
+                ...chartData,
+                temperatures:
+                  zoneId != null
+                    ? (temperaturesByZone[String(zoneId)] ?? [])
+                    : [],
+              }
+            : box
+        }
+        chartPending={chartPending}
+        onRetryChart={
+          chartErrors[box.id] ? () => registerChartRetry(box.id) : undefined
+        }
+        loadHistory={loadHistory}
+        temperatureLoaders={temperatureLoaders}
+        language={language}
+        t={t}
+      />
+    );
+  }
+
   const actions = onQuickSavePlanning ? (
     <div className="overview-page-actions">
       <button
@@ -704,53 +740,7 @@ export default function OverviewView({
                             </div>
                           </header>
 
-                          {loadChartBatch &&
-                          (!chartDataById[entry.box.id] ||
-                            (entry.box.thermal_zone != null &&
-                              !hasOverviewTemperatureSeries(
-                                temperaturesByZone,
-                                entry.box.thermal_zone.id,
-                              ))) ? (
-                            chartErrors[entry.box.id] ? (
-                              <div
-                                className="overview-chart-error"
-                                role="alert"
-                              >
-                                <p>{t('overviewChartFailed')}</p>
-                                <button
-                                  type="button"
-                                  className="secondary-button compact-button"
-                                  onClick={() =>
-                                    registerChartRetry(entry.box.id)
-                                  }
-                                >
-                                  {t('overviewChartRetry')}
-                                </button>
-                              </div>
-                            ) : (
-                              <InlineChartLoader label={t('loading')} />
-                            )
-                          ) : (
-                            <OverviewMiniChart
-                              box={
-                                chartDataById[entry.box.id]
-                                  ? {
-                                      ...entry.box,
-                                      ...chartDataById[entry.box.id],
-                                      temperatures: entry.box.thermal_zone
-                                        ? (temperaturesByZone[
-                                            String(entry.box.thermal_zone.id)
-                                          ] ?? [])
-                                        : [],
-                                    }
-                                  : entry.box
-                              }
-                              loadHistory={loadHistory}
-                              temperatureLoaders={temperatureLoaders}
-                              language={language}
-                              t={t}
-                            />
-                          )}
+                          {renderChart(entry.box)}
                         </article>
                       ))}
                     </div>
@@ -814,12 +804,16 @@ function sortOverviewEntries(
 
 function OverviewMiniChart({
   box,
+  chartPending = false,
+  onRetryChart,
   loadHistory,
   temperatureLoaders,
   language,
   t,
 }: {
   box: OverviewBox;
+  chartPending?: boolean;
+  onRetryChart?: () => void;
   loadHistory: (boxId: number) => Promise<BoxDetail>;
   temperatureLoaders: OverviewTemperatureLoaders;
   language: Language;
@@ -827,7 +821,7 @@ function OverviewMiniChart({
 }) {
   const recentWindow = useMemo(
     () => overviewDefaultRange(new Date(`${box.history_end_date}T00:00:00`)),
-    [box],
+    [box.history_end_date],
   );
   const earliestDate = box.earliest_biological_measurement_on;
   // The whole recorded history is the default view; the extent never shrinks below 3 months.
@@ -858,7 +852,9 @@ function OverviewMiniChart({
   const controller = useRef<ReturnType<typeof createOverviewHistory> | null>(
     null,
   );
+  const pendingRange = useRef<OverviewRange | null>(null);
   useEffect(() => {
+    if (chartPending) return;
     setHistory(initialState);
     const current = createOverviewHistory(
       initialState,
@@ -867,13 +863,14 @@ function OverviewMiniChart({
       setHistory,
     );
     controller.current = current;
-    // The default range is the full history: load it at once if the payload was partial.
-    void current.select(initialState.range);
+    // Load the full default history for partial payloads unless the user already chose a range.
+    void current.select(pendingRange.current ?? initialState.range);
+    pendingRange.current = null;
     return () => {
       current.dispose();
       controller.current = null;
     };
-  }, [box, initialState, loadHistory]);
+  }, [box, chartPending, initialState, loadHistory]);
   const orderedMeasurements = useMemo(
     () =>
       history.measurements
@@ -884,8 +881,12 @@ function OverviewMiniChart({
   const extentEnd = defaultWindow.endDate;
   const extentStart = defaultWindow.startDate;
   const { startDate, endDate } = history.range;
-  const temperatureActivation = useTemperatureChartActivation(box.id);
-  const temperatureBoxId = temperatureActivation.active ? box.id : undefined;
+  const temperatureActivation = useTemperatureChartActivation(
+    box.id,
+    !chartPending,
+  );
+  const temperatureBoxId =
+    !chartPending && temperatureActivation.active ? box.id : undefined;
   const temperatureHistory = useTemperatureHistory(
     temperatureBoxId,
     startDate,
@@ -962,10 +963,13 @@ function OverviewMiniChart({
         extentStart={extentStart}
         language={language}
         onChange={(nextStart, nextEnd) => {
-          void controller.current?.select({
-            startDate: nextStart,
-            endDate: nextEnd,
-          });
+          const range = { startDate: nextStart, endDate: nextEnd };
+          if (chartPending) {
+            pendingRange.current = range;
+            setHistory((current) => ({ ...current, range }));
+          } else {
+            void controller.current?.select(range);
+          }
         }}
         startDate={startDate}
       />
@@ -991,6 +995,24 @@ function OverviewMiniChart({
       ) : null}
       <BiologicalTrendChart
         compact
+        placeholder={
+          chartPending ? (
+            onRetryChart ? (
+              <div className="overview-chart-error" role="alert">
+                <p>{t('overviewChartFailed')}</p>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={onRetryChart}
+                >
+                  {t('overviewChartRetry')}
+                </button>
+              </div>
+            ) : (
+              <InlineChartLoader label={t('overviewChartLoading')} />
+            )
+          ) : undefined
+        }
         startDate={startDate}
         endDate={endDate}
         measurements={orderedMeasurements.map((point) => ({

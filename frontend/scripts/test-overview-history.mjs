@@ -3015,6 +3015,14 @@ function scrubberControlsHarness(initialProps) {
         refs[index] ??= { current: initial };
         return refs[index];
       },
+      useState: (initial) => [initial, () => {}],
+    },
+    './ChartWindowControls.module.css': {
+      default: {
+        track: 'chart-scrubber-track',
+        thumb: 'chart-scrubber-thumb',
+        start: 'is-start',
+      },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
     '../i18n': {

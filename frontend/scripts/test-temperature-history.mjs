@@ -1446,14 +1446,6 @@ test('Box, preview and Overview use the native range loader and put translated s
   );
   assert.match(
     source('components/OverviewView.tsx'),
-    /useTemperatureChartActivation\(box.id\)/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /temperatureBoxId = temperatureActivation.active \? box.id : undefined/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
     /useTemperatureHistory\(\s*temperatureBoxId,\s*startDate,\s*endDate,\s*box,\s*temperatureLoaders\.daily,?\s*\)/,
   );
   assert.match(

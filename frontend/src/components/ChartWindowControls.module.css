@@ -1,0 +1,119 @@
+@layer components {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    padding: var(--chart-window-padding, 0);
+  }
+
+  .header h2 {
+    min-width: 0;
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-105);
+    font-style: italic;
+    font-weight: var(--font-weight-heavy);
+  }
+
+  .heading {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .action {
+    justify-self: end;
+  }
+
+  .scrubber {
+    --chart-scrubber-target: var(--space-6);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .track {
+    position: relative;
+    min-height: var(--chart-scrubber-target);
+    margin-inline: var(--chart-scrubber-target);
+    touch-action: pan-y;
+  }
+
+  .track::before,
+  .window::before {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--space-half);
+    content: "";
+    border-radius: var(--radius-pill);
+    pointer-events: none;
+  }
+
+  .track::before {
+    background: var(--color-line-strong);
+  }
+
+  .window::before {
+    background: var(--color-primary-hover);
+  }
+
+  .window,
+  .thumb {
+    position: absolute;
+    top: 0;
+    height: var(--chart-scrubber-target);
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+
+  .thumb {
+    width: var(--chart-scrubber-target);
+  }
+
+  .start {
+    transform: translateX(-100%);
+  }
+
+  .thumb::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: var(--space-2);
+    height: var(--space-3);
+    content: "";
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary-hover);
+    border-radius: var(--radius-xs);
+  }
+
+  .window:focus-visible,
+  .thumb:focus-visible {
+    outline: 2px solid var(--color-primary-hover);
+    outline-offset: var(--space-half);
+  }
+
+  .date {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-start: 0;
+    padding: var(--space-half) var(--space-2);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-075);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .end .date {
+    inset-inline: auto 0;
+  }
+}

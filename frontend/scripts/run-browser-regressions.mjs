@@ -16,7 +16,9 @@ const required = new Set([
   'Overview desktop shows recorded moves and filters them with the range control',
   'Overview touch tablet reveals a recorded move without an origin',
   'Overview movement controls follow the selected organization',
-  'Overview renders planning before chart batches without chart layout shift',
+  ...[1440, 1024, 820, 390].map(
+    (width) => `Overview planning and compact chart work at ${width}px`,
+  ),
   'Overview partial history restores older moves from box detail',
   'Overview keeps its data across the organization switch',
   'Overview keeps its data on a resolved first load',
