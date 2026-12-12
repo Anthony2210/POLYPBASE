@@ -322,6 +322,7 @@ async function openOverview(
     chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
+  let allowPlanningPreviewTemperatures = false;
   let observeChartBatchRequest;
   const chartBatchStarted = new Promise((resolve) => {
     observeChartBatchRequest = resolve;
@@ -659,7 +660,11 @@ async function openOverview(
       }
       if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
         return json({ events: [] });
-      if (new URL(page.url()).pathname !== '/overview') {
+      // The planning hover preview is a box chart even while the URL is /overview.
+      if (
+        new URL(page.url()).pathname !== '/overview' ||
+        (allowPlanningPreviewTemperatures && orgId === alpha.id)
+      ) {
         if (path === '/api/boxes/901/temperature-setpoints/')
           return json({ results: overviewSetpoints(orgId) });
         if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
@@ -710,6 +715,14 @@ async function openOverview(
     chartBatchStarted,
     detailRequests,
     weekdayPatches,
+    async withPlanningPreviewTemperatures(interact) {
+      allowPlanningPreviewTemperatures = true;
+      try {
+        await interact();
+      } finally {
+        allowPlanningPreviewTemperatures = false;
+      }
+    },
   };
 }
 
@@ -827,10 +840,12 @@ for (const [device, options] of [
 }
 
 test('Overview assigns directly without a popup on desktop', async (t) => {
-  const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
-    admin: true,
-    weekly: true,
-  });
+  const {
+    page,
+    overviewRequests,
+    weekdayPatches,
+    withPlanningPreviewTemperatures,
+  } = await openOverview(t, { admin: true, weekly: true });
   const heading = page.locator('.overview-heading');
   const toggle = heading.getByRole('button', { name: 'Edit planning' });
   await heading.getByRole('heading', { level: 1 }).waitFor();
@@ -845,12 +860,29 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   await picker.waitFor();
   const filters = page.getByRole('region', { name: 'Filters' });
   await filters.getByRole('searchbox').waitFor();
-  await page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover();
-  await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
-  await page.keyboard.press('Escape');
-  await page
-    .getByRole('dialog', { name: 'QA-ALPHA-901' })
-    .waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('article').count(), 0);
+  await withPlanningPreviewTemperatures(async () => {
+    const dialog = page.getByRole('dialog', { name: 'QA-ALPHA-901' });
+    const sources = [
+      'temperatures',
+      'historical-temperatures',
+      'temperature-setpoints',
+    ];
+    await Promise.all([
+      ...sources.map((source) =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/boxes/901/${source}/` &&
+            response.ok(),
+        ),
+      ),
+      page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover(),
+    ]);
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.mouse.move(0, 0);
+  });
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByRole('article').count(), 0);
   const requestsBefore = overviewRequests.length;
