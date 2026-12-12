@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
-import { assertChartWindow } from './chart-window-browser.mjs';
+import {
+  assertChartWindow,
+  assertCompactLegend,
+} from './chart-window-browser.mjs';
 
 const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
 const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
@@ -815,6 +818,11 @@ for (const width of [1440, 1024, 820, 390]) {
     assert.notEqual(pendingDate, initialDate);
     await start.evaluate((node) => node.blur());
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const identity = card.locator('.overview-box-identity');
+    assert.equal(
+      await identity.evaluate((node) => getComputedStyle(node).rowGap),
+      '4px',
+    );
     const loadingHeight = (await card.boundingBox()).height;
     await screenshot(card, `overview-loading-${width}`);
     charts.resolve();
@@ -828,6 +836,7 @@ for (const width of [1440, 1024, 820, 390]) {
       Math.abs(loadedHeight - loadingHeight) < 1,
       'Chart arrival must not move the card',
     );
+    await assertCompactLegend(card);
     await screenshot(card, `overview-compact-${width}`);
     await assertChartWindow(page, card, {
       touch: (tablet || phone) && browser.browserType().name() === 'chromium',
@@ -869,19 +878,6 @@ for (const [width, device] of [
     await reactivation.waitFor();
     await deactivation.waitFor();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-    const legendStyle = await toggle.evaluate((button) => {
-      const style = getComputedStyle(button);
-      return {
-        fontSize: style.fontSize,
-        paddingTop: style.paddingTop,
-        markerWidth: getComputedStyle(button, '::before').width,
-        height: button.getBoundingClientRect().height,
-      };
-    });
-    assert.equal(legendStyle.fontSize, '12px');
-    assert.equal(legendStyle.paddingTop, '6px');
-    assert.equal(legendStyle.markerWidth, '12px');
-    assert.ok(legendStyle.height >= 24, 'Legend target is at least 24px tall');
 
     if (phone || tablet) await toggle.tap();
     else await toggle.click();

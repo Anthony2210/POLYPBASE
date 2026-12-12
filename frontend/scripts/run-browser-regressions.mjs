@@ -10,6 +10,7 @@ const required = new Set([
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',
   'phone chart fits its viewport and distinguishes legend shapes without color',
+  'Exports uses the compact chart legend on desktop',
   'Labels expands and collapses every species group at once',
   'QR label prints long Latin text in the 41 × 28 mm stock',
   'batch print hands off two complete, escaped labels and produces two PDF pages',

@@ -1,5 +1,5 @@
 // From frontend/: node --test scripts/qa-labels-browser.mjs
-// Uses the installed Playwright Chromium, without Django or any external API.
+// Uses Playwright without Django or any external API.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -8,9 +8,13 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
-import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
+import {
+  assertChartWindow,
+  assertCompactLegend,
+  chartViewports,
+} from './chart-window-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const organization = { id: 42, name: 'Demo Lab', slug: 'demo-lab' };
@@ -140,12 +144,17 @@ before(async () => {
     server.once('error', reject).listen(0, '127.0.0.1', resolve),
   );
   origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({
-    args: [
-      '--disable-background-networking',
-      '--proxy-server=http://127.0.0.1:1',
-    ],
-  });
+  browser =
+    process.env.POLYPBASE_LABELS_FIREFOX === '1'
+      ? await firefox.launch({
+          proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
+        })
+      : await chromium.launch({
+          args: [
+            '--disable-background-networking',
+            '--proxy-server=http://127.0.0.1:1',
+          ],
+        });
 });
 
 after(async () => {
@@ -277,6 +286,42 @@ async function demoPage(
         return json({ stats: {}, latest_entries: [], recent_accesses: [] });
       if (path === '/api/thermal-zones/')
         return json({ count: 0, next: null, previous: null, results: [] });
+      if (path === '/api/exports/options/') {
+        return json({
+          organizations: [organization],
+          species: [{ id: species.id, name: species.scientific_name }],
+          strains: [
+            {
+              id: named.strain.id,
+              code: named.strain.code,
+              species_id: species.id,
+              species_name: species.scientific_name,
+            },
+          ],
+          boxes: [
+            {
+              id: named.id,
+              global_code: named.global_code,
+              local_code: named.local_code,
+              species_id: species.id,
+              strain_id: named.strain.id,
+              thermal_zone_id: null,
+              organization_id: organization.id,
+            },
+          ],
+          zones: [],
+        });
+      }
+      if (path === '/api/exports/eligible-boxes/')
+        return json({
+          box_ids: [named.id],
+          latest_measurement_on_by_box: { [named.id]: today },
+          measurement_count: 2,
+        });
+      if (path === `/api/exports/boxes/${named.id}/trend/`) {
+        const { biological_measurements, locations } = boxDetail(named);
+        return json({ id: named.id, biological_measurements, locations });
+      }
       if (path === '/api/boxes/') {
         if (url.searchParams.get('view') === 'occupancy')
           return url.searchParams.size === 1 ? json({}) : reject();
@@ -533,11 +578,22 @@ for (const width of chartViewports) {
       hasTouch: touch,
     });
     await page.goto(`${origin}/boxes/${named.global_code}`);
-    await assertChartWindow(page, page.locator('.measurement-chart'), {
-      touch,
+    const chart = page.locator('.measurement-chart');
+    await assertChartWindow(page, chart, {
+      touch: touch && browser.browserType().name() === 'chromium',
     });
+    await assertCompactLegend(chart);
   });
 }
+
+// Exports is available on desktop only.
+test('Exports uses the compact chart legend on desktop', async (t) => {
+  const { page } = await demoPage(t);
+  await page.goto(`${origin}/exports`);
+  await page.getByRole('button', { name: /Analysed box/ }).click();
+  await page.getByRole('option').filter({ hasText: named.global_code }).click();
+  await assertCompactLegend(page.locator('.export-trend-panel'));
+});
 
 test('phone chart fits its viewport and distinguishes legend shapes without color', async (t) => {
   const { page } = await demoPage(t, {

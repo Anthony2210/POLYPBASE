@@ -1,6 +1,44 @@
 import assert from 'node:assert/strict';
 
-export const chartViewports = [1440, 1024, 768, 390];
+export const chartViewports = [1440, 1024, 820, 390];
+
+export async function assertCompactLegend(chart) {
+  const legend = chart.locator('.bio-trend-legend');
+  await legend.waitFor();
+  assert.equal(
+    await legend.evaluate((node) => getComputedStyle(node).columnGap),
+    '2px',
+  );
+  const items = await legend
+    .locator('button[aria-pressed]')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        const { width, height } = button.getBoundingClientRect();
+        return {
+          width,
+          height,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          padding: style.paddingBlockStart,
+          markerWidth: Number.parseFloat(
+            getComputedStyle(button, '::before').width,
+          ),
+        };
+      }),
+    );
+  assert.equal(items.length, 4);
+  for (const item of items) {
+    assert.equal(item.fontSize, '12px');
+    assert.equal(item.fontWeight, '400');
+    assert.equal(item.padding, '4px');
+    assert.ok(item.markerWidth > 0 && item.markerWidth <= 8);
+    assert.ok(
+      item.width >= 24 && item.height >= 24,
+      'Legend tap targets must be at least 24 × 24px',
+    );
+  }
+}
 
 export async function assertChartWindow(page, chart, { touch }) {
   const scrubber = chart.getByRole('group', {
@@ -8,6 +46,13 @@ export async function assertChartWindow(page, chart, { touch }) {
     exact: true,
   });
   await scrubber.waitFor();
+  assert.deepEqual(
+    await scrubber.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.paddingBlockStart, style.paddingBlockEnd];
+    }),
+    ['8px', '8px'],
+  );
   assert.equal(
     await chart.getByText('Displayed period', { exact: true }).count(),
     0,
@@ -20,6 +65,26 @@ export async function assertChartWindow(page, chart, { touch }) {
     name: 'Start of displayed period',
   });
   const end = scrubber.getByRole('slider', { name: 'End of displayed period' });
+  for (const handle of [start, end]) {
+    const knob = await handle.evaluate((node) => {
+      const marker = getComputedStyle(node, '::after');
+      const { width, height } = node.getBoundingClientRect();
+      return {
+        diameter: marker.width,
+        height: marker.height,
+        radius: marker.borderTopLeftRadius,
+        targetWidth: width,
+        targetHeight: height,
+      };
+    });
+    assert.equal(knob.diameter, '14px');
+    assert.equal(knob.height, knob.diameter, 'The handle is not an oval');
+    assert.ok(
+      knob.radius === '50%' ||
+        (knob.radius.endsWith('px') && Number.parseFloat(knob.radius) >= 7),
+    );
+    assert.ok(knob.targetWidth >= 24 && knob.targetHeight >= 24);
+  }
   const track = start.locator('..');
   const tooltip = start.locator('time');
   await start.scrollIntoViewIfNeeded();

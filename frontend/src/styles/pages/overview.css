@@ -360,7 +360,7 @@
   padding: 0;
   justify-self: stretch;
   justify-items: start;
-  gap: var(--space-half);
+  gap: var(--space-1);
   color: inherit;
 }
 
