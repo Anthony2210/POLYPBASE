@@ -58,32 +58,27 @@ For a full Overview response (not `planning_only=1`), clients can opt in with
 `temperature_format=shared`. The response omits `results[].temperatures` and
 returns `temperatures_by_zone` at the top level, keyed by the string form of
 the visible current `thermal_zone.id`. The ordinary shared response retains its
-ordered `{date, average_temperature_c}` points. Progressive chart batches add
-min/max bounds and probe-source flags used by the chart. Zones without points
-have no entry in an ordinary response and an empty array in a chart batch; a
-missing entry or a null `thermal_zone` decodes to `[]`.
-Only zones already visible on the returned boxes can contribute temperatures.
-The flag changes neither the temperature window nor the per-box measurements,
-locations, markers, or planning. The default response is unchanged.
+ordered `{date, average_temperature_c}` points for visible current zones. The
+ordinary format does not change the temperature window, measurements, locations,
+markers, or planning. The default response is unchanged.
 
 `decodeOverviewResponse()` in `frontend/src/api/overview.ts` accepts either wire
 shape and restores the per-box arrays and history metadata before the data is
 used by the charts. The shared series should be treated as read-only.
 
-Overview and box detail use the same per-box daily, confirmed weekly, and
-eligible setpoint read APIs and chart geometry. Setpoints are display-only
-continuations of the temperature series, not a second series. They stop and
-start at the eligible occupancy boundaries, preserve probe outages, and yield
-to manual daily aggregates. See the [temperature chart contract](measurements-temperatures-probes.md#box-records-chart-product-decision-november-28-2026).
+Chart batches and the `shared_chart` single response include each box's
+`temperature_periods` (zone and inclusive UTC occupancy dates),
+`historical_temperatures`, and `temperature_setpoints`. Daily probe and manual
+readings, including min/max bounds and probe flags, are shared by authorized
+current and historical zones. An empty zone series is explicit. Weekly readings
+and setpoint fill are box-specific: occupancy, confirmed readings and reconstructed
+moves can differ between boxes in the same zone. Foreign stays never contribute
+values; setpoints never fill probe outages or replace manual readings.
+See the [temperature chart contract](measurements-temperatures-probes.md#box-records-chart-product-decision-november-28-2026).
 
-Overview shares two request slots for all three temperature sources across
-viewport-activated charts. The daily and historical reads use the selected
-range and reuse completed coverage. The setpoint read runs once per box
-projection rather than per zoom, and a failure leaves the measured series
-available. Changing the institution or disposing a chart cancels its requests.
-The shared period selector shows the selected dates next to the slider. It
-keeps the accessible period label but no longer displays a caption; the unused
-`chartFullHistory` translation was retired.
+The Overview mounts a chart only after its complete temperature inputs are
+available. Zooming uses the loaded data; the Overview does not request the three
+per-box temperature endpoints. The box page keeps its own reads and chart geometry.
 
 ## Progressive page and chart data
 
@@ -104,31 +99,30 @@ triggers a fresh planning request; the page restarts chart loading if the date
 changes. It rejects a batch with different bounds before caching its data.
 The server filters those IDs through the active institution's active, unmerged
 boxes and returns only their chart history and markers; weekly planning
-is not recomputed for each batch. Each chart batch returns the shared daily-
-temperature series for zones needed by its boxes that the client does not
-already hold. The client sends those known
-zone IDs with each batch; it serializes requests until the filtered page's zone
-series are all available, then allows up to two batches in flight. This prevents
-concurrent requests from recomputing the same zone series. A chart is rendered
-only after its chart history and current-zone series arrive together. Each
-selected box is returned once, so batches do not repeat its measurement,
-location, movement, or marker projection. The ordinary endpoint response remains
-unchanged.
+is not recomputed for each batch. Each chart batch returns full-window daily
+series for needed zones that the client does not already hold. The client sends
+cached zone IDs with each batch and serializes batches because each can discover
+historical zones. Up to 256 cache IDs fit in a request; larger pages may receive
+a repeated series for an ID outside that hint, without redrawing an existing
+chart. Each selected box is returned once, so batches do not repeat its
+measurement, location, movement, or marker projection. The ordinary endpoint
+response remains unchanged.
 
-The batch query budget is at most 18 queries per request on the synthetic
-100-box fixture; the planning response is measured separately. The benchmark
+The full-temperature query budget is at most 23 queries per request on the
+synthetic 100-box fixture; the planning response is measured separately. The benchmark
 reports its planning response, first visible batch with temperature, all-batch
 server-time sum, query counts per request, request count, single-chart
 comparison, and chart input digest parity. Its single-request control opts into
-`temperature_format=shared_chart` so it carries the same min/max and probe metadata
-as batches; the existing `temperature_format=shared` response stays unchanged.
+`temperature_format=shared_chart` and uses the same planning reference date.
+The digest covers scoped daily readings for every stay, confirmed weekly readings,
+and setpoint fill. The existing `temperature_format=shared` response stays unchanged.
 It does not assert wall-clock timing; server timings exclude browser rendering,
 HTTP, and network latency. The opt-in
 `overview_progressive` input on the CI `workflow_dispatch` runs the same 100-box
 fixture on its attested disposable PostgreSQL 18 service and prints measurements
 to the workflow log.
 
-Verified on synthetic PostgreSQL 18 in [CI run 48617554973](https://github.com/Anthony2210/POLYPBASE/actions/runs/48617554973), with three samples and a 25-box batch size. All samples had identical chart-input digests and no remaining response-field differences. Median timings: single request 692.7 ms; planning response 31.1 ms; first visible batch with temperature 58.3 ms (89.4 ms cumulative from request start); all chart batches 774.8 ms; total progressive server time 806.8 ms, or 1.165x the single request. The observed ratio range was 1.056x–1.293x, so one sample exceeded 1.2x.
+For the earlier, daily-only projection, [CI run 48617554973](https://github.com/Anthony2210/POLYPBASE/actions/runs/48617554973) used three samples and a 25-box batch size. All samples had identical chart-input digests and no remaining response-field differences. Median timings: single request 692.7 ms; planning response 31.1 ms; first visible batch with temperature 58.3 ms (89.4 ms cumulative from request start); all chart batches 774.8 ms; total progressive server time 806.8 ms, or 1.165x the single request. The observed ratio range was 1.056x–1.293x, so one sample exceeded 1.2x.
 
 There were six progressive requests (planning plus five batches) versus one comparison request. Query counts were 2 for planning, 18 for each batch, 18 for the single request, and 92 total across progressive requests.
 
@@ -159,7 +153,7 @@ pg_ctl -D .venv/overview-pg -l .venv/overview-pg.log -o '-p 55439 -h 127.0.0.1' 
 createdb -h 127.0.0.1 -p 55439 -U subculture_qa subculture_qa
 uv run --no-sync python scripts/benchmark_overview_volume.py --seed
 uv run --no-sync python scripts/benchmark_overview_volume.py --chart-projection --max-queries 18 --runs 5 --profile --explain
-uv run --no-sync python scripts/benchmark_overview_volume.py --progressive --max-queries 18 --runs 5
+uv run --no-sync python scripts/benchmark_overview_volume.py --progressive --max-queries 23 --runs 5
 pg_ctl -D .venv/overview-pg -m fast stop
 ```
 

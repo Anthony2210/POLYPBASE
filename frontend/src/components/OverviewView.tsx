@@ -1,5 +1,5 @@
 import { CalendarDays, Printer } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { getLanguageLocale, type Language, type Translator } from '../i18n';
 
 import type {
@@ -8,10 +8,12 @@ import type {
   OverviewChartBatchBox,
   OverviewChartBatchResponse,
   OverviewResponse,
+  OverviewTemperaturePoint,
 } from '../types';
 import {
   createOverviewHistory,
   overviewDefaultRange,
+  scopeOverviewBatchTemperatures,
   scopeOverviewTemperatures,
   type OverviewHistoryState,
 } from '../utils/overviewHistory';
@@ -24,23 +26,8 @@ import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
 import PageLoader, { InlineChartLoader } from './PageLoader';
 
-import { useTemperatureHistory } from '../hooks/useTemperatureHistory';
-import TemperatureHistoryStatus from './TemperatureHistoryStatus';
-import { useHistoricalTemperatures } from '../hooks/useHistoricalTemperatures';
-import {
-  loadHistoricalTemperatures,
-  weeklyTrendTemperatures,
-} from '../utils/historicalTemperature';
-import HistoricalTemperatureStatus from './HistoricalTemperatureStatus';
-import { useTemperatureChartActivation } from '../hooks/useTemperatureChartActivation';
-import { loadTemperatureHistory } from '../utils/temperatureHistory';
-import { useTemperatureSetpoints } from '../hooks/useTemperatureSetpoints';
-import {
-  loadTemperatureSetpoints,
-  setpointTrendTemperatures,
-} from '../utils/setpointTemperature';
-
-import { createTemperatureLoadQueue } from '../utils/temperatureLoadQueue';
+import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
+import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import OverviewPlanningPage, {
   followOverviewLink,
   OverviewBoxLink,
@@ -64,11 +51,11 @@ import {
 } from './overviewPlanning';
 
 const OVERVIEW_CHART_BATCH_SIZE = 48;
+const OVERVIEW_KNOWN_ZONE_LIMIT = 256;
 
-type OverviewTemperatureLoaders = {
-  daily: typeof loadTemperatureHistory;
-  historical: typeof loadHistoricalTemperatures;
-  setpoints: typeof loadTemperatureSetpoints;
+type OverviewChartData = OverviewChartBatchBox & {
+  temperatures: OverviewTemperaturePoint[];
+  history_complete: boolean;
 };
 
 type OverviewEntry = {
@@ -77,13 +64,6 @@ type OverviewEntry = {
   zoneName: string;
   searchText: string;
 };
-
-function hasOverviewTemperatureSeries(
-  series: OverviewChartBatchResponse['temperatures_by_zone'],
-  zoneId: number,
-) {
-  return Object.keys(series).includes(String(zoneId));
-}
 
 export default function OverviewView({
   loadHistory,
@@ -125,41 +105,24 @@ export default function OverviewView({
   const [isEditingPlanning, setIsEditingPlanning] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
   const [chartDataById, setChartDataById] = useState<
-    Record<number, OverviewChartBatchBox>
+    Record<number, OverviewChartData>
   >({});
   const [chartErrors, setChartErrors] = useState<Record<number, boolean>>({});
-  const [temperaturesByZone, setTemperaturesByZone] = useState<
-    OverviewChartBatchResponse['temperatures_by_zone']
-  >({});
   const cardElements = useRef(new Map<number, HTMLElement>());
   const chartDataRef = useRef(chartDataById);
-  chartDataRef.current = chartDataById;
-  const temperaturesByZoneRef = useRef(temperaturesByZone);
-  temperaturesByZoneRef.current = temperaturesByZone;
+  const temperaturesByZoneRef = useRef<
+    OverviewChartBatchResponse['temperatures_by_zone']
+  >({});
+
   const schedulerRef = useRef<{
     controller: AbortController;
     retryQueue: number[][];
     priorityQueue: number[][];
     backgroundQueue: number[][];
-    active: number;
-    requiredZoneIds: number[];
-    zoneIdsByBox: Map<number, number | null>;
+    active: boolean;
     pump: () => void;
   } | null>(null);
-  const temperatureLoaders = useMemo<OverviewTemperatureLoaders>(() => {
-    // Share two slots across all cards and all temperature sources.
-    const queue = createTemperatureLoadQueue(2);
-    return {
-      daily: (boxId, range, signal) =>
-        queue.run(signal, () => loadTemperatureHistory(boxId, range, signal)),
-      historical: (boxId, range, signal) =>
-        queue.run(signal, () =>
-          loadHistoricalTemperatures(boxId, range, signal),
-        ),
-      setpoints: (boxId, signal) =>
-        queue.run(signal, () => loadTemperatureSetpoints(boxId, signal)),
-    };
-  }, []);
+
   const overviewBoxes = overview?.results;
   const noZoneLabel = t('noZone');
   const trackedEntries = useMemo<OverviewEntry[]>(
@@ -223,26 +186,7 @@ export default function OverviewView({
     group.entries.map(({ box }) => box.id),
   );
   const chartOrderKey = chartOrderIds.join(',');
-  const zoneIdsByBox = useMemo(
-    () =>
-      new Map(
-        (overviewBoxes ?? []).map((box) => [
-          box.id,
-          box.thermal_zone?.id ?? null,
-        ]),
-      ),
-    [overviewBoxes],
-  );
-  const chartZoneKey = Array.from(
-    new Set(
-      chartOrderIds.flatMap((id) => {
-        const zoneId = zoneIdsByBox.get(id);
-        return zoneId == null ? [] : [zoneId];
-      }),
-    ),
-  )
-    .sort((first, second) => first - second)
-    .join(',');
+
   const chartQueueKey = JSON.stringify([
     focusFilter,
     grouping,
@@ -372,96 +316,97 @@ export default function OverviewView({
       retryQueue: [] as number[][],
       priorityQueue: chunks(priorityIds),
       backgroundQueue: chunks(backgroundIds),
-      active: 0,
-      requiredZoneIds: chartZoneKey ? chartZoneKey.split(',').map(Number) : [],
-      zoneIdsByBox,
+      active: false,
       pump: () => {},
     };
     schedulerRef.current = scheduler;
     scheduler.pump = () => {
-      if (controller.signal.aborted || schedulerRef.current !== scheduler)
+      if (
+        controller.signal.aborted ||
+        schedulerRef.current !== scheduler ||
+        scheduler.active
+      )
         return;
-      while (scheduler.active < 2) {
-        const allZoneSeriesLoaded = scheduler.requiredZoneIds.every((zoneId) =>
-          hasOverviewTemperatureSeries(temperaturesByZoneRef.current, zoneId),
-        );
-        if (scheduler.active >= (allZoneSeriesLoaded ? 2 : 1)) return;
-        const ids =
-          scheduler.retryQueue.shift() ??
-          scheduler.priorityQueue.shift() ??
-          (scheduler.priorityQueue.length === 0 && scheduler.active === 0
-            ? scheduler.backgroundQueue.shift()
-            : undefined);
-        if (!ids) return;
-        const knownZoneIds = Array.from(
-          new Set(
-            ids
-              .map((id) => scheduler.zoneIdsByBox.get(id))
-              .filter(
-                (zoneId): zoneId is number =>
-                  zoneId != null &&
-                  hasOverviewTemperatureSeries(
-                    temperaturesByZoneRef.current,
-                    zoneId,
-                  ),
-              ),
-          ),
-        );
-        scheduler.active += 1;
-        void loadChartBatch(
-          ids,
-          controller.signal,
-          knownZoneIds,
-          overview.history_end_date,
-        )
-          .then((batch) => {
-            if (controller.signal.aborted || schedulerRef.current !== scheduler)
-              return;
+      const ids =
+        scheduler.retryQueue.shift() ??
+        scheduler.priorityQueue.shift() ??
+        scheduler.backgroundQueue.shift();
+      if (!ids) return;
+      // Planning knows only the current zones; any unresolved batch can add historical zones.
+      const knownZoneIds = Object.keys(temperaturesByZoneRef.current)
+        .slice(-OVERVIEW_KNOWN_ZONE_LIMIT)
+        .map(Number);
+      scheduler.active = true;
+      void loadChartBatch(
+        ids,
+        controller.signal,
+        knownZoneIds,
+        overview.history_end_date,
+      )
+        .then((batch) => {
+          if (controller.signal.aborted || schedulerRef.current !== scheduler)
+            return;
+          if (
+            batch.history_start_date !== overview.history_start_date ||
+            batch.history_end_date !== overview.history_end_date
+          ) {
+            throw new Error(
+              'Overview chart batch history bounds differ from planning.',
+            );
+          }
+          const seriesByZone = {
+            ...temperaturesByZoneRef.current,
+            ...batch.temperatures_by_zone,
+          };
+          const requested = new Set(ids);
+          const nextChartData = { ...chartDataRef.current };
+          for (const box of batch.results) {
             if (
-              batch.history_start_date !== overview.history_start_date ||
-              batch.history_end_date !== overview.history_end_date
-            ) {
-              throw new Error(
-                'Overview chart batch history bounds differ from planning.',
-              );
-            }
-            const received = new Set(batch.results.map((box) => box.id));
-            const nextChartData = { ...chartDataRef.current };
-            for (const box of batch.results) nextChartData[box.id] = box;
-            chartDataRef.current = nextChartData;
-            setChartDataById(nextChartData);
-            setChartErrors((current) => {
-              const next = { ...current };
-              ids.forEach((id) => {
-                if (received.has(id)) delete next[id];
-                else next[id] = true;
-              });
-              return next;
-            });
-            const nextTemperaturesByZone = {
-              ...temperaturesByZoneRef.current,
-              ...batch.temperatures_by_zone,
+              !requested.has(box.id) ||
+              !Array.isArray(box.temperature_periods) ||
+              !Array.isArray(box.historical_temperatures) ||
+              !Array.isArray(box.temperature_setpoints)
+            )
+              continue;
+            const temperatures = scopeOverviewBatchTemperatures(
+              box.temperature_periods,
+              seriesByZone,
+            );
+            if (temperatures === null) continue;
+            nextChartData[box.id] = {
+              ...box,
+              temperatures,
+              history_complete: batch.complete_history,
             };
-            temperaturesByZoneRef.current = nextTemperaturesByZone;
-            setTemperaturesByZone(nextTemperaturesByZone);
-          })
-          .catch(() => {
-            if (controller.signal.aborted || schedulerRef.current !== scheduler)
-              return;
-
-            setChartErrors((current) => {
-              const next = { ...current };
-              ids.forEach((id) => {
-                if (chartDataRef.current[id] == null) next[id] = true;
-              });
-              return next;
+          }
+          temperaturesByZoneRef.current = seriesByZone;
+          chartDataRef.current = nextChartData;
+          setChartDataById(nextChartData);
+          setChartErrors((current) => {
+            const next = { ...current };
+            ids.forEach((id) => {
+              if (nextChartData[id]) delete next[id];
+              else next[id] = true;
             });
-          })
-          .finally(() => {
-            scheduler.active -= 1;
-            scheduler.pump();
+            return next;
           });
-      }
+        })
+        .catch(() => {
+          if (controller.signal.aborted || schedulerRef.current !== scheduler)
+            return;
+
+          setChartErrors((current) => {
+            const next = { ...current };
+            ids.forEach((id) => {
+              if (chartDataRef.current[id] == null) next[id] = true;
+            });
+            return next;
+          });
+        })
+        .finally(() => {
+          scheduler.active = false;
+          scheduler.pump();
+        });
     };
     scheduler.pump();
     return () => {
@@ -471,11 +416,9 @@ export default function OverviewView({
   }, [
     chartQueueKey,
     chartOrderKey,
-    chartZoneKey,
     initialVisibleCharts,
     loadChartBatch,
     overview,
-    zoneIdsByBox,
   ]);
 
   function registerChartRetry(boxId: number) {
@@ -704,13 +647,7 @@ export default function OverviewView({
                             </div>
                           </header>
 
-                          {loadChartBatch &&
-                          (!chartDataById[entry.box.id] ||
-                            (entry.box.thermal_zone != null &&
-                              !hasOverviewTemperatureSeries(
-                                temperaturesByZone,
-                                entry.box.thermal_zone.id,
-                              ))) ? (
+                          {loadChartBatch && !chartDataById[entry.box.id] ? (
                             chartErrors[entry.box.id] ? (
                               <div
                                 className="overview-chart-error"
@@ -731,22 +668,10 @@ export default function OverviewView({
                               <InlineChartLoader label={t('loading')} />
                             )
                           ) : (
-                            <OverviewMiniChart
-                              box={
-                                chartDataById[entry.box.id]
-                                  ? {
-                                      ...entry.box,
-                                      ...chartDataById[entry.box.id],
-                                      temperatures: entry.box.thermal_zone
-                                        ? (temperaturesByZone[
-                                            String(entry.box.thermal_zone.id)
-                                          ] ?? [])
-                                        : [],
-                                    }
-                                  : entry.box
-                              }
+                            <MemoizedOverviewMiniChart
+                              box={entry.box}
+                              chartData={chartDataById[entry.box.id]}
                               loadHistory={loadHistory}
-                              temperatureLoaders={temperatureLoaders}
                               language={language}
                               t={t}
                             />
@@ -814,14 +739,14 @@ function sortOverviewEntries(
 
 function OverviewMiniChart({
   box,
+  chartData,
   loadHistory,
-  temperatureLoaders,
   language,
   t,
 }: {
   box: OverviewBox;
+  chartData?: OverviewChartData;
   loadHistory: (boxId: number) => Promise<BoxDetail>;
-  temperatureLoaders: OverviewTemperatureLoaders;
   language: Language;
   t: Translator;
 }) {
@@ -829,7 +754,9 @@ function OverviewMiniChart({
     () => overviewDefaultRange(new Date(`${box.history_end_date}T00:00:00`)),
     [box],
   );
-  const earliestDate = box.earliest_biological_measurement_on;
+  const earliestDate = chartData
+    ? chartData.earliest_biological_measurement_on
+    : box.earliest_biological_measurement_on;
   // The whole recorded history is the default view; the extent never shrinks below 3 months.
   const defaultWindow = useMemo(
     () => ({
@@ -844,15 +771,15 @@ function OverviewMiniChart({
   const initialState = useMemo<OverviewHistoryState>(
     () => ({
       range: defaultWindow,
-      measurements: box.measurements,
-      locations: box.locations ?? [],
-      movements: box.movements ?? [],
-      temperatures: scopeOverviewTemperatures(box),
-      complete: box.history_complete === true,
+      measurements: chartData?.measurements ?? box.measurements,
+      locations: chartData?.locations ?? box.locations ?? [],
+      movements: chartData?.movements ?? box.movements ?? [],
+      temperatures: chartData?.temperatures ?? scopeOverviewTemperatures(box),
+      complete: chartData?.history_complete ?? box.history_complete === true,
       loading: false,
       failedRange: null,
     }),
-    [box, defaultWindow],
+    [box, chartData, defaultWindow],
   );
   const [history, setHistory] = useState(initialState);
   const controller = useRef<ReturnType<typeof createOverviewHistory> | null>(
@@ -868,7 +795,12 @@ function OverviewMiniChart({
     );
     controller.current = current;
     // The default range is the full history: load it at once if the payload was partial.
-    void current.select(initialState.range);
+    if (
+      !initialState.complete &&
+      initialState.range.startDate < box.history_start_date
+    ) {
+      void current.select(initialState.range);
+    }
     return () => {
       current.dispose();
       controller.current = null;
@@ -884,51 +816,20 @@ function OverviewMiniChart({
   const extentEnd = defaultWindow.endDate;
   const extentStart = defaultWindow.startDate;
   const { startDate, endDate } = history.range;
-  const temperatureActivation = useTemperatureChartActivation(box.id);
-  const temperatureBoxId = temperatureActivation.active ? box.id : undefined;
-  const temperatureHistory = useTemperatureHistory(
-    temperatureBoxId,
-    startDate,
-    endDate,
-    box,
-    temperatureLoaders.daily,
-  );
-  const historicalTemperatures = useHistoricalTemperatures(
-    temperatureBoxId,
-    startDate,
-    endDate,
-    box,
-    temperatureLoaders.historical,
-  );
-  const setpointTemperatures = useTemperatureSetpoints(
-    temperatureBoxId,
-    box,
-    temperatureLoaders.setpoints,
-  );
-  const dailyTemperatures = useMemo(() => {
-    const points = new Map<
-      string,
-      | (typeof history.temperatures)[number]
-      | (typeof temperatureHistory.points)[number]
-    >();
-    for (const point of history.temperatures)
-      points.set(`${point.date}:${point.zone_id ?? ''}`, point);
-    for (const point of temperatureHistory.points)
-      points.set(`${point.date}:${point.zone_id}`, point);
-    return Array.from(points.values());
-  }, [history.temperatures, temperatureHistory.points]);
   const chartTemperatures = useMemo(
-    () => [
-      ...dailyTemperatures,
-      ...weeklyTrendTemperatures(historicalTemperatures.points),
-      ...setpointTrendTemperatures(setpointTemperatures.points),
-    ],
-    [
-      dailyTemperatures,
-      historicalTemperatures.points,
-      setpointTemperatures.points,
-    ],
+    () =>
+      chartData
+        ? [
+            ...chartData.temperatures,
+            ...weeklyTrendTemperatures(chartData.historical_temperatures),
+            ...setpointTrendTemperatures(chartData.temperature_setpoints),
+          ]
+        : history.temperatures,
+    [chartData, history.temperatures],
   );
+  const lifecycleEvents = chartData?.lifecycle_events ?? box.lifecycle_events;
+  const historicalTransitions =
+    chartData?.historical_transitions ?? box.historical_transitions;
 
   const events = useMemo(
     () =>
@@ -936,12 +837,12 @@ function OverviewMiniChart({
         [
           ...projectRecordedMovements(history.movements, t),
           // Same projection as the box page, so deactivations look identical.
-          ...projectBoxHistory(box.lifecycle_events ?? [], [], [], t).events,
+          ...projectBoxHistory(lifecycleEvents ?? [], [], [], t).events,
         ],
-        box.historical_transitions ?? [],
+        historicalTransitions ?? [],
         t,
       ),
-    [history.movements, box.lifecycle_events, box.historical_transitions, t],
+    [history.movements, lifecycleEvents, historicalTransitions, t],
   );
   const locations = history.locations.map((location) => ({
     id: location.id,
@@ -953,7 +854,7 @@ function OverviewMiniChart({
   }));
 
   return (
-    <div ref={temperatureActivation.ref} className="overview-mini-chart">
+    <div className="overview-mini-chart">
       <ChartWindowControls
         compact
         notifyUnchanged
@@ -1015,18 +916,6 @@ function OverviewMiniChart({
         locations={locations}
         events={events}
         temperatures={chartTemperatures}
-        temperatureStatus={
-          <>
-            <TemperatureHistoryStatus
-              {...temperatureHistory}
-              language={language}
-            />
-            <HistoricalTemperatureStatus
-              {...historicalTemperatures}
-              language={language}
-            />
-          </>
-        }
         selectionScope={box.id}
         labels={{
           chartTitle: t('overviewChartTitle'),
@@ -1061,3 +950,5 @@ function OverviewMiniChart({
     </div>
   );
 }
+
+const MemoizedOverviewMiniChart = memo(OverviewMiniChart);

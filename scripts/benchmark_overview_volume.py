@@ -381,7 +381,10 @@ def progressive_sweep(args):
     org = Organization.objects.get(name="Synthetic Overview")
     factory = APIRequestFactory()
     view = OverviewActiveBoxesAPIView.as_view()
+    from apps.cultures.management.commands.benchmark_overview import _chart_digest
+
     batch_size = OverviewActiveBoxesAPIView.chart_batch_size
+    known_zone_limit = OverviewActiveBoxesAPIView.chart_known_zone_limit
 
     def execute(params):
         query_times = []
@@ -491,26 +494,6 @@ def progressive_sweep(args):
         walk(single, progressive, "$")
         return [{"field": path, **differences[path]} for path in sorted(differences)]
 
-    def chart_digest(payload):
-        result = json.loads(json.dumps(payload))
-        shared = result.pop("temperatures_by_zone", None)
-        result.pop("planning", None)
-        planning_fields = (
-            "weekly_status",
-            "recorded_current_week",
-            "missed_weeks",
-        )
-        for box in result["results"]:
-            box.pop("tracked_in_app", None)
-            box.pop("current_polyp_state", None)
-            for field in planning_fields:
-                box.pop(field, None)
-            if shared is not None:
-                zone = box["thermal_zone"]
-                box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
-        result["results"].sort(key=lambda box: box["id"])
-        return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
-
     base_params = {"months": args.months, "temperature_format": "shared"}
     if not args.windowed:
         base_params["history"] = "full"
@@ -528,9 +511,11 @@ def progressive_sweep(args):
         planning["history"] = "full"
 
     for _ in range(args.runs):
-        baseline = execute(single)
         page = execute(planning)
         page_payload = page["payload"]
+        baseline = execute(
+            {**single, "reference_date": page_payload["history_end_date"]}
+        )
         ids = [box["id"] for box in page_payload["results"]]
         visible_ids = ids[: args.visible_boxes]
         batch_ids = [visible_ids]
@@ -541,14 +526,8 @@ def progressive_sweep(args):
         )
         batches = []
         temperature_series = {}
-        planning_boxes = {box["id"]: box for box in page["payload"]["results"]}
         for box_ids in batch_ids:
-            batch_zone_ids = {
-                planning_boxes[box_id]["thermal_zone"]["id"]
-                for box_id in box_ids
-                if planning_boxes[box_id]["thermal_zone"] is not None
-            }
-            known_zone_ids = sorted(batch_zone_ids & temperature_series.keys())
+            known_zone_ids = list(temperature_series)[-known_zone_limit:]
             batch_params = {
                 **base_params,
                 "projection": "charts",
@@ -563,7 +542,10 @@ def progressive_sweep(args):
                 for bound in ("history_start_date", "history_end_date")
             ):
                 raise SystemExit("Chart batch history bounds differ from planning.")
-            temperature_series.update(result["payload"]["temperatures_by_zone"])
+            new_series = result["payload"]["temperatures_by_zone"]
+            if new_series.keys() & set(known_zone_ids):
+                raise SystemExit("A chart batch repeated a known zone series.")
+            temperature_series.update(new_series)
             batches.append(result)
 
         chart_by_id = {
@@ -589,9 +571,19 @@ def progressive_sweep(args):
         for planning_box in page_payload["results"]:
             identity = {field: planning_box[field] for field in identity_fields}
             assembled["results"].append({**identity, **chart_by_id[planning_box["id"]]})
-        progressive_chart_digest = chart_digest(assembled)
-        baseline_chart_digest = chart_digest(baseline["payload"])
+        progressive_chart_digest = _chart_digest(assembled)
+        baseline_chart_digest = _chart_digest(baseline["payload"])
         digest_match = baseline_chart_digest == progressive_chart_digest
+        historical_count = sum(
+            len(box["historical_temperatures"]) for box in assembled["results"]
+        )
+        setpoint_count = sum(
+            len(box["temperature_setpoints"]) for box in assembled["results"]
+        )
+        if not args.windowed and (not historical_count or not setpoint_count):
+            raise SystemExit(
+                "The full-history fixture must exercise historical readings and setpoint fill."
+            )
         timings = [page, *batches]
         total_ms = sum(request["total_ms"] for request in timings)
         first_batch = batches[0] if batches else None
@@ -622,6 +614,8 @@ def progressive_sweep(args):
                     "planning_queries": page["queries"],
                     "batch_queries": [batch["queries"] for batch in batches],
                     "chart_digest_match": digest_match,
+                    "historical_temperature_points": historical_count,
+                    "setpoint_fill_points": setpoint_count,
                     "baseline_chart_digest": baseline_chart_digest,
                     "progressive_chart_digest": progressive_chart_digest,
                     "response_field_differences": (

@@ -42,8 +42,8 @@ def main():
                         Namespace(
                             months=3,
                             windowed=False,
-                            max_queries=18,
-                            runs=3,
+                            max_queries=23,
+                            runs=5,
                             visible_boxes=4,
                         )
                     )

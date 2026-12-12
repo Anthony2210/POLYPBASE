@@ -136,11 +136,13 @@ from .identity_resolution import (
     resolve_box_identity,
     resolve_box_local_id,
 )
+from .overview_temperature import overview_chart_temperatures
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
     has_merged_identity,
     historical_temperature_history_points,
+    overview_temperature_stays,
     temperature_history_point,
     temperature_support_periods,
 )
@@ -796,6 +798,8 @@ class OverviewActiveBoxesAPIView(APIView):
     """Return authorized active boxes and their Overview data projections."""
 
     chart_batch_size = 48
+    # Cached historical zones accumulate across batches, unlike per-batch box IDs.
+    chart_known_zone_limit = 256
 
     def get(self, request):
         months = self._get_months(request)
@@ -805,9 +809,17 @@ class OverviewActiveBoxesAPIView(APIView):
             reference_date = timezone.localdate()
         today_only = request.query_params.get("today_only") == "1"
         chart_batch = request.query_params.get("chart_batch") == "1"
-        if chart_batch:
+        temperature_format = request.query_params.get("temperature_format")
+        raw_reference_date = request.query_params.get("reference_date")
+        if chart_batch or (
+            temperature_format == "shared_chart"
+            and request.query_params.get("projection") == "charts"
+            and raw_reference_date is not None
+            and not today_only
+            and request.query_params.get("planning_only") != "1"
+        ):
             reference_date = self._get_chart_batch_reference_date(
-                request.query_params.get("reference_date", ""), reference_date
+                raw_reference_date or "", reference_date
             )
         history_start_date = _subtract_calendar_months(reference_date, months)
         organization_ids = get_active_organization_ids(request)
@@ -855,7 +867,6 @@ class OverviewActiveBoxesAPIView(APIView):
             raise DRFValidationError(
                 {"projection": "Chart batches require projection=charts."}
             )
-        temperature_format = request.query_params.get("temperature_format")
         # Keep shared stable for callers; the benchmark's single-request control
         # opts into the same chart metadata that batches already return.
         shared_temperatures = temperature_format in {"shared", "shared_chart"}
@@ -912,13 +923,22 @@ class OverviewActiveBoxesAPIView(APIView):
                 "thermal_zone__organization_id",
                 "organization_id",
                 *(() if chart_projection else ("polyp_state_revision",)),
+                *(("status", "deactivated_on") if chart_temperature_details else ()),
                 "planned_weekday",
                 "created_on",
             )
             .prefetch_related(
                 *(() if chart_projection else current_state_prefetches()),
-                Prefetch(
-                    "locations", queryset=location_history, to_attr="overview_locations"
+                *(
+                    ()
+                    if chart_temperature_details
+                    else (
+                        Prefetch(
+                            "locations",
+                            queryset=location_history,
+                            to_attr="overview_locations",
+                        ),
+                    )
                 ),
                 Prefetch(
                     "movements",
@@ -929,13 +949,17 @@ class OverviewActiveBoxesAPIView(APIView):
             .order_by("strain__species__scientific_name", "global_code")
         )
         box_ids = [box.id for box in boxes]
-        zone_ids = {
-            box.thermal_zone_id
-            for box in boxes
-            if visible_zone(box.thermal_zone, box.organization_id) is not None
-        }
-        if chart_batch:
-            zone_ids.difference_update(known_temperature_zone_ids)
+        stays_by_box = {}
+        if chart_temperature_details:
+            stays_by_box = overview_temperature_stays(boxes, organization_ids)
+            for box in boxes:
+                box.overview_locations = [
+                    stay.location
+                    for stay in stays_by_box.get(box.pk, ())
+                    if stay.location.box_id == box.pk
+                    and visible_zone(stay.location.thermal_zone, box.organization_id)
+                    is not None
+                ]
         # Same historical transitions as box history, batched per institution, so
         # the Overview draws the same reconstructed movement markers.
         transitions_by_box = defaultdict(list)
@@ -1016,62 +1040,46 @@ class OverviewActiveBoxesAPIView(APIView):
                 }
             )
 
-        temperatures_by_zone = defaultdict(list)
-        if chart_batch:
-            for zone_id in zone_ids:
-                temperatures_by_zone[zone_id] = []
-        temperatures = DailyTemperature.objects.filter(
-            thermal_zone_id__in=zone_ids,
-            thermal_zone__organization_id__in=organization_ids,
-            date__gte=history_start_date,
-            date__lte=reference_date,
-        ).order_by("thermal_zone_id", "date")
+        complete_temperatures_by_box = {}
         if chart_temperature_details:
-            probe_started = DailyTemperature.objects.filter(
-                thermal_zone_id=OuterRef("thermal_zone_id"),
-                computed_from_probes=True,
-                date__lte=OuterRef("date"),
-            )
-            temperatures = temperatures.annotate(
-                probe_started=Exists(probe_started)
-            ).values_list(
-                "thermal_zone_id",
-                "date",
-                "average_temperature_c",
-                "min_temperature_c",
-                "max_temperature_c",
-                "computed_from_probes",
-                "probe_started",
+            complete_temperatures_by_box, temperatures_by_zone = (
+                overview_chart_temperatures(
+                    boxes,
+                    organization_ids,
+                    history_start=history_start_date,
+                    reference_date=reference_date,
+                    complete_history=complete_history,
+                    chart_batch=chart_batch,
+                    known_zone_ids=known_temperature_zone_ids,
+                    earliest_measurement_by_box=earliest_measurement_by_box,
+                    measurement_days_by_box=chain_days_by_box,
+                    stays_by_box=stays_by_box,
+                    transitions_by_box=transitions_by_box,
+                )
             )
         else:
-            temperatures = temperatures.values_list(
-                "thermal_zone_id", "date", "average_temperature_c"
-            )
-        for row in temperatures:
-            zone_id, sample_date, average_temperature_c = row[:3]
-            point = {
-                "date": sample_date.isoformat(),
-                "average_temperature_c": float(average_temperature_c),
+            temperatures_by_zone = defaultdict(list)
+            zone_ids = {
+                box.thermal_zone_id
+                for box in boxes
+                if visible_zone(box.thermal_zone, box.organization_id) is not None
             }
-            if chart_temperature_details:
-                _, _, _, min_temperature_c, max_temperature_c, computed, started = row
-                point.update(
+            temperatures = (
+                DailyTemperature.objects.filter(
+                    thermal_zone_id__in=zone_ids,
+                    thermal_zone__organization_id__in=organization_ids,
+                    date__range=(history_start_date, reference_date),
+                )
+                .order_by("thermal_zone_id", "date")
+                .values_list("thermal_zone_id", "date", "average_temperature_c")
+            )
+            for zone_id, sample_date, average_temperature_c in temperatures:
+                temperatures_by_zone[zone_id].append(
                     {
-                        "min_temperature_c": (
-                            float(min_temperature_c)
-                            if min_temperature_c is not None
-                            else None
-                        ),
-                        "max_temperature_c": (
-                            float(max_temperature_c)
-                            if max_temperature_c is not None
-                            else None
-                        ),
-                        "computed_from_probes": computed,
-                        "probe_started": started,
+                        "date": sample_date.isoformat(),
+                        "average_temperature_c": float(average_temperature_c),
                     }
                 )
-            temperatures_by_zone[zone_id].append(point)
 
         period_payloads_by_box = page_record_period_payloads(
             boxes,
@@ -1106,6 +1114,7 @@ class OverviewActiveBoxesAPIView(APIView):
                         "measurements": payload["measurements"],
                         "historical_transitions": transitions_by_box.get(box.id, []),
                         "lifecycle_events": lifecycle_by_box.get(box.id, []),
+                        **complete_temperatures_by_box[box.id],
                     }
                 )
             return Response(
@@ -1149,6 +1158,7 @@ class OverviewActiveBoxesAPIView(APIView):
                         **per_box_status[box.id],
                         "historical_transitions": transitions_by_box.get(box.id, []),
                         "lifecycle_events": lifecycle_by_box.get(box.id, []),
+                        **complete_temperatures_by_box.get(box.id, {}),
                     }
                     for box in boxes
                 ],
@@ -1204,7 +1214,7 @@ class OverviewActiveBoxesAPIView(APIView):
         )
         zone_ids = [] if invalid_parts else [int(part) for part in parts]
         if (
-            len(parts) > self.chart_batch_size
+            len(parts) > self.chart_known_zone_limit
             or invalid_parts
             or any(zone_id <= 0 or zone_id > 2**63 - 1 for zone_id in zone_ids)
             or len(set(zone_ids)) != len(zone_ids)

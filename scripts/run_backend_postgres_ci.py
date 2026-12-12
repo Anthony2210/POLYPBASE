@@ -26,6 +26,10 @@ MOVEMENT_LABELS = (
     "test_shared_temperature_wire_format_matches_legacy_and_masks_foreign_zone",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
     "test_chart_projection_preserves_the_shared_chart_payload",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_batch_temperature_inputs_match_box_endpoints_across_local_stays",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_progressive_chart_batches_reassemble_the_single_chart_projection",
     "apps.cultures.test_box_detail_organization_scoping",
     "apps.cultures.test_zone_visibility_audit",
     "apps.cultures.test_zone_visibility_projections",

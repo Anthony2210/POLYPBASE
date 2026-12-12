@@ -1,5 +1,6 @@
 """Daily temperatures supported by a box's recorded occupancy."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
@@ -285,15 +286,59 @@ def exclude_foreign_historical_readings(readings):
     return readings.filter(~historical_reading_has_foreign_stay())
 
 
+def _confirmed_temperature_readings():
+    return HistoricalTemperatureReading.objects.filter(
+        biological_measurement__duplicate_of__isnull=True,
+        biological_measurement__box__merged_into__isnull=True,
+        association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
+    )
+
+
 def confirmed_box_temperature_readings(box):
     return exclude_foreign_historical_readings(
-        HistoricalTemperatureReading.objects.filter(
+        _confirmed_temperature_readings().filter(
             biological_measurement__box_id=box.pk,
-            biological_measurement__duplicate_of__isnull=True,
-            biological_measurement__box__merged_into__isnull=True,
             biological_measurement__box__organization_id=box.organization_id,
-            association_status=HistoricalTemperatureReading.AssociationStatus.CONFIRMED,
         )
+    )
+
+
+def _historical_temperature_range(readings, start, end, *, include_earlier_for=()):
+    first_week = start - timedelta(days=start.weekday())
+    return (
+        readings.filter(biological_measurement__week_start__lte=end)
+        .filter(
+            Q(biological_measurement__week_start__gte=first_week)
+            | Q(biological_measurement__box_id__in=include_earlier_for)
+        )
+        .annotate(evidence_total=Count("evidences"))
+        .select_related("biological_measurement")
+        .order_by("biological_measurement__week_start", "pk")
+    )
+
+
+def overview_historical_temperature_readings(
+    box_ids, organization_ids, start, end, *, include_earlier_for
+):
+    """Fetch confirmed readings of the authorized canonical Overview boxes."""
+    return _historical_temperature_range(
+        _confirmed_temperature_readings()
+        .filter(
+            biological_measurement__box_id__in=box_ids,
+            biological_measurement__box__organization_id__in=organization_ids,
+        )
+        .filter(~page_historical_reading_has_foreign_stay(organization_ids)),
+        start,
+        end,
+        include_earlier_for=include_earlier_for,
+    ).only(
+        "iso_year",
+        "iso_week",
+        "temperature_c",
+        "association_status",
+        "biological_measurement__box_id",
+        "biological_measurement__measured_on",
+        "biological_measurement__week_start",
     )
 
 
@@ -303,18 +348,8 @@ def box_historical_temperature_queryset(box, start, end):
     Scope comes from the biological measurement's Box, never a client id.
     Pending associations and readings attributed to foreign stays are excluded.
     """
-    first_week = start - timedelta(days=start.weekday())
-    return (
-        confirmed_box_temperature_readings(box)
-        .filter(
-            biological_measurement__week_start__gte=first_week,
-            biological_measurement__week_start__lte=end,
-        )
-        .annotate(evidence_total=Count("evidences"))
-        .select_related(
-            "biological_measurement",
-        )
-        .order_by("biological_measurement__week_start", "pk")
+    return _historical_temperature_range(
+        confirmed_box_temperature_readings(box), start, end
     )
 
 
@@ -346,6 +381,10 @@ def temperature_stays(box):
         .select_related("thermal_zone")
         .order_by("starts_at", "pk")
     )
+    return _temperature_stays(locations)
+
+
+def _temperature_stays(locations):
     return [
         TemperatureStay(
             location,
@@ -353,6 +392,56 @@ def temperature_stays(box):
         )
         for index, location in enumerate(locations)
     ]
+
+
+def overview_temperature_stays(boxes, organization_ids):
+    """Load authorized identities' stay boundaries, including hidden destinations."""
+    boxes_by_id = {box.pk: box for box in boxes}
+    locations_by_box = defaultdict(list)
+    locations = (
+        BoxLocation.objects.filter(
+            Q(box_id__in=boxes_by_id) | Q(box__merged_into_id__in=boxes_by_id),
+            box__organization_id__in=organization_ids,
+        )
+        .annotate(
+            owner_id=Coalesce("box__merged_into_id", "box_id"),
+            owner_organization_id=F("box__organization_id"),
+        )
+        .select_related("thermal_zone")
+        .order_by("starts_at", "pk")
+    )
+    for location in locations:
+        owner = boxes_by_id.get(location.owner_id)
+        if (
+            owner is not None
+            and location.owner_organization_id == owner.organization_id
+        ):
+            locations_by_box[owner.pk].append(location)
+    return {
+        box_id: _temperature_stays(locations)
+        for box_id, locations in locations_by_box.items()
+    }
+
+
+def daily_temperature_periods(box, stays, start, end):
+    """Mirror the daily endpoint's inclusive UTC eligibility, not fill bounds."""
+    for stay in stays:
+        location = stay.location
+        zone = visible_zone(location.thermal_zone, box.organization_id)
+        if zone is None:
+            continue
+        first = _utc_day(location.starts_at)
+        last = (
+            first if location.end_date_unknown else (_utc_day(location.ends_at) or end)
+        )
+        lower, upper = max(start, first), min(end, last)
+        if lower <= upper:
+            yield {
+                "zone_id": zone.pk,
+                "zone_name": zone.name,
+                "start": lower.isoformat(),
+                "end": upper.isoformat(),
+            }
 
 
 def historical_reading_stay(day, stays):
@@ -391,9 +480,10 @@ def temperature_display_bounds(first_day, last_day, starts_at, ends_at):
     return bounds
 
 
-def historical_temperature_history_points(box, readings):
+def historical_temperature_history_points(box, readings, *, stays=None):
     """Project a page for an authorized box without changing the historical dates."""
-    stays = temperature_stays(box) if readings else []
+    if stays is None:
+        stays = temperature_stays(box) if readings else []
     points = []
     for reading in readings:
         stay = historical_reading_stay(

@@ -193,16 +193,26 @@ def _chart_digest(payload):
         ):
             box.pop(field, None)
         if shared is not None:
-            zone = box["thermal_zone"]
-            box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
+            if "temperature_periods" not in box:
+                zone = box["thermal_zone"]
+                box["temperatures"] = shared.get(str(zone["id"]), []) if zone else []
+                continue
+            daily = {}
+            for period in box["temperature_periods"]:
+                zone_id = period["zone_id"]
+                for point in shared[str(zone_id)]:
+                    if period["start"] <= point["date"] <= period["end"]:
+                        daily[point["date"], zone_id] = {
+                            **point,
+                            "zone_id": zone_id,
+                            "zone_name": period["zone_name"],
+                        }
+            box["temperatures"] = [daily[key] for key in sorted(daily)]
     normalized["results"].sort(key=lambda box: box["id"])
     return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
 
 def _measure_progressive(db, user_id, organization_id, visible_boxes):
-    single = _measure(
-        db, user_id, organization_id, True, {"temperature_format": "shared_chart"}
-    )
     page = _measure(
         db,
         user_id,
@@ -211,6 +221,16 @@ def _measure_progressive(db, user_id, organization_id, visible_boxes):
         {"planning_only": "1", "projection": "page"},
     )
     page_payload = page["payload"]
+    single = _measure(
+        db,
+        user_id,
+        organization_id,
+        True,
+        {
+            "temperature_format": "shared_chart",
+            "reference_date": page_payload["history_end_date"],
+        },
+    )
     page_boxes = {box["id"]: box for box in page_payload["results"]}
     ordered_ids = list(page_boxes)
     visible_ids = ordered_ids[:visible_boxes]
@@ -225,12 +245,9 @@ def _measure_progressive(db, user_id, organization_id, visible_boxes):
     known_series = {}
     batches = []
     for ids in batch_ids:
-        zone_ids = {
-            page_boxes[box_id]["thermal_zone"]["id"]
-            for box_id in ids
-            if page_boxes[box_id]["thermal_zone"] is not None
-        }
-        known_zone_ids = sorted(zone_ids & known_series.keys())
+        known_zone_ids = list(known_series)[
+            -OverviewActiveBoxesAPIView.chart_known_zone_limit :
+        ]
         batch = _measure(
             db,
             user_id,
