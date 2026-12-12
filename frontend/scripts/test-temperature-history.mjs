@@ -1429,7 +1429,7 @@ test('inline status keeps a stable polite span and shows no loading or failure t
   }
 });
 
-test('Box, preview and Overview use the native range loader and put translated status inside the chart', () => {
+test('Box and preview use the native range loader and put translated status inside the chart', () => {
   const source = (name) =>
     readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
   assert.match(
@@ -1444,30 +1444,7 @@ test('Box, preview and Overview use the native range loader and put translated s
     source('components/BoxTrackingChart.tsx'),
     /useTemperatureHistory\(\s*boxId,\s*startDate,\s*endDate,\s*locations,?\s*\)/,
   );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /useTemperatureHistory\(\s*temperatureBoxId,\s*startDate,\s*endDate,\s*box,\s*temperatureLoaders\.daily,?\s*\)/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /useHistoricalTemperatures\(\s*temperatureBoxId,\s*startDate,\s*endDate,\s*box,\s*temperatureLoaders\.historical,?\s*\)/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /createTemperatureLoadQueue\(2\)/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /temperatures=\{chartTemperatures\}/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /temperatureStatus=\{\s*<>\s*<TemperatureHistoryStatus\s+\{\.\.\.temperatureHistory\}\s+language=\{language\}\s*\/>/,
-  );
-  assert.match(
-    source('components/OverviewView.tsx'),
-    /<HistoricalTemperatureStatus\s+\{\.\.\.historicalTemperatures\}/,
-  );
+
   assert.match(
     source('components/BoxTrackingChart.tsx'),
     /temperatureStatus=\{\s*boxId != null\s*\?\s*(?:\(\s*)?<>\s*<TemperatureHistoryStatus/,

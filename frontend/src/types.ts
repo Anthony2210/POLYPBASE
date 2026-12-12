@@ -453,7 +453,17 @@ export type OverviewChartBatchBox = Pick<
   | 'measurements'
   | 'historical_transitions'
   | 'lifecycle_events'
->;
+> & {
+  temperature_periods: {
+    zone_id: number;
+    zone_name: string;
+    // Inclusive UTC calendar dates.
+    start: string;
+    end: string;
+  }[];
+  historical_temperatures: HistoricalTemperaturePoint[];
+  temperature_setpoints: BoxSetpointWeek[];
+};
 
 export type OverviewChartBatchResponse = {
   months: number;
@@ -461,7 +471,7 @@ export type OverviewChartBatchResponse = {
   history_end_date: string;
   complete_history: boolean;
   results: OverviewChartBatchBox[];
-  temperatures_by_zone: Record<string, OverviewTemperaturePoint[]>;
+  temperatures_by_zone: Partial<Record<string, OverviewTemperaturePoint[]>>;
 };
 
 export type DnaValidation = {

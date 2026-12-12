@@ -4,6 +4,8 @@ import type {
   BoxLocation,
   BoxMovement,
   OverviewBox,
+  OverviewChartBatchBox,
+  OverviewChartBatchResponse,
   OverviewMeasurementPoint,
   OverviewTemperaturePoint,
 } from '../types';
@@ -69,6 +71,30 @@ export function scopeOverviewTemperatures(
         }),
     )
     .map((point) => ({ ...point, zone_id: zone.id, zone_name: zone.name }));
+}
+
+// Missing series make the projection incomplete; an empty series is valid coverage.
+export function scopeOverviewBatchTemperatures(
+  periods: OverviewChartBatchBox['temperature_periods'],
+  seriesByZone: OverviewChartBatchResponse['temperatures_by_zone'],
+): OverviewTemperaturePoint[] | null {
+  const points = new Map<
+    string,
+    OverviewTemperaturePoint & { zone_id: number }
+  >();
+  for (const { zone_id, zone_name, start, end } of periods) {
+    const series = seriesByZone[zone_id];
+    if (!series) return null;
+    for (const point of series) {
+      if (point.date < start || point.date > end) continue;
+      const key = `${point.date}:${zone_id}`;
+      if (!points.has(key)) points.set(key, { ...point, zone_id, zone_name });
+    }
+  }
+  return Array.from(points.values()).sort(
+    (left, right) =>
+      left.date.localeCompare(right.date) || left.zone_id - right.zone_id,
+  );
 }
 
 // Only commit a wider range once its complete history has arrived.

@@ -12,7 +12,6 @@ import {
   deferred,
   source as appSource,
 } from './app-operation-test-harness.mjs';
-import { resourceClient } from './resource-test-harness.mjs';
 
 const compilerOptions = {
   module: ts.ModuleKind.CommonJS,
@@ -746,47 +745,15 @@ test('supplemental component wiring uses the controller, cleanup, retry and orga
   assert.match(view, /const \{ startDate, endDate \} = history\.range/);
 });
 
-const { createTemperatureLoadQueue } = loadModule(
-  '../src/utils/temperatureLoadQueue.ts',
-);
-const flushQueue = () => new Promise((resolve) => setImmediate(resolve));
-
-// Mock leaf components only; execute the production component's full JSX and hooks.
-function TemperatureHistoryStatus() {}
-function HistoricalTemperatureStatus() {}
+// Mock leaf components only; execute the production component JSX and hooks.
 function ChartWindowControls() {}
 function BiologicalTrendChart() {}
 
 function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   const slots = [];
   const requests = [];
-  const temperatureRequests = [];
-  const historicalRequests = [];
-  const setpointRequests = [];
   const selections = [];
-  const observers = [];
-  const element = { synthetic: 'mini-chart-root' };
-  let visible = options.visible ?? true;
   let mounted = true;
-  class FakeIntersectionObserver {
-    constructor(callback, settings) {
-      this.callback = callback;
-      this.settings = settings;
-      this.disconnected = false;
-      observers.push(this);
-    }
-    observe(target) {
-      assert.equal(
-        target,
-        element,
-        'The real root ref must be mounted before effects',
-      );
-      if (visible) this.callback([{ target, isIntersecting: true }]);
-    }
-    disconnect() {
-      this.disconnected = true;
-    }
-  }
   let cursor = 0;
   let dirty = false;
   let effects = new Map();
@@ -831,81 +798,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
         effects.set(index, { effect, deps });
     },
   };
-  const temperatureClient = resourceClient({
-    fetch: (url, fetchOptions) => {
-      const request = {
-        ...deferred(),
-        url,
-        options: fetchOptions,
-        settled: false,
-      };
-      const isSetpoint = url.includes('/temperature-setpoints/');
-      const requests = isSetpoint
-        ? setpointRequests
-        : url.includes('/historical-temperatures/')
-          ? historicalRequests
-          : temperatureRequests;
-      requests.push(request);
-      const abort = () =>
-        request.reject(
-          new DOMException('Synthetic request aborted', 'AbortError'),
-        );
-      if (!(isSetpoint && options.ignoreSetpointAbort)) {
-        fetchOptions.signal.addEventListener('abort', abort, { once: true });
-      }
-      return request.promise.finally(() => {
-        request.settled = true;
-        fetchOptions.signal.removeEventListener('abort', abort);
-      });
-    },
-  });
-  const temperatureUtility = loadModule('../src/utils/temperatureHistory.ts', {
-    '../api/client': temperatureClient,
-  });
-  const { useTemperatureHistory } = loadModule(
-    '../src/hooks/useTemperatureHistory.ts',
-    {
-      react: hooks,
-      '../api/client': temperatureClient,
-      '../utils/temperatureHistory': temperatureUtility,
-    },
-  );
-  const historicalUtility = loadModule(
-    '../src/utils/historicalTemperature.ts',
-    {
-      '../api/client': temperatureClient,
-      './temperatureHistory': temperatureUtility,
-    },
-  );
-  const { useHistoricalTemperatures } = loadModule(
-    '../src/hooks/useHistoricalTemperatures.ts',
-    {
-      react: hooks,
-      '../api/client': temperatureClient,
-      '../utils/historicalTemperature': historicalUtility,
-    },
-  );
-  const setpointUtility = loadModule('../src/utils/setpointTemperature.ts', {
-    '../api/client': temperatureClient,
-  });
-  const { useTemperatureSetpoints } = loadModule(
-    '../src/hooks/useTemperatureSetpoints.ts',
-    {
-      react: hooks,
-      '../api/client': temperatureClient,
-      '../utils/setpointTemperature': setpointUtility,
-    },
-  );
-  const { useTemperatureChartActivation } = loadModule(
-    '../src/hooks/useTemperatureChartActivation.ts',
-    {
-      react: hooks,
-      '../api/client': temperatureClient,
-    },
-    { IntersectionObserver: FakeIntersectionObserver },
-  );
-  // Render the parent once to get its real card and shared loaders. Only the
-  // card uses the stateful hook runner below.
+  // Render the parent once to get its real card. The card uses stateful hooks below.
   const overviewHooks = {
     useState: (initial) => [initial, () => {}],
     useMemo: (factory) => factory(),
@@ -913,12 +806,15 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     useEffect() {},
   };
   const overview = loadOverview({
-    react: Object.fromEntries(
-      Object.entries(hooks).map(([name, hook]) => [
-        name,
-        (...args) => (renderingCard ? hook : overviewHooks[name])(...args),
-      ]),
-    ),
+    react: {
+      memo: (component) => component,
+      ...Object.fromEntries(
+        Object.entries(hooks).map(([name, hook]) => [
+          name,
+          (...args) => (renderingCard ? hook : overviewHooks[name])(...args),
+        ]),
+      ),
+    },
     '../utils/overviewHistory': {
       overviewDefaultRange,
       scopeOverviewTemperatures,
@@ -932,18 +828,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
           },
         };
       },
-    },
-    '../hooks/useTemperatureHistory': { useTemperatureHistory },
-    '../hooks/useHistoricalTemperatures': { useHistoricalTemperatures },
-    '../hooks/useTemperatureSetpoints': { useTemperatureSetpoints },
-    '../hooks/useTemperatureChartActivation': { useTemperatureChartActivation },
-    '../utils/temperatureHistory': temperatureUtility,
-    '../utils/historicalTemperature': historicalUtility,
-    '../utils/setpointTemperature': setpointUtility,
-    '../utils/temperatureLoadQueue': {
-      createTemperatureLoadQueue: options.queue
-        ? () => options.queue
-        : createTemperatureLoadQueue,
     },
   });
   let renderingCard = false;
@@ -977,7 +861,7 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
     (node) => node.type?.name === 'OverviewMiniChart',
   );
   assert.ok(card, 'Missing actual OverviewMiniChart component');
-  const props = { ...card.props };
+  const props = { ...card.props, chartData: options.chartData };
   renderingCard = true;
   function render() {
     if (!mounted) return;
@@ -988,8 +872,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       cursor = 0;
       effects = new Map();
       tree = card.type(props);
-      assert.ok(tree.props.ref, 'Mini-chart root exposes the activation ref');
-      tree.props.ref.current = element;
       for (const [index, { effect, deps }] of effects) {
         slots[index]?.cleanup?.();
         slots[index] = { deps };
@@ -1004,7 +886,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       return [
         ...(predicate(node) ? [node] : []),
         ...visit(node.props.children),
-        ...visit(node.props.temperatureStatus),
       ];
     }
     return visit(tree);
@@ -1017,58 +898,12 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   render();
   return {
     requests,
-    temperatureRequests,
-    historicalRequests,
-    setpointRequests,
     selections,
-    observers,
     find,
     render,
-    async flush() {
-      await flushQueue();
-      render();
-    },
-    intersect(nextVisible = true) {
-      visible = nextVisible;
-      for (const observer of observers.filter((item) => !item.disconnected)) {
-        observer.callback([{ target: element, isIntersecting: visible }]);
-      }
-      render();
-    },
-    changeOrganization(id) {
-      temperatureClient.setActiveOrganizationContext(id);
-      render();
-    },
-    async settleTemperature(request, results, page = {}) {
-      assert.ok(request, 'Expected a started temperature request');
-      request.resolve({
-        ok: true,
-        headers: new Headers({ 'Content-Type': 'application/json' }),
-        json: async () => ({
-          results,
-          count: results.length,
-          next: null,
-          previous: null,
-          ...page,
-        }),
-      });
-      await new Promise((resolve) => setImmediate(resolve));
-      render();
-    },
-    async rejectTemperature(request) {
-      request.reject(new Error('Synthetic temperature failure'));
-      await new Promise((resolve) => setImmediate(resolve));
-      render();
-    },
     updateBox(nextBox) {
       props.box = nextBox;
       render();
-    },
-    get temperatureStatus() {
-      return single(TemperatureHistoryStatus);
-    },
-    get historicalStatus() {
-      return single(HistoricalTemperatureStatus);
     },
     get controls() {
       return single(ChartWindowControls);
@@ -1094,7 +929,6 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
       if (!mounted) return;
       mounted = false;
       for (const slot of slots) slot?.cleanup?.();
-      tree.props.ref.current = null;
     },
   };
 }
@@ -1210,7 +1044,7 @@ test('actual mini-chart JSX defaults to the full history, loads it at once and k
   }
 });
 
-test('mini-chart combines shared current-zone temperatures with bounded history loads', async () => {
+test('legacy mini-chart uses shared current-zone temperatures until box history arrives', async () => {
   const initialTemperatures = [
     { date: '2024-01-01', average_temperature_c: 99 },
     { date: '2026-06-01', average_temperature_c: 0 },
@@ -1244,7 +1078,6 @@ test('mini-chart combines shared current-zone temperatures with bounded history 
         zone_name: 'Synthetic zone',
       },
     ]);
-    assert.equal(view.temperatureRequests.length, 1);
     assert.equal(view.chart.labels.temperature, 'translated:temperature');
     await view.settle(view.requests[0], {
       id: box.id,
@@ -1259,24 +1092,7 @@ test('mini-chart combines shared current-zone temperatures with bounded history 
     );
     for (const range of [serverRange, olderRange]) {
       view.select(range);
-      await view.flush();
       assert.deepEqual(plain(view.chart.temperatures), loadedTemperatures);
-      const request = view.temperatureRequests.at(-1);
-      const query = new URL(request.url, 'https://test').searchParams;
-      assert.equal(query.get('start'), range.startDate);
-      assert.equal(query.get('end'), range.endDate);
-      const inRange = loadedTemperatures.filter(
-        (point) => point.date >= range.startDate && point.date <= range.endDate,
-      );
-      await view.settleTemperature(request, inRange);
-      assert.deepEqual(
-        plain(view.chart.temperatures),
-        loadedTemperatures,
-        'The chart keeps loaded history; its selected window controls visibility',
-      );
-      assert.equal(view.temperatureStatus.loading, false);
-      assert.equal(view.temperatureStatus.failed, false);
-      assert.deepEqual(plain(view.temperatureStatus.points), inRange);
     }
     assert.equal(view.requests.length, 1);
     view.updateBox({
@@ -1316,546 +1132,22 @@ const dailyOverviewTemperature = {
   zone_id: 1,
   zone_name: 'Synthetic zone',
 };
-function assertTemperatureRequest(request, boxId, range, historical = false) {
-  const url = new URL(request.url, 'https://test');
-  assert.equal(
-    url.pathname,
-    `/api/boxes/${boxId}/${historical ? 'historical-temperatures' : 'temperatures'}/`,
-  );
-  assert.equal(url.searchParams.get('start'), range.startDate);
-  assert.equal(url.searchParams.get('end'), range.endDate);
-}
-
-function assertSetpointRequest(request, boxId, organization = '1') {
-  assert.ok(request, 'Expected a started setpoint request');
-  assert.equal(request.url, `/api/boxes/${boxId}/temperature-setpoints/`);
-  assert.equal(request.options.cache, 'no-store');
-  assert.equal(request.options.headers.get('X-Organization-Id'), organization);
-}
-
-test('offscreen overview preserves biology without requesting any temperature source', async () => {
-  const recent = componentMeasurements.filter(
-    (point) => point.measured_on >= serverRange.startDate,
-  );
-  const box = componentBox(recent);
-  const view = miniChartHarness(box, undefined, (key) => key, {
-    visible: false,
-  });
-  try {
-    assert.equal(view.temperatureRequests.length, 0);
-    assert.equal(view.historicalRequests.length, 0);
-    assert.equal(view.setpointRequests.length, 0);
-    assert.deepEqual(plain(view.chart.measurements), chartPoints(recent));
-    assert.equal(
-      view.requests.length,
-      1,
-      'Biological history is not visibility-gated',
-    );
-    await view.settle(view.requests[0], {
-      id: box.id,
-      biological_measurements: componentMeasurements,
-      locations: componentLocations,
-    });
-    assert.deepEqual(
-      plain(view.chart.measurements),
-      chartPoints(componentMeasurements),
-    );
-    view.intersect(false);
-    await view.flush();
-    assert.equal(view.temperatureRequests.length, 0);
-    assert.equal(view.historicalRequests.length, 0);
-    assert.equal(view.setpointRequests.length, 0);
-    view.intersect();
-    await view.flush();
-    assert.equal(view.temperatureRequests.length, 1);
-    assert.equal(view.historicalRequests.length, 1);
-    assert.equal(
-      view.setpointRequests.length,
-      0,
-      'Setpoints wait for a shared slot',
-    );
-    const daily = view.temperatureRequests[0];
-    const weekly = view.historicalRequests[0];
-    view.intersect(false);
-    assert.equal(
-      daily.options.signal.aborted,
-      false,
-      'Leaving the viewport does not cancel activated coverage',
-    );
-    assert.equal(weekly.options.signal.aborted, false);
-    // Select a single covered window before completing it to keep this assertion independent of chunk count.
-    view.select(serverRange);
-    await view.flush();
-    await view.settleTemperature(view.temperatureRequests.at(-1), [
-      dailyOverviewTemperature,
-    ]);
-    await view.settleTemperature(view.historicalRequests.at(-1), [
-      weeklyOverviewTemperature,
-    ]);
-    assert.equal(view.setpointRequests.length, 1);
-    assertSetpointRequest(view.setpointRequests[0], box.id);
-    assert.equal(view.setpointRequests[0].options.signal.aborted, false);
-    await view.settleTemperature(view.setpointRequests[0], [
-      setpointOverviewTemperature,
-    ]);
-    const counts = [
-      view.temperatureRequests.length,
-      view.historicalRequests.length,
-      view.setpointRequests.length,
-    ];
-    view.intersect();
-    view.intersect(false);
-    view.intersect();
-    await view.flush();
-    assert.deepEqual(
-      [
-        view.temperatureRequests.length,
-        view.historicalRequests.length,
-        view.setpointRequests.length,
-      ],
-      counts,
-    );
-    assert.equal(view.chart.temperatures.length, 3);
-  } finally {
-    view.unmount();
-  }
-});
-
-test('queued Box, institution and unmount changes remove obsolete jobs before loaders run', async () => {
-  for (const change of ['box', 'organization', 'unmount']) {
-    const queue = createTemperatureLoadQueue(2);
-    const release = deferred();
-    const blockerSignal = new AbortController().signal;
-    const blockers = [
-      queue.run(blockerSignal, () => release.promise),
-      queue.run(blockerSignal, () => release.promise),
-    ];
-    const box = {
-      ...componentBox([], true),
-      earliest_biological_measurement_on: null,
-    };
-    const view = miniChartHarness(box, undefined, (key) => key, {
-      queue,
-      visible: false,
-    });
-    try {
-      view.intersect();
-      assert.equal(view.temperatureRequests.length, 0);
-      assert.equal(view.historicalRequests.length, 0);
-      view.intersect(false);
-      if (change === 'box') view.updateBox({ ...box, id: 903 });
-      else if (change === 'organization') view.changeOrganization(2);
-      else view.unmount();
-      release.resolve();
-      await Promise.all(blockers);
-      await view.flush();
-      assert.equal(
-        view.temperatureRequests.length,
-        0,
-        'Old queued daily loader never starts',
-      );
-      assert.equal(
-        view.historicalRequests.length,
-        0,
-        'Old queued historical loader never starts',
-      );
-      assert.equal(
-        view.setpointRequests.length,
-        0,
-        'Old queued setpoint loader never starts',
-      );
-      if (change !== 'unmount') {
-        view.intersect();
-        await view.flush();
-        assert.equal(view.temperatureRequests.length, 1);
-        assert.equal(view.historicalRequests.length, 1);
-        const id = change === 'box' ? 903 : box.id;
-        assertTemperatureRequest(view.temperatureRequests[0], id, serverRange);
-        assertTemperatureRequest(
-          view.historicalRequests[0],
-          id,
-          serverRange,
-          true,
-        );
-        await view.settleTemperature(view.temperatureRequests[0], [
-          dailyOverviewTemperature,
-        ]);
-        await view.settleTemperature(view.historicalRequests[0], [
-          weeklyOverviewTemperature,
-        ]);
-        assert.equal(view.setpointRequests.length, 1);
-        assertSetpointRequest(
-          view.setpointRequests[0],
-          id,
-          change === 'organization' ? '2' : '1',
-        );
-        await view.settleTemperature(view.setpointRequests[0], [
-          setpointOverviewTemperature,
-        ]);
-        assert.equal(view.chart.temperatures.length, 3);
-      }
-    } finally {
-      release.resolve();
-      view.unmount();
-      await flushQueue();
-    }
-  }
-});
-
-test('active Box and institution replacements abort daily and historical loads and wait for fresh visibility', async () => {
-  for (const change of ['box', 'organization']) {
-    const box = {
-      ...componentBox([], true),
-      earliest_biological_measurement_on: null,
-    };
-    const view = miniChartHarness(box, undefined, (key) => key, {
-      visible: false,
-    });
-    try {
-      view.intersect();
-      const daily = view.temperatureRequests[0];
-      const weekly = view.historicalRequests[0];
-      view.intersect(false);
-      if (change === 'box') view.updateBox({ ...box, id: 903 });
-      else view.changeOrganization(2);
-      assert.equal(daily.options.signal.aborted, true);
-      assert.equal(weekly.options.signal.aborted, true);
-      await view.settleTemperature(daily, [dailyOverviewTemperature]);
-      await view.settleTemperature(weekly, [weeklyOverviewTemperature]);
-      assert.deepEqual(
-        plain(view.chart.temperatures),
-        [],
-        'Neither obsolete daily nor historical data can publish',
-      );
-      assert.equal(
-        view.temperatureRequests.length,
-        1,
-        'Replacement remains offscreen',
-      );
-      assert.equal(view.historicalRequests.length, 1);
-      view.intersect();
-      await view.flush();
-      assert.equal(view.temperatureRequests.length, 2);
-      assert.equal(view.historicalRequests.length, 2);
-      view.unmount();
-      assert.equal(view.temperatureRequests[1].options.signal.aborted, true);
-      assert.equal(view.historicalRequests[1].options.signal.aborted, true);
-    } finally {
-      view.unmount();
-      await flushQueue();
-    }
-  }
-});
-
-for (const change of ['publication', 'box', 'organization', 'unmount']) {
-  test(`active Overview setpoints are cancelled on ${change}, even with a late response`, async () => {
-    const box = {
-      ...componentBox([], true),
-      earliest_biological_measurement_on: null,
-    };
-    const view = miniChartHarness(box, undefined, (key) => key, {
-      ignoreSetpointAbort: true,
-    });
-    try {
-      await view.settleTemperature(view.temperatureRequests[0], []);
-      await view.settleTemperature(view.historicalRequests[0], []);
-      const previous = view.setpointRequests[0];
-      assertSetpointRequest(previous, box.id);
-      view.intersect(false);
-      if (change === 'publication') view.updateBox({ ...box });
-      if (change === 'box') view.updateBox({ ...box, id: 903 });
-      if (change === 'organization') view.changeOrganization(2);
-      if (change === 'unmount') view.unmount();
-      assert.equal(previous.options.signal.aborted, true);
-      assert.equal(
-        previous.settled,
-        false,
-        'The transport can still respond after abort',
-      );
-      await view.settleTemperature(previous, [setpointOverviewTemperature]);
-      if (change === 'unmount') {
-        assert.equal(view.setpointRequests.length, 1);
-        return;
-      }
-      assert.deepEqual(
-        plain(view.chart.temperatures),
-        [],
-        'Stale setpoints cannot publish',
-      );
-      if (change !== 'publication') {
-        assert.equal(
-          view.setpointRequests.length,
-          1,
-          'Replacement must intersect again',
-        );
-        view.intersect();
-      }
-      await view.settleTemperature(view.temperatureRequests.at(-1), []);
-      await view.settleTemperature(view.historicalRequests.at(-1), []);
-      assert.equal(view.setpointRequests.length, 2);
-      const fresh = view.setpointRequests[1];
-      assertSetpointRequest(
-        fresh,
-        change === 'box' ? 903 : box.id,
-        change === 'organization' ? '2' : '1',
-      );
-      await view.settleTemperature(fresh, [
-        { ...setpointOverviewTemperature, temperature_c: '17.00' },
-      ]);
-      assert.deepEqual(
-        Array.from(
-          view.chart.temperatures,
-          (point) => point.average_temperature_c,
-        ),
-        [17],
-      );
-    } finally {
-      view.unmount();
-      await flushQueue();
-    }
-  });
-}
-
-test('shared overview queue limits multiple cards to two loads and fetches all multi-year chunks and pages', async () => {
-  const queue = createTemperatureLoadQueue(2);
-  const views = [902, 903, 904].map((id) =>
-    miniChartHarness(
-      {
-        ...componentBox([], true),
-        id,
-      },
-      undefined,
-      (key) => key,
-      { queue },
-    ),
-  );
-  const seen = new Set();
-  const completed = new Map();
-  let peak = 0;
-  try {
-    for (let iteration = 0; iteration < 100; iteration += 1) {
-      await Promise.all(views.map((view) => view.flush()));
-      const all = views.flatMap((view) =>
-        [
-          ...view.temperatureRequests,
-          ...view.historicalRequests,
-          ...view.setpointRequests,
-        ].map((request) => ({ view, request })),
-      );
-      const pending = all.filter(({ request }) => !request.settled);
-      peak = Math.max(peak, pending.length);
-      assert.ok(
-        pending.length <= 2,
-        'All three sources share the same two slots across cards',
-      );
-      const next = pending.find(({ request }) => !seen.has(request));
-      if (!next) {
-        assert.ok(
-          views.every(
-            (view) =>
-              !view.temperatureStatus.loading && !view.historicalStatus.loading,
-          ),
-          'The queue must drain every visible card rather than silently lose pending work',
-        );
-        break;
-      }
-      const { view, request } = next;
-      seen.add(request);
-      if (view.setpointRequests.includes(request)) {
-        assertSetpointRequest(request, view.chart.selectionScope);
-        await view.settleTemperature(request, [setpointOverviewTemperature]);
-        continue;
-      }
-      const url = new URL(request.url, 'https://test');
-      const historical = url.pathname.includes('historical-temperatures');
-      const offset = Number(url.searchParams.get('offset'));
-      const chunk = `${url.pathname}:${url.searchParams.get('start')}:${url.searchParams.get('end')}`;
-      const pages = completed.get(chunk) ?? [];
-      pages.push(offset);
-      completed.set(chunk, pages);
-      const start = url.searchParams.get('start');
-      let results;
-      if (historical) {
-        const monday = new Date(`${start}T00:00:00Z`);
-        // Use two distinct full weeks inside each chunk, one on each synthetic page.
-        monday.setUTCDate(
-          monday.getUTCDate() +
-            ((8 - monday.getUTCDay()) % 7) +
-            (offset === 0 ? 0 : 7),
-        );
-        const sunday = new Date(monday);
-        sunday.setUTCDate(sunday.getUTCDate() + 6);
-        const thursday = new Date(monday);
-        thursday.setUTCDate(thursday.getUTCDate() + 3);
-        const isoYear = thursday.getUTCFullYear();
-        const isoWeek = Math.ceil(
-          ((thursday.getTime() - Date.UTC(isoYear, 0, 1)) / 86_400_000 + 1) / 7,
-        );
-        results = [
-          {
-            id: 1000 + seen.size,
-            iso_year: isoYear,
-            iso_week: isoWeek,
-            interval_start: monday.toISOString().slice(0, 10),
-            interval_end: sunday.toISOString().slice(0, 10),
-            temperature_c: offset === 0 ? '0.00' : '17.00',
-          },
-        ];
-      } else {
-        results = [
-          {
-            date: start,
-            average_temperature_c: offset === 0 ? 0 : 17,
-            zone_id: offset === 0 ? 1 : 2,
-            zone_name: 'Synthetic zone',
-          },
-        ];
-      }
-      await view.settleTemperature(request, results, {
-        count: 501,
-        next: offset === 0 ? 'https://untrusted.invalid/ignored-page' : null,
-      });
-      assert.ok(iteration < 99, 'All chunks and pages must eventually finish');
-    }
-    assert.equal(peak, 2);
-    const { temperatureRangeChunks } = loadModule(
-      '../src/utils/temperatureHistory.ts',
-      {
-        '../api/client': {},
-      },
-    );
-    const chunks = temperatureRangeChunks(fullComponentRange);
-    for (const view of views) {
-      const id = view.chart.selectionScope;
-      for (const source of ['temperatures', 'historical-temperatures']) {
-        for (const chunk of chunks) {
-          assert.deepEqual(
-            completed.get(
-              `/api/boxes/${id}/${source}/:${chunk.startDate}:${chunk.endDate}`,
-            ),
-            [0, 500],
-          );
-        }
-      }
-      assert.equal(view.temperatureStatus.loading, false);
-      assert.equal(view.historicalStatus.loading, false);
-      assert.equal(
-        view.chart.temperatures.length,
-        chunks.length * 4 + 1,
-        'Every daily and historical page plus the setpoint coverage reaches the chart',
-      );
-      assert.equal(view.setpointRequests.length, 1);
-      assert.equal(
-        view.chart.temperatures.at(-1).week.id,
-        setpointOverviewTemperature.id,
-      );
-      assert.ok(
-        view.chart.temperatures.some(
-          (point) => point.average_temperature_c === 0,
-        ),
-      );
-    }
-  } finally {
-    for (const view of views) view.unmount();
-    await flushQueue();
-  }
-});
-
-test('a failed source releases its shared slot and retry cannot strand another card', async () => {
-  const queue = createTemperatureLoadQueue(2);
+test('overview combines daily and weekly temperatures without inventing a day or biological zero', () => {
   const box = {
     ...componentBox([], true),
     earliest_biological_measurement_on: null,
   };
-  const first = miniChartHarness(box, undefined, (key) => key, { queue });
-  const second = miniChartHarness(
-    { ...box, id: 903 },
-    undefined,
-    (key) => key,
-    { queue },
-  );
+  const view = miniChartHarness(box, undefined, (key) => `translated:${key}`, {
+    chartData: {
+      ...box,
+      temperatures: [dailyOverviewTemperature],
+      historical_temperatures: [weeklyOverviewTemperature],
+      temperature_setpoints: [],
+    },
+  });
   try {
-    assert.equal(second.temperatureRequests.length, 0);
-    await first.rejectTemperature(first.historicalRequests[0]);
-    assert.equal(first.historicalStatus.failed, true);
-    assert.equal(
-      first.setpointRequests.length,
-      1,
-      'Rejected historical load frees a slot for setpoints',
-    );
-    await first.rejectTemperature(first.setpointRequests[0]);
-    await second.flush();
-    assert.equal(
-      second.temperatureRequests.length,
-      1,
-      'Rejected setpoint load frees a slot for the next card',
-    );
-    assert.equal(first.temperatureStatus.failed, false);
-    assert.equal(first.find((node) => node.props.role === 'alert').length, 0);
-    first.historicalStatus.retry();
-    first.render();
-    await first.settleTemperature(first.temperatureRequests[0], [
+    assert.deepEqual(plain(view.chart.temperatures), [
       dailyOverviewTemperature,
-    ]);
-    await second.flush();
-    assert.equal(second.historicalRequests.length, 1);
-    await second.settleTemperature(second.temperatureRequests[0], []);
-    await second.settleTemperature(second.setpointRequests[0], [
-      setpointOverviewTemperature,
-    ]);
-    await first.flush();
-    assert.equal(
-      first.historicalRequests.length,
-      2,
-      'Retry eventually obtains a released slot',
-    );
-    await first.settleTemperature(first.historicalRequests[1], [
-      weeklyOverviewTemperature,
-    ]);
-    await second.settleTemperature(second.historicalRequests[0], []);
-    assert.equal(first.historicalStatus.failed, false);
-    assert.equal(first.chart.temperatures.length, 2);
-    assert.equal(
-      first.setpointRequests.length,
-      1,
-      'Historical retry does not retry setpoints',
-    );
-    assert.equal(
-      second.chart.temperatures[0].week.id,
-      setpointOverviewTemperature.id,
-    );
-    assert.equal(second.temperatureStatus.loading, false);
-    assert.equal(second.historicalStatus.loading, false);
-  } finally {
-    first.unmount();
-    second.unmount();
-    await flushQueue();
-  }
-});
-
-test('overview combines daily and weekly temperatures without inventing a day or biological zero', async () => {
-  const box = {
-    ...componentBox([], true),
-    earliest_biological_measurement_on: null,
-  };
-  const view = miniChartHarness(box, undefined, (key) => `translated:${key}`);
-  try {
-    assert.equal(view.requests.length, 0);
-    assert.equal(view.temperatureRequests.length, 1);
-    assert.equal(view.historicalRequests.length, 1);
-    assertTemperatureRequest(view.temperatureRequests[0], box.id, serverRange);
-    assertTemperatureRequest(
-      view.historicalRequests[0],
-      box.id,
-      serverRange,
-      true,
-    );
-    assert.equal(view.historicalStatus.loading, true);
-    await view.settleTemperature(view.historicalRequests[0], [
-      weeklyOverviewTemperature,
-    ]);
-    const weekly = plain(view.chart.temperatures);
-    assert.deepEqual(weekly, [
       {
         date: '2026-05-14',
         average_temperature_c: 0,
@@ -1869,19 +1161,6 @@ test('overview combines daily and weekly temperatures without inventing a day or
           valueText: '0.00',
         },
       },
-    ]);
-    assert.equal(
-      view.temperatureStatus.loading,
-      true,
-      'Weekly values do not wait for daily aggregates',
-    );
-    assert.equal(view.historicalStatus.loading, false);
-    await view.settleTemperature(view.temperatureRequests[0], [
-      dailyOverviewTemperature,
-    ]);
-    assert.deepEqual(plain(view.chart.temperatures), [
-      dailyOverviewTemperature,
-      ...weekly,
     ]);
     assert.deepEqual(plain(view.chart.measurements), []);
     assert.equal(view.chart.selectionScope, box.id);
@@ -1905,20 +1184,13 @@ test('overview combines daily and weekly temperatures without inventing a day or
       Object.hasOwn(view.chart.labels, 'temperatureUncertain'),
       false,
     );
-    assert.equal(view.temperatureStatus.language, 'en');
-    assert.equal(view.historicalStatus.language, 'en');
-    view.render();
-    assert.equal(
-      view.historicalRequests.length,
-      1,
-      'Unchanged renders do not download again',
-    );
+    assert.equal(view.requests.length, 0);
   } finally {
     view.unmount();
   }
 });
 
-test('Overview forwards projected setpoint bounds at a recorded movement without refetching on zoom', async () => {
+test('Overview forwards projected setpoint bounds at a recorded movement without refetching on zoom', () => {
   const movedAt = '2026-05-14T12:00:00Z';
   const movement = {
     id: 1,
@@ -1927,51 +1199,48 @@ test('Overview forwards projected setpoint bounds at a recorded movement without
     from_thermal_zone: { id: 7, name: 'Synthetic origin' },
     to_thermal_zone: { id: 1, name: 'Synthetic zone' },
   };
-  const view = miniChartHarness({
+  const completeBox = {
     ...componentBox([], true),
     earliest_biological_measurement_on: null,
     movements: [movement],
+  };
+  const { from_thermal_zone: from, to_thermal_zone: to } = movement;
+  const setpoints = [
+    {
+      ...setpointOverviewTemperature,
+      zone_id: from.id,
+      zone_name: from.name,
+      interval_end: '2026-05-14',
+      display_starts_at: '2026-05-11T00:00:00Z',
+      display_ends_at: movedAt,
+    },
+    {
+      ...setpointOverviewTemperature,
+      id: 'synthetic-setpoint-after-movement',
+      temperature_c: '17.00',
+      zone_id: to.id,
+      zone_name: to.name,
+      interval_start: '2026-05-14',
+      display_starts_at: movedAt,
+      display_ends_at: '2026-05-18T00:00:00Z',
+    },
+  ];
+  const view = miniChartHarness(completeBox, undefined, undefined, {
+    chartData: {
+      ...completeBox,
+      temperatures: [],
+      historical_temperatures: [],
+      temperature_setpoints: setpoints,
+    },
   });
   try {
-    await view.settleTemperature(view.temperatureRequests[0], []);
-    await view.settleTemperature(view.historicalRequests[0], []);
-    assert.equal(view.setpointRequests.length, 1);
-    const request = view.setpointRequests[0];
-    assertSetpointRequest(request, view.chart.selectionScope);
+    const temperatures = view.chart.temperatures;
     view.select({ startDate: '2026-05-18', endDate: '2026-05-25' });
-    await view.flush();
-    assert.equal(
-      request.options.signal.aborted,
-      false,
-      'Zoom does not cancel in-flight setpoints',
-    );
-    const { from_thermal_zone: from, to_thermal_zone: to } = movement;
-    await view.settleTemperature(request, [
-      {
-        ...setpointOverviewTemperature,
-        zone_id: from.id,
-        zone_name: from.name,
-        interval_end: '2026-05-14',
-        display_starts_at: '2026-05-11T00:00:00Z',
-        display_ends_at: movedAt,
-      },
-      {
-        ...setpointOverviewTemperature,
-        id: 'synthetic-setpoint-after-movement',
-        temperature_c: '17.00',
-        zone_id: to.id,
-        zone_name: to.name,
-        interval_start: '2026-05-14',
-        display_starts_at: movedAt,
-        display_ends_at: '2026-05-18T00:00:00Z',
-      },
-    ]);
     const outOfRange = trendChart.default(view.chart);
     const isTemperaturePoint = (node) =>
       node.props.className === 'bio-trend-temperature-point';
     assert.equal(jsxNodes(outOfRange, isTemperaturePoint).length, 0);
     view.select({ startDate: '2026-05-12', endDate: '2026-05-16' });
-    await view.flush();
     const [before, after] = view.chart.temperatures;
     const [event] = view.chart.events;
     assert.equal(event.instant, movedAt);
@@ -2002,265 +1271,9 @@ test('Overview forwards projected setpoint bounds at a recorded movement without
       Number(marker?.props.transform.match(/translate\(([0-9.]+)/)?.[1]),
     );
     assert.ok(curve?.props.d.match(/^M[\d.,]+H[\d.]+V[\d.]+H[\d.]+$/));
-    assert.equal(
-      view.setpointRequests.length,
-      1,
-      'Zooming out and back reuses the same setpoint coverage',
-    );
+    assert.equal(view.chart.temperatures, temperatures);
     assert.equal(view.requests.length, 0);
     assert.deepEqual(plain(view.chart.measurements), []);
-  } finally {
-    view.unmount();
-    await flushQueue();
-  }
-});
-
-test('overview temperature failures and retries are independent of each other and biological history', async () => {
-  const box = {
-    ...componentBox(
-      componentMeasurements.filter(
-        (point) => point.measured_on >= '2026-04-01',
-      ),
-    ),
-    earliest_biological_measurement_on: serverRange.startDate,
-    history_start_date: '2026-04-01',
-  };
-  const view = miniChartHarness(box);
-  try {
-    const biology = plain(view.chart.measurements);
-    await view.rejectTemperature(view.historicalRequests.at(-1));
-    assert.equal(view.historicalStatus.failed, true);
-    assert.equal(view.temperatureStatus.failed, false);
-    await view.settleTemperature(view.temperatureRequests.at(-1), [
-      dailyOverviewTemperature,
-    ]);
-    assert.deepEqual(plain(view.chart.temperatures), [
-      dailyOverviewTemperature,
-    ]);
-    const dailyCount = view.temperatureRequests.length;
-    view.historicalStatus.retry();
-    view.render();
-    await view.flush();
-    assert.equal(view.historicalStatus.loading, true);
-    assert.equal(view.historicalStatus.failed, false);
-    await view.settleTemperature(view.historicalRequests.at(-1), [
-      weeklyOverviewTemperature,
-    ]);
-    assert.equal(view.chart.temperatures.length, 2);
-    assert.equal(
-      view.temperatureRequests.length,
-      dailyCount,
-      'Weekly retry does not reload daily temperatures',
-    );
-    await view.rejectHistory(view.requests[0]);
-    assert.deepEqual(plain(view.chart.measurements), biology);
-    assert.equal(
-      view.chart.temperatures.length,
-      2,
-      'Biological failure does not discard either temperature source',
-    );
-    assert.equal(view.historicalStatus.failed, false);
-    assert.equal(view.find((node) => node.props.role === 'alert').length, 1);
-  } finally {
-    view.unmount();
-  }
-
-  const dailyFailure = miniChartHarness({
-    ...componentBox([], true),
-    earliest_biological_measurement_on: null,
-  });
-  try {
-    await dailyFailure.rejectTemperature(dailyFailure.temperatureRequests[0]);
-    await dailyFailure.settleTemperature(dailyFailure.historicalRequests[0], [
-      weeklyOverviewTemperature,
-    ]);
-    assert.equal(dailyFailure.temperatureStatus.failed, true);
-    assert.equal(dailyFailure.historicalStatus.failed, false);
-    assert.equal(
-      dailyFailure.chart.temperatures[0].week.id,
-      weeklyOverviewTemperature.id,
-    );
-    dailyFailure.temperatureStatus.retry();
-    dailyFailure.render();
-    await dailyFailure.flush();
-    await dailyFailure.settleTemperature(
-      dailyFailure.temperatureRequests.at(-1),
-      [dailyOverviewTemperature],
-    );
-    assert.equal(dailyFailure.chart.temperatures.length, 2);
-    assert.equal(
-      dailyFailure.historicalRequests.length,
-      1,
-      'Daily retry does not reload weekly temperatures',
-    );
-  } finally {
-    dailyFailure.unmount();
-  }
-});
-
-test('overview weekly requests follow selected range and box publication, cancelling stale scopes', async () => {
-  const box = {
-    ...componentBox([], true),
-    earliest_biological_measurement_on: null,
-  };
-  const view = miniChartHarness(box);
-  try {
-    const original = view.historicalRequests[0];
-    await view.settleTemperature(view.temperatureRequests[0], []);
-    await view.settleTemperature(view.setpointRequests[0], []);
-    const selected = { startDate: '2026-05-12', endDate: '2026-05-15' };
-    view.select(selected);
-    await view.flush();
-    assert.equal(original.options.signal.aborted, true);
-    assertTemperatureRequest(
-      view.historicalRequests.at(-1),
-      box.id,
-      selected,
-      true,
-    );
-    assert.equal(view.chart.startDate, selected.startDate);
-    assert.equal(view.chart.endDate, selected.endDate);
-    await view.settleTemperature(original, [weeklyOverviewTemperature]);
-    assert.deepEqual(
-      plain(view.chart.temperatures),
-      [],
-      'Late old-range data cannot publish',
-    );
-    await view.settleTemperature(view.historicalRequests.at(-1), [
-      weeklyOverviewTemperature,
-    ]);
-    assert.equal(
-      view.chart.temperatures[0].week.id,
-      weeklyOverviewTemperature.id,
-      'An overlapping week retains its full interval',
-    );
-    const beforeRefresh = view.historicalRequests.length;
-    view.updateBox({ ...box });
-    await view.flush();
-    assert.ok(
-      view.historicalRequests.length > beforeRefresh,
-      'Same-ID publication refreshes evidence',
-    );
-    assert.deepEqual(
-      plain(view.chart.temperatures),
-      [],
-      'Previous publication is hidden immediately',
-    );
-    const previousBox = view.historicalRequests.at(-1);
-    view.updateBox({ ...box, id: 903 });
-    await view.flush();
-    assert.equal(previousBox.options.signal.aborted, true);
-    assert.equal(view.chart.selectionScope, 903);
-    assertTemperatureRequest(
-      view.historicalRequests.at(-1),
-      903,
-      serverRange,
-      true,
-    );
-    await view.settleTemperature(previousBox, [weeklyOverviewTemperature]);
-    assert.deepEqual(
-      plain(view.chart.temperatures),
-      [],
-      'Previous Box data cannot publish',
-    );
-    const pending = view.historicalRequests.at(-1);
-    view.unmount();
-    assert.equal(pending.options.signal.aborted, true);
-  } finally {
-    view.unmount();
-  }
-});
-
-test('overview weekly temperatures use the existing organization cancellation guard', async () => {
-  const view = miniChartHarness({
-    ...componentBox([], true),
-    earliest_biological_measurement_on: null,
-  });
-  try {
-    const previous = view.historicalRequests[0];
-    view.changeOrganization(2);
-    await view.flush();
-    assert.equal(previous.options.signal.aborted, true);
-    await view.settleTemperature(previous, [weeklyOverviewTemperature]);
-    assert.deepEqual(plain(view.chart.temperatures), []);
-    assert.equal(view.historicalStatus.loading, true);
-    await view.settleTemperature(view.historicalRequests.at(-1), [
-      weeklyOverviewTemperature,
-    ]);
-    assert.equal(
-      view.chart.temperatures[0].week.id,
-      weeklyOverviewTemperature.id,
-    );
-  } finally {
-    view.unmount();
-  }
-});
-
-test('an Overview box without biology keeps temperature-only loading, inline failure/retry and successful empty coverage', async () => {
-  const box = {
-    ...componentBox([], true),
-    earliest_biological_measurement_on: null,
-  };
-  const view = miniChartHarness(box);
-  const observed = [
-    {
-      date: '2026-05-15',
-      average_temperature_c: 0,
-      min_temperature_c: null,
-      max_temperature_c: null,
-      zone_id: 11,
-      zone_name: 'Synthetic historical zone',
-    },
-  ];
-  try {
-    assert.deepEqual(plain(view.chart.measurements), []);
-    assert.equal(view.chart.labels.empty, 'overviewNoHistoryEver');
-    assert.ok(view.chart.temperatureStatus);
-    assert.equal(view.temperatureStatus.loading, true);
-    assert.equal(view.temperatureStatus.failed, false);
-    assert.equal(
-      view.requests.length,
-      0,
-      'Temperature loading is independent of biological history',
-    );
-    await view.rejectTemperature(view.temperatureRequests[0]);
-    assert.equal(view.temperatureStatus.loading, false);
-    assert.equal(view.temperatureStatus.failed, true);
-    assert.equal(
-      view.find((node) => node.props.role === 'alert').length,
-      0,
-      'Temperature failures are not standalone alerts',
-    );
-    await view.settleTemperature(view.setpointRequests[0], []);
-    view.temperatureStatus.retry();
-    view.render();
-    await view.flush();
-    assert.equal(view.temperatureStatus.loading, true);
-    assert.equal(view.temperatureStatus.failed, false);
-    await view.settleTemperature(view.temperatureRequests[1], observed);
-    assert.deepEqual(plain(view.chart.temperatures), observed);
-    assert.deepEqual(plain(view.temperatureStatus.points), observed);
-    assert.deepEqual(
-      plain(view.chart.measurements),
-      [],
-      'A temperature zero does not invent a biological zero',
-    );
-    assert.equal(view.temperatureStatus.loading, false);
-    assert.equal(view.temperatureStatus.failed, false);
-    const requestCount = view.temperatureRequests.length;
-    view.select({ startDate: '2026-04-01', endDate: '2026-04-02' });
-    assert.deepEqual(plain(view.chart.temperatures), []);
-    assert.deepEqual(plain(view.temperatureStatus.points), []);
-    assert.equal(view.temperatureStatus.loading, false);
-    assert.equal(view.temperatureStatus.failed, false);
-    assert.equal(
-      view.temperatureRequests.length,
-      requestCount,
-      'Covered empty days do not reload',
-    );
-    view.select({ startDate: '2026-05-14', endDate: '2026-05-16' });
-    assert.deepEqual(plain(view.chart.temperatures), observed);
-    assert.equal(view.temperatureRequests.length, requestCount);
   } finally {
     view.unmount();
   }
@@ -2350,8 +1363,6 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       temperature_history: temperatures,
     });
     view.select({ startDate: '2026-06-01', endDate: '2026-06-30' });
-    await view.flush();
-    await view.settleTemperature(view.temperatureRequests.at(-1), temperatures);
     assert.deepEqual(
       plain(view.chart.temperatures),
       temperatures,
@@ -2422,22 +1433,17 @@ test('A to B detail keeps both occupied zones, including both daily aggregates o
       'Two daily aggregates share a date coordinate, not invented before/after measurement times',
     );
     view.select(serverRange);
-    await view.flush();
     assert.deepEqual(
       plain(view.chart.temperatures),
       temperatures,
       'Loaded history remains available while the chart window narrows',
     );
-    await view.settleTemperature(view.temperatureRequests.at(-1), []);
-    assert.deepEqual(plain(view.chart.temperatures), temperatures);
-    const requestCount = view.temperatureRequests.length;
     view.select({ startDate: '2026-06-01', endDate: '2026-06-30' });
     assert.deepEqual(
       plain(view.chart.temperatures),
       temperatures,
       'Cached occupancy points retain both historical zones',
     );
-    assert.equal(view.temperatureRequests.length, requestCount);
     assert.equal(view.requests.length, 1);
   } finally {
     view.unmount();
@@ -2589,11 +1595,7 @@ test('child current stock including zero does not invent overview history', () =
         'Stock, including zero, does not invent biological readings',
       );
       assert.equal(view.chart.labels.empty, 'overviewNoHistoryEver');
-      assert.equal(
-        view.temperatureStatus.loading,
-        true,
-        'Temperature loading remains available without biology',
-      );
+      assert.deepEqual(plain(view.chart.temperatures), []);
       assert.equal(view.requests.length, 0);
     }
   } finally {
@@ -2605,6 +1607,7 @@ function loadOverview(overrides = {}) {
   const jsx = (type, props, key) => ({ type, props, key });
   return loadModule('../src/components/OverviewView.tsx', {
     react: {
+      memo: (component) => component,
       useMemo: (factory) => factory(),
       useState: (initial) => [initial, () => {}],
       useRef: (initial) => ({ current: initial }),
@@ -2622,31 +1625,14 @@ function loadOverview(overrides = {}) {
       projectRecordedMovements,
     },
     '../utils/memberSpecies': loadModule('../src/utils/memberSpecies.ts'),
-    '../hooks/useTemperatureHistory': {
-      useTemperatureHistory() {
-        return { points: [], loading: false, failed: false, retry() {} };
-      },
-    },
-    './TemperatureHistoryStatus': { default: TemperatureHistoryStatus },
-    '../hooks/useHistoricalTemperatures': {
-      useHistoricalTemperatures() {
-        return { points: [], loading: false, failed: false, retry() {} };
-      },
-    },
-    '../utils/historicalTemperature': {
-      weeklyTrendTemperatures: () => [],
-      loadHistoricalTemperatures() {},
-    },
-    '../utils/temperatureHistory': { loadTemperatureHistory() {} },
-    '../hooks/useTemperatureSetpoints': {},
-    '../utils/setpointTemperature': {},
-    '../utils/temperatureLoadQueue': { createTemperatureLoadQueue },
-    '../hooks/useTemperatureChartActivation': {
-      useTemperatureChartActivation() {
-        return { ref: { current: null }, active: true };
-      },
-    },
-    './HistoricalTemperatureStatus': { default: HistoricalTemperatureStatus },
+    '../utils/historicalTemperature': loadModule(
+      '../src/utils/historicalTemperature.ts',
+      { '../api/client': {}, './temperatureHistory': {} },
+    ),
+    '../utils/setpointTemperature': loadModule(
+      '../src/utils/setpointTemperature.ts',
+      { '../api/client': {} },
+    ),
     './BiologicalTrendChart': { default: BiologicalTrendChart },
     './ChartWindowControls': { default: ChartWindowControls },
     './PageLoader': { default() {} },
@@ -2741,14 +1727,6 @@ test('overview uses server weekly status and sorts by record date regardless of 
       (node) => node.type?.name === 'OverviewMiniChart',
     );
     assert.equal(cards.length, 3);
-    const sharedLoaders = cards[0].props.temperatureLoaders;
-    assert.equal(typeof sharedLoaders?.daily, 'function');
-    assert.equal(typeof sharedLoaders?.historical, 'function');
-    assert.equal(typeof sharedLoaders?.setpoints, 'function');
-    assert.ok(
-      cards.every((card) => card.props.temperatureLoaders === sharedLoaders),
-      'The actual view passes one shared set of loaders to every card',
-    );
     const articles = jsxNodes(tree, (node) => node.type === 'article');
     assert.deepEqual(
       articles.map((node) => Number(node.key)),
@@ -2817,7 +1795,7 @@ test('actual mini-chart JSX with only older readings renders controls and an emp
   }
 });
 
-test('old-only complete payload shows readings and an empty box retains the no-history label with temperature status', async () => {
+test('old-only complete payload shows readings and an empty box retains the no-history label', async () => {
   const olderPoints = componentMeasurements.filter(
     (point) => point.measured_on < serverRange.startDate,
   );
@@ -2836,12 +1814,8 @@ test('old-only complete payload shows readings and an empty box retains the no-h
   try {
     assert.deepEqual(plain(empty.chart.measurements), []);
     assert.equal(empty.chart.labels.empty, 'overviewNoHistoryEver');
-    assert.equal(empty.temperatureStatus.loading, true);
+    assert.deepEqual(plain(empty.chart.temperatures), []);
     assert.equal(empty.requests.length, 0);
-    await empty.settleTemperature(empty.temperatureRequests[0], []);
-    assert.equal(empty.temperatureStatus.loading, false);
-    assert.equal(empty.temperatureStatus.failed, false);
-    assert.deepEqual(plain(empty.temperatureStatus.points), []);
   } finally {
     empty.unmount();
   }

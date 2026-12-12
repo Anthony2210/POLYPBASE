@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getOrganizationResourceSignal } from '../api/client';
 
 // Once visible, keep loading and coverage alive until the Box/context is replaced.
-export function useTemperatureChartActivation(boxId: number, enabled = true) {
+export function useTemperatureChartActivation(boxId: number) {
   const contextSignal = getOrganizationResourceSignal();
   const scope = useMemo(
     () => ({ boxId, contextSignal }),
@@ -13,7 +13,7 @@ export function useTemperatureChartActivation(boxId: number, enabled = true) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!enabled || contextSignal.aborted || activatedScope === scope) return;
+    if (contextSignal.aborted || activatedScope === scope) return;
     const element = ref.current;
     if (!element) return;
     // Older browsers still get complete temperatures, behind the same concurrency limit.
@@ -45,7 +45,7 @@ export function useTemperatureChartActivation(boxId: number, enabled = true) {
       stop();
       contextSignal.removeEventListener('abort', stop);
     };
-  }, [scope, activatedScope, contextSignal, enabled]);
+  }, [scope, activatedScope, contextSignal]);
 
   return { ref, active: !contextSignal.aborted && activatedScope === scope };
 }
