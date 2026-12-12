@@ -392,23 +392,16 @@ class OverviewHistoryTests(TestCase):
             first_series, single["temperatures_by_zone"][str(self.zone.pk)]
         )
         self.assertEqual(second["temperatures_by_zone"], {str(second_zone.pk): []})
-        self.assertNotIn(str(second_zone.pk), single["temperatures_by_zone"])
-        self.assertEqual(
-            first["temperatures_by_zone"][str(self.zone.pk)][0][
-                "average_temperature_c"
-            ],
-            0.0,
-        )
-        self.assertTrue(
-            first["temperatures_by_zone"][str(self.zone.pk)][1]["probe_started"]
-        )
-        middle_point = first["temperatures_by_zone"][str(self.zone.pk)][1]
+        self.assertEqual(single["temperatures_by_zone"][str(second_zone.pk)], [])
+        by_day = {point["date"]: point for point in first_series}
+        self.assertEqual(by_day[history_start.isoformat()]["average_temperature_c"], 0)
+        self.assertFalse(by_day[history_start.isoformat()]["probe_started"])
+        middle_point = by_day[middle.isoformat()]
+        self.assertTrue(middle_point["probe_started"])
         self.assertTrue(middle_point["computed_from_probes"])
         self.assertEqual(middle_point["min_temperature_c"], 13.0)
         self.assertEqual(middle_point["max_temperature_c"], 15.0)
-        self.assertIsNone(
-            first["temperatures_by_zone"][str(self.zone.pk)][0]["min_temperature_c"]
-        )
+        self.assertIsNone(by_day[history_start.isoformat()]["min_temperature_c"])
         self.assertEqual(repeated_zone["temperatures_by_zone"], {})
         merged_temperatures = {
             **first["temperatures_by_zone"],
@@ -438,6 +431,108 @@ class OverviewHistoryTests(TestCase):
         self.assertNotIn("38.29", str(second))
         self.assertNotIn(str(foreign_zone.pk), second["temperatures_by_zone"])
         self.assertEqual(first["results"][0]["measurements"][0]["polyp_count"], 0)
+
+    def test_batch_temperature_inputs_match_box_endpoints_across_local_stays(self):
+        today = date(2026, 10, 3)
+        start = date(2026, 1, 1)
+        box = Box.objects.create(
+            organization=self.organization,
+            strain=self.strain,
+            global_code="AOV-TST-1.010",
+            box_number="010",
+            thermal_zone=self.zone,
+        )
+        old_zone = ThermalZone.objects.create(
+            organization=self.organization, name="Old zone", target_temperature_c=0
+        )
+        BoxLocation.objects.create(
+            box=box,
+            thermal_zone=old_zone,
+            starts_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            ends_at=datetime(2026, 8, 1, tzinfo=timezone.utc),
+        )
+        BoxLocation.objects.create(
+            box=box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 8, 1, tzinfo=timezone.utc),
+        )
+        for day in (start, date(2026, 1, 22)):
+            self.historical_week(box, day, "0")
+        for zone, day, value, probe in (
+            (old_zone, date(2026, 1, 16), 0, False),
+            (old_zone, date(2026, 2, 1), 14, True),
+            (old_zone, date(2026, 2, 3), 15, True),
+            (self.zone, today, 17, True),
+        ):
+            DailyTemperature.objects.create(
+                thermal_zone=zone,
+                date=day,
+                average_temperature_c=value,
+                computed_from_probes=probe,
+            )
+        batch = self.get_overview(
+            today=today,
+            params={
+                "history": "full",
+                "projection": "charts",
+                "temperature_format": "shared",
+                "chart_batch": 1,
+                "reference_date": today.isoformat(),
+                "box_ids": box.pk,
+            },
+        )
+        chart = batch["results"][0]
+
+        def box_points(route, **params):
+            with patch.object(django_timezone, "localdate", return_value=today):
+                response = self.client.get(
+                    reverse(route, args=[box.pk]),
+                    params,
+                    HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+                )
+            self.assertEqual(response.status_code, 200)
+            return response.json()["results"]
+
+        bounds = {"start": start.isoformat(), "end": today.isoformat()}
+        daily = {}
+        for period in chart["temperature_periods"]:
+            zone_id = period["zone_id"]
+            for point in batch["temperatures_by_zone"][str(zone_id)]:
+                if period["start"] <= point["date"] <= period["end"]:
+                    daily[point["date"], zone_id] = {
+                        **point,
+                        "zone_id": zone_id,
+                        "zone_name": period["zone_name"],
+                    }
+        self.assertEqual(
+            [daily[key] for key in sorted(daily)],
+            box_points("api_box_temperatures", **bounds),
+        )
+        self.assertEqual(
+            chart["historical_temperatures"],
+            box_points("api_box_historical_temperatures", **bounds),
+        )
+        self.assertEqual(
+            chart["temperature_setpoints"], box_points("api_box_temperature_setpoints")
+        )
+        self.assertEqual(len(chart["historical_temperatures"]), 2)
+        self.assertEqual(
+            {point["temperature_c"] for point in chart["temperature_setpoints"]},
+            {"0.0"},
+        )
+        self.assertTrue(
+            any(
+                point["interval_start"] == "2026-01-17"
+                for point in chart["temperature_setpoints"]
+            )
+        )
+        self.assertTrue(
+            all(
+                point["interval_end"] < "2026-02-01"
+                for point in chart["temperature_setpoints"]
+            )
+        )
+        self.assertNotIn(("2026-02-02", old_zone.pk), daily)
 
     def test_chart_batch_keeps_planning_window_after_month_rollover(self):
         planning_day = date(2026, 9, 30)

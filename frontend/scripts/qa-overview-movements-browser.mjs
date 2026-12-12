@@ -322,6 +322,7 @@ async function openOverview(
     chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
+  let allowPlanningPreviewTemperatures = false;
   let observeChartBatchRequest;
   const chartBatchStarted = new Promise((resolve) => {
     observeChartBatchRequest = resolve;
@@ -351,6 +352,35 @@ async function openOverview(
     unexpected.push(`WebSocket ${route.url()}`);
     return route.close();
   });
+  function overviewSetpoints(orgId) {
+    if (!redacted || orgId !== alpha.id) return [];
+    const localFill = (
+      zone,
+      intervalStart,
+      intervalEnd,
+      temperature,
+      bounds,
+    ) => ({
+      id: `synthetic-fill-${zone.id}`,
+      source_kind: 'zone_setpoint',
+      zone_id: zone.id,
+      zone_name: zone.name,
+      iso_year: 2026,
+      iso_week: 37,
+      interval_start: intervalStart,
+      interval_end: intervalEnd,
+      temperature_c: temperature,
+      ...bounds,
+    });
+    return [
+      localFill(originZone, '2026-09-07', '2026-09-09', '0', {
+        display_ends_at: morningMove.moved_at,
+      }),
+      localFill(destinationZone, '2026-09-09', '2026-09-13', '15', {
+        display_starts_at: eveningMove.moved_at,
+      }),
+    ];
+  }
   function overviewSnapshot(orgId) {
     const box = overviewBox(orgId === alpha.id, partial, redacted, historical);
     const results = [box];
@@ -548,28 +578,9 @@ async function openOverview(
               setTimeout(resolve, chartBatchDelayMs),
             );
           const ids = new Set(boxIds);
-          const chartBoxes = results.filter((box) => ids.has(box.id));
-          const temperaturesByZone = {};
-          for (const box of chartBoxes) {
-            const zoneId = box.thermal_zone?.id;
-            if (zoneId != null && !knownZoneIds.includes(zoneId))
-              temperaturesByZone[String(zoneId)] = [
-                {
-                  date: today,
-                  average_temperature_c: 0,
-                  min_temperature_c: 0,
-                  max_temperature_c: 0,
-                  computed_from_probes: true,
-                  probe_started: true,
-                },
-              ];
-          }
-          return json({
-            months: 3,
-            history_start_date: cutoff,
-            history_end_date: today,
-            complete_history: !partial,
-            results: chartBoxes.map((box) => ({
+          const chartBoxes = results
+            .filter((box) => ids.has(box.id))
+            .map((box) => ({
               id: box.id,
               earliest_biological_measurement_on:
                 box.earliest_biological_measurement_on,
@@ -578,7 +589,41 @@ async function openOverview(
               measurements: box.measurements,
               historical_transitions: box.historical_transitions,
               lifecycle_events: box.lifecycle_events,
-            })),
+              temperature_periods: box.locations.map((location) => ({
+                zone_id: location.thermal_zone.id,
+                zone_name: location.thermal_zone.name,
+                start: location.starts_at.slice(0, 10),
+                end: location.ends_at?.slice(0, 10) ?? today,
+              })),
+              historical_temperatures: [],
+              temperature_setpoints:
+                box.id === 901 ? overviewSetpoints(orgId) : [],
+            }));
+          const temperaturesByZone = {};
+          for (const box of chartBoxes) {
+            for (const { zone_id } of box.temperature_periods) {
+              if (!knownZoneIds.includes(zone_id))
+                temperaturesByZone[zone_id] =
+                  zone_id === derivedZone.id
+                    ? [
+                        {
+                          date: today,
+                          average_temperature_c: 0,
+                          min_temperature_c: 0,
+                          max_temperature_c: 0,
+                          computed_from_probes: true,
+                          probe_started: true,
+                        },
+                      ]
+                    : [];
+            }
+          }
+          return json({
+            months: 3,
+            history_start_date: cutoff,
+            history_end_date: today,
+            complete_history: !partial,
+            results: chartBoxes,
             temperatures_by_zone: temperaturesByZone,
           });
         }
@@ -615,59 +660,16 @@ async function openOverview(
       }
       if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
         return json({ events: [] });
-      if (path === '/api/boxes/901/temperature-setpoints/') {
-        const localFill = (
-          zone,
-          intervalStart,
-          intervalEnd,
-          temperature,
-          bounds,
-        ) => ({
-          id: `synthetic-fill-${zone.id}`,
-          source_kind: 'zone_setpoint',
-          zone_id: zone.id,
-          zone_name: zone.name,
-          iso_year: 2026,
-          iso_week: 37,
-          interval_start: intervalStart,
-          interval_end: intervalEnd,
-          temperature_c: temperature,
-          ...bounds,
-        });
-        return json({
-          results:
-            redacted && orgId === alpha.id
-              ? [
-                  localFill(originZone, '2026-09-07', '2026-09-09', '0', {
-                    display_ends_at: morningMove.moved_at,
-                  }),
-                  localFill(destinationZone, '2026-09-09', '2026-09-13', '15', {
-                    display_starts_at: eveningMove.moved_at,
-                  }),
-                ]
-              : [],
-        });
+      // The planning hover preview is a box chart even while the URL is /overview.
+      if (
+        new URL(page.url()).pathname !== '/overview' ||
+        (allowPlanningPreviewTemperatures && orgId === alpha.id)
+      ) {
+        if (path === '/api/boxes/901/temperature-setpoints/')
+          return json({ results: overviewSetpoints(orgId) });
+        if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
+          return json(emptyPage);
       }
-      if (
-        printVolume &&
-        /^\/api\/boxes\/1[1-3]\d{2}\/temperature-setpoints\/$/.test(path)
-      )
-        return json({ results: [] });
-      if (
-        weekly &&
-        /^\/api\/boxes\/90[2-4]\/temperature-setpoints\/$/.test(path)
-      )
-        return json({ results: [] });
-      if (
-        /^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path) ||
-        (weekly &&
-          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path)) ||
-        (printVolume &&
-          /^\/api\/boxes\/1[1-3]\d{2}\/(historical-)?temperatures\/$/.test(
-            path,
-          ))
-      )
-        return json(emptyPage);
       return reject();
     }
     if (/^\/(accounts|bac|boites)(\/|$)/.test(path)) return reject();
@@ -713,6 +715,14 @@ async function openOverview(
     chartBatchStarted,
     detailRequests,
     weekdayPatches,
+    async withPlanningPreviewTemperatures(interact) {
+      allowPlanningPreviewTemperatures = true;
+      try {
+        await interact();
+      } finally {
+        allowPlanningPreviewTemperatures = false;
+      }
+    },
   };
 }
 
@@ -898,10 +908,12 @@ for (const [device, options] of [
 }
 
 test('Overview assigns directly without a popup on desktop', async (t) => {
-  const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
-    admin: true,
-    weekly: true,
-  });
+  const {
+    page,
+    overviewRequests,
+    weekdayPatches,
+    withPlanningPreviewTemperatures,
+  } = await openOverview(t, { admin: true, weekly: true });
   const heading = page.locator('.overview-heading');
   const toggle = heading.getByRole('button', { name: 'Edit planning' });
   await heading.getByRole('heading', { level: 1 }).waitFor();
@@ -916,12 +928,29 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   await picker.waitFor();
   const filters = page.getByRole('region', { name: 'Filters' });
   await filters.getByRole('searchbox').waitFor();
-  await page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover();
-  await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
-  await page.keyboard.press('Escape');
-  await page
-    .getByRole('dialog', { name: 'QA-ALPHA-901' })
-    .waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('article').count(), 0);
+  await withPlanningPreviewTemperatures(async () => {
+    const dialog = page.getByRole('dialog', { name: 'QA-ALPHA-901' });
+    const sources = [
+      'temperatures',
+      'historical-temperatures',
+      'temperature-setpoints',
+    ];
+    await Promise.all([
+      ...sources.map((source) =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/boxes/901/${source}/` &&
+            response.ok(),
+        ),
+      ),
+      page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover(),
+    ]);
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.mouse.move(0, 0);
+  });
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByRole('article').count(), 0);
   const requestsBefore = overviewRequests.length;

@@ -43,11 +43,10 @@ def _last_covered_day(end):
     return (end - timedelta(microseconds=1)).date()
 
 
-def _eligible_stays(box, stays, today):
+def _eligible_stays(box, stays, today, measurement_days=None):
     """Apply day-based evidence limits without rounding known endpoints."""
     cutoff = min(today, box.deactivated_on) if box.deactivated_on else today
     cutoff_end = utc_midnight(cutoff + ONE_DAY)
-    measurement_days = None
     for stay in stays:
         location = stay.location
         # The succession is already built: hidden stays still end their neighbor.
@@ -96,6 +95,10 @@ def _confirmed_week_days(box, stays):
     rows = confirmed_box_temperature_readings(box).values_list(
         "biological_measurement__measured_on", "iso_year", "iso_week"
     )
+    return _historical_days_by_stay(stays, rows)
+
+
+def _historical_days_by_stay(stays, rows):
     days = defaultdict(set)
     for day, iso_year, iso_week in rows:
         stay = historical_reading_stay(day, stays)
@@ -141,10 +144,16 @@ def _historical_switches(box):
     """
     if not rule_applies(box.organization_id) or box.merged_into_id is not None:
         return []
+    return _switches_from_transitions(
+        project_historical_transitions(
+            organization_id=box.organization_id, box_ids=[box.pk]
+        )
+    )
+
+
+def _switches_from_transitions(transitions):
     switches = []
-    for transition in project_historical_transitions(
-        organization_id=box.organization_id, box_ids=[box.pk]
-    ):
+    for transition in transitions:
         origin = transition["origin_observation"]
         destination = transition["destination_observation"]
         if (
@@ -208,12 +217,12 @@ def _zone_pieces(zone, start, end, switches, zones):
         yield zone, cursor, end
 
 
-def _first_probe_days(box, zone_ids):
+def first_probe_days_for_zones(organization_ids, zone_ids):
     # No occupancy filter: a box that arrives during an outage must not fill it.
     return dict(
         DailyTemperature.objects.filter(
             thermal_zone_id__in=zone_ids,
-            thermal_zone__organization_id=box.organization_id,
+            thermal_zone__organization_id__in=organization_ids,
             computed_from_probes=True,
         )
         .values("thermal_zone_id")
@@ -222,17 +231,14 @@ def _first_probe_days(box, zone_ids):
     )
 
 
-def _manual_days(box, fill_ranges):
+def _manual_days(organization_ids, zone_ids, start, end):
     """Only manual days inside the candidate fill window can split a run."""
     days = defaultdict(set)
     rows = DailyTemperature.objects.filter(
-        thermal_zone_id__in={zone.pk for zone, *_ in fill_ranges},
-        thermal_zone__organization_id=box.organization_id,
+        thermal_zone_id__in=zone_ids,
+        thermal_zone__organization_id__in=organization_ids,
         computed_from_probes=False,
-        date__range=(
-            fill_ranges[0][1].date(),
-            _last_covered_day(fill_ranges[-1][2]),
-        ),
+        date__range=(start, end),
     ).values_list("thermal_zone_id", "date")
     for zone_id, day in rows:
         days[zone_id].add(day)
@@ -310,14 +316,33 @@ def box_setpoint_weeks(box):
                 target_temperature_c__isnull=False,
             )
         }
-    pieces = [
+    pieces = _setpoint_pieces(eligible, switches, switch_zones)
+    first_probe_days = first_probe_days_for_zones(
+        [box.organization_id], {zone.pk for zone, *_ in pieces}
+    )
+    fill_ranges = _setpoint_fill_ranges(pieces, week_days, first_probe_days)
+    if not fill_ranges:
+        return []
+    manual_days = _manual_days(
+        [box.organization_id],
+        {zone.pk for zone, *_ in fill_ranges},
+        fill_ranges[0][1].date(),
+        _last_covered_day(fill_ranges[-1][2]),
+    )
+    return _setpoint_points(fill_ranges, manual_days)
+
+
+def _setpoint_pieces(eligible, switches, switch_zones):
+    return [
         (piece_zone, piece_start, piece_end, location.pk)
         for location, start, end in eligible
         for piece_zone, piece_start, piece_end in _zone_pieces(
             location.thermal_zone, start, end, switches, switch_zones
         )
     ]
-    first_probe_days = _first_probe_days(box, {zone.pk for zone, *_ in pieces})
+
+
+def _setpoint_fill_ranges(pieces, week_days, first_probe_days):
     fill_ranges = []
     for zone, start, end, location_id in pieces:
         first_probe_day = first_probe_days.get(zone.pk)
@@ -332,19 +357,167 @@ def box_setpoint_weeks(box):
             fill_ranges[-1] = (zone, previous[1], end, previous[3] | historical)
         else:
             fill_ranges.append((zone, start, end, historical))
-    if not fill_ranges:
-        return []
-    manual_days = _manual_days(box, fill_ranges)
+    return fill_ranges
+
+
+def _setpoint_points(fill_ranges, manual_days, window_start=None):
     points = []
     point_ids = set()
     for zone, start, end, historical in fill_ranges:
         for run_start, run_end in _day_runs(
-            start.date(), _last_covered_day(end), manual_days[zone.pk] | historical
+            _setpoint_start_day(start, window_start),
+            _last_covered_day(end),
+            manual_days[zone.pk] | historical,
         ):
             for point in _setpoint_weeks(zone, run_start, run_end, start, end):
                 if point["id"] in point_ids:
                     # A same-day revisit can create two distinct points in one zone.
                     point["id"] += f":{start.isoformat()}"
                 point_ids.add(point["id"])
-                points.append(point)
+                if (
+                    window_start is None
+                    or point["interval_end"] >= window_start.isoformat()
+                ):
+                    points.append(point)
     return points
+
+
+def _setpoint_start_day(start, window_start):
+    if window_start is None:
+        return start.date()
+    # Keep the original geometry and IDs of endpoint points overlapping the window.
+    return max(start.date(), window_start - timedelta(days=window_start.weekday()))
+
+
+def _pre_window_measurement_days(boxes, stays_by_box, window_start):
+    """For unknown ends, the last record can precede the loaded chart history."""
+    days = defaultdict(list)
+    if window_start is None:
+        return days
+    unknown_starts = {
+        box.pk: min(starts)
+        for box in boxes
+        if (
+            starts := [
+                stay.location.starts_at.date()
+                for stay in stays_by_box.get(box.pk, ())
+                if stay.location.end_date_unknown
+                and stay.location.starts_at.date() < window_start
+                and visible_zone(stay.location.thermal_zone, box.organization_id)
+                is not None
+                and stay.location.thermal_zone.target_temperature_c is not None
+            ]
+        )
+    }
+    if not unknown_starts:
+        return days
+    rows = (
+        BiologicalMeasurement.objects.canonical()
+        .filter(
+            box_id__in=unknown_starts,
+            measured_on__gte=min(unknown_starts.values()),
+            measured_on__lt=window_start,
+        )
+        .order_by("measured_on")
+        .values_list("box_id", "measured_on")
+    )
+    for box_id, day in rows:
+        if day >= unknown_starts[box_id]:
+            days[box_id].append(day)
+    return days
+
+
+def overview_setpoint_weeks(
+    boxes,
+    organization_ids,
+    *,
+    starts_by_box,
+    reference_date,
+    stays_by_box,
+    readings_by_box,
+    transitions_by_box,
+    measurement_days_by_box,
+    measurements_loaded_since,
+    daily_zone_ids,
+):
+    """Project setpoints for authorized boxes and share the first-probe lookup."""
+    older_days = _pre_window_measurement_days(
+        boxes, stays_by_box, measurements_loaded_since
+    )
+    pieces_by_box = {}
+    historical_days_by_box = {}
+    switches_by_box = {}
+    eligible_by_box = {}
+    switch_zone_ids = set()
+    for box in boxes:
+        stays = stays_by_box.get(box.pk, ())
+        days = measurement_days_by_box.get(box.pk, [])
+        if box.pk in older_days:
+            days = older_days[box.pk] + days
+        eligible = list(_eligible_stays(box, stays, reference_date, days))
+        if not eligible:
+            continue
+        readings = readings_by_box.get(box.pk, ())
+        week_days = _historical_days_by_stay(
+            stays,
+            (
+                (
+                    reading.biological_measurement.measured_on,
+                    reading.iso_year,
+                    reading.iso_week,
+                )
+                for reading in readings
+            ),
+        )
+        switches = (
+            _switches_from_transitions(transitions_by_box.get(box.pk, ()))
+            if week_days
+            else []
+        )
+        switch_zone_ids.update(zone_id for switch in switches for zone_id in switch[3:])
+        eligible_by_box[box.pk] = eligible
+        switches_by_box[box.pk] = switches
+        historical_days_by_box[box.pk] = week_days
+
+    switch_zones = {
+        zone.pk: zone
+        for zone in ThermalZone.objects.filter(
+            pk__in=switch_zone_ids,
+            organization_id__in=organization_ids,
+            target_temperature_c__isnull=False,
+        )
+    }
+    for box_id, eligible in eligible_by_box.items():
+        pieces_by_box[box_id] = _setpoint_pieces(
+            eligible, switches_by_box[box_id], switch_zones
+        )
+    first_probe_days = first_probe_days_for_zones(
+        organization_ids,
+        daily_zone_ids
+        | {zone.pk for pieces in pieces_by_box.values() for zone, *_ in pieces},
+    )
+    ranges_by_box = {}
+    manual_zone_ids = set()
+    manual_start = reference_date
+    manual_end = None
+    for box_id, pieces in pieces_by_box.items():
+        ranges = _setpoint_fill_ranges(
+            pieces, historical_days_by_box[box_id], first_probe_days
+        )
+        ranges_by_box[box_id] = ranges
+        for zone, start, end, _ in ranges:
+            first = _setpoint_start_day(start, starts_by_box[box_id])
+            last = _last_covered_day(end)
+            if first <= last:
+                manual_zone_ids.add(zone.pk)
+                manual_start = min(manual_start, first)
+                manual_end = last if manual_end is None else max(manual_end, last)
+    manual_days = (
+        _manual_days(organization_ids, manual_zone_ids, manual_start, manual_end)
+        if manual_zone_ids
+        else defaultdict(set)
+    )
+    return first_probe_days, {
+        box_id: _setpoint_points(ranges, manual_days, starts_by_box[box_id])
+        for box_id, ranges in ranges_by_box.items()
+    }
