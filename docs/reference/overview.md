@@ -51,6 +51,11 @@ seven more with one or with many. The frontend draws these events with
 `projectBoxHistory()`, the box page projection. A box without such an audit
 gets `[]`.
 
+The shared movement legend is shown when the loaded history contains a recorded
+or reconstructed movement, even if it is outside the displayed period. The
+control hides those markers without hiding deactivations or reactivations or
+changing the temperature series.
+
 
 ## Temperature charts
 

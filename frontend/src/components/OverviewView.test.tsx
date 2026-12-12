@@ -1,4 +1,13 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import type BiologicalTrendChart from './BiologicalTrendChart';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
@@ -13,18 +22,20 @@ import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 
 const chartSnapshots = vi.hoisted(() => ({
-  draws: [] as { selectionScope: number; temperatures: unknown[] }[],
+  draws: [] as ComponentProps<typeof BiologicalTrendChart>[],
+  renderChart: false,
 }));
-vi.mock('./BiologicalTrendChart', () => ({
-  default: (
-    props: (typeof chartSnapshots.draws)[number] & {
-      placeholder?: React.ReactNode;
+vi.mock('./BiologicalTrendChart', async (importOriginal) => {
+  const { default: Chart } =
+    await importOriginal<typeof import('./BiologicalTrendChart')>();
+  return {
+    default: (props: ComponentProps<typeof Chart>) => {
+      if (chartSnapshots.renderChart) return <Chart {...props} />;
+      if (!props.placeholder) chartSnapshots.draws.push(props);
+      return props.placeholder ?? null;
     },
-  ) => {
-    if (!props.placeholder) chartSnapshots.draws.push(props);
-    return props.placeholder ?? null;
-  },
-}));
+  };
+});
 
 const history = {
   history_start_date: '2025-09-30',
@@ -439,6 +450,108 @@ it('draws the first chart once with all batch temperatures, without any follow-u
   expect(loadHistory).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+it('keeps recorded movements hidden when another Overview chart batch arrives', async () => {
+  chartSnapshots.renderChart = true;
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        if (target.getAttribute('data-overview-box-id') === '20') {
+          this.callback(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        }
+      }
+      disconnect() {}
+    },
+  );
+  try {
+    const page = { ...overview, results: [box(20, {}), box(21, {})] };
+    const first = chartBatch([20], [], page);
+    first.results[0].movements = [
+      {
+        id: 1,
+        kind: 'ordinary',
+        revision: 1,
+        from_thermal_zone: { ...rack, ...coldRack },
+        to_thermal_zone: rack,
+        moved_at: '2025-12-20T10:00:00Z',
+        notes: '',
+        user: null,
+        user_identity: null,
+      },
+    ];
+    let publishNext!: (batch: OverviewChartBatchResponse) => void;
+    const loadChartBatch = vi
+      .fn<
+        (
+          ids: number[],
+          signal: AbortSignal,
+          knownZoneIds: number[],
+          referenceDate: string,
+        ) => Promise<OverviewChartBatchResponse>
+      >()
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            publishNext = resolve;
+          }),
+      );
+    const user = userEvent.setup();
+    render(
+      <OverviewView
+        {...props}
+        overview={page}
+        loadChartBatch={loadChartBatch}
+      />,
+    );
+    const card = cardFor('DEMO-20');
+    const otherCard = cardFor('DEMO-21');
+    const legend = { name: props.t('movementLegend') };
+    const mark = { name: /^Déplacement - / };
+    await card.findByRole('button', mark);
+    expect(otherCard.queryByRole('button', legend)).toBeNull();
+    await user.click(card.getByRole('button', legend));
+    expect(
+      card.getByRole('button', { ...legend, pressed: false }),
+    ).toBeTruthy();
+    expect(card.queryByRole('button', mark)).toBeNull();
+
+    await act(async () => publishNext(chartBatch([21], [rack.id], page)));
+    expect(
+      otherCard.getByRole('button', { name: props.t('polypCountLabel') }),
+    ).toBeTruthy();
+    expect(
+      card.getByRole('button', { ...legend, pressed: false }),
+    ).toBeTruthy();
+    expect(card.queryByRole('button', mark)).toBeNull();
+    expect(otherCard.queryByRole('button', legend)).toBeNull();
+
+    await user.click(card.getByRole('button', legend));
+    expect(card.getByRole('button', { ...legend, pressed: true })).toBeTruthy();
+    expect(card.getByRole('button', mark)).toBeTruthy();
+  } finally {
+    cleanup();
+    chartSnapshots.renderChart = false;
+    vi.unstubAllGlobals();
+  }
 });
 
 it('does not draw a chart if a historical zone series is missing, and retries the batch', async () => {

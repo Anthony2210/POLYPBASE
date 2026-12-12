@@ -27,6 +27,23 @@ const species = {
 const qrSvg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path d="M4 4h7v7H4z M18 4h7v7h-7z M4 18h7v7H4z M14 14h3v3h-3z M21 21h4v4h-4z"/></svg>';
 const today = '2026-11-27';
+const demoMovement = {
+  id: 'movement:1',
+  kind: 'ordinary',
+  temporal_precision: 'exact',
+  occurred_at: '2026-11-20T10:00:00Z',
+  iso_year: 2026,
+  iso_week: 47,
+  from_thermal_zone: { id: 1, name: 'Demo origin' },
+  to_thermal_zone: { id: 2, name: 'Demo destination' },
+  actor: null,
+  provenance: 'box_movement',
+  evidence: {},
+  reconciliation_status: 'recorded',
+  recorded_movement_id: 1,
+  can_correct: false,
+  notes: '',
+};
 
 function measurement(id, polyp_count = 8, measured_on = today) {
   return {
@@ -202,6 +219,8 @@ async function demoPage(
     height = 1000,
     hasTouch = false,
     boxes = catalogue,
+    historyEvents = [],
+    historyGate,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -345,8 +364,10 @@ async function demoPage(
       }
       if (
         detailFixtures.some((box) => path === `/api/boxes/${box.id}/history/`)
-      )
-        return json({ events: [] });
+      ) {
+        await historyGate;
+        return json({ events: historyEvents });
+      }
       if (
         detailFixtures.some((box) =>
           [
@@ -582,17 +603,84 @@ for (const width of chartViewports) {
     await assertChartWindow(page, chart, {
       touch: touch && browser.browserType().name() === 'chromium',
     });
-    await assertCompactLegend(chart);
+    await assertCompactLegend(chart, { hasMovements: false });
+    assert.equal(await movementControls(chart).toggle.count(), 0);
+  });
+}
+
+function movementControls(chart) {
+  return {
+    toggle: chart.getByRole('button', { name: 'Movements', exact: true }),
+    marker: chart
+      .locator('.bio-trend-svg')
+      .getByRole('button', { name: /^Movement - / }),
+  };
+}
+
+for (const width of [1440, 820]) {
+  test(`Box chart toggles reconstructed-only movements across periods at ${width}px`, async (t) => {
+    const touch = width === 820;
+    const history = Promise.withResolvers();
+    const { page } = await demoPage(t, {
+      width,
+      height: touch ? 600 : 1000,
+      hasTouch: touch,
+      historyEvents: [
+        {
+          ...demoMovement,
+          id: 'historical:1',
+          kind: 'historical_reconstruction',
+          temporal_precision: 'iso_week',
+          occurred_at: null,
+          provenance: 'historical_box_movement',
+          reconciliation_status: 'accepted',
+          recorded_movement_id: null,
+        },
+      ],
+      historyGate: history.promise,
+    });
+    t.after(() => history.resolve());
+    await page.goto(`${origin}/boxes/${named.global_code}`);
+    const chart = page.locator('.measurement-chart');
+    const { toggle, marker } = movementControls(chart);
+    const press = () => (touch ? toggle.tap() : toggle.click());
+    await chart.locator('.bio-trend-legend').waitFor();
+    assert.equal(await toggle.count(), 0);
+    history.resolve();
+    await marker.waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    await press();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await marker.count(), 0);
+
+    const start = chart.getByRole('slider', {
+      name: 'Start of displayed period',
+    });
+    await start.press('End');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await press();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await marker.count(), 0);
+    await start.press('Home');
+    await marker.waitFor();
   });
 }
 
 // Exports is available on desktop only.
-test('Exports uses the compact chart legend on desktop', async (t) => {
-  const { page } = await demoPage(t);
+test('Exports uses the compact chart legend and toggles movements on desktop', async (t) => {
+  const { page } = await demoPage(t, { historyEvents: [demoMovement] });
   await page.goto(`${origin}/exports`);
   await page.getByRole('button', { name: /Analysed box/ }).click();
   await page.getByRole('option').filter({ hasText: named.global_code }).click();
-  await assertCompactLegend(page.locator('.export-trend-panel'));
+  const chart = page.locator('.export-trend-panel');
+  const { toggle, marker } = movementControls(chart);
+  await marker.waitFor();
+  await assertCompactLegend(chart);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(await marker.count(), 0);
+  await toggle.click();
+  await marker.waitFor();
 });
 
 test('phone chart fits its viewport and distinguishes legend shapes without color', async (t) => {

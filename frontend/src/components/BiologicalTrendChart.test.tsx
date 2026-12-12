@@ -152,7 +152,44 @@ beforeAll(() => {
 });
 
 describe('BiologicalTrendChart movement legend', () => {
-  it('hides only recorded movement markers and restores their detail', async () => {
+  it.each(['historical_movement', 'historical_reconstruction'] as const)(
+    'toggles a chart with only %s markers without hiding the legend outside the range',
+    async (kind) => {
+      const user = userEvent.setup();
+      const chart = (startDate: string) => (
+        <BiologicalTrendChart
+          endDate="2026-01-31"
+          events={[
+            {
+              id: 'historical:1',
+              kind,
+              date: '2026-01-10',
+              title: 'Déplacement',
+            },
+          ]}
+          labels={labels}
+          measurements={[]}
+          startDate={startDate}
+        />
+      );
+      const { rerender } = render(chart('2026-01-01'));
+      const toggle = screen.getByRole('button', { name: 'Déplacements' });
+      const marker = { name: /^Déplacement - / };
+      expect(screen.getByRole('button', marker)).toBeTruthy();
+      await user.click(toggle);
+      expect(screen.queryByRole('button', marker)).toBeNull();
+      rerender(chart('2026-01-20'));
+      expect(
+        screen.getByRole('button', { name: 'Déplacements', pressed: false }),
+      ).toBe(toggle);
+      await user.click(toggle);
+      expect(screen.queryByRole('button', marker)).toBeNull();
+      rerender(chart('2026-01-01'));
+      expect(screen.getByRole('button', marker)).toBeTruthy();
+    },
+  );
+
+  it('hides recorded movement markers without hiding lifecycle markers and restores their detail', async () => {
     const user = userEvent.setup();
     const { container } = render(
       <>
