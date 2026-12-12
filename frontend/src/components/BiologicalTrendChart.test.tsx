@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -20,6 +21,7 @@ const labels = {
   locationChange: t('locationPeriodChange'),
   missingReading: t('chartMissingReading'),
   movement: t('movementEvent'),
+  movements: t('movementLegend'),
   polyps: t('polyps'),
   temperature: t('temperature'),
   dailyTemperature: t('temperature'),
@@ -146,6 +148,76 @@ beforeAll(() => {
   Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', {
     configurable: true,
     value: () => null,
+  });
+});
+
+describe('BiologicalTrendChart movement legend', () => {
+  it('hides only recorded movement markers and restores their detail', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <style>{chartStyles}</style>
+        <BiologicalTrendChart
+          endDate="2026-01-31"
+          events={[
+            {
+              id: 'move',
+              kind: 'movement',
+              date: '2026-01-10',
+              title: 'Déplacement',
+              detail: 'Zone 7 -> Zone 8',
+            },
+            {
+              id: 'deactivation',
+              kind: 'deactivation',
+              date: '2026-01-12',
+              title: 'Désactivation',
+            },
+            {
+              id: 'reactivation',
+              kind: 'reactivation',
+              date: '2026-01-14',
+              title: 'Réactivation',
+            },
+          ]}
+          labels={labels}
+          measurements={[]}
+          startDate="2026-01-01"
+        />
+      </>,
+    );
+    const movement = container.querySelector<SVGGElement>(
+      'g.bio-trend-event.is-movement',
+    );
+    const toggle = screen.getByRole('button', { name: 'Déplacements' });
+    expect(movement).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.focus(movement as SVGGElement);
+    const movementTooltip = tooltip();
+    expect(movementTooltip).not.toBeNull();
+    expect(
+      within(movementTooltip as HTMLElement).getByText('Déplacement')
+        .textContent,
+    ).toBe('Déplacement');
+
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('g.bio-trend-event.is-movement')).toBeNull();
+    expect(
+      container.querySelector('g.bio-trend-event.is-deactivation'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('g.bio-trend-event.is-reactivation'),
+    ).not.toBeNull();
+    expect(tooltip()).toBeNull();
+
+    await user.click(toggle);
+
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('g.bio-trend-event.is-movement'),
+    ).not.toBeNull();
   });
 });
 

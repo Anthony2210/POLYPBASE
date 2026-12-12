@@ -326,11 +326,6 @@
         "0.6rem",
         "0.75rem"
       ],
-      "--chart-legend-size": [
-        "0.66rem",
-        "0.7rem",
-        "0.8125rem"
-      ],
       "--chart-location-size": [
         "0.59rem",
         "0.62rem",

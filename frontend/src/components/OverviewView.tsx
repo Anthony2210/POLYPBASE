@@ -1041,6 +1041,7 @@ function OverviewMiniChart({
           locationChange: t('locationPeriodChange'),
           locationChangeNote: t('locationPeriodChangeNote'),
           movement: t('movementEvent'),
+          movements: t('movementLegend'),
           movementAtBoundaryNote: t('movementAtPeriodBoundaryNote'),
           polyps: t('polypCountLabel'),
           salinity: 'PSU',

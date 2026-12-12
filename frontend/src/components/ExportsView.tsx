@@ -1102,6 +1102,7 @@ export default function ExportsView({
                 locationChangeNote:
                   translations[language].locationPeriodChangeNote,
                 movement: translations[language].movementEvent,
+                movements: createTranslator(language)('movementLegend'),
                 movementAtBoundaryNote:
                   translations[language].movementAtPeriodBoundaryNote,
                 observation: language === 'fr' ? 'Observation' : 'Observation',

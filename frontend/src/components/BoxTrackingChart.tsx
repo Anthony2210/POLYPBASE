@@ -395,6 +395,7 @@ export default function BoxTrackingChart({
               ),
               missingReading: labels.missingReading,
               movement: createTranslator(language)('movementEvent'),
+              movements: createTranslator(language)('movementLegend'),
               movementAtBoundaryNote: createTranslator(language)(
                 'movementAtPeriodBoundaryNote',
               ),
