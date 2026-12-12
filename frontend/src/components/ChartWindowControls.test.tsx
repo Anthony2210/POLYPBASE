@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getLanguageLocale } from '../i18n';
@@ -19,7 +20,7 @@ function formatDay(date: string) {
 }
 
 describe('ChartWindowControls', () => {
-  it('shows only the selected dates around the slider', () => {
+  it('renders no idle dates or stray zero beside either handle, even on epoch day zero', () => {
     let periodLabel = '';
     let startLabel = '';
     renderWithLocale('en', (t) => {
@@ -28,9 +29,9 @@ describe('ChartWindowControls', () => {
       return (
         <ChartWindowControls
           language="en"
-          extentStart={extentStart}
+          extentStart="1970-01-01"
           extentEnd={extentEnd}
-          startDate={startDate}
+          startDate="1970-01-01"
           endDate={endDate}
           onChange={vi.fn()}
         />
@@ -40,19 +41,38 @@ describe('ChartWindowControls', () => {
     const period = screen.getByRole('group', {
       name: periodLabel,
     });
-    const visibleText = Array.from(period.childNodes).flatMap((node) => {
-      if (node instanceof HTMLElement && node.classList.contains('sr-only'))
-        return [];
-      const text = node.textContent?.trim();
-      return text ? [text] : [];
-    });
+    const start = screen.getByRole('slider', { name: startLabel });
+    expect(period.querySelectorAll('time')).toHaveLength(0);
+    for (const slider of screen.getAllByRole('slider')) {
+      expect(slider.textContent).toBe('');
+    }
+    expect(start.getAttribute('aria-valuenow')).toBe('0');
+    expect(start.getAttribute('aria-valuetext')).toBe(formatDay('1970-01-01'));
+  });
 
-    expect(visibleText).toEqual([formatDay(startDate), formatDay(endDate)]);
-    expect(period.querySelector('.chart-scrubber-track')?.textContent).toBe('');
-    expect(
-      screen
-        .getByRole('slider', { name: startLabel })
-        .getAttribute('aria-valuetext'),
-    ).toBe(formatDay(startDate));
+  it('shows only the focused handle date and supports keyboard adjustment', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithLocale('en', () => (
+      <ChartWindowControls
+        language="en"
+        extentStart={extentStart}
+        extentEnd={extentEnd}
+        startDate={startDate}
+        endDate={endDate}
+        onChange={onChange}
+      />
+    ));
+    const [, start, end] = screen.getAllByRole('slider');
+    await user.tab();
+    await user.tab();
+    expect(within(start).getByText(formatDay(startDate))).toBeTruthy();
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenLastCalledWith('2025-10-16', endDate);
+    await user.tab();
+    expect(start.textContent).toBe('');
+    expect(within(end).getByText(formatDay(endDate))).toBeTruthy();
+    await user.tab();
+    expect(end.textContent).toBe('');
   });
 });

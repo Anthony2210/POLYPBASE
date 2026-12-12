@@ -267,6 +267,8 @@ jobs:
           path: |
             ${{ runner.temp }}/overview-demo/planning-desktop.png
             ${{ runner.temp }}/overview-demo/planning-tablet.png
+            ${{ runner.temp }}/overview-demo/overview-loading-820.png
+            ${{ runner.temp }}/overview-demo/overview-compact-820.png
             ${{ runner.temp }}/overview-demo/planning-print.pdf
             ${{ runner.temp }}/overview-demo/planning-print-multipage.pdf
           if-no-files-found: error

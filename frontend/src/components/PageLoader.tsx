@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import styles from './PageLoader.module.css';
 
 export type PageLoaderVariant =
   | 'pilotage'
@@ -42,14 +43,8 @@ function Panel({
 
 export function InlineChartLoader({ label }: { label: string }) {
   return (
-    <div className="overview-mini-chart">
-      <div className="overview-chart-placeholder" aria-busy="true">
-        <span className="sr-only" role="status">
-          {label}
-        </span>
-        <span className="loader-block is-tabs" aria-hidden="true" />
-        <span className="loader-block is-chart" aria-hidden="true" />
-      </div>
+    <div className={styles.chart} role="status">
+      {label}
     </div>
   );
 }
@@ -103,37 +98,24 @@ function renderLoaderContent(variant: PageLoaderVariant) {
 
     case 'overview':
       return (
-        <>
+        <div className={styles.overview}>
+          <Block className={`is-heading ${styles.shape}`} />
           <div className="loader-summary">
-            <Blocks count={3} />
+            <Blocks count={3} className={styles.summaryShape} />
           </div>
-          <Panel className="loader-zone-filters">
-            <Block className="is-heading" />
-            <div className="loader-strip">
-              <Blocks count={4} />
-            </div>
+          <Panel className={styles.filters}>
+            <Blocks count={4} className={styles.filterShape} />
           </Panel>
-          <Panel className="loader-filter-bar">
-            <Blocks count={4} />
-          </Panel>
-          <div className="loader-overview-grid">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div className="loader-panel loader-overview-card" key={index}>
-                <Block className="is-heading" />
-                <Block className="is-text" />
-                {index === 3 ? (
-                  <Block className="is-text" />
-                ) : (
-                  <>
-                    <Block className="is-tabs" />
-                    <Block className="is-chart" />
-                    <Block className="is-metric" />
-                  </>
-                )}
-              </div>
+          <Block className={`is-text ${styles.shape}`} />
+          <div className={styles.cards}>
+            {[1, 2].map((card) => (
+              <Panel className={styles.card} key={card}>
+                <Block className={`is-heading ${styles.shape}`} />
+                <Block className={styles.railShape} />
+              </Panel>
             ))}
           </div>
-        </>
+        </div>
       );
 
     case 'box':

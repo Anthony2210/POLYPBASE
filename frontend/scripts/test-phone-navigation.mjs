@@ -381,6 +381,10 @@ function navigationFixture(
       react: { ...React, ...entryRuntime.hooks, lazy: () => renderWorkspace },
     },
     globals,
+    (file) =>
+      file.endsWith('.css.ts')
+        ? 'export default new Proxy({}, { get: (_, name) => name });'
+        : read(file),
   );
   const render = () => runtime.render(load('src/App.tsx').default);
   return {

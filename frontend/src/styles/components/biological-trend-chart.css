@@ -14,22 +14,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-half) var(--space-2);
+  gap: var(--space-half);
 }
 
 .bio-trend-legend :is(button, span) {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  color: var(--color-muted);
+  gap: var(--space-half);
+  color: var(--color-ink-soft);
   font-size: var(--chart-legend-size);
-  font-weight: 625;
+  font-weight: var(--font-weight-regular);
   font-family: inherit;
 }
 
 .bio-trend-legend :is(button, span)::before {
-  width: var(--space-3);
-  height: 2px;
+  width: var(--space-2);
+  height: var(--space-half);
   flex: 0 0 auto;
   content: "";
   background: var(--series-color);
@@ -148,8 +148,10 @@
 }
 
 .bio-trend-legend button {
-  min-height: 30px;
-  padding: var(--space-1-5) var(--space-2);
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  padding: var(--space-1);
+  line-height: var(--line-height-compact-relaxed);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -187,6 +189,12 @@
   background: transparent;
   border: 0;
   border-radius: 0;
+}
+
+/* Keep the plot and wrapping legend in flow while their contents are pending. */
+.bio-trend-canvas > svg[aria-hidden="true"],
+.bio-trend-legend[aria-hidden="true"] {
+  visibility: hidden;
 }
 
 .bio-trend svg {
@@ -614,17 +622,10 @@
   aspect-ratio: auto;
 }
 
-.bio-trend.is-responsive .bio-trend-legend {
-  gap: var(--space-1-5);
-}
-.bio-trend.is-responsive .bio-trend-legend button {
-  min-height: var(--control-height-base);
-}
 .bio-trend.is-responsive .bio-trend-legend .is-polyps::before,
 .bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
+  width: var(--space-1-5);
+  height: var(--space-1-5);
 }
 .bio-trend.is-responsive .bio-trend-legend .is-polyps::before {
   border-radius: 50%;

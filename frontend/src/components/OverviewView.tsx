@@ -16,6 +16,7 @@ import {
   scopeOverviewBatchTemperatures,
   scopeOverviewTemperatures,
   type OverviewHistoryState,
+  type OverviewRange,
 } from '../utils/overviewHistory';
 import {
   applyHistoricalTransitions,
@@ -430,10 +431,11 @@ export default function OverviewView({
     scheduler.pump();
   }
 
-  if (isLoading) {
-    return <PageLoader variant="overview" label={t('overview')} />;
+  if (!overview) {
+    return isLoading ? (
+      <PageLoader variant="overview" label={t('overview')} />
+    ) : null;
   }
-  if (!overview) return null;
 
   const { counters } = overview.planning;
   const summaryActions = [
@@ -462,6 +464,23 @@ export default function OverviewView({
       box.species_name
     );
   }
+  function renderChart(box: OverviewBox) {
+    const chartData = chartDataById[box.id];
+    return (
+      <MemoizedOverviewMiniChart
+        box={box}
+        chartData={chartData}
+        chartPending={Boolean(loadChartBatch) && !chartData}
+        onRetryChart={
+          chartErrors[box.id] ? () => registerChartRetry(box.id) : undefined
+        }
+        loadHistory={loadHistory}
+        language={language}
+        t={t}
+      />
+    );
+  }
+
   const actions = onQuickSavePlanning ? (
     <div className="overview-page-actions">
       <button
@@ -648,35 +667,7 @@ export default function OverviewView({
                             </div>
                           </header>
 
-                          {loadChartBatch && !chartDataById[entry.box.id] ? (
-                            chartErrors[entry.box.id] ? (
-                              <div
-                                className="overview-chart-error"
-                                role="alert"
-                              >
-                                <p>{t('overviewChartFailed')}</p>
-                                <button
-                                  type="button"
-                                  className="secondary-button compact-button"
-                                  onClick={() =>
-                                    registerChartRetry(entry.box.id)
-                                  }
-                                >
-                                  {t('overviewChartRetry')}
-                                </button>
-                              </div>
-                            ) : (
-                              <InlineChartLoader label={t('loading')} />
-                            )
-                          ) : (
-                            <MemoizedOverviewMiniChart
-                              box={entry.box}
-                              chartData={chartDataById[entry.box.id]}
-                              loadHistory={loadHistory}
-                              language={language}
-                              t={t}
-                            />
-                          )}
+                          {renderChart(entry.box)}
                         </article>
                       ))}
                     </div>
@@ -741,19 +732,23 @@ function sortOverviewEntries(
 function OverviewMiniChart({
   box,
   chartData,
+  chartPending = false,
+  onRetryChart,
   loadHistory,
   language,
   t,
 }: {
   box: OverviewBox;
   chartData?: OverviewChartData;
+  chartPending?: boolean;
+  onRetryChart?: () => void;
   loadHistory: (boxId: number) => Promise<BoxDetail>;
   language: Language;
   t: Translator;
 }) {
   const recentWindow = useMemo(
     () => overviewDefaultRange(new Date(`${box.history_end_date}T00:00:00`)),
-    [box],
+    [box.history_end_date],
   );
   const earliestDate = chartData
     ? chartData.earliest_biological_measurement_on
@@ -769,44 +764,57 @@ function OverviewMiniChart({
     }),
     [earliestDate, recentWindow],
   );
+  const [pendingRange, setPendingRange] = useState<OverviewRange | null>(null);
+  const requestedRange = pendingRange ?? defaultWindow;
+  const complete = chartData?.history_complete ?? box.history_complete === true;
   const initialState = useMemo<OverviewHistoryState>(
     () => ({
-      range: defaultWindow,
+      range:
+        chartPending ||
+        complete ||
+        requestedRange.startDate >= box.history_start_date
+          ? requestedRange
+          : defaultWindow,
       measurements: chartData?.measurements ?? box.measurements,
       locations: chartData?.locations ?? box.locations ?? [],
       movements: chartData?.movements ?? box.movements ?? [],
       temperatures: chartData?.temperatures ?? scopeOverviewTemperatures(box),
-      complete: chartData?.history_complete ?? box.history_complete === true,
+      complete,
       loading: false,
       failedRange: null,
     }),
-    [box, chartData, defaultWindow],
+    [box, chartData, chartPending, complete, defaultWindow, requestedRange],
   );
-  const [history, setHistory] = useState(initialState);
+  const [published, setPublished] = useState<{
+    source: OverviewHistoryState;
+    history: OverviewHistoryState;
+  } | null>(null);
+  // Render the complete batch immediately, not the controller state from the placeholder.
+  const history =
+    published?.source === initialState ? published.history : initialState;
   const controller = useRef<ReturnType<typeof createOverviewHistory> | null>(
     null,
   );
   useEffect(() => {
-    setHistory(initialState);
+    if (chartPending) return;
     const current = createOverviewHistory(
       initialState,
       box.history_start_date,
       () => loadHistory(box.id),
-      setHistory,
+      (history) => setPublished({ source: initialState, history }),
     );
     controller.current = current;
-    // The default range is the full history: load it at once if the payload was partial.
     if (
       !initialState.complete &&
-      initialState.range.startDate < box.history_start_date
+      requestedRange.startDate < box.history_start_date
     ) {
-      void current.select(initialState.range);
+      void current.select(requestedRange);
     }
     return () => {
       current.dispose();
       controller.current = null;
     };
-  }, [box, initialState, loadHistory]);
+  }, [box, chartPending, initialState, loadHistory, requestedRange]);
   const orderedMeasurements = useMemo(
     () =>
       history.measurements
@@ -864,10 +872,16 @@ function OverviewMiniChart({
         extentStart={extentStart}
         language={language}
         onChange={(nextStart, nextEnd) => {
-          void controller.current?.select({
-            startDate: nextStart,
-            endDate: nextEnd,
-          });
+          const range = { startDate: nextStart, endDate: nextEnd };
+          if (chartPending) {
+            setPendingRange((current) =>
+              current?.startDate === nextStart && current.endDate === nextEnd
+                ? current
+                : range,
+            );
+          } else {
+            void controller.current?.select(range);
+          }
         }}
         startDate={startDate}
       />
@@ -893,6 +907,24 @@ function OverviewMiniChart({
       ) : null}
       <BiologicalTrendChart
         compact
+        placeholder={
+          chartPending ? (
+            onRetryChart ? (
+              <div className="overview-chart-error" role="alert">
+                <p>{t('overviewChartFailed')}</p>
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={onRetryChart}
+                >
+                  {t('overviewChartRetry')}
+                </button>
+              </div>
+            ) : (
+              <InlineChartLoader label={t('overviewChartLoading')} />
+            )
+          ) : undefined
+        }
         startDate={startDate}
         endDate={endDate}
         measurements={orderedMeasurements.map((point) => ({

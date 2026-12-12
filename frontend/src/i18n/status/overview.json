@@ -75,6 +75,20 @@
       "source_sha256": "791aa501168a84a2d45d50eb1ed1fa1070591cdefba95c8cb816756ef92cbdd5"
     }
   },
+  "overviewChartLoading": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1dd6efe7f4e196fb51f73763562a18bb65fa0ac07d3bda6ec750cc611879a88f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1dd6efe7f4e196fb51f73763562a18bb65fa0ac07d3bda6ec750cc611879a88f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5f3a9f89928fe4d7a130cbdb50fe650951ae3590eee15c2ca46d1e4ca03eefb4"
+    }
+  },
   "overviewChartRetry": {
     "fr": {
       "status": "ai",

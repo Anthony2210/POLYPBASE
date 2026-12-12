@@ -355,12 +355,6 @@
         "-1"
       ]
     },
-    "src/styles/components/chart-window-controls.css": {
-      "z-index": [
-        "1",
-        "2"
-      ]
-    },
     "src/styles/components/entity-header.css": {
       "--entity-columns": [
         "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"

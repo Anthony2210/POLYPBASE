@@ -7,9 +7,12 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
-import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
+import {
+  assertChartWindow,
+  assertCompactLegend,
+} from './chart-window-browser.mjs';
 
 const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
 const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
@@ -264,12 +267,17 @@ before(async () => {
   // The org picker can be usable before Vite has transformed the lazy Overview route.
   await vite.transformRequest('/src/components/OverviewView.tsx');
   await vite.waitForRequestsIdle();
-  browser = await chromium.launch({
-    args: [
-      '--disable-background-networking',
-      '--proxy-server=http://127.0.0.1:1',
-    ],
-  });
+  browser =
+    process.env.POLYPBASE_OVERVIEW_FIREFOX === '1'
+      ? await firefox.launch({
+          proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
+        })
+      : await chromium.launch({
+          args: [
+            '--disable-background-networking',
+            '--proxy-server=http://127.0.0.1:1',
+          ],
+        });
 });
 
 after(async () => {
@@ -296,7 +304,9 @@ async function openOverview(
     admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
-    chartBatchDelayMs = 0,
+    planningGate,
+    plannedWeekday = null,
+    chartBatchGate,
     expiredPlanningDate = null,
     waitForChart = true,
   } = {},
@@ -383,6 +393,10 @@ async function openOverview(
   }
   function overviewSnapshot(orgId) {
     const box = overviewBox(orgId === alpha.id, partial, redacted, historical);
+    if (plannedWeekday != null && orgId === alpha.id) {
+      box.planned_weekday = plannedWeekday;
+      box.weekly_status = 'recorded';
+    }
     const results = [box];
     const counters = { to_record: 0, done: 1, anomalies: 0 };
     if (weekly && orgId === alpha.id) {
@@ -523,6 +537,7 @@ async function openOverview(
           assert.equal(url.searchParams.get('projection'), 'page');
           const stale = expiredPlanningDate && overviewRequests.length === 1;
           const referenceDate = stale ? expiredPlanningDate : today;
+          await planningGate;
           return json({
             months: 3,
             history_start_date: stale ? '2026-07-01' : cutoff,
@@ -573,10 +588,7 @@ async function openOverview(
           observeChartBatchRequest();
           if (expiredPlanningDate && referenceDate === expiredPlanningDate)
             return json({ reference_date: 'Invalid reference date.' }, 400);
-          if (chartBatchDelayMs > 0)
-            await new Promise((resolve) =>
-              setTimeout(resolve, chartBatchDelayMs),
-            );
+          await chartBatchGate;
           const ids = new Set(boxIds);
           const chartBoxes = results
             .filter((box) => ids.has(box.id))
@@ -700,7 +712,8 @@ async function openOverview(
         : undefined,
     ]);
     if (waitForChart) await plot(card).waitFor({ timeout: startupTimeout });
-    else await card.locator('.overview-chart-placeholder').waitFor();
+    else if (!planningGate)
+      await card.getByText('Loading chart…', { exact: true }).waitFor();
   } catch (error) {
     throw new Error(
       `Overview startup did not complete (Overview requests for orgs: ${overviewRequests.join(', ') || 'none'}). Page: ${await page.locator('body').textContent()}`,
@@ -751,12 +764,93 @@ async function screenshot(card, name) {
     await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
 }
 
-for (const width of chartViewports) {
-  test(`Overview chart period works at ${width}px`, async (t) => {
-    const tablet = width === 768 || width === 1024;
+for (const width of [1440, 1024, 820, 390]) {
+  test(`Overview planning and compact chart work at ${width}px`, async (t) => {
+    const tablet = width === 820 || width === 1024;
     const phone = width === 390;
-    const { page, card } = await openOverview(t, { width, tablet, phone });
-    await assertChartWindow(page, card, { touch: tablet || phone });
+    const planning = Promise.withResolvers();
+    const charts = Promise.withResolvers();
+    t.after(() => {
+      planning.resolve();
+      charts.resolve();
+    });
+    const { page, card, chartBatchRequests, chartBatchStarted } =
+      await openOverview(t, {
+        width,
+        tablet,
+        phone,
+        admin: true,
+        planningGate: planning.promise,
+        plannedWeekday: 6,
+        chartBatchGate: charts.promise,
+        waitForChart: false,
+      });
+    const skeleton = page.locator('.page-loader-overview.is-visible');
+    await skeleton.waitFor();
+    assert.equal(await card.count(), 0);
+    planning.resolve();
+    await skeleton.waitFor({ state: 'detached' });
+    await page
+      .getByRole('heading', { name: 'Overview', exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: 'Done: 1' }).waitFor();
+    await page.getByRole('searchbox').waitFor();
+    await page.getByRole('combobox', { name: 'Group by' }).waitFor();
+    await page.locator('.overview-group-heading').first().waitFor();
+    await card
+      .getByRole('link', { name: 'QA-ALPHA-901', exact: true })
+      .waitFor();
+    await card
+      .getByRole('link', { name: 'Synthetic species', exact: true })
+      .waitFor();
+    await card
+      .getByRole('button', { name: derivedZone.name, exact: true })
+      .waitFor();
+    await card.getByText('Loading chart…', { exact: true }).waitFor();
+    if (!tablet && !phone) {
+      await page.getByRole('button', { name: 'Edit planning' }).waitFor();
+      await page.getByRole('button', { name: 'Print' }).waitFor();
+    }
+    assert.equal(await plot(card).count(), 0);
+    await chartBatchStarted;
+    assert.deepEqual(chartBatchRequests[0], {
+      orgId: alpha.id,
+      boxIds: [901],
+      knownZoneIds: [],
+      referenceDate: today,
+    });
+    const start = card.getByRole('slider', {
+      name: 'Start of displayed period',
+    });
+    const initialDate = await start.getAttribute('aria-valuetext');
+    await start.press('ArrowRight');
+    const pendingDate = await start.getAttribute('aria-valuetext');
+    assert.notEqual(pendingDate, initialDate);
+    await start.evaluate((node) => node.blur());
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const identity = card.locator('.overview-box-identity');
+    assert.equal(
+      await identity.evaluate((node) => getComputedStyle(node).rowGap),
+      '4px',
+    );
+    const loadingHeight = (await card.boundingBox()).height;
+    await screenshot(card, `overview-loading-${width}`);
+    charts.resolve();
+    await plot(card).waitFor({ timeout: startupTimeout });
+    assert.equal(await start.getAttribute('aria-valuetext'), pendingDate);
+    const loadedHeight = (await card.boundingBox()).height;
+    t.diagnostic(
+      `Card height at ${width}px: ${loadingHeight}px loading, ${loadedHeight}px loaded`,
+    );
+    assert.ok(
+      Math.abs(loadedHeight - loadingHeight) < 1,
+      'Chart arrival must not move the card',
+    );
+    await assertCompactLegend(card);
+    await screenshot(card, `overview-compact-${width}`);
+    await assertChartWindow(page, card, {
+      touch: (tablet || phone) && browser.browserType().name() === 'chromium',
+    });
   });
 }
 
@@ -794,19 +888,6 @@ for (const [width, device] of [
     await reactivation.waitFor();
     await deactivation.waitFor();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-    const legendStyle = await toggle.evaluate((button) => {
-      const style = getComputedStyle(button);
-      return {
-        fontSize: style.fontSize,
-        paddingTop: style.paddingTop,
-        markerWidth: getComputedStyle(button, '::before').width,
-        height: button.getBoundingClientRect().height,
-      };
-    });
-    assert.equal(legendStyle.fontSize, '12px');
-    assert.equal(legendStyle.paddingTop, '6px');
-    assert.equal(legendStyle.markerWidth, '12px');
-    assert.ok(legendStyle.height >= 24, 'Legend target is at least 24px tall');
 
     if (phone || tablet) await toggle.tap();
     else await toggle.click();
@@ -1124,38 +1205,6 @@ test('Overview print paginates a dense planning on A4 landscape', async (t) => {
   await sheet.waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Print', exact: true }).waitFor();
-});
-
-test('Overview renders planning before chart batches without chart layout shift', async (t) => {
-  const { page, card, chartBatchRequests, chartBatchStarted } =
-    await openOverview(t, {
-      admin: true,
-      chartBatchDelayMs: 500,
-      waitForChart: false,
-    });
-  await page.getByRole('heading', { name: 'Overview' }).waitFor();
-  await page.getByRole('link', { name: 'QA-ALPHA-901' }).waitFor();
-  await page.getByRole('button', { name: 'Edit planning' }).waitFor();
-  await page.getByRole('button', { name: 'Print' }).waitFor();
-  assert.equal(await plot(card).count(), 0);
-  await chartBatchStarted;
-  assert.deepEqual(chartBatchRequests[0], {
-    orgId: alpha.id,
-    boxIds: [901],
-    knownZoneIds: [],
-    referenceDate: today,
-  });
-  const loadingHeight = await card
-    .locator('.overview-mini-chart')
-    .evaluate((element) => element.getBoundingClientRect().height);
-  await plot(card).waitFor({ timeout: startupTimeout });
-  const loadedHeight = await card
-    .locator('.overview-mini-chart')
-    .evaluate((element) => element.getBoundingClientRect().height);
-  assert.ok(
-    Math.abs(loadedHeight - loadingHeight) < 1,
-    `Chart changed height from ${loadingHeight}px to ${loadedHeight}px`,
-  );
 });
 
 test('Overview reloads planning and restarts charts after its reference date expires', async (t) => {

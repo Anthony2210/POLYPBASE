@@ -1,5 +1,6 @@
 import {
   useRef,
+  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -13,8 +14,10 @@ import {
   resizeScrubberRange,
   type ScrubberRange,
 } from '../utils/chartScrubber';
+import styles from './ChartWindowControls.module.css';
 
-type Target = 'start' | 'end' | 'window';
+type Edge = 'start' | 'end';
+type Target = Edge | 'window';
 type Drag = {
   pointerId: number;
   target: Target;
@@ -48,6 +51,9 @@ export default function ChartWindowControls({
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
+  const [draggingEdge, setDraggingEdge] = useState<Edge | null>(null);
+  const [focusedEdge, setFocusedEdge] = useState<Edge | null>(null);
+  const tooltipEdge = draggingEdge ?? focusedEdge;
   const range = buildScrubberRange(extentStart, extentEnd, startDate, endDate);
   const text = translations[language];
   const formatter = new Intl.DateTimeFormat(getLanguageLocale(language), {
@@ -97,6 +103,7 @@ export default function ChartWindowControls({
       range,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (target !== 'window') setDraggingEdge(target);
   }
 
   function trackPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -135,6 +142,7 @@ export default function ChartWindowControls({
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
+    setDraggingEdge(null);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -163,11 +171,14 @@ export default function ChartWindowControls({
                   ? range.extentEnd
                   : range.start + 1,
             );
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    } else if (
+      ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)
+    ) {
+      const forward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
       next = change(
         target,
         range,
-        (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 7 : 1),
+        (forward ? 1 : -1) * (event.shiftKey ? 7 : 1),
       );
     } else {
       return;
@@ -184,39 +195,38 @@ export default function ChartWindowControls({
   };
 
   return (
-    <header className={`chart-window-header${compact ? ' is-compact' : ''}`}>
+    <header className={styles.header}>
       {compact ? (
         title ? (
           <h2>{title}</h2>
         ) : null
       ) : title || action ? (
-        <div className="chart-window-heading">
+        <div className={styles.heading}>
           {title ? <h2>{title}</h2> : null}
-          {action ? <div className="chart-window-action">{action}</div> : null}
+          {action ? (
+            <div className={`chart-window-action ${styles.action}`}>
+              {action}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <fieldset
-        className="chart-scrubber"
+        className={styles.scrubber}
         aria-label={text.commonDisplayedPeriod}
       >
         <span className="sr-only">
           {text.chartTotalPeriod}: {formatDay(range.extentStart)}{' '}
           {text.chartPeriodTo} {formatDay(range.extentEnd)}
         </span>
-        <time
-          className="chart-scrubber-date"
-          dateTime={chartDayString(range.start)}
-        >
-          {formatDay(range.start)}
-        </time>
+
         <div
           ref={trackRef}
-          className="chart-scrubber-track"
+          className={styles.track}
           onPointerDown={trackPointerDown}
           {...pointerHandlers}
         >
           <div
-            className="chart-scrubber-window"
+            className={styles.window}
             style={{ left, right: windowRight }}
             role="slider"
             tabIndex={0}
@@ -232,7 +242,7 @@ export default function ChartWindowControls({
           {(['start', 'end'] as const).map((edge) => (
             <div
               key={edge}
-              className={`chart-scrubber-thumb is-${edge}`}
+              className={`${styles.thumb} ${styles[edge]}`}
               style={{ left: edge === 'start' ? left : right }}
               role="slider"
               tabIndex={0}
@@ -246,20 +256,26 @@ export default function ChartWindowControls({
               aria-valuenow={range[edge]}
               aria-valuetext={formatDay(range[edge])}
               onKeyDown={(event) => keyDown(event, edge)}
+              onFocus={() => setFocusedEdge(edge)}
+              onBlur={() => setFocusedEdge(null)}
               onPointerDown={(event) => pointerDown(event, edge)}
               {...pointerHandlers}
-            />
+            >
+              {tooltipEdge === edge ? (
+                <time
+                  className={styles.date}
+                  dateTime={chartDayString(range[edge])}
+                  aria-hidden="true"
+                >
+                  {formatDay(range[edge])}
+                </time>
+              ) : null}
+            </div>
           ))}
         </div>
-        <time
-          className="chart-scrubber-date"
-          dateTime={chartDayString(range.end)}
-        >
-          {formatDay(range.end)}
-        </time>
       </fieldset>
       {compact && action ? (
-        <div className="chart-window-action">{action}</div>
+        <div className={`chart-window-action ${styles.action}`}>{action}</div>
       ) : null}
     </header>
   );
