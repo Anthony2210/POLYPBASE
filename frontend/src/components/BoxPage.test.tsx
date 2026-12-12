@@ -142,7 +142,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   };
 }
 
-function renderBoxPage({
+async function renderBoxPageView({
   box = makeBox(),
   zones = [makeZone()],
   profile = makeProfile(),
@@ -161,7 +161,7 @@ function renderBoxPage({
     typeof BoxPage
   >['onUpdatePlannedWeekday'];
 } = {}) {
-  const { container } = render(
+  const page = (box: BoxItem | null) => (
     // App mounts BoxPage inside a Suspense boundary for its lazy insights
     // panel; without one the whole tree suspends on that dynamic import.
     <Suspense fallback={null}>
@@ -197,9 +197,10 @@ function renderBoxPage({
         confirmAction={vi.fn(async () => true)}
         t={createTranslator('fr')}
       />
-    </Suspense>,
+    </Suspense>
   );
-  return waitFor(
+  const { container, rerender } = render(page(box));
+  const header = await waitFor(
     () => {
       const header = container.querySelector<HTMLElement>(
         'header[data-layout]',
@@ -209,7 +210,101 @@ function renderBoxPage({
     },
     { timeout: 3000 },
   );
+  return { header, refreshBox: (next: BoxItem) => rerender(page(next)) };
 }
+
+async function renderBoxPage(
+  options?: Parameters<typeof renderBoxPageView>[0],
+) {
+  return (await renderBoxPageView(options)).header;
+}
+
+it('keeps recorded movements hidden when the same box receives new chart data', async () => {
+  const movedAt = '2026-11-07T10:00:00Z';
+  const move: HistoryEvent = {
+    id: 'movement:1',
+    kind: 'ordinary',
+    temporal_precision: 'exact',
+    occurred_at: movedAt,
+    iso_year: 2026,
+    iso_week: 45,
+    from_thermal_zone: makeZone({ id: 8, name: 'Origin' }),
+    to_thermal_zone: makeZone(),
+    actor: null,
+    provenance: 'box_movement',
+    evidence: {},
+    reconciliation_status: 'recorded',
+    recorded_movement_id: 1,
+    can_correct: false,
+    notes: '',
+  };
+  const historyState = {
+    events: [move],
+    loading: false,
+    failed: false,
+    retry: vi.fn(),
+  };
+  const history = vi
+    .spyOn(boxHistory, 'useBoxHistory')
+    .mockReturnValue(historyState);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ results: [] })),
+  );
+  try {
+    const box = {
+      ...makeBoxDetail(),
+      locations: [],
+      movements: [],
+      biological_measurements: [],
+    };
+    const { refreshBox } = await renderBoxPageView({ box });
+    const toggle = () => screen.getByRole('button', { name: 'Déplacements' });
+    const marks = () =>
+      screen.queryAllByRole('button', { name: /^Déplacement - / });
+    expect(marks()).toHaveLength(1);
+    await userEvent.click(toggle());
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(marks()).toHaveLength(0);
+
+    const refreshed = {
+      ...box,
+      locations: [
+        {
+          id: 1,
+          thermal_zone: makeZone(),
+          starts_at: movedAt,
+          ends_at: null,
+          end_date_unknown: false,
+          notes: '',
+        },
+      ],
+    };
+    history.mockReturnValue({
+      ...historyState,
+      events: [
+        move,
+        {
+          ...move,
+          id: 'movement:2',
+          recorded_movement_id: 2,
+          occurred_at: '2026-11-08T10:00:00Z',
+        },
+      ],
+    });
+    refreshBox(refreshed);
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(marks()).toHaveLength(0);
+
+    await userEvent.click(toggle());
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(marks()).toHaveLength(2);
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    history.mockRestore();
+  }
+});
 
 describe('BoxPage header', () => {
   it('keeps the box salinity and temperature but no longer shows the zone salinity', async () => {

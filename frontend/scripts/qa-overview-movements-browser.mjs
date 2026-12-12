@@ -876,6 +876,9 @@ for (const [width, device] of [
     const movementMarkers = chart.getByRole('button', {
       name: /^Movement - /,
     });
+    const reconstructed = chart.getByRole('button', {
+      name: /^Move - .*weeks 7 and 12 of 2026/,
+    });
     const reactivation = chart.getByRole('button', {
       name: /^Reactivation - /,
     });
@@ -893,6 +896,7 @@ for (const [width, device] of [
     else await toggle.click();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await movementMarkers.count(), 0);
+    await reconstructed.waitFor();
     await reactivation.waitFor();
     await deactivation.waitFor();
 

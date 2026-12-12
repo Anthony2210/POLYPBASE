@@ -153,23 +153,7 @@ export default function BoxTrackingChart({
       ...historyProjection.events,
     ];
   }, [biologicalData.events, events, historyProjection]);
-  const timelineKey = useMemo(
-    () =>
-      [
-        boxId ?? '',
-        measurements.length,
-        measurements[0]?.measured_on,
-        measurements[measurements.length - 1]?.measured_on,
-        locations.length,
-        events.length,
-        biologicalTimeline
-          ?.map(
-            (entry) => `${entry.kind}:${entry.id}:${entry.polyp_count_after}`,
-          )
-          .join(','),
-      ].join('-'),
-    [biologicalTimeline, boxId, events.length, locations.length, measurements],
-  );
+
   const boxKey = `${boxId ?? ''}:${measurements[0]?.id ?? ''}:${locations[0]?.id ?? ''}:${events[0]?.id ?? ''}:${biologicalData.polypStates[0]?.id ?? ''}`;
   const chartSourceDates = useMemo(
     () =>
@@ -370,7 +354,7 @@ export default function BoxTrackingChart({
             polypStates={preparedData.polypStates}
             locations={preparedData.locations}
             events={preparedData.events}
-            selectionScope={timelineKey}
+            selectionScope={boxId}
             labels={{
               chartTitle: labels.chartTitle,
               empty: labels.chartEmpty,
