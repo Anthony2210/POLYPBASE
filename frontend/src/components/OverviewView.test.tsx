@@ -536,12 +536,13 @@ it('keeps recorded movements hidden when another Overview chart batch arrives', 
 
     await act(async () => publishNext(chartBatch([21], [rack.id], page)));
     expect(
-      otherCard.getByRole('button', { ...legend, pressed: true }),
+      otherCard.getByRole('button', { name: props.t('polypCountLabel') }),
     ).toBeTruthy();
     expect(
       card.getByRole('button', { ...legend, pressed: false }),
     ).toBeTruthy();
     expect(card.queryByRole('button', mark)).toBeNull();
+    expect(otherCard.queryByRole('button', legend)).toBeNull();
 
     await user.click(card.getByRole('button', legend));
     expect(card.getByRole('button', { ...legend, pressed: true })).toBeTruthy();

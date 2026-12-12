@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 export const chartViewports = [1440, 1024, 820, 390];
 
-export async function assertCompactLegend(chart) {
+export async function assertCompactLegend(chart, { hasMovements = true } = {}) {
   const legend = chart.locator('.bio-trend-legend');
   await legend.waitFor();
   assert.equal(
@@ -27,7 +27,7 @@ export async function assertCompactLegend(chart) {
         };
       }),
     );
-  assert.equal(items.length, 4);
+  assert.equal(items.length, hasMovements ? 4 : 3);
   for (const item of items) {
     assert.equal(item.fontSize, '12px');
     assert.equal(item.fontWeight, '400');

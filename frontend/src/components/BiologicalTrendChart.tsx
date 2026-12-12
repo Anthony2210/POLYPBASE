@@ -132,6 +132,14 @@ export type TrendEvent = {
   instant?: string;
 };
 
+function isMovementMarker(event: TrendEvent) {
+  return (
+    event.kind === 'movement' ||
+    event.kind === 'historical_movement' ||
+    event.kind === 'historical_reconstruction'
+  );
+}
+
 type TrendLabels = {
   chartTitle: string;
   empty: string;
@@ -447,6 +455,7 @@ export default function BiologicalTrendChart({
   endDate,
   events = [],
   labels,
+  loadedEvents = events,
   locations = [],
   measurements,
   placeholder,
@@ -460,6 +469,8 @@ export default function BiologicalTrendChart({
   endDate: string;
   events?: TrendEvent[];
   labels: TrendLabels;
+  // Supply the full history if the caller prefilters events for plot geometry.
+  loadedEvents?: readonly TrendEvent[];
   locations?: TrendLocation[];
   measurements: TrendMeasurement[];
   placeholder?: ReactNode;
@@ -599,8 +610,7 @@ export default function BiologicalTrendChart({
     const keepNonMovementDetail = (detail: ActiveDetail | null) =>
       detail != null &&
       events.some(
-        (event) =>
-          event.kind === 'movement' && detail.id === `event-${event.id}`,
+        (event) => isMovementMarker(event) && detail.id === `event-${event.id}`,
       )
         ? null
         : detail;
@@ -649,7 +659,7 @@ export default function BiologicalTrendChart({
     .filter(
       ({ event }) =>
         event.kind !== 'location_change' &&
-        (event.kind !== 'movement' || movementsVisible),
+        (movementsVisible || !isMovementMarker(event)),
     )
     .map(({ event, x }) => {
       const isDerived = event.kind === 'location_change';
@@ -1604,14 +1614,16 @@ export default function BiologicalTrendChart({
         >
           {labels.ephyrae}
         </button>
-        <button
-          type="button"
-          className={`is-movements${movementsVisible ? '' : ' is-hidden'}`}
-          aria-pressed={movementsVisible}
-          onClick={toggleMovementVisibility}
-        >
-          {labels.movements}
-        </button>
+        {placeholder || loadedEvents.some(isMovementMarker) ? (
+          <button
+            type="button"
+            className={`is-movements${movementsVisible ? '' : ' is-hidden'}`}
+            aria-pressed={movementsVisible}
+            onClick={toggleMovementVisibility}
+          >
+            {labels.movements}
+          </button>
+        ) : null}
         {temperatureEnabled ? (
           <button
             type="button"

@@ -896,7 +896,7 @@ for (const [width, device] of [
     else await toggle.click();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await movementMarkers.count(), 0);
-    await reconstructed.waitFor();
+    assert.equal(await reconstructed.count(), 0);
     await reactivation.waitFor();
     await deactivation.waitFor();
 
@@ -904,6 +904,7 @@ for (const [width, device] of [
     else await toggle.click();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     assert.equal(await movementMarkers.count(), initialMovementCount);
+    await reconstructed.waitFor();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

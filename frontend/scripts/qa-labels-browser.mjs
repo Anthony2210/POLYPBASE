@@ -603,7 +603,8 @@ for (const width of chartViewports) {
     await assertChartWindow(page, chart, {
       touch: touch && browser.browserType().name() === 'chromium',
     });
-    await assertCompactLegend(chart);
+    await assertCompactLegend(chart, { hasMovements: false });
+    assert.equal(await movementControls(chart).toggle.count(), 0);
   });
 }
 
@@ -617,7 +618,7 @@ function movementControls(chart) {
 }
 
 for (const width of [1440, 820]) {
-  test(`Box chart keeps movements hidden when history arrives at ${width}px`, async (t) => {
+  test(`Box chart toggles reconstructed-only movements across periods at ${width}px`, async (t) => {
     const touch = width === 820;
     const history = Promise.withResolvers();
     const { page } = await demoPage(t, {
@@ -625,13 +626,15 @@ for (const width of [1440, 820]) {
       height: touch ? 600 : 1000,
       hasTouch: touch,
       historyEvents: [
-        demoMovement,
         {
           ...demoMovement,
-          id: 'movement:2',
-          kind: 'reactivation',
-          occurred_at: '2026-11-21T10:00:00Z',
-          recorded_movement_id: 2,
+          id: 'historical:1',
+          kind: 'historical_reconstruction',
+          temporal_precision: 'iso_week',
+          occurred_at: null,
+          provenance: 'historical_box_movement',
+          reconciliation_status: 'accepted',
+          recorded_movement_id: null,
         },
       ],
       historyGate: history.promise,
@@ -641,21 +644,25 @@ for (const width of [1440, 820]) {
     const chart = page.locator('.measurement-chart');
     const { toggle, marker } = movementControls(chart);
     const press = () => (touch ? toggle.tap() : toggle.click());
-    await toggle.waitFor();
+    await chart.locator('.bio-trend-legend').waitFor();
+    assert.equal(await toggle.count(), 0);
+    history.resolve();
+    await marker.waitFor();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     await press();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
-    history.resolve();
-    await chart
-      .locator('.bio-trend-svg')
-      .getByRole('button', { name: /^Reactivation - / })
-      .waitFor();
+    assert.equal(await marker.count(), 0);
+
+    const start = chart.getByRole('slider', {
+      name: 'Start of displayed period',
+    });
+    await start.press('End');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
-    assert.equal(await marker.count(), 0);
     await press();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await marker.count(), 0);
+    await start.press('Home');
     await marker.waitFor();
-    await press();
-    assert.equal(await marker.count(), 0);
   });
 }
 
@@ -666,9 +673,9 @@ test('Exports uses the compact chart legend and toggles movements on desktop', a
   await page.getByRole('button', { name: /Analysed box/ }).click();
   await page.getByRole('option').filter({ hasText: named.global_code }).click();
   const chart = page.locator('.export-trend-panel');
-  await assertCompactLegend(chart);
   const { toggle, marker } = movementControls(chart);
   await marker.waitFor();
+  await assertCompactLegend(chart);
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
   assert.equal(await marker.count(), 0);

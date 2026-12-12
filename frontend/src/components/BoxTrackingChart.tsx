@@ -354,6 +354,7 @@ export default function BoxTrackingChart({
             polypStates={preparedData.polypStates}
             locations={preparedData.locations}
             events={preparedData.events}
+            loadedEvents={chartEvents}
             selectionScope={boxId}
             labels={{
               chartTitle: labels.chartTitle,
