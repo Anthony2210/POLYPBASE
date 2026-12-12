@@ -333,6 +333,7 @@ export default function OverviewView({
         scheduler.backgroundQueue.shift();
       if (!ids) return;
       // Planning knows only the current zones; any unresolved batch can add historical zones.
+      // Beyond 256 zones on a page, omitted IDs may be recomputed, not lost.
       const knownZoneIds = Object.keys(temperaturesByZoneRef.current)
         .slice(-OVERVIEW_KNOWN_ZONE_LIMIT)
         .map(Number);

@@ -102,9 +102,8 @@ boxes and returns only their chart history and markers; weekly planning
 is not recomputed for each batch. Each chart batch returns full-window daily
 series for needed zones that the client does not already hold. The client sends
 cached zone IDs with each batch and serializes batches because each can discover
-historical zones. Up to 256 cache IDs fit in a request; larger pages may receive
-a repeated series for an ID outside that hint, without redrawing an existing
-chart. Each selected box is returned once, so batches do not repeat its
+historical zones. Beyond 256 zone series on one page, older zone IDs are omitted from the hint and the server may recompute those series; chart data stays complete, and real institutions have far fewer zones.
+Each selected box is returned once, so batches do not repeat its
 measurement, location, movement, or marker projection. The ordinary endpoint
 response remains unchanged.
 
