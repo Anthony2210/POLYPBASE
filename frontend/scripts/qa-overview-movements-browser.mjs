@@ -750,6 +750,74 @@ for (const width of chartViewports) {
   });
 }
 
+for (const [width, device] of [
+  [1440, 'desktop'],
+  [820, 'tablet'],
+  [390, 'phone'],
+]) {
+  test(`Overview movement toggle works at ${width}px (${device})`, async (t) => {
+    const tablet = device === 'tablet';
+    const phone = device === 'phone';
+    const { page, card } = await openOverview(t, {
+      width,
+      tablet,
+      phone,
+      historical: true,
+    });
+    const chart = plot(card);
+    const toggle = card.getByRole('button', {
+      name: 'Movements',
+      exact: true,
+    });
+    const movementMarkers = chart.getByRole('button', {
+      name: /^Movement - /,
+    });
+    const reactivation = chart.getByRole('button', {
+      name: /^Reactivation - /,
+    });
+    const deactivation = chart.getByRole('button', {
+      name: /^Deactivation - /,
+    });
+    await toggle.waitFor();
+    const initialMovementCount = await movementMarkers.count();
+    assert.ok(initialMovementCount > 0, 'Synthetic movement markers render');
+    await reactivation.waitFor();
+    await deactivation.waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    const legendStyle = await toggle.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return {
+        fontSize: style.fontSize,
+        paddingTop: style.paddingTop,
+        markerWidth: getComputedStyle(button, '::before').width,
+        height: button.getBoundingClientRect().height,
+      };
+    });
+    assert.equal(legendStyle.fontSize, '12px');
+    assert.equal(legendStyle.paddingTop, '6px');
+    assert.equal(legendStyle.markerWidth, '12px');
+    assert.ok(legendStyle.height >= 24, 'Legend target is at least 24px tall');
+
+    if (phone || tablet) await toggle.tap();
+    else await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await movementMarkers.count(), 0);
+    await reactivation.waitFor();
+    await deactivation.waitFor();
+
+    if (phone || tablet) await toggle.tap();
+    else await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await movementMarkers.count(), initialMovementCount);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      'The chart remains within the viewport',
+    );
+  });
+}
+
 for (const [device, options] of [
   ['desktop', {}],
   ['tablet', { tablet: true }],

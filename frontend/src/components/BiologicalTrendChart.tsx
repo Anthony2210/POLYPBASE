@@ -148,6 +148,7 @@ type TrendLabels = {
   locationChangeNote?: string;
   missingReading: string;
   movement: string;
+  movements: string;
   movementAtBoundaryNote?: string;
   observation?: string;
   polyps: string;
@@ -478,6 +479,7 @@ export default function BiologicalTrendChart({
     polyps: true,
     ephyrae: true,
   });
+  const [movementsVisible, setMovementsVisible] = useState(true);
   const [temperatureVisible, setTemperatureVisible] = useState(true);
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, responsive: false });
@@ -556,6 +558,7 @@ export default function BiologicalTrendChart({
     setFocusedDetail(null);
     setPointerIsTouch(false);
     setVisibleSeries({ polyps: true, ephyrae: true });
+    setMovementsVisible(true);
     setTemperatureVisible(true);
   }, [selectionScope]);
 
@@ -587,6 +590,20 @@ export default function BiologicalTrendChart({
   function clearDetailTransients() {
     setHoveredDetail(null);
     setFocusedDetail(null);
+  }
+
+  function toggleMovementVisibility() {
+    setMovementsVisible((current) => !current);
+    const keepNonMovementDetail = (detail: ActiveDetail | null) =>
+      detail != null &&
+      events.some(
+        (event) =>
+          event.kind === 'movement' && detail.id === `event-${event.id}`,
+      )
+        ? null
+        : detail;
+    setHoveredDetail(keepNonMovementDetail);
+    setFocusedDetail(keepNonMovementDetail);
   }
 
   function handleDetailKey(event: KeyboardEvent<SVGGElement>) {
@@ -627,7 +644,11 @@ export default function BiologicalTrendChart({
     yTemperature,
   } = geometry;
   const eventDetails = eventPoints
-    .filter(({ event }) => event.kind !== 'location_change')
+    .filter(
+      ({ event }) =>
+        event.kind !== 'location_change' &&
+        (event.kind !== 'movement' || movementsVisible),
+    )
     .map(({ event, x }) => {
       const isDerived = event.kind === 'location_change';
       const eventTitle = isDerived
@@ -1578,6 +1599,14 @@ export default function BiologicalTrendChart({
           }
         >
           {labels.ephyrae}
+        </button>
+        <button
+          type="button"
+          className={`is-movements${movementsVisible ? '' : ' is-hidden'}`}
+          aria-pressed={movementsVisible}
+          onClick={toggleMovementVisibility}
+        >
+          {labels.movements}
         </button>
         {temperatureEnabled ? (
           <button

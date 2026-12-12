@@ -197,6 +197,11 @@ export const movements = {
     en: 'Provenance not established',
     ja: '移動の経緯を確認できません',
   },
+  movementLegend: {
+    fr: 'Déplacements',
+    en: 'Movements',
+    ja: '移動',
+  },
   movementNoOrigin: { fr: 'Non renseignée', en: 'Not recorded', ja: '未記録' },
   movementNotes: { fr: 'Commentaire', en: 'Comment', ja: 'コメント' },
   movementOrigin: { fr: 'Origine', en: 'Origin', ja: '移動元' },

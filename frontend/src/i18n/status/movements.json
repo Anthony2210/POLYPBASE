@@ -775,6 +775,20 @@
       "source_sha256": "f59ef5b8e8756d69ce0bccc63146f7f863dc801eda33edea36d56d6374d1e83f"
     }
   },
+  "movementLegend": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "62bacfc094e7dbfc622969db5642a29860c8335fdfbc8194ee4c53d76e6e3c96"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "62bacfc094e7dbfc622969db5642a29860c8335fdfbc8194ee4c53d76e6e3c96"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ef71206f398d862a0d0941c49c2efac1f43ec34453133bc2c74ebf800aab0bde"
+    }
+  },
   "movementNoOrigin": {
     "fr": {
       "status": "validated",
