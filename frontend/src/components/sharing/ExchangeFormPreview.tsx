@@ -85,6 +85,8 @@ function donationErrorKey(error: unknown, phase: 'preflight' | 'send') {
     const code = (error.data as { code?: string } | null)?.code;
     if (code === 'source_history_changed') return 'donationHistoryChanged';
     if (code === 'donation_already_pending') return 'donationAlreadyPending';
+    if (code === 'box_global_identity_required')
+      return 'donationBoxNoIdentityError';
     if (code === 'destination_not_found')
       return 'donationDestinationUnavailable';
     if (code?.startsWith('box_') || code === 'strain_global_identity_required')
