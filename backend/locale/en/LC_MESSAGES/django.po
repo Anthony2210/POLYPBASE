@@ -82,10 +82,10 @@ msgid "Provide between one and twenty children."
 msgstr "Provide between one and twenty children."
 
 msgid "Each child requires a nonnegative integer allocation."
-msgstr "Each child requires a nonnegative integer allocation."
+msgstr "Each child box requires a non-negative integer allocation."
 
 msgid "The allocation exceeds the current parent count."
-msgstr "The allocation exceeds the current parent count."
+msgstr "The allocation exceeds the current parent box count."
 
 msgid "Each child requires an active zone in the parent organization."
 msgstr "Each child box requires an active location in the parent institution."
@@ -148,7 +148,7 @@ msgid "Souche :"
 msgstr "Strain:"
 
 msgid "Zone :"
-msgstr "Zone:"
+msgstr "Location:"
 
 msgid "Statut :"
 msgstr "Status:"
@@ -157,7 +157,7 @@ msgid "Voir la fiche boîte"
 msgstr "Open box detail"
 
 msgid "Aucune boîte enregistrée."
-msgstr "No box recorded."
+msgstr "No box saved."
 
 msgid "Fiche boîte :"
 msgstr "Box detail:"
@@ -175,7 +175,7 @@ msgid "Ajouter un relevé biologique"
 msgstr "Add a biological measurement"
 
 msgid "Historique des relevés"
-msgstr "Measurement history"
+msgstr "Records history"
 
 msgid "Date :"
 msgstr "Date:"
@@ -208,19 +208,19 @@ msgid "Saisi par :"
 msgstr "Entered by:"
 
 msgid "Aucun relevé biologique pour cette boîte."
-msgstr "No biological measurement for this box."
+msgstr "No record for this box"
 
 msgid "Ajouter un relevé"
-msgstr "Add a measurement"
+msgstr "Add a record"
 
 msgid "Retour à la fiche boîte"
 msgstr "Back to box detail"
 
 msgid "Ajouter un relevé pour"
-msgstr "Add a measurement for"
+msgstr "Add a record for"
 
 msgid "Enregistrer le relevé"
-msgstr "Save measurement"
+msgstr "Save record"
 
 msgid "POLYPBASE - Connexion"
 msgstr "POLYPBASE - Login"
@@ -271,7 +271,7 @@ msgid "Sécurité"
 msgstr "Security"
 
 msgid "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
-msgstr "The application limits access by account, role, and organization. In production, it must be served over HTTPS, with regular backups and a database that is not directly exposed to laboratory devices."
+msgstr "The application limits access by account, role, and institution. In production, it must be served over HTTPS, with regular backups and a database that is not directly exposed to laboratory devices."
 
 msgid "Langue de l'interface"
 msgstr "Interface language"
@@ -286,10 +286,10 @@ msgid "Anglais"
 msgstr "English"
 
 msgid "Date du relevé"
-msgstr "Measurement date"
+msgstr "Record date"
 
 msgid "État de la culture"
-msgstr "Culture status"
+msgstr "Box status"
 
 msgid "Salinité (PSU)"
 msgstr "Salinity (PSU)"
@@ -301,7 +301,7 @@ msgid "Technicien laboratoire"
 msgstr "Laboratory technician"
 
 msgid "Lecture seule"
-msgstr "Viewer"
+msgstr "Read-only mode"
 
 msgid "Armoire"
 msgstr "Rack"
@@ -412,3 +412,30 @@ msgstr "This code is reserved by a historical box identity."
 #: apps/accounts/api_views.py
 msgid "Trop de tentatives. Réessayez plus tard."
 msgstr "Too many attempts. Please try again later."
+
+msgid "Commentaire"
+msgstr "Notes"
+
+msgid "Emplacement à la qualification"
+msgstr "Location at time of qualification"
+
+msgid "Polypes"
+msgstr "Polyps"
+
+msgid "Provenance non établie"
+msgstr "Provenance not established"
+
+msgid "Strobiles"
+msgstr "Strobilae"
+
+msgid "The culture identity changed. Reload the culture."
+msgstr "The box identity changed. Reload the page."
+
+msgid "Transfert"
+msgstr "Transfer"
+
+msgid "Vigilance"
+msgstr "Attention"
+
+msgid "Éphyrules"
+msgstr "Ephyrae"

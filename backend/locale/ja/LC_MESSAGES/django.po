@@ -253,3 +253,12 @@ msgstr "容器の状態"
 
 msgid "Étuve"
 msgstr "インキュベーター"
+
+msgid "Emplacement à la qualification"
+msgstr "状態設定時の設置場所"
+
+msgid "The culture identity changed. Reload the culture."
+msgstr "容器の識別情報が変更されました。ページを再読み込みしてください。"
+
+msgid "À vérifier"
+msgstr "要確認"

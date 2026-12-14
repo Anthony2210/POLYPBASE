@@ -613,17 +613,16 @@
   },
   "measurementCountsInvalid": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "553b259444df6340447951983a16c0a9cb7038f6be5ac882772217f06e2e3ee2",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "5aef4a1424a9e8dab17413ebb172f75effb990f3d704118512b0e50d32fe1d6c"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "553b259444df6340447951983a16c0a9cb7038f6be5ac882772217f06e2e3ee2"
+      "source_sha256": "5aef4a1424a9e8dab17413ebb172f75effb990f3d704118512b0e50d32fe1d6c"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "a45e94e8ee93cb604aaf16c787c1dc9cad56d72b3e03851214f0e997ec333915"
+      "source_sha256": "6abd2a443145fe3286d3f183f67bf1180f3df6e143b4c095ae5e3d6a53fa94da"
     }
   },
   "measurementCountsRequired": {

@@ -17,7 +17,7 @@ export const overview = {
   overviewByZone: {
     fr: 'Par emplacement',
     en: 'By location',
-    ja: 'エリア別',
+    ja: '設置場所別',
   },
   overviewChartFailed: {
     fr: 'Impossible de charger ce graphique.',
@@ -86,12 +86,12 @@ export const overview = {
   },
   overviewNoHistory: {
     fr: 'Aucun relevé sur cette période.',
-    en: 'No reading in this period.',
+    en: 'No records during this period.',
     ja: 'この期間の測定記録はありません。',
   },
   overviewNoHistoryEver: {
     fr: 'Aucun historique de relevés.',
-    en: 'No reading history yet.',
+    en: 'No records yet',
     ja: '測定記録の履歴はありません。',
   },
   overviewPlanningBoxDay: {
@@ -156,12 +156,12 @@ export const overview = {
   },
   overviewSortNewest: {
     fr: 'Plus récent relevé',
-    en: 'Latest reading',
+    en: 'Latest record',
     ja: '最新の測定記録',
   },
   overviewSortOldest: {
     fr: 'Plus ancien relevé',
-    en: 'Oldest reading',
+    en: 'Oldest record',
     ja: '最も古い測定記録',
   },
   overviewToRecord: {

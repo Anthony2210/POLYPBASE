@@ -339,7 +339,7 @@ msgstr "Chaque utilisateur peut demander l'accès, la rectification ou la suppre
 
 #: apps/cultures/templates/core/politique_confidentialite.html
 msgid "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
-msgstr "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
+msgstr "L'application limite l'accès par compte, rôle et structure. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
 
 
 

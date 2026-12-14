@@ -85,8 +85,8 @@ export const labResearch = {
     ja: '最近のスキャン・検索',
   },
   scanSearch: {
-    fr: 'boîtes récemment ouvertes',
-    en: 'recently opened boxes',
+    fr: 'Boîtes récemment ouvertes',
+    en: 'Recently opened boxes',
     ja: '最近開いた容器',
   },
   searchClear: {

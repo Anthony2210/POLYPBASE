@@ -120,8 +120,8 @@ export const movements = {
     ja: 'この移動日は容器の履歴と連動しているため、変更できません。',
   },
   movementErrorForbidden: {
-    fr: 'Ce compte n’est pas autorisé à corriger ce mouvement.',
-    en: 'This account is not allowed to correct this movement.',
+    fr: 'Ce compte n’est pas autorisé à corriger ce mouvement. Merci de contacter un administrateur.',
+    en: 'This account is not allowed to correct this movement. Please contact your administrator.',
     ja: 'このアカウントでは、この移動記録を修正できません。管理者にお問い合わせください。',
   },
   movementErrorFuture: {

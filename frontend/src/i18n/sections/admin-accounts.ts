@@ -225,9 +225,9 @@ export const adminAccounts = {
     ja: 'この機関には保留中の招待はありません。',
   },
   manageNoMembers: {
-    fr: 'Aucun compte à afficher pour cet aquarium.',
-    en: 'No account to display for this aquarium.',
-    ja: 'この水族館に表示できるアカウントはありません。',
+    fr: 'Aucun compte à afficher pour cette structure.',
+    en: 'No account to display for this institution.',
+    ja: 'この機関に表示できるアカウントはありません。',
   },
   managePromoteToAdmin: {
     fr: 'Promouvoir en administrateur',
