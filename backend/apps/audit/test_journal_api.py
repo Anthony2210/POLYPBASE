@@ -1,0 +1,615 @@
+import json
+from datetime import datetime, timezone as datetime_timezone
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.accounts.models import OrganizationMembership
+from apps.cultures.models import Box, BoxDnaValidation, ThermalZone
+from apps.organizations.models import Organization
+from apps.taxonomy.models import Species, Strain
+
+from .journal_projection import ACTIONS, GENERIC_ACTION, _classification
+from .legacy_audit_fixtures import load_legacy_audit_cases
+from .models import AuditJournalProjection, AuditLog
+
+
+_DEFAULT_USER = object()
+
+
+class AuditJournalApiTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(name="Journal Institution")
+        self.other_organization = Organization.objects.create(
+            name="Foreign Institution"
+        )
+        self.admin = get_user_model().objects.create_user(
+            username="journal-admin",
+            email="journal-admin@example.invalid",
+            first_name="Ari",
+            last_name="Admin",
+            password="secret",
+        )
+        self.member = get_user_model().objects.create_user(
+            username="journal-member",
+            email="journal-member@example.invalid",
+            first_name="Mina",
+            last_name="Member",
+            password="secret",
+        )
+        self.foreign_member = get_user_model().objects.create_user(
+            username="foreign-member",
+            email="foreign-member@example.invalid",
+            first_name="Faye",
+            last_name="Foreign",
+            password="secret",
+        )
+        OrganizationMembership.objects.create(
+            user=self.admin,
+            organization=self.organization,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        OrganizationMembership.objects.create(
+            user=self.member,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        OrganizationMembership.objects.create(
+            user=self.foreign_member,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        species = Species.objects.create(scientific_name="Aurelia fixture")
+        strain = Strain.objects.create(
+            organization=self.organization, species=species, code="JRN-AAA-1"
+        )
+        foreign_strain = Strain.objects.create(
+            organization=self.other_organization, species=species, code="JRN-BBB-1"
+        )
+        self.location = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Journal cabinet",
+            zone_type=ThermalZone.ZoneType.CABINET,
+        )
+        self.foreign_location = ThermalZone.objects.create(
+            organization=self.other_organization,
+            name="Foreign cabinet",
+            zone_type=ThermalZone.ZoneType.CABINET,
+        )
+        self.box = Box.objects.create(
+            organization=self.organization,
+            strain=strain,
+            global_code="JRN-AAA-1.001",
+            previous_global_code="JRN-OLD-1.001",
+            box_number="001",
+            thermal_zone=self.location,
+        )
+        self.foreign_box = Box.objects.create(
+            organization=self.other_organization,
+            strain=foreign_strain,
+            global_code="JRN-BBB-1.001",
+            box_number="001",
+            thermal_zone=self.foreign_location,
+        )
+        self.admin_client = self.client
+        self.admin_client.force_login(self.admin)
+
+    def _log(
+        self,
+        *,
+        action=AuditLog.Action.UPDATE,
+        object_type="box",
+        object_id=None,
+        description="Synthetic audit description",
+        metadata=None,
+        organization=None,
+        user=_DEFAULT_USER,
+        created_at=None,
+    ):
+        values = {
+            "organization": organization or self.organization,
+            "user": self.member if user is _DEFAULT_USER else user,
+            "action": action,
+            "object_type": object_type,
+            "object_id": self.box.global_code if object_id is None else object_id,
+            "description": description,
+            "metadata": {} if metadata is None else metadata,
+        }
+        log = AuditLog.objects.create(**values)
+        if created_at is not None:
+            AuditLog.objects.filter(pk=log.pk).update(created_at=created_at)
+            log.created_at = created_at
+        return log
+
+    def _admin_get(self, query="", organization=None, client=None):
+        client = client or self.admin_client
+        return client.get(
+            f"{reverse('api_account_audit_journal')}{query}",
+            HTTP_X_ORGANIZATION_ID=str((organization or self.organization).pk),
+        )
+
+    def _personal_get(self, query="", organization=None, user=None):
+        client = self.client if user is None else self.client_class()
+        if user is not None:
+            client.force_login(user)
+        else:
+            client.force_login(self.member)
+        return client.get(
+            f"{reverse('api_profile_journal')}{query}",
+            HTTP_X_ORGANIZATION_ID=str((organization or self.organization).pk),
+        )
+
+    def _results(self, response):
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["results"]
+
+    def test_authorization_scopes_rows_counts_and_lazy_projection(self):
+        own_by_member = self._log(description="Own member action", user=self.member)
+        own_by_admin = self._log(description="Admin action", user=self.admin)
+        foreign = self._log(
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            description="Foreign-only action",
+            user=self.foreign_member,
+        )
+
+        member_client = self.client_class()
+        member_client.force_login(self.member)
+        denied = self._admin_get(client=member_client)
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(AuditJournalProjection.objects.exists())
+
+        admin_response = self._admin_get()
+        admin_results = self._results(admin_response)
+        self.assertEqual(len(admin_results), 2)
+        self.assertEqual(admin_response.json()["total_count"], 2)
+        admin_counts = {
+            item["code"]: item["count"] for item in admin_response.json()["types"]
+        }
+        self.assertEqual(admin_counts[GENERIC_ACTION], 2)
+        self.assertNotIn(
+            self.foreign_box.global_code, json.dumps(admin_response.json())
+        )
+        self.assertFalse(AuditJournalProjection.objects.filter(audit=foreign).exists())
+
+        personal_response = self._personal_get()
+        personal_results = self._results(personal_response)
+        self.assertEqual(personal_response.json()["total_count"], 1)
+        self.assertEqual(len(personal_results), 1)
+        self.assertEqual(personal_results[0]["person"], {"name": "Mina Member"})
+        self.assertEqual(
+            AuditJournalProjection.objects.filter(
+                audit__organization=self.organization
+            ).count(),
+            2,
+        )
+        self.assertTrue(
+            AuditJournalProjection.objects.filter(audit=own_by_member).exists()
+        )
+        self.assertTrue(
+            AuditJournalProjection.objects.filter(audit=own_by_admin).exists()
+        )
+
+        wrong_org = self._admin_get(organization=self.other_organization)
+        self.assertEqual(wrong_org.status_code, 403)
+        self.assertFalse(AuditJournalProjection.objects.filter(audit=foreign).exists())
+
+    def test_author_and_target_person_names_require_institution_membership(self):
+        outsider_row = self._log(
+            description="Out-of-scope author",
+            user=self.foreign_member,
+            metadata={"user_id": self.foreign_member.pk},
+        )
+        payload = self._results(self._admin_get())[0]
+        self.assertEqual(payload["person"], {"label_key": "auditPersonUnknownAuthor"})
+        self.assertNotIn("Faye Foreign", json.dumps(payload))
+        projection = AuditJournalProjection.objects.get(audit=outsider_row)
+        self.assertEqual(projection.author_name, "")
+        self.assertNotIn("person", projection.facts)
+
+    def test_search_covers_box_former_code_species_location_person_and_note(self):
+        log = self._log(
+            description="Text is not serialized",
+            metadata={
+                "valeurs": {"note": "Fragile culture reference"},
+                "thermal_zone_id": self.location.pk,
+            },
+        )
+        self._results(self._admin_get())
+        for term in (
+            "JRN-OLD-1.001",
+            "Aurelia fixture",
+            "Journal cabinet",
+            "Mina Member",
+            "Fragile",
+        ):
+            with self.subTest(term=term):
+                results = self._results(
+                    self._admin_get(f"?period=all&search={term.replace(' ', '%20')}")
+                )
+                self.assertEqual(
+                    [row["created_at"] for row in results], [log.created_at.isoformat()]
+                )
+
+    def test_person_filter_is_admin_only_and_filters_by_full_name(self):
+        self._log(description="Member action", user=self.member)
+        self._log(description="Admin action", user=self.admin)
+        response = self._admin_get("?period=all&person=Ari%20Admin")
+        results = self._results(response)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["person"], {"name": "Ari Admin"})
+        self.assertEqual(
+            response.json()["people"], [{"name": "Ari Admin"}, {"name": "Mina Member"}]
+        )
+        personal = self._personal_get("?period=all&person=Mina%20Member")
+        self.assertEqual(personal.status_code, 400)
+
+    def test_type_filter_counts_shortcuts_and_pagination(self):
+        recorded = self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Biological measurement recorded",
+            metadata={"valeurs": {"polypes": 0}},
+        )
+        correction = self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-10",
+            metadata={
+                "modifications": {"polypes": {"avant": 2, "apres": 0}},
+            },
+        )
+        self._log(description="Generic legacy action")
+
+        all_rows = self._results(self._admin_get("?period=all&limit=1"))
+        self.assertEqual(len(all_rows), 1)
+        page = self._admin_get("?period=all&limit=1")
+        self.assertTrue(page.json()["has_more"])
+        self.assertEqual(page.json()["next_offset"], 1)
+
+        recorded_type = self._admin_get(
+            "?period=all&type=biological_measurement_recorded"
+        ).json()
+        self.assertEqual(recorded_type["total_count"], 1)
+        counts = {item["code"]: item["count"] for item in recorded_type["types"]}
+        self.assertEqual(counts["biological_measurement_recorded"], 1)
+        self.assertEqual(counts["biological_measurement_corrected"], 1)
+        recorded_row = next(
+            row
+            for row in self._results(self._admin_get("?period=all"))
+            if row["action_code"] == "biological_measurement_recorded"
+        )
+        self.assertEqual(recorded_row["details"]["polypes"], 0)
+        self.assertEqual(
+            self._admin_get("?period=all&shortcut=corrections_only").json()[
+                "total_count"
+            ],
+            1,
+        )
+        except_recorded = self._admin_get(
+            "?period=all&shortcut=all_except_recorded_measurements"
+        ).json()
+        self.assertEqual(except_recorded["total_count"], 2)
+        codes = {row["action_code"] for row in except_recorded["results"]}
+        self.assertNotIn("biological_measurement_recorded", codes)
+        self.assertIn("biological_measurement_corrected", codes)
+        self.assertIn("legacy_generic", codes)
+        self.assertNotEqual(recorded.pk, correction.pk)
+
+    def test_timezone_period_boundaries_and_default_last_seven_days(self):
+        from datetime import timedelta
+
+        start = datetime(2026, 12, 1, 8, tzinfo=datetime_timezone.utc)
+        end = datetime(2026, 12, 3, 8, tzinfo=datetime_timezone.utc)
+        included_start = self._log(description="Included start", created_at=start)
+        self._log(
+            description="Excluded before", created_at=start - timedelta(seconds=1)
+        )
+        included_end_day = self._log(
+            description="Included final instant", created_at=end - timedelta(seconds=1)
+        )
+        self._log(description="Excluded end", created_at=end)
+
+        response = self._admin_get(
+            "?period=custom&from=2026-12-01&to=2026-12-02&timezone=America%2FLos_Angeles"
+        )
+        ids = {row["created_at"] for row in self._results(response)}
+        self.assertEqual(
+            ids,
+            {
+                included_start.created_at.isoformat(),
+                included_end_day.created_at.isoformat(),
+            },
+        )
+        self.assertEqual(response.json()["timezone"], "America/Los_Angeles")
+
+        now = datetime(2026, 12, 14, 12, tzinfo=datetime_timezone.utc)
+        with patch("apps.audit.journal_api.timezone.now", return_value=now):
+            default = self._admin_get()
+        self.assertEqual(default.json()["period"], "7d")
+        self.assertEqual(default.json()["total_count"], 0)
+        self.assertEqual(
+            self._admin_get("?period=this_month&timezone=UTC").json()["period"],
+            "this_month",
+        )
+        self.assertEqual(
+            self._admin_get("?period=30d&timezone=UTC").json()["period"], "30d"
+        )
+
+    def test_named_periods_include_their_calendar_day_boundaries(self):
+        now = datetime(2026, 12, 14, 12, tzinfo=datetime_timezone.utc)
+        included_30d_start = self._log(
+            description="Thirty-day lower boundary",
+            created_at=datetime(2026, 11, 15, 0, tzinfo=datetime_timezone.utc),
+        )
+        self._log(
+            description="Before thirty-day lower boundary",
+            created_at=datetime(2026, 11, 14, 23, 59, tzinfo=datetime_timezone.utc),
+        )
+        included_month_start = self._log(
+            description="Month lower boundary",
+            created_at=datetime(2026, 12, 1, 0, tzinfo=datetime_timezone.utc),
+        )
+        included_7d_start = self._log(
+            description="Seven-day lower boundary",
+            created_at=datetime(2026, 12, 8, 0, tzinfo=datetime_timezone.utc),
+        )
+        included_today = self._log(
+            description="Today boundary",
+            created_at=datetime(2026, 12, 14, 23, 59, tzinfo=datetime_timezone.utc),
+        )
+
+        with patch("apps.audit.journal_api.timezone.now", return_value=now):
+            seven_days = self._admin_get("?period=7d&timezone=UTC").json()
+            thirty_days = self._admin_get("?period=30d&timezone=UTC").json()
+            this_month = self._admin_get("?period=this_month&timezone=UTC").json()
+
+        self.assertEqual(seven_days["total_count"], 2)
+        self.assertEqual(thirty_days["total_count"], 4)
+        self.assertEqual(this_month["total_count"], 3)
+        self.assertIn(
+            included_30d_start.created_at.isoformat(),
+            {row["created_at"] for row in thirty_days["results"]},
+        )
+        self.assertIn(
+            included_month_start.created_at.isoformat(),
+            {row["created_at"] for row in this_month["results"]},
+        )
+        self.assertIn(
+            included_7d_start.created_at.isoformat(),
+            {row["created_at"] for row in seven_days["results"]},
+        )
+        self.assertIn(
+            included_today.created_at.isoformat(),
+            {row["created_at"] for row in seven_days["results"]},
+        )
+
+    def test_technical_rows_are_never_projected_into_either_journal(self):
+        for action, kind, description in (
+            (AuditLog.Action.LOGIN, "account", "Failed login attempt"),
+            (AuditLog.Action.SCAN, "box", "QR scan of JRN-AAA-1.001"),
+            (AuditLog.Action.VIEW, "box", "Box opened: JRN-AAA-1.001"),
+            (AuditLog.Action.VIEW, "box_reader_share", "Shared Box data served"),
+        ):
+            self._log(action=action, object_type=kind, description=description)
+        self.assertEqual(self._results(self._admin_get("?period=all")), [])
+        self.assertEqual(self._results(self._personal_get("?period=all")), [])
+        self.assertEqual(AuditJournalProjection.objects.count(), 4)
+        self.assertFalse(
+            AuditJournalProjection.objects.filter(admin_visible=True).exists()
+        )
+
+    def test_missing_author_and_explicit_legacy_import_labels(self):
+        self._log(
+            user=None,
+            description="Sensitive raw text should stay private",
+            metadata={"email": "hidden@example.invalid", "token": "not-public"},
+        )
+        self._log(
+            action=AuditLog.Action.IMPORT,
+            object_type="database",
+            object_id="legacy-import",
+            user=None,
+            description="Historical data restored from the verified backup",
+            metadata={"source_backup_sha256": "a" * 64},
+        )
+        response = self._admin_get("?period=all").json()
+        rows = {row["action_code"]: row for row in response["results"]}
+        self.assertEqual(
+            rows[GENERIC_ACTION]["person"], {"label_key": "auditPersonUnknownAuthor"}
+        )
+        self.assertEqual(
+            rows["historical_data_restored"]["person"],
+            {"label_key": "auditPersonLegacyImport"},
+        )
+        serialized = json.dumps(response)
+        for forbidden in (
+            "hidden@example.invalid",
+            "Sensitive raw text should stay private",
+            "not-public",
+            "metadata",
+            "object_id",
+            "organization_id",
+        ):
+            self.assertNotIn(forbidden, serialized)
+
+    def test_restore_without_a_well_formed_checksum_is_generic(self):
+        self._log(
+            action=AuditLog.Action.IMPORT,
+            object_type="database",
+            object_id="legacy-import",
+            user=None,
+            description="Historical data restored from the verified backup",
+            metadata={"source_backup_sha256": "a" * 63},
+        )
+
+        row = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(row["action_code"], GENERIC_ACTION)
+        self.assertEqual(row["person"], {"label_key": "auditPersonUnknownAuthor"})
+
+    def test_dna_proof_link_only_exposes_current_active_scoped_proof(self):
+        url = "https://example.invalid/journal-proof"
+        BoxDnaValidation.objects.create(
+            box=self.box,
+            evidence_url=url,
+            created_by=self.admin,
+            updated_by=self.admin,
+        )
+        self._log(
+            action=AuditLog.Action.CREATION,
+            description="DNA validation added",
+            metadata={
+                "event": "box_dna_validation_added",
+                "after": {"evidence_url": url},
+            },
+        )
+        self._log(
+            action=AuditLog.Action.CREATION,
+            object_type="box",
+            object_id=self.foreign_box.global_code,
+            organization=self.organization,
+            description="Foreign box proof is not resolvable",
+            metadata={
+                "event": "box_dna_validation_added",
+                "after": {"evidence_url": url},
+            },
+        )
+        rows = self._results(self._admin_get("?period=all"))
+        proof_rows = [
+            row for row in rows if row["action_code"] == "box_dna_validation_added"
+        ]
+        self.assertEqual(len(proof_rows), 1)
+        self.assertEqual(
+            proof_rows[0]["proof_link"],
+            {"href": url, "label_key": "dnaEvidenceLabel"},
+        )
+        generic = next(row for row in rows if row["action_code"] == GENERIC_ACTION)
+        self.assertIsNone(generic["box"])
+        self.assertNotIn(self.foreign_box.global_code, json.dumps(generic))
+
+        BoxDnaValidation.objects.filter(box=self.box).update(
+            revoked_at=datetime.now(datetime_timezone.utc), revoked_by=self.admin
+        )
+        revoked_rows = self._results(self._admin_get("?period=all"))
+        self.assertIsNone(
+            next(
+                row
+                for row in revoked_rows
+                if row["action_code"] == "box_dna_validation_added"
+            )["proof_link"]
+        )
+
+    def test_correction_comparison_uses_evidence_and_reports_missing_comparison(self):
+        available = self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-10",
+            metadata={"modifications": {"polypes": {"avant": 7, "apres": 0}}},
+        )
+        unavailable = self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-11",
+            metadata={"modifications": {"polypes": {}}},
+        )
+        rows = self._results(self._admin_get("?period=all"))
+        by_time = {row["created_at"]: row for row in rows}
+        first = by_time[available.created_at.isoformat()]
+        second = by_time[unavailable.created_at.isoformat()]
+        self.assertEqual(
+            first["comparison"],
+            {"available": True, "before": {"polypes": 7}, "after": {"polypes": 0}},
+        )
+        self.assertEqual(
+            second["comparison"],
+            {"available": False, "label_key": "auditComparisonUnavailable"},
+        )
+        self.assertEqual(second["details"], {})
+        self.assertEqual(first["details"]["polypes"], {"before": 7, "after": 0})
+
+    def test_api_payload_never_contains_email_description_metadata_or_internal_ids(
+        self,
+    ):
+        self._log(
+            description="Private description hidden@example.invalid",
+            metadata={
+                "email": "metadata@example.invalid",
+                "secret_id": 78123,
+                "valeurs": {"polypes": 0, "note": "Safe note"},
+            },
+        )
+        payload = self._admin_get("?period=all").json()
+        encoded = json.dumps(payload)
+        for forbidden in (
+            "hidden@example.invalid",
+            "metadata@example.invalid",
+            "Private description",
+            "secret_id",
+            "78123",
+            "object_id",
+            "organization_id",
+        ):
+            self.assertNotIn(forbidden, encoded)
+        row = payload["results"][0]
+        self.assertEqual(row["details"], {})
+        self.assertNotIn("email", row)
+        self.assertNotIn("description", row)
+        self.assertNotIn("id", row)
+
+    def test_box_link_uses_current_public_code_and_preserves_former_code(self):
+        log = self._log(object_id="JRN-OLD-1.001", description="Historical box action")
+        row = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(
+            row["box"],
+            {
+                "code": "JRN-AAA-1.001",
+                "href": "/boxes/JRN-AAA-1.001",
+                "formerly": "JRN-OLD-1.001",
+                "species": "Aurelia fixture",
+            },
+        )
+        self.assertNotIn('"id"', json.dumps(row))
+        self.assertTrue(AuditJournalProjection.objects.filter(audit=log).exists())
+
+    def test_legacy_fixture_patterns_classify_only_to_catalogue_or_generic(self):
+        cases = load_legacy_audit_cases()
+        outcomes = {}
+        for case in cases:
+            log = AuditLog(**case.row)
+            code = _classification(log)
+            outcomes[case.label] = code
+            self.assertTrue(code in ACTIONS or code == GENERIC_ACTION, case.label)
+
+        expected = {
+            "measurement-entry": "biological_measurement_recorded",
+            "measurement-box-creation": "initial_biological_measurement_recorded",
+            "qr-scan": "box_qr_scanned",
+            "box-view": "box_opened",
+            "zone-create": "location_created",
+            "manual-temperature": "manual_temperature_recorded",
+            "manual-salinity-create": "manual_salinity_recorded",
+            "manual-salinity-update": "manual_salinity_corrected",
+            "probe-create": "probe_created",
+            "member-create": "member_access_created",
+            "legacy-correction-box-row": "historical_record_reassigned",
+            "transfer-v1-import": "box_transfer_imported",
+            "legacy-alert-resolved": GENERIC_ACTION,
+        }
+        for label, code in expected.items():
+            with self.subTest(label=label):
+                self.assertEqual(outcomes[label], code)
+
+    def test_projection_rows_reject_mutation_and_deletion(self):
+        self._log(description="Immutable projection row")
+        self._results(self._admin_get("?period=all"))
+        projection = AuditJournalProjection.objects.get()
+        projection.action_code = "tampered"
+        with self.assertRaises(DjangoValidationError):
+            projection.save()
+        with self.assertRaises(DjangoValidationError):
+            projection.delete()
+        with self.assertRaises(DjangoValidationError):
+            AuditJournalProjection.objects.filter(pk=projection.pk).update(
+                action_code="tampered"
+            )
+        with self.assertRaises(DjangoValidationError):
+            AuditJournalProjection.objects.filter(pk=projection.pk).delete()

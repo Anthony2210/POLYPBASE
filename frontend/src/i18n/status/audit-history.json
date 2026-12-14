@@ -5131,5 +5131,19 @@
       "source_sha256": "61d6dc916967e50c800c7f5d83d5ac1f0ab5c5d9fc77b4d7ebe02861d7a2a13d",
       "reviewer": "japanese-reviewer"
     }
+  },
+  "auditActionLegacyGenericText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
+    }
   }
 }

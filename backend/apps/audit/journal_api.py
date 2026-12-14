@@ -1,0 +1,403 @@
+"""Authorized catalogue projections for the administration and personal journals."""
+
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from urllib.parse import quote
+
+from django.db.models import Count, Q
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+
+from apps.accounts.permissions import (
+    get_active_admin_organization_ids,
+    get_required_active_organization_from_request,
+    user_is_org_admin,
+)
+
+from .catalogue import load_manifest
+from .models import AuditJournalProjection
+from .proof_links import project_dna_proof_link
+from .services import parse_audit_pagination
+from .journal_projection import (
+    ACTIONS,
+    GENERIC_ACTION,
+    _safe_box_code,
+    _safe_text,
+    ensure_journal_projections,
+)
+
+MANIFEST = load_manifest()
+GROUPS = MANIFEST["groups"]
+VISIBLE_CODES = {
+    code: action
+    for code, action in ACTIONS.items()
+    if "admin" in action["journals"] or "personal" in action["journals"]
+}
+
+
+def _required_date(value, name):
+    try:
+        parsed = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValidationError({name: "Use an ISO date (YYYY-MM-DD)."}) from None
+    if parsed.isoformat() != value:
+        raise ValidationError({name: "Use an ISO date (YYYY-MM-DD)."})
+    return parsed
+
+
+def _period_bounds(params, display_zone):
+    period = params.get("period", "7d")
+    if period not in {"7d", "30d", "this_month", "all", "custom"}:
+        raise ValidationError({"period": "Unsupported period."})
+    if period == "all":
+        if params.get("from") or params.get("to"):
+            raise ValidationError({"period": "Do not combine all with from/to."})
+        return None, None, period
+
+    today = timezone.now().astimezone(display_zone).date()
+    if period == "7d":
+        first_day = today - timedelta(days=6)
+        last_day = today
+    elif period == "30d":
+        first_day = today - timedelta(days=29)
+        last_day = today
+    elif period == "this_month":
+        first_day = today.replace(day=1)
+        last_day = today
+    else:
+        first_day = _required_date(params.get("from"), "from")
+        last_day = _required_date(params.get("to"), "to")
+        if last_day < first_day:
+            raise ValidationError({"to": "Must be on or after from."})
+
+    start = datetime.combine(first_day, time.min, tzinfo=display_zone)
+    end = datetime.combine(last_day + timedelta(days=1), time.min, tzinfo=display_zone)
+    return start, end, period
+
+
+def _parse_types(raw):
+    if not raw:
+        return None
+    selected = [part.strip() for part in raw.split(",") if part.strip()]
+    allowed = set(VISIBLE_CODES) | {GENERIC_ACTION}
+    invalid = sorted(set(selected) - allowed)
+    if invalid:
+        raise ValidationError({"type": "Unknown action type."})
+    return set(selected)
+
+
+def _base_projection_queryset(*, organization_id, actor, journal):
+    queryset = AuditJournalProjection.objects.filter(
+        audit__organization_id=organization_id,
+    )
+    if actor is not None:
+        queryset = queryset.filter(audit__user_id=actor.pk, personal_visible=True)
+    elif journal == "admin":
+        queryset = queryset.filter(admin_visible=True)
+    else:
+        queryset = queryset.filter(personal_visible=True)
+    queryset = queryset.filter(
+        Q(box__isnull=True) | Q(box__organization_id=organization_id),
+        Q(location__isnull=True) | Q(location__organization_id=organization_id),
+    )
+    return queryset
+
+
+def _apply_period(queryset, start, end):
+    if start is not None:
+        queryset = queryset.filter(audit__created_at__gte=start)
+    if end is not None:
+        queryset = queryset.filter(audit__created_at__lt=end)
+    return queryset
+
+
+def _apply_search(queryset, search):
+    for term in search.split():
+        queryset = queryset.filter(
+            Q(search_text__icontains=term)
+            | Q(box__global_code__icontains=term)
+            | Q(box__previous_global_code__icontains=term)
+            | Q(box__strain__species__scientific_name__icontains=term)
+            | Q(location__name__icontains=term)
+            | Q(author_name__icontains=term)
+        )
+    return queryset
+
+
+def _apply_shortcut(queryset, shortcut):
+    if shortcut == "all":
+        return queryset
+    if shortcut == "corrections_only":
+        return queryset.filter(is_correction=True)
+    if shortcut == "all_except_recorded_measurements":
+        return queryset.filter(hides_recorded_measurement=False)
+    raise ValidationError({"shortcut": "Unsupported shortcut."})
+
+
+def _people_options(queryset):
+    people = (
+        queryset.exclude(author_name="")
+        .values_list("author_name", flat=True)
+        .distinct()
+        .order_by("author_name")
+    )
+    result = []
+    for value in people:
+        name = " ".join(value.split()) if isinstance(value, str) else ""
+        if name and name not in result:
+            result.append(name)
+    return [{"name": name} for name in result]
+
+
+def _catalogue_types(journal, counts):
+    result = []
+    for group in GROUPS:
+        group_actions = sorted(
+            (
+                action
+                for action in ACTIONS.values()
+                if action["group"] == group["code"] and journal in action["journals"]
+            ),
+            key=lambda action: action["order"],
+        )
+        for action in group_actions:
+            result.append(
+                {
+                    "code": action["code"],
+                    "group": action["group"],
+                    "sentence_key": action["sentence_key"],
+                    "count": counts.get(action["code"], 0),
+                }
+            )
+    result.append(
+        {
+            "code": GENERIC_ACTION,
+            "group": "references",
+            "sentence_key": "auditActionLegacyGenericText",
+            "count": counts.get(GENERIC_ACTION, 0),
+        }
+    )
+    return result
+
+
+def _safe_comparison(value):
+    if not isinstance(value, dict) or value.get("available") is not True:
+        return {"available": False, "label_key": "auditComparisonUnavailable"}
+    return {
+        "available": True,
+        "before": value.get("before", {}),
+        "after": value.get("after", {}),
+    }
+
+
+def _row_projection(projection, *, request, organization_id):
+    log = projection.audit
+    action = ACTIONS.get(projection.action_code)
+    facts = dict(projection.facts or {})
+    code = projection.action_code
+    sentence_key = action["sentence_key"] if action else "auditActionLegacyGenericText"
+    if action:
+        required = action.get("sentence_facts", list(action["facts"]))
+        if any(name not in facts for name in required):
+            sentence_key = (
+                action.get("fallback_sentence_key") or "auditActionLegacyGenericText"
+            )
+            if sentence_key == "auditActionLegacyGenericText":
+                code = GENERIC_ACTION
+                action = None
+                facts = {}
+        movement = facts.get("movementKind")
+        variants = action.get("sentence_variants", {}) if action else {}
+        if movement in variants:
+            sentence_key = variants[movement]
+
+    person_name = projection.author_name or None
+    if projection.legacy_import:
+        person = {"label_key": "auditPersonLegacyImport"}
+    elif person_name:
+        person = {"name": person_name}
+    else:
+        person = {"label_key": "auditPersonUnknownAuthor"}
+
+    box_payload = None
+    box = projection.box
+    if box is not None and box.organization_id == organization_id:
+        current_code = _safe_box_code(box.global_code)
+        if current_code:
+            former = _safe_box_code(box.previous_global_code)
+            if log.object_type == "box" and log.object_id != box.global_code:
+                former = _safe_box_code(log.object_id) or former
+            box_payload = {
+                "code": current_code,
+                "href": f"/boxes/{quote(current_code, safe='')}",
+                "formerly": former if former and former != current_code else None,
+                "species": _safe_text(box.strain.species.scientific_name),
+            }
+
+    proof = None
+    if (
+        code
+        in {
+            "box_dna_validation_added",
+            "box_dna_validation_updated",
+            "box_dna_validation_revoked",
+        }
+        and box_payload is not None
+    ):
+        metadata = log.metadata if isinstance(log.metadata, dict) else {}
+        after = metadata.get("after") if isinstance(metadata.get("after"), dict) else {}
+        before = (
+            metadata.get("before") if isinstance(metadata.get("before"), dict) else {}
+        )
+        href = after.get("evidence_url") or before.get("evidence_url")
+        if isinstance(href, str):
+            proof = project_dna_proof_link(
+                request=request,
+                box_id=box.pk,
+                href=href,
+            )
+
+    comparison = None
+    if action and action["correction"]:
+        comparison = _safe_comparison(projection.comparison)
+
+    return {
+        "created_at": log.created_at.isoformat(),
+        "person": person,
+        "action_code": code,
+        "group": action["group"] if action else projection.group_code,
+        "sentence_key": sentence_key,
+        "facts": facts,
+        "details": projection.detail_facts or {},
+        "box": box_payload,
+        "location": (
+            _safe_text(projection.location.name, maximum=120)
+            if projection.location
+            else None
+        ),
+        "comparison": comparison,
+        "proof_link": proof,
+    }
+
+
+def _journal_response(request, *, organization_id, journal, actor=None):
+    # This is deliberately after caller authorization and scoped by institution
+    # and (for the personal journal) the authenticated actor.
+    ensure_journal_projections(organization_id=organization_id, actor=actor)
+
+    params = request.query_params
+    if journal == "personal" and params.get("person"):
+        raise ValidationError(
+            {"person": "Person filtering is available only in administration history."}
+        )
+    try:
+        display_zone = ZoneInfo(params.get("timezone", "UTC"))
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValidationError({"timezone": "Use a valid IANA time zone."}) from None
+    start, end, period = _period_bounds(params, display_zone)
+
+    search = params.get("search", "").strip()
+    if len(search) > 200:
+        raise ValidationError({"search": "Search is limited to 200 characters."})
+    shortcut = params.get("shortcut", "all")
+    types = _parse_types(params.get("type", ""))
+    limit, offset = parse_audit_pagination(params)
+
+    base = _base_projection_queryset(
+        organization_id=organization_id,
+        actor=actor,
+        journal=journal,
+    )
+    base = _apply_period(base, start, end)
+    base = _apply_shortcut(base, shortcut)
+    if search:
+        base = _apply_search(base, search)
+
+    people_queryset = base
+    selected_person = params.get("person", "").strip()
+    if selected_person:
+        if len(selected_person) > 200:
+            raise ValidationError({"person": "Person is limited to 200 characters."})
+        base = base.filter(author_name__iexact=selected_person)
+
+    type_counts = {
+        row["action_code"]: row["count"]
+        for row in base.values("action_code").annotate(count=Count("pk"))
+    }
+    type_options = _catalogue_types(journal, type_counts)
+    if types is not None:
+        base = base.filter(action_code__in=types)
+
+    total_count = base.count()
+    page = list(
+        base.select_related(
+            "audit__user",
+            "box__strain__species",
+            "location",
+        ).order_by("-audit__created_at", "-audit_id")[offset : offset + limit + 1]
+    )
+    has_more = len(page) > limit
+    page = page[:limit]
+    results = [
+        _row_projection(
+            projection,
+            request=request,
+            organization_id=organization_id,
+        )
+        for projection in page
+    ]
+    response = {
+        "results": results,
+        "limit": limit,
+        "offset": offset,
+        "total_count": total_count,
+        "has_more": has_more,
+        "next_offset": offset + len(results) if has_more else None,
+        "period": period,
+        "timezone": display_zone.key,
+        "types": type_options,
+        "shortcuts": [
+            "all",
+            "all_except_recorded_measurements",
+            "corrections_only",
+        ],
+    }
+    if journal == "admin":
+        response["people"] = _people_options(people_queryset)
+    return Response(response)
+
+
+class AdminAuditJournalAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not user_is_org_admin(request.user):
+            raise PermissionDenied("This account cannot view the audit journal.")
+        organization_ids = get_active_admin_organization_ids(request)
+        if not organization_ids:
+            raise PermissionDenied(
+                "This account cannot view the selected institution's journal."
+            )
+        return _journal_response(
+            request,
+            organization_id=organization_ids[0],
+            journal="admin",
+        )
+
+
+class PersonalAuditJournalAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        organization = get_required_active_organization_from_request(request)
+        return _journal_response(
+            request,
+            organization_id=organization.id,
+            journal="personal",
+            actor=request.user,
+        )

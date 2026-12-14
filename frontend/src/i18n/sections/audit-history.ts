@@ -307,6 +307,11 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionLegacyGenericText: {
+    fr: 'Action enregistrée',
+    en: 'Action recorded',
+    ja: '操作を記録しました',
+  },
   auditActionImport: {
     fr: 'Import enregistré',
     en: 'Import saved',
