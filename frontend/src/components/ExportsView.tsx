@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import {
+  ApiError,
   apiDownload,
   apiGet,
   getOrganizationResourceSignal,
@@ -395,10 +396,10 @@ export default function ExportsView({
           options,
           contextSignal,
           data: null,
-          error:
-            eligibilityLoadError instanceof Error
-              ? eligibilityLoadError.message
-              : labels.eligibilityError,
+          error: getExportErrorMessage(
+            eligibilityLoadError,
+            labels.eligibilityError,
+          ),
         });
       }
     }, 120);
@@ -636,9 +637,7 @@ export default function ExportsView({
       } catch (previewLoadError) {
         if (controller.signal.aborted || isAbortError(previewLoadError)) return;
         setPreviewError(
-          previewLoadError instanceof Error
-            ? previewLoadError.message
-            : labels.previewError,
+          getExportErrorMessage(previewLoadError, labels.previewError),
         );
       } finally {
         if (!controller.signal.aborted) setIsPreviewLoading(false);
@@ -751,8 +750,7 @@ export default function ExportsView({
     } catch (downloadError) {
       setDownloadFeedback({
         query: downloadQuery,
-        error:
-          downloadError instanceof Error ? downloadError.message : labels.error,
+        error: getExportErrorMessage(downloadError, labels.error),
       });
     } finally {
       setIsDownloading(false);
@@ -1720,6 +1718,11 @@ function buildPreviewWindow(
         ? toChartDateString(addChartMonths(parseChartDate(dateTo), -6))
         : toChartDateString(addChartMonths(parseChartDate(endDate), -6))),
   };
+}
+
+function getExportErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ApiError && !error.message) return fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 function isAbortError(error: unknown) {

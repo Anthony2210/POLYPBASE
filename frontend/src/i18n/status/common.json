@@ -570,6 +570,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "commonRequestFailed": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8cc94f6fef438b56138ad9d12b1e1684f73deac1aa45eadc7074c93d8206a1ba"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8cc94f6fef438b56138ad9d12b1e1684f73deac1aa45eadc7074c93d8206a1ba"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8ad56d8a3cf3280f6e013d4127d6a4f319ff804d78790d3032ef103f930bb668"
+    }
+  },
   "commonRetry": {
     "fr": {
       "status": "validated",
