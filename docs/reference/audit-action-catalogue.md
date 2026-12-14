@@ -53,7 +53,16 @@ Build facts from an explicit allowlist of authorized domain values. A typed
 fact is not a license to copy metadata. Use public box codes, species or
 location labels, full names from authorized identities, and typed measurements.
 Never fall back to a first name, username, email, internal ID, raw description,
-or raw URL. A DNA proof, where allowed, is a separately labelled inline link.
+or raw URL. Use the writer's resolvers for model-backed labels and omit an
+unresolved optional fact. Free text is only allowed in an explicit `note`
+slot with a length limit.
+
+The three DNA actions allow an optional HTTPS `proof` fact. Only
+`project_dna_proof_link` may expose it: the viewer must be in the box's active
+institution and the same URL must still be the box's active evidence. Render
+its translated label as an inline link, with the URL only in `href`, never as
+headline, detail text, title, or fallback. Do not copy the full fact envelope
+into a response; a revoked or superseded proof stays private.
 Keep zero distinct from empty. Only explicit import provenance qualifies for
 “Legacy records migration”; missing recorded authors are “Unknown author”.
 `user IS NULL` alone is not evidence of import or authorship provenance.

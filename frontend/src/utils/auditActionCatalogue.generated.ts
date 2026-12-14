@@ -459,8 +459,17 @@ export const auditActionCatalogue = {
         "boxCode": {
           "type": "box_code",
           "required": true
+        },
+        "proof": {
+          "type": "link",
+          "required": false,
+          "label_key": "dnaEvidenceLabel",
+          "visibility": "box_dna_evidence"
         }
       },
+      "sentence_facts": [
+        "boxCode"
+      ],
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -479,8 +488,17 @@ export const auditActionCatalogue = {
         "boxCode": {
           "type": "box_code",
           "required": true
+        },
+        "proof": {
+          "type": "link",
+          "required": false,
+          "label_key": "dnaEvidenceLabel",
+          "visibility": "box_dna_evidence"
         }
       },
+      "sentence_facts": [
+        "boxCode"
+      ],
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -499,8 +517,17 @@ export const auditActionCatalogue = {
         "boxCode": {
           "type": "box_code",
           "required": true
+        },
+        "proof": {
+          "type": "link",
+          "required": false,
+          "label_key": "dnaEvidenceLabel",
+          "visibility": "box_dna_evidence"
         }
       },
+      "sentence_facts": [
+        "boxCode"
+      ],
       "correction": false,
       "comparison_kind": "none",
       "journals": [

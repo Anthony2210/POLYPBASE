@@ -61,6 +61,24 @@ test('catalogue translation guard checks the repository inventory', () => {
   checkCatalogueTranslations(manifest, readSections());
 });
 
+test('catalogue guard requires a translated link label outside the headline', () => {
+  const withLink = structuredClone(example);
+  withLink.actions[0].sentence_facts = ['value'];
+  withLink.actions[0].facts.proof = {
+    type: 'link',
+    label_key: 'dnaFixtureLabel',
+  };
+  assert.throws(
+    () => checkCatalogueTranslations(withLink, auditHistory(values)),
+    /catalogue: missing dnaFixtureLabel/,
+  );
+  const inventory = auditHistoryEntries({
+    [exampleKey]: values,
+    dnaFixtureLabel: { fr: 'Preuve', en: 'Evidence', ja: '根拠資料' },
+  });
+  checkCatalogueTranslations(withLink, inventory);
+});
+
 test('catalogue guard rejects a missing JA sentence even with a matching sidecar', () => {
   const inventory = auditHistory({ fr: values.fr, en: values.en });
   assert.throws(

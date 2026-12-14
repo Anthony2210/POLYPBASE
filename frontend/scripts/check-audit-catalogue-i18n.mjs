@@ -11,9 +11,17 @@ export function checkCatalogueTranslations(manifest, inventory) {
   const section = inventory.sections.get('audit-history');
   if (!section) throw new Error('Missing audit-history section');
 
-  function checkString(key, expected, { headline = false } = {}) {
-    const entry = section.entries.get(key);
-    if (!entry) throw new Error(`audit-history: missing ${key}`);
+  function checkString(
+    key,
+    expected,
+    { headline = false, entries = section.entries } = {},
+  ) {
+    const entry = entries.get(key);
+    if (!entry) {
+      const source =
+        entries === section.entries ? 'audit-history' : 'catalogue';
+      throw new Error(`${source}: missing ${key}`);
+    }
     for (const language of ['fr', 'en', 'ja']) {
       const label = `${key}.${language}`;
       const value = entry.values[language]?.trim();
@@ -39,6 +47,10 @@ export function checkCatalogueTranslations(manifest, inventory) {
     fallback_sentence_key,
     sentence_variants = {},
   } of manifest.actions) {
+    for (const spec of Object.values(facts)) {
+      if (spec.type === 'link')
+        checkString(spec.label_key, [], { entries: inventory.entries });
+    }
     const expected = [...sentence_facts].sort();
     checkString(sentence_key, expected, headline);
     if (fallback_sentence_key !== undefined) {

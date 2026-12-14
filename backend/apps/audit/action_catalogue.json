@@ -346,7 +346,11 @@
       "order": 13,
       "sentence_key": "auditActionBoxDnaValidationAddedText",
       "fact_schema_version": 1,
-      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "facts": {
+        "boxCode": { "type": "box_code", "required": true },
+        "proof": { "type": "link", "required": false, "label_key": "dnaEvidenceLabel", "visibility": "box_dna_evidence" }
+      },
+      "sentence_facts": ["boxCode"],
       "action": "creation",
       "object_type": "box",
       "correction": false,
@@ -360,7 +364,11 @@
       "order": 14,
       "sentence_key": "auditActionBoxDnaValidationUpdatedText",
       "fact_schema_version": 1,
-      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "facts": {
+        "boxCode": { "type": "box_code", "required": true },
+        "proof": { "type": "link", "required": false, "label_key": "dnaEvidenceLabel", "visibility": "box_dna_evidence" }
+      },
+      "sentence_facts": ["boxCode"],
       "action": "update",
       "object_type": "box",
       "correction": false,
@@ -374,7 +382,11 @@
       "order": 15,
       "sentence_key": "auditActionBoxDnaValidationRevokedText",
       "fact_schema_version": 1,
-      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "facts": {
+        "boxCode": { "type": "box_code", "required": true },
+        "proof": { "type": "link", "required": false, "label_key": "dnaEvidenceLabel", "visibility": "box_dna_evidence" }
+      },
+      "sentence_facts": ["boxCode"],
       "action": "update",
       "object_type": "box",
       "correction": false,

@@ -2,9 +2,12 @@
 
 import json
 import re
+from dataclasses import dataclass
 from functools import cache
 from math import isfinite
 from pathlib import Path
+from unicodedata import category
+from urllib.parse import urlsplit
 
 
 MANIFEST = Path(__file__).with_name("action_catalogue.json")
@@ -17,7 +20,19 @@ LABELS = frozenset(
 HEADLINE_FACT_TYPES = frozenset(
     "box_code species location person probe_code strain_code".split()
 )
-FACT_TYPES = HEADLINE_FACT_TYPES | {"value", "count", "movement_kind"}
+MODEL_FACT_TYPES = frozenset(
+    {"person", "species", "location", "probe_code", "strain_code"}
+)
+FACT_TYPES = HEADLINE_FACT_TYPES | {"value", "count", "movement_kind", "link", "note"}
+DNA_PROOF_LABEL = "dnaEvidenceLabel"
+DNA_PROOF_VISIBILITY = "box_dna_evidence"
+DNA_PROOF_CODES = frozenset(
+    {
+        "box_dna_validation_added",
+        "box_dna_validation_updated",
+        "box_dna_validation_revoked",
+    }
+)
 MOVEMENT_VARIANTS = frozenset(
     {"ordinary", "initial_location", "qualification", "reactivation"}
 )
@@ -36,6 +51,18 @@ CODE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 KEY = re.compile(r"audit[A-Z][A-Za-z0-9]*")
 PLACEHOLDER = re.compile(r"[a-z][A-Za-z0-9]*")
 DECIMAL = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+# Local IDs can outlive their allocation format: older imports have shorter
+# prefixes, mixed case, and suffixes such as .001-2 or .001-old.
+BOX_CODE = re.compile(r"\w+(?:[.-]\w+)*")
+HTTPS_AUTHORITY = re.compile(r"(?:\[[^\[\]]+\]|[^\[\]:%<>^|]+)(?::[0-9]+)?")
+
+
+@dataclass(frozen=True)
+class _ResolvedLabel:
+    """In-process evidence from a writer resolver; never part of stored JSON."""
+
+    kind: str
+    value: str
 
 
 def require(condition, path, message):
@@ -211,8 +238,39 @@ def validate_manifest(manifest):
         for name, spec in facts.items():
             fact_path = f"{path}.facts.{name}"
             require(matches(PLACEHOLDER, name), fact_path, "invalid placeholder name")
-            fields(spec, {"type", "required"}, fact_path)
+            fields(
+                spec,
+                {"type", "required"},
+                fact_path,
+                optional={"max_length", "label_key", "visibility"},
+            )
             require(member(spec["type"], FACT_TYPES), fact_path, "unknown fact type")
+            if spec["type"] == "link":
+                require(
+                    code in DNA_PROOF_CODES
+                    and name == "proof"
+                    and spec["required"] is False
+                    and spec.get("label_key") == DNA_PROOF_LABEL
+                    and spec.get("visibility") == DNA_PROOF_VISIBILITY,
+                    fact_path,
+                    "expected an optional, labelled box DNA proof link",
+                )
+            else:
+                require(
+                    not ({"label_key", "visibility"} & spec.keys()),
+                    fact_path,
+                    "label_key and visibility are only for links",
+                )
+            if spec["type"] == "note":
+                require(
+                    positive_int(spec.get("max_length")),
+                    fact_path,
+                    "notes require a positive max_length",
+                )
+            else:
+                require(
+                    "max_length" not in spec, fact_path, "max_length is only for notes"
+                )
             require(
                 type(spec["required"]) is bool,
                 fact_path,
@@ -222,6 +280,12 @@ def validate_manifest(manifest):
                 spec["type"] != "movement_kind" or name == "movementKind",
                 fact_path,
                 "movement_kind must use the movementKind fact",
+            )
+        if code in DNA_PROOF_CODES:
+            require(
+                facts.get("proof", {}).get("type") == "link",
+                path,
+                "missing DNA proof link fact",
             )
         validate_sentences(entry, keys, sentence_contracts, path)
 
@@ -253,7 +317,57 @@ def _actions_by_code():
     return {entry["code"]: entry for entry in load_manifest()["actions"]}
 
 
-def fact_matches(kind, value):
+def _has_control(value):
+    return any(category(char) == "Cc" for char in value)
+
+
+def _safe_text(value):
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and not _has_control(value)
+        and not any(marker in value for marker in ("@", "://", "\u2028", "\u2029"))
+    )
+
+
+def is_https_link(value):
+    """Check URL syntax only, not whether the caller may disclose this link."""
+    if (
+        not isinstance(value, str)
+        or len(value) > 2000
+        or any(char.isspace() or category(char) in {"Cc", "Cf"} for char in value)
+        or "\\" in value
+    ):
+        return False
+    try:
+        url = urlsplit(value)
+        _ = url.port  # The parser checks numeric syntax and range on access.
+        return (
+            url.scheme == "https"
+            and bool(url.hostname)
+            and url.username is None
+            and url.password is None
+            and matches(HTTPS_AUTHORITY, url.netloc)
+        )
+    except ValueError:
+        return False
+
+
+def fact_matches(kind, value, *, max_length=None):
+    if kind in MODEL_FACT_TYPES:
+        return (
+            type(value) is _ResolvedLabel
+            and value.kind == kind
+            and _safe_text(value.value)
+        )
+    if kind == "box_code":
+        return matches(BOX_CODE, value) and len(value) <= 100 and not value.isdecimal()
+    if kind == "link":
+        return is_https_link(value)
+    if kind == "note":
+        return (
+            positive_int(max_length) and _safe_text(value) and len(value) <= max_length
+        )
     if kind == "movement_kind":
         return member(value, MOVEMENT_KINDS)
     if kind == "count":
@@ -264,15 +378,11 @@ def fact_matches(kind, value):
             or (type(value) is float and isfinite(value))
             or matches(DECIMAL, value)
         )
-    return (
-        isinstance(value, str)
-        and bool(value.strip())
-        and not any(marker in value for marker in ("@", "://", "\r", "\n"))
-    )
+    return False
 
 
 def validate_action_facts(code, *, action, object_type, facts):
-    """Return the fact schema version for a validated code, coarse pair and payload."""
+    """Validate the coarse pair and return the schema version and JSON-native facts."""
     entry = _actions_by_code().get(code) if isinstance(code, str) else None
     require(entry is not None, "audit action", "unknown code")
     require(
@@ -282,14 +392,19 @@ def validate_action_facts(code, *, action, object_type, facts):
     )
     require(isinstance(facts, dict), code, "facts must be an object")
     expected = entry["facts"]
+    validated = {}
     for name, spec in expected.items():
         if name not in facts:
             require(not spec["required"], code, f"missing required fact {name}")
             continue
+        kind, value = spec["type"], facts[name]
         require(
-            fact_matches(spec["type"], facts[name]),
+            fact_matches(kind, value, max_length=spec.get("max_length")),
             code,
-            f"invalid fact {name}: expected {spec['type']}",
+            f"invalid fact {name}: expected {kind}",
         )
+        if kind in MODEL_FACT_TYPES:
+            value = value.value
+        validated[name] = str.__str__(value) if isinstance(value, str) else value
     require(facts.keys() <= expected.keys(), code, "unexpected facts")
-    return entry["fact_schema_version"]
+    return entry["fact_schema_version"], validated
