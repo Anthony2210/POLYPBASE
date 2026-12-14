@@ -1526,6 +1526,7 @@ export default function App() {
           `/api/boxes/by-code/${encodeURIComponent(code)}/`,
         );
         if (!isCurrentRequest()) return;
+        setData((current) => mergeBoxDetail(current, box));
         setResolvedBoxCode({ organizationId, code, boxId: box.id });
         if (box.global_code !== code) {
           replaceRoute(
@@ -1728,13 +1729,12 @@ export default function App() {
     if (activeOrganizationId == null || !data.profile) return;
 
     const requestedIds = requestedRecentBoxIdsRef.current;
-    const missingIds = recentBoxIds
-      .slice(0, recentBoxLimit)
-      .filter(
-        (boxId) =>
-          !requestedIds.has(boxId) &&
-          !data.boxes.some((box) => box.id === boxId),
-      );
+    const missingIds = [
+      ...new Set(recentBoxIds.slice(0, recentBoxLimit)),
+    ].filter(
+      (boxId) =>
+        !requestedIds.has(boxId) && !data.boxes.some((box) => box.id === boxId),
+    );
     if (!missingIds.length) return;
 
     missingIds.forEach((boxId) => {

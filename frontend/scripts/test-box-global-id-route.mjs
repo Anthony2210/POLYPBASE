@@ -108,6 +108,7 @@ function harness(path) {
     },
     data: {
       boxes: [],
+      boxDetails: {},
       profile: {
         organizations,
         memberships: organizations.map((organization) => ({ organization })),
@@ -124,6 +125,19 @@ function harness(path) {
     openBoxRequestGenerationRef: { current: 0 },
     setRoute(value) {
       context.route = value;
+    },
+    setData(value) {
+      context.data = typeof value === 'function' ? value(context.data) : value;
+    },
+    mergeBoxDetail(current, detail) {
+      return {
+        ...current,
+        boxes: [
+          ...current.boxes.filter((item) => item.id !== detail.id),
+          detail,
+        ],
+        boxDetails: { ...current.boxDetails, [detail.id]: detail },
+      };
     },
     setError(value) {
       state.error = value;
