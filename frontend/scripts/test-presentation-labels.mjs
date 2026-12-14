@@ -96,7 +96,7 @@ const expectedKeys = {
     'profileNoMembership',
     'profileAllOrganizationsAccess',
     'profilePreferences',
-    'profileActiveOrganization',
+    'workingInstitution',
     'profileDefaultOrganization',
     'profileFullAccess',
     'roleResponsable',
@@ -255,8 +255,9 @@ for (const language of ['fr', 'en']) {
 
   test(`getProfileLabels ${language} maps every key to its catalogue entry`, () => {
     const labels = builders.getProfileLabels(recorder(language).t);
+    const catalogKeyOf = { workingInstitution: 'commonWorkingInstitution' };
     for (const [key, value] of Object.entries(labels))
-      assert.equal(value, catalogues[language][key], key);
+      assert.equal(value, catalogues[language][catalogKeyOf[key] ?? key], key);
   });
 }
 

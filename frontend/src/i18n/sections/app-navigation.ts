@@ -149,11 +149,6 @@ export const appNavigation = {
     en: 'Choose an institution',
     ja: '機関を選択',
   },
-  organizationMenuTitle: {
-    fr: 'Institution de travail',
-    en: 'Working institution',
-    ja: '現在の機関',
-  },
   pageLoadErrorTitle: {
     fr: 'Page indisponible',
     en: 'Page unavailable',

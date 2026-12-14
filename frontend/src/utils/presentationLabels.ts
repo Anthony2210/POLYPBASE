@@ -7,7 +7,7 @@ function fillCount(template: string, count: number) {
 export function getBoxInsightsLabels(t: Translator) {
   return {
     chartEmpty: t('chartEmpty'),
-    chartTitle: t('boxRecordsTrend'),
+    chartTitle: t('chartTitle'),
     children: t('children'),
     close: t('close'),
     ephyraeFull: t('ephyraeCountLabel'),
@@ -65,7 +65,7 @@ export function getProfileLabels(t: Translator) {
     profileNoMembership: t('profileNoMembership'),
     profileAllOrganizationsAccess: t('profileAllOrganizationsAccess'),
     profilePreferences: t('profilePreferences'),
-    profileActiveOrganization: t('profileActiveOrganization'),
+    workingInstitution: t('commonWorkingInstitution'),
     profileDefaultOrganization: t('profileDefaultOrganization'),
     profileFullAccess: t('profileFullAccess'),
     roleResponsable: t('roleResponsable'),

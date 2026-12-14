@@ -9,6 +9,11 @@ export const common = {
     en: 'Cancel',
     ja: 'キャンセル',
   },
+  chartTitle: {
+    fr: 'Évolution des relevés',
+    en: 'Records trend',
+    ja: '飼育データの推移',
+  },
   close: {
     fr: 'Fermer',
     en: 'Close',
@@ -218,6 +223,11 @@ export const common = {
     fr: 'Réessayer',
     en: 'Try again',
     ja: '再試行',
+  },
+  commonWorkingInstitution: {
+    fr: 'Institution de travail',
+    en: 'Working institution',
+    ja: '所属機関',
   },
   createdOn: {
     fr: 'Créée le',

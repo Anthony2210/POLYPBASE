@@ -44,11 +44,6 @@ export const boxSheet = {
     en: 'This box does not exist in the loaded data.',
     ja: '読み込んだデータに、この容器は見つかりません。',
   },
-  boxRecordsTrend: {
-    fr: 'Évolution des relevés',
-    en: 'Records trend',
-    ja: '飼育データの推移',
-  },
   boxSalinityShort: {
     fr: 'Sal. boîte',
     en: 'Box sal.',
@@ -88,11 +83,6 @@ export const boxSheet = {
     fr: 'Début de la période affichée',
     en: 'Start of displayed period',
     ja: '表示期間の開始日',
-  },
-  chartTitle: {
-    fr: 'Évolution des relevés',
-    en: 'Records trend',
-    ja: '測定値の推移',
   },
   chartTotalPeriod: {
     fr: 'Période totale',

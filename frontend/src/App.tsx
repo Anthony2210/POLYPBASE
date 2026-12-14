@@ -3253,7 +3253,7 @@ export default function App() {
           {isOrganizationMenuOpen && selectableOrganizations.length > 1 ? (
             <div className="organization-menu" role="menu">
               <p className="organization-menu-title">
-                {t('organizationMenuTitle')}
+                {t('commonWorkingInstitution')}
               </p>
               {selectableOrganizations.map((organization) => {
                 const role = getMembershipRoleLabel(

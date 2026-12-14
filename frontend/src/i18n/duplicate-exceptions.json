@@ -192,10 +192,6 @@
       "reason": "Distinct contexts (top-level navigation tab identifier vs box-sheet tracking status prefix)."
     },
     {
-      "keys": ["boxRecordsTrend", "chartTitle"],
-      "reason": "Different Japanese (飼育データの推移 vs 測定値の推移); pending product owner review."
-    },
-    {
       "keys": ["confirmDetailTargetLocation", "moveDialogNewZone"],
       "reason": "Different Japanese (新しい設置場所 vs 移動先の設置場所); pending product owner review."
     },
@@ -210,10 +206,6 @@
     {
       "keys": ["movementOrigin", "speciesStrainOrigin"],
       "reason": "Different Japanese (移動元 vs 由来) and distinct domain meanings (movement origin vs strain provenance); pending product owner review."
-    },
-    {
-      "keys": ["organizationMenuTitle", "profileActiveOrganization"],
-      "reason": "Different Japanese (現在の機関 vs 所属機関); pending product owner review."
     },
     {
       "keys": ["pilotageActionsHeading", "profileActionsTitle"],
