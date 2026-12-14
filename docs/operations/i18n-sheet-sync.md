@@ -1,162 +1,146 @@
 # i18n sheet sync
 
-The repository is the source of truth for frontend FR/EN/JA text and review
-status. See [Terminology and i18n](../reference/terminology-i18n.md#frontend-review-workflow)
-for section files, review records, and source hashes. The live workbook has not
-been verified for this rollout. Keep automation disabled until the archive and
-copy checks below are complete.
+The repository is the source of truth for frontend FR/EN/JA text and review status.
+Keep live automation disabled until the workbook copy rehearsal is complete.
+See [Terminology and i18n](../reference/terminology-i18n.md#frontend-review-workflow).
 
-## Workbook layout and sync
+## Workbook layout
 
-| Tab | What sync does | What reviewers edit |
-|---|---|---|
-| `Traductions i18n` | Rebuilds the frontend catalog with one row per key. This is the only translation review tab. The main tab freezes the header and the first two columns, groups rows by section, and provides FR, EN, and JA status dropdowns. | FR (`C`), EN (`E`), or JA (`H`) for wording; `D`, `F`, or `I` for its status; `G` (`Correction`) for free remarks. |
-| `Sections` | Rebuilds descriptions, ranges, and progress. Progress counts non-empty translations marked `Fait` against all keys in the section. Empty sections have blank ranges and `0%` progress. | `Remarques` only. Sync matches them by exact French section name, not row number. |
-| `Traductions i18n (sauvegarde)` | Keeps one hidden generation: a copy of the main tab immediately before the latest rebuild, when a main tab already exists. The next sync replaces it. It stays in the private workbook. | Nothing. |
+| Tab | Reviewer | Source | Editable columns |
+|---|---|---|---|
+| `🇯🇵 To review` | Japanese | English | OK, Text to edit, Note |
+| `🇬🇧 To review` | English | French | OK, Text to edit, Note |
+| `🇫🇷 À relire` | Product owner | — | OK, Texte à modifier, Note |
 
-Section order comes from the human-maintained list of slugs in
-[`sheet-section-order.json`](../../frontend/src/i18n/sheet-section-order.json).
-Unlisted sections go last, sorted by slug. Names and descriptions come from
-[`sheet-sections.json`](../../frontend/src/i18n/sheet-sections.json). Within
-sections, sync uses the archive's key order and appends unlisted keys in sorted
-order. It also reads the archive's column widths for the main tab. It prefers
-`Traductions i18n (archive 2026-11, avant bot)` and accepts the older short title
-`Traductions i18n (archive 2026-11)` as a fallback. Sync does not mutate either
-the archive or `Glossaire`. It does not rebuild Django rows.
+The columns are decision, where in the app, source (English and Japanese tabs
+only), editable text, length / max, and note. Instructions are in English on
+the Japanese and English tabs and in French on the French tab. The counter shows
+rows still awaiting a decision. Length updates on edit and turns red above the
+copy lint limit of 60 characters for labels or 140 characters for help text.
 
-Before removing the legacy `À vérifier` and `À vérifier (sauvegarde)` tabs,
-sync migrates pending review work. It uses the legacy queue first, with its
-backup as a fallback for matching keys. It moves legacy proposed wording into
-the appropriate language column and carries remarks into `F`. If decisions
-conflict or reviewer work cannot be matched safely, reconcile them before
-retrying. Pending text is kept by key; if its source changes, the status resets
-to `À vérifier` so a reviewer can check that text against the new source.
+The queue sorts by section priority (`daily`, `administration`, then `rare`) in
+[`sheet-sections.json`](../../frontend/src/i18n/sheet-sections.json), then by
+[`sheet-section-order.json`](../../frontend/src/i18n/sheet-section-order.json),
+then by key. Screen headings mark consecutive rows with the same screen label
+in a section. The bot looks up each key’s source-file usages in the bilingual
+[`sheet-screens.json`](../../frontend/src/i18n/sheet-screens.json) component map.
+Unmapped usages use the localized section title. Multiple screens can appear on one row.
 
-Sync protects the working tab for the bot alone, rechecks its inputs, and
-aborts if protection cannot be acquired or the inputs changed. It releases the
-protection even on failure. The next Actions run removes protections left by a
-crashed Actions run; local runs wait 30 minutes before taking over a leftover
-lock. Do not overlap local applies with automation. Workbook owners still bypass
-Sheets protection and must pause edits during sync; so should anyone editing
-`Sections` or the legacy tabs during migration.
+`Traductions i18n` is the protected full reference. It keeps archive key order
+and column widths where available. `Sections` keeps section ranges, progress,
+and editable section remarks. The hidden `Traductions i18n (sauvegarde)` preserves
+the pre-write reference for one sync cycle. Sync leaves `Glossaire` and the
+archive tabs untouched and does not rebuild Django rows.
 
-One atomic batch backs up the old main tab, rebuilds the layout, and removes the
-legacy review tabs. Only generated progress cells are formulas. Removed keys
-with reviewer work or an unknown review history move to `Retirées de l'app` and
-are never imported or deleted by the bot. If recovery is needed, pause
-sync and inspect the hidden backup before it is replaced. Preserve cell notes
-when recovering pending reviews; a values-only copy drops their baseline.
+## Migration and protection
+
+On the first sync, the bot matches edited text, unimported `Fait` decisions, and
+remarks by key. A valid approval carries over as checked. An old or unproven
+approval carries over for recheck. The old shared remark is copied into each
+language’s note, and the original stays in the reference. If the older
+`À vérifier` queue exists, sync reconciles it before removing it. Conflicts
+and unmatched work abort the rebuild. Reconcile them privately before retrying.
+After migration, removed keys with reviewer work move to `Retirées de l'app`
+in the reference. Retired entries are excluded from import.
+
+The bot temporarily locks all existing tabs it will update, replace, or delete,
+then rechecks the inputs. A change or lock failure aborts the rebuild. The batch
+is atomic and the bot releases temporary locks on failure. The next serialized
+Actions run clears a crashed Actions lock. Local sync waits 30 minutes before
+taking over a leftover lock. Keep local applies and automation separate.
+**Workbook owners bypass protection. Pause all edits during a sync.** Preserve
+cell notes when copying or recovering reviewer rows because notes on the screen
+column contain their identity and baseline.
 
 ## Reviewer workflow
 
-1. In `Traductions i18n`, review or correct wording directly in FR (`C`), EN (`E`), or JA (`H`); keep keys and bot notes intact.
-2. Set the matching status (`D`, `F`, or `I`) to `À vérifier` before an unfinished edit, `Fait` after review, or `Refusé` to decline.
-3. A French correction imported as `Fait` sends that key’s EN and JA back to `À vérifier`.
-4. Use `G` (`Correction`) for remarks only. Remarks stay in the workbook and are never imported.
-5. Keep placeholders unchanged; do not enter formulas, text starting with `=`, or middle dots.
+1. Open your language’s tab and check the wording against the source, where
+   shown. Keep placeholders intact and avoid formulas and middle dots.
+2. Edit the text in place and tick **OK** in the English or Japanese tab when
+   you finish. In French, choose **OK** to approve or **À supprimer** to ask
+   for removal. A removal request lists the key and its repository usages in
+   the draft PR for an agent to review. Import never deletes code.
+3. Leave an unfinished edit unchecked. Sync keeps it by key and retains notes
+   even after an approved row leaves the queue. Notes stay in the workbook.
+4. After the approved import merges, the next nightly or manual sync removes
+   completed rows. A changed source resets the affected decision and preserves
+   the edited text for another review.
 
 ## Import and publication
 
-The bot's private notes on `C`, `E`, and `H` store the baseline for each key and
-language: exact source and translation hashes, plus the exported status. EN is
-reviewed against FR and JA against EN. Import rejects approval against an old
-source; a missing or invalid baseline cannot authorize an import. When the
-source changes, review the retained text again and mark it `Fait` only after
-checking the new source. A retired key is reported as moved or removed, never
-applied to its replacement. Review the replacement on its own row.
+The protected notes on the screen column store the key, language, and the exact
+source and target hashes from export. English approval requires the current French
+source. Japanese approval requires the current English source and unchanged French
+context. A French correction resets both dependent reviews. Approvals against an old
+baseline or against a source changing in the same import are skipped.
 
-1. **i18n sheet import** runs Mondays at 07:23 UTC or on manual dispatch from
-   `main` when automation is enabled. It reads `Traductions i18n` using the
-   read-only Sheets scope, skips column `G`, and runs `import --sheet --apply`
-   against the checkout. If rows are refused, it publishes nothing.
-2. If there are Git changes, it pushes `i18n/import-YYYYMMDD` (UTC), records
-   bot provenance on the exact commit, and opens a **draft** PR against `main`
-   using `GITHUB_TOKEN`. The PR summary lists keys and languages, not remarks
-   or correction text. **Accepted replacement text is visible in the public PR
-   diff.** No diff means no branch or PR. If an import PR for the day already exists
-   or an earlier import PR is still open, the bot leaves it alone.
-3. For previously validated wording, the import exception requires verified bot
-   provenance, a fingerprint of the exact approved replacement, the matching
-   reviewer role, and a current source hash. Other edits return to `ai`, except
-   for the [existing exact-match Japanese exception](../reference/terminology-i18n.md#frontend-review-workflow).
-4. The product owner reviews the diff, marks the PR **Ready for review** to
-   trigger CI, and merges only after the required checks pass. The push to
-   `main` runs **i18n sheet sync**, which reflects the merged text and status in
-   the main tab.
+1. **i18n sheet import** runs Mondays at 07:23 UTC and on manual dispatch. The
+   read-only Sheets request fetches decisions, row identity, and target text from the
+   three reviewer tabs. A refused entry prevents publication.
+2. The bot opens a draft against `main` for eligible translation changes or valid
+   removal requests. The draft summary includes keys and languages and, for removals,
+   repository usage locations. **Accepted replacement text is public in the PR diff.**
+   If a dated or earlier open import PR exists, the bot leaves it alone.
+3. The product owner reviews the diff and confirms exact-head bot provenance before
+   marking the draft ready. Edits to previously validated wording still require the
+   matching reviewer role, current source hash, and exact replacement fingerprint.
+4. **i18n sheet sync** runs nightly at 02:23 UTC (03:23 or 04:23 in Paris) and
+   on manual dispatch.
 
-## Product owner: archive and test before enabling
+## Product owner rehearsal on a copy
 
-1. **Leave `I18N_SHEET_AUTOMATION_ENABLED` unset or `false`.** Before the first
-   rebuild, duplicate the original `Traductions i18n` tab by hand and name the
-   duplicate exactly `Traductions i18n (archive 2026-11, avant bot)`. Confirm
-   the Django rows, old correction cells, key order, and widths are present.
-   If you need Django section descriptions or remarks, archive a copy of the
-   old `Sections` tab separately. Retain the archive after migration; the hidden
-   backup is not a substitute for it.
-2. **Rehearse on a copy of the workbook.** From `frontend/` in a clean checkout,
-   run `npm ci` and pass the [offline checks](#offline-checks) first. Share only
-   the copy with the test account as needed. For an authorized
-   rehearsal, set `GOOGLE_APPLICATION_CREDENTIALS` to an existing local
-   service-account key path and `I18N_SHEET_SPREADSHEET_ID` to the **copy's**
-   ID in the local process only. Run `npm run i18n:sheet-sync -- export --apply`.
-   Check key order, widths, grouping, progress formulas, pending texts and
-   remarks, the hidden backup, legacy tab removal, and the untouched archive
-   and glossary. Edit a test FR, EN, or JA cell, mark it `Fait`, and run
-   `npm run i18n:sheet-sync -- import --sheet --dry-run` privately. Check that
-   the planned import does not take remarks and does not change the workbook.
-   Use a disposable checkout to test import `--apply`. Do not commit trial data,
-   upload snapshots, or create a GitHub secret for this rehearsal.
-3. **Configure GitHub.** In Settings → Secrets and variables → Actions →
-   Variables, verify the existing variables below. Under Settings → Actions →
-   General, allow GitHub Actions to create pull requests. Do not grant the bot a
-   main-branch bypass. To rehearse WIF on the copy, temporarily configure the
-   copy's ID, set `I18N_SHEET_AUTOMATION_ENABLED` to `true`, and dispatch from
-   `main`. Disable automation and let running jobs finish before swapping the
-   ID back. If rehearsing PR creation, use only publishable test text, close
-   the test draft without merging, and use a different UTC day for the first
-   real import.
-4. **First live export and import.** Only after archiving and verifying the copy,
-   set `I18N_SHEET_SPREADSHEET_ID` to the live workbook and
-   `I18N_SHEET_AUTOMATION_ENABLED` to `true`. Dispatch **i18n sheet sync** on
-   `main` and repeat the layout and migration checks. Then dispatch **i18n sheet
-   import** on `main` after reviewers have selected `Fait`. If there are no
-   eligible changes, expect no PR. Otherwise verify that the draft lists only
-   keys and languages as review data. Review the public diff, mark it ready,
-   and wait for CI before merging. If a push succeeds but publication fails,
-   inspect the dated branch and verify provenance before proceeding. The bot
-   does not overwrite that branch on retry, and manually opening a draft does
-   not establish bot provenance.
+1. Keep `I18N_SHEET_AUTOMATION_ENABLED` unset or `false`. Duplicate the original
+   reference as `Traductions i18n (archive 2026-11, avant bot)` and retain the
+   archive with its Django rows, key order, and widths. The older archive title
+   `Traductions i18n (archive 2026-11)` is accepted as a fallback. Archive old
+   section remarks separately if needed. Copy the workbook for rehearsal.
+2. From `frontend/`, run the offline checks. Share only the copy with the test
+   account. In a local rehearsal process, point `I18N_SHEET_SPREADSHEET_ID` at
+   the copy and `GOOGLE_APPLICATION_CREDENTIALS` at the authorized local key.
+   Run `npm run i18n:sheet-sync -- export --apply`. Check migrated edits, decisions
+   and notes, priority, screen groups, length warnings, counts, frozen headers,
+   the hidden backup, and the untouched archive and glossary.
+3. Verify with a regular editor that only the three reviewer inputs are writable
+   and the reference is protected. Rehearse as owner separately and pause edits
+   during sync. Exercise all three languages, including an unchecked edit, a checked
+   correction, a note, and a French removal request. Use a disposable checkout for
+   `import --sheet --apply`, or preview privately with `import --sheet --dry-run`.
+   Check that stale approvals are skipped after changing a source in the checkout.
+   In a repeat export, check that merged approvals disappear and pending edits and
+   notes survive. Check that a conflicting migration aborts without writing.
+4. If rehearsing Actions publication, use the copy ID and publishable synthetic text
+   only. Confirm that a removal-only draft can open without translation changes and
+   lists usages. Close any test draft and return automation to disabled before
+   switching the workbook ID. Keep trial data, notes, snapshots, and credentials
+   private. Enabling live automation is a separate rollout decision.
 
 | Repository variable | Value |
 |---|---|
-| `I18N_SHEET_SPREADSHEET_ID` | ID of the intended workbook. Passed to the reusable jobs as a runtime secret for masking, not stored as a separate GitHub secret. |
+| `I18N_SHEET_SPREADSHEET_ID` | ID of the intended workbook. Passed to the reusable jobs as a masked runtime secret. |
 | `I18N_SHEET_SYNC_SERVICE_ACCOUNT` | Email of the Sheets service account. |
 | `I18N_SHEET_SYNC_WORKLOAD_IDENTITY_PROVIDER` | Full workload identity provider resource name. |
-| `I18N_SHEET_AUTOMATION_ENABLED` | `true` only after archiving and copy QA. Unset or `false` leaves both live jobs off; the export tests and dry-run remain available. |
+| `I18N_SHEET_AUTOMATION_ENABLED` | Unset or `false` leaves both live jobs off and permits offline tests and dry runs. |
 
-Google Cloud must have the Sheets API enabled. Share the intended workbook
-with the service account as Editor (the importer requests a read-only token).
-The GitHub OIDC provider must restrict access to this repository and
-`refs/heads/main`, and the matching principal needs
-`roles/iam.workloadIdentityUser` on the service account. If the policy also
-restricts `job_workflow_ref`, verify that the two reusable jobs are allowed.
-No stored service-account key is needed for either GitHub workflow. Export and
-import serialize through the same Actions concurrency group; GitHub may replace
-an older *pending* run, but does not cancel an in-progress job.
+Enable the Sheets API and share the copy with the service account as Editor. The
+importer requests a read-only token. Restrict the GitHub OIDC provider to this
+repository and `refs/heads/main`, with `roles/iam.workloadIdentityUser` on the
+service account. If it restricts `job_workflow_ref`, allow the two reusable jobs.
+Allow GitHub Actions to create pull requests without granting a main-branch
+bypass. Export and import serialize through the same Actions concurrency group.
 
 ## Offline checks
 
-From `frontend/`, both commands below use no Google credentials or network:
+From `frontend/`:
 
 ```sh
 node --test scripts/test-i18n-sheet-sync*.mjs scripts/test-i18n-sheet-import-pr.mjs
 npm run i18n:sheet-sync -- export --dry-run
 ```
 
-The export dry-run prints the planned layout, not cell contents. It does not
-contact Google. Add `--previous <snapshot.json>` to preview carry-over from an
-optional local main-tab snapshot. For offline import, use
-`npm run i18n:sheet-sync -- import --from <snapshot.json> --dry-run`. Use a
-main-tab snapshot with the `values` and `reviewNotes` arrays; keep real snapshots
-private. Add `--apply` only on a disposable checkout to test file writes. Local
-import never publishes a PR.
+The export dry run prints headers, group counts, and row counts. Add
+`--previous <snapshot.json>` for a local main-tab snapshot with `values` and
+`reviewNotes` or a migrated workbook snapshot with the same reference fields
+and a `reviewers` object keyed by reviewer-tab title. For offline import, use
+`npm run i18n:sheet-sync -- import --from <snapshot.json> --dry-run` with that
+`reviewers` object. Each tab has `values` and `reviewNotes` arrays. Local import
+can apply changes on a disposable checkout and does not publish a PR.
