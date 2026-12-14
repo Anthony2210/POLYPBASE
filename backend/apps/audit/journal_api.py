@@ -103,7 +103,6 @@ def _base_projection_queryset(*, organization_id, actor, journal):
         queryset = queryset.filter(personal_visible=True)
     queryset = queryset.filter(
         Q(box__isnull=True) | Q(box__organization_id=organization_id),
-        Q(location__isnull=True) | Q(location__organization_id=organization_id),
     )
     return queryset
 
@@ -123,7 +122,7 @@ def _apply_search(queryset, search):
             | Q(box__global_code__icontains=term)
             | Q(box__previous_global_code__icontains=term)
             | Q(box__strain__species__scientific_name__icontains=term)
-            | Q(location__name__icontains=term)
+            | Q(location_name__icontains=term)
             | Q(author_name__icontains=term)
         )
     return queryset
@@ -275,11 +274,7 @@ def _row_projection(projection, *, request, organization_id):
         "facts": facts,
         "details": projection.detail_facts or {},
         "box": box_payload,
-        "location": (
-            _safe_text(projection.location.name, maximum=120)
-            if projection.location
-            else None
-        ),
+        "location": _safe_text(projection.location_name, maximum=120) or None,
         "comparison": comparison,
         "proof_link": proof,
     }
@@ -338,7 +333,6 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         base.select_related(
             "audit__user",
             "box__strain__species",
-            "location",
         ).order_by("-audit__created_at", "-audit_id")[offset : offset + limit + 1]
     )
     has_more = len(page) > limit

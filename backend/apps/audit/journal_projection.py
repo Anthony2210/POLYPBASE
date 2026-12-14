@@ -745,6 +745,10 @@ def _build_projection(
             )
             if code
         )
+    if location is not None:
+        location_name = _safe_text(location.name, maximum=120)
+        if location_name:
+            search_parts.append(location_name)
     note = _safe_text(
         _values(log).get("note", _values(log).get("notes", _metadata(log).get("note"))),
         maximum=500,
@@ -953,7 +957,12 @@ def ensure_journal_projections(*, organization_id, actor=None):
                     comparison=projected.comparison,
                     search_text=projected.search_text,
                     box=projected.box,
-                    location=projected.location,
+                    location_name=(
+                        _safe_text(projected.location.name, maximum=120)
+                        if projected.location
+                        else ""
+                    )
+                    or "",
                     legacy_import=projected.legacy_import,
                     **flags,
                 )

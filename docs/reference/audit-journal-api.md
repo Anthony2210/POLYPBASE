@@ -21,7 +21,9 @@ Authorization is resolved before the adapter runs. The adapter only selects
 projection creation to `user_id = request.user.pk`. Box and location lookups,
 target-person resolution, and author-name projection are institution-scoped.
 Counts, people options, filters, and page results all derive from the authorized
-visible queryset. Technical actions remain classified but have no journal
+visible queryset. Resolved locations are stored as institution-scoped name
+snapshots, not foreign keys, so opening a journal does not change the eligibility
+of deleting a never-used location. Technical actions remain classified but have no journal
 visibility.
 
 ## Query parameters

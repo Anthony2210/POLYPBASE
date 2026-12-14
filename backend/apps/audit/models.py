@@ -137,7 +137,7 @@ class AuditJournalProjectionQuerySet(models.QuerySet):
     def update(self, **kwargs):
         if (
             kwargs
-            and set(kwargs) <= {"box", "location"}
+            and set(kwargs) <= {"box"}
             and all(value is None for value in kwargs.values())
         ):
             return super().update(**kwargs)
@@ -174,13 +174,7 @@ class AuditJournalProjection(models.Model):
         blank=True,
         related_name="audit_journal_projections",
     )
-    location = models.ForeignKey(
-        "cultures.ThermalZone",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="audit_journal_projections",
-    )
+    location_name = models.CharField(max_length=120, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = AuditJournalProjectionQuerySet.as_manager()
