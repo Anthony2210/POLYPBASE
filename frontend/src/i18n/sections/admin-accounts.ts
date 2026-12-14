@@ -24,8 +24,16 @@ export const adminAccounts = {
     en: 'New access',
     ja: '新しいアクセス権',
   },
-  manageAdding: { fr: 'Ajout...', en: 'Adding...', ja: '追加中…' },
-  manageAdminAccounts: { fr: 'Admins', en: 'Admins', ja: '管理者' },
+  manageAdding: {
+    fr: 'Ajout...',
+    en: 'Adding...',
+    ja: '追加中…',
+  },
+  manageAdminAccounts: {
+    fr: 'Admins',
+    en: 'Admins',
+    ja: '管理者',
+  },
   manageAllAccounts: {
     fr: 'Tous les comptes',
     en: 'All accounts',
@@ -36,14 +44,21 @@ export const adminAccounts = {
     en: 'Last login',
     ja: '最終ログイン',
   },
-  manageColStatus: { fr: 'Statut', en: 'Status', ja: 'ステータス' },
-  manageColValidity: { fr: 'Validité', en: 'Validity', ja: '有効期間' },
+  manageColValidity: {
+    fr: 'Validité',
+    en: 'Validity',
+    ja: '有効期間',
+  },
   manageConfirmOrganization: {
     fr: 'Institution',
     en: 'Institution',
     ja: '所属機関',
   },
-  manageDeactivate: { fr: 'Désactiver', en: 'Disable', ja: '無効化' },
+  manageDeactivate: {
+    fr: 'Désactiver',
+    en: 'Disable',
+    ja: '無効化',
+  },
   manageDeactivateConfirmMessage: {
     fr: 'L’accès de cette personne à l’institution active sera désactivé.',
     en: 'This person’s access to the active institution will be disabled.',
@@ -99,9 +114,21 @@ export const adminAccounts = {
     en: 'Only a manager can appoint or change an administrator. Please contact your administrator.',
     ja: '管理者の任命や変更ができるのは機関の責任者のみです。管理者にお問い合わせください。',
   },
-  manageFieldFirstName: { fr: 'Prénom', en: 'First name', ja: '名' },
-  manageFieldLastName: { fr: 'Nom', en: 'Last name', ja: '姓' },
-  manageInvitationExpired: { fr: 'Expirée', en: 'Expired', ja: '期限切れ' },
+  manageFieldFirstName: {
+    fr: 'Prénom',
+    en: 'First name',
+    ja: '名',
+  },
+  manageFieldLastName: {
+    fr: 'Nom',
+    en: 'Last name',
+    ja: '姓',
+  },
+  manageInvitationExpired: {
+    fr: 'Expirée',
+    en: 'Expired',
+    ja: '期限切れ',
+  },
   manageInvitationExpiresIn: {
     fr: 'Expire dans',
     en: 'Expires in',
@@ -117,7 +144,11 @@ export const adminAccounts = {
     en: 'Invitation pending',
     ja: '招待中',
   },
-  manageInvitationResend: { fr: 'Renvoyer', en: 'Resend', ja: '再送信' },
+  manageInvitationResend: {
+    fr: 'Renvoyer',
+    en: 'Resend',
+    ja: '再送信',
+  },
   manageInvitationResendFor: {
     fr: 'Renvoyer l’invitation à',
     en: 'Resend the invitation to',
@@ -133,9 +164,21 @@ export const adminAccounts = {
     en: 'Invitation resent. The previous link is no longer valid.',
     ja: '招待を再送信しました。以前のリンクは無効になりました。',
   },
-  manageInvitationsTitle: { fr: 'Invitations', en: 'Invitations', ja: '招待' },
-  manageLastLoginTodayAt: { fr: 'Aujourd’hui à', en: 'Today at', ja: '今日' },
-  manageLastLoginYesterdayAt: { fr: 'Hier à', en: 'Yesterday at', ja: '昨日' },
+  manageInvitationsTitle: {
+    fr: 'Invitations',
+    en: 'Invitations',
+    ja: '招待',
+  },
+  manageLastLoginTodayAt: {
+    fr: 'Aujourd’hui à',
+    en: 'Today at',
+    ja: '今日',
+  },
+  manageLastLoginYesterdayAt: {
+    fr: 'Hier à',
+    en: 'Yesterday at',
+    ja: '昨日',
+  },
   manageMemberActions: {
     fr: 'Actions pour',
     en: 'Actions for',
@@ -196,7 +239,11 @@ export const adminAccounts = {
     en: 'Promote to lab technician',
     ja: '技術スタッフに昇格',
   },
-  manageReactivate: { fr: 'Réactiver', en: 'Re-enable', ja: '再有効化' },
+  manageReactivate: {
+    fr: 'Réactiver',
+    en: 'Re-enable',
+    ja: '再有効化',
+  },
   manageRelinquishResponsable: {
     fr: 'Renoncer au rôle de responsable',
     en: 'Step down as manager',
@@ -217,8 +264,16 @@ export const adminAccounts = {
     en: 'You are no longer the manager. Your administrator role is unchanged.',
     ja: '責任者ではなくなりました。管理者の役職は変わりません。',
   },
-  manageStatusActive: { fr: 'Actif', en: 'Active', ja: '有効' },
-  manageStatusInactive: { fr: 'Désactivé', en: 'Disabled', ja: '無効' },
+  manageStatusActive: {
+    fr: 'Actif',
+    en: 'Active',
+    ja: '有効',
+  },
+  manageStatusInactive: {
+    fr: 'Désactivé',
+    en: 'Disabled',
+    ja: '無効',
+  },
   manageTechnicianAccounts: {
     fr: 'Techniciens',
     en: 'Technicians',
@@ -234,5 +289,9 @@ export const adminAccounts = {
     en: 'Secure invitation',
     ja: '安全に招待する',
   },
-  manageViewerAccounts: { fr: 'Lecteurs', en: 'Viewers', ja: '閲覧者' },
+  manageViewerAccounts: {
+    fr: 'Lecteurs',
+    en: 'Viewers',
+    ja: '閲覧者',
+  },
 };

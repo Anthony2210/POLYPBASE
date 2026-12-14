@@ -53,7 +53,7 @@ export default function SubcultureModal({
     title: t('subcultureTitle'),
     note: t('subcultureNote'),
     notePlaceholder: t('subcultureNotePlaceholder'),
-    child: t('subcultureChild'),
+    child: t('commonBox'),
     addChild: t('subcultureAddChild'),
     removeChild: t('subcultureRemoveChild'),
     allocatedPolyps: t('subculturePolypsToAllocate'),

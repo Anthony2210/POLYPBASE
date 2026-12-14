@@ -674,21 +674,6 @@
       "source_sha256": "6bcdd10663d4c8cec3bad831f6c4cd702fef6ab85abf1b0d2a7f5e3e89762cf4"
     }
   },
-  "shareSearch": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "733d1c742675f53792b10c780b3584b2197101e56f892ca382c35133ca6dce55",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "733d1c742675f53792b10c780b3584b2197101e56f892ca382c35133ca6dce55"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "49c266baaaa70981ea188fa714d5c40cf13830d786a861c9943ae0d26a7f3fe9"
-    }
-  },
   "shareSpecies": {
     "fr": {
       "status": "validated",

@@ -89,20 +89,6 @@
       "source_sha256": "5f3a9f89928fe4d7a130cbdb50fe650951ae3590eee15c2ca46d1e4ca03eefb4"
     }
   },
-  "overviewChartRetry": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "af273d956b5bec8dce62f9ad74dd744ded027486ea69dbb724e246fa9aabe692"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852"
-    }
-  },
   "overviewChartTitle": {
     "fr": {
       "status": "validated",
@@ -341,20 +327,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "63ee487faf8b986e3ec6afca304cb76b3e5eec605221050aa171663f8f72f55f"
-    }
-  },
-  "overviewPlanningPrint": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7"
     }
   },
   "overviewPlanningPrintTitle": {

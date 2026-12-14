@@ -806,23 +806,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "movementNotes": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "movementOrigin": {
     "fr": {
       "status": "validated",

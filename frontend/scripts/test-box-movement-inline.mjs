@@ -320,7 +320,7 @@ for (const language of ['fr', 'en']) {
       'movementOrigin',
       'movementDestination',
       'movementDate',
-      'movementNotes',
+      'commonComment',
     ];
     for (let index = 1; index < labels.length; index++) {
       assert.ok(
@@ -350,7 +350,7 @@ for (const language of ['fr', 'en']) {
       ['origin', 'movementOrigin'],
       ['destination', 'movementDestination'],
       ['date', 'movementDate'],
-      ['notes', 'movementNotes'],
+      ['notes', 'commonComment'],
     ]) {
       const field = h.field(name);
       const label = h.find(

@@ -264,7 +264,7 @@ test('409 blocks retries until explicit GET reload, including duplicate creation
   assert.equal(h.calls.length, 1);
   assert.equal(h.reads.length, 0);
   assert.ok(h.button(fr.dnaReload));
-  assert.equal(h.button(fr.dnaSave).props.disabled, true);
+  assert.equal(h.button(fr.commonSave).props.disabled, true);
   h.form().props.onSubmit({ preventDefault() {} });
   await tick();
   assert.equal(h.calls.length, 1);
@@ -454,7 +454,7 @@ for (const language of ['fr', 'en']) {
       copy.dnaTitle,
       copy.dnaEvidenceLabel,
       copy.dnaAddedByLabel,
-      copy.dnaDateLabel,
+      copy.commonDate,
     ]) {
       assert.ok(text.includes(value), value);
     }

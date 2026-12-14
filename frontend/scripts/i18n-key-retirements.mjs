@@ -11,6 +11,34 @@ import {
 export const languages = ['fr', 'en', 'ja'];
 const commonPath = `${sectionsDirectory}/common.ts`;
 
+// Product owner approval, 2026-12-14. Each fingerprint binds the exact donor
+// key, destination key, EN source, previous JA, and surviving JA.
+const approvedJapaneseMergeAlignments = new Map([
+  [
+    'chartTitle',
+    '9b2459ceb83e8f16e7f92cdc3c311ae9a47e75c5906b82db1a0274d101aa4610',
+  ],
+  [
+    'organizationMenuTitle',
+    'bc608be0e664db525633c9465522672eba38d28590f616f836bb5d9e1afc6627',
+  ],
+]);
+
+export function isApprovedJapaneseMergeAlignment(
+  donorKey,
+  destination,
+  en,
+  beforeJa,
+  afterJa,
+) {
+  const fingerprint = approvedJapaneseMergeAlignments.get(donorKey);
+  return (
+    fingerprint !== undefined &&
+    fingerprint ===
+      sha256(JSON.stringify([donorKey, destination, en, beforeJa, afterJa]))
+  );
+}
+
 export function readRetirements(directory = frontendDirectory) {
   const batch = JSON.parse(
     readFileSync(resolve(directory, 'src/i18n/key-retirements.json'), 'utf8'),
@@ -46,12 +74,20 @@ export function retirementFingerprint(entry) {
   return sha256(JSON.stringify([entry.key, entry.values, entry.statuses]));
 }
 
-function sameRenderedCopy(before, after) {
-  return (
-    before.fr === after.fr &&
-    before.en === after.en &&
+function sameRenderedCopy(donorKey, destination, before, after) {
+  if (before.fr !== after.fr || before.en !== after.en) return false;
+  if (
     (before.ja ?? before.en) === (after.ja ?? after.en) &&
     (before.ja === undefined || before.ja === after.ja)
+  ) {
+    return true;
+  }
+  return isApprovedJapaneseMergeAlignment(
+    donorKey,
+    destination,
+    after.en,
+    before.ja,
+    after.ja,
   );
 }
 
@@ -115,7 +151,9 @@ export function analyzeRetirements(previous, current, batch) {
     const donors = existing ? [...group, existing] : group;
     if (
       target?.path !== commonPath ||
-      !donors.every(({ values }) => sameRenderedCopy(values, target.values)) ||
+      !donors.every(({ key, values }) =>
+        sameRenderedCopy(key, destination, values, target.values),
+      ) ||
       !Object.keys(sourceLanguages).every((language) =>
         hasMergedReview(language, donors, target),
       )

@@ -44,11 +44,6 @@ export const taxonomy = {
     en: 'Refresh list',
     ja: '一覧を更新',
   },
-  speciesCatalogSearch: {
-    fr: 'Rechercher',
-    en: 'Search',
-    ja: '検索',
-  },
   speciesCatalogSearchPlaceholder: {
     fr: 'Nom scientifique, code ou identifiant WoRMS',
     en: 'Scientific name, code or WoRMS identifier',
@@ -249,7 +244,11 @@ export const taxonomy = {
     en: 'box',
     ja: '容器',
   },
-  speciesDetailCode: { fr: 'Code', en: 'Code', ja: 'コード' },
+  speciesDetailCode: {
+    fr: 'Code',
+    en: 'Code',
+    ja: 'コード',
+  },
   speciesDetailCreated: {
     fr: 'Espèce enregistrée. Code attribué : {code}',
     en: 'Species registered. Assigned code: {code}',
@@ -305,11 +304,6 @@ export const taxonomy = {
     en: 'This species is not available in this institution.',
     ja: 'この機関ではこの種を表示できません。',
   },
-  speciesDetailStrains: {
-    fr: 'Souches',
-    en: 'Strains',
-    ja: '系統',
-  },
   speciesDetailStrainsAndBoxes: {
     fr: 'Souches et boîtes',
     en: 'Strains and boxes',
@@ -335,20 +329,10 @@ export const taxonomy = {
     en: 'This name is already used by another species in this institution.',
     ja: 'この学名は、この機関ですでに別の種に使用されています。',
   },
-  speciesEditReload: {
-    fr: 'Recharger',
-    en: 'Reload',
-    ja: '再読み込み',
-  },
   speciesEditStale: {
     fr: 'Cette espèce a été modifiée entre-temps. Rechargez-la avant de la modifier.',
     en: 'This species was changed in the meantime. Reload it before editing.',
     ja: 'この種の情報はすでに変更されています。再読み込みしてから編集してください。',
-  },
-  speciesEditSubmit: {
-    fr: 'Enregistrer',
-    en: 'Save',
-    ja: '保存',
   },
   speciesEditWithoutReference: {
     fr: 'Enregistrer sans référence WoRMS',
@@ -364,6 +348,16 @@ export const taxonomy = {
     fr: 'Souhaitez-vous ajouter une souche ?',
     en: 'Would you like to add a strain?',
     ja: '系統を追加しますか？',
+  },
+  speciesPageActiveOne: {
+    fr: 'dont {count} active',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
+  },
+  speciesPageActiveOther: {
+    fr: 'dont {count} actives',
+    en: 'of which {count} active',
+    ja: '（有効{count}件）',
   },
   speciesSearchChange: {
     fr: 'Changer la recherche',
@@ -395,21 +389,6 @@ export const taxonomy = {
     en: 'Selected species',
     ja: '選択した種',
   },
-  speciesPageActiveOne: {
-    fr: 'dont {count} active',
-    en: 'of which {count} active',
-    ja: '（有効{count}件）',
-  },
-  speciesPageActiveOther: {
-    fr: 'dont {count} actives',
-    en: 'of which {count} active',
-    ja: '（有効{count}件）',
-  },
-  speciesPageForbidden: {
-    fr: 'Accès refusé. Merci de contacter un administrateur.',
-    en: 'Access denied. Please contact your administrator.',
-    ja: 'アクセス権がありません。管理者にお問い合わせください。',
-  },
   speciesStrainOrigin: {
     fr: 'Origine',
     en: 'Origin',
@@ -435,11 +414,14 @@ export const taxonomy = {
     en: 'Unable to load biological references.',
     ja: '生物情報の参照データを読み込めませんでした。',
   },
-  taxonomyNameByLanguage: { fr: 'Nom', en: 'Name', ja: '名称' },
+  taxonomyNameByLanguage: {
+    fr: 'Nom',
+    en: 'Name',
+    ja: '名称',
+  },
   taxonomyScientificName: {
     fr: 'Nom scientifique',
     en: 'Scientific name',
     ja: '学名',
   },
-  taxonomyStrains: { fr: 'Souches', en: 'Strains', ja: '系統' },
 };
