@@ -164,7 +164,7 @@ function assertUnverifiedExports(harness) {
   assert.equal(disclosure(harness, 'Boxes').props.disabled, true);
 }
 
-test('inventory A success -> filters B -> B failure removes old rows/actions and retries B', async () => {
+test('inventory A success -> filters B -> B failure keeps stale rows read-only with stale banner and retries B', async () => {
   const { harness, mutations } = inventoryHarness();
   await resolveInventory(harness, 0, inventoryResponse([1]));
   assert.equal(rows(harness).length, 1);
@@ -178,27 +178,34 @@ test('inventory A success -> filters B -> B failure removes old rows/actions and
 
   changeInventoryFilter(harness, 'zoneLabel', '7');
   harness.render(false);
-  assert.equal(rows(harness).length, 0, 'A must disappear before the B effect');
+  // Previous rows stay visible (dimmed) while refreshing, but actions are disabled.
+  assert.equal(rows(harness).length, 1);
+  assert.equal(
+    named(harness.tree, 'BoxInventoryRowMenu')[0].props.disabled,
+    true,
+  );
   assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 0);
   harness.flush();
   assert.match(text(harness.tree), /boxInventorySelectionClearedByFilters/);
   assert.match(harness.requests[1].url, /limit=24&offset=0.*location=7/);
   harness.requests[1].reject(new harness.ApiError('B failed'));
   await harness.settle();
-  assert.equal(rows(harness).length, 0);
-  assert.equal(named(harness.tree, 'BoxInventoryRowMenu').length, 0);
-  assert.equal(named(harness.tree, 'BoxTrackingPreview').length, 0);
+  assert.equal(rows(harness).length, 1);
+  assert.equal(
+    named(harness.tree, 'BoxInventoryRowMenu')[0].props.disabled,
+    true,
+  );
   assert.doesNotMatch(
     text(harness.tree),
-    /boxInventoryEmptyTitle|boxInventoryBatchMakeActive|1 commonBoxCountPlural/,
+    /boxInventoryEmptyTitle|boxInventoryBatchMakeActive/,
   );
-  assert.match(text(harness.tree), /B failed/);
+  const staleBanner = named(harness.tree, 'StaleDataBanner')[0];
+  assert.ok(staleBanner, 'StaleDataBanner should appear on refresh failure');
   assert.equal(mutations.length, 0);
 
-  button(harness.tree, 'reloadAction').props.onClick();
+  staleBanner.props.onRetry();
   harness.flush();
-  assert.equal(rows(harness).length, 0);
-  assert.doesNotMatch(text(harness.tree), /B failed/);
+  assert.equal(named(harness.tree, 'StaleDataBanner').length, 0);
   assert.equal(harness.requests[2].url, harness.requests[1].url);
   await resolveInventory(harness, 2, inventoryResponse([2]));
   assert.equal(rows(harness).length, 1);
@@ -224,7 +231,7 @@ test('inventory pagination preserves cross-page selection but failed pages canno
   selectInventoryBox(harness, 1);
   button(harness.tree, 'adminNextPage').props.onClick();
   harness.render(false);
-  assert.equal(rows(harness).length, 0);
+  assert.equal(rows(harness).length, 1);
   assert.equal(
     button(harness.tree, 'boxInventoryBatchMakeActive').props.disabled,
     true,
@@ -240,7 +247,7 @@ test('inventory pagination preserves cross-page selection but failed pages canno
   assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 0);
   assert.match(text(harness.tree), /1 boxInventoryBatchSelectedOne/);
   assert.equal(mutations.length, 0);
-  button(harness.tree, 'reloadAction').props.onClick();
+  named(harness.tree, 'StaleDataBanner')[0].props.onRetry();
   harness.flush();
   await resolveInventory(
     harness,
@@ -260,7 +267,7 @@ test('inventory pagination preserves cross-page selection but failed pages canno
   assert.equal(mutations[0].reason_missing_from_history, true);
 });
 
-test('inventory urgent search hides A while useDeferredValue still contains A', async () => {
+test('inventory urgent search keeps A read-only while useDeferredValue still contains A', async () => {
   const { harness } = inventoryHarness();
   await resolveInventory(harness, 0, inventoryResponse([1]));
   harness.holdDeferred(true);
@@ -269,15 +276,23 @@ test('inventory urgent search hides A while useDeferredValue still contains A', 
     (node) => node.type === 'input' && node.props.type === 'search',
   )[0].props.onChange({ target: { value: 'B' } });
   harness.flush();
-  assert.equal(rows(harness).length, 0);
+  assert.equal(rows(harness).length, 1);
+  assert.equal(
+    named(harness.tree, 'BoxInventoryRowMenu')[0].props.disabled,
+    true,
+  );
   assert.equal(harness.requests.length, 1);
   harness.holdDeferred(false);
   harness.flush();
   assert.match(harness.requests[1].url, /q=B/);
   harness.requests[1].reject(new harness.ApiError('Search failed'));
   await harness.settle();
-  assert.equal(rows(harness).length, 0);
-  assert.match(text(harness.tree), /Search failed/);
+  assert.equal(rows(harness).length, 1);
+  assert.equal(
+    named(harness.tree, 'BoxInventoryRowMenu')[0].props.disabled,
+    true,
+  );
+  assert.equal(named(harness.tree, 'StaleDataBanner').length, 1);
 });
 
 test('inventory ignores superseded success, counter completion and failure', async () => {
@@ -311,9 +326,11 @@ test('inventory ignores superseded success, counter completion and failure', asy
 
 test('inventory empty is shown only for successful current zero-count response', async () => {
   const { harness } = inventoryHarness();
-  assert.doesNotMatch(text(harness.tree), /boxInventoryEmptyTitle/);
+  assert.equal(named(harness.tree, 'EmptyState').length, 0);
   await resolveInventory(harness, 0, inventoryResponse([]));
-  assert.match(text(harness.tree), /boxInventoryEmptyTitle/);
+  const empty = named(harness.tree, 'EmptyState')[0];
+  assert.ok(empty, 'EmptyState should render for zero-count response');
+  assert.equal(empty.props.title, 'boxInventoryNoBoxesTitle');
   assert.match(text(harness.tree), /0 commonBoxCountPlural/);
   assert.equal(named(harness.tree, 'BoxInventoryRowMenu').length, 0);
 });

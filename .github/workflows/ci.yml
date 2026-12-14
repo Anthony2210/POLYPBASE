@@ -210,6 +210,12 @@ jobs:
       - name: Check glossary against origin/main
         run: npm run check:i18n-glossary
 
+      - name: Check legacy loading/empty/error patterns in changed files
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-state-patterns.mjs --base "$PR_BASE_SHA"
+
       - name: Run frontend tests
         run: |
           npm run test:unit

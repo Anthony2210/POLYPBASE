@@ -910,7 +910,7 @@ test('explicit confirmation gates send, duplicate submits are locked, and uncert
   assert.equal(field(tree, 'box').props.disabled, true);
   assert.equal(field(tree, 'institution').props.disabled, true);
   assert.equal(confirmation(tree).props.disabled, true);
-  assert.equal(text(submitButton(tree)), 'reloadAction');
+  assert.equal(text(submitButton(tree)), 'commonRetry');
   assert.equal(submitButton(tree).props.disabled, false);
   submit(tree);
   submit(tree);

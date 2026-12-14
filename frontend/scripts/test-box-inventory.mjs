@@ -256,6 +256,7 @@ function boxRowRenderer(componentName) {
     isSelectionMode: false,
     selectedBoxes: new Map(),
     isLoading: false,
+    canActOnInventory: true,
     activeMeasurementFilter: 'older_than',
     referenceDate: '2026-08-31',
     ageMonths: '6',

@@ -1328,6 +1328,19 @@ class GlobalBoxIdentity(models.Model):
     """
 
     global_box_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    # The operational Global ID of the same physical Box (Box.global_identity).
+    # Set at creation; NULL only for legacy rows whose Box had no Global ID or
+    # whose match was ambiguous (never guessed, see migration 0029).
+    box_identity = models.OneToOneField(
+        BoxGlobalIdentity,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        to_field="global_id",
+        db_column="box_global_id",
+        related_name="donation_identity",
+        editable=False,
+    )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     objects = ProtectedBoxIdentityQuerySet.as_manager()

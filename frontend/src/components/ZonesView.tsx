@@ -35,6 +35,7 @@ import ModalPortal from './ModalPortal';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
+import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
 
 type ZoneOverviewEntry = {
@@ -1022,16 +1023,15 @@ function TemperatureControlPanel({
   const probesNeverSentReading =
     probeStatus?.has_collected_probes === true && lastReadingAt === null;
   const monitoringStatus = monitoringError ? (
-    <div className="probe-series-status" role="status">
-      <p>{t('probeMonitoringError')}</p>
-      <button
-        className="secondary-button"
-        type="button"
-        onClick={revalidateMonitoring}
-      >
-        {t('commonRetry')}
-      </button>
-    </div>
+    <InlineError
+      compact
+      className="probe-series-status"
+      title={t('probeMonitoringUnavailableTitle')}
+      message={t('probeMonitoringError')}
+      retryLabel={t('commonRetry')}
+      onRetry={revalidateMonitoring}
+      focusAfterRetryRef={probeHeadingRef}
+    />
   ) : null;
 
   return (
@@ -1067,9 +1067,26 @@ function TemperatureControlPanel({
             </h2>
           </div>
           {noConnectedProbe ? (
-            <p className="zone-probe-empty">{t('probeNoConnectedProbe')}</p>
-          ) : null}
-          {manualAction}
+            <EmptyState
+              compact
+              title={t('probeNoConnectedProbe')}
+              canAct={manualEntryGranted && !isEditingTemperature}
+              action={
+                manualEntryGranted && !isEditingTemperature
+                  ? {
+                      label: t('manualTemperatureAction'),
+                      buttonRef: temperatureActionRef,
+                      onClick: () => {
+                        restoreTemperatureFocus.current = true;
+                        setIsEditingTemperature(true);
+                      },
+                    }
+                  : null
+              }
+            />
+          ) : (
+            manualAction
+          )}
         </section>
       )}
       {isEditingTemperature ? (

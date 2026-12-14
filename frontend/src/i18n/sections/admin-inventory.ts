@@ -179,6 +179,11 @@ export const adminInventory = {
     en: 'Finish selection',
     ja: '選択モードを終了',
   },
+  boxInventoryLoadErrorTitle: {
+    fr: 'Inventaire indisponible',
+    en: 'Inventory unavailable',
+    ja: '容器一覧を表示できません',
+  },
   boxInventoryLocationAll: {
     fr: 'Tous les emplacements',
     en: 'All locations',
@@ -193,6 +198,16 @@ export const adminInventory = {
     fr: 'mois',
     en: 'months',
     ja: 'ヶ月',
+  },
+  boxInventoryNoBoxesText: {
+    fr: 'Aucune boîte n’est encore enregistrée dans cette institution.',
+    en: 'No box is recorded in this institution yet.',
+    ja: 'この機関にはまだ容器が登録されていません。',
+  },
+  boxInventoryNoBoxesTitle: {
+    fr: 'Aucune boîte dans l’inventaire',
+    en: 'No boxes in inventory',
+    ja: '一覧に容器がありません',
   },
   boxInventoryNoData: {
     fr: 'Aucune donnée',

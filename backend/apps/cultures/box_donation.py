@@ -34,7 +34,12 @@ from apps.organizations.models import Organization
 from .box_ownership import enroll_origin_box_as_admin
 from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, BoxTransferImport
 from .scientific_projection import project_verified_source_box_snapshot
-from .transfer_v2_protocol import StrictIntegerField, StrictSerializer, StrictStringField, StrictUUIDField
+from .transfer_v2_protocol import (
+    StrictIntegerField,
+    StrictSerializer,
+    StrictStringField,
+    StrictUUIDField,
+)
 
 # The source history reference covers the whole scientific snapshot contract
 # except the institution's own label and portable id: renaming an institution
@@ -60,7 +65,8 @@ class DonationError(Exception):
 
 def _admin_required():
     return DonationError(
-        "donation_admin_required", 403,
+        "donation_admin_required",
+        403,
         "Only an active Admin of the active institution can manage Box donations.",
     )
 
@@ -71,7 +77,9 @@ def _box_not_found():
 
 
 def _proposal_not_found():
-    return DonationError("proposal_not_found", 404, "This donation proposal does not exist.")
+    return DonationError(
+        "proposal_not_found", 404, "This donation proposal does not exist."
+    )
 
 
 class StrictBooleanField(serializers.BooleanField):
@@ -101,7 +109,12 @@ class CancelSerializer(StrictSerializer):
 def _validated(serializer_class, data):
     serializer = serializer_class(data=data)
     if not serializer.is_valid():
-        raise DonationError("invalid_request", 400, "The request is not valid.", errors=serializer.errors)
+        raise DonationError(
+            "invalid_request",
+            400,
+            "The request is not valid.",
+            errors=serializer.errors,
+        )
     return serializer.validated_data
 
 
@@ -109,12 +122,16 @@ def _validated(serializer_class, data):
 
 
 def _usable(user):
-    return user is not None and getattr(user, "is_authenticated", False) and user.is_active
+    return (
+        user is not None and getattr(user, "is_authenticated", False) and user.is_active
+    )
 
 
 def _has_admin_membership(user, organization_id):
     return OrganizationMembership.objects.filter(
-        user_id=user.pk, organization_id=organization_id, is_active=True,
+        user_id=user.pk,
+        organization_id=organization_id,
+        is_active=True,
         role=OrganizationMembership.Role.ADMIN,
     ).exists()
 
@@ -133,18 +150,36 @@ def _locked_admin(actor, organization):
     """Lock institution, membership and account, then recheck authority."""
     if not _usable(actor) or organization is None:
         raise _admin_required()
-    current = Organization.objects.select_for_update(no_key=True).filter(
-        pk=organization.pk, is_active=True,
-    ).first()
+    current = (
+        Organization.objects.select_for_update(no_key=True)
+        .filter(
+            pk=organization.pk,
+            is_active=True,
+        )
+        .first()
+    )
     if current is None:
         raise _admin_required()
-    membership = OrganizationMembership.objects.select_for_update(no_key=True).filter(
-        organization_id=current.pk, user_id=actor.pk,
-    ).first()
-    locked_actor = get_user_model().objects.select_for_update(no_key=True).filter(pk=actor.pk).first()
+    membership = (
+        OrganizationMembership.objects.select_for_update(no_key=True)
+        .filter(
+            organization_id=current.pk,
+            user_id=actor.pk,
+        )
+        .first()
+    )
+    locked_actor = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=actor.pk)
+        .first()
+    )
     if (
-        locked_actor is None or not locked_actor.is_active or membership is None
-        or not membership.is_active or membership.role != OrganizationMembership.Role.ADMIN
+        locked_actor is None
+        or not locked_actor.is_active
+        or membership is None
+        or not membership.is_active
+        or membership.role != OrganizationMembership.Role.ADMIN
     ):
         raise _admin_required()
     return current, locked_actor
@@ -155,21 +190,28 @@ def _locked_admin(actor, organization):
 
 def _destination(source, destination_institution_id):
     destination = Organization.objects.filter(
-        portable_id=destination_institution_id, is_active=True,
+        portable_id=destination_institution_id,
+        is_active=True,
     ).first()
     if destination is None:
         raise DonationError(
-            "destination_not_found", 404, "No active registered institution has this identifier.",
+            "destination_not_found",
+            404,
+            "No active registered institution has this identifier.",
         )
     if destination.pk == source.pk:
         raise DonationError(
-            "destination_is_source", 400, "A Box cannot be donated to its own institution.",
+            "destination_is_source",
+            400,
+            "A Box cannot be donated to its own institution.",
         )
     return destination
 
 
 def _source_box(source, box_id, *, lock):
-    boxes = Box.objects.filter(pk=box_id, organization_id=source.pk, merged_into__isnull=True)
+    boxes = Box.objects.filter(
+        pk=box_id, organization_id=source.pk, merged_into__isnull=True
+    )
     if lock:
         boxes = boxes.select_for_update(of=("self",))
     box = boxes.select_related("strain__species", "strain__global_identity").first()
@@ -177,17 +219,28 @@ def _source_box(source, box_id, *, lock):
         raise _box_not_found()
     if box.status not in ELIGIBLE_BOX_STATUSES:
         raise DonationError(
-            "box_status_not_eligible", 409, "Only an active Box can be proposed for donation.",
+            "box_status_not_eligible",
+            409,
+            "Only an active Box can be proposed for donation.",
             box_status=box.status,
         )
     if BoxTransferImport.objects.filter(created_box_id=box.pk).exists():
         raise DonationError(
-            "box_identity_provenance_unresolved", 409,
+            "box_identity_provenance_unresolved",
+            409,
             "A Box created by a Transfer v1 import has no established biological identity.",
+        )
+    if box.global_identity_id is None:
+        raise DonationError(
+            "box_global_identity_required",
+            409,
+            "This Box has no permanent Global ID yet; it cannot be proposed for donation.",
         )
     if box.strain.global_identity_id is None:
         raise DonationError(
-            "strain_global_identity_required", 409, "The Box strain requires a global strain identity.",
+            "strain_global_identity_required",
+            409,
+            "The Box strain requires a global strain identity.",
         )
     return box
 
@@ -198,7 +251,8 @@ def _current_episode_problem(source, episode):
         return None
     if episode.organization_id != source.pk or episode.ended_at is not None:
         return DonationError(
-            "box_not_current_owner", 409,
+            "box_not_current_owner",
+            409,
             "This Box is not the current operational representation held by this institution.",
         )
     return None
@@ -206,11 +260,14 @@ def _current_episode_problem(source, episode):
 
 def _pending_conflict(identity_id):
     pending = BoxDonationProposal.objects.filter(
-        identity_id=identity_id, state=BoxDonationProposal.State.PENDING,
+        identity_id=identity_id,
+        state=BoxDonationProposal.State.PENDING,
     )
     if pending.exists():
         return DonationError(
-            "donation_already_pending", 409, "This Box already has a pending donation proposal.",
+            "donation_already_pending",
+            409,
+            "This Box already has a pending donation proposal.",
         )
     return None
 
@@ -224,12 +281,18 @@ def source_history_reference(source, box):
     or zone temperatures. A non-projectable Box is refused, never repaired.
     """
     result = project_verified_source_box_snapshot(
-        source=source, box_id=box.pk, selectors=HISTORY_SELECTORS,
+        source=source,
+        box_id=box.pk,
+        selectors=HISTORY_SELECTORS,
     )
     if not result.ok:
         raise DonationError(
-            "box_not_projectable", 409, "The scientific history of this Box cannot be projected.",
-            diagnostics=[{"code": item.code, "path": item.path} for item in result.diagnostics],
+            "box_not_projectable",
+            409,
+            "The scientific history of this Box cannot be projected.",
+            diagnostics=[
+                {"code": item.code, "path": item.path} for item in result.diagnostics
+            ],
         )
     content = canonical_json(result.snapshot)
     return {
@@ -248,7 +311,11 @@ def preflight_proposal(*, actor, organization, data):
     source = require_admin(actor, organization)
     destination = _destination(source, values["destination_institution_id"])
     box = _source_box(source, values["source_box_id"], lock=False)
-    episode = BoxOwnershipEpisode.objects.filter(local_box_id=box.pk).select_related("identity").first()
+    episode = (
+        BoxOwnershipEpisode.objects.filter(local_box_id=box.pk)
+        .select_related("identity")
+        .first()
+    )
     problem = _current_episode_problem(source, episode)
     if problem is not None:
         raise problem
@@ -261,7 +328,8 @@ def preflight_proposal(*, actor, organization, data):
         "eligible": True,
         "source_box": _box_data(box),
         "destination_institution": {
-            "institution_id": str(destination.portable_id), "name": destination.name,
+            "institution_id": str(destination.portable_id),
+            "name": destination.name,
         },
         "global_box_identity": {
             "enrolled": episode is not None,
@@ -295,7 +363,9 @@ def _fingerprint(values):
         "history_verified": values["history_verified"],
         "history_sha256": values["history_sha256"],
     }
-    return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode("ascii")).hexdigest()
+    return hashlib.sha256(
+        json.dumps(normalized, sort_keys=True).encode("ascii")
+    ).hexdigest()
 
 
 def create_proposal(*, actor, organization, data):
@@ -309,19 +379,23 @@ def create_proposal(*, actor, organization, data):
     values = _validated(CreateSerializer, data)
     if values["history_verified"] is not True:
         raise DonationError(
-            "history_verification_required", 400,
+            "history_verification_required",
+            400,
             "Confirm that the Box history was reviewed before proposing the donation.",
         )
     fingerprint = _fingerprint(values)
     with transaction.atomic():
         source, actor = _locked_admin(actor, organization)
         previous = BoxDonationProposal.objects.filter(
-            source_organization_id=source.pk, created_by_id=actor.pk, request_id=values["request_id"],
+            source_organization_id=source.pk,
+            created_by_id=actor.pk,
+            request_id=values["request_id"],
         ).first()
         if previous is not None:
             if previous.request_fingerprint != fingerprint:
                 raise DonationError(
-                    "proposal_request_conflict", 409,
+                    "proposal_request_conflict",
+                    409,
                     "This request ID was already used for a different donation proposal.",
                 )
             return previous, False
@@ -336,11 +410,16 @@ def create_proposal(*, actor, organization, data):
         history = source_history_reference(source, box)
         if history["sha256"] != values["history_sha256"]:
             raise DonationError(
-                "source_history_changed", 409,
+                "source_history_changed",
+                409,
                 "The Box history changed since it was reviewed. Review it again.",
             )
-        episode, _enrolled = enroll_origin_box_as_admin(actor=actor, organization=source, box=box)
-        problem = _current_episode_problem(source, episode) or _pending_conflict(episode.identity_id)
+        episode, _enrolled = enroll_origin_box_as_admin(
+            actor=actor, organization=source, box=box
+        )
+        problem = _current_episode_problem(source, episode) or _pending_conflict(
+            episode.identity_id
+        )
         if problem is not None:
             raise problem
         now = timezone.now()
@@ -373,7 +452,9 @@ def create_proposal(*, actor, organization, data):
             # Database backstop of the locked checks above (pending uniqueness,
             # request key); not expected while the lock protocol is respected.
             raise DonationError(
-                "proposal_conflict", 409, "A conflicting donation proposal was recorded concurrently.",
+                "proposal_conflict",
+                409,
+                "A conflicting donation proposal was recorded concurrently.",
             ) from error
         AuditLog.objects.create(
             organization=source,
@@ -414,19 +495,26 @@ def cancel_proposal(*, actor, organization, proposal_id, data):
             raise _proposal_not_found()
         if proposal.state != BoxDonationProposal.State.PENDING:
             raise DonationError(
-                "proposal_not_pending", 409, "Only a pending donation proposal can be cancelled.",
-                state=proposal.state, revision=proposal.revision,
+                "proposal_not_pending",
+                409,
+                "Only a pending donation proposal can be cancelled.",
+                state=proposal.state,
+                revision=proposal.revision,
             )
         if proposal.revision != values["expected_revision"]:
             raise DonationError(
-                "stale_proposal_revision", 409, "The donation proposal changed. Reload it.",
+                "stale_proposal_revision",
+                409,
+                "The donation proposal changed. Reload it.",
                 revision=proposal.revision,
             )
         proposal.state = BoxDonationProposal.State.CANCELLED
         proposal.revision += 1
         proposal.cancelled_by = actor
         proposal.cancelled_at = timezone.now()
-        proposal.save(update_fields=["state", "revision", "cancelled_by", "cancelled_at"])
+        proposal.save(
+            update_fields=["state", "revision", "cancelled_by", "cancelled_at"]
+        )
         AuditLog.objects.create(
             organization=source,
             user=actor,
@@ -445,8 +533,10 @@ def cancel_proposal(*, actor, organization, proposal_id, data):
 def list_destinations(*, actor, organization):
     source = require_admin(actor, organization)
     destinations = (
-        Organization.objects.filter(is_active=True).exclude(pk=source.pk)
-        .order_by("name").values_list("portable_id", "name", "country")
+        Organization.objects.filter(is_active=True)
+        .exclude(pk=source.pk)
+        .order_by("name")
+        .values_list("portable_id", "name", "country")
     )
     return [
         {"institution_id": str(portable_id), "name": name, "country": country}
@@ -456,27 +546,47 @@ def list_destinations(*, actor, organization):
 
 def _proposals():
     return BoxDonationProposal.objects.select_related(
-        "identity", "source_organization", "created_by", "history_verified_by", "cancelled_by",
+        "identity",
+        "source_organization",
+        "created_by",
+        "history_verified_by",
+        "cancelled_by",
     )
 
 
 def outgoing_proposals(*, actor, organization):
     source = require_admin(actor, organization)
-    return list(_proposals().filter(source_organization_id=source.pk).order_by("-created_at", "-pk"))
+    return list(
+        _proposals()
+        .filter(source_organization_id=source.pk)
+        .order_by("-created_at", "-pk")
+    )
 
 
 def incoming_proposals(*, actor, organization):
     destination = require_admin(actor, organization)
-    return list(_proposals().filter(destination_organization_id=destination.pk).order_by("-created_at", "-pk"))
+    return list(
+        _proposals()
+        .filter(destination_organization_id=destination.pk)
+        .order_by("-created_at", "-pk")
+    )
 
 
 def proposal_for_institution(*, actor, organization, proposal_id):
     """Return ``(proposal, side)`` for a source or destination Admin, else 404."""
     current = require_admin(actor, organization)
-    proposal = _proposals().filter(proposal_id=proposal_id, source_organization_id=current.pk).first()
+    proposal = (
+        _proposals()
+        .filter(proposal_id=proposal_id, source_organization_id=current.pk)
+        .first()
+    )
     if proposal is not None:
         return proposal, "source"
-    proposal = _proposals().filter(proposal_id=proposal_id, destination_organization_id=current.pk).first()
+    proposal = (
+        _proposals()
+        .filter(proposal_id=proposal_id, destination_organization_id=current.pk)
+        .first()
+    )
     if proposal is not None:
         return proposal, "destination"
     raise _proposal_not_found()
@@ -492,7 +602,8 @@ def history_verification_current(proposal):
     if proposal.state != BoxDonationProposal.State.PENDING:
         return None
     box = Box.objects.filter(
-        pk=proposal.source_box_id, organization_id=proposal.source_organization_id,
+        pk=proposal.source_box_id,
+        organization_id=proposal.source_organization_id,
     ).first()
     if box is None:
         return False
@@ -512,7 +623,9 @@ def _common_data(proposal):
         "state": proposal.state,
         "revision": proposal.revision,
         "created_at": proposal.created_at.isoformat(),
-        "cancelled_at": proposal.cancelled_at.isoformat() if proposal.cancelled_at else None,
+        "cancelled_at": proposal.cancelled_at.isoformat()
+        if proposal.cancelled_at
+        else None,
         "source_institution": {"name": proposal.source_institution_name},
         "destination_institution": {"name": proposal.destination_institution_name},
         "box": {
