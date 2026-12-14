@@ -88,7 +88,7 @@ function ReadError({
 }) {
   const key =
     error instanceof ApiError && error.status === 403
-      ? 'donationForbidden'
+      ? 'commonAccessDenied'
       : error instanceof ApiError && error.status === 404
         ? 'donationNotFound'
         : 'donationReadError';
@@ -144,7 +144,7 @@ export function DonationSection({
       ) : null}
       <div className="box-inventory-filters exchange-filters">
         <label className="box-inventory-search">
-          <span>{t('commonBoxSearch')}</span>
+          <span>{t('commonSearch')}</span>
           <span className="box-inventory-search-control">
             <Search size={17} aria-hidden="true" />
             <input
@@ -213,7 +213,7 @@ export function DonationSection({
           <span>{t('commonBox')}</span>
           <span>{counterpart}</span>
           <span>{t('donationType')}</span>
-          <span>{t('donationDate')}</span>
+          <span>{t('commonDate')}</span>
           <span>{t('donationState')}</span>
           <span />
         </div>
@@ -270,7 +270,7 @@ export function DonationSection({
               </div>
               <div
                 className="box-inventory-cell exchange-date"
-                data-label={t('donationDate')}
+                data-label={t('commonDate')}
               >
                 {formatDisplayDate(row.created_at)}
               </div>
@@ -409,7 +409,7 @@ export function DonationDetailDialog({
                   <dd>{t('donationTypeDon')}</dd>
                 </div>
                 <div>
-                  <dt>{t('donationDate')}</dt>
+                  <dt>{t('commonDate')}</dt>
                   <dd>{formatDisplayDate(row.created_at)}</dd>
                 </div>
                 <div>

@@ -4,8 +4,16 @@ export const sharing = {
     en: 'Absent from source',
     ja: 'ソースに存在しない',
   },
-  shareBlank: { fr: 'Vide', en: 'Blank', ja: '空欄' },
-  shareBoxCode: { fr: 'Code de la boîte', en: 'Box code', ja: '容器コード' },
+  shareBlank: {
+    fr: 'Vide',
+    en: 'Blank',
+    ja: '空欄',
+  },
+  shareBoxCode: {
+    fr: 'Code de la boîte',
+    en: 'Box code',
+    ja: '容器コード',
+  },
   shareBoxPages: {
     fr: 'Pages des résultats de recherche',
     en: 'Search result pages',
@@ -31,7 +39,11 @@ export const sharing = {
     en: 'Direct entry',
     ja: '直接入力',
   },
-  shareEphyrae: { fr: 'Éphyrules', en: 'Ephyrae', ja: 'エフィラ' },
+  shareEphyrae: {
+    fr: 'Éphyrules',
+    en: 'Ephyrae',
+    ja: 'エフィラ',
+  },
   shareErrorBox: {
     fr: 'Cette boîte ne peut pas être partagée : elle est indisponible, fusionnée ou hors de la structure active. Vérifiez la boîte auprès d’un administrateur.',
     en: 'This box cannot be shared: it is unavailable, merged or outside the active institution. Check the box with an administrator.',
@@ -207,11 +219,10 @@ export const sharing = {
     en: 'Sending',
     ja: '発送',
   },
-  sharePolyps: { fr: 'Polypes', en: 'Polyps', ja: 'ポリプ' },
-  shareSearch: {
-    fr: 'Rechercher',
-    en: 'Search',
-    ja: '検索',
+  sharePolyps: {
+    fr: 'Polypes',
+    en: 'Polyps',
+    ja: 'ポリプ',
   },
   shareSpecies: {
     fr: 'Nom scientifique de l’espèce',
@@ -248,7 +259,11 @@ export const sharing = {
     en: 'Access unavailable',
     ja: 'アクセス利用不可',
   },
-  shareStrain: { fr: 'Code de la souche', en: 'Strain code', ja: '系統コード' },
+  shareStrain: {
+    fr: 'Code de la souche',
+    en: 'Strain code',
+    ja: '系統コード',
+  },
   shareStrainId: {
     fr: 'Identité globale de la souche',
     en: 'Global strain identity',
@@ -259,7 +274,11 @@ export const sharing = {
     en: 'Strobilae',
     ja: 'ストロビラ',
   },
-  shareUndisclosed: { fr: 'Non divulgué', en: 'Undisclosed', ja: '非公開' },
+  shareUndisclosed: {
+    fr: 'Non divulgué',
+    en: 'Undisclosed',
+    ja: '非公開',
+  },
   shareUnsupported: {
     fr: 'Ce champ ou cette version scientifique n’est pas pris en charge. Demandez une mise à jour de l’application avant de poursuivre.',
     en: 'This scientific field or version is not supported. Request an application update before continuing.',

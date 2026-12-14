@@ -110,7 +110,10 @@ function createView(kind = 'history', overrides = {}) {
       },
     },
   );
-  const errors = loadModule('../src/utils/errors.ts', { '../api/client': api });
+  const errors = loadModule('../src/utils/errors.ts', {
+    '../api/client': api,
+    '../i18n': loadI18n(),
+  });
   const slots = [];
   let cursor = 0;
   let dirty = false;

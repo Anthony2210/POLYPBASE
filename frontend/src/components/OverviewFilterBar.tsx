@@ -61,7 +61,7 @@ export function OverviewSearchField({
 }) {
   return (
     <label>
-      <span>{t('commonBoxSearch')}</span>
+      <span>{t('commonSearch')}</span>
       <input
         type="search"
         placeholder={t('overviewSearchPlaceholder')}

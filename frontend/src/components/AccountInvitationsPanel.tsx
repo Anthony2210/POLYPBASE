@@ -44,7 +44,7 @@ export function AccountInvitationsTable({
           <tr>
             <th scope="col">{t('commonMemberUser')}</th>
             <th scope="col">{t('commonMembershipRole')}</th>
-            <th scope="col">{t('manageColStatus')}</th>
+            <th scope="col">{t('commonStatus')}</th>
             <th scope="col">{t('manageColValidity')}</th>
             <th scope="col" className="member-action-heading" />
           </tr>

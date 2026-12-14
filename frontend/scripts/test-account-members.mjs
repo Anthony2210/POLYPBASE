@@ -47,6 +47,11 @@ const memberMutationLock = loadModule('../src/utils/memberMutationLock.ts');
 const memberFeedback = loadModule('../src/utils/memberFeedback.ts');
 const errors = loadModuleWithRequire('../src/utils/errors.ts', {
   '../api/client': { ApiError: FakeApiError },
+  '../i18n': {
+    createTranslator: () => (key) => key,
+    getStoredInterfaceLanguage: () => 'fr',
+    resolveLanguage: (language) => language,
+  },
 });
 
 const regularAdminContext = {
@@ -144,7 +149,7 @@ test('an unknown account error keeps the API message and non-API errors use the 
   );
   assert.equal(
     errors.getAccountErrorMessage(new Error('boom'), t),
-    'Impossible de joindre l API Django.',
+    'translated:commonRequestFailed',
   );
 });
 

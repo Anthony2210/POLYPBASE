@@ -529,7 +529,7 @@ for (const language of ['fr', 'en']) {
     );
     assert.equal(
       text(nodes(row).find((node) => node.type === 'h4')),
-      `${catalogues[language].subcultureChild} 1 : —`,
+      `${catalogues[language].commonBox} 1 : —`,
     );
     assert.equal(
       nodes(row).some((node) => node.type === 'small'),

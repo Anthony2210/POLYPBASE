@@ -92,6 +92,8 @@ npm run i18n:find -- overviewEmpty
 npm run i18n:find -- "No living box to display."
 ```
 
+Before adding a new key, search existing entries with `npm run i18n:find --`. Reuse an existing key when both wording and meaning fit (check call sites: a noun versus a verb, a count label versus a column header, or a grammatical gender or plural difference is not a duplicate). Create a new key only when no existing key fits. `npm run check:i18n-sections` rejects any undeclared FR + EN duplicate; a deliberate duplicate must be listed with a one-line reason in [`duplicate-exceptions.json`](../../frontend/src/i18n/duplicate-exceptions.json).
+
 Edit the key in its owning `frontend/src/i18n/sections/<section>.ts` file and its review record in the matching `frontend/src/i18n/status/<section>.json`. Add keys in sorted order and provide FR, EN, and JA for new copy. For a wording correction, check all three values in that same entry, update those that need to change, and preserve approved text unless the correction is explicit. The legacy catalog may still omit JA. Each FR and EN value and each present JA value must have a status record. The original French inventory was backfilled as `validated`; new or agent-edited French wording starts at `ai`. If you add or rename a section, run `npm run i18n:generate-index` and update its [sheet metadata](../../frontend/src/i18n/sheet-sections.json). Keep its French display name stable unless the product owner has approved moving its sheet remarks. Maintain the review workbook's human section order by slug in [`sheet-section-order.json`](../../frontend/src/i18n/sheet-section-order.json); do not use display names or row numbers.
 
 | Status | Required fields | Meaning |

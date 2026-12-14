@@ -29,7 +29,7 @@ const detailSource = zonesSource.slice(
 const requiredKeys = [
   'cancel',
   'manualTemperatureAction',
-  'commonMeasurementDate',
+  'commonDate',
   'commonSalinityPsu',
   'manualSalinitySave',
   'zoneSalinityLatestTitle',
@@ -38,7 +38,7 @@ const requiredKeys = [
   'commonEditSalinityMeasurement',
   'zoneSalinityCreateTitle',
   'commonEditSalinityMeasurement',
-  'zoneSalinityNotes',
+  'commonComment',
 
   'zoneCapacityMissing',
   'zoneNoProbe',

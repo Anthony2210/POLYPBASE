@@ -1,15 +1,25 @@
 import { ApiError } from '../api/client';
-import type { TranslationKey } from '../i18n';
+import {
+  createTranslator,
+  getStoredInterfaceLanguage,
+  resolveLanguage,
+  type TranslationKey,
+} from '../i18n';
 
-export function getErrorMessage(
-  error: unknown,
-  fallback = 'Impossible de joindre l API Django.',
-) {
-  if (error instanceof ApiError) {
+function getDefaultErrorMessage() {
+  const browserLanguage =
+    typeof window === 'undefined' ? undefined : window.navigator.language;
+  const language =
+    getStoredInterfaceLanguage() ?? resolveLanguage(browserLanguage);
+  return createTranslator(language)('commonRequestFailed');
+}
+
+export function getErrorMessage(error: unknown, fallback?: string) {
+  if (error instanceof ApiError && error.message) {
     return error.message;
   }
 
-  return fallback;
+  return fallback ?? getDefaultErrorMessage();
 }
 
 // Expected account-management refusals carry a stable backend code so the
@@ -27,12 +37,12 @@ const ACCOUNT_ERROR_KEYS: Record<string, TranslationKey> = {
 export function getAccountErrorMessage(
   error: unknown,
   t: (key: TranslationKey) => string,
-  fallback = 'Impossible de joindre l API Django.',
+  fallback = t('commonRequestFailed'),
 ) {
   if (error instanceof ApiError) {
     const code = getErrorCode(error.data);
     const key = code ? ACCOUNT_ERROR_KEYS[code] : undefined;
-    return key ? t(key) : error.message;
+    return key ? t(key) : error.message || fallback;
   }
 
   return fallback;

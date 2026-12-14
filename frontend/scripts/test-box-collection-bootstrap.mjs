@@ -384,7 +384,8 @@ test('a direct /boxes/CODE route resolves its id through the exact by-code endpo
   h.run(resolutionEffect());
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].url, '/api/boxes/by-code/AUR-042/');
-  h.requests[0].resolve({ id: 42, global_code: 'AUR-042' });
+  const detail = { id: 42, global_code: 'AUR-042' };
+  h.requests[0].resolve(detail);
   await tick();
   assert.deepEqual(
     { ...h.state.resolved },
@@ -393,15 +394,16 @@ test('a direct /boxes/CODE route resolves its id through the exact by-code endpo
   assert.equal(
     h.requests.length,
     1,
-    'the exact endpoint is authoritative: no further page, no list',
+    'the exact endpoint is authoritative: no ID detail request or list',
   );
-  assert.equal(h.state.data.boxes.length, 0);
+  assert.equal(h.state.data.boxes[0], detail);
+  assert.equal(h.state.data.boxDetails[42], detail);
 
-  // The id is then derived without any known box, and the detail endpoint loads the sheet.
   h.context.useMemo = (callback) => callback();
   Object.assign(h.context, {
     isBoxCodeResolved: true,
     resolvedBoxCode: h.state.resolved,
+    selectedBoxDetail: h.state.data.boxDetails[42],
   });
   const selected = findNode(
     (node) =>
@@ -410,14 +412,40 @@ test('a direct /boxes/CODE route resolves its id through the exact by-code endpo
   );
   h.context.selectedBoxId = h.evaluate(selected.initializer.getText(ast));
   assert.equal(h.context.selectedBoxId, 42);
-  h.context.selectedBoxDetail = null;
   const detailEffect = functionNode('loadBoxDetail').parent.parent.parent;
   h.evaluate(`(${detailEffect.arguments[0].getText(ast)})()`);
-  assert.equal(h.requests[1].url, '/api/boxes/42/');
-  const detail = { id: 42, global_code: 'AUR-042' };
-  h.requests[1].resolve(detail);
+  assert.equal(h.requests.length, 1, 'the cached by-code detail is reused');
+});
+
+test('changing the box code resolves once per code and ignores the stale response', async () => {
+  const h = harness({ path: '/boxes/AUR-042' });
+  Object.assign(h.context, {
+    route: { tab: 'pilotage', boxCode: 'AUR-042', boxId: null },
+    isBoxCodePending: true,
+  });
+  const finishFirst = h.run(resolutionEffect());
+  assert.deepEqual(
+    h.requests.map((request) => request.url),
+    ['/api/boxes/by-code/AUR-042/'],
+  );
+
+  finishFirst();
+  h.context.route = { tab: 'pilotage', boxCode: 'AUR-043', boxId: null };
+  const finishSecond = h.run(resolutionEffect());
+  assert.deepEqual(
+    h.requests.map((request) => request.url),
+    ['/api/boxes/by-code/AUR-042/', '/api/boxes/by-code/AUR-043/'],
+  );
+
+  const current = { id: 43, global_code: 'AUR-043' };
+  h.requests[1].resolve(current);
   await tick();
-  assert.equal(h.state.data.boxDetails[42], detail);
+  h.requests[0].resolve({ id: 42, global_code: 'AUR-042' });
+  await tick();
+  finishSecond();
+  assert.equal(h.state.data.boxDetails[43], current);
+  assert.equal(h.state.data.boxDetails[42], undefined);
+  assert.equal(h.requests.length, 2, 'neither code starts an ID detail read');
 });
 
 test('legacy code bookmark resolves only an exact previous code and replaces it with the canonical URL', async () => {
@@ -1019,10 +1047,11 @@ function recentEffect(h, overrides = {}) {
   return () => h.run(effectCall('requestedRecentBoxIdsRef.current'));
 }
 
-test('recent boxes fetch only the displayed ones, one by one, never the full list', async () => {
+test('recent boxes fetch each displayed ID once across repeated effects', async () => {
   const h = harness();
   h.state.data.boxes = [box(2)];
-  const start = recentEffect(h);
+  const start = recentEffect(h, { recentBoxIds: [4, 4, 9, 2] });
+  start();
   start();
   assert.deepEqual(h.requests.map((request) => request.url).sort(), [
     '/api/boxes/4/',
@@ -1039,6 +1068,7 @@ test('recent boxes fetch only the displayed ones, one by one, never the full lis
     Array.from(h.state.data.boxes.map((item) => item.id).sort((a, b) => a - b)),
     [2, 4],
   );
+
   assert.ok(
     h.requests.every((request) => !request.url.startsWith('/api/boxes/?')),
   );

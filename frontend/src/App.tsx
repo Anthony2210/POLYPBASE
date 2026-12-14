@@ -1526,6 +1526,7 @@ export default function App() {
           `/api/boxes/by-code/${encodeURIComponent(code)}/`,
         );
         if (!isCurrentRequest()) return;
+        setData((current) => mergeBoxDetail(current, box));
         setResolvedBoxCode({ organizationId, code, boxId: box.id });
         if (box.global_code !== code) {
           replaceRoute(
@@ -1728,13 +1729,12 @@ export default function App() {
     if (activeOrganizationId == null || !data.profile) return;
 
     const requestedIds = requestedRecentBoxIdsRef.current;
-    const missingIds = recentBoxIds
-      .slice(0, recentBoxLimit)
-      .filter(
-        (boxId) =>
-          !requestedIds.has(boxId) &&
-          !data.boxes.some((box) => box.id === boxId),
-      );
+    const missingIds = [
+      ...new Set(recentBoxIds.slice(0, recentBoxLimit)),
+    ].filter(
+      (boxId) =>
+        !requestedIds.has(boxId) && !data.boxes.some((box) => box.id === boxId),
+    );
     if (!missingIds.length) return;
 
     missingIds.forEach((boxId) => {
@@ -3253,7 +3253,7 @@ export default function App() {
           {isOrganizationMenuOpen && selectableOrganizations.length > 1 ? (
             <div className="organization-menu" role="menu">
               <p className="organization-menu-title">
-                {t('organizationMenuTitle')}
+                {t('commonWorkingInstitution')}
               </p>
               {selectableOrganizations.map((organization) => {
                 const role = getMembershipRoleLabel(
@@ -3974,7 +3974,7 @@ function OrganizationChoiceScreen({
                   <strong>{organization.name}</strong>
                   <small>{roleLabel}</small>
                 </span>
-                <span aria-hidden="true">{t('organizationChoiceOpen')}</span>
+                <span aria-hidden="true">{t('commonOpen')}</span>
               </button>
             );
           })}
