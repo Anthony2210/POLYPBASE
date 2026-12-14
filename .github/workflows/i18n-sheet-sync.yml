@@ -2,17 +2,13 @@ name: i18n sheet sync
 
 # See docs/operations/i18n-sheet-sync.md for the archive-first rollout.
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "23 2 * * *"
+  pull_request:
     paths:
-      - 'frontend/src/i18n/sections/**'
-      - 'frontend/src/i18n/status/**'
-      - 'frontend/src/i18n/key-retirements.json'
-      - 'frontend/src/i18n/sheet-section-order.json'
-      - 'frontend/src/i18n/sheet-sections.json'
-      - 'frontend/scripts/i18n-sheet-*.mjs'
-      - 'frontend/scripts/i18n-sections.mjs'
-      - 'frontend/scripts/i18n-key-retirements.mjs'
+      - 'frontend/scripts/*i18n*.mjs'
+      - 'frontend/src/i18n/**'
+      - '.github/workflows/i18n-sheet-sync.yml'
 
   workflow_dispatch:
 
@@ -62,6 +58,7 @@ jobs:
     name: Rebuild translation review and progress tabs
     needs: test
     if: >-
+      github.event_name != 'pull_request' &&
       github.ref == 'refs/heads/main' &&
       vars.I18N_SHEET_AUTOMATION_ENABLED == 'true' &&
       vars.I18N_SHEET_SPREADSHEET_ID != '' &&

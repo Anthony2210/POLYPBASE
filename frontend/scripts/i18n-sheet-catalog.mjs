@@ -59,7 +59,7 @@ function progress(start, end, validation, text, sep) {
   return `=REPT("█"${sep}${bars})&REPT("░"${sep}10-${bars})&" "&TEXT(${fraction}${sep}"0%")`;
 }
 
-function formulaSeparator(locale) {
+export function formulaSeparator(locale) {
   const decimal = new Intl.NumberFormat(locale.replaceAll('_', '-'))
     .formatToParts(1.1)
     .find(({ type }) => type === 'decimal')?.value;
@@ -91,7 +91,7 @@ export function mainRows(values, { importOnly = false } = {}) {
 
 const insertFrenchStatus = (row) => [...row.slice(0, 3), '', ...row.slice(3)];
 
-function snapshotByKey(rows, notes) {
+export function snapshotByKey(rows, notes) {
   const normalized = mainRows(rows);
   const byKey = new Map();
   const retired = [];
@@ -99,7 +99,11 @@ function snapshotByKey(rows, notes) {
   for (const [i, row] of normalized.entries()) {
     if (!i) continue;
     if (row[0]) isRetired = row[0] === RETIRED_SECTION;
-    if (!row[1]) continue;
+    if (!row[1]) {
+      if (row.slice(2).some((cell) => cell !== '') || notes[i]?.some(Boolean))
+        throw new Error(`Translation row ${i + 1} has work without a key`);
+      continue;
+    }
     const prior = {
       row,
       notes:
@@ -288,8 +292,7 @@ export function buildCatalogTabs(
   );
   const legacy = legacyReviews(legacyRows);
   for (const [id, review] of legacyReviews(legacyBackupRows)) {
-    if (!legacy.has(id) && inventory.entries.has(review.key))
-      legacy.set(id, review);
+    if (!legacy.has(id)) legacy.set(id, review);
   }
   for (const review of legacy.values()) {
     if (
@@ -326,6 +329,7 @@ export function buildCatalogTabs(
   const sections = [SECTIONS_HEADER];
   const merges = [];
   const sourceChanges = [];
+  const pending = new Map();
   const names = new Set();
   const unknownSections = [...inventory.sections.keys()]
     .filter((slug) => !order.includes(slug))
@@ -337,7 +341,7 @@ export function buildCatalogTabs(
     const labels = metadata[slug];
     if (
       !Array.isArray(labels) ||
-      labels.length !== 2 ||
+      ![2, 4].includes(labels.length) ||
       labels.some((label) => typeof label !== 'string' || !label.trim())
     )
       throw new Error(`Missing or invalid sheet section metadata for ${slug}`);
@@ -392,6 +396,19 @@ export function buildCatalogTabs(
             : review.status || PENDING
           : current.status;
         if (stale) sourceChanges.push({ key, language });
+        if (review) {
+          if (!entry.statuses[language])
+            throw new Error(`No matching translation for ${key} (${language})`);
+          pending.set(`${key} ${language}`, {
+            text: row[column],
+            status: review.status,
+            verified:
+              !stale &&
+              Boolean(readReviewNote(old?.notes?.[column], key, language)) &&
+              !oldLegacy?.status &&
+              !oldLegacy?.correction,
+          });
+        }
         row[REMARK_COLUMN] = appendRemark(
           row[REMARK_COLUMN],
           language,
@@ -436,5 +453,6 @@ export function buildCatalogTabs(
     reviewNotes: notes,
     unknownSections,
     sourceChanges,
+    pending,
   };
 }
