@@ -180,7 +180,15 @@ export function createRequestContextHarness(componentName, initialProps) {
       ) {
         return load(new URL(`${name}.ts`, url));
       }
-      if (name.startsWith('./')) return { default: name.slice(2) };
+      if (name.startsWith('./')) {
+        return new Proxy(
+          { default: name.slice(2) },
+          {
+            get: (target, prop) =>
+              prop in target ? target[prop] : String(prop),
+          },
+        );
+      }
       if (name === 'lucide-react')
         return new Proxy({}, { get: (_, name) => name });
       throw new Error(`Unexpected import: ${name}`);

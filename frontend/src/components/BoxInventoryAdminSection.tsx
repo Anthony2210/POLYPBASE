@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   CheckCircle2,
@@ -51,7 +51,13 @@ import BoxInventoryRowMenu from './BoxInventoryRowMenu';
 import BoxInventorySuggestion from './BoxInventorySuggestion';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import PolypbaseIcon from './PolypbaseIcon';
-import SkeletonRows from './SkeletonRows';
+import {
+  EmptyState,
+  InlineError,
+  ListRefreshIndicator,
+  LoadingState,
+  StaleDataBanner,
+} from './states';
 
 const INVENTORY_PAGE_SIZE = 24;
 // Keep the inventory shortcuts available for a future reactivation.
@@ -110,6 +116,11 @@ export default function BoxInventoryAdminSection({
 }) {
   const [requestState, setRequestState] =
     useState<InventoryRequestState | null>(null);
+  const [lastSuccessful, setLastSuccessful] = useState<{
+    response: BoxInventoryResponse;
+    loadedAt: Date;
+  } | null>(null);
+  const inventoryHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [creationYearFilter, setCreationYearFilter] = useState('');
@@ -177,6 +188,8 @@ export default function BoxInventoryAdminSection({
   const response = isCurrentRequest ? requestState.response : null;
   const loadError = isCurrentRequest ? requestState.error : null;
   const isLoading = !response && !loadError;
+  const displayedResponse = response ?? lastSuccessful?.response ?? null;
+  const isRefreshingList = isLoading && displayedResponse !== null;
   const canActOnInventory = response !== null;
   const pendingBoxesOnPage = useMemo(
     () =>
@@ -203,12 +216,17 @@ export default function BoxInventoryAdminSection({
         const counters = await getBoxInventoryCounters(nextResponse);
         if (!isCurrent) return;
         setCreationYears(nextResponse.filter_options.creation_years);
+        const enrichedResponse: BoxInventoryResponse = {
+          ...nextResponse,
+          summary: { ...nextResponse.summary, ...counters },
+        };
+        setLastSuccessful({
+          response: enrichedResponse,
+          loadedAt: new Date(),
+        });
         setRequestState({
           key: requestKey,
-          response: {
-            ...nextResponse,
-            summary: { ...nextResponse.summary, ...counters },
-          },
+          response: enrichedResponse,
           error: null,
         });
       })
@@ -373,10 +391,10 @@ export default function BoxInventoryAdminSection({
     }
   }
 
-  const totalCount = response?.count ?? 0;
+  const totalCount = displayedResponse?.count ?? 0;
   const startResult = totalCount ? offset + 1 : 0;
   const endResult = Math.min(
-    offset + (response?.results.length ?? 0),
+    offset + (displayedResponse?.results.length ?? 0),
     totalCount,
   );
   const currentPage = Math.floor(offset / INVENTORY_PAGE_SIZE) + 1;
@@ -411,7 +429,12 @@ export default function BoxInventoryAdminSection({
       id="admin-inventory"
       aria-labelledby="admin-inventory-title"
     >
-      <h2 className="sr-only" id="admin-inventory-title">
+      <h2
+        ref={inventoryHeadingRef}
+        tabIndex={-1}
+        className="sr-only"
+        id="admin-inventory-title"
+      >
         {t('commonBoxInventory')}
       </h2>
       {SHOW_INVENTORY_SUMMARY ? (
@@ -636,16 +659,23 @@ export default function BoxInventoryAdminSection({
       {message ? (
         <p className="inline-success box-inventory-feedback">{message}</p>
       ) : null}
-      {loadError ? (
-        <div className="box-inventory-feedback" role="alert">
-          <p className="inline-error">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => setRefreshVersion((current) => current + 1)}
-          >
-            {t('reloadAction')}
-          </button>
-        </div>
+      {loadError && displayedResponse && lastSuccessful ? (
+        <StaleDataBanner
+          className="box-inventory-feedback"
+          updatedAt={lastSuccessful.loadedAt}
+          onRetry={() => setRefreshVersion((current) => current + 1)}
+          focusAfterRetryRef={inventoryHeadingRef}
+          t={t}
+        />
+      ) : loadError ? (
+        <InlineError
+          className="box-inventory-feedback"
+          title={t('boxInventoryLoadErrorTitle')}
+          message={loadError}
+          retryLabel={t('commonRetry')}
+          onRetry={() => setRefreshVersion((current) => current + 1)}
+          focusAfterRetryRef={inventoryHeadingRef}
+        />
       ) : null}
       {pendingBoxesOnPage.length > 0 ||
       selectedBoxes.size > 0 ||
@@ -722,9 +752,10 @@ export default function BoxInventoryAdminSection({
         </div>
       ) : null}
 
-      <div
+      <ListRefreshIndicator
+        isRefreshing={isRefreshingList}
+        label={t('loading')}
         className={`box-inventory-list${isSelectionMode ? ' has-selection-column' : ''}`}
-        aria-busy={isLoading}
       >
         <div className="box-inventory-table-head" aria-hidden="true">
           {isSelectionMode ? <span /> : null}
@@ -735,12 +766,17 @@ export default function BoxInventoryAdminSection({
           <span />
         </div>
 
-        {isLoading ? (
+        {isLoading && !displayedResponse ? (
           <div className="box-inventory-loading">
-            <SkeletonRows count={8} />
+            <LoadingState
+              isLoading
+              label={t('loading')}
+              shape="row"
+              count={8}
+            />
           </div>
-        ) : response?.results.length ? (
-          response.results.map((box) => {
+        ) : displayedResponse?.results.length ? (
+          displayedResponse.results.map((box) => {
             const status = getBoxStatusPresentation(box.status, language);
             const isActiveWithoutLocation =
               box.status === 'active' && box.thermal_zone == null;
@@ -791,7 +827,7 @@ export default function BoxInventoryAdminSection({
                       <label className="box-inventory-row-selection">
                         <input
                           type="checkbox"
-                          disabled={isLoading}
+                          disabled={!canActOnInventory}
                           checked={isSelected}
                           aria-label={`${t('boxInventoryBatchSelectBox')} ${box.global_code}`}
                           onChange={(event) =>
@@ -860,7 +896,7 @@ export default function BoxInventoryAdminSection({
                     <button
                       className="box-inventory-assign"
                       type="button"
-                      disabled={isLoading}
+                      disabled={!canActOnInventory}
                       onClick={() => openLifecycleAction('assign', box)}
                     >
                       {t('commonAssignLocation')}
@@ -926,7 +962,7 @@ export default function BoxInventoryAdminSection({
                 >
                   <BoxInventoryRowMenu
                     box={box}
-                    disabled={isLoading}
+                    disabled={!canActOnInventory}
                     onAction={(action) => openLifecycleAction(action, box)}
                     t={t}
                   />
@@ -946,14 +982,29 @@ export default function BoxInventoryAdminSection({
             );
           })
         ) : response ? (
-          <div className="box-inventory-empty">
-            <strong>{t('boxInventoryEmptyTitle')}</strong>
-            <p>{t('boxInventoryEmptyText')}</p>
-          </div>
+          hasFilters ? (
+            <EmptyState
+              className="box-inventory-empty"
+              variant="filtered"
+              title={t('boxInventoryEmptyTitle')}
+              description={t('boxInventoryEmptyText')}
+              action={{
+                label: t('commonClearFilters'),
+                onClick: () => applySummaryFilter('', ''),
+              }}
+            />
+          ) : (
+            <EmptyState
+              className="box-inventory-empty"
+              variant="empty"
+              title={t('boxInventoryNoBoxesTitle')}
+              description={t('boxInventoryNoBoxesText')}
+            />
+          )
         ) : null}
-      </div>
+      </ListRefreshIndicator>
 
-      {response && totalCount > 0 ? (
+      {displayedResponse && totalCount > 0 ? (
         <nav
           className="box-inventory-pagination"
           aria-label={t('adminPaginationLabel')}
@@ -966,7 +1017,7 @@ export default function BoxInventoryAdminSection({
               type="button"
               aria-label={t('adminPreviousPage')}
               title={t('adminPreviousPage')}
-              disabled={!response.previous || isLoading}
+              disabled={!displayedResponse.previous || isLoading}
               onClick={() =>
                 setOffset(Math.max(0, offset - INVENTORY_PAGE_SIZE))
               }
@@ -980,7 +1031,7 @@ export default function BoxInventoryAdminSection({
               type="button"
               aria-label={t('adminNextPage')}
               title={t('adminNextPage')}
-              disabled={!response.next || isLoading}
+              disabled={!displayedResponse.next || isLoading}
               onClick={() => setOffset(offset + INVENTORY_PAGE_SIZE)}
             >
               <ChevronRight aria-hidden="true" size={18} />
