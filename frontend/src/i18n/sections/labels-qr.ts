@@ -4,8 +4,11 @@ export const labelsQr = {
     en: 'Code, species or strain',
     ja: 'コード、種、または系統',
   },
-  print: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
-  qrCode: { fr: 'QR code', en: 'QR code', ja: 'QRコード' },
+  qrCode: {
+    fr: 'QR code',
+    en: 'QR code',
+    ja: 'QRコード',
+  },
   qrLabelAddResults: {
     fr: 'Ajouter {count} résultats',
     en: 'Add {count} results',
@@ -196,8 +199,16 @@ export const labelsQr = {
     en: 'Camera scanning requires an HTTPS address.',
     ja: 'カメラでスキャンするには、HTTPS接続が必要です。',
   },
-  qrScannerStart: { fr: 'Scanner', en: 'Scan', ja: 'スキャン' },
-  qrScannerStop: { fr: 'Arrêter', en: 'Stop', ja: '停止' },
+  qrScannerStart: {
+    fr: 'Scanner',
+    en: 'Scan',
+    ja: 'スキャン',
+  },
+  qrScannerStop: {
+    fr: 'Arrêter',
+    en: 'Stop',
+    ja: '停止',
+  },
   qrScannerTitle: {
     fr: 'Scan QR code',
     en: 'QR code scan',

@@ -357,7 +357,7 @@ export default function DnaValidationBadge({
                         <dd>{editValidation.created_by}</dd>
                       </div>
                       <div>
-                        <dt>{t('dnaDateLabel')}</dt>
+                        <dt>{t('commonDate')}</dt>
                         <dd>
                           <time dateTime={editValidation.created_at}>
                             {formatDisplayDateTime(editValidation.created_at)}
@@ -423,7 +423,7 @@ export default function DnaValidationBadge({
                       )
                     }
                   >
-                    {t(busy ? 'saving' : 'dnaSave')}
+                    {t(busy ? 'saving' : 'commonSave')}
                   </button>
                 </footer>
               </form>

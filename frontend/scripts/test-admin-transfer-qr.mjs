@@ -608,7 +608,7 @@ test('Administration donation read errors retry only the failed direction with r
   const error = h.mount(errorNode.type, errorNode.props);
   assert.equal(
     one(error.tree, (node) => node.type === 'p').props.children,
-    h.t('donationForbidden'),
+    h.t('commonAccessDenied'),
   );
   assert.ok(
     elements(

@@ -146,23 +146,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "manageColStatus": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "dee377cfd8cddfb8db49d63a6f80174955c594a7cb995d4a70c2f6f305286786",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "dee377cfd8cddfb8db49d63a6f80174955c594a7cb995d4a70c2f6f305286786",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "920e413c7d411b61ef3e8c63b1cb6ad058d5f95f8b481dbafe60248387d8c355",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "manageColValidity": {
     "fr": {
       "status": "validated",

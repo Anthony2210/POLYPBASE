@@ -64,11 +64,6 @@ export const donations = {
     en: 'Country not specified',
     ja: '国情報なし',
   },
-  donationDate: {
-    fr: 'Date',
-    en: 'Date',
-    ja: '日付',
-  },
   donationDestinationUnavailable: {
     fr: 'Cette structure destinataire n’est plus disponible. Choisissez une autre structure.',
     en: 'This destination institution is no longer available. Choose another institution.',
@@ -83,11 +78,6 @@ export const donations = {
     fr: 'Aucune proposition de don',
     en: 'No donation proposals',
     ja: '寄贈の提案はありません',
-  },
-  donationForbidden: {
-    fr: 'Accès refusé. Merci de contacter un administrateur.',
-    en: 'Access denied. Please contact your administrator.',
-    ja: 'アクセス権がありません。管理者にお問い合わせください。',
   },
   donationHistoryChanged: {
     fr: 'L’historique a changé. Vérifiez à nouveau la boîte et relisez son historique avant l’envoi.',

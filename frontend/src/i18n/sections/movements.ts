@@ -19,7 +19,11 @@ export const movements = {
     en: 'Location period boundary derived from history. No move recorded at this instant.',
     ja: '履歴から推定された設置期間の切り替わりです。この時点の移動記録はありません。',
   },
-  moveDialogCurrent: { fr: 'actuel', en: 'current', ja: '現在' },
+  moveDialogCurrent: {
+    fr: 'actuel',
+    en: 'current',
+    ja: '現在',
+  },
   moveDialogNewZone: {
     fr: 'Nouvel emplacement',
     en: 'New location',
@@ -30,7 +34,11 @@ export const movements = {
     en: 'No location history for this box.',
     ja: 'この容器の設置場所の履歴はありません。',
   },
-  moveDialogNote: { fr: 'Note', en: 'Note', ja: 'メモ' },
+  moveDialogNote: {
+    fr: 'Note',
+    en: 'Note',
+    ja: 'メモ',
+  },
   moveDialogNotePlaceholder: {
     fr: 'Ex. changement de température, rangement, manipulation',
     en: 'For example, temperature change, storage, handling',
@@ -51,14 +59,26 @@ export const movements = {
     en: 'This account cannot move boxes. Please contact your administrator.',
     ja: 'このアカウントでは容器を移動できません。管理者に連絡してください。',
   },
-  moveHistoryArrival: { fr: 'Arrivée', en: 'Arrival', ja: '到着' },
-  moveHistoryDeparture: { fr: 'Départ', en: 'Departure', ja: '出発' },
+  moveHistoryArrival: {
+    fr: 'Arrivée',
+    en: 'Arrival',
+    ja: '到着',
+  },
+  moveHistoryDeparture: {
+    fr: 'Départ',
+    en: 'Departure',
+    ja: '出発',
+  },
   moveLocationChanged: {
     fr: 'L’emplacement de cette boîte a changé. Les informations ont été actualisées : vérifiez-les avant de relancer le déplacement.',
     en: 'This box location has changed. Its information has been refreshed: review it before moving the box again.',
     ja: 'この容器の設置場所が変更されました。情報が更新されたので、再度移動する前に内容を確認してください。',
   },
-  movedTo: { fr: 'Déplacée vers', en: 'Moved to', ja: '移動先' },
+  movedTo: {
+    fr: 'Déplacée vers',
+    en: 'Moved to',
+    ja: '移動先',
+  },
   movementAtPeriodBoundaryNote: {
     fr: 'Coïncide avec une limite de période d’emplacement.',
     en: 'Coincides with a location period boundary.',
@@ -74,7 +94,11 @@ export const movements = {
     en: 'Date and time (Paris)',
     ja: '日時（パリ時間）',
   },
-  movementDestination: { fr: 'Destination', en: 'Destination', ja: '移動先' },
+  movementDestination: {
+    fr: 'Destination',
+    en: 'Destination',
+    ja: '移動先',
+  },
   movementErrorChanged: {
     fr: 'Ce mouvement a été modifié. La fiche va être actualisée : vérifiez le résumé puis rouvrez la correction.',
     en: 'This movement has changed. The box will be refreshed: review the summary, then reopen the correction.',
@@ -170,7 +194,11 @@ export const movements = {
     en: 'Another ordinary movement is already recorded in the selected week (Europe/Paris).',
     ja: '選択した週（パリ時間）には、すでに別の通常移動が記録されています。',
   },
-  movementEvent: { fr: 'Déplacement', en: 'Move', ja: '移動' },
+  movementEvent: {
+    fr: 'Déplacement',
+    en: 'Move',
+    ja: '移動',
+  },
   movementHistoryTitle: {
     fr: 'Historique des emplacements',
     en: 'Location history',
@@ -181,7 +209,11 @@ export const movements = {
     en: 'Initial location (not an ordinary movement)',
     ja: '最初の設置場所（通常の移動ではありません）',
   },
-  movementKindOrdinary: { fr: 'Déplacement', en: 'Movement', ja: '通常の移動' },
+  movementKindOrdinary: {
+    fr: 'Déplacement',
+    en: 'Movement',
+    ja: '通常の移動',
+  },
   movementKindQualification: {
     fr: 'Qualification (hors déplacement ordinaire)',
     en: 'Qualification (not an ordinary movement)',
@@ -202,9 +234,16 @@ export const movements = {
     en: 'Movements',
     ja: '移動',
   },
-  movementNoOrigin: { fr: 'Non renseignée', en: 'Not recorded', ja: '未記録' },
-  movementNotes: { fr: 'Commentaire', en: 'Comment', ja: 'コメント' },
-  movementOrigin: { fr: 'Origine', en: 'Origin', ja: '移動元' },
+  movementNoOrigin: {
+    fr: 'Non renseignée',
+    en: 'Not recorded',
+    ja: '未記録',
+  },
+  movementOrigin: {
+    fr: 'Origine',
+    en: 'Origin',
+    ja: '移動元',
+  },
   movementRefresh: {
     fr: 'Actualiser le résumé',
     en: 'Refresh summary',

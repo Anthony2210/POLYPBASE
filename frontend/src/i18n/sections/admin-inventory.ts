@@ -1,6 +1,14 @@
 export const adminInventory = {
-  adminWorkInProgress: { fr: 'En travaux', en: 'In progress', ja: '準備中' },
-  boxInventoryActions: { fr: 'Actions', en: 'Actions', ja: '操作' },
+  adminWorkInProgress: {
+    fr: 'En travaux',
+    en: 'In progress',
+    ja: '準備中',
+  },
+  boxInventoryActions: {
+    fr: 'Actions',
+    en: 'Actions',
+    ja: '操作',
+  },
   boxInventoryActiveWithoutLocation: {
     fr: 'Actives sans emplacement',
     en: 'Active with no location',
@@ -15,11 +23,6 @@ export const adminInventory = {
     fr: 'Ancienneté minimale',
     en: 'Minimum age',
     ja: '最小経過期間',
-  },
-  boxInventoryAllYears: {
-    fr: 'Toutes les années',
-    en: 'All years',
-    ja: '全期間',
   },
   boxInventoryBatchActiveTitle: {
     fr: 'Qualifier les boîtes actives',
@@ -46,7 +49,11 @@ export const adminInventory = {
     en: 'Close report',
     ja: 'レポートを閉じる',
   },
-  boxInventoryBatchFailed: { fr: 'échecs', en: 'failed', ja: '失敗' },
+  boxInventoryBatchFailed: {
+    fr: 'échecs',
+    en: 'failed',
+    ja: '失敗',
+  },
   boxInventoryBatchFailedBoxes: {
     fr: 'Boîtes non modifiées',
     en: 'Unchanged boxes',
@@ -117,7 +124,11 @@ export const adminInventory = {
     en: 'Select for bulk action',
     ja: '一括操作の対象を選択',
   },
-  boxInventoryBatchSucceeded: { fr: 'réussites', en: 'succeeded', ja: '成功' },
+  boxInventoryBatchSucceeded: {
+    fr: 'réussites',
+    en: 'succeeded',
+    ja: '成功',
+  },
   boxInventoryBatchSuccessfulBoxes: {
     fr: 'Boîtes mises à jour',
     en: 'Updated boxes',
@@ -138,7 +149,11 @@ export const adminInventory = {
     en: 'Year created',
     ja: '作成年',
   },
-  boxInventoryDates: { fr: 'Dates', en: 'Dates', ja: '日付' },
+  boxInventoryDates: {
+    fr: 'Dates',
+    en: 'Dates',
+    ja: '日付',
+  },
   boxInventoryDeactivationSuggested: {
     fr: 'Inactivation suggérée',
     en: 'Deactivation suggested',
@@ -169,9 +184,21 @@ export const adminInventory = {
     en: 'All locations',
     ja: 'すべての設置場所',
   },
-  boxInventoryMonth: { fr: 'mois', en: 'month', ja: 'ヶ月' },
-  boxInventoryMonths: { fr: 'mois', en: 'months', ja: 'ヶ月' },
-  boxInventoryNoData: { fr: 'Aucune donnée', en: 'No data', ja: 'データなし' },
+  boxInventoryMonth: {
+    fr: 'mois',
+    en: 'month',
+    ja: 'ヶ月',
+  },
+  boxInventoryMonths: {
+    fr: 'mois',
+    en: 'months',
+    ja: 'ヶ月',
+  },
+  boxInventoryNoData: {
+    fr: 'Aucune donnée',
+    en: 'No data',
+    ja: 'データなし',
+  },
   boxInventoryNoHistoricalLocation: {
     fr: 'Aucun historique d’emplacement',
     en: 'No location history',
@@ -187,7 +214,11 @@ export const adminInventory = {
     en: 'No records',
     ja: '測定記録なし',
   },
-  boxInventoryOf: { fr: 'sur', en: 'of', ja: '／' },
+  boxInventoryOf: {
+    fr: 'sur',
+    en: 'of',
+    ja: '／',
+  },
   boxInventoryQualificationAid: {
     fr: 'Aide à la qualification',
     en: 'Qualification support',
@@ -218,7 +249,6 @@ export const adminInventory = {
     en: 'Qualify as inactive',
     ja: '無効に設定',
   },
-  boxInventoryStatus: { fr: 'Statut', en: 'Status', ja: 'ステータス' },
   boxInventoryStatusPending: {
     fr: 'À vérifier',
     en: 'Pending',

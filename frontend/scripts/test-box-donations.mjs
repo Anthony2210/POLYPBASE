@@ -789,7 +789,7 @@ test('source and destination errors can be retried; empty results remain disable
   await tick();
   let tree = f.renderPreview();
   for (const [suffix, key] of [
-    ['institution', 'donationForbidden'],
+    ['institution', 'commonAccessDenied'],
     ['box', 'donationChoicesError'],
   ]) {
     assert.equal(field(tree, suffix).props.disabled, true);
@@ -821,7 +821,7 @@ test('source and destination errors can be retried; empty results remain disable
     );
   }
   change(field(tree, 'search'), '  BOX-001  ');
-  button(f.renderPreview(), 'shareSearch').props.onClick();
+  button(f.renderPreview(), 'commonSearch').props.onClick();
   f.renderPreview();
   f.runtime.commit();
   assert.equal(f.requests.length, 5);
@@ -984,7 +984,7 @@ test('empty results have their own unfiltered empty state', async () => {
 });
 
 for (const [status, key] of [
-  [403, 'donationForbidden'],
+  [403, 'commonAccessDenied'],
   [404, 'donationNotFound'],
   [500, 'donationReadError'],
 ]) {

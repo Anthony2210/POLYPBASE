@@ -55,6 +55,33 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 -B scripts/check_commit_messages.py
 
+  audit-catalogue:
+    name: Audit catalogue guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check manifest, projection and insertion exceptions
+        run: |
+          python3 -B scripts/check_audit_catalogue.py
+          python3 -B scripts/check_audit_insertions.py
+          python3 -B -m unittest discover -s scripts -p 'test_check_audit_*.py'
+      - name: Check all catalogue sentences and review records
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/check-audit-catalogue-i18n.mjs
+          node --test scripts/test-audit-catalogue-i18n.mjs
+
   changed-quality:
     name: Changed-file lint and format checks
     if: github.event_name == 'pull_request'
@@ -213,6 +240,9 @@ jobs:
 
       - name: Check CSS, TypeScript, and production build
         run: npm run build -- --manifest
+
+      - name: Check packaged audit catalogue
+        run: python3 -B ../scripts/check_audit_catalogue.py --built dist
 
       - name: Check lazy chunk boundaries
         run: node scripts/check-lazy-chunks.mjs
@@ -517,7 +547,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, frontend-build, frontend-browser, backend, backend-rest, backend-postgres, deploy-scripts]
+    needs: [changes, audit-catalogue, changed-quality, documentation, frontend, frontend-build, frontend-browser, backend, backend-rest, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -536,6 +566,9 @@ jobs:
               result = job.get('result')
               print(f'{name}: {result}')
               failed |= result not in ('success', 'skipped')
+          if jobs.get('audit-catalogue', {}).get('result') != 'success':
+              print('Audit catalogue guard did not pass.')
+              failed = True
           changes = jobs.get('changes', {})
           frontend = changes.get('outputs', {}).get('frontend')
           browser = jobs.get('frontend-browser', {})

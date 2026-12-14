@@ -23,6 +23,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Accounts, roles, invitations, scope, and external sharing | [Organizations, permissions, and sharing](reference/organizations-permissions-sharing.md) |
 | Create, qualify, move, or reactivate a box; trace its identifiers, DNA, or lineage | [Box lifecycle](reference/boxes-lifecycle.md) |
 | Read, simulate, or preserve historical revisions | [History and revisions](reference/history-revisions.md) |
+| Add an audited action or validate its translations and writer | [Audit action catalogue](reference/audit-action-catalogue.md) |
 | Readings, precision, zero, temperature, probes, or salinity | [Measurements, temperatures, and probes](reference/measurements-temperatures-probes.md) |
 | Overview box status, counters, and weekly planning | [Overview](reference/overview.md) |
 | CSV, planner, exports, or institutional donations | [Imports, exports, and transfers](reference/imports-exports-transfers.md) |

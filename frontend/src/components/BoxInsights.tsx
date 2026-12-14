@@ -61,7 +61,7 @@ type BoxInsightsLabels = {
   ephyraeFull: string;
   events: string;
   historyButton: string;
-  historyAllYears: string;
+  allYears: string;
   historyVisibleCount: (visible: number, total: number) => string;
   historyYearFilter: string;
   historyEnteredBy: string;
@@ -69,7 +69,7 @@ type BoxInsightsLabels = {
   recordObservation: string;
   historyReadComment: string;
   historyShowMore: string;
-  historyDate: string;
+  recordDate: string;
   lineageEmptyGraph: string;
   lineageLoading: string;
   retryLineage: string;
@@ -715,7 +715,7 @@ export function MeasurementHistoryModal({
                 value={selectedYear}
                 onChange={(event) => selectYear(event.target.value)}
               >
-                <option value="all">{labels.historyAllYears}</option>
+                <option value="all">{labels.allYears}</option>
                 {availableYears.map((year) => (
                   <option key={year} value={year}>
                     {year}
@@ -858,7 +858,7 @@ function MeasurementHistoryList({
       aria-label={labels.measurementHistory}
     >
       <div className="measurement-history-columns" role="row">
-        <span role="columnheader">{labels.historyDate}</span>
+        <span role="columnheader">{labels.recordDate}</span>
         <span role="columnheader">{labels.polyps}</span>
         <span role="columnheader">{labels.ephyraeFull}</span>
         <span role="columnheader">PSU</span>
@@ -898,7 +898,7 @@ function MeasurementHistoryList({
             data-entry-kind={entry.kind}
           >
             <div className="measurement-history-date" role="cell">
-              <small aria-hidden="true">{labels.historyDate}</small>
+              <small aria-hidden="true">{labels.recordDate}</small>
               <time dateTime={entry.effective_date}>
                 {formatDisplayDate(entry.effective_date)}
               </time>

@@ -135,7 +135,7 @@ export default function SpeciesPage({
   if (detail.status !== 'ready') {
     const message: TranslationKey =
       detail.status === 'forbidden'
-        ? 'speciesPageForbidden'
+        ? 'commonAccessDenied'
         : detail.status === 'not_found'
           ? 'speciesDetailNotFound'
           : 'speciesDetailLoadError';

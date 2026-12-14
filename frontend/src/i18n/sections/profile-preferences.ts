@@ -1,16 +1,19 @@
 export const profilePreferences = {
-  profile: { fr: 'Profil', en: 'Profile', ja: 'プロフィール' },
-  profileActiveOrganization: {
-    fr: 'Institution de travail',
-    en: 'Working institution',
-    ja: '所属機関',
+  profile: {
+    fr: 'Profil',
+    en: 'Profile',
+    ja: 'プロフィール',
   },
   profileAllOrganizationsAccess: {
     fr: 'Accès à toutes les structures.',
     en: 'Access to every institution.',
     ja: 'すべての機関へのアクセス権があります。',
   },
-  profileDefaultOrganization: { fr: 'Active', en: 'Active', ja: '有効' },
+  profileDefaultOrganization: {
+    fr: 'Active',
+    en: 'Active',
+    ja: '有効',
+  },
   profileFullAccess: {
     fr: 'Accès complet',
     en: 'Full access',
@@ -26,14 +29,26 @@ export const profilePreferences = {
     en: 'Institutions and roles',
     ja: '所属機関と役職',
   },
-  profileNoEmail: { fr: 'Non renseigné', en: 'Not provided', ja: '未登録' },
+  profileNoEmail: {
+    fr: 'Non renseigné',
+    en: 'Not provided',
+    ja: '未登録',
+  },
   profileNoMembership: {
     fr: 'Aucune structure rattachée à ce compte.',
     en: 'No institution linked to this account.',
     ja: 'このアカウントには所属機関が登録されていません。',
   },
-  profilePreferences: { fr: 'Préférences', en: 'Preferences', ja: '設定' },
-  profileTitle: { fr: 'Mon profil', en: 'My profile', ja: 'マイプロフィール' },
+  profilePreferences: {
+    fr: 'Préférences',
+    en: 'Preferences',
+    ja: '設定',
+  },
+  profileTitle: {
+    fr: 'Mon profil',
+    en: 'My profile',
+    ja: 'マイプロフィール',
+  },
   roleDescAdmin: {
     fr: 'Accès complet : laboratoire, exports et administration.',
     en: 'Full access: lab, exports and administration.',
@@ -49,5 +64,9 @@ export const profilePreferences = {
     en: 'Read-only access to the data.',
     ja: 'データの閲覧のみ',
   },
-  roleResponsable: { fr: 'Responsable', en: 'Manager', ja: '責任者' },
+  roleResponsable: {
+    fr: 'Responsable',
+    en: 'Manager',
+    ja: '責任者',
+  },
 };

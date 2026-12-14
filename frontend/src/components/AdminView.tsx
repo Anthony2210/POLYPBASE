@@ -732,7 +732,7 @@ function AccountManagementSection({
                 <th scope="col">{t('commonMemberUser')}</th>
                 <th scope="col">{t('commonMembershipRole')}</th>
                 <th scope="col">{t('manageColLastLogin')}</th>
-                <th scope="col">{t('manageColStatus')}</th>
+                <th scope="col">{t('commonStatus')}</th>
                 <th scope="col" className="member-action-heading" />
               </tr>
             </thead>
