@@ -207,6 +207,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/check-i18n-sections.mjs --ci-delta
 
+      - name: Check glossary against origin/main
+        run: npm run check:i18n-glossary
+
       - name: Run frontend tests
         run: |
           npm run test:unit

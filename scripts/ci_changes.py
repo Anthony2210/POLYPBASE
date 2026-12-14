@@ -22,6 +22,12 @@ PS_SCRIPTS = (
 )
 
 
+GLOSSARY_PO_PATHS = {
+    b"backend/locale/" + language + b"/LC_MESSAGES/django.po"
+    for language in (b"fr", b"en", b"ja")
+}
+
+
 def classify(paths):
     selected = set()
     for path in paths:
@@ -30,7 +36,7 @@ def classify(paths):
         if path.startswith(b".githooks/") or path in PS_SCRIPTS:
             selected.add("deploy_scripts")
             continue
-        if path.startswith(b"frontend/"):
+        if path.startswith(b"frontend/") or path in GLOSSARY_PO_PATHS:
             selected.add("frontend")
         if path.startswith(b"scripts/"):
             selected.update(("backend", "backend_postgres"))
