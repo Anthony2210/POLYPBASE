@@ -560,6 +560,37 @@ test('keeping validation requires exact target text and a current review in the 
   assert.throws(() => delta(() => true), /expected reviewer japanese-reviewer/);
 });
 
+test('the manual batch validates only the approved wording and source transition', () => {
+  const key = 'adminTransferText';
+  const before = {
+    fr: 'Préparer le transfert d’une boîte vers un autre aquarium sans perdre l’historique.',
+    en: 'Prepare a box transfer to another aquarium without losing history.',
+  };
+  const after = {
+    fr: 'Préparer le transfert d’une boîte vers une autre structure sans perdre l’historique.',
+    en: 'Prepare a box transfer to another institution without losing history.',
+  };
+  const make = (values, frenchStatus) => {
+    const review = statuses(values);
+    if (frenchStatus === 'ai') {
+      review.fr = { status: 'ai', source_sha256: sha256(values.fr) };
+    }
+    return parseSections(
+      section('labels', { [key]: values }, { [key]: review }),
+    );
+  };
+  assert.deepEqual(validatedChanges(make(before), make(after, 'ai')), []);
+  for (const values of [
+    { ...after, fr: `${after.fr} ` },
+    { ...after, en: `${after.en} ` },
+  ]) {
+    assert.match(
+      validatedChanges(make(before), make(values, 'ai')).join('\n'),
+      /adminTransferText.en: changed validated value must be set to ai/,
+    );
+  }
+});
+
 test('a reviewer revision is accepted only for the exact approved transition', () => {
   const key = 'weeklyDueNow';
   const before = { fr: 'à relever', en: 'to record', ja: '記録待ち' };

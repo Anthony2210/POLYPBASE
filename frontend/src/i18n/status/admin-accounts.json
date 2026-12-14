@@ -751,19 +751,16 @@
   },
   "manageNoMembers": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "3efe51f799394debb797b1a8f4309ccb1fb745a294a2c1c31f1d291c7200e5b2",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "7c303cd2a0d02db06ced79dc00d4629fac7e6ec45aeb8e90b897db2b4e0ab2cf"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "3efe51f799394debb797b1a8f4309ccb1fb745a294a2c1c31f1d291c7200e5b2",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "7c303cd2a0d02db06ced79dc00d4629fac7e6ec45aeb8e90b897db2b4e0ab2cf"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "76ccd1b8eb26138b83368603122e90f604fcb3fd26f8e1ef6025f03055940106",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "3808e6c5083acfa7053a5ce57001b97caa7fbd0f496060fd9f28b3ffcf743fdd"
     }
   },
   "managePromoteToAdmin": {

@@ -2463,7 +2463,7 @@ test('the empty personal actions state carries no error', () => {
 
 test('all eight audit families use the central FR/EN presentation registry', () => {
   const expected = [
-    ['measurements', 'Mesures', 'Measurements'],
+    ['measurements', 'Mesures', 'Records and measurements'],
     ['transfers', 'Transferts', 'Transfers'],
     ['subcultures', 'Repiquages', 'Transplants'],
     ['boxes', 'Boîtes', 'Boxes'],

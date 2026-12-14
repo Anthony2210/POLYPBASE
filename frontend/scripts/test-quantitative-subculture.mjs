@@ -827,9 +827,9 @@ test('no active zone prevents submission without disabling cancellation', async 
     h.nodes.find((node) => hasClass(node, 'box-dialog-close')).props.disabled,
     false,
   );
-  assert.match(
+  assert.equal(
     text(h.byClass('quantitative-subculture-help')),
-    /No active thermal zone/,
+    'No active location available.',
   );
   h.unmount();
 });

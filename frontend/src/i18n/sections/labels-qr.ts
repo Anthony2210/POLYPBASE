@@ -151,7 +151,7 @@ export const labelsQr = {
   },
   qrLabelSpeciesSelectedCompact: {
     fr: '{count} sélec.',
-    en: '{count} sel.',
+    en: '{count} select.',
     ja: '{count}件選択',
   },
   qrLabelSpeciesSelectedSingular: {

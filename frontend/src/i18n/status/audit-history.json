@@ -1730,8 +1730,9 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "ai",
-      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44"
+      "status": "validated",
+      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44",
+      "reviewer": "japanese-reviewer"
     }
   },
   "auditActionTransferSourcePackageCreatedText": {
@@ -2599,7 +2600,7 @@
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "3c7578035649a2b18ed0e80a46843f5e86e0d9065776e8c7557664780724bef1"
+      "source_sha256": "2f04afd43cc5193b9ddf4256f05c4521af598f1389c00e91653f12f8b6ebfa73"
     }
   },
   "auditFamilyReferences": {
@@ -3383,12 +3384,13 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "ai",
-      "source_sha256": "f2b59a60780e1f8e63ded9173e256d9abf93a38b37c0e8fb42494e0b55815e8e"
+      "status": "validated",
+      "source_sha256": "f2b59a60780e1f8e63ded9173e256d9abf93a38b37c0e8fb42494e0b55815e8e",
+      "reviewer": "english-reviewer"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "e288908dd733c9ff953bbf00e3097ea6d82c2891d68f4eec1f65237633792a22"
+      "source_sha256": "a36aceadc2e64ca13c88590a3ee434ea54a2724ce4484ff845d4dee9a28ca5ee"
     }
   },
   "auditMetaMembershipId": {
@@ -4374,20 +4376,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "auditSummaryPlannedWeekday": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "da35889abfa29c536db906182d5248a7eb0805e47149d9d19db4b38a36d04f90"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "da35889abfa29c536db906182d5248a7eb0805e47149d9d19db4b38a36d04f90"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "b9f6072c117b32f54703761f9a67a74d57b14004f262a502bab2a235c5607ad2"
-    }
-  },
   "auditSummaryBoxMoved": {
     "fr": {
       "status": "validated",
@@ -4554,6 +4542,20 @@
       "status": "validated",
       "source_sha256": "e562a659a7074e98e2f2b4a995a2a1b37aaaf3ae9681c1f6285cdd1a2db46559",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "auditSummaryPlannedWeekday": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "da35889abfa29c536db906182d5248a7eb0805e47149d9d19db4b38a36d04f90"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "da35889abfa29c536db906182d5248a7eb0805e47149d9d19db4b38a36d04f90"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b9f6072c117b32f54703761f9a67a74d57b14004f262a502bab2a235c5607ad2"
     }
   },
   "auditSummaryProbeCreated": {
