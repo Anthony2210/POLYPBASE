@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiEnsureCsrfCookie, apiPost } from '../api/client';
 import type { Translator } from '../i18n';
+import { getErrorMessage } from '../utils/errors';
 
 type Props = {
   uid: string;
@@ -141,7 +142,7 @@ function getResetError(error: unknown, t: Translator) {
   // either why the link is unusable, or why the password was refused (too
   // short, too common, entirely numeric...).
   if (error instanceof ApiError && error.status === 400) {
-    return error.message;
+    return getErrorMessage(error, t('commonRequestFailed'));
   }
 
   return t('passwordResetUnavailable');

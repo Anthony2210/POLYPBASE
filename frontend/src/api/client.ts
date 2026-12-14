@@ -281,7 +281,7 @@ export async function apiDownload(
     const data = contentType.includes('application/json')
       ? await response.json()
       : await response.text();
-    const detail = getErrorDetail(data) ?? 'Le telechargement a echoue.';
+    const detail = getErrorDetail(data) ?? '';
     throw new ApiError(response.status, detail, data);
   }
 
@@ -325,7 +325,7 @@ async function apiRequest<T>(
     : null;
 
   if (!response.ok) {
-    const detail = getErrorDetail(data) ?? 'La requete a echoue.';
+    const detail = getErrorDetail(data) ?? '';
     throw new ApiError(response.status, detail, data);
   }
 
