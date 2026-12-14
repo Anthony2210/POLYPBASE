@@ -169,6 +169,9 @@ where the rows belong to an institution.
 | `owned_strain_global_duplicate` | strains | duplicate `(organization, global_identity)` strain | `unique_owned_strain_per_global_identity`; taxonomy diagnostic |
 | `global_identity_multiple_species` | strains | one global strain identity spanning several species | taxonomy diagnostic `GLOBAL_ID_MULTIPLE_SPECIES` |
 | `local_identity_assignment_mismatch` | local identity assignments | local strain identity assignments of another institution or species | taxonomy diagnostic `LOCAL_AAA/BBB_INCONSISTENCY` |
+| `probe_assignment_current_mismatch` | probes | current dated assignment is missing or disagrees with `Probe.thermal_zone` | December 14, 2026: readers continue to use the legacy pointer until later PRs |
+| `probe_assignment_cross_institution` | assignments | probe and thermal location belong to different institutions | assignment model validation; cross-table equality cannot be expressed as a normal database CHECK constraint |
+| `probe_assignment_overlap` | assignments | overlapping half-open intervals for the same probe-location pair | PostgreSQL GiST exclusion constraint `probe_assignment_no_pair_overlap` |
 
 ## Relation to the existing one-off commands
 

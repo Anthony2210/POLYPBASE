@@ -10,7 +10,7 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 | `audit` | `Alert`, `AuditLog` |
 | `cultures` | `AutomaticBoxCreationRequest`, `Box`, `BoxCodeNamespace`, `BoxDnaValidation`, `BoxDonationProposal`, `BoxGlobalIdentity`, `BoxHistoryEventIdentity`, `BoxHistoryRevision`, `BoxHistoryStream`, `BoxInventoryInitialization`, `BoxLineage`, `BoxLocalIdAlias`, `BoxLocation`, `BoxMovement`, `BoxOwnershipEpisode`, `BoxPlannedWeekdayChange`, `BoxTransfer`, `BoxTransferImport`, `GlobalBoxIdentity`, `HistoricalBoxMovement`, `IdentificationTag`, `PortableLineageEdge`, `PortableLineageNode`, `SubcultureAllocation`, `SubcultureEvent`, `ThermalZone`, `TransferEnvelope`, `TransferItem` |
 | `exports` | `DataExport`, `ExcelImport`, `ExcelImportRow` |
-| `measurements` | `BiologicalMeasurement`, `DailyTemperature`, `HistoricalTemperatureEvidence`, `HistoricalTemperatureImportReceipt`, `HistoricalTemperatureReading`, `MeasurementImportReceipt`, `Observation`, `Probe`, `ProbeTemperatureBucket`, `SalinityMeasurement`, `TemperatureMeasurement`, `ThermalAnomaly` |
+| `measurements` | `BiologicalMeasurement`, `DailyTemperature`, `HistoricalTemperatureEvidence`, `HistoricalTemperatureImportReceipt`, `HistoricalTemperatureReading`, `MeasurementImportReceipt`, `Observation`, `Probe`, `ProbeLocationAssignment`, `ProbeTemperatureBucket`, `SalinityMeasurement`, `TemperatureMeasurement`, `ThermalAnomaly` |
 | `organizations` | `Organization`, `PartnerInstitution`, `SharingAgreement` |
 | `sharing` | `BoxReaderShare`, `BoxReaderShareCapture` |
 | `taxonomy` | `BiologicalProvenance`, `GlobalStrainIdentity`, `InstitutionSpecies`, `InstitutionStrainCreationRequest`, `LocalStrainIdentity`, `LocalStrainNumberCounter`, `OrganizationProvenanceCode`, `OrganizationSpeciesCode`, `Origin`, `Species`, `SpeciesCodeChangeRequest`, `SpeciesTranslation`, `Strain`, `StrainTranslation`, `Taxon` |
@@ -20,7 +20,7 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 | Conceptual data model area | Django mapping and limits |
 |---|---|
 | Core domain | `Strain` → `Box` → `BiologicalMeasurement`. The canonical weekly slot does not erase duplicate evidence. `BoxLineage` and `SubcultureAllocation` are neither transfers nor records. See [boxes](boxes-lifecycle.md) and [measurements](measurements-temperatures-probes.md). |
-| Environment | `ThermalZone`, `Probe`, `TemperatureMeasurement`, `ProbeTemperatureBucket`, `DailyTemperature`, and `SalinityMeasurement` distinguish setpoints, readings, and aggregates. `BoxLocation` stores a period; `BoxMovement` stores an event. |
+| Environment | `ThermalZone`, `Probe`, `ProbeLocationAssignment`, `TemperatureMeasurement`, `ProbeTemperatureBucket`, `DailyTemperature`, and `SalinityMeasurement` distinguish setpoints, readings, and aggregates. `BoxLocation` stores a period; `BoxMovement` stores an event. |
 | Administration | `OrganizationMembership` stores roles; `AuditLog` records tracked changes. External sharing, donation proposals, and portable ownership have separate models and permissions. See [permissions](organizations-permissions-sharing.md) and [transfers](imports-exports-transfers.md). |
 | Extensions | `InstitutionSpecies`, strain identities, DNA evidence, Local ID aliases, history, and receipts document separate contracts, not an implicit migration of old data. See [taxonomy](taxonomy-species.md), [history](history-revisions.md), and [imports](imports-exports-transfers.md). |
 
