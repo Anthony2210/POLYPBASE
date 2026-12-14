@@ -11,7 +11,8 @@ dev.ps1 -ProdCopy  Same, but with POSTGRES_DB=polypbase_prodcopy and the
 dev.ps1 test       Run the tests related to the files changed versus the merge
                    base with origin/main, using CI's selection (ci_changes.py).
 dev.ps1 check      Run the CI checks on the changed files and commits: commit
-                   headlines, ruff, Biome, tsc and the docs check.
+                   headlines, ruff, Biome, tsc, the docs check and the audit
+                   catalogue guard.
 dev.ps1 check -Fast
                    Run only the fast part (commit headlines plus changed-file
                    quality); this is what the pre-push hook runs.
@@ -156,6 +157,18 @@ function Invoke-DevDocsCheck {
     return $LASTEXITCODE
 }
 
+function Invoke-DevAuditGuardCheck {
+    <# The CI audit catalogue guard: both guards and their unit tests, exactly as CI. #>
+    $code = 0
+    Invoke-DevPython -Arguments @('-B', 'scripts/check_audit_catalogue.py') | Out-Host
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    Invoke-DevPython -Arguments @('-B', 'scripts/check_audit_insertions.py') | Out-Host
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    Invoke-DevPython -Arguments @('-B', '-m', 'unittest', 'discover', '-s', 'scripts', '-p', 'test_check_audit_*.py') | Out-Host
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    return $code
+}
+
 function Invoke-DevCheck {
     <# Run the CI checks on changed files and commits; -Fast limits to the hook set. #>
     param([switch]$Fast)
@@ -217,6 +230,19 @@ function Invoke-DevCheck {
         }
         else {
             Write-Host '[PASS] docs check'
+        }
+
+        Write-Host ''
+        Write-Host '== Audit catalogue guard (scripts/check_audit_catalogue.py, scripts/check_audit_insertions.py) =='
+        $code = Invoke-DevAuditGuardCheck
+        if ($code -ne 0) {
+            $script:Failures.Add('audit catalogue guard')
+            Write-Host '[FAIL] audit catalogue guard: fix the guard findings above. Regenerate the'
+            Write-Host '  projection with "uv run --frozen python -B scripts/check_audit_catalogue.py --write",'
+            Write-Host '  and update the baseline only through a reviewed PR (scripts/audit_insertions_v1.json).'
+        }
+        else {
+            Write-Host '[PASS] audit catalogue guard'
         }
     }
 
