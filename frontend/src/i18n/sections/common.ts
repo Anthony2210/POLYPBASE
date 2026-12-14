@@ -169,6 +169,11 @@ export const common = {
     en: 'Records',
     ja: '測定記録',
   },
+  commonRequestFailed: {
+    fr: 'Cette opération n’a pas pu aboutir. Vérifiez votre connexion et réessayez.',
+    en: 'This action could not be completed. Check your connection and try again.',
+    ja: 'この操作を完了できませんでした。接続を確認して、もう一度お試しください。',
+  },
   commonRetry: {
     fr: 'Réessayer',
     en: 'Retry',
