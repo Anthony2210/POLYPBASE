@@ -131,15 +131,32 @@ class ProbeLocationAssignmentTests(TestCase):
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT pg_get_constraintdef(oid)
-                FROM pg_constraint
-                WHERE conname = 'probe_assignment_no_pair_overlap'
+                SELECT pg_get_constraintdef(c.oid), n.nspname, o.opcname
+                FROM pg_constraint c
+                JOIN pg_index i ON i.indexrelid = c.conindid
+                CROSS JOIN LATERAL unnest(i.indclass) WITH ORDINALITY AS opclass(oid, position)
+                JOIN pg_opclass o ON o.oid = opclass.oid
+                JOIN pg_namespace n ON n.oid = o.opcnamespace
+                WHERE c.conname = 'probe_assignment_no_pair_overlap'
+                ORDER BY opclass.position
                 """
             )
-            definition = cursor.fetchone()[0]
+            rows = cursor.fetchall()
+        definition = rows[0][0]
         self.assertIn("EXCLUDE USING gist", definition)
-        self.assertIn("polypbase_extensions.gist_int8_ops", definition)
         self.assertIn("&&", definition)
+        id_operator_classes = [
+            (schema, name)
+            for _definition, schema, name in rows
+            if name == "gist_int8_ops"
+        ]
+        self.assertEqual(
+            id_operator_classes,
+            [
+                ("polypbase_extensions", "gist_int8_ops"),
+                ("polypbase_extensions", "gist_int8_ops"),
+            ],
+        )
 
     def test_health_check_accepts_adjacent_and_open_ended_intervals(self):
         start = timezone.now() - timedelta(days=2)
