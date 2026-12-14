@@ -239,7 +239,7 @@ class CatalogTests(unittest.TestCase):
         scopes = {
             "The culture identity changed. Reload the culture.": (
                 ("backend/apps/cultures/models.py", "backend/apps/cultures/models.py"),
-                gate.LANGUAGES,
+                ("fr",),
             ),
         }
         events = gate.load_decision_events(gate.ROOT)

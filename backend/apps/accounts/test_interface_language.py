@@ -61,7 +61,7 @@ class JapaneseGettextTests(SimpleTestCase):
             return translation.gettext(msgid)
 
     def test_every_active_msgid_shows_validated_japanese_else_english_else_source(self):
-        self.assertEqual(len(JA), 77)
+        self.assertEqual(len(JA), 80)
         self.assertTrue(set(JA) <= set(SOURCES))
         for msgid in SOURCES:
             for language in ("ja", "en", "fr"):
@@ -75,7 +75,7 @@ class JapaneseGettextTests(SimpleTestCase):
                 "This account cannot create transplant events. Please contact your administrator.",
             "The parent box is outside the active organization.":
                 "The parent box is outside the active institution. Please contact your administrator.",
-            "À vérifier": "Pending",
+            "Provenance non établie": "Provenance not established",
         }
         for msgid, english in cases.items():
             with self.subTest(msgid=msgid):
@@ -84,12 +84,11 @@ class JapaneseGettextTests(SimpleTestCase):
                 self.assertEqual(self.gettext_in("ja", msgid), english)
                 self.assertEqual(self.gettext_in("en", msgid), english)
 
-    def test_missing_japanese_without_approved_english_keeps_the_source_text(self):
-        for msgid in ("Provenance non établie", "Emplacement à la qualification"):
+    def test_missing_english_uses_english_source_without_affecting_japanese(self):
+        for msgid in ("A merged identity is read-only.", "Inactive"):
             with self.subTest(msgid=msgid):
-                self.assertNotIn(msgid, JA)
                 self.assertNotIn(msgid, EN)
-                self.assertEqual(self.gettext_in("ja", msgid), msgid)
+                self.assertEqual(self.gettext_in("ja", msgid), JA[msgid])
                 self.assertEqual(self.gettext_in("en", msgid), msgid)
 
     def test_framework_messages_keep_their_own_translations(self):
