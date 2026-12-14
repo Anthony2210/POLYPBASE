@@ -1060,7 +1060,6 @@ export default function BoxPage({
                         min="0"
                         required
                         inputMode="numeric"
-                        placeholder="0"
                         type="number"
                         id="measurement-polyps"
                         value={form.polypCount}
@@ -1125,7 +1124,6 @@ export default function BoxPage({
                         min="0"
                         required
                         inputMode="numeric"
-                        placeholder="0"
                         type="number"
                         id="measurement-ephyrae"
                         value={form.ephyraeCount}
@@ -1192,7 +1190,6 @@ export default function BoxPage({
                         min="0"
                         inputMode="decimal"
                         step="0.01"
-                        placeholder={String(SALINITY_STEP)}
                         type="number"
                         id="measurement-salinity"
                         value={form.salinity}

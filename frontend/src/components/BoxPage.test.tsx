@@ -14,7 +14,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
 import { createTranslator } from '../i18n';
-import type { BoxDetail, BoxItem, ThermalZone, UserProfile } from '../types';
+import type {
+  BiologicalMeasurement,
+  BoxDetail,
+  BoxItem,
+  ThermalZone,
+  UserProfile,
+} from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
 import BoxPage from './BoxPage';
 
@@ -119,6 +125,29 @@ function makeBoxDetail(): BoxDetail {
   return makeBox() as BoxDetail;
 }
 
+function makeMeasurement(
+  overrides: Partial<BiologicalMeasurement> = {},
+): BiologicalMeasurement {
+  return {
+    id: 1,
+    measured_on: '2026-11-01',
+    polyp_count: 0,
+    ephyrae_count: 0,
+    strobila_count: null,
+    salinity_psu: null,
+    culture_status: null,
+    needs_attention: null,
+    notes: null,
+    user: null,
+    user_identity: null,
+    created_at: '2026-11-01T00:00:00Z',
+    can_edit: true,
+    edit_deadline: null,
+    edit_restriction: null,
+    ...overrides,
+  };
+}
+
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
     id: 1,
@@ -146,6 +175,7 @@ async function renderBoxPageView({
   box = makeBox(),
   zones = [makeZone()],
   profile = makeProfile(),
+  onCreateMeasurement = vi.fn(),
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
   onOpenSpecies = vi.fn(),
@@ -154,6 +184,7 @@ async function renderBoxPageView({
   box?: BoxItem | null;
   zones?: ThermalZone[];
   profile?: UserProfile;
+  onCreateMeasurement?: ComponentProps<typeof BoxPage>['onCreateMeasurement'];
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
   onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
@@ -172,7 +203,7 @@ async function renderBoxPageView({
         language="fr"
         qrLabelSelection={[]}
         isLoading={false}
-        onCreateMeasurement={vi.fn()}
+        onCreateMeasurement={onCreateMeasurement}
         isOperationCurrent={() => true}
         onUpdateMeasurement={vi.fn()}
         onRefreshMeasurementState={vi.fn(async () => makeBoxDetail())}
@@ -210,7 +241,11 @@ async function renderBoxPageView({
     },
     { timeout: 3000 },
   );
-  return { header, refreshBox: (next: BoxItem) => rerender(page(next)) };
+  return {
+    container,
+    header,
+    refreshBox: (next: BoxItem) => rerender(page(next)),
+  };
 }
 
 async function renderBoxPage(
@@ -840,5 +875,60 @@ describe('BoxPage header actions by layout', () => {
       'Température (°C)',
     ])
       expect(header.getByText(label)).toBeDefined();
+  });
+});
+
+describe('BoxPage measurement form', () => {
+  function emptyMeasurementBox(): BoxDetail {
+    return {
+      ...makeBox(),
+      latest_salinity_psu: null,
+      can_create_measurement: true,
+    } as BoxDetail;
+  }
+
+  it('leaves empty count and salinity inputs blank', async () => {
+    layout = 'desktop';
+    const { container } = await renderBoxPageView({
+      box: emptyMeasurementBox(),
+      zones: [],
+    });
+    for (const id of [
+      'measurement-polyps',
+      'measurement-ephyrae',
+      'measurement-salinity',
+    ]) {
+      const input = container.querySelector<HTMLInputElement>(`#${id}`);
+      expect(input).not.toBeNull();
+      expect(input?.value).toBe('');
+      expect(input?.getAttribute('placeholder')).toBeNull();
+    }
+  });
+
+  it('submits an entered zero as a real zero', async () => {
+    layout = 'desktop';
+    const onCreateMeasurement = vi.fn(async () => makeMeasurement());
+    const { container } = await renderBoxPageView({
+      box: emptyMeasurementBox(),
+      zones: [],
+      onCreateMeasurement,
+    });
+    const polyps = container.querySelector<HTMLInputElement>(
+      '#measurement-polyps',
+    ) as HTMLInputElement;
+    const ephyrae = container.querySelector<HTMLInputElement>(
+      '#measurement-ephyrae',
+    ) as HTMLInputElement;
+    fireEvent.change(polyps, { target: { value: '0' } });
+    fireEvent.change(ephyrae, { target: { value: '0' } });
+    const form = container.querySelector<HTMLFormElement>('form.fake-form');
+    expect(form).not.toBeNull();
+    fireEvent.submit(form as HTMLFormElement);
+    await waitFor(() =>
+      expect(onCreateMeasurement).toHaveBeenCalledWith(
+        17,
+        expect.objectContaining({ polyp_count: 0, ephyrae_count: 0 }),
+      ),
+    );
   });
 });
