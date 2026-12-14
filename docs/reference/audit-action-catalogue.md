@@ -1,0 +1,69 @@
+# Audit action catalogue
+
+The [backend manifest](../../backend/apps/audit/action_catalogue.json) owns the
+stable action codes. It sits next to `AuditLog` so Django can validate the
+contract without depending on the frontend or its build tools. It does not
+replace existing audit descriptions, metadata, or history. No journal or API
+reads the catalogue yet.
+
+## Add an action
+
+1. Check for an existing code with the same meaning and coarse `AuditLog` action
+   and object type. Add a new code only for a distinct, evidenced event. Never
+   reuse or rename a code to describe a different event. Choose its filter group
+   and an unused order within that group. Set the fact schema version, comparison
+   kind, correction flag, recording shortcut flag, and journal visibility
+   explicitly. Visibility does not authorize access.
+2. Define only the typed facts needed by the sentence. Add its FR, EN, and JA
+   strings to `frontend/src/i18n/sections/audit-history.ts` and all three review
+   records to its matching status file. Follow the [i18n review workflow](terminology-i18n.md#frontend-review-workflow).
+3. Run `python scripts/check_audit_catalogue.py --write` from the root and commit
+   the generated TypeScript projection. Vite packages that public, display-only
+   data as `audit-action-catalogue.json` in both the local release build and the
+   VM's staged build. After a build, check it with
+   `python scripts/check_audit_catalogue.py --built frontend/dist` (or use the
+   staged output directory). No screen loads the asset in this phase.
+4. Use `apps.audit.writer.prepare_audit_action` to validate the code, coarse
+   pair, and facts inside the caller's existing transaction. It prepares an
+   envelope, not a database write. This phase deliberately provides no new
+   insertion path. Keep audit metadata and its existing consumers intact.
+
+“All” means all actions allowed in that journal and institution. “Corrections
+only” reads the correction flag, not the coarse action or group. “All except
+recorded measurements” uses the recording flag: direct and initial biological
+records and accepted CSV per-record rows are hidden; manual temperature and
+salinity recordings, CSV batch receipts and all corrections remain visible.
+For a correction, use before and after **that correction**. Show comparison
+unavailable when evidence is incomplete; do not infer it from current values.
+
+## Privacy and legacy evidence
+
+Build facts from an explicit allowlist of authorized domain values. A typed
+fact is not a license to copy metadata. Use public box codes, species or
+location labels, full names from authorized identities, and typed measurements.
+Never fall back to a first name, username, email, internal ID, raw description,
+or raw URL. A DNA proof, where allowed, is a separately labelled inline link.
+Keep zero distinct from empty. Only explicit import provenance qualifies for
+“Legacy records migration”; missing recorded authors are “Unknown author”.
+`user IS NULL` alone is not evidence of import or authorship provenance.
+
+`apps.audit.legacy_audit_fixtures.load_legacy_audit_cases()` provides synthetic
+legacy inputs and source references for the later adapter, not an adapter or a
+record of production data. Never rewrite a stored row to make it fit a code.
+
+## Guard
+
+The required CI guard runs regardless of changed paths. It checks manifest
+shape, compatibility fields, FR/EN/JA sentences and review records, exact
+placeholder sets, projection drift, and direct insertion sites. Run
+`python scripts/check_audit_insertions.py` and, from `frontend/`,
+`node scripts/check-audit-catalogue-i18n.mjs`. The normal section and copy checks
+also apply.
+
+The [versioned exceptions](../../scripts/audit_insertions_v1.json) attest
+existing sites, including the box 1902 SQL function, demo seed and test writes.
+Each entry pins a source path, scope, operation, fingerprint and count. A moved
+line does not need an exception update; remove an exception when retiring a
+site. Do not refresh the baseline to bypass review. The static check detects
+common Django and literal SQL insertions, not arbitrary dynamic or external
+code. Code review must still verify that audit writes use the approved boundary.
