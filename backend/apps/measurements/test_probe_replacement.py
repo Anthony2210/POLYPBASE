@@ -16,10 +16,18 @@ from apps.cultures.models import ThermalZone
 from apps.organizations.models import Organization
 
 from .iminilide import Reading
-from .models import DailyTemperature, Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    DailyTemperature,
+    Probe,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_collection import (
-    collect_iminilide, collection_start, condense_probe_readings,
-    recompute_daily_temperature, store_readings,
+    collect_iminilide,
+    collection_start,
+    condense_probe_readings,
+    recompute_daily_temperature,
+    store_readings,
 )
 from .test_probe_collection import FakeClient, NOW, UTC, ProbeFixtureMixin, paris
 
@@ -37,16 +45,21 @@ class ReplacementFixtureMixin(ProbeFixtureMixin):
         return TemperatureMeasurement.objects.create(
             probe=probe or self.left,
             measured_at=measured_at or paris(2026, 10, 28, 10, 7),
-            temperature_c=Decimal(value), source="iminilide",
+            temperature_c=Decimal(value),
+            source="iminilide",
         )
 
     def bucket(self, probe=None, start=None, last=None):
         start = start or paris(2026, 10, 28, 10)
         return ProbeTemperatureBucket.objects.create(
-            probe=probe or self.left, period_start=start, period_minutes=15,
+            probe=probe or self.left,
+            period_start=start,
+            period_minutes=15,
             last_measured_at=last or start + timedelta(minutes=7),
-            min_temperature_c=Decimal("0"), average_temperature_c=Decimal("0"),
-            max_temperature_c=Decimal("0"), measurement_count=1,
+            min_temperature_c=Decimal("0"),
+            average_temperature_c=Decimal("0"),
+            max_temperature_c=Decimal("0"),
+            measurement_count=1,
             temperature_sum_c=Decimal("0"),
         )
 
@@ -65,14 +78,17 @@ class ReplacementFixtureMixin(ProbeFixtureMixin):
         return Probe.objects.get(
             probe_type=self.left.probe_type,
             external_serial=self.left.external_serial,
-            external_channel=self.left.external_channel, is_active=True,
+            external_channel=self.left.external_channel,
+            is_active=True,
         )
 
     def manual_successor(self, predecessor, zone, code):
         predecessor.is_active = False
         predecessor.save(update_fields=["is_active"])
         return Probe.objects.create(
-            organization=self.organization, thermal_zone=zone, code=code,
+            organization=self.organization,
+            thermal_zone=zone,
+            code=code,
             probe_type=predecessor.probe_type,
             external_serial=predecessor.external_serial,
             external_channel=predecessor.external_channel,
@@ -129,10 +145,13 @@ class ProbeHistoryZoneTests(ReplacementFixtureMixin, TestCase):
     def test_inactive_duplicates_are_allowed_but_reactivation_is_rejected_by_db(self):
         successor = self.manual_successor(self.left, self.destination, "Successor")
         inactive = Probe.objects.create(
-            organization=self.organization, thermal_zone=self.zone,
-            code="Other inactive", probe_type=self.left.probe_type,
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code="Other inactive",
+            probe_type=self.left.probe_type,
             external_serial=self.left.external_serial,
-            external_channel=self.left.external_channel, is_active=False,
+            external_channel=self.left.external_channel,
+            is_active=False,
         )
         for probe in (self.left, inactive):
             with self.subTest(probe=probe.pk):
@@ -166,12 +185,16 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertEqual(self.left.location, "Shelf 2")
         self.assertEqual(self.left.thermal_zone_id, self.zone.pk)
         self.assertEqual(Probe.objects.count(), 2)
-        self.assertEqual(AuditLog.objects.get(object_type="probe").action, AuditLog.Action.UPDATE)
+        self.assertEqual(
+            AuditLog.objects.get(object_type="probe").action, AuditLog.Action.UPDATE
+        )
 
     def test_replace_preserves_history_and_audits_both_probes(self):
         minute = self.minute()
         bucket = self.bucket(start=paris(2026, 10, 27, 10))
-        recompute_daily_temperature(self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk)
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
         before = list(DailyTemperature.objects.values())
         self.link(replace=True)
         successor = self.active_channel()
@@ -193,8 +216,12 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertEqual(bucket.probe_id, self.left.pk)
         self.assertEqual(bucket.last_measured_at, paris(2026, 10, 27, 10, 7))
         self.assertEqual(list(DailyTemperature.objects.values()), before)
-        self.assertFalse(TemperatureMeasurement.objects.filter(probe=successor).exists())
-        self.assertFalse(ProbeTemperatureBucket.objects.filter(probe=successor).exists())
+        self.assertFalse(
+            TemperatureMeasurement.objects.filter(probe=successor).exists()
+        )
+        self.assertFalse(
+            ProbeTemperatureBucket.objects.filter(probe=successor).exists()
+        )
         audits = AuditLog.objects.filter(object_type="probe")
         self.assertEqual(audits.count(), 2)
         old_audit = audits.get(action=AuditLog.Action.UPDATE)
@@ -205,7 +232,9 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertEqual(old_audit.metadata["replacement_probe_id"], successor.pk)
         self.assertEqual(new_audit.metadata["probe_id"], successor.pk)
         self.assertEqual(new_audit.metadata["replaced_probe_id"], self.left.pk)
-        recompute_daily_temperature(self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk)
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
         self.assertEqual(DailyTemperature.objects.get().measurement_count, 1)
 
     def test_each_audit_failure_rolls_back_deactivation_creation_and_audits(self):
@@ -225,13 +254,17 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
                     "apps.measurements.probe_linking.AuditLog.objects.create",
                     side_effect=fail_audit,
                 ):
-                    with self.assertRaisesRegex(RuntimeError, "Synthetic replacement audit failure"):
+                    with self.assertRaisesRegex(
+                        RuntimeError, "Synthetic replacement audit failure"
+                    ):
                         self.link(replace=True)
                 self.left.refresh_from_db()
                 self.assertTrue(self.left.is_active)
                 self.assertEqual(self.left.thermal_zone_id, self.zone.pk)
                 self.assertEqual(Probe.objects.count(), 2)
-                self.assertEqual(TemperatureMeasurement.objects.get().probe_id, self.left.pk)
+                self.assertEqual(
+                    TemperatureMeasurement.objects.get().probe_id, self.left.pk
+                )
                 self.assertFalse(AuditLog.objects.filter(object_type="probe").exists())
 
     def test_replace_requires_a_new_code_unique_even_among_inactive_probes(self):
@@ -255,7 +288,9 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertFalse(self.left.is_active)
         self.assertEqual(self.left.thermal_zone_id, self.zone.pk)
         self.assertEqual(ProbeTemperatureBucket.objects.get().probe_id, self.left.pk)
-        self.assertEqual(collection_start(successor, now=NOW), paris(2026, 10, 28, 10, 7))
+        self.assertEqual(
+            collection_start(successor, now=NOW), paris(2026, 10, 28, 10, 7)
+        )
 
     def test_channel_owned_by_another_organization_is_never_reused(self):
         self.minute()
@@ -264,8 +299,13 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         for active in (True, False):
             Probe.objects.filter(pk=self.left.pk).update(is_active=active)
             for replace in (False, True):
-                with self.subTest(active=active, replace=replace), self.assertRaises(CommandError):
-                    self.link(organization=other.name, zone=other_zone.name, replace=replace)
+                with (
+                    self.subTest(active=active, replace=replace),
+                    self.assertRaises(CommandError),
+                ):
+                    self.link(
+                        organization=other.name, zone=other_zone.name, replace=replace
+                    )
                 self.assertFalse(Probe.objects.filter(organization=other).exists())
                 self.left.refresh_from_db()
                 self.assertEqual(self.left.is_active, active)
@@ -286,53 +326,82 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         last = self.minute()
         self.link(replace=True)
         successor = self.active_channel()
-        client = FakeClient({12: [
-            ["2026/10/28 09:00:00", 15],
-            ["2026/10/28 10:07:00", 0],
-            ["2026/10/28 10:08:00", 0],
-        ]})
+        client = FakeClient(
+            {
+                12: [
+                    ["2026/10/28 09:00:00", 15],
+                    ["2026/10/28 10:07:00", 0],
+                    ["2026/10/28 10:08:00", 0],
+                ]
+            }
+        )
         self.assertEqual(collection_start(successor, now=NOW), last.measured_at)
         self.assertEqual(collect_iminilide(client=client, now=NOW).created, 1)
         self.assertEqual(client.calls[0][2], last.measured_at)
-        self.assertEqual(list(TemperatureMeasurement.objects.filter(probe=successor).values_list(
-            "measured_at", "temperature_c"
-        )), [(paris(2026, 10, 28, 10, 8), Decimal("0"))])
+        self.assertEqual(
+            list(
+                TemperatureMeasurement.objects.filter(probe=successor).values_list(
+                    "measured_at", "temperature_c"
+                )
+            ),
+            [(paris(2026, 10, 28, 10, 8), Decimal("0"))],
+        )
         self.assertEqual(collect_iminilide(client=client, now=NOW).created, 0)
         daily = DailyTemperature.objects.get(thermal_zone=self.destination)
         self.assertEqual(daily.measurement_count, 1)
         self.assertEqual(daily.average_temperature_c, Decimal("0"))
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=self.left).count(), 1)
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=self.left).count(), 1
+        )
 
     def test_store_readings_enforces_the_fence_without_trusting_the_client_window(self):
         last = self.minute()
-        successor = self.manual_successor(self.left, self.destination, "Manual replacement")
-        created, _, _ = store_readings(successor, [
-            Reading(last.measured_at - timedelta(days=1), Decimal("40")),
-            Reading(last.measured_at, Decimal("0")),
-            Reading(last.measured_at + timedelta(minutes=1), Decimal("0")),
-        ])
+        successor = self.manual_successor(
+            self.left, self.destination, "Manual replacement"
+        )
+        created, _, _ = store_readings(
+            successor,
+            [
+                Reading(last.measured_at - timedelta(days=1), Decimal("40")),
+                Reading(last.measured_at, Decimal("0")),
+                Reading(last.measured_at + timedelta(minutes=1), Decimal("0")),
+            ],
+        )
         self.assertEqual(created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
-                         last.measured_at + timedelta(minutes=1))
-        self.assertEqual(DailyTemperature.objects.get(thermal_zone=self.destination).measurement_count, 1)
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
+            last.measured_at + timedelta(minutes=1),
+        )
+        self.assertEqual(
+            DailyTemperature.objects.get(
+                thermal_zone=self.destination
+            ).measurement_count,
+            1,
+        )
 
     def test_dst_rewind_does_not_copy_either_previous_occurrence(self):
         last = datetime(2026, 10, 25, 1, 1, tzinfo=UTC)
         self.minute(measured_at=last)
         self.link(replace=True)
         successor = self.active_channel()
-        client = FakeClient({12: [
-            ["2026/10/25 02:58:00", 10],
-            ["2026/10/25 02:59:00", 11],
-            ["2026/10/25 02:00:00", 12],
-            ["2026/10/25 02:01:00", 0],
-            ["2026/10/25 02:02:00", 0],
-        ]})
+        client = FakeClient(
+            {
+                12: [
+                    ["2026/10/25 02:58:00", 10],
+                    ["2026/10/25 02:59:00", 11],
+                    ["2026/10/25 02:00:00", 12],
+                    ["2026/10/25 02:01:00", 0],
+                    ["2026/10/25 02:02:00", 0],
+                ]
+            }
+        )
         result = collect_iminilide(client=client, now=NOW)
         self.assertLess(client.calls[0][2].astimezone(UTC), last)
         self.assertEqual(result.created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
-                         datetime(2026, 10, 25, 1, 2, tzinfo=UTC))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
+            datetime(2026, 10, 25, 1, 2, tzinfo=UTC),
+        )
 
     def test_multiple_replacements_use_all_predecessors_not_only_the_last_one(self):
         last = self.minute()
@@ -343,14 +412,23 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         third = self.active_channel()
         self.assertNotIn(third.pk, (self.left.pk, second.pk))
         self.assertEqual(collection_start(third, now=NOW), last.measured_at)
-        result = collect_iminilide(client=FakeClient({12: [
-            ["2026/10/28 10:05:00", 10],
-            ["2026/10/28 10:07:00", 0],
-            ["2026/10/28 10:08:00", 0],
-        ]}), now=NOW)
+        result = collect_iminilide(
+            client=FakeClient(
+                {
+                    12: [
+                        ["2026/10/28 10:05:00", 10],
+                        ["2026/10/28 10:07:00", 0],
+                        ["2026/10/28 10:08:00", 0],
+                    ]
+                }
+            ),
+            now=NOW,
+        )
         self.assertEqual(result.created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=third).get().measured_at,
-                         last.measured_at + timedelta(minutes=1))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=third).get().measured_at,
+            last.measured_at + timedelta(minutes=1),
+        )
         self.assertEqual(TemperatureMeasurement.objects.filter(probe=second).count(), 1)
         self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 4)
 
@@ -360,15 +438,24 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         self.link(replace=True)
         successor = self.active_channel()
         self.assertEqual(collection_start(successor, now=NOW), bucket.last_measured_at)
-        result = collect_iminilide(client=FakeClient({12: [
-            ["2026/10/28 09:59:00", 10],
-            ["2026/10/28 10:00:00", 10],
-            ["2026/10/28 10:07:00", 0],
-            ["2026/10/28 10:08:00", 0],
-        ]}), now=NOW)
+        result = collect_iminilide(
+            client=FakeClient(
+                {
+                    12: [
+                        ["2026/10/28 09:59:00", 10],
+                        ["2026/10/28 10:00:00", 10],
+                        ["2026/10/28 10:07:00", 0],
+                        ["2026/10/28 10:08:00", 0],
+                    ]
+                }
+            ),
+            now=NOW,
+        )
         self.assertEqual(result.created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
-                         paris(2026, 10, 28, 10, 8))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
+            paris(2026, 10, 28, 10, 8),
+        )
         bucket.refresh_from_db()
         self.assertEqual(bucket.probe_id, self.left.pk)
         self.assertEqual(bucket.measurement_count, 1)
@@ -384,7 +471,9 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         self.minute(probe=self.right, measured_at=paris(2026, 10, 28, 11))
         successor = self.manual_successor(self.left, self.destination, "Manual G")
         self.assertEqual(collection_start(successor, now=NOW), last.measured_at)
-        result = collect_iminilide(client=FakeClient({12: [["2026/10/28 10:08:00", 0]]}), now=NOW)
+        result = collect_iminilide(
+            client=FakeClient({12: [["2026/10/28 10:08:00", 0]]}), now=NOW
+        )
         self.assertEqual(result.created, 1)
 
     def test_condensation_keeps_exact_last_instant_for_later_manual_replacement(self):
@@ -394,18 +483,31 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         condense_probe_readings(now=NOW)
         bucket = ProbeTemperatureBucket.objects.get(probe=self.left)
         self.assertEqual(bucket.last_measured_at, last)
-        self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.left).exists())
-        successor = self.manual_successor(self.left, self.destination, "After condensation")
+        self.assertFalse(
+            TemperatureMeasurement.objects.filter(probe=self.left).exists()
+        )
+        successor = self.manual_successor(
+            self.left, self.destination, "After condensation"
+        )
         replay_now = paris(2026, 10, 2, 12)
         self.assertEqual(collection_start(successor, now=replay_now), last)
-        result = collect_iminilide(client=FakeClient({12: [
-            ["2026/10/01 10:00:00", 20],
-            ["2026/10/01 10:07:00", 0],
-            ["2026/10/01 10:08:00", 0],
-        ]}), now=replay_now)
+        result = collect_iminilide(
+            client=FakeClient(
+                {
+                    12: [
+                        ["2026/10/01 10:00:00", 20],
+                        ["2026/10/01 10:07:00", 0],
+                        ["2026/10/01 10:08:00", 0],
+                    ]
+                }
+            ),
+            now=replay_now,
+        )
         self.assertEqual(result.created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
-                         last + timedelta(minutes=1))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
+            last + timedelta(minutes=1),
+        )
 
     def test_condensation_merge_never_regresses_the_exact_last_instant(self):
         start = paris(2026, 10, 1, 10)
@@ -431,14 +533,19 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
         self.assertFalse(TemperatureMeasurement.objects.filter(probe=second).exists())
         self.assertFalse(ProbeTemperatureBucket.objects.filter(probe=second).exists())
         self.assertEqual(collection_start(third, now=NOW), bucket.last_measured_at)
-        created, _, _ = store_readings(third, [
-            Reading(bucket.last_measured_at - timedelta(minutes=1), Decimal("15")),
-            Reading(bucket.last_measured_at, Decimal("0")),
-            Reading(bucket.last_measured_at + timedelta(minutes=1), Decimal("0")),
-        ])
+        created, _, _ = store_readings(
+            third,
+            [
+                Reading(bucket.last_measured_at - timedelta(minutes=1), Decimal("15")),
+                Reading(bucket.last_measured_at, Decimal("0")),
+                Reading(bucket.last_measured_at + timedelta(minutes=1), Decimal("0")),
+            ],
+        )
         self.assertEqual(created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=third).get().measured_at,
-                         bucket.last_measured_at + timedelta(minutes=1))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=third).get().measured_at,
+            bucket.last_measured_at + timedelta(minutes=1),
+        )
         bucket.refresh_from_db()
         self.assertEqual(bucket.probe_id, self.left.pk)
 
@@ -446,11 +553,16 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
 class ReplacementServiceTests(ReplacementFixtureMixin, TestCase):
     def test_service_refuses_to_move_historical_probe_directly(self):
         from .probe_linking import link_probe
+
         self.minute()
         with self.assertRaises(ValidationError):
-            link_probe(organization=self.organization, zone=self.destination,
-                       serial=self.left.external_serial, channel=self.left.external_channel,
-                       code="Direct move")
+            link_probe(
+                organization=self.organization,
+                zone=self.destination,
+                serial=self.left.external_serial,
+                channel=self.left.external_channel,
+                code="Direct move",
+            )
         self.left.refresh_from_db()
         self.assertEqual(self.left.thermal_zone_id, self.zone.pk)
         self.assertTrue(self.left.is_active)
@@ -466,15 +578,40 @@ class ReplacementServiceTests(ReplacementFixtureMixin, TestCase):
                 owner.link(replace=True)
                 return parsed
 
-        result = collect_iminilide(client=ReplacingClient({12: [
-            ["2026/10/28 10:07:00", 0], ["2026/10/28 10:08:00", 10],
-        ]}), now=NOW)
+        result = collect_iminilide(
+            client=ReplacingClient(
+                {
+                    12: [
+                        ["2026/10/28 10:07:00", 0],
+                        ["2026/10/28 10:08:00", 10],
+                    ]
+                }
+            ),
+            now=NOW,
+        )
         self.assertEqual(result.created, 0)
         self.assertEqual(len(result.failed), 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=self.left).count(), 1)
-        self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.active_channel()).exists())
-        second = collect_iminilide(client=FakeClient({12: [
-            ["2026/10/28 10:07:00", 0], ["2026/10/28 10:08:00", 10],
-        ]}), now=NOW)
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=self.left).count(), 1
+        )
+        self.assertFalse(
+            TemperatureMeasurement.objects.filter(probe=self.active_channel()).exists()
+        )
+        second = collect_iminilide(
+            client=FakeClient(
+                {
+                    12: [
+                        ["2026/10/28 10:07:00", 0],
+                        ["2026/10/28 10:08:00", 10],
+                    ]
+                }
+            ),
+            now=NOW,
+        )
         self.assertEqual(second.created, 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=self.active_channel()).get().temperature_c, 10)
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=self.active_channel())
+            .get()
+            .temperature_c,
+            10,
+        )

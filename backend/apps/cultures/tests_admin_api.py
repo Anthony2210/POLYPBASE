@@ -32,23 +32,30 @@ class AdminResourceCreationApiTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
 
-        self.organization = Organization.objects.create(name="Aquarium de Paris", slug="paris")
-        self.other_organization = Organization.objects.create(name="Aquarium de Tokyo", slug="tokyo")
+        self.organization = Organization.objects.create(
+            name="Aquarium de Paris", slug="paris"
+        )
+        self.other_organization = Organization.objects.create(
+            name="Aquarium de Tokyo", slug="tokyo"
+        )
 
-        self.admin = user_model.objects.create_user(username="org_admin", email="org_admin@example.org",password="secret")
+        self.admin = user_model.objects.create_user(
+            username="org_admin", email="org_admin@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=self.admin,
             organization=self.organization,
             role=OrganizationMembership.Role.ADMIN,
         )
 
-        self.technician = user_model.objects.create_user(username="tech", email="tech@example.org",password="secret")
+        self.technician = user_model.objects.create_user(
+            username="tech", email="tech@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=self.technician,
             organization=self.organization,
             role=OrganizationMembership.Role.LAB_TECHNICIAN,
         )
-
 
         self.species = Species.objects.create(
             scientific_name="Aurelia aurita",
@@ -271,16 +278,22 @@ class AdminResourceCreationApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 201)
-        temperature = DailyTemperature.objects.get(thermal_zone=self.zone, date="2026-07-17")
+        temperature = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date="2026-07-17"
+        )
         self.assertEqual(temperature.average_temperature_c, Decimal("14.80"))
         self.assertEqual(temperature.measurement_count, 1)
         self.assertEqual(
-            Decimal(str(response.json()["latest_temperature"]["average_temperature_c"])),
+            Decimal(
+                str(response.json()["latest_temperature"]["average_temperature_c"])
+            ),
             Decimal("14.80"),
         )
 
     def test_viewer_cannot_record_manual_zone_temperature(self):
-        viewer = get_user_model().objects.create_user(username="viewer", email="viewer@example.org",password="secret")
+        viewer = get_user_model().objects.create_user(
+            username="viewer", email="viewer@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=viewer,
             organization=self.organization,
@@ -295,7 +308,9 @@ class AdminResourceCreationApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(DailyTemperature.objects.filter(thermal_zone=self.zone).exists())
+        self.assertFalse(
+            DailyTemperature.objects.filter(thermal_zone=self.zone).exists()
+        )
 
     def test_lab_technician_records_zero_zone_salinity_with_audit(self):
         self.client.login(username="tech", password="secret")
@@ -339,7 +354,9 @@ class AdminResourceCreationApiTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("measured_on", response.json())
-        self.assertEqual(SalinityMeasurement.objects.filter(thermal_zone=self.zone).count(), 1)
+        self.assertEqual(
+            SalinityMeasurement.objects.filter(thermal_zone=self.zone).count(), 1
+        )
 
     def test_manual_zone_salinity_isolated_to_active_organization(self):
         self.client.login(username="tech", password="secret")
@@ -351,7 +368,9 @@ class AdminResourceCreationApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertFalse(SalinityMeasurement.objects.filter(thermal_zone=self.other_zone).exists())
+        self.assertFalse(
+            SalinityMeasurement.objects.filter(thermal_zone=self.other_zone).exists()
+        )
 
     def test_viewer_cannot_record_manual_zone_salinity(self):
         viewer = get_user_model().objects.create_user(
@@ -373,7 +392,9 @@ class AdminResourceCreationApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(SalinityMeasurement.objects.filter(thermal_zone=self.zone).exists())
+        self.assertFalse(
+            SalinityMeasurement.objects.filter(thermal_zone=self.zone).exists()
+        )
 
     @patch("apps.cultures.api_views.AuditLog.objects.create")
     def test_manual_zone_salinity_rolls_back_when_audit_fails(self, create_audit):
@@ -387,7 +408,9 @@ class AdminResourceCreationApiTests(TestCase):
                 args=[self.zone.id],
             )
 
-        self.assertFalse(SalinityMeasurement.objects.filter(thermal_zone=self.zone).exists())
+        self.assertFalse(
+            SalinityMeasurement.objects.filter(thermal_zone=self.zone).exists()
+        )
 
     def test_lab_technician_updates_zone_salinity_to_zero_with_notes(self):
         measurement = SalinityMeasurement.objects.create(
@@ -412,16 +435,30 @@ class AdminResourceCreationApiTests(TestCase):
         self.assertEqual(measurement.user, self.admin)
         self.assertEqual(
             set(response.json()["latest_salinity"]),
-            {"id", "measured_on", "salinity_psu", "notes", "created_at", "can_edit", "editable_until"},
+            {
+                "id",
+                "measured_on",
+                "salinity_psu",
+                "notes",
+                "created_at",
+                "can_edit",
+                "editable_until",
+            },
         )
         self.assertEqual(response.json()["latest_salinity"]["id"], measurement.id)
-        self.assertEqual(response.json()["latest_salinity"]["measured_on"], "2026-07-17")
+        self.assertEqual(
+            response.json()["latest_salinity"]["measured_on"], "2026-07-17"
+        )
         self.assertEqual(
             Decimal(response.json()["latest_salinity"]["salinity_psu"]),
             Decimal("0.00"),
         )
-        self.assertEqual(response.json()["latest_salinity"]["notes"], "Corrected reading")
-        self.assertEqual(SalinityMeasurement.objects.filter(pk=measurement.pk).count(), 1)
+        self.assertEqual(
+            response.json()["latest_salinity"]["notes"], "Corrected reading"
+        )
+        self.assertEqual(
+            SalinityMeasurement.objects.filter(pk=measurement.pk).count(), 1
+        )
 
     def test_zone_salinity_update_rejects_measured_on_change(self):
         measurement = SalinityMeasurement.objects.create(
@@ -590,7 +627,9 @@ class AdminResourceCreationApiTests(TestCase):
         measurement.refresh_from_db()
         self.assertEqual(measurement.salinity_psu, Decimal("34.80"))
         self.assertEqual(measurement.notes, "Initial reading")
-        self.assertEqual(SalinityMeasurement.objects.filter(pk=measurement.pk).count(), 1)
+        self.assertEqual(
+            SalinityMeasurement.objects.filter(pk=measurement.pk).count(), 1
+        )
 
     def test_admin_cannot_create_a_zone_in_another_organization(self):
         self.client.login(username="org_admin", password="secret")
@@ -764,7 +803,9 @@ class AdminResourceCreationApiTests(TestCase):
 
         self.assertFalse(Probe.objects.filter(code="ROLLBACK-PROBE").exists())
         self.assertFalse(
-            ProbeLocationAssignment.objects.filter(probe__code="ROLLBACK-PROBE").exists()
+            ProbeLocationAssignment.objects.filter(
+                probe__code="ROLLBACK-PROBE"
+            ).exists()
         )
 
     def test_probe_validation_does_not_disclose_or_accept_foreign_zones(self):
@@ -838,19 +879,24 @@ class AdminResourceCreationApiTests(TestCase):
 
     def test_admin_can_still_read_historical_transfer_audit(self):
         transfer = prepare_transfer_v1(
-            box=self.box, to_organization=self.other_organization, user=self.admin,
-            polyp_count=50, notes="Transfer history",
+            box=self.box,
+            to_organization=self.other_organization,
+            user=self.admin,
+            polyp_count=50,
+            notes="Transfer history",
         )
         self.client.login(username="org_admin", password="secret")
 
         response = self.client.get(reverse("api_account_audit_log"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(any(
-            entry["object_id"] == self.box.global_code
-            and entry["metadata"].get("transfer_id") == transfer.pk
-            for entry in response.json()["results"]
-        ))
+        self.assertTrue(
+            any(
+                entry["object_id"] == self.box.global_code
+                and entry["metadata"].get("transfer_id") == transfer.pk
+                for entry in response.json()["results"]
+            )
+        )
 
     def test_retired_transfer_posts_keep_admin_authorization(self):
         for url_name in ("api_box_transfer_create", "api_box_transfer_import"):
