@@ -307,6 +307,11 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionLegacyGenericText: {
+    fr: 'Action enregistrée',
+    en: 'Action recorded',
+    ja: '操作を記録しました',
+  },
   auditActionImport: {
     fr: 'Import enregistré',
     en: 'Import saved',
@@ -437,6 +442,16 @@ export const auditHistory = {
     fr: 'Accès créé pour {person}',
     en: 'Access created for {person}',
     ja: '{person}のアクセス権を作成しました',
+  },
+  auditActionMemberAccessRestoredFallbackText: {
+    fr: 'Accès rétabli',
+    en: 'Access restored',
+    ja: 'アクセス権を復元しました',
+  },
+  auditActionMemberAccessRestoredText: {
+    fr: 'Accès rétabli pour {person}',
+    en: 'Access restored for {person}',
+    ja: '{person}のアクセス権を復元しました',
   },
   auditActionMemberAccessUpdatedFallbackText: {
     fr: 'Accès modifié',

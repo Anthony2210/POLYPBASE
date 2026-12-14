@@ -1322,6 +1322,34 @@
       "source_sha256": "7d87d7df66b8fa7aa9f053a003bc4910b827826675fd9b47636ebbb1973c28b4"
     }
   },
+  "auditActionMemberAccessRestoredFallbackText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6800d41986e2521b808daa049a0dc14eccb86f7dcb9559a8058358d3a09bd652"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6800d41986e2521b808daa049a0dc14eccb86f7dcb9559a8058358d3a09bd652"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7aab87d0257a9e146978e72997e8409020668460a1f70b0cd99d91a0535798f5"
+    }
+  },
+  "auditActionMemberAccessRestoredText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "34139c67fed02083c5d725974d23edb43c1aebe904d97a3f6c9e810ed2b98b5e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "34139c67fed02083c5d725974d23edb43c1aebe904d97a3f6c9e810ed2b98b5e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "850aa6b176cb2f197f9e65309348ce30e6d7d90fd83f7c645e421ade3eaaabbb"
+    }
+  },
   "auditActionMemberAccessUpdatedFallbackText": {
     "fr": {
       "status": "ai",
@@ -5132,6 +5160,20 @@
       "status": "validated",
       "source_sha256": "61d6dc916967e50c800c7f5d83d5ac1f0ab5c5d9fc77b4d7ebe02861d7a2a13d",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "auditActionLegacyGenericText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
     }
   }
 }

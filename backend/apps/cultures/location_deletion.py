@@ -30,7 +30,10 @@ from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import user_can_administer_organization
 from apps.audit.models import AuditLog
 from apps.exports.models import DataExport, ExcelImportRow
-from apps.measurements.models import HistoricalTemperatureImportReceipt, MeasurementImportReceipt
+from apps.measurements.models import (
+    HistoricalTemperatureImportReceipt,
+    MeasurementImportReceipt,
+)
 from apps.organizations.models import Organization
 
 from .models import (
@@ -56,17 +59,26 @@ DELETION_REASON = "never_used"
 CONFIGURATION_AUDIT_FIELDS = frozenset(
     {"nom", "type", "temperature_consigne", "capacite", "salinite_psu", "active"}
 )
-_CONFIGURATION_METADATA_KEYS = frozenset({"thermal_zone_id", "valeurs", "modifications"})
+_CONFIGURATION_METADATA_KEYS = frozenset(
+    {"thermal_zone_id", "valeurs", "modifications"}
+)
 
 # Keys that contain "zone" without naming a location.
 _NON_LOCATION_ZONE_KEYS = frozenset(
-    {"zone_type", "week_time_zone", "time_zone", "include_other_zones",
-     "has_current_thermal_zone", "thermal_zones_unchanged"}
+    {
+        "zone_type",
+        "week_time_zone",
+        "time_zone",
+        "include_other_zones",
+        "has_current_thermal_zone",
+        "thermal_zones_unchanged",
+    }
 )
 
 # Measurement rows hang off a probe; any probe of the location already blocks.
 JSON_EXEMPTIONS = {
     "measurements.TemperatureMeasurement": "raw probe payload; its probe relation is checked",
+    "audit.AuditJournalProjection": "sanitized projection of AuditLog evidence already scanned for location references; stores a scoped location-name snapshot, not a location id",
     "sharing.BoxReaderShare": "scientific snapshot selector names only; the catalogue has no location",
     "taxonomy.InstitutionStrainCreationRequest": "strain intent names collection provenance, never a laboratory location",
     "taxonomy.SpeciesCodeChangeRequest": "intent and result contain taxonomic codes and Box IDs, never locations",
@@ -94,14 +106,30 @@ def _lock_admin_authority(organization_id, actor):
     so member changes (which lock the organization first) are serialized with
     the deletion and the decision reads the current, locked state.
     """
-    organization = Organization.objects.select_for_update(no_key=True).filter(pk=organization_id).first()
+    organization = (
+        Organization.objects.select_for_update(no_key=True)
+        .filter(pk=organization_id)
+        .first()
+    )
     if organization is None:
         raise ThermalZoneDeletionForbidden()
-    list(OrganizationMembership.objects.select_for_update(no_key=True).filter(
-        organization=organization, user_id=actor.pk,
-    ))
-    user = get_user_model().objects.select_for_update(no_key=True).filter(pk=actor.pk).first()
-    if user is None or not user.is_active or not user_can_administer_organization(user, organization):
+    list(
+        OrganizationMembership.objects.select_for_update(no_key=True).filter(
+            organization=organization,
+            user_id=actor.pk,
+        )
+    )
+    user = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=actor.pk)
+        .first()
+    )
+    if (
+        user is None
+        or not user.is_active
+        or not user_can_administer_organization(user, organization)
+    ):
         raise ThermalZoneDeletionForbidden()
     return user
 
@@ -110,25 +138,66 @@ def _json_sources(zone):
     """(queryset, JSON fields) that may name a location of this institution."""
     organization_id = zone.organization_id
     return [
-        (AuditLog.objects.filter(Q(organization_id=organization_id) | Q(organization__isnull=True)),
-         ("metadata", "original_values")),
-        (AutomaticBoxCreationRequest.objects.filter(organization_id=organization_id), ("intent", "failure")),
+        (
+            AuditLog.objects.filter(
+                Q(organization_id=organization_id) | Q(organization__isnull=True)
+            ),
+            ("metadata", "original_values"),
+        ),
+        (
+            AutomaticBoxCreationRequest.objects.filter(organization_id=organization_id),
+            ("intent", "failure"),
+        ),
         (DataExport.objects.filter(organization_id=organization_id), ("filters",)),
-        (HistoricalBoxMovement.objects.filter(box__organization_id=organization_id), ("evidence",)),
-        (ExcelImportRow.objects.filter(excel_import__organization_id=organization_id), ("raw_data", "errors")),
-        (MeasurementImportReceipt.objects.filter(organization_id=organization_id),
-         ("preparation", "accepted_plan", "result")),
-        (HistoricalTemperatureImportReceipt.objects.filter(organization_id=organization_id),
-         ("accepted_plan", "results")),
-        (BoxTransferImport.objects.filter(destination_organization_id=organization_id), ("source_data",)),
-        (BoxInventoryInitialization.objects.filter(organization_id=organization_id), ("previous_status_counts",)),
-        (SubcultureEvent.objects.filter(parent_box__organization_id=organization_id), ("parent_state_snapshot",)),
-        (TransferItem.objects.filter(source_box__organization_id=organization_id), ("lineage_snapshot",)),
+        (
+            HistoricalBoxMovement.objects.filter(box__organization_id=organization_id),
+            ("evidence",),
+        ),
+        (
+            ExcelImportRow.objects.filter(
+                excel_import__organization_id=organization_id
+            ),
+            ("raw_data", "errors"),
+        ),
+        (
+            MeasurementImportReceipt.objects.filter(organization_id=organization_id),
+            ("preparation", "accepted_plan", "result"),
+        ),
+        (
+            HistoricalTemperatureImportReceipt.objects.filter(
+                organization_id=organization_id
+            ),
+            ("accepted_plan", "results"),
+        ),
+        (
+            BoxTransferImport.objects.filter(
+                destination_organization_id=organization_id
+            ),
+            ("source_data",),
+        ),
+        (
+            BoxInventoryInitialization.objects.filter(organization_id=organization_id),
+            ("previous_status_counts",),
+        ),
+        (
+            SubcultureEvent.objects.filter(parent_box__organization_id=organization_id),
+            ("parent_state_snapshot",),
+        ),
+        (
+            TransferItem.objects.filter(source_box__organization_id=organization_id),
+            ("lineage_snapshot",),
+        ),
         # History documents name a location through the stream's institution.
-        (BoxHistoryEventIdentity.objects.filter(stream__organization_id=organization_id),
-         ("locator", "source_snapshot")),
-        (BoxHistoryRevision.objects.filter(stream__organization_id=organization_id),
-         ("operations", "justifications", "review_values", "metadata")),
+        (
+            BoxHistoryEventIdentity.objects.filter(
+                stream__organization_id=organization_id
+            ),
+            ("locator", "source_snapshot"),
+        ),
+        (
+            BoxHistoryRevision.objects.filter(stream__organization_id=organization_id),
+            ("operations", "justifications", "review_values", "metadata"),
+        ),
     ]
 
 
@@ -140,18 +209,28 @@ def scanned_json_models():
 
 def _is_location_key(key):
     name = str(key).lower()
-    return name not in _NON_LOCATION_ZONE_KEYS and ("zone" in name or name.startswith("emplacement"))
+    return name not in _NON_LOCATION_ZONE_KEYS and (
+        "zone" in name or name.startswith("emplacement")
+    )
 
 
 def _references(value, zone_id, names, *, under_location_key=False):
     """True when a location key (at any depth) holds this location's id or a name it had."""
     if isinstance(value, dict):
         return any(
-            _references(item, zone_id, names, under_location_key=under_location_key or _is_location_key(key))
+            _references(
+                item,
+                zone_id,
+                names,
+                under_location_key=under_location_key or _is_location_key(key),
+            )
             for key, item in value.items()
         )
     if isinstance(value, (list, tuple)):
-        return any(_references(item, zone_id, names, under_location_key=under_location_key) for item in value)
+        return any(
+            _references(item, zone_id, names, under_location_key=under_location_key)
+            for item in value
+        )
     if not under_location_key:
         return False
     # bool is an int subclass: True must never match location 1.
@@ -164,11 +243,20 @@ def _references(value, zone_id, names, *, under_location_key=False):
 
 
 def _is_own_configuration_entry(object_type, action, metadata, zone_id):
-    if object_type != "thermal_zone" or action not in (AuditLog.Action.CREATION, AuditLog.Action.UPDATE):
+    if object_type != "thermal_zone" or action not in (
+        AuditLog.Action.CREATION,
+        AuditLog.Action.UPDATE,
+    ):
         return False
-    if not isinstance(metadata, dict) or type(metadata.get("thermal_zone_id")) is not int:
+    if (
+        not isinstance(metadata, dict)
+        or type(metadata.get("thermal_zone_id")) is not int
+    ):
         return False
-    if metadata["thermal_zone_id"] != zone_id or not set(metadata) <= _CONFIGURATION_METADATA_KEYS:
+    if (
+        metadata["thermal_zone_id"] != zone_id
+        or not set(metadata) <= _CONFIGURATION_METADATA_KEYS
+    ):
         return False
     for key in ("valeurs", "modifications"):
         part = metadata.get(key, {})
@@ -185,9 +273,14 @@ def _audit_zone_id(metadata):
 def _known_names(zone):
     """Every name the location carried, read from its own configuration history."""
     names = {zone.name}
-    entries = AuditLog.objects.filter(organization_id=zone.organization_id, object_type="thermal_zone")
+    entries = AuditLog.objects.filter(
+        organization_id=zone.organization_id, object_type="thermal_zone"
+    )
     for object_type, action, object_id, metadata in entries.values_list(
-        "object_type", "action", "object_id", "metadata",
+        "object_type",
+        "action",
+        "object_id",
+        "metadata",
     ).iterator():
         if not _is_own_configuration_entry(object_type, action, metadata, zone.id):
             continue
@@ -224,7 +317,9 @@ def _has_json_reference(zone, names):
         if is_audit:
             # Legacy audit entries may identify the location only by its name.
             condition |= Q(object_type="thermal_zone", object_id__in=names)
-        columns = ("object_type", "action", "object_id", *fields) if is_audit else fields
+        columns = (
+            ("object_type", "action", "object_id", *fields) if is_audit else fields
+        )
         rows = queryset.annotate(**annotations).filter(condition).values_list(*columns)
         for row in rows.iterator():
             if is_audit:
@@ -234,7 +329,8 @@ def _has_json_reference(zone, names):
                     continue
                 entry_zone_id = _audit_zone_id(metadata)
                 if object_type == "thermal_zone" and (
-                    entry_zone_id == zone.id or (entry_zone_id is None and object_id in names)
+                    entry_zone_id == zone.id
+                    or (entry_zone_id is None and object_id in names)
                 ):
                     return True
             else:
@@ -252,11 +348,14 @@ def thermal_zone_usage_reasons(zone):
     # Every other reverse relation, read from the registry: periods, movements,
     # measurements, probes, tags, anomalies, alerts and any future relation.
     other_relations = [
-        relation for relation in ThermalZone._meta.related_objects
+        relation
+        for relation in ThermalZone._meta.related_objects
         if not (relation.related_model is Box and relation.field.name == "thermal_zone")
     ]
     has_related_rows = any(
-        relation.related_model._base_manager.filter(**{relation.field.name: zone}).exists()
+        relation.related_model._base_manager.filter(
+            **{relation.field.name: zone}
+        ).exists()
         for relation in other_relations
     )
     if has_related_rows or _has_json_reference(zone, _known_names(zone)):
@@ -269,7 +368,9 @@ def _has_rows(objects):
 
 
 def _collector_touches_other_rows(collector):
-    updates = (objects for batches in collector.field_updates.values() for objects in batches)
+    updates = (
+        objects for batches in collector.field_updates.values() for objects in batches
+    )
     return any(_has_rows(objects) for objects in updates) or any(
         _has_rows(queryset) for queryset in collector.fast_deletes
     )
@@ -299,7 +400,9 @@ def delete_unused_thermal_zone(zone_id, *, organization_id, actor, audit_values)
             actor = _lock_admin_authority(organization_id, actor)
             # The row lock serializes with edits, with intents naming the location
             # and with any new foreign key reference, which must read this row.
-            zone = ThermalZone.objects.select_for_update().get(pk=zone_id, organization_id=organization_id)
+            zone = ThermalZone.objects.select_for_update().get(
+                pk=zone_id, organization_id=organization_id
+            )
             reasons = thermal_zone_usage_reasons(zone)
             if reasons:
                 raise ThermalZoneInUse(reasons)
@@ -330,10 +433,14 @@ def delete_unused_thermal_zone(zone_id, *, organization_id, actor, audit_values)
             # their content is checked, not their presence.
             if _collector_touches_other_rows(collector):
                 raise ThermalZoneInUse([REASON_HISTORY])
-            if {model: len(objects) for model, objects in collector.data.items()} != {ThermalZone: 1}:
+            if {model: len(objects) for model, objects in collector.data.items()} != {
+                ThermalZone: 1
+            }:
                 raise ThermalZoneInUse([REASON_HISTORY])
             _, deleted = collector.delete()
-            if {label: count for label, count in deleted.items() if count} != {ThermalZone._meta.label: 1}:
+            if {label: count for label, count in deleted.items() if count} != {
+                ThermalZone._meta.label: 1
+            }:
                 raise ThermalZoneChanged()
             return before
     except IntegrityError as error:
