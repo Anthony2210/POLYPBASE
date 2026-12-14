@@ -125,15 +125,14 @@ function makeBoxDetail(): BoxDetail {
   return makeBox() as BoxDetail;
 }
 
-function makeMeasurement(
-  overrides: Partial<BiologicalMeasurement> = {},
-): BiologicalMeasurement {
+// Partial fixture: the component ignores the returned measurement, so only the
+// fields the call sites read are set and the rest is cast away.
+function makeMeasurement(): BiologicalMeasurement {
   return {
     id: 1,
     measured_on: '2026-11-01',
     polyp_count: 0,
     ephyrae_count: 0,
-    strobila_count: null,
     salinity_psu: null,
     culture_status: null,
     needs_attention: null,
@@ -144,8 +143,7 @@ function makeMeasurement(
     can_edit: true,
     edit_deadline: null,
     edit_restriction: null,
-    ...overrides,
-  };
+  } as BiologicalMeasurement;
 }
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
