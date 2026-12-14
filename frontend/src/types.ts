@@ -121,7 +121,6 @@ export type BiologicalTimelineEntry = {
   allocations: SubcultureAllocation[];
   children: Array<{ id: number; global_code: string }>;
   can_edit: boolean;
-  measurement?: BiologicalMeasurement;
   parent_state_snapshot?: Record<string, unknown>;
   parent?: { id: number; global_code: string };
   event_id?: number;

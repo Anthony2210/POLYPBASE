@@ -41,7 +41,9 @@ def biological_timeline(box, *, context, measurements=None):
             continue
         if measurement.origin == "box_creation":
             has_bonus_record = True
-        data = BiologicalMeasurementSerializer(measurement, context=context).data
+        measurement_serializer = BiologicalMeasurementSerializer(
+            measurement, context=context
+        )
         entries.append(
             {
                 "kind": "measurement",
@@ -56,8 +58,9 @@ def biological_timeline(box, *, context, measurements=None):
                 "allocated_polyps": None,
                 "allocations": [],
                 "children": [],
-                "can_edit": data["can_edit"],
-                "measurement": data,
+                "can_edit": getattr(measurement_serializer, "get_can_edit")(
+                    measurement
+                ),
                 "state_sequence": measurement.polyp_state_sequence,
             }
         )

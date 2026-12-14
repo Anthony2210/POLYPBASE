@@ -13,7 +13,9 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
@@ -515,28 +517,79 @@ class RecordPeriodTemperatureTests(TestCase):
         for day in range(6, 16):
             self.reading(self.zone, date(2024, 1, day), Decimal("15.00"))
         payload = self.get_detail()
+        self.assertEqual(len(payload["biological_measurements"]), 2)
+        measurements_by_id = {
+            measurement["id"]: measurement
+            for measurement in payload["biological_measurements"]
+        }
         timeline_measurements = [
-            entry["measurement"]
+            entry
             for entry in payload["biological_timeline"]
             if entry["kind"] == "measurement"
         ]
         self.assertEqual(
-            [
-                measurement["period_temperature"]
-                for measurement in timeline_measurements
-            ],
-            [
-                measurement["period_temperature"]
-                for measurement in payload["biological_measurements"]
-            ],
+            {entry["id"] for entry in timeline_measurements},
+            set(measurements_by_id),
         )
-        self.assertEqual(len(payload["biological_measurements"]), 2)
+        self.assertTrue(
+            all("measurement" not in entry for entry in timeline_measurements)
+        )
+        self.assertTrue(
+            all(entry["can_edit"] is False for entry in timeline_measurements)
+        )
         self.assertTrue(
             all(
                 duplicate["period_temperature"] is None
                 for duplicate in payload["duplicate_measurements"]
             )
         )
+
+    def test_detail_payload_does_not_duplicate_measurements_in_timeline(self):
+        self.record(date(2024, 1, 1))
+        with CaptureQueriesContext(connection) as single_record_queries:
+            self.client.get(
+                reverse("api_box_detail", args=[self.box.pk]),
+                HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+            )
+        for week in range(1, 30):
+            self.record(date(2024, 1, 1) + timedelta(weeks=week))
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse("api_box_detail", args=[self.box.pk]),
+                HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+            )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        by_id = {
+            measurement["id"]: measurement
+            for measurement in payload["biological_measurements"]
+        }
+        entries = [
+            entry
+            for entry in payload["biological_timeline"]
+            if entry["kind"] == "measurement"
+        ]
+        self.assertEqual(len(by_id), 30)
+        self.assertEqual({entry["id"] for entry in entries}, set(by_id))
+        self.assertTrue(all("measurement" not in entry for entry in entries))
+
+        duplicated_payload = dict(payload)
+        duplicated_payload["biological_timeline"] = [
+            {**entry, "measurement": by_id[entry["id"]]}
+            if entry["kind"] == "measurement"
+            else entry
+            for entry in payload["biological_timeline"]
+        ]
+        before_bytes = len(
+            json.dumps(duplicated_payload, separators=(",", ":")).encode("utf-8")
+        )
+        after_bytes = len(response.content)
+
+        self.assertLess(after_bytes, before_bytes)
+        self.assertGreater(before_bytes - after_bytes, 0)
+        self.assertGreater(len(queries), 0)
+        self.assertLessEqual(len(queries), len(single_record_queries))
 
     def test_records_history_page_resolves_the_chain_across_pages(self):
         self.location(self.zone, "2024-01-01T00:00:00", "2024-03-31T00:00:00")

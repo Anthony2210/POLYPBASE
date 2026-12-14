@@ -103,7 +103,6 @@ const measurementEntry = {
   identity: 'measurement:1',
   effective_date: measurement.measured_on,
   state_sequence: 1,
-  measurement,
 };
 const childEntry = {
   kind: 'subculture_initialization',
@@ -350,18 +349,16 @@ for (const duplicateOf of [10, 0]) {
         kind: 'measurement',
         id: duplicate.id,
         effective_date: duplicate.measured_on,
-        measurement: duplicate,
       }),
       Object.freeze({
         kind: 'measurement',
         id: zero.id,
         effective_date: zero.measured_on,
-        measurement: zero,
       }),
     ]);
     const before = JSON.stringify(entries);
     const data = timeline.prepareBiologicalChartData(
-      [],
+      [zero, duplicate],
       entries,
       labelsFor(fr, 'fr'),
     );
@@ -384,12 +381,8 @@ for (const markedInput of ['measurements', 'timeline', 'laterTimelineCopy']) {
       kind: 'measurement',
       id: measurement.id,
       effective_date: date,
-      measurement,
     });
-    const measurements = [
-      canonical,
-      markedInput === 'measurements' ? duplicate : unmarkedCopy,
-    ];
+    const measurements = [canonical, duplicate];
     const entries =
       markedInput === 'measurements'
         ? [entry(unmarkedCopy)]
@@ -535,13 +528,12 @@ for (const [language, catalog] of [
       tracking.default({
         history,
         boxId,
-        measurements: raw.filter((point) => point.id !== 42),
+        measurements: raw,
         biologicalTimeline: [
           {
             kind: 'measurement',
             id: 42,
             effective_date: raw[1].measured_on,
-            measurement: raw[1],
           },
         ],
         locations: canonicalLocations,

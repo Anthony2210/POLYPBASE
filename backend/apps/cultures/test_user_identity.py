@@ -139,8 +139,13 @@ class CulturesUserIdentityTests(TestCase):
                 raw_user if entry["kind"] == "measurement" else snapshot_username,
             )
             if entry["kind"] == "measurement":
-                self.assertEqual(entry["measurement"]["user_identity"], identity)
-                self.assertEqual(entry["measurement"]["user"], raw_user)
+                record = next(
+                    row
+                    for row in parent["biological_measurements"]
+                    if row["id"] == entry["id"]
+                )
+                self.assertEqual(record["user_identity"], identity)
+                self.assertEqual(record["user"], raw_user)
         child = self.get("api_box_detail", self.children[0])
         # The zero allocation is the child's bonus record: the first and only
         # timeline entry, carrying the allocation without double counting.
@@ -148,7 +153,10 @@ class CulturesUserIdentityTests(TestCase):
             [entry["kind"] for entry in child["biological_timeline"]], ["measurement"]
         )
         bonus = child["biological_timeline"][0]
-        self.assertEqual(bonus["measurement"]["origin"], "box_creation")
+        bonus_record = next(
+            row for row in child["biological_measurements"] if row["id"] == bonus["id"]
+        )
+        self.assertEqual(bonus_record["origin"], "box_creation")
         self.assertEqual(bonus["polyp_count_after"], 0)
         self.assertEqual(bonus["user_identity"], identity)
         self.assertEqual(bonus["author"]["username"], raw_user)
