@@ -46,6 +46,16 @@ are all unclassified). A classified movement without an audit
 (`movement_without_audit`) and any week holding an ordinary movement
 (`weekly_movement_candidates`) stay errors.
 
+**Deleted test movements.** On October 5–16, 2026, test movements were entered
+in production before the box histories were imported, and the product owner
+later deleted them by hand. Their 74 audit entries are kept on purpose and the
+movements are not recreated. Those exact audit ids
+(`KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS` in `data_health_history.py`) are
+reported by the warning `legacy_audit_dangling_movement_reference`. Any other
+audit entry referencing a missing movement stays an error in
+`audit_dangling_movement_reference`, including one for a surviving legacy
+movement deleted later.
+
 ## Output
 
 The text output prints one `FAIL <check>: count=N examples=...` line per failing
@@ -150,7 +160,8 @@ where the rows belong to an institution.
 | `merge_cycle` | boxes | cycles in the `merged_into` chain | `box_aliases.canonical_box_id` |
 | `movement_without_audit` | movements | classified movement with no same-institution audit referencing it | location diagnostic `MOVEMENT_WITHOUT_LINKED_AUDIT` |
 | `legacy_movement_without_audit` *(warning)* | movements | unclassified (legacy) movement with no same-institution audit referencing it | as above; DECISIONS legacy movements |
-| `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND` |
+| `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id, except the known deleted test movements | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND` |
+| `legacy_audit_dangling_movement_reference` *(warning)* | audit entries | the same, restricted to the 74 known audit ids of deleted test movements | as above; DECISIONS deleted test movements |
 | `audit_dangling_location_reference` | audit entries (plus `skipped_non_integer_values`: malformed array entries skipped) | audit `closed_location_ids` / `legacy_closed_location_ids` referencing non-persisted periods | location diagnostic `AUDITED_LOCATION_NOT_FOUND` |
 | `planned_weekday_history_mismatch` *(warning)* | boxes | current `Box.planned_weekday` differs from the latest `BoxPlannedWeekdayChange` value, or a box has a day and no history row (for example a change written between migration `cultures.0027` and the deploy). Reports counts and box ids only; never repaired automatically. The time of the change can be recovered from its audit entry (`box_planned_weekday_updated`) | DM-026; [Overview weekly planning](../reference/overview.md#weekly-planning) |
 | `box_global_code_duplicate` | boxes | duplicate `Box.global_code` | `unique` constraint; taxonomy diagnostic `BOX_GLOBAL_CODE_DUPLICATES` |

@@ -454,10 +454,23 @@ def check_legacy_movement_without_audit(*, organization_id, example_limit):
     return _ids("legacy_movement_without_audit", qs, example_limit, severity=WARNING)
 
 
-def check_audit_dangling_movement_reference(*, organization_id, example_limit):
-    """Audit entries referencing a movement id that is not persisted.
+# Product decision (December 14, 2026): the production audit entries of test
+# movements entered on October 5-16, 2026, before the box histories were
+# imported. The product owner deleted those movements by hand; the audit
+# entries are kept on purpose and the movements are not recreated. Only these
+# exact audit ids are reported as a warning: any other audit entry referencing
+# a missing movement, including one for a surviving legacy movement deleted
+# later, stays an error.
+KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS = frozenset(
+    (1693, *range(1695, 1704), *range(1705, 1733), 1742, *range(1755, 1759))
+    + (1768, 1785, 1788, 1828, 1837, 1840, 1843, 1846, 1854, 1864, 1871)
+    + (1874, 1877, 1881, 1890, 1899, 1920, 1933, 1936, 1963, 1966, 2015)
+    + (2018, 2021, 2024, 2040, 2043, 2127, 2130, 2147, 2600)
+)
 
-    Source: location diagnostic AUDITED_MOVEMENT_NOT_FOUND.
+
+def audits_with_dangling_movement_reference(organization_id):
+    """Audit entries referencing a movement id that is not persisted.
 
     The movement id list is one uncorrelated subquery of pks cast to text; the
     JSON key is compared as text (a ``jsonb = bigint`` comparison would be an
@@ -473,7 +486,33 @@ def check_audit_dangling_movement_reference(*, organization_id, example_limit):
     )
     if organization_id is not None:
         qs = qs.filter(organization_id=organization_id)
+    return qs
+
+
+def check_audit_dangling_movement_reference(*, organization_id, example_limit):
+    """Audit entries referencing a movement id that is not persisted.
+
+    Source: location diagnostic AUDITED_MOVEMENT_NOT_FOUND. The known deleted
+    test movements are legacy_audit_dangling_movement_reference.
+    """
+    qs = audits_with_dangling_movement_reference(organization_id).exclude(
+        pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS
+    )
     return _ids("audit_dangling_movement_reference", qs, example_limit)
+
+
+def check_legacy_audit_dangling_movement_reference(*, organization_id, example_limit):
+    """Warning: the known audit entries of deleted test movements.
+
+    Same source as audit_dangling_movement_reference, restricted to
+    KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS (product decision above).
+    """
+    qs = audits_with_dangling_movement_reference(organization_id).filter(
+        pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS
+    )
+    return _ids(
+        "legacy_audit_dangling_movement_reference", qs, example_limit, severity=WARNING
+    )
 
 
 def check_audit_dangling_location_reference(*, organization_id, example_limit):
@@ -608,6 +647,7 @@ HISTORY_CHECKS = (
     check_movement_without_audit,
     check_legacy_movement_without_audit,
     check_audit_dangling_movement_reference,
+    check_legacy_audit_dangling_movement_reference,
     check_audit_dangling_location_reference,
     check_planned_weekday_history_mismatch,
 )

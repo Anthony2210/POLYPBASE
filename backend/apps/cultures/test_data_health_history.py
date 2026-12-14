@@ -21,6 +21,7 @@ from apps.taxonomy.models import (
     Strain,
 )
 
+from .data_health_history import KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS
 from .test_data_health import (
     DataHealthFixtures,
     DataHealthTestCase,
@@ -229,6 +230,71 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         result = self.check(report, "audit_dangling_movement_reference")
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [audit.pk])
+
+    def _movement_audit(self, movement_id, **kwargs):
+        return AuditLog.objects.create(
+            organization=self.org,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=self.box.global_code,
+            metadata={"movement_id": movement_id},
+            **kwargs,
+        )
+
+    def test_known_deleted_test_movement_audits_are_a_warning(self):
+        self.assertEqual(len(KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS), 74)
+        known = [
+            self._movement_audit(999999, pk=pk)
+            for pk in sorted(KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS)[:2]
+        ]
+        code, report = self.run_json()
+        self.assertEqual(code, 0)
+        self.assert_clean(report, "audit_dangling_movement_reference")
+        result = self.check(report, "legacy_audit_dangling_movement_reference")
+        self.assertEqual(result["severity"], "warning")
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["examples"], [audit.pk for audit in known])
+
+    def test_known_audit_id_referencing_a_persisted_movement_is_clean(self):
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=1),
+            kind=BoxMovement.Kind.UNCLASSIFIED,
+        )
+        self._movement_audit(movement.pk, pk=min(KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS))
+        code, report = self.run_json()
+        self.assert_clean(report, "legacy_audit_dangling_movement_reference")
+        self.assert_clean(report, "audit_dangling_movement_reference")
+
+    def test_new_orphan_still_fails_next_to_known_ones(self):
+        self._movement_audit(999999, pk=min(KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS))
+        new = self._movement_audit(999998)
+        code, report = self.run_json()
+        self.assertEqual(code, 1)
+        result = self.check(report, "audit_dangling_movement_reference")
+        self.assertEqual(result["severity"], "error")
+        self.assertEqual(result["examples"], [new.pk])
+        self.assertEqual(
+            self.check(report, "legacy_audit_dangling_movement_reference")["count"], 1
+        )
+
+    def test_deleting_a_surviving_legacy_movement_fails(self):
+        movement = BoxMovement.objects.create(
+            box=self.box,
+            to_thermal_zone=self.zone_b,
+            moved_at=T0 + timedelta(days=1),
+            kind=BoxMovement.Kind.UNCLASSIFIED,
+        )
+        audit = self._movement_audit(movement.pk)
+        code, report = self.run_json()
+        self.assert_clean(report, "audit_dangling_movement_reference")
+        movement.delete()
+        code, report = self.run_json()
+        self.assertEqual(code, 1)
+        result = self.check(report, "audit_dangling_movement_reference")
+        self.assertEqual(result["examples"], [audit.pk])
+        self.assert_clean(report, "legacy_audit_dangling_movement_reference")
 
     def test_audit_dangling_location_reference(self):
         code, report = self.run_json()

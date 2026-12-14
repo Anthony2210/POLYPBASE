@@ -24,7 +24,7 @@
 ## Work in progress
 
 - PR #134 (donation identity link, with migrations `cultures.0028` and `cultures.0029`) is reviewed and green but not merged. It will ship with the next deploy.
-- Data-health follow-ups, counts only: 2 inactive boxes with a location; 24 zero-length location periods from the old import; 74 audit entries referencing missing movements; and 11 unclassified movements from September–October 2026. These are recorded for triage and are not repaired automatically.
+- Data-health follow-ups, counts only: 2 inactive boxes with a location; 24 zero-length location periods from the old import; 74 audit entries referencing missing movements; and 11 unclassified movements from September–October 2026. These are recorded for triage and are not repaired automatically. On December 14 the 74 audit entries were identified as deleted test movements and classified as a known legacy warning (see [Decisions](DECISIONS.md)); the 11 unclassified movements are the expected pre-`cultures.0013` legacy set.
 - Translation follow-ups: AI-written EN and JA text is marked for review.
 - Review-sheet sync: built and merged; the Google setup is not done yet, so it only runs a dry-run.
 
