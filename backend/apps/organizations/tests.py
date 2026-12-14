@@ -2,6 +2,7 @@
 
 import importlib
 import uuid
+from decimal import Decimal
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -201,6 +202,12 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
             NewOrganization = new_apps.get_model("organizations", "Organization")
             rows = list(NewOrganization.objects.order_by("pk").values())
             identities = [row.pop("portable_id") for row in rows]
+            # Later additive columns arrive with their defaults on existing rows.
+            thresholds = {
+                (row.pop("temperature_watch_threshold_c"), row.pop("temperature_out_threshold_c"))
+                for row in rows
+            }
+            self.assertEqual(thresholds, {(Decimal("0.5"), Decimal("1.5"))})
             self.assertEqual(rows, original_values)
             self.assertEqual(len(set(identities)), 2)
             self.assertTrue(all(isinstance(value, uuid.UUID) and value.version == 4 for value in identities))

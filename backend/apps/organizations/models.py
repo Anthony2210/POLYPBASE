@@ -1,6 +1,10 @@
 import uuid
+from decimal import Decimal
 
 from django.db import models
+
+DEFAULT_TEMPERATURE_WATCH_THRESHOLD_C = Decimal("0.5")
+DEFAULT_TEMPERATURE_OUT_THRESHOLD_C = Decimal("1.5")
 
 
 class Organization(models.Model):
@@ -12,6 +16,35 @@ class Organization(models.Model):
     contact_email = models.EmailField(blank=True)
     is_active = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
+    # Absolute deviation of a location's 4-hour mean from its target, in °C:
+    # normal up to the watch threshold (included), "watch" up to the out
+    # threshold (included), out of range beyond. Only institution admins edit them.
+    temperature_watch_threshold_c = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        default=DEFAULT_TEMPERATURE_WATCH_THRESHOLD_C,
+    )
+    temperature_out_threshold_c = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        default=DEFAULT_TEMPERATURE_OUT_THRESHOLD_C,
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(temperature_watch_threshold_c__gt=0),
+                name="organization_temperature_watch_threshold_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    temperature_out_threshold_c__gt=models.F(
+                        "temperature_watch_threshold_c"
+                    )
+                ),
+                name="organization_temperature_thresholds_ordered",
+            ),
+        ]
 
     def __str__(self):
         return self.name
