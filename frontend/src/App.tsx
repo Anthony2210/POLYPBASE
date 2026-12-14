@@ -489,7 +489,7 @@ export default function App() {
     route.boxId ??
     route.globalBoxId ??
     (route.speciesId != null ? `species-${route.speciesId}` : 'list');
-  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
+  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}-${routeRetryVersion}`;
   const brandOrganizationName = getBrandOrganizationName(data.profile, t);
   const selectableOrganizations = useMemo(
     () => getSelectableOrganizations(data.profile),
@@ -3472,12 +3472,9 @@ export default function App() {
         ) : null}
 
         {!error && (
-          <div
-            className="workspace-page"
-            key={`${workspacePageKey}:${routeRetryVersion}`}
-          >
+          <div className="workspace-page" key={workspacePageKey}>
             <RouteErrorBoundary
-              resetKey={`${workspacePageKey}:${routeRetryVersion}`}
+              resetKey={workspacePageKey}
               onGoHome={handleGoHome}
               onRetry={() => setRouteRetryVersion((version) => version + 1)}
               t={t}

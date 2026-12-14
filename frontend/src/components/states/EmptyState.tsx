@@ -1,5 +1,5 @@
 import { FilterX, Inbox } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import styles from './StateComponents.module.css';
 
@@ -7,6 +7,7 @@ export type EmptyStateAction = {
   label: string;
   onClick: () => void;
   variant?: 'primary' | 'secondary';
+  buttonRef?: Ref<HTMLButtonElement>;
 };
 
 export function EmptyState({
@@ -60,6 +61,7 @@ export function EmptyState({
       {showAction && action ? (
         <div className={styles.emptyStateAction}>
           <button
+            ref={action.buttonRef}
             type="button"
             className={[styles.actionButton, buttonStyle].join(' ')}
             onClick={action.onClick}

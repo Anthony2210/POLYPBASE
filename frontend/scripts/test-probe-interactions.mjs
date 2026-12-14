@@ -127,6 +127,7 @@ function harness(
       function visit(node) {
         if (Array.isArray(node)) return node.flatMap(visit);
         if (!React.isValidElement(node)) return [];
+        if (stateStubFns.has(node.type)) return visit(node.type(node.props));
         // Include the slots passed from the panel to the probe chart.
         return [
           ...(predicate(node) ? [node] : []),
@@ -140,6 +141,39 @@ function harness(
     },
   };
 }
+
+const stateStubs = {
+  EmptyState: ({ title, action, canAct = true }) =>
+    React.createElement(
+      'div',
+      { role: 'status' },
+      React.createElement('strong', null, title),
+      action && canAct
+        ? React.createElement(
+            'button',
+            { ref: action.buttonRef, type: 'button', onClick: action.onClick },
+            action.label,
+          )
+        : null,
+    ),
+  InlineError: ({ title, message, retryLabel, onRetry }) =>
+    React.createElement(
+      'section',
+      { role: 'alert' },
+      React.createElement('h3', null, title),
+      React.createElement('p', null, message),
+      onRetry && retryLabel
+        ? React.createElement(
+            'button',
+            { type: 'button', onClick: onRetry },
+            retryLabel,
+          )
+        : null,
+    ),
+  LoadingState: ({ label }) =>
+    React.createElement('div', { role: 'status', 'aria-busy': true }, label),
+};
+const stateStubFns = new Set(Object.values(stateStubs));
 
 const chartUtils = loadModule('../src/utils/probeChart.ts');
 const PROBE_TEST_NOW = Date.parse('2026-11-30T12:00:00Z');
@@ -317,6 +351,7 @@ function manualEntry({
     './ModalPortal': { default: noop },
     './PageLoader': { default: noop },
     './PolypbaseIcon': { default: noop },
+    './states': stateStubs,
   };
   const path = '../src/components/ZonesView.tsx';
   const panel = harness(
@@ -410,7 +445,7 @@ test('disconnected zones show the empty state without a chart or setpoint', () =
     const [section] = panel.find((node) => node.type === 'section');
     const sectionChildren = section.props.children;
     assert.equal(sectionChildren[0].props.children.type, 'h2');
-    assert.equal(sectionChildren[1].props.children, 'Aucune sonde connectée.');
+    assert.equal(sectionChildren[1].props.title, 'Aucune sonde connectée.');
     assert.equal(Boolean(action()), writable && granted);
     assert.deepEqual(chartEnabled, [false]);
     assert.equal(
@@ -457,7 +492,7 @@ test('connected fallback requires write permission and a current server grant', 
       assert.equal(action(), undefined);
     }
     assert.equal(fallback().length, Number(writable && granted));
-    assert.equal(panel.find((node) => node.props.role === 'status').length, 1);
+    assert.equal(panel.find((node) => node.props.role === 'alert').length, 1);
   }
 });
 

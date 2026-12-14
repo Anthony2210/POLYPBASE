@@ -1075,6 +1075,7 @@ function TemperatureControlPanel({
                 manualEntryGranted && !isEditingTemperature
                   ? {
                       label: t('manualTemperatureAction'),
+                      buttonRef: temperatureActionRef,
                       onClick: () => {
                         restoreTemperatureFocus.current = true;
                         setIsEditingTemperature(true);

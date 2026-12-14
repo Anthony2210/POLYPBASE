@@ -17,17 +17,19 @@ const t = createTranslator('fr');
 const baseZone: ThermalZone = {
   id: 7,
   name: 'Salle 18°C',
-  code: 'S18',
-  description: '',
   zone_type: 'room',
   target_temperature_c: '18.00',
+  salinity_psu: null,
   capacity: 20,
   is_active: true,
-  organization: { id: 1, name: 'Labo Demo' },
+  box_count: 0,
+  current_polyp_totals: { polyp_count: 0, unknown_box_count: 0 },
+  organization: { id: 1, name: 'Labo Demo', slug: 'labo-demo' },
   probes: [
     {
       id: 11,
       code: 'P-18',
+      probe_type: 'temperature',
       location: 'Nord',
       is_active: true,
       is_collected: true,
@@ -39,6 +41,7 @@ const baseZone: ThermalZone = {
     has_collected_probes: true,
     manual_entry_available: false,
     last_reading_at: null,
+    fallback_after_hours: 24,
   },
 };
 
@@ -57,6 +60,7 @@ function makeChart(
       isLoading: false,
       error: null,
       retry: vi.fn(),
+      revalidate: vi.fn(),
       ...overrides,
     },
   };
@@ -129,6 +133,7 @@ describe('location temperature card states', () => {
           has_collected_probes: true,
           manual_entry_available: false,
           last_reading_at: null,
+          fallback_after_hours: 24,
         },
         probes: [
           {
@@ -160,6 +165,7 @@ describe('location temperature card states', () => {
           has_collected_probes: true,
           manual_entry_available: false,
           last_reading_at: '2026-12-14T10:00:00Z',
+          fallback_after_hours: 24,
         },
         probes: [
           {
