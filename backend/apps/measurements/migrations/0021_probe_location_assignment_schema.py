@@ -6,13 +6,21 @@ import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
 from django.contrib.postgres.operations import BtreeGistExtension
+from django.contrib.postgres.indexes import OpClass
 from django.db import migrations, models
+
+
+def ensure_extension_schema(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("CREATE SCHEMA IF NOT EXISTS polypbase_extensions")
 
 
 class PortableBtreeGistExtension(BtreeGistExtension):
     def database_forwards(self, app_label, schema_editor, from_state, to_state):
         if schema_editor.connection.vendor == "postgresql":
-            super().database_forwards(app_label, schema_editor, from_state, to_state)
+            schema_editor.execute(
+                "CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA polypbase_extensions"
+            )
 
     def database_backwards(self, app_label, schema_editor, from_state, to_state):
         # btree_gist may be shared by unrelated constraints; leave it installed.
@@ -27,6 +35,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(ensure_extension_schema, migrations.RunPython.noop),
         PortableBtreeGistExtension(),
         migrations.CreateModel(
             name="ProbeLocationAssignment",
@@ -88,8 +97,20 @@ class Migration(migrations.Migration):
                     ),
                     apps.measurements.constraints.PortableExclusionConstraint(
                         expressions=[
-                            (models.F("probe"), "="),
-                            (models.F("thermal_zone"), "="),
+                            (
+                                OpClass(
+                                    models.F("probe"),
+                                    name="polypbase_extensions.gist_int8_ops",
+                                ),
+                                "=",
+                            ),
+                            (
+                                OpClass(
+                                    models.F("thermal_zone"),
+                                    name="polypbase_extensions.gist_int8_ops",
+                                ),
+                                "=",
+                            ),
                             (
                                 models.Func(
                                     models.F("valid_from"),
