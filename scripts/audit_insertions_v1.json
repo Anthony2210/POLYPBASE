@@ -134,6 +134,12 @@
         {"scope": "BusinessAuditApiTests._log", "operation": "create", "fingerprint": "9f09472e32e73c9ad99fc97f98cf275f2cc4b2cae0cca2deb0fa38e443451673", "count": 1}
       ]
     },
+    "backend/apps/audit/test_admin.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AuditLogAdminReadOnlyTests.setUp", "operation": "create", "fingerprint": "90bc1d37d3d47c41e61ff7001edd1d42ba22be5ba869a56e25bf2f3924201a86", "count": 1}
+      ]
+    },
     "backend/apps/cultures/api_views.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [
