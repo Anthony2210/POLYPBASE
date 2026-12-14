@@ -1,4 +1,15 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
+import {
+  EmptyState,
+  InlineError,
+  ListRefreshIndicator,
+  LoadingBlock,
+  LoadingState,
+  PageError,
+  RouteErrorBoundary,
+  SessionExpiredScreen,
+  StaleDataBanner,
+} from '../components/states';
 import { createTranslator } from '../i18n';
 import '../labo/colors.css';
 import '../labo/tokens.css';
@@ -11,6 +22,10 @@ const typeScale = ['title', 'heading', 'body', 'label', 'caption'];
 const spacing = [1, 2, 3, 4, 6, 8, 12];
 const radii = ['small', 'control', 'panel', 'pill'];
 
+function SpecimenCrash(): never {
+  throw new Error('Synthetic route render error for styleguide verification.');
+}
+
 function specimen(value: string): CSSProperties {
   return { '--ln-specimen': `var(--ln-${value})` } as CSSProperties;
 }
@@ -20,6 +35,13 @@ export default function Styleguide() {
   const theme = dark ? 'labo-dark' : 'labo-light';
   const colors = readPalette(palette, theme);
   const contrast = measurePairs(colors);
+  const stateT = createTranslator('fr');
+  const [demoLoading, setDemoLoading] = useState(true);
+  const [demoRefreshing, setDemoRefreshing] = useState(true);
+  const [demoCanAct, setDemoCanAct] = useState(true);
+  const [demoRetryCount, setDemoRetryCount] = useState(0);
+  const [demoCrash, setDemoCrash] = useState(false);
+  const [demoRouteKey, setDemoRouteKey] = useState('specimen-route-1');
 
   return (
     <main className={styles.guide} data-theme={theme} lang="en">
@@ -174,6 +196,153 @@ export default function Styleguide() {
               <div className={styles.overlay}>
                 Overlay surface and elevation
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Shared state components</h2>
+          <div className={styles.grid}>
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Loading (150 ms delay)</p>
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  className={styles.control}
+                  onClick={() => setDemoLoading((value) => !value)}
+                >
+                  {demoLoading ? 'Stop loading' : 'Start loading'}
+                </button>
+              </div>
+              <LoadingState isLoading={demoLoading} label={stateT('loading')}>
+                <LoadingBlock shape="heading" />
+                <LoadingBlock shape="text" />
+                <LoadingBlock shape="row" />
+              </LoadingState>
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Inline error</p>
+              <InlineError
+                title={stateT('commonTemperatureUnavailableTitle')}
+                message={stateT('commonRequestFailed')}
+                retryLabel={stateT('commonRetry')}
+                onRetry={() => setDemoRetryCount((count) => count + 1)}
+              />
+              <p className={styles.summary}>Retries: {demoRetryCount}</p>
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Empty state (permission-gated)</p>
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  className={styles.control}
+                  onClick={() => setDemoCanAct((value) => !value)}
+                >
+                  {demoCanAct ? 'Account can act' : 'Read-only account'}
+                </button>
+              </div>
+              <EmptyState
+                title={stateT('boxInventoryNoBoxesTitle')}
+                description={stateT('boxInventoryNoBoxesText')}
+                canAct={demoCanAct}
+                action={{
+                  label: stateT('createBoxNew'),
+                  onClick: () => undefined,
+                  variant: 'primary',
+                }}
+              />
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Filtered empty state</p>
+              <EmptyState
+                variant="filtered"
+                title={stateT('boxInventoryEmptyTitle')}
+                description={stateT('boxInventoryEmptyText')}
+                action={{
+                  label: stateT('commonClearFilters'),
+                  onClick: () => undefined,
+                }}
+              />
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>List refresh (dimmed rows + bar)</p>
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  className={styles.control}
+                  onClick={() => setDemoRefreshing((value) => !value)}
+                >
+                  {demoRefreshing ? 'Finish refresh' : 'Trigger refresh'}
+                </button>
+              </div>
+              <ListRefreshIndicator
+                isRefreshing={demoRefreshing}
+                label={stateT('loading')}
+              >
+                <p>DEMO-AAU-1.001 — Aurelia aurita — 0 polyps</p>
+                <p>DEMO-AAU-1.002 — Aurelia aurita — 14 polyps</p>
+              </ListRefreshIndicator>
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Stale data banner</p>
+              <StaleDataBanner
+                updatedAt={new Date(2026, 11, 14, 14, 5)}
+                locale="fr-FR"
+                onRetry={() => setDemoRetryCount((count) => count + 1)}
+                t={stateT}
+              />
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Page error &amp; route boundary</p>
+              <div className={styles.row}>
+                <button
+                  type="button"
+                  className={styles.control}
+                  onClick={() => setDemoCrash(true)}
+                >
+                  Trigger render error
+                </button>
+                <button
+                  type="button"
+                  className={styles.control}
+                  onClick={() => {
+                    setDemoCrash(false);
+                    setDemoRouteKey(`specimen-route-${Date.now()}`);
+                  }}
+                >
+                  Simulate navigation
+                </button>
+              </div>
+              <RouteErrorBoundary
+                resetKey={demoRouteKey}
+                onGoHome={() => {
+                  setDemoCrash(false);
+                  setDemoRouteKey('specimen-home');
+                }}
+                onRetry={() => setDemoCrash(false)}
+                t={stateT}
+              >
+                {demoCrash ? (
+                  <SpecimenCrash />
+                ) : (
+                  <PageError
+                    onRetry={() => setDemoRetryCount((count) => count + 1)}
+                    onGoHome={() => undefined}
+                    t={stateT}
+                  />
+                )}
+              </RouteErrorBoundary>
+            </div>
+
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Session expired</p>
+              <SessionExpiredScreen onReconnect={() => undefined} t={stateT} />
             </div>
           </div>
         </section>
