@@ -975,6 +975,43 @@ def _canonical_boxes_by_id(box_ids, *, organization_id):
     }
 
 
+def _canonical_boxes_by_code(box_codes, *, organization_id):
+    box_codes = {
+        code for code in box_codes if isinstance(code, str) and _safe_box_code(code)
+    }
+    if not box_codes:
+        return {}
+
+    scope = Box.objects.filter(organization_id=organization_id)
+    sources = list(
+        scope.filter(
+            Q(global_code__in=box_codes) | Q(previous_global_code__in=box_codes)
+        ).values("id", "global_code", "previous_global_code")
+    )
+    canonical_by_source = _canonical_boxes_by_id(
+        (source["id"] for source in sources),
+        organization_id=organization_id,
+    )
+    source_ids_by_code = {}
+    for source in sources:
+        for code in (source["global_code"], source["previous_global_code"]):
+            if code in box_codes:
+                source_ids_by_code.setdefault(code, set()).add(source["id"])
+
+    boxes_by_pk = {box.pk: box for box in canonical_by_source.values()}
+    result = {}
+    for code, source_ids in source_ids_by_code.items():
+        canonical_ids = {
+            canonical_by_source[source_id].pk
+            for source_id in source_ids
+            if source_id in canonical_by_source
+        }
+        if len(canonical_ids) == 1:
+            canonical_id = canonical_ids.pop()
+            result[code] = boxes_by_pk[canonical_id]
+    return result
+
+
 def ensure_journal_projections(*, organization_id, actor=None):
     """Fill missing projections in the caller's already authorized audit scope."""
     pending = []

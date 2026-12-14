@@ -30,6 +30,7 @@ from .journal_projection import (
     GENERIC_ACTION,
     _safe_box_code,
     _safe_text,
+    _canonical_boxes_by_code,
     _canonical_boxes_by_id,
     ensure_journal_projections,
 )
@@ -233,6 +234,40 @@ def _cursor_audit_id(queryset, created_at, audit_key):
     raise ValidationError({"cursor": "Invalid journal cursor."})
 
 
+def _box_code_fact_values(projections):
+    codes = set()
+    for projection in projections:
+        action = ACTIONS.get(projection.action_code)
+        facts = projection.facts if isinstance(projection.facts, dict) else {}
+        if action is None:
+            continue
+        for name, spec in action.get("facts", {}).items():
+            if spec.get("type") != "box_code":
+                continue
+            value = facts.get(name)
+            code = _safe_box_code(value) if isinstance(value, str) else None
+            if code:
+                codes.add(code)
+    return codes
+
+
+def _refresh_box_code_facts(action_code, facts, canonical_boxes_by_code):
+    action = ACTIONS.get(action_code)
+    if action is None:
+        return
+    for name, spec in action.get("facts", {}).items():
+        if spec.get("type") != "box_code" or name not in facts:
+            continue
+        value = facts[name]
+        code = _safe_box_code(value) if isinstance(value, str) else None
+        box = canonical_boxes_by_code.get(code) if code else None
+        current_code = _safe_box_code(box.global_code) if box is not None else None
+        if current_code is None:
+            facts.pop(name, None)
+        else:
+            facts[name] = current_code
+
+
 def _safe_comparison(value):
     if not isinstance(value, dict) or value.get("available") is not True:
         return {"available": False, "label_key": "auditComparisonUnavailable"}
@@ -243,10 +278,18 @@ def _safe_comparison(value):
     }
 
 
-def _row_projection(projection, *, request, organization_id, canonical_boxes):
+def _row_projection(
+    projection,
+    *,
+    request,
+    organization_id,
+    canonical_boxes,
+    canonical_boxes_by_code,
+):
     log = projection.audit
     action = ACTIONS.get(projection.action_code)
     facts = dict(projection.facts or {})
+    _refresh_box_code_facts(projection.action_code, facts, canonical_boxes_by_code)
     code = projection.action_code
     sentence_key = action["sentence_key"] if action else "auditActionLegacyGenericText"
     if action:
@@ -404,12 +447,17 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         (projection.box_id for projection in page),
         organization_id=organization_id,
     )
+    canonical_boxes_by_code = _canonical_boxes_by_code(
+        _box_code_fact_values(page),
+        organization_id=organization_id,
+    )
     results = [
         _row_projection(
             projection,
             request=request,
             organization_id=organization_id,
             canonical_boxes=canonical_boxes,
+            canonical_boxes_by_code=canonical_boxes_by_code,
         )
         for projection in page
     ]

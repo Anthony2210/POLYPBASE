@@ -13,7 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
-from apps.cultures.models import Box, BoxDnaValidation, ThermalZone
+from apps.cultures.models import Box, BoxDnaValidation, BoxLineage, ThermalZone
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -770,6 +770,116 @@ class AuditJournalApiTests(TestCase):
                         "species": "Aurelia fixture",
                     },
                 )
+
+    def test_measurement_correction_fact_tracks_box_merge_after_projection(self):
+        source = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="JRN-MRG-2.001",
+            box_number="002",
+            status=Box.Status.INACTIVE,
+        )
+        log = self._log(
+            action=AuditLog.Action.UPDATE,
+            object_id=source.global_code,
+            description="Biological measurement edited for 2026-12-10",
+            metadata={"modifications": {"polypes": {"avant": 2, "apres": 1}}},
+        )
+
+        before_merge = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(before_merge["facts"]["boxCode"], source.global_code)
+        self.assertTrue(AuditJournalProjection.objects.filter(audit=log).exists())
+
+        Box.objects.filter(pk=source.pk).update(merged_into=self.box)
+        after_merge = self._results(self._admin_get("?period=all"))[0]
+
+        self.assertEqual(after_merge["facts"]["boxCode"], self.box.global_code)
+        self.assertEqual(after_merge["box"]["code"], self.box.global_code)
+        self.assertEqual(after_merge["box"]["formerly"], source.global_code)
+        self.assertEqual(
+            AuditJournalProjection.objects.get(audit=log).facts["boxCode"],
+            source.global_code,
+        )
+
+    def test_transplant_child_correction_fact_tracks_child_merge(self):
+        child = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="JRN-CHD-1.001",
+            box_number="002",
+            status=Box.Status.INACTIVE,
+        )
+        BoxLineage.objects.create(
+            parent_box=self.box,
+            child_box=child,
+            relationship_type=BoxLineage.RelationshipType.SUBCULTURE,
+        )
+        log = self._log(
+            action=AuditLog.Action.UPDATE,
+            object_id=child.global_code,
+            description="Biological measurement edited for 2026-12-11",
+            metadata={"modifications": {"polypes": {"avant": 3, "apres": 2}}},
+        )
+
+        before_merge = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(before_merge["facts"]["boxCode"], child.global_code)
+        self.assertTrue(AuditJournalProjection.objects.filter(audit=log).exists())
+
+        Box.objects.filter(pk=child.pk).update(merged_into=self.box)
+        after_merge = self._results(self._admin_get("?period=all"))[0]
+
+        self.assertEqual(after_merge["facts"]["boxCode"], self.box.global_code)
+        self.assertEqual(after_merge["box"]["code"], self.box.global_code)
+        self.assertEqual(after_merge["box"]["formerly"], child.global_code)
+        self.assertEqual(
+            AuditJournalProjection.objects.get(audit=log).facts["boxCode"],
+            child.global_code,
+        )
+
+    def test_additional_typed_box_code_facts_are_resolved_only_in_organization(self):
+        child = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="JRN-CHD-1.002",
+            box_number="003",
+            status=Box.Status.INACTIVE,
+        )
+        log = self._log(
+            action=AuditLog.Action.SUBCULTURE,
+            object_id=self.box.global_code,
+            description=f"Subculture created from {self.box.global_code}",
+        )
+        AuditJournalProjection.objects.create(
+            audit=log,
+            action_code="subculture_created",
+            group_code="subcultures",
+            author_name="Mina Member",
+            facts={
+                "boxCode": self.box.global_code,
+                "childBoxCode": child.global_code,
+                "foreignBoxCode": self.foreign_box.global_code,
+            },
+            box=self.box,
+        )
+        Box.objects.filter(pk=child.pk).update(merged_into=self.box)
+
+        with patch.dict(
+            ACTIONS["subculture_created"]["facts"],
+            {
+                "childBoxCode": {"type": "box_code", "required": False},
+                "foreignBoxCode": {"type": "box_code", "required": False},
+            },
+        ):
+            row = self._results(self._admin_get("?period=all"))[0]
+
+        self.assertEqual(row["facts"]["boxCode"], self.box.global_code)
+        self.assertEqual(row["facts"]["childBoxCode"], self.box.global_code)
+        self.assertNotIn("foreignBoxCode", row["facts"])
+        self.assertNotIn(self.foreign_box.global_code, json.dumps(row))
+        self.assertEqual(
+            AuditJournalProjection.objects.get(audit=log).facts["childBoxCode"],
+            child.global_code,
+        )
 
     def test_restored_access_and_alert_resolution_have_specific_safe_actions(self):
         restored = self._log(
