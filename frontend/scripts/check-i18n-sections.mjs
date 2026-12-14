@@ -21,6 +21,7 @@ import {
   roles,
   sectionsDirectory,
   sha256,
+  sourceLanguages,
   statusDirectory,
 } from './i18n-sections.mjs';
 
@@ -66,6 +67,84 @@ function isApprovedJapaneseRevision(key, before, after, status) {
     status.reviewer === 'japanese-reviewer' &&
     status.source_sha256 === sha256(after.en) &&
     fingerprint === sha256(JSON.stringify([after.en, before.ja, after.ja]))
+  );
+}
+
+// Product owner approved this manual import. Bind both source and wording on
+// each side of the transition without granting it automated Sheet provenance.
+const approvedManualRevisions = new Map([
+  [
+    'adminOrganizations.en',
+    'daff3380a472d191c0d9ab97110020038a2fc4b9bc918e117d2e8cf8202ceea1',
+  ],
+  [
+    'adminTransferImportConfirmMessage.en',
+    'd2172b5174aaa2895427f890cab2a4eb1a71d53fe13a80425049077e4d4a216f',
+  ],
+  [
+    'adminTransferText.en',
+    '637edc60decec452cf107c686c694c2220e68cdc3ae52aeee6dc16e86a6c67c4',
+  ],
+  [
+    'adminTransferTitle.en',
+    'a741ccc3b87d1c28d1020ebafa273d2e1f2c8e4f2edfabe7827f5709dff862dd',
+  ],
+  [
+    'analysisTabLineage.ja',
+    'ccd147606d905d465102f4e293146ee14faee329909eb8dc99abdfcc7e358db2',
+  ],
+  [
+    'analysisTabMeasurements.en',
+    'a83f6028484542638e70b900530a22672903473b270c056772ad63c49d0a20ca',
+  ],
+  [
+    'auditMetaChildBoxIds.en',
+    'b9b0aad4a923b95e73df951b194dceab190ac6605c6a551155d69710c4cea4dd',
+  ],
+  [
+    'auditMetaTargetOrganization.en',
+    'd6abefb557e8b98365d6f6ab0f663276bdd54013be7e49a730fe64206322f0f6',
+  ],
+  [
+    'overviewByZone.ja',
+    '774684eb0326f50dd5e3a0932c24cde9e999b73e257e8c992a1e9ef80ac951a5',
+  ],
+  [
+    'overviewNoHistory.en',
+    'c76c3740173f9e55ec600d386b18100f2558cf437ab55617bdd2cda03dc23afd',
+  ],
+  [
+    'overviewNoHistoryEver.en',
+    'e9352eaa753d2f65e0e27552e07c19c5d56ffe0f252923b8ce07e0b08ac52170',
+  ],
+  [
+    'overviewSortNewest.en',
+    '82316abfb3b31af9edcd2f7038049f8ac2fb764e9b49730274eb11500c6ec8fa',
+  ],
+  [
+    'overviewSortOldest.en',
+    'dff636e884aa16d77f997e2cdce88d7e361110207da8fd1b0f1b6daac925f119',
+  ],
+  [
+    'subcultureUnknownCount.en',
+    '3c3013ee6edffec645c4437dcc2ea7a21d7b7c7bf12605810a90a2cbb7317b85',
+  ],
+]);
+
+function isApprovedManualRevision(before, after, language) {
+  const fingerprint = approvedManualRevisions.get(`${after.key}.${language}`);
+  if (!fingerprint || isStaleReview(after, language)) return false;
+  const source = sourceLanguages[language];
+  return (
+    fingerprint ===
+    sha256(
+      JSON.stringify([
+        before.values[source],
+        after.values[source],
+        before.values[language],
+        after.values[language],
+      ]),
+    )
   );
 }
 
@@ -116,6 +195,7 @@ export function validatedChanges(
           language === 'ja' &&
           isApprovedJapaneseRevision(key, before.values, after.values, status)
         ) &&
+        !isApprovedManualRevision(before, after, language) &&
         !matchesSheetReview(after, language, isSheetPair)
       ) {
         errors.push(`${label}: changed validated value must be set to ai`);

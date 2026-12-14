@@ -452,13 +452,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "ca2f4e34970a595f8925c65e9e4e07634dba7e257469d1a06aaf8830eb34506f",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "ca2f4e34970a595f8925c65e9e4e07634dba7e257469d1a06aaf8830eb34506f"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "6b32e772cc6c182a11a5f76f5dc0a45d42c1dd5b0b7ad581630bebca3d967a62"
+      "source_sha256": "e8ab7b625e616843ed2ea3d57e7fd1b36bf6b6ffaef9d6f3aab85e7121b7981f"
     }
   },
   "organizationChoiceLoading": {
