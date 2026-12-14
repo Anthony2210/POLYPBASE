@@ -26,28 +26,51 @@ export function baseline(entry, language) {
 const notePrefix = 'i18n-review-v1:';
 const digest = /^[0-9a-f]{64}$/;
 
-export function readReviewNote(note, key, language) {
+function noteFields(note) {
   if (typeof note !== 'string' || !note.startsWith(notePrefix)) return null;
   try {
-    const [identity, lang, source, target, status] = JSON.parse(
-      note.slice(notePrefix.length),
-    );
+    return JSON.parse(note.slice(notePrefix.length));
+  } catch {
+    return null;
+  }
+}
+
+export const reviewKey = (note) => noteFields(note)?.[0];
+
+export function readReviewNote(note, key, language) {
+  const fields = noteFields(note);
+  if (Array.isArray(fields)) {
+    const [identity, lang, source, target, status, french, reopened] = fields;
     if (
       identity === key &&
       lang === language &&
+      typeof source === 'string' &&
       digest.test(source) &&
+      typeof target === 'string' &&
       digest.test(target) &&
+      (french == null || (typeof french === 'string' && digest.test(french))) &&
+      (reopened == null || typeof reopened === 'boolean') &&
       ['', DONE, PENDING].includes(status)
     )
-      return { source, target, status };
-  } catch {
-    // A missing or edited baseline cannot authorize an import.
+      return {
+        source,
+        target,
+        status,
+        ...(french ? { french } : {}),
+        ...(reopened ? { reopened } : {}),
+      };
   }
   return null;
 }
 
-export function writeReviewNote(key, language, { source, target, status }) {
-  return notePrefix + JSON.stringify([key, language, source, target, status]);
+export function writeReviewNote(
+  key,
+  language,
+  { source, target, status, french, reopened },
+) {
+  const fields = [key, language, source, target, status];
+  if (french || reopened) fields.push(french ?? null, reopened ?? false);
+  return notePrefix + JSON.stringify(fields);
 }
 
 export function reviewStatus(value) {

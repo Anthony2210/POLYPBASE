@@ -44,6 +44,12 @@ export const SECTIONS_HEADER = [
   'start_row',
   'end_row',
 ];
+// The product owner keeps a full copy of the pre-sync reference under one of
+// these titles. Migration refuses to run when neither is present.
+export const ARCHIVE_TITLES = [
+  `${TRANSLATIONS_TAB_TITLE} (archive 2026-11, avant bot)`,
+  `${TRANSLATIONS_TAB_TITLE} (archive 2026-11)`,
+];
 
 export function readSheetSectionMetadata(directory) {
   return JSON.parse(
@@ -59,7 +65,7 @@ function progress(start, end, validation, text, sep) {
   return `=REPT("█"${sep}${bars})&REPT("░"${sep}10-${bars})&" "&TEXT(${fraction}${sep}"0%")`;
 }
 
-function formulaSeparator(locale) {
+export function formulaSeparator(locale) {
   const decimal = new Intl.NumberFormat(locale.replaceAll('_', '-'))
     .formatToParts(1.1)
     .find(({ type }) => type === 'decimal')?.value;
@@ -91,17 +97,26 @@ export function mainRows(values, { importOnly = false } = {}) {
 
 const insertFrenchStatus = (row) => [...row.slice(0, 3), '', ...row.slice(3)];
 
-function snapshotByKey(rows, notes) {
+export function snapshotByKey(rows, notes) {
   const normalized = mainRows(rows);
   const byKey = new Map();
   const retired = [];
   let isRetired = false;
+  let section = '';
   for (const [i, row] of normalized.entries()) {
     if (!i) continue;
-    if (row[0]) isRetired = row[0] === RETIRED_SECTION;
-    if (!row[1]) continue;
+    if (row[0]) {
+      isRetired = row[0] === RETIRED_SECTION;
+      section = row[0];
+    }
+    if (!row[1]) {
+      if (row.slice(2).some((cell) => cell !== '') || notes[i]?.some(Boolean))
+        throw new Error(`Translation row ${i + 1} has work without a key`);
+      continue;
+    }
     const prior = {
       row,
+      section,
       notes:
         normalized === rows || !notes[i]
           ? notes[i]
@@ -288,8 +303,7 @@ export function buildCatalogTabs(
   );
   const legacy = legacyReviews(legacyRows);
   for (const [id, review] of legacyReviews(legacyBackupRows)) {
-    if (!legacy.has(id) && inventory.entries.has(review.key))
-      legacy.set(id, review);
+    if (!legacy.has(id)) legacy.set(id, review);
   }
   for (const review of legacy.values()) {
     if (
@@ -326,6 +340,7 @@ export function buildCatalogTabs(
   const sections = [SECTIONS_HEADER];
   const merges = [];
   const sourceChanges = [];
+  const pending = new Map();
   const names = new Set();
   const unknownSections = [...inventory.sections.keys()]
     .filter((slug) => !order.includes(slug))
@@ -337,7 +352,7 @@ export function buildCatalogTabs(
     const labels = metadata[slug];
     if (
       !Array.isArray(labels) ||
-      labels.length !== 2 ||
+      ![2, 4].includes(labels.length) ||
       labels.some((label) => typeof label !== 'string' || !label.trim())
     )
       throw new Error(`Missing or invalid sheet section metadata for ${slug}`);
@@ -368,12 +383,16 @@ export function buildCatalogTabs(
         '',
         '',
       ];
-      const rowNotes = Array(TRANSLATIONS_HEADER.length).fill('');
+      const rowNotes = Array.from(
+        { length: TRANSLATIONS_HEADER.length },
+        (_, column) => old?.notes?.[column] ?? '',
+      );
       for (const [language, column] of languages) {
         const current = baseline(entry, language);
         const oldLegacy = legacy.get(`${key} ${language}`);
+        const mainReview = pendingReview(old, key, language, column, current);
         const review = mergeReview(
-          pendingReview(old, key, language, column, current),
+          mainReview,
           oldLegacy,
           entry,
           language,
@@ -392,6 +411,21 @@ export function buildCatalogTabs(
             : review.status || PENDING
           : current.status;
         if (stale) sourceChanges.push({ key, language });
+        if (review) {
+          if (!entry.statuses[language])
+            throw new Error(`No matching translation for ${key} (${language})`);
+          const original = readReviewNote(old?.notes?.[column], key, language);
+          pending.set(`${key} ${language}`, {
+            text: row[column],
+            status: review.status,
+            verified:
+              !stale &&
+              mainReview?.status === DONE &&
+              mainReview.text === review.text &&
+              original?.source === current.source &&
+              original.target === current.target,
+          });
+        }
         row[REMARK_COLUMN] = appendRemark(
           row[REMARK_COLUMN],
           language,
@@ -436,5 +470,6 @@ export function buildCatalogTabs(
     reviewNotes: notes,
     unknownSections,
     sourceChanges,
+    pending,
   };
 }

@@ -230,9 +230,7 @@ export function analyzeUsage(
   };
 }
 
-export function checkRepository(directory = frontendDirectory) {
-  const { entries } = readSections(directory);
-  const catalogs = { fr: new Set(entries.keys()), en: new Set(entries.keys()) };
+export function readUsageSources(directory = frontendDirectory) {
   const sources = new Map();
   function walk(relativeDirectory) {
     for (const entry of readdirSync(resolve(directory, relativeDirectory), {
@@ -250,6 +248,13 @@ export function checkRepository(directory = frontendDirectory) {
     }
   }
   walk('src');
+  return sources;
+}
+
+export function checkRepository(directory = frontendDirectory) {
+  const { entries } = readSections(directory);
+  const catalogs = { fr: new Set(entries.keys()), en: new Set(entries.keys()) };
+  const sources = readUsageSources(directory);
   const retiredKeys = Object.keys(readRetirements(directory).keys);
   return {
     ...analyzeUsage(catalogs, sources, usageExceptions, retiredKeys),

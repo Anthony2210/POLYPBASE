@@ -1,115 +1,176 @@
 {
   "admin-accounts": [
     "Administration — comptes et équipe",
-    "Gestion active des membres, rôles et invitations sur ordinateur."
+    "Gestion active des membres, rôles et invitations sur ordinateur.",
+    "administration",
+    "Administration — accounts and team"
   ],
   "admin-inventory": [
     "Administration — inventaire",
-    "Inventaire, qualification et actions groupées sur ordinateur."
+    "Inventaire, qualification et actions groupées sur ordinateur.",
+    "administration",
+    "Administration — inventory"
   ],
   "app-navigation": [
     "Application et navigation",
-    "Actions communes, navigation et contexte institutionnel."
+    "Actions communes, navigation et contexte institutionnel.",
+    "daily",
+    "App and navigation"
   ],
   "audit-history": [
     "Audit et historique des actions",
-    "Actions présentes et historiques, y compris domaines différés."
+    "Actions présentes et historiques, y compris domaines différés.",
+    "administration",
+    "Audit history"
   ],
   "box-creation": [
     "Création de boîtes",
-    "Création de boîtes hors formulaires taxonomiques différés."
+    "Création de boîtes hors formulaires taxonomiques différés.",
+    "daily",
+    "Create boxes"
   ],
   "box-history": [
     "Historique des boîtes",
-    "Consultation et révision des données historiques des boîtes."
+    "Consultation et révision des données historiques des boîtes.",
+    "daily",
+    "Box history"
   ],
   "box-lifecycle": [
     "Cycle de vie des boîtes",
-    "Qualification, désactivation, réactivation et archivage."
+    "Qualification, désactivation, réactivation et archivage.",
+    "administration",
+    "Box lifecycle"
   ],
   "box-sheet": [
     "Fiche boîte, relevés et graphiques",
-    "Comptages, observations, historique, lignées et graphiques."
+    "Comptages, observations, historique, lignées et graphiques.",
+    "daily",
+    "Box details, measurements and charts"
   ],
   "common": [
     "Libellés communs",
-    "Libellés partagés entre plusieurs parcours de l’application."
+    "Libellés partagés entre plusieurs parcours de l’application.",
+    "daily",
+    "Shared labels"
   ],
   "csv-imports": [
     "Imports CSV",
-    "Préparation, validation et suivi des imports de fichiers CSV."
+    "Préparation, validation et suivi des imports de fichiers CSV.",
+    "rare",
+    "CSV imports"
   ],
   "dna": [
     "Analyses ADN",
-    "Consultation et gestion des analyses ADN des boîtes."
+    "Consultation et gestion des analyses ADN des boîtes.",
+    "rare",
+    "DNA analyses"
   ],
   "donations": [
     "Dons de boîtes",
-    "Enregistrement et suivi des dons entre structures."
+    "Enregistrement et suivi des dons entre structures.",
+    "rare",
+    "Box donations"
   ],
   "exports": [
     "Exports de relevés",
-    "Exports scientifiques disponibles sur ordinateur."
+    "Exports scientifiques disponibles sur ordinateur.",
+    "rare",
+    "Measurement exports"
   ],
   "institutions": [
     "Institutions",
-    "Gestion des structures et du contexte de travail."
+    "Gestion des structures et du contexte de travail.",
+    "administration",
+    "Institutions"
   ],
   "lab-configuration": [
     "Configuration du laboratoire",
-    "Paramètres des espaces et des équipements du laboratoire."
+    "Paramètres des espaces et des équipements du laboratoire.",
+    "administration",
+    "Lab configuration"
   ],
   "lab-research": [
     "Suivi laboratoire et recherche",
-    "Suivi hebdomadaire, recherche et accès récents."
+    "Suivi hebdomadaire, recherche et accès récents.",
+    "daily",
+    "Lab tracking and search"
   ],
   "labels-qr": [
     "Étiquettes et QR",
-    "Préparation des étiquettes et lecture des QR codes."
+    "Préparation des étiquettes et lecture des QR codes.",
+    "daily",
+    "Labels and QR codes"
   ],
   "locations-thermal": [
     "Emplacements, température et salinité",
-    "Parcours actif Emplacements et saisies environnementales."
+    "Parcours actif Emplacements et saisies environnementales.",
+    "daily",
+    "Locations, temperature and salinity"
   ],
   "login-passwords": [
     "Connexion et mots de passe",
-    "Connexion, déconnexion et réinitialisation du mot de passe."
+    "Connexion, déconnexion et réinitialisation du mot de passe.",
+    "daily",
+    "Sign-in and passwords"
   ],
   "movements": [
     "Déplacements",
-    "Déplacements enregistrés et limites de périodes d'emplacement."
+    "Déplacements enregistrés et limites de périodes d'emplacement.",
+    "daily",
+    "Movements"
   ],
-  "overview": ["Vue d'ensemble", "Vue et filtres de la collection suivie."],
+  "overview": [
+    "Vue d'ensemble",
+    "Vue et filtres de la collection suivie.",
+    "daily",
+    "Overview"
+  ],
   "probes": [
     "Sondes",
-    "Configuration des sondes et consultation de leurs mesures."
+    "Configuration des sondes et consultation de leurs mesures.",
+    "administration",
+    "Probes"
   ],
   "profile-preferences": [
     "Profil et préférences",
-    "Profil, rôles et choix de langue."
+    "Profil, rôles et choix de langue.",
+    "rare",
+    "Profile and preferences"
   ],
   "sharing": [
     "Partage des données",
-    "Gestion des partages et des accès entre structures."
+    "Gestion des partages et des accès entre structures.",
+    "administration",
+    "Data sharing"
   ],
   "species-codes": [
     "Codes des espèces",
-    "Consultation et gestion des codes d’espèces."
+    "Consultation et gestion des codes d’espèces.",
+    "administration",
+    "Species codes"
   ],
   "strain-management": [
     "Gestion des souches",
-    "Consultation, création et modification des souches."
+    "Consultation, création et modification des souches.",
+    "administration",
+    "Strains"
   ],
   "subculture": [
     "Repiquage",
-    "Répartition des polypes du parent vers les boîtes enfants."
+    "Répartition des polypes du parent vers les boîtes enfants.",
+    "daily",
+    "Subculture"
   ],
   "taxonomy": [
     "Taxonomie",
-    "Identification taxonomique et recherche d’espèces."
+    "Identification taxonomique et recherche d’espèces.",
+    "rare",
+    "Taxonomy"
   ],
   "transfers": [
     "Transferts entre institutions",
-    "Préparation et suivi des transferts de boîtes entre structures."
+    "Préparation et suivi des transferts de boîtes entre structures.",
+    "rare",
+    "Institutional transfers"
   ]
 }

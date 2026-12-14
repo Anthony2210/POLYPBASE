@@ -12,11 +12,14 @@ import {
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
 import { readRetirements } from './i18n-key-retirements.mjs';
 import {
-  buildCatalogTabs,
   readSheetSectionMetadata,
   SECTIONS_TAB_TITLE,
   TRANSLATIONS_TAB_TITLE,
 } from './i18n-sheet-catalog.mjs';
+import {
+  buildReviewerWorkbook,
+  usageByKey,
+} from './i18n-sheet-reviewer-tabs.mjs';
 
 const USAGE = `Usage:
   node scripts/i18n-sheet-sync-cli.mjs export [--apply] [--dry-run]
@@ -70,12 +73,20 @@ async function exportCommand(args) {
   const inventory = readSections(args.frontend);
 
   const metadata = readSheetSectionMetadata(args.frontend);
+  const { keys: retirements } = readRetirements(args.frontend);
+  const references = usageByKey(args.frontend, inventory);
   if (args.apply) {
     // Loaded only on --apply so a dry-run never touches the network path.
     const google = await import('./i18n-sheet-sync-google.mjs');
     const config = google.resolveConfig(process.env);
     const client = await google.createSheetsClient(config);
-    const result = await google.syncBotTabs(client, inventory, metadata);
+    const result = await google.syncBotTabs(
+      client,
+      inventory,
+      metadata,
+      references,
+      retirements,
+    );
     if (result.aborted) {
       console.error(`i18n sheet sync export aborted: ${result.reason}`);
       return 1;
@@ -87,10 +98,32 @@ async function exportCommand(args) {
     return 0;
   }
   const previous = args.previous ? readSheetSnapshot(args.previous) : [];
-  const result = buildCatalogTabs(inventory, metadata, {
-    previousTranslations: Array.isArray(previous) ? previous : previous.values,
-    reviewNotes: previous.reviewNotes,
-  });
+  const result = buildReviewerWorkbook(
+    inventory,
+    metadata,
+    {
+      previousTranslations: Array.isArray(previous)
+        ? previous
+        : previous.values,
+      reviewNotes: previous.reviewNotes,
+      previousReviewers: previous.reviewers,
+      archiveTitle: previous.archiveTitle,
+      retirements,
+    },
+    references,
+  );
+  for (const { title, data, groups, header } of Object.values(
+    result.reviewerLayouts,
+  ))
+    console.log(
+      title +
+        ' (' +
+        data.length +
+        ' rows, ' +
+        groups.length +
+        ' groups): ' +
+        header.join(' | '),
+    );
   const { translations, sections, merges } = result;
   console.log(
     `i18n sheet sync export (dry-run): ${TRANSLATIONS_TAB_TITLE} (${translations.length - 1} rows), ${SECTIONS_TAB_TITLE} (${sections.length - 1} rows).`,
@@ -108,12 +141,20 @@ async function exportCommand(args) {
   return 0;
 }
 
-function logLayoutChanges({ unknownSections, sourceChanges }) {
+function logLayoutChanges({
+  unknownSections,
+  sourceChanges,
+  retiredSkipped = [],
+}) {
   for (const slug of unknownSections)
     console.log(`Unconfigured section appended: ${slug}`);
   for (const { key, language } of sourceChanges)
     console.log(
       `Reviewer decision needs recheck after repository drift: ${key} (${language})`,
+    );
+  for (const { key, section } of retiredSkipped)
+    console.log(
+      `Skipped key without a current repository key: ${key} (${section || 'no section'})`,
     );
 }
 
@@ -124,6 +165,10 @@ async function importCommand(args) {
   let source;
   if (args.from) {
     values = readSheetSnapshot(args.from);
+    if (!values?.reviewers)
+      throw new Error(
+        'Expected three reviewer tabs in the snapshot; export migrates legacy snapshots.',
+      );
     source = 'local tab snapshot';
   } else {
     const google = await import('./i18n-sheet-sync-google.mjs');
@@ -134,7 +179,7 @@ async function importCommand(args) {
     });
     try {
       // Read-only: import never creates the tab and never writes to it.
-      values = await client.readTab();
+      values = await client.readReviewerTabs();
     } catch (error) {
       if (error instanceof google.MissingTabError) {
         console.error(
@@ -145,13 +190,14 @@ async function importCommand(args) {
       }
       throw error;
     }
-    source = `tab "${TRANSLATIONS_TAB_TITLE}" (read-only, spreadsheet id masked)`;
+    source = 'reviewer tabs (read-only, spreadsheet id masked)';
   }
-  const { plans, refused, skipped } = planImport(
-    values,
-    inventory,
-    retiredKeys,
-  );
+  const {
+    plans,
+    refused,
+    skipped,
+    removals = [],
+  } = planImport(values, inventory, retiredKeys);
   if (args.prSummary) {
     // CI is public: never publish text, remarks, or sheet-provided identifiers.
     for (const row of skipped) {
@@ -165,14 +211,25 @@ async function importCommand(args) {
     applyImport(plans, args.frontend, { write: true });
     writeFileSync(
       args.prSummary,
-      JSON.stringify(plans.map(({ key, language }) => ({ key, language }))),
+      JSON.stringify([
+        ...plans.map(({ key, language }) => ({ key, language })),
+        ...removals.map(({ key, language }) => ({
+          key,
+          language,
+          action: 'request-removal',
+        })),
+      ]),
       'utf8',
     );
     return 0;
   }
+  for (const { key, language } of removals)
+    console.log(`Requested removal: ${key} (${language})`);
   const applied = {
     plans,
-    ...applyImport(plans, args.frontend, { write: args.apply }),
+    ...applyImport(plans, args.frontend, {
+      write: args.apply && !refused.length,
+    }),
   };
   console.log(
     formatImportReport({
@@ -180,7 +237,7 @@ async function importCommand(args) {
       skipped,
       applied,
       source,
-      write: args.apply,
+      write: args.apply && !refused.length,
     }),
   );
   return refused.length ? 1 : 0;

@@ -1,15 +1,13 @@
 import { createSign, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import {
-  buildCatalogTabs,
-  TRANSLATIONS_TAB_TITLE,
-} from './i18n-sheet-catalog.mjs';
+import { buildReviewerWorkbook } from './i18n-sheet-reviewer-tabs.mjs';
 import {
   createTabReader,
   PROTECTION_FIELDS,
   syncCatalogTabs,
   updateRequests,
+  WRITTEN_TITLES,
 } from './i18n-sheet-transport.mjs';
 
 export {
@@ -228,7 +226,15 @@ const deleteProtection = (protectedRangeId) => ({
   deleteProtectedRange: { protectedRangeId },
 });
 
-function createMainTabProtection(call, batchUpdate, config) {
+function botEmail(config) {
+  return (
+    config.auth.mode === 'wif'
+      ? config.auth.serviceAccount
+      : config.auth.clientEmail
+  )?.trim();
+}
+
+function createTabProtection(call, batchUpdate, config) {
   async function listProtections() {
     const { sheets = [] } = await call(
       `?fields=${PROTECTION_FIELDS}`,
@@ -239,12 +245,8 @@ function createMainTabProtection(call, batchUpdate, config) {
   }
 
   function syncLocks(sheets) {
-    const backup = `${TRANSLATIONS_TAB_TITLE} (sauvegarde)`;
     return sheets
-      .filter(
-        ({ properties: { title } }) =>
-          title === TRANSLATIONS_TAB_TITLE || title === backup,
-      )
+      .filter(({ properties: { title } }) => WRITTEN_TITLES.includes(title))
       .flatMap(({ protectedRanges = [] }) => protectedRanges)
       .flatMap(({ protectedRangeId, description, range }) => {
         const match = LOCK_MARKER.exec(description);
@@ -265,7 +267,7 @@ function createMainTabProtection(call, batchUpdate, config) {
       });
   }
 
-  async function release(description, id) {
+  async function release(description, acquiredIds) {
     const failures = [];
     let ids;
     try {
@@ -280,9 +282,9 @@ function createMainTabProtection(call, batchUpdate, config) {
       );
     } catch (error) {
       failures.push(error);
-      ids = id == null ? [] : [id];
+      ids = acquiredIds;
     }
-    for (const protectionId of new Set(ids)) {
+    for (const protectionId of [...new Set(ids)].sort((a, b) => a - b)) {
       try {
         await batchUpdate(
           [deleteProtection(protectionId)],
@@ -298,26 +300,24 @@ function createMainTabProtection(call, batchUpdate, config) {
       );
   }
 
-  return async function withMainTabProtection(sheetId, work) {
+  return async function withTabProtection(targets, work) {
     if (config.readOnly)
       throw new Error('Cannot protect with a read-only client');
-    const bot = (
-      config.auth.mode === 'wif'
-        ? config.auth.serviceAccount
-        : config.auth.clientEmail
-    )?.trim();
+    const bot = botEmail(config);
     if (!bot) throw new Error('No bot account for sync protection');
 
     const sheets = await listProtections();
     if (
-      !sheets.some(
-        ({ properties }) =>
-          properties.title === TRANSLATIONS_TAB_TITLE &&
-          properties.sheetId === sheetId,
+      targets.some(
+        ({ title, sheetId }) =>
+          !sheets.some(
+            ({ properties }) =>
+              properties.title === title && properties.sheetId === sheetId,
+          ),
       )
     )
       throw new Error(
-        'Main tab changed before acquiring sync protection; retry the sync',
+        'A bot tab changed before acquiring sync protection; retry the sync',
       );
     const now = Date.now();
     const locks = syncLocks(sheets);
@@ -340,7 +340,7 @@ function createMainTabProtection(call, batchUpdate, config) {
       );
 
     const description = `${LOCK_PREFIX}${now}:${randomUUID()}${serialized ? ':actions' : ''}`;
-    let id;
+    let ids = [];
     let result;
     let failure;
     let cleanupFailure;
@@ -348,22 +348,25 @@ function createMainTabProtection(call, batchUpdate, config) {
       // Unbounded GridRange protects the whole tab, including new rows/columns.
       // Google Sheets owners can still edit, regardless of the editor list.
       const { replies } = await batchUpdate(
-        [
-          {
-            addProtectedRange: {
-              protectedRange: {
-                range: { sheetId },
-                description,
-                warningOnly: false,
-                editors: { users: [bot], domainUsersCanEdit: false },
-              },
+        targets.map(({ sheetId }) => ({
+          addProtectedRange: {
+            protectedRange: {
+              range: { sheetId },
+              description,
+              warningOnly: false,
+              editors: { users: [bot], domainUsersCanEdit: false },
             },
           },
-        ],
+        })),
         'acquire sync protection',
       );
-      id = replies?.[0]?.addProtectedRange?.protectedRange?.protectedRangeId;
-      if (!Number.isInteger(id))
+      ids = (replies ?? [])
+        .map(
+          ({ addProtectedRange }) =>
+            addProtectedRange?.protectedRange?.protectedRangeId,
+        )
+        .filter(Number.isInteger);
+      if (ids.length !== targets.length)
         throw new Error('Sync protection acquisition returned no ID');
       result = await work();
     } catch (error) {
@@ -371,7 +374,7 @@ function createMainTabProtection(call, batchUpdate, config) {
     } finally {
       try {
         // If acquisition failed ambiguously, the unique marker is still known.
-        await release(description, id);
+        await release(description, ids);
       } catch (cleanupError) {
         cleanupFailure = cleanupError;
       }
@@ -407,18 +410,32 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
 
   return {
     ...createTabReader(call),
-    withMainTabProtection: createMainTabProtection(call, batchUpdate, config),
+    withTabProtection: createTabProtection(call, batchUpdate, config),
     async writeTabs(before, layout) {
       if (config.readOnly)
         throw new Error('Cannot write with a read-only client');
-      await batchUpdate(updateRequests(before, layout), 'write bot tabs');
+      await batchUpdate(
+        updateRequests(before, layout, botEmail(config)),
+        'write bot tabs',
+      );
     },
   };
 }
 
 /** Recheck the workbook inputs, then replace the bot tabs in one atomic batch. */
-export function syncBotTabs(client, inventory, metadata) {
+export function syncBotTabs(
+  client,
+  inventory,
+  metadata,
+  references,
+  retirements = {},
+) {
   return syncCatalogTabs(client, (state) =>
-    buildCatalogTabs(inventory, metadata, state),
+    buildReviewerWorkbook(
+      inventory,
+      metadata,
+      { ...state, retirements },
+      references,
+    ),
   );
 }

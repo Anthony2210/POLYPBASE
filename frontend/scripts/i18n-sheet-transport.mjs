@@ -1,28 +1,42 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
-  mainRows,
+  ARCHIVE_TITLES,
   SECTIONS_HEADER,
   SECTIONS_TAB_TITLE,
   TRANSLATIONS_HEADER,
   TRANSLATIONS_TAB_TITLE,
 } from './i18n-sheet-catalog.mjs';
 import { languages, REMARK_COLUMN } from './i18n-sheet-review.mjs';
+import {
+  columnName,
+  REVIEWER_HEADER_ROW,
+  reviewerTabs,
+  reviewerTitles,
+} from './i18n-sheet-reviewer-tabs.mjs';
+import { range, reviewerGridRequests } from './i18n-sheet-reviewer-grid.mjs';
 
 const MAIN = TRANSLATIONS_TAB_TITLE;
 const SECTIONS = SECTIONS_TAB_TITLE;
 const BACKUP = `${MAIN} (sauvegarde)`;
 const LEGACY = 'À vérifier';
 const LEGACY_BACKUP = `${LEGACY} (sauvegarde)`;
-const ARCHIVES = [
-  `${MAIN} (archive 2026-11, avant bot)`,
-  `${MAIN} (archive 2026-11)`,
+const ARCHIVES = ARCHIVE_TITLES;
+export const WRITTEN_TITLES = [
+  MAIN,
+  SECTIONS,
+  LEGACY,
+  LEGACY_BACKUP,
+  BACKUP,
+  ...reviewerTitles,
 ];
+export const BOT_GRID_PROTECTION = 'polypbase:i18n-reviewer-grid:v1';
 const SYNC_TITLES = [
   MAIN,
   SECTIONS,
   LEGACY,
   LEGACY_BACKUP,
   BACKUP,
+  ...reviewerTitles,
   ...ARCHIVES,
 ];
 const MAIN_WIDTH = TRANSLATIONS_HEADER.length;
@@ -43,7 +57,7 @@ const GRID_DATA =
 export const CATALOG_FIELDS = `properties(locale),sheets(${PROPERTIES})`;
 export const PROTECTION_FIELDS =
   'sheets(properties(sheetId,title),protectedRanges(protectedRangeId,description,range))';
-export const READ_FIELDS = `sheets(${PROPERTIES},merges,conditionalFormats,${GRID_DATA})`;
+export const READ_FIELDS = `sheets(${PROPERTIES},merges,conditionalFormats,protectedRanges(protectedRangeId,description,range,unprotectedRanges),${GRID_DATA})`;
 const IMPORT_FIELDS = `sheets(${PROPERTIES},${GRID_DATA})`;
 const VALUE_FIELDS = `sheets(${PROPERTIES},data(startRow,startColumn,rowData(values(userEnteredValue))))`;
 const WIDTH_FIELDS = `sheets(${PROPERTIES},data(startColumn,columnMetadata(pixelSize)))`;
@@ -62,7 +76,11 @@ export const SHEET_FIELDS = [
 const quote = (title) => `'${title.replaceAll("'", "''")}'`;
 const a1 = (title, columns) => `${quote(title)}${columns ? `!${columns}` : ''}`;
 const columnLetter = (index) => 'ABCDEFGH'[index];
-const importRanges = (title) => [a1(title, 'A:F'), a1(title, 'H:I')];
+function importRanges(title) {
+  const spec = Object.values(reviewerTabs).find((tab) => tab.title === title);
+  const target = columnName(spec.text);
+  return [a1(title, 'A:B'), a1(title, `${target}:${target}`)];
+}
 
 function enteredCell(cell) {
   const value = cell?.userEnteredValue;
@@ -85,10 +103,9 @@ function readCells(blocks = []) {
   return Array.from(cells, (row) => row ?? []);
 }
 
-function tabValues(tab, width, { redactCorrection = false } = {}) {
+function tabValues(tab, width) {
   return (tab?.cells ?? []).map((row) => {
     const values = Array.from({ length: width }, (_, index) => {
-      if (redactCorrection && index === REMARK_COLUMN) return '';
       const cell = row[index]?.value;
       return (
         cell?.stringValue ??
@@ -98,15 +115,15 @@ function tabValues(tab, width, { redactCorrection = false } = {}) {
         ''
       );
     });
-    if (!redactCorrection) while (values.at(-1) === '') values.pop();
+    while (values.at(-1) === '') values.pop();
     return values;
   });
 }
 
-function reviewNotes(tab) {
+function reviewNotes(tab, width = MAIN_WIDTH) {
   return (tab?.cells ?? []).map((row) =>
     // Sync also reads pre-migration notes at their old column positions.
-    Array.from({ length: MAIN_WIDTH }, (_, index) => row[index]?.note ?? ''),
+    Array.from({ length: width }, (_, index) => row[index]?.note ?? ''),
   );
 }
 
@@ -177,22 +194,6 @@ export function createTabReader(call) {
       (title) => title !== BACKUP && !ARCHIVES.includes(title),
     );
     if (owned.length) {
-      if (importOnly) {
-        const main = properties.get(MAIN);
-        if (main.gridProperties.columnCount < MAIN_WIDTH)
-          throw new Error('Unexpected translations tab header');
-        // In the old layout F held private remarks. Check for the new French
-        // status header before requesting any data from that column.
-        const header = await read([a1(MAIN, 'D1:D1')], VALUE_FIELDS);
-        const sheet = header.sheets?.[0];
-        assertSameSheet(main, sheet);
-        const frenchStatus = readCells(sheet.data)[0]?.[FR_STATUS_COLUMN];
-        if (
-          frenchStatus?.value?.stringValue !==
-          TRANSLATIONS_HEADER[FR_STATUS_COLUMN]
-        )
-          throw new Error('Unexpected translations tab header');
-      }
       const ranges = owned.flatMap((title) =>
         importOnly ? importRanges(title) : [a1(title)],
       );
@@ -207,6 +208,9 @@ export function createTabReader(call) {
         tab.cells = readCells(sheet.data);
         tab.merges = sheet.merges ?? [];
         tab.conditionalFormats = sheet.conditionalFormats ?? [];
+        tab.botProtection = sheet.protectedRanges?.find(
+          ({ description }) => description === BOT_GRID_PROTECTION,
+        );
       }
     }
     return {
@@ -219,34 +223,38 @@ export function createTabReader(call) {
 
   return {
     snapshot,
-    async readTab() {
-      const { tabs } = await snapshot([MAIN], { importOnly: true });
-      const tab = tabs.get(MAIN);
-      if (!tab)
-        throw new MissingTabError(`tab ${JSON.stringify(MAIN)} is missing`);
-      const values = tabValues(tab, MAIN_WIDTH, { redactCorrection: true });
-      mainRows(values, { importOnly: true });
-      return { values, reviewNotes: reviewNotes(tab) };
+    async readReviewerTabs() {
+      const { tabs } = await snapshot(reviewerTitles, { importOnly: true });
+      const reviewers = {};
+      for (const { title, header } of Object.values(reviewerTabs)) {
+        const tab = tabs.get(title);
+        if (!tab)
+          throw new MissingTabError(`tab ${JSON.stringify(title)} is missing`);
+        reviewers[title] = {
+          values: tabValues(tab, header.length),
+          reviewNotes: reviewNotes(tab, header.length),
+        };
+      }
+      return { reviewers };
     },
   };
 }
 
-const range = (
-  sheetId,
-  startRowIndex,
-  endRowIndex,
-  startColumnIndex,
-  endColumnIndex,
-) => ({
-  sheetId,
-  startRowIndex,
-  endRowIndex,
-  startColumnIndex,
-  endColumnIndex,
-});
+const rawType = (value) =>
+  ({ boolean: 'boolValue', number: 'numberValue' })[typeof value] ??
+  'stringValue';
 
-function writeGrid(sheetId, height, width, rows, { main, notes } = {}) {
-  const dataWidth = main ? MAIN_WIDTH : SECTIONS_WIDTH;
+function writeGrid(
+  sheetId,
+  height,
+  width,
+  rows,
+  { main, notes, reviewer } = {},
+) {
+  const dataWidth =
+    reviewer?.header.length ?? (main ? MAIN_WIDTH : SECTIONS_WIDTH);
+  const formulaCells = new Set(reviewer?.formulas.map(([i, j]) => `${i}:${j}`));
+  const groups = new Set(reviewer?.groups);
   return {
     updateCells: {
       range: range(sheetId, 0, height, 0, width),
@@ -257,26 +265,25 @@ function writeGrid(sheetId, height, width, rows, { main, notes } = {}) {
           const cell = {};
           const value = row[j];
           if (value != null && value !== '') {
-            // RAW text by default; only generated Sections progress is a formula.
-            const type =
-              !main && i > 0 && (j === 2 || j === 3)
-                ? 'formulaValue'
-                : ({ boolean: 'boolValue', number: 'numberValue' }[
-                    typeof value
-                  ] ?? 'stringValue');
-            cell.userEnteredValue = { [type]: value };
+            // Only bot-generated counters and progress cells become formulas.
+            const generated = reviewer
+              ? formulaCells.has(`${i}:${j}`)
+              : !main && i > 0 && (j === 2 || j === 3);
+            cell.userEnteredValue = {
+              [generated ? 'formulaValue' : rawType(value)]: value,
+            };
           }
-          if (i === 0 || (main && j === 0 && value))
+          if (
+            i === 0 ||
+            (main && j === 0 && value) ||
+            (reviewer && (i === REVIEWER_HEADER_ROW || groups.has(i)))
+          )
             cell.userEnteredFormat = { textFormat: { bold: true } };
-          if (main) {
-            const note =
-              i === 0 && j === REMARK_COLUMN
-                ? CORRECTION_NOTE
-                : REVIEW_COLUMNS.includes(j)
-                  ? notes?.[i]?.[j]
-                  : '';
-            if (note) cell.note = note;
-          }
+          const note =
+            main && i === 0 && j === REMARK_COLUMN
+              ? CORRECTION_NOTE
+              : notes?.[i]?.[j];
+          if (note) cell.note = note;
           return cell;
         }),
       })),
@@ -290,7 +297,7 @@ const STATUSES = [
   ['Refusé', { red: 0.96, green: 0.72, blue: 0.72 }],
 ];
 
-function statusRequests(sheetId, oldRules, height, rowCount) {
+function statusRequests(sheetId, oldRules, height, rowCount, editable) {
   const requests = Array.from({ length: oldRules }, (_, i) => ({
     deleteConditionalFormatRule: { sheetId, index: oldRules - i - 1 },
   }));
@@ -304,7 +311,7 @@ function statusRequests(sheetId, oldRules, height, rowCount) {
         range: range(sheetId, 0, rowCount, column, column + 1),
       },
     });
-    if (height > 1)
+    if (height > 1 && editable)
       requests.push({
         setDataValidation: {
           range: activeRange,
@@ -341,9 +348,15 @@ function statusRequests(sheetId, oldRules, height, rowCount) {
 }
 
 /** Build the single atomic batch, with the recovery copy preceding any rebuild. */
-export function updateRequests(snapshot, layout) {
+export function updateRequests(snapshot, layout, bot) {
   const { tabs } = snapshot;
-  const { translations, sections, merges, reviewNotes: notes } = layout;
+  const {
+    translations,
+    sections,
+    merges,
+    reviewNotes: notes,
+    reviewerLayouts,
+  } = layout;
   const requests = [];
   const occupied = new Set(snapshot.ids);
   let nextId = 0;
@@ -374,17 +387,25 @@ export function updateRequests(snapshot, layout) {
     );
   }
 
-  for (const [title, rows] of [
+  for (const [title, rows, reviewer] of [
     [MAIN, translations],
     [SECTIONS, sections],
+    ...Object.entries(reviewerLayouts ?? {}).map(([title, reviewer]) => [
+      title,
+      reviewer.values,
+      reviewer,
+    ]),
   ]) {
     const main = title === MAIN;
     const before = tabs.get(title);
     const sheetId = before?.properties.sheetId ?? allocate();
     const grid = before?.properties.gridProperties;
-    const freeze = { frozenRowCount: 1, frozenColumnCount: 2 };
+    const freeze = reviewer
+      ? { frozenRowCount: REVIEWER_HEADER_ROW + 1, frozenColumnCount: 0 }
+      : { frozenRowCount: 1, frozenColumnCount: 2 };
     const rowCount = Math.max(rows.length, grid?.rowCount ?? 1000);
-    const width = main ? MAIN_WIDTH : SECTIONS_WIDTH;
+    const width =
+      reviewer?.header.length ?? (main ? MAIN_WIDTH : SECTIONS_WIDTH);
     const columnCount = Math.max(width, grid?.columnCount ?? 26);
     if (!grid) {
       requests.push({
@@ -392,7 +413,11 @@ export function updateRequests(snapshot, layout) {
           properties: {
             title,
             sheetId,
-            gridProperties: { rowCount, columnCount, ...(main ? freeze : {}) },
+            gridProperties: {
+              rowCount,
+              columnCount,
+              ...(main || reviewer ? freeze : {}),
+            },
           },
         },
       });
@@ -408,7 +433,7 @@ export function updateRequests(snapshot, layout) {
         requests.push({
           unmergeCells: { range: range(sheetId, 0, rowCount, 0, columnCount) },
         });
-      if (main)
+      if (main || reviewer)
         requests.push({
           updateSheetProperties: {
             properties: { sheetId, gridProperties: freeze },
@@ -418,8 +443,19 @@ export function updateRequests(snapshot, layout) {
         });
     }
     requests.push(
-      writeGrid(sheetId, rowCount, columnCount, rows, { main, notes }),
+      writeGrid(sheetId, rowCount, columnCount, rows, {
+        main,
+        reviewer,
+        notes: reviewer?.reviewNotes ?? (main ? notes : undefined),
+      }),
     );
+    if (reviewer)
+      requests.push(
+        ...reviewerGridRequests(sheetId, rowCount, before, reviewer),
+      );
+    if (reviewerLayouts && (reviewer || main)) {
+      requests.push(referenceProtection(sheetId, before, bot, reviewer));
+    }
     if (!main) continue;
     for (const [start, end] of merges) {
       if (start < end)
@@ -468,6 +504,7 @@ export function updateRequests(snapshot, layout) {
         before?.conditionalFormats.length ?? 0,
         rows.length,
         rowCount,
+        !reviewerLayouts,
       ),
     );
   }
@@ -479,7 +516,31 @@ export function updateRequests(snapshot, layout) {
   return requests;
 }
 
-/** Recheck the inputs under protection before rebuilding the existing main tab. */
+function referenceProtection(sheetId, before, bot, reviewer) {
+  const editable =
+    reviewer?.blocks.flatMap(([start, end]) =>
+      [0, reviewer.text, reviewer.note].map((column) =>
+        range(sheetId, start, end, column, column + 1),
+      ),
+    ) ?? [];
+  const protectedRange = {
+    range: { sheetId },
+    description: BOT_GRID_PROTECTION,
+    warningOnly: false,
+    editors: { users: [bot], domainUsersCanEdit: false },
+    unprotectedRanges: editable,
+  };
+  if (!before?.botProtection) return { addProtectedRange: { protectedRange } };
+  protectedRange.protectedRangeId = before.botProtection.protectedRangeId;
+  return {
+    updateProtectedRange: {
+      protectedRange,
+      fields: 'range,description,warningOnly,editors,unprotectedRanges',
+    },
+  };
+}
+
+/** Recheck all inputs under protection before rebuilding the bot tabs. */
 export async function syncCatalogTabs(client, buildTabs) {
   const first = await client.snapshot(SYNC_TITLES);
   const rebuild = async () => {
@@ -501,19 +562,37 @@ export async function syncCatalogTabs(client, buildTabs) {
     const layout = buildTabs({
       previousTranslations: tabValues(main, MAIN_WIDTH),
       previousSections: tabValues(latest.tabs.get(SECTIONS), SECTIONS_WIDTH),
+      archiveTitle: latest.archiveTitle,
       archiveRows: tabValues(latest.tabs.get(latest.archiveTitle), 2),
       locale: latest.locale,
       legacyRows: tabValues(latest.tabs.get(LEGACY), 10),
       legacyBackupRows: tabValues(latest.tabs.get(LEGACY_BACKUP), 10),
       reviewNotes: reviewNotes(main),
+      previousReviewers: Object.fromEntries(
+        Object.values(reviewerTabs).flatMap(({ title, header }) => {
+          const tab = latest.tabs.get(title);
+          return tab
+            ? [
+                [
+                  title,
+                  {
+                    values: tabValues(tab, header.length),
+                    reviewNotes: reviewNotes(tab, header.length),
+                  },
+                ],
+              ]
+            : [];
+        }),
+      ),
     });
     await client.writeTabs(latest, layout);
     return { ...layout, aborted: false };
   };
-  const main = first.tabs.get(MAIN);
-  // With no main tab there is nothing to protect. Re-read before submitting the
-  // atomic add-and-populate batch; a newly appeared main tab aborts this run.
-  return main
-    ? client.withMainTabProtection(main.properties.sheetId, rebuild)
+  const targets = WRITTEN_TITLES.flatMap((title) => {
+    const tab = first.tabs.get(title);
+    return tab ? [tab.properties] : [];
+  });
+  return targets.length
+    ? client.withTabProtection(targets, rebuild)
     : rebuild();
 }
