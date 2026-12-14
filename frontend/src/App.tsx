@@ -95,9 +95,17 @@ import type {
   SubculturePayload,
   SubcultureResult,
   ThermalZone,
+  UserPreferencePatch,
   UserProfile,
   ZoneSalinityMeasurement,
 } from './types';
+import { resolveDeviceClass } from './hooks/useDeviceClass';
+import {
+  getDefaultBoxSearchFilter,
+  getDefaultOverviewGrouping,
+  getLinkOrganizationId,
+  resolveStartupOrganizationId,
+} from './utils/profilePreferences';
 import type {
   ManualSalinityPayload,
   ManualSalinityUpdatePayload,
@@ -424,6 +432,16 @@ export default function App() {
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const isTabletLayout = useIsTabletLayout();
+  const deviceClass = resolveDeviceClass({
+    isDesktop: isDesktopApp,
+    isTablet: isTabletLayout,
+    isPhone: isPhoneLayout,
+  });
+  const defaultOverviewGrouping = getDefaultOverviewGrouping(data.profile);
+  const defaultBoxSearchFilter = getDefaultBoxSearchFilter(
+    data.profile,
+    deviceClass,
+  );
   const mobileRecentBoxLimit = useRecentBoxLimit();
   const recentBoxLimit = isPhoneLayout ? mobileRecentBoxLimit : 3;
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
@@ -1097,6 +1115,7 @@ export default function App() {
 
         if (organizations.length > 1 && resolvedOrganizationId == null) {
           setActiveOrganizationContext(null);
+          setActiveOrganizationId(null);
           updateNavigationOrganization(null);
           setNeedsOrganizationChoice(true);
           setData({
@@ -1113,6 +1132,7 @@ export default function App() {
         }
 
         if (resolvedOrganizationId == null) {
+          setActiveOrganizationId(null);
           updateNavigationOrganization(null);
           setData({
             boxes: [],
@@ -1128,6 +1148,7 @@ export default function App() {
           return;
         }
 
+        setActiveOrganizationId(resolvedOrganizationId);
         updateNavigationOrganization(resolvedOrganizationId);
         setNeedsOrganizationChoice(false);
         // Publish the scoped profile before slower workspace reads so the
@@ -2151,37 +2172,57 @@ export default function App() {
     setRoute(nextRoute);
   }
 
-  async function updateLanguage(language: string) {
-    const { apiPatch, setData, assertCurrent } =
+  async function updateProfilePreferences(patch: UserPreferencePatch) {
+    const { setData, assertCurrent } =
       getOperationRequests(operationGeneration);
     const previousLanguage = getLanguage(data.profile);
-    const nextLanguage = setStoredInterfaceLanguage(language);
+    const previousPatch: UserPreferencePatch = {};
+    if (data.profile) {
+      for (const key of Object.keys(patch) as Array<
+        keyof UserPreferencePatch
+      >) {
+        (previousPatch as Record<string, unknown>)[key] = data.profile[key];
+      }
+    }
+    const normalizedPatch: UserPreferencePatch = { ...patch };
+    if (patch.interface_language !== undefined) {
+      normalizedPatch.interface_language = setStoredInterfaceLanguage(
+        patch.interface_language,
+      );
+    }
 
     setData((current) => ({
       ...current,
       profile: current.profile
-        ? { ...current.profile, interface_language: nextLanguage }
+        ? { ...current.profile, ...normalizedPatch }
         : null,
     }));
 
     try {
-      const profile = await apiPatch<UserProfile>('/api/profile/', {
-        interface_language: nextLanguage,
-      });
+      const profile = await apiPatch<UserProfile>(
+        '/api/profile/',
+        normalizedPatch,
+        { skipOrganizationContext: true },
+      );
       assertCurrent();
 
       setStoredInterfaceLanguage(profile.interface_language);
       setData((current) => ({
         ...current,
-        profile,
+        profile:
+          activeOrganizationId != null
+            ? setProfileActiveOrganization(profile, activeOrganizationId)
+            : { ...profile, active_organization: null },
       }));
     } catch (requestError) {
       if (requestError instanceof ApiResourceCancelledError) throw requestError;
-      setStoredInterfaceLanguage(previousLanguage);
+      if (patch.interface_language !== undefined) {
+        setStoredInterfaceLanguage(previousLanguage);
+      }
       setData((current) => ({
         ...current,
         profile: current.profile
-          ? { ...current.profile, interface_language: previousLanguage }
+          ? { ...current.profile, ...previousPatch }
           : null,
       }));
       throw requestError;
@@ -3130,6 +3171,11 @@ export default function App() {
       return;
     }
 
+    try {
+      window.sessionStorage?.setItem('polypbase.freshLogin', '1');
+    } catch {
+      // Session storage unavailable.
+    }
     resetNavigation(destination, null);
     setRoute(getCurrentRoute());
     setError(null);
@@ -3171,7 +3217,7 @@ export default function App() {
   )
     return null;
 
-  if (needsOrganizationChoice && data.profile) {
+  if (needsOrganizationChoice && data.profile && activeTab !== 'profile') {
     return (
       <>
         {demoBanner}
@@ -3533,6 +3579,7 @@ export default function App() {
                   isCreateBoxOpen={isCreateBoxOpen}
                   isPhoneLayout={isPhoneLayout}
                   isOptionsLoading={isExportOptionsLoading}
+                  defaultSearchFilter={defaultBoxSearchFilter}
                   profile={data.profile}
                   search={search}
                   searchResults={filteredBoxes}
@@ -3570,6 +3617,7 @@ export default function App() {
                     refreshRecovery != null ||
                     overviewPlanningWrite === operationGeneration
                   }
+                  defaultGrouping={defaultOverviewGrouping}
                   overview={data.overview}
                   isLoading={isLoading || isOverviewLoading}
                   language={language}
@@ -3792,15 +3840,9 @@ export default function App() {
                 <ProfileView
                   isLoading={isLoading}
                   labels={getProfileLabels(t)}
-                  language={language}
                   profile={data.profile}
-                  activeOrganizationId={activeOrganizationId}
-                  onSelectOrganization={(organizationId) =>
-                    void chooseOrganization(organizationId)
-                  }
-                  onOpenBox={openBox}
                   onLogout={logoutCurrentUser}
-                  onUpdateLanguage={updateLanguage}
+                  onUpdatePreferences={updateProfilePreferences}
                   t={t}
                 />
               )}
@@ -3837,6 +3879,7 @@ export default function App() {
           onRequestBoxCollection={requestBoxCollection}
           onRetryBoxCollection={requestBoxCollectionRetry}
           onResolveBoxCode={findBoxIdByCode}
+          defaultSearchFilter={defaultBoxSearchFilter}
           t={t}
           onClose={() => setIsPhoneQrOpen(false)}
           onSelectBox={(boxId) => {
@@ -4050,17 +4093,33 @@ function resolveActiveOrganizationId(
   profile: UserProfile | null,
   preferredOrganizationId: number | null,
 ) {
-  const organizations = getSelectableOrganizations(profile);
-  if (
-    preferredOrganizationId != null &&
-    organizations.some(
-      (organization) => organization.id === preferredOrganizationId,
-    )
-  ) {
-    return preferredOrganizationId;
+  const selectableOrganizations = getSelectableOrganizations(profile);
+  const linkOrganizationId =
+    typeof window !== 'undefined'
+      ? getLinkOrganizationId(
+          selectableOrganizations,
+          window.location?.search ?? '',
+        )
+      : null;
+  let isFreshLogin = false;
+  try {
+    isFreshLogin =
+      typeof window !== 'undefined' &&
+      window.sessionStorage?.getItem('polypbase.freshLogin') === '1';
+    if (isFreshLogin) {
+      window.sessionStorage?.removeItem('polypbase.freshLogin');
+    }
+  } catch {
+    isFreshLogin = false;
   }
-  if (organizations.length === 1) return organizations[0].id;
-  return null;
+  return resolveStartupOrganizationId({
+    profile,
+    selectableOrganizations,
+    linkOrganizationId,
+    inMemoryOrganizationId: preferredOrganizationId,
+    storedOrganizationId: null,
+    isFreshLogin,
+  });
 }
 
 function setProfileActiveOrganization(
