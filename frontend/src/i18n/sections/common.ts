@@ -69,6 +69,11 @@ export const common = {
     en: 'Choose a location',
     ja: '設置場所を選択',
   },
+  commonClearFilters: {
+    fr: 'Effacer les filtres',
+    en: 'Clear filters',
+    ja: 'フィルターをクリア',
+  },
   commonComment: {
     fr: 'Commentaire',
     en: 'Comment',
@@ -114,6 +119,11 @@ export const common = {
     en: 'Entry date',
     ja: '登録日',
   },
+  commonGoHome: {
+    fr: 'Aller à l’accueil',
+    en: 'Go to home',
+    ja: 'ホームへ戻る',
+  },
   commonInactiveBoxFilter: {
     fr: 'Inactives',
     en: 'Inactive',
@@ -153,6 +163,11 @@ export const common = {
     fr: 'Ouvrir',
     en: 'Open',
     ja: '開く',
+  },
+  commonPageErrorText: {
+    fr: 'Cette page n’a pas pu s’afficher. Vous pouvez réessayer ou changer de page depuis le menu.',
+    en: 'This page could not be displayed. You can retry or open another page from the menu.',
+    ja: 'このページを表示できませんでした。再試行するか、メニューから別のページを開いてください。',
   },
   commonPaginationNext: {
     fr: 'Suivant',
@@ -194,6 +209,21 @@ export const common = {
     en: 'Search',
     ja: '検索',
   },
+  commonSessionExpiredAction: {
+    fr: 'Se reconnecter',
+    en: 'Sign in again',
+    ja: '再ログイン',
+  },
+  commonSessionExpiredText: {
+    fr: 'Reconnectez-vous pour revenir directement sur cette page.',
+    en: 'Sign in again to return directly to this page.',
+    ja: '再ログインすると、このページに戻ります。',
+  },
+  commonSessionExpiredTitle: {
+    fr: 'Votre session a expiré',
+    en: 'Your session has expired',
+    ja: 'セッションの有効期限が切れました',
+  },
   commonSpecies: {
     fr: 'Espèce',
     en: 'Species',
@@ -203,6 +233,11 @@ export const common = {
     fr: 'Espèces',
     en: 'Species',
     ja: '種一覧',
+  },
+  commonStaleListBanner: {
+    fr: 'La liste affichée date de {time}',
+    en: 'The displayed list is from {time}',
+    ja: '表示中の一覧は {time} 時点のものです',
   },
   commonStatus: {
     fr: 'Statut',
@@ -219,10 +254,20 @@ export const common = {
     en: 'Target temperature',
     ja: '水温設定値',
   },
+  commonTechnicalDetails: {
+    fr: 'Détails techniques',
+    en: 'Technical details',
+    ja: 'エラーの詳細',
+  },
   commonTechnicianRoleUpdated: {
     fr: 'Rôle mis à jour : technicien laboratoire.',
     en: 'Role updated: lab technician.',
     ja: '役職を技術スタッフに変更しました。',
+  },
+  commonTemperatureUnavailableTitle: {
+    fr: 'Température indisponible',
+    en: 'Temperature unavailable',
+    ja: '水温を表示できません',
   },
   commonTryAgain: {
     fr: 'Réessayer',
