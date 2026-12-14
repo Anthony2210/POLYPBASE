@@ -6,7 +6,7 @@ import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
 from django.contrib.postgres.operations import BtreeGistExtension
-from django.contrib.postgres.indexes import OpClass
+
 from django.db import migrations, models
 
 
@@ -97,20 +97,8 @@ class Migration(migrations.Migration):
                     ),
                     apps.measurements.constraints.PortableExclusionConstraint(
                         expressions=[
-                            (
-                                OpClass(
-                                    models.F("probe"),
-                                    name="polypbase_extensions.gist_int8_ops",
-                                ),
-                                "=",
-                            ),
-                            (
-                                OpClass(
-                                    models.F("thermal_zone"),
-                                    name="polypbase_extensions.gist_int8_ops",
-                                ),
-                                "=",
-                            ),
+                            (models.F("probe"), "="),
+                            (models.F("thermal_zone"), "="),
                             (
                                 models.Func(
                                     models.F("valid_from"),

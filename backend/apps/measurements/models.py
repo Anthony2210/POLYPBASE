@@ -7,7 +7,7 @@ from django.core.validators import MinValueValidator
 from django.db import models, router, transaction
 
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
-from django.contrib.postgres.indexes import OpClass
+
 from django.db.models import Func, Value
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
@@ -640,19 +640,8 @@ class ProbeLocationAssignment(models.Model):
             PortableExclusionConstraint(
                 name="probe_assignment_no_pair_overlap",
                 expressions=[
-                    (
-                        OpClass(
-                            models.F("probe"), name="polypbase_extensions.gist_int8_ops"
-                        ),
-                        RangeOperators.EQUAL,
-                    ),
-                    (
-                        OpClass(
-                            models.F("thermal_zone"),
-                            name="polypbase_extensions.gist_int8_ops",
-                        ),
-                        RangeOperators.EQUAL,
-                    ),
+                    (models.F("probe"), RangeOperators.EQUAL),
+                    (models.F("thermal_zone"), RangeOperators.EQUAL),
                     (
                         Func(
                             models.F("valid_from"),
