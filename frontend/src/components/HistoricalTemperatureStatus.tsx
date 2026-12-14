@@ -1,4 +1,5 @@
 import { createTranslator, type Language } from '../i18n';
+import { InlineError } from './states';
 
 export default function HistoricalTemperatureStatus({
   loading,
@@ -18,16 +19,14 @@ export default function HistoricalTemperatureStatus({
         {loading ? t('historicalTemperatureLoading') : null}
       </span>
       {failed ? (
-        <span className="bio-trend-series-status" role="alert">
-          {t('historicalTemperatureFailed')}{' '}
-          <button
-            type="button"
-            className="bio-trend-series-retry"
-            onClick={retry}
-          >
-            {t('commonTryAgain')}
-          </button>
-        </span>
+        <InlineError
+          compact
+          className="bio-trend-series-status"
+          title={t('commonTemperatureUnavailableTitle')}
+          message={t('historicalTemperatureFailed')}
+          retryLabel={t('commonRetry')}
+          onRetry={retry}
+        />
       ) : null}
     </>
   );

@@ -273,13 +273,12 @@
   },
   "scanSearch": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "342228c23e801eb8c0b7b553addec48d48f6c5bc24349a30d91f0d93a46243e8",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "a40a2d142b3615a816509a9b85b6d0d1bdbe15d859aed30f30ac82ba06a09ecb"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "342228c23e801eb8c0b7b553addec48d48f6c5bc24349a30d91f0d93a46243e8"
+      "source_sha256": "a40a2d142b3615a816509a9b85b6d0d1bdbe15d859aed30f30ac82ba06a09ecb"
     },
     "ja": {
       "status": "validated",

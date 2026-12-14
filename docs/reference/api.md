@@ -22,6 +22,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 
 | Route | HTTP methods | View |
 | --- | --- | --- |
+| `/api/accounts/audit-journal/` | `GET` | `apps.audit.journal_api.AdminAuditJournalAPIView` |
 | `/api/accounts/audit-log/` | `GET` | `apps.accounts.api_views.AdminAuditLogListAPIView` |
 | `/api/accounts/audit-log/<int:pk>/linked/` | `GET` | `apps.accounts.api_views.AdminAuditLogLinkedAPIView` |
 | `/api/accounts/invitations/` | `GET` | `apps.accounts.api_views.OrganizationInvitationListAPIView` |
@@ -112,6 +113,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/probes/` | `POST` | `apps.cultures.api_views.ProbeCreateAPIView` |
 | `/api/profile/` | `GET`, `PATCH` | `apps.accounts.api_views.UserProfileAPIView` |
 | `/api/profile/actions/` | `GET` | `apps.accounts.api_views.PersonalAuditLogListAPIView` |
+| `/api/profile/journal/` | `GET` | `apps.audit.journal_api.PersonalAuditJournalAPIView` |
 | `/api/shared-boxes/` | `GET` | `apps.sharing.api_views.SharedBoxListAPIView` |
 | `/api/shared-boxes/<uuid:public_id>/` | `GET` | `apps.sharing.api_views.SharedBoxDetailAPIView` |
 | `/api/shared-boxes/invitations/accept/` | `POST` | `apps.sharing.api_views.SharedBoxInvitationAcceptAPIView` |

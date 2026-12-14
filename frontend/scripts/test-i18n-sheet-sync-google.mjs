@@ -1,3 +1,4 @@
+import { reviewerTabs } from './i18n-sheet-reviewer-tabs.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -178,26 +179,30 @@ async function mockSheet({
       assert.equal(options.method, 'POST');
       const { requests } = JSON.parse(options.body);
       if (requests[0].addProtectedRange) {
-        assert.equal(requests.length, 1);
         events.push('acquire');
-        const { protectedRange } = requests[0].addProtectedRange;
         protections.push(...requests);
         if (acquireFailure === 'denied')
           return ok({ error: { status: 'PERMISSION_DENIED' } }, 403);
-        const tab = state.sheets.find(
-          ({ properties }) =>
-            properties.sheetId === protectedRange.range.sheetId,
+        const replies = requests.map(
+          ({ addProtectedRange: { protectedRange } }) => {
+            const tab = state.sheets.find(
+              ({ properties }) =>
+                properties.sheetId === protectedRange.range.sheetId,
+            );
+            const lock = {
+              ...protectedRange,
+              protectedRangeId: protectionId++,
+            };
+            tab.protectedRanges ??= [];
+            tab.protectedRanges.push(lock);
+            if (tab.properties.title === MAIN) acquired = lock;
+            return { addProtectedRange: { protectedRange: lock } };
+          },
         );
-        assert.equal(tab.properties.title, MAIN);
-        acquired = { ...protectedRange, protectedRangeId: protectionId++ };
-        tab.protectedRanges ??= [];
-        tab.protectedRanges.push(acquired);
         if (acquireFailure === 'lost response')
           throw new Error('fake disconnect');
         if (acquireFailure === 'missing ID') return ok({ replies: [] });
-        return ok({
-          replies: [{ addProtectedRange: { protectedRange: acquired } }],
-        });
+        return ok({ replies });
       }
       if (requests[0].deleteProtectedRange) {
         protections.push(...requests);
@@ -414,6 +419,7 @@ const catalogInputs = {
     ['Archived', 'b'],
     ['', 'a'],
   ],
+  archiveTitle: ARCHIVE,
   locale: 'fr_FR',
   legacyRows: [['legacy', lookalike]],
   legacyBackupRows: [['legacy backup']],
@@ -430,7 +436,7 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
   const { client, writes, reads, events, protections, state } =
     await mockSheet();
   const result = await sync(client, (state) => {
-    assert.deepEqual(state, catalogInputs);
+    assert.deepEqual(state, { ...catalogInputs, previousReviewers: {} });
     return layout(state);
   });
   assert.deepEqual(result, { ...layout(catalogInputs), aborted: false });
@@ -447,10 +453,10 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
     'read',
     'write',
     'read protections',
-    'delete protection',
-    'delete protection',
+    ...Array(5).fill('delete protection'),
   ]);
-  const [{ addProtectedRange }, ...deletes] = protections;
+  const [addProtectedRange] = ofType(protections, 'addProtectedRange');
+  const deletes = ofType(protections, 'deleteProtectedRange');
   assert.deepEqual(addProtectedRange.protectedRange, {
     range: { sheetId: 1 },
     description: addProtectedRange.protectedRange.description,
@@ -464,10 +470,7 @@ test('backs up the messy main tab before rebuilding; legacy cleanup is last in t
     addProtectedRange.protectedRange.description,
     /^polypbase:i18n-sheet-sync:v1:/,
   );
-  assert.deepEqual(ofType(deletes, 'deleteProtectedRange'), [
-    { protectedRangeId: 100 },
-    { protectedRangeId: 101 },
-  ]);
+  assert.deepEqual(deletes, lockIds(100, 101, 102, 103, 105));
   assert.deepEqual(
     state.sheets.flatMap((tab) => tab.protectedRanges ?? []),
     [],
@@ -686,7 +689,15 @@ test('creates missing live tabs without dropping the only recovery copy or chang
   const { client, reads, writes, events } = await mockSheet({ state });
   assert.equal((await sync(client)).aborted, false);
   assert.deepEqual(reads, []);
-  assert.deepEqual(events, ['catalog 1', 'catalog 2', 'write']);
+  assert.deepEqual(events, [
+    'catalog 1',
+    'read protections',
+    'acquire',
+    'catalog 2',
+    'write',
+    'read protections',
+    'delete protection',
+  ]);
   const [batch] = writes;
   assert.deepEqual(ofType(batch, 'deleteSheet'), []);
   assert.deepEqual(ofType(batch, 'duplicateSheet'), []);
@@ -798,9 +809,10 @@ for (const [label, title, change] of [
     assert.equal(result.aborted, true);
     assert.ok(result.reason.includes(JSON.stringify(title)));
     assert.deepEqual(fake.writes, []);
-    assert.deepEqual(ofType(fake.protections, 'deleteProtectedRange'), [
-      { protectedRangeId: 100 },
-    ]);
+    assert.deepEqual(
+      ofType(fake.protections, 'deleteProtectedRange'),
+      lockIds(100, 101, 102, 103, 104),
+    );
   });
 }
 
@@ -829,71 +841,49 @@ test('does not trust grid metadata if a sheet changes identity during the read',
   assert.deepEqual(writes, []);
 });
 
-test('import requires the new layout, skips G at the API boundary, and retains formulas and notes', async () => {
+test('read-only import only requests reviewer decisions, identities and target text', async () => {
+  const specs = Object.values(reviewerTabs);
   const state = workbook();
-  const main = state.sheets.find((tab) => tab.properties.title === MAIN);
-  main.rows = main.rows.map((row) => [...row.slice(0, 3), '', ...row.slice(3)]);
-  main.rows[0] = header;
-  main.rows[1][2] = { ...raw('French'), note: 'old-fr' };
-  main.rows[1][3] = 'À vérifier';
+  state.sheets.push(
+    ...specs.map(({ title, header, text, note }, i) => {
+      const row = [];
+      row[0] = bool(true);
+      row[1] = { ...raw('Screen'), note: 'review baseline' };
+      row[text] = formula(lookalike);
+      row[note] = raw(privateCorrection);
+      return sheet(title, 20 + i, { rows: [[], [], header, row] });
+    }),
+  );
   const { client, scope, reads, writes } = await mockSheet({
     state,
     readOnly: true,
   });
-  const result = await client.readTab();
+  const { reviewers } = await client.readReviewerTabs();
   assert.deepEqual(scope, [
     'https://www.googleapis.com/auth/spreadsheets.readonly',
   ]);
   assert.deepEqual(
-    reads.map(({ ranges }) => ranges),
-    [[`'${MAIN}'!D1:D1`], [`'${MAIN}'!A:F`, `'${MAIN}'!H:I`]],
+    reads[0].ranges,
+    specs.flatMap(({ title, text }) => [
+      `'${title}'!A:B`,
+      `'${title}'!${'ABCD'[text]}:${'ABCD'[text]}`,
+    ]),
   );
-  assert.deepEqual(result.values.slice(0, 2), [
-    header.map((cell, i) => (i === 6 ? '' : cell)),
-    [
-      'Old section',
-      'b',
-      'French',
-      'À vérifier',
-      lookalike,
-      'Fait',
-      '',
-      'Text',
-      'Refusé',
-    ],
-  ]);
-  assert.deepEqual(result.reviewNotes, [
-    notes(),
-    notes('old-fr', 'old-en', 'old-ja'),
-    notes(),
-    notes(),
-    notes('', 'note without text'),
-  ]);
-  assert.ok(!JSON.stringify(result).includes('private'));
+  for (const { title, text } of specs) {
+    assert.equal(reviewers[title].values[3][text], lookalike);
+    assert.equal(reviewers[title].reviewNotes[3][1], 'review baseline');
+  }
+  assert.ok(!JSON.stringify(reviewers).includes(privateCorrection));
   await assert.rejects(client.writeTabs(), /read-only client/);
   assert.deepEqual(writes, []);
 });
 
-test('rejects the old header before fetching the old remarks column F', async () => {
+test('import requires reviewer tabs even when a legacy reference exists', async () => {
   const { client, reads, writes } = await mockSheet({ readOnly: true });
-  await assert.rejects(client.readTab(), /Unexpected translations tab header/);
-  assert.deepEqual(
-    reads.map(({ ranges }) => ranges),
-    [[`'${MAIN}'!D1:D1`]],
-  );
-  assert.deepEqual(writes, []);
-});
-
-test('import fails explicitly if main is missing and does not fall back to a legacy tab', async () => {
-  const { client, reads, writes } = await mockSheet({
-    state: { sheets: [sheet(LEGACY, 0)] },
-    readOnly: true,
-  });
-  await assert.rejects(client.readTab(), MissingTabError);
+  await assert.rejects(client.readReviewerTabs(), MissingTabError);
   assert.deepEqual(reads, []);
   assert.deepEqual(writes, []);
 });
-
 test('quotes and percent-encodes A1 ranges and uses balanced field masks', async () => {
   const title = "À+A's review";
   const { client, reads } = await mockSheet({
@@ -923,9 +913,10 @@ test('a rejected batch is not split or retried and does not leak the response bo
     message: 'write bot tabs failed: HTTP 400 (INVALID_ARGUMENT)',
   });
   assert.equal(writes.length, 1);
-  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
-    { protectedRangeId: 100 },
-  ]);
+  assert.deepEqual(
+    ofType(protections, 'deleteProtectedRange'),
+    lockIds(100, 101, 102, 103, 104),
+  );
 });
 
 test('does not rebuild a main tab that appeared during the atomic creation path', async () => {
@@ -938,6 +929,8 @@ test('does not rebuild a main tab that appeared during the atomic creation path'
   assert.deepEqual(protections, []);
 });
 
+const lockIds = (...ids) =>
+  ids.map((protectedRangeId) => ({ protectedRangeId }));
 const lockMarker = (age) =>
   `polypbase:i18n-sheet-sync:v1:${Date.now() - age}:00000000-0000-4000-8000-000000000000`;
 
@@ -970,7 +963,7 @@ test('removes only stale sync protections on the main tab and its recovery copy'
     ofType(protections, 'deleteProtectedRange').map(
       ({ protectedRangeId }) => protectedRangeId,
     ),
-    [20, 21, 100, 103],
+    [20, 21, 100, 101, 102, 103, 107],
   );
   assert.deepEqual(main.protectedRanges, [manual, bounded]);
   assert.deepEqual(find('Glossaire').protectedRanges, [unrelated]);
@@ -1007,7 +1000,7 @@ test('does not clear a fresh sync protection or rebuild behind it', async () => 
 
 test('an overlapping attempt does not remove a running sync protection', async () => {
   const { client, protections, writes } = await mockSheet();
-  await client.withMainTabProtection(1, async () => {
+  await client.withTabProtection([{ title: MAIN, sheetId: 1 }], async () => {
     await assert.rejects(sync(client), /sync protection is still active/);
     assert.equal(protections.length, 1);
     assert.deepEqual(writes, []);
@@ -1019,8 +1012,12 @@ test('an overlapping attempt does not remove a running sync protection', async (
 
 for (const [acquireFailure, error, deleted] of [
   ['denied', /acquire sync protection failed: HTTP 403/, []],
-  ['lost response', /fake disconnect/, [{ protectedRangeId: 100 }]],
-  ['missing ID', /acquisition returned no ID/, [{ protectedRangeId: 100 }]],
+  ['lost response', /fake disconnect/, lockIds(100, 101, 102, 103, 104)],
+  [
+    'missing ID',
+    /acquisition returned no ID/,
+    lockIds(100, 101, 102, 103, 104),
+  ],
 ]) {
   test(`does not rebuild after ${acquireFailure} on acquisition and cleans up by marker`, async () => {
     const { client, writes, protections, events } = await mockSheet({
@@ -1050,9 +1047,10 @@ test('releases protection when the final read or layout construction fails', asy
   );
   for (const { writes, protections } of [readFailure, buildFailure]) {
     assert.deepEqual(writes, []);
-    assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
-      { protectedRangeId: 100 },
-    ]);
+    assert.deepEqual(
+      ofType(protections, 'deleteProtectedRange'),
+      lockIds(100, 101, 102, 103, 104),
+    );
   }
 });
 
@@ -1062,10 +1060,10 @@ test('releases the main and copied protections after a lost rebuild response', a
   });
   await assert.rejects(sync(client), /fake write disconnect/);
   assert.equal(writes.length, 1);
-  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
-    { protectedRangeId: 100 },
-    { protectedRangeId: 101 },
-  ]);
+  assert.deepEqual(
+    ofType(protections, 'deleteProtectedRange'),
+    lockIds(100, 101, 102, 103, 105),
+  );
 });
 
 test('uses the acquired ID if protection lookup fails during cleanup', async () => {
@@ -1078,9 +1076,10 @@ test('uses the acquired ID if protection lookup fails during cleanup', async () 
     /write bot tabs failed: HTTP 400; Could not confirm sync protection cleanup: read sync protections failed: HTTP 503/,
   );
   assert.equal(writes.length, 1);
-  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
-    { protectedRangeId: 100 },
-  ]);
+  assert.deepEqual(
+    ofType(protections, 'deleteProtectedRange'),
+    lockIds(100, 101, 102, 103, 104),
+  );
 });
 
 test('reports a cleanup failure and still attempts cleanup of the copied protection', async () => {
@@ -1092,10 +1091,10 @@ test('reports a cleanup failure and still attempts cleanup of the copied protect
     /Could not confirm sync protection cleanup: release sync protection failed: HTTP 403/,
   );
   assert.equal(writes.length, 1);
-  assert.deepEqual(ofType(protections, 'deleteProtectedRange'), [
-    { protectedRangeId: 100 },
-    { protectedRangeId: 101 },
-  ]);
+  assert.deepEqual(
+    ofType(protections, 'deleteProtectedRange'),
+    lockIds(100, 101, 102, 103, 105),
+  );
 });
 
 test('non-JSON read errors report the HTTP status without a status enum', async () => {
@@ -1111,5 +1110,27 @@ test('non-JSON read errors report the HTTP status without a status enum', async 
   await assert.rejects(sync(client), {
     message: 'read bot tabs failed: HTTP 400',
   });
+  assert.deepEqual(writes, []);
+});
+
+test('locks existing reviewer tabs and aborts when one changes before the final read', async () => {
+  const state = workbook();
+  const tab = sheet(reviewerTabs.ja.title, 30, { rows: [['original']] });
+  state.sheets.push(tab);
+  const { client, protections, writes } = await mockSheet({
+    state,
+    change: () => {
+      tab.rows[0][0] = 'changed';
+    },
+  });
+  const result = await sync(client);
+  assert.equal(result.aborted, true);
+  assert.match(result.reason, /To review/);
+  assert.ok(
+    ofType(protections, 'addProtectedRange').some(
+      ({ protectedRange }) => protectedRange.range.sheetId === 30,
+    ),
+  );
+  assert.deepEqual(tab.protectedRanges, []);
   assert.deepEqual(writes, []);
 });

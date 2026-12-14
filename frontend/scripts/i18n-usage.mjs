@@ -10,8 +10,8 @@ import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
 export const usageExceptions = Object.freeze({
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
-  auditSummaryAlertResolved:
-    'B03/B06 preservation decision: retain the legacy alert summary; current audit rendering uses auditDescriptionAlertResolved.',
+  auditActionLegacyGenericText:
+    'The projected audit API supplies this sentence key dynamically for unclassified legacy rows; retain it for the journal UI consumer.',
   adminTransferText:
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:
@@ -230,9 +230,7 @@ export function analyzeUsage(
   };
 }
 
-export function checkRepository(directory = frontendDirectory) {
-  const { entries } = readSections(directory);
-  const catalogs = { fr: new Set(entries.keys()), en: new Set(entries.keys()) };
+export function readUsageSources(directory = frontendDirectory) {
   const sources = new Map();
   function walk(relativeDirectory) {
     for (const entry of readdirSync(resolve(directory, relativeDirectory), {
@@ -250,6 +248,13 @@ export function checkRepository(directory = frontendDirectory) {
     }
   }
   walk('src');
+  return sources;
+}
+
+export function checkRepository(directory = frontendDirectory) {
+  const { entries } = readSections(directory);
+  const catalogs = { fr: new Set(entries.keys()), en: new Set(entries.keys()) };
+  const sources = readUsageSources(directory);
   const retiredKeys = Object.keys(readRetirements(directory).keys);
   return {
     ...analyzeUsage(catalogs, sources, usageExceptions, retiredKeys),

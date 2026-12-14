@@ -204,8 +204,25 @@ function render(path, props, imports, globals = {}, prepare = null) {
       cursor = 0;
       pendingEffects = [];
       view.name = name;
-      view.tree = component[name](
-        prepare ? prepare(name, next, component) : next,
+      const expand = (node) => {
+        if (!node || typeof node !== 'object') return node;
+        if (Array.isArray(node)) return node.map(expand);
+        if (mockStateFns.has(node.type)) return expand(node.type(node.props));
+        if (
+          React.isValidElement(node) &&
+          node.props &&
+          'children' in node.props
+        ) {
+          return React.cloneElement(
+            node,
+            undefined,
+            expand(node.props.children),
+          );
+        }
+        return node;
+      };
+      view.tree = expand(
+        component[name](prepare ? prepare(name, next, component) : next),
       );
       return view;
     },
@@ -1105,6 +1122,43 @@ test('average does not appear from individual readings or across an absent minut
 });
 
 // Actual combined chart, with the data hook controlled.
+const mockStateComponents = {
+  EmptyState: ({ className, title, action, canAct = true }) =>
+    React.createElement(
+      'div',
+      { className, role: 'status' },
+      React.createElement('strong', null, title),
+      action && canAct
+        ? React.createElement(
+            'button',
+            { type: 'button', onClick: action.onClick },
+            action.label,
+          )
+        : null,
+    ),
+  InlineError: ({ className, title, message, retryLabel, onRetry }) =>
+    React.createElement(
+      'section',
+      { className, role: 'alert' },
+      React.createElement('h3', null, title),
+      React.createElement('p', null, message),
+      onRetry && retryLabel
+        ? React.createElement(
+            'button',
+            { type: 'button', onClick: onRetry },
+            retryLabel,
+          )
+        : null,
+    ),
+  LoadingState: ({ className, label }) =>
+    React.createElement(
+      'div',
+      { className, role: 'status', 'aria-busy': true },
+      label,
+    ),
+};
+const mockStateFns = new Set(Object.values(mockStateComponents));
+
 function zoneCharts({ state = {}, language = 'fr' } = {}) {
   const copy = language === 'fr' ? fr : en;
   const calls = [];
@@ -1204,6 +1258,7 @@ function zoneCharts({ state = {}, language = 'fr' } = {}) {
         seriesClassName: (slot) => `probe-series-${slot + 1}`,
         averageSeriesStyle: () => undefined,
       },
+      './states': mockStateComponents,
     },
     { document: { documentElement: { lang: language } } },
     (name, next, component) => {
@@ -1449,7 +1504,13 @@ test('obsolete arrows, modal and provenance copy are gone from the page', () => 
 test('loading keeps the frame and busy state, without claiming there is no data', () => {
   const view = zoneCharts().render('ZoneProbeChart');
   assert.equal(section(view).props['aria-busy'], true);
-  assert.equal(view.find((node) => node.type === view.chart).length, 1);
+  assert.equal(
+    view.find(
+      (node) =>
+        node.props.role === 'status' && node.props['aria-busy'] === true,
+    ).length,
+    1,
+  );
   assert.ok(!view.text().includes(view.copy.probeNoReadings));
   assert.equal(
     view.find((node) => node.type === 'tr').length,
@@ -1477,7 +1538,7 @@ test('error reports and retries without blanking retained data', () => {
   const status = view.find(
     (node) => node.props.className === 'probe-series-status',
   )[0];
-  assert.equal(status.props.role, 'status');
+  assert.equal(status.props.role, 'alert');
   assert.match(view.text(status), /Offline/);
   view.find((node) => node.type === 'button', status)[0].props.onClick();
   assert.equal(view.current.retried, 1);
@@ -1560,10 +1621,7 @@ for (const language of ['fr', 'en']) {
     Object.assign(view.current, { data: null, isLoading: true });
     view.context.signal = new AbortController().signal;
     view.render('ZoneProbeChart');
-    assert.equal(
-      view.find((node) => node.type === view.chart)[0].props.average.length,
-      0,
-    );
+    assert.equal(view.find((node) => node.type === view.chart).length, 0);
     assert.ok(
       !view.text().includes(view.copy.probeAverage),
       'No old average after context clears',
@@ -1693,6 +1751,7 @@ test('range parsing keeps the bounds the server accepts', () => {
     '../utils/probeSeries': series,
     './PolypbaseIcon': {},
     './ProbeSeriesChart': {},
+    './states': {},
   });
   assert.equal(parseRangeInputs('', '2026-11-09T10:00', now), null);
   assert.equal(

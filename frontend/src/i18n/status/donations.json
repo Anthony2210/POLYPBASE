@@ -74,6 +74,20 @@
       "source_sha256": "832de81379c75a9dc71df19d464b52bf9d1e982e8341d838a4e6bda059574a50"
     }
   },
+  "donationBoxNoIdentityError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "776d917a71645115279590c2918d5458e1ac3aa3368c81b653d549d30e0ab8f3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "776d917a71645115279590c2918d5458e1ac3aa3368c81b653d549d30e0ab8f3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b94230274b655c9e45934027fda39e103c9d4a523430ee0bcd04e522bdc01c1f"
+    }
+  },
   "donationCancelled": {
     "fr": {
       "status": "validated",

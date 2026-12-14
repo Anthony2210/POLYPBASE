@@ -307,6 +307,11 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionLegacyGenericText: {
+    fr: 'Action enregistrée',
+    en: 'Action recorded',
+    ja: '操作を記録しました',
+  },
   auditActionImport: {
     fr: 'Import enregistré',
     en: 'Import saved',
@@ -437,6 +442,16 @@ export const auditHistory = {
     fr: 'Accès créé pour {person}',
     en: 'Access created for {person}',
     ja: '{person}のアクセス権を作成しました',
+  },
+  auditActionMemberAccessRestoredFallbackText: {
+    fr: 'Accès rétabli',
+    en: 'Access restored',
+    ja: 'アクセス権を復元しました',
+  },
+  auditActionMemberAccessRestoredText: {
+    fr: 'Accès rétabli pour {person}',
+    en: 'Access restored for {person}',
+    ja: '{person}のアクセス権を復元しました',
   },
   auditActionMemberAccessUpdatedFallbackText: {
     fr: 'Accès modifié',
@@ -584,7 +599,7 @@ export const auditHistory = {
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました',
+    ja: '移動の準備が完了しました。',
   },
   auditActionTransferSourcePackageCreatedText: {
     fr: 'Dossier de transfert créé par l’institution d’origine',
@@ -827,7 +842,7 @@ export const auditHistory = {
   auditFamilyExports: { fr: 'Exports', en: 'Exports', ja: 'エクスポート' },
   auditFamilyMeasurements: {
     fr: 'Mesures',
-    en: 'Measurements',
+    en: 'Records and measurements',
     ja: '測定記録と測定値',
   },
   auditFamilyReferences: {
@@ -935,7 +950,7 @@ export const auditHistory = {
   auditMetaCapacity: { fr: 'Capacité', en: 'Capacity', ja: '収容上限' },
   auditMetaChildBoxIds: {
     fr: 'Identifiants des boîtes créées',
-    en: 'Created box ids',
+    en: 'Created box IDs',
     ja: '作成した容器のID',
   },
   auditMetaChildGlobalCodes: {
@@ -990,7 +1005,7 @@ export const auditHistory = {
   },
   auditMetaMeasurementId: {
     fr: 'Identifiant relevé',
-    en: 'Measurement id',
+    en: 'Record ID',
     ja: '測定記録ID',
   },
   auditMetaMembershipId: {
@@ -1064,7 +1079,7 @@ export const auditHistory = {
   },
   auditMetaTargetOrganization: {
     fr: 'Structure destinataire',
-    en: 'Target organization',
+    en: 'Target institution',
     ja: '移動先の機関',
   },
   auditMetaThermalZoneId: {

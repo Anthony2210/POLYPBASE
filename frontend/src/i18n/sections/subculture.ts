@@ -111,7 +111,7 @@ export const subculture = {
   },
   subcultureNoZones: {
     fr: 'Aucun emplacement actif disponible.',
-    en: 'No active thermal zone available.',
+    en: 'No active location available.',
     ja: '利用できる有効な設置場所がありません。',
   },
   subcultureNote: {
@@ -166,7 +166,7 @@ export const subculture = {
   },
   subcultureUnknownCount: {
     fr: 'Le nombre actuel de polypes est inconnu. Renseignez un relevé avant de repiquer.',
-    en: 'The current polyp count is unknown. Record a measurement before subculturing.',
+    en: 'The current polyp count is unknown. Record a number of polyps before transplanting.',
     ja: '現在のポリプ数が不明です。移植する前に測定記録を入力してください。',
   },
 };

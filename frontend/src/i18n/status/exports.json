@@ -16,6 +16,21 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "exportsRecordsReviewTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7eda1530cd28e5cb145ab6c203a3a180bef09034b936ac72a6091adbebfc4750"
+    },
+    "en": {
+      "status": "validated",
+      "source_sha256": "7eda1530cd28e5cb145ab6c203a3a180bef09034b936ac72a6091adbebfc4750",
+      "reviewer": "english-reviewer"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7396d18f0b828d89435def48eb67d96a3dc796ba3eaa2a7a1e493056dc9fa23a"
+    }
+  },
   "exportsTitle": {
     "fr": {
       "status": "validated",

@@ -161,16 +161,7 @@ COVERAGE_EXCEPTIONS = (
     _deferred("fr", "À vérifier", C),
     _deferred("fr", "Éphyrules", F),
     _deferred("en", "A merged identity is read-only.", C),
-    _deferred("en", "Commentaire", F, F),
-    _deferred("en", "Emplacement à la qualification", C),
     _deferred("en", "Inactive", C),
-    _deferred("en", "Polypes", F),
-    _deferred("en", "Provenance non établie", C),
-    _deferred("en", "Strobiles", F),
-    _deferred("en", "The culture identity changed. Reload the culture.", C, C),
-    _deferred("en", "Transfert", C),
-    _deferred("en", "Vigilance", F),
-    _deferred("en", "Éphyrules", F),
 )
 
 

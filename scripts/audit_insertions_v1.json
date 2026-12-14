@@ -128,6 +128,12 @@
         {"scope": "AuditAccountResolutionTests._log", "operation": "create", "fingerprint": "0be950e03969f61f13c902a36e64afadc8ba33989843e7e2c1cbab9341ce12a4", "count": 1}
       ]
     },
+    "backend/apps/audit/test_journal_api.py": {
+      "reason": "Create synthetic legacy and scoped journal rows for projection API tests without using production writers.",
+      "sites": [
+        {"scope": "AuditJournalApiTests._log", "operation": "create", "fingerprint": "1038c2106760dc59dd9eac78eceb04c4310a5f5aa28e240cb1434508a22c1eb0", "count": 1}
+      ]
+    },
     "backend/apps/audit/tests.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [

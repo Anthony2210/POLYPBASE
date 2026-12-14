@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:lan": "vite --host 0.0.0.0",
     "check:css": "node scripts/check-css.mjs",
+    "check:state-patterns": "node scripts/check-state-patterns.mjs",
     "typecheck": "tsc --noEmit",
     "test:labo-contrast": "node --test scripts/test-labo-contrast.mjs",
     "test:all": "node scripts/check-i18n-sections.mjs --delta && npm run test:unit && node scripts/run-tests.mjs",

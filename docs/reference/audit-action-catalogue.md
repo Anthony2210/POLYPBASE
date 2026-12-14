@@ -3,8 +3,9 @@
 The [backend manifest](../../backend/apps/audit/action_catalogue.json) owns the
 stable action codes. It sits next to `AuditLog` so Django can validate the
 contract without depending on the frontend or its build tools. It does not
-replace existing audit descriptions, metadata, or history. No journal or API
-reads the catalogue yet.
+replace existing audit descriptions, metadata, or history. The additive
+[projected journal API](audit-journal-api.md) reads it for stable action codes,
+groups, translations, and journal visibility.
 
 ## Add an action
 
@@ -68,8 +69,11 @@ Keep zero distinct from empty. Only explicit import provenance qualifies for
 `user IS NULL` alone is not evidence of import or authorship provenance.
 
 `apps.audit.legacy_audit_fixtures.load_legacy_audit_cases()` provides synthetic
-legacy inputs and source references for the later adapter, not an adapter or a
-record of production data. Never rewrite a stored row to make it fit a code.
+legacy inputs and source references for the frozen adapter. See the
+[audit journal API guide](audit-journal-api.md#legacy-adapter-and-migration) for
+its mapping and migration behavior. The projection is lazy and append-only; it
+does not rewrite a stored row to make it fit a code. Never treat fixture data as
+a record of production data.
 
 ## Guard
 

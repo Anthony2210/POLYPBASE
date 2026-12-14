@@ -612,18 +612,17 @@
   },
   "adminTransferText": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "5de12883eb29ad0f21cb0a3d7bb272b98fb34e176eaebcd34ec08df78c1998e9",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "30626eb99d374e25fac821737d352283af4d0db7aab355043aa94ccc1948c0bc"
     },
     "en": {
       "status": "validated",
-      "source_sha256": "5de12883eb29ad0f21cb0a3d7bb272b98fb34e176eaebcd34ec08df78c1998e9",
+      "source_sha256": "30626eb99d374e25fac821737d352283af4d0db7aab355043aa94ccc1948c0bc",
       "reviewer": "english-reviewer"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "7cf46c5fd372dcd5df61bec0d5ed5565bf6194011e524c70d01ec7c61dab9d75"
+      "source_sha256": "9efa6ab7f3cf15aa7e1b9fb47209d7c6e4ee3017c6a02c644068589d8260df24"
     }
   },
   "adminTransferTitle": {

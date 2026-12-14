@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.audit.journal_api import AdminAuditJournalAPIView, PersonalAuditJournalAPIView
 from apps.accounts.api_views import (
     AdminAuditLogLinkedAPIView,
     AdminAuditLogListAPIView,
@@ -647,6 +648,16 @@ urlpatterns = [
         name="api_export_measurements_preview",
     ),
     path("profile/", UserProfileAPIView.as_view(), name="api_profile"),
+    path(
+        "profile/journal/",
+        PersonalAuditJournalAPIView.as_view(),
+        name="api_profile_journal",
+    ),
+    path(
+        "accounts/audit-journal/",
+        AdminAuditJournalAPIView.as_view(),
+        name="api_account_audit_journal",
+    ),
     path(
         "profile/actions/",
         PersonalAuditLogListAPIView.as_view(),

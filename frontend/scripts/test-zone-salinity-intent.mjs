@@ -98,6 +98,11 @@ function createView(
     './PageLoader': { default: Placeholder },
     './PolypbaseIcon': { default: Placeholder },
     './ZoneMovementHistory': { ZoneRecentMovements: Placeholder },
+    './states': {
+      EmptyState: Placeholder,
+      InlineError: Placeholder,
+      LoadingState: Placeholder,
+    },
   };
   const exports = {};
   class FixedDate extends Date {

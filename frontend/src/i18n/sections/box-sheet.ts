@@ -2,11 +2,11 @@ export const boxSheet = {
   analysisTabLineage: {
     fr: 'Parenté',
     en: 'Lineage',
-    ja: '系統',
+    ja: '系譜',
   },
   analysisTabMeasurements: {
     fr: 'Relevés',
-    en: 'Measurements',
+    en: 'Records',
     ja: '測定記録',
   },
   analysisTabMovements: {
@@ -185,9 +185,9 @@ export const boxSheet = {
     ja: '系譜を読み込み中…',
   },
   measurementCountsInvalid: {
-    fr: 'Les comptages doivent être des entiers de 0 à 2147483647.',
-    en: 'Counts must be integers from 0 to 2147483647.',
-    ja: '個数は0以上2,147,483,647以下の整数で入力してください。',
+    fr: 'Les comptages doivent être des nombres entiers (0 compris).',
+    en: 'Counts must be whole numbers (0 included).',
+    ja: '個数は0以上の整数で入力してください。',
   },
   measurementCountsRequired: {
     fr: 'Polypes et éphyrules sont obligatoires.',

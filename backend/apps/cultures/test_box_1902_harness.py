@@ -102,7 +102,9 @@ class Box1902HarnessTests(SimpleTestCase):
     def test_real_disk_graph_stops_before_capability_but_keeps_cultures_branches(self):
         loader = MigrationLoader(None)
         later = ("measurements", "0022_probe_location_assignment_backfill")
+        global_identity_link = ("cultures", "0029_link_global_box_identities")
         self.assertIn(later, loader.graph.leaf_nodes())
+        self.assertIn(global_identity_link, loader.graph.leaf_nodes())
         # Reproduce why replacing only the exact 0018 leaf no longer works.
         old_targets = [
             harness.PREVIOUS if node == harness.MIGRATION else node
@@ -114,7 +116,10 @@ class Box1902HarnessTests(SimpleTestCase):
         self.assertIn(harness.MIGRATION, old_plan)
         targets, plan = self.baseline_plan(loader)
         self.assertNotIn(later, plan)
-        self.assertIn(("cultures", "0027_box_planned_weekday_change"), targets)
+        self.assertIn(global_identity_link, targets)
+        self.assertIn(("cultures", "0028_global_box_identity_link"), plan)
+        self.assertIn(global_identity_link, plan)
+        self.assertIn(("cultures", "0027_box_planned_weekday_change"), plan)
         for name in (
             "0019_global_box_identity",
             "0020_box_donation_proposal",
@@ -146,8 +151,9 @@ class Box1902HarnessTests(SimpleTestCase):
         loader = MigrationLoader(None)
         _, baseline = self.baseline_plan(loader)
         installed = baseline | set(loader.graph.forwards_plan(harness.MIGRATION))
+        unapplied = set(loader.disk_migrations) - installed
         self.assertEqual(
-            set(loader.disk_migrations) - installed,
+            unapplied,
             {
                 ("measurements", "0019_box_creation_initial_origin"),
                 ("measurements", "0020_bonus_record_week_slot"),
@@ -155,6 +161,8 @@ class Box1902HarnessTests(SimpleTestCase):
                 ("measurements", "0022_probe_location_assignment_backfill"),
             },
         )
+        self.assertNotIn(("cultures", "0028_global_box_identity_link"), unapplied)
+        self.assertNotIn(("cultures", "0029_link_global_box_identities"), unapplied)
         complete = set().union(
             *(
                 set(loader.graph.forwards_plan(node))

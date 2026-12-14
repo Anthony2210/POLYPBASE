@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { mainRows } from './i18n-sheet-catalog.mjs';
+import { mainRows, TRANSLATIONS_HEADER } from './i18n-sheet-catalog.mjs';
 import {
   placeholderNames,
   roles,
@@ -33,8 +33,67 @@ function correctionError(value, source) {
   return null;
 }
 
+import {
+  readReviewerRows,
+  REMOVE,
+  reviewerTabs,
+} from './i18n-sheet-reviewer-tabs.mjs';
+
+function reviewerDecisions(snapshots, inventory, retirements) {
+  const values = [TRANSLATIONS_HEADER];
+  const reviewNotes = [[]];
+  const indices = new Map();
+  const removals = [];
+  const skipped = [];
+  for (const [language, column] of languages) {
+    const reviews = readReviewerRows(
+      snapshots[reviewerTabs[language].title],
+      language,
+      {
+        importOnly: true,
+      },
+    );
+    for (const [key, review] of reviews) {
+      if (review.decision === REMOVE) {
+        const entry = inventory.entries.get(key);
+        if (
+          entry?.statuses.fr &&
+          review.previous.source === baseline(entry, 'fr').source
+        )
+          removals.push({ key, language });
+        else
+          skipped.push({
+            id: language,
+            reason: 'removal request needs recheck after sync',
+          });
+      }
+      if (!review.approved) continue;
+      if (!indices.has(key)) {
+        indices.set(key, values.length);
+        values.push(['', key]);
+        reviewNotes.push([]);
+      }
+      const index = indices.get(key);
+      values[index][column] = review.value;
+      values[index][column + 1] = DONE;
+      reviewNotes[index][column] = review.rawNote;
+    }
+  }
+  const plan = planImport({ values, reviewNotes }, inventory, retirements, {
+    reviewerTabs: true,
+  });
+  return { ...plan, removals, skipped: [...plan.skipped, ...skipped] };
+}
+
 /** Plan only explicit Fait decisions with a current export baseline. The remarks column is never read. */
-export function planImport(snapshot, inventory, retirements = {}) {
+export function planImport(
+  snapshot,
+  inventory,
+  retirements = {},
+  { reviewerTabs = false } = {},
+) {
+  if (snapshot?.reviewers)
+    return reviewerDecisions(snapshot.reviewers, inventory, retirements);
   const rows = mainRows(snapshot, { importOnly: true });
   const plans = [];
   const refused = [];
@@ -89,6 +148,9 @@ export function planImport(snapshot, inventory, retirements = {}) {
         !note ||
         note.source !== current.source ||
         note.target !== current.target ||
+        (reviewerTabs &&
+          language === 'ja' &&
+          note.french !== sha256(entry.values.fr)) ||
         (language === 'ja' &&
           frenchNote &&
           frenchNote.target !== sha256(entry.values.fr))

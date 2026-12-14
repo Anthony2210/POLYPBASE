@@ -53,6 +53,11 @@ export const probes = {
     en: 'The probe status could not be refreshed. The last known status is retained.',
     ja: 'センサーの状態を更新できませんでした。最後に確認できた状態を保持しています。',
   },
+  probeMonitoringUnavailableTitle: {
+    fr: 'Statut des sondes indisponible',
+    en: 'Probe status unavailable',
+    ja: 'センサーの状態を表示できません',
+  },
   probeNeverSentReading: {
     fr: 'Les sondes n’ont encore envoyé aucune mesure.',
     en: 'The probes have not sent any reading yet.',

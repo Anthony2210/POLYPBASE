@@ -235,11 +235,11 @@ class CatalogTests(unittest.TestCase):
         )
 
     def test_main_identity_guard_exemptions_require_exact_occurrences(self):
-        # Reserved-code translations are covered in both languages, not exempted.
+        # The identity-change exemption now applies only to the French catalog.
         scopes = {
             "The culture identity changed. Reload the culture.": (
                 ("backend/apps/cultures/models.py", "backend/apps/cultures/models.py"),
-                gate.LANGUAGES,
+                ("fr",),
             ),
         }
         events = gate.load_decision_events(gate.ROOT)

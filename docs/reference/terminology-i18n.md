@@ -21,7 +21,7 @@ Use the confirmed product vocabulary below and the current catalogs. The [legacy
 Rules:
 
 - **Permission denials (permanent product rule).** Every visible permission-denial message asks the user to contact an administrator, in each interface language: “Merci de contacter un administrateur.” / “Please contact your administrator.” Do not add the request if it is already present, do not detail the missing permissions, and do not add it to an error that is not an authorization denial (validation, conflict, business rule, or technical error). This wording rule does not change backend authorization semantics.
-- **Record ≠ Measurement.** Biological counts: Record. Temperature and salinity: Measurement. Never replace a word globally without checking what the key actually displays. The same FR word can apply in both contexts. For example, the “Mesures” audit family covers both and still needs a name.
+- **Record ≠ Measurement.** Biological counts: Record. Temperature and salinity: Measurement. Never replace a word globally without checking what the key actually displays. The “Mesures” audit family covers both and is labeled “Records and measurements” in English.
 - **Transplant and technical identifiers.** `subculture`, `SubcultureEvent`, `subcultureAction`, and similar names remain code identifiers and are not renamed. The English word “Subculture” never appears in user-visible text for this operation.
 - **Access ≠ Membership.** Deactivating a membership removes access to that institution only.
 - **Product roles**: Admin (Administrateurs), Technicien (Techniciens), Lecteur (Lecteurs), plus the Responsable privilege. The Django superuser is not a product role.
@@ -68,7 +68,9 @@ Do not treat these as normative. Reuse the current approved value and raise the 
 
 - English wording still proposed in `translation_review_queue.csv` (status other than `confirmed_product_decision`): none is approved.
 - Japanese adaptations requiring new wording: movement provenance, 継代 / 移植 on an audit key, 機関 / 所属機関, the term for transfers between institutions, 撤去 for the end of a period, last known location, JA terms for Appartenance and Accès, and the request to contact an administrator in Django's transplant denial message.
-- Institution or Working institution for the active institution workspace (`organizationMenuTitle`); “Non renseigné” or “Non fourni”; the name of the mixed “Mesures” audit family; `auditMetaMembershipId` (“Identifiant accès” refers to a membership); `django:gettext:Provenance non établie` (same exception as `movementKindUnclassified`?).
+- Institution or Working institution for the active institution workspace (`organizationMenuTitle`); “Non renseigné” or “Non fourni”; `auditMetaMembershipId` (“Identifiant accès” refers to a membership).
+
+Django’s `Provenance non établie` uses “Provenance not established” in English, matching `movementKindUnclassified`. Japanese provenance wording is pending review.
 
 ## Separate implementation tracking
 
@@ -107,8 +109,8 @@ A source change makes the old digest stale. `npm run i18n:find --` marks it `(st
 
 If an authorized edit changes a previously `validated` translation value outside the exceptions below, set it back to `ai`, remove `reviewer` and any `sheet_text_sha256`, and hash its exact current source. The delta check rejects unexplained deletion of validated values.
 
-- **Sheet import:** Reviewers edit FR, EN, or JA directly and select `Fait` in the matching status column on `Traductions i18n`. An accepted French correction returns EN and JA to `ai`. Column `G` (`Correction`) is for remarks only and is never imported. An imported replacement for a previously validated value can stay `validated` only with verified bot provenance for the exact import commit, a `sheet_text_sha256` matching the exact replacement text, the correct reviewer role, and a current `source_sha256`. A hash in a hand-edited review record is not proof of bot provenance. See the [sheet sync guide](../operations/i18n-sheet-sync.md#reviewer-workflow).
-- **Historical Japanese exception:** The 2026-11-27 product approval covers exactly five reviewer-supplied JA revisions. The checker binds the previous JA, replacement JA, and unchanged EN source. It does not approve future edits to those keys.
+- **Sheet import:** Reviewers edit wording in their language tab and select OK to approve. An accepted French correction returns EN and JA to `ai`. French removal requests are listed separately in the draft PR. Reviewer notes stay in the workbook. An imported replacement for a previously validated value can stay `validated` only with verified bot provenance for the exact import commit, a `sheet_text_sha256` matching the exact replacement text, the correct reviewer role, and a current `source_sha256`. A hash in a hand-edited review record is not proof of bot provenance. See the [sheet sync guide](../operations/i18n-sheet-sync.md#reviewer-workflow).
+- **Exact product-approved exceptions:** The historical Japanese revisions and the manual reviewer batch use separate exact fingerprints in the checker. The manual batch binds the old and new wording and source for each approved key and language. Neither exception approves future edits or establishes automated Sheet provenance.
 
 Use `common.ts` only for copy with the same meaning and context. A registered merge must preserve all three rendered values, including the English fallback when JA is missing. Inherit validated status only from a matching reviewed entry, retaining its reviewer and source hash. Do not generate missing JA or refresh stale approvals as part of a merge. For a registered dead-key removal, check consumers and document the exact deletion in a reviewed batch. [`key-retirements.json`](../../frontend/src/i18n/key-retirements.json) records old key → common key or `removed` for future Sheet reporting. `removalFingerprints` bind intentional dead-key deletions to their baseline entries; the file does not create runtime aliases. See the [deduplication batch report](../archive/frontend-i18n-dedupe.md) for the comparison command and review decisions.
 

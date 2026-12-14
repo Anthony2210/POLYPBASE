@@ -1,3 +1,4 @@
+import { buildReviewerWorkbook } from './i18n-sheet-reviewer-tabs.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -36,6 +37,7 @@ const inventory = () => readSections(fixtureDirectory);
 const metadata = readSheetSectionMetadata(fixtureDirectory);
 const columns = { fr: 2, en: 4, ja: 7 };
 const remarkColumn = 6;
+const archiveTitle = 'Traductions i18n (archive 2026-11, avant bot)';
 const hintKey = 'demoWidgetHint';
 const editedJapanese = '  ヘルプ: {name} (v2)\n';
 const sectionPath = 'src/i18n/sections/demo-widgets.ts';
@@ -82,7 +84,7 @@ function cleanSnapshot(data = inventory()) {
   approve(snapshot.values, hintKey, 'en');
   approve(snapshot.values, hintKey, 'ja', editedJapanese);
   approve(snapshot.values, 'demoWidgetNotice', 'en');
-  return snapshot;
+  return { ...snapshot, archiveTitle };
 }
 
 const planPairs = (plans) =>
@@ -658,11 +660,21 @@ test('CLI export accepts a local main snapshot without printing reviewer content
   });
 });
 
+function reviewerSnapshot(copy, snapshot) {
+  const inventory = readSections(copy);
+  const metadata = readSheetSectionMetadata(copy);
+  const { reviewerLayouts } = buildReviewerWorkbook(inventory, metadata, {
+    previousTranslations: snapshot.values,
+    reviewNotes: snapshot.reviewNotes,
+    archiveTitle,
+  });
+  return { reviewers: reviewerLayouts };
+}
 test('CLI import dry-run rejects invalid Fait text without changing either file', () => {
   withTemporaryCopy((copy) => {
     const snapshot = cleanSnapshot();
     approve(snapshot.values, hintKey, 'en', 'Help without its placeholder.');
-    const path = saveSnapshot(copy, snapshot);
+    const path = saveSnapshot(copy, reviewerSnapshot(copy, snapshot));
     const paths = [sectionPath, statusPath].map((path) => join(copy, path));
     const before = paths.map((path) => readFileSync(path, 'utf8'));
     assert.throws(
@@ -682,7 +694,7 @@ test('CLI import applies a local snapshot and publishes only key and language in
     const snapshot = cleanSnapshot();
     const privateCorrection = 'Private reviewer input from the old workflow';
     rowFor(snapshot.values, hintKey)[remarkColumn] = privateCorrection;
-    const snapshotPath = saveSnapshot(copy, snapshot);
+    const snapshotPath = saveSnapshot(copy, reviewerSnapshot(copy, snapshot));
     const output = runCli([
       'import',
       '--from',

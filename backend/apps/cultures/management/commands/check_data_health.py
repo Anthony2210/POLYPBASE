@@ -136,6 +136,22 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"{label} {check['name']}: count={check['count']}{suffix}"
             )
+        identity_check = next(
+            (
+                check
+                for check in report["checks"]
+                if check["name"] == "unlinked_box_identity"
+            ),
+            None,
+        )
+        if identity_check is not None:
+            active_without_global_id = identity_check.get(
+                "active_boxes_without_global_id"
+            )
+            if active_without_global_id is not None:
+                self.stdout.write(
+                    f"active_boxes_without_global_id: count={active_without_global_id}"
+                )
         for family, dimensions in report.get("breakdown", {}).items():
             for dimension, counts in dimensions.items():
                 values = ", ".join(f"{key}={value}" for key, value in counts.items())
