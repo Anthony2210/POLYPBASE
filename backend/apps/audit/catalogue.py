@@ -14,13 +14,23 @@ COARSE_ACTIONS = frozenset(
 LABELS = frozenset(
     "all corrections_only all_except_recorded_measurements legacy_import unknown_author comparison_unavailable".split()
 )
-FACT_TYPES = frozenset("box_code species location person value count".split())
+HEADLINE_FACT_TYPES = frozenset(
+    "box_code species location person probe_code strain_code".split()
+)
+FACT_TYPES = HEADLINE_FACT_TYPES | {"value", "count", "movement_kind"}
+MOVEMENT_VARIANTS = frozenset(
+    {"ordinary", "initial_location", "qualification", "reactivation"}
+)
+MOVEMENT_KINDS = MOVEMENT_VARIANTS | {"unclassified"}
 COMPARISONS = frozenset(
     "none measurement movement salinity box_identity historical_reassignment".split()
 )
 ACTION_FIELDS = frozenset(
     "code group order sentence_key fact_schema_version facts action object_type correction "
     "comparison_kind journals hide_in_all_except_recorded_measurements".split()
+)
+OPTIONAL_ACTION_FIELDS = frozenset(
+    {"sentence_facts", "fallback_sentence_key", "sentence_variants"}
 )
 CODE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 KEY = re.compile(r"audit[A-Z][A-Za-z0-9]*")
@@ -33,10 +43,10 @@ def require(condition, path, message):
         raise ValueError(f"{path}: {message}")
 
 
-def fields(value, expected, path):
+def fields(value, expected, path, *, optional=frozenset()):
     require(isinstance(value, dict), path, "expected an object")
     require(
-        value.keys() == expected,
+        expected <= value.keys() <= expected | optional,
         path,
         f"expected exactly {', '.join(sorted(expected))}",
     )
@@ -57,6 +67,49 @@ def positive_int(value):
 def unique(seen, value, path):
     require(value not in seen, path, f"duplicate {value!r}")
     seen.add(value)
+
+
+def validate_sentences(entry, keys, path):
+    facts = entry["facts"]
+    sentence_facts = entry.get("sentence_facts", list(facts))
+    require(isinstance(sentence_facts, list), path, "sentence_facts must be an array")
+    seen = set()
+    for name in sentence_facts:
+        require(member(name, facts), path, "unknown sentence fact")
+        unique(seen, name, path)
+        require(
+            facts[name]["type"] in HEADLINE_FACT_TYPES,
+            path,
+            "only object labels belong in headlines",
+        )
+    needs_fallback = any(not facts[name]["required"] for name in sentence_facts)
+    require(
+        needs_fallback == ("fallback_sentence_key" in entry),
+        path,
+        "exactly optional headline facts require a fallback sentence key",
+    )
+    sentence_keys = [entry["sentence_key"]]
+    if needs_fallback:
+        sentence_keys.append(entry["fallback_sentence_key"])
+    movement_fact = facts.get("movementKind", {})
+    if "sentence_variants" in entry:
+        require(
+            movement_fact == {"type": "movement_kind", "required": False},
+            path,
+            "sentence variants require an optional movementKind",
+        )
+        variants = entry["sentence_variants"]
+        fields(variants, MOVEMENT_VARIANTS, f"{path}.sentence_variants")
+        sentence_keys.extend(variants.values())
+    else:
+        require(
+            movement_fact.get("type") != "movement_kind",
+            path,
+            "movementKind requires sentence variants",
+        )
+    for key in sentence_keys:
+        require(matches(KEY, key), path, "invalid sentence key")
+        unique(keys, key, "translation keys")
 
 
 def validate_manifest(manifest):
@@ -93,7 +146,7 @@ def validate_manifest(manifest):
     action_codes, action_orders = set(), set()
     for index, entry in enumerate(actions):
         path = f"actions[{index}]"
-        fields(entry, ACTION_FIELDS, path)
+        fields(entry, ACTION_FIELDS, path, optional=OPTIONAL_ACTION_FIELDS)
         code = entry["code"]
         require(matches(CODE, code), path, "invalid action code")
         path = f"{path} ({code})"
@@ -102,8 +155,7 @@ def validate_manifest(manifest):
         require(member(group, group_codes), path, "unknown filter group")
         require(positive_int(order), path, "order must be a positive integer")
         unique(action_orders, (group, order), "action orders within a group")
-        require(matches(KEY, entry["sentence_key"]), path, "invalid sentence key")
-        unique(keys, entry["sentence_key"], "translation keys")
+
         version = entry["fact_schema_version"]
         require(
             positive_int(version) and version == 1,
@@ -150,10 +202,16 @@ def validate_manifest(manifest):
             fields(spec, {"type", "required"}, fact_path)
             require(member(spec["type"], FACT_TYPES), fact_path, "unknown fact type")
             require(
-                spec["required"] is True,
+                type(spec["required"]) is bool,
                 fact_path,
-                "sentence placeholders must be required",
+                "required must be a boolean",
             )
+            require(
+                spec["type"] != "movement_kind" or name == "movementKind",
+                fact_path,
+                "movement_kind must use the movementKind fact",
+            )
+        validate_sentences(entry, keys, path)
 
     require(
         {group for group, _ in action_orders} == group_codes,
@@ -184,6 +242,8 @@ def _actions_by_code():
 
 
 def fact_matches(kind, value):
+    if kind == "movement_kind":
+        return member(value, MOVEMENT_KINDS)
     if kind == "count":
         return type(value) is int and value >= 0
     if kind == "value":
@@ -211,11 +271,13 @@ def validate_action_facts(code, *, action, object_type, facts):
     require(isinstance(facts, dict), code, "facts must be an object")
     expected = entry["facts"]
     for name, spec in expected.items():
-        require(name in facts, code, f"missing required fact {name}")
+        if name not in facts:
+            require(not spec["required"], code, f"missing required fact {name}")
+            continue
         require(
             fact_matches(spec["type"], facts[name]),
             code,
             f"invalid fact {name}: expected {spec['type']}",
         )
-    require(facts.keys() == expected.keys(), code, "unexpected facts")
+    require(facts.keys() <= expected.keys(), code, "unexpected facts")
     return entry["fact_schema_version"]

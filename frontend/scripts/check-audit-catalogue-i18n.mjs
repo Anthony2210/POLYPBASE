@@ -10,24 +10,19 @@ export const manifestPath = new URL(
 export function checkCatalogueTranslations(manifest, inventory) {
   const section = inventory.sections.get('audit-history');
   if (!section) throw new Error('Missing audit-history section');
-  const strings = new Map(
-    manifest.actions.map(({ sentence_key, facts }) => [
-      sentence_key,
-      Object.keys(facts).sort(),
-    ]),
-  );
-  for (const key of Object.values(manifest.labels)) strings.set(key, []);
-  for (const { label_key } of manifest.groups) strings.set(label_key, []);
-  for (const [key, expected] of strings) {
+
+  function checkString(key, expected, { headline = false } = {}) {
     const entry = section.entries.get(key);
     if (!entry) throw new Error(`audit-history: missing ${key}`);
     for (const language of ['fr', 'en', 'ja']) {
       const label = `${key}.${language}`;
-      if (!entry.values[language]?.trim())
-        throw new Error(`${label}: missing translation`);
+      const value = entry.values[language]?.trim();
+      if (!value) throw new Error(`${label}: missing translation`);
       if (!entry.statuses[language])
         throw new Error(`${label}: missing status record`);
-      const actual = placeholderNames(entry.values[language]);
+      if (headline && /[.。．｡]$/u.test(value))
+        throw new Error(`${label}: headline must not end with a period`);
+      const actual = placeholderNames(value);
       if (JSON.stringify(actual) !== JSON.stringify(expected)) {
         throw new Error(
           `${label}: expected placeholders [${expected}], got [${actual}]`,
@@ -35,6 +30,26 @@ export function checkCatalogueTranslations(manifest, inventory) {
       }
     }
   }
+
+  const headline = { headline: true };
+  for (const {
+    sentence_key,
+    facts,
+    sentence_facts = Object.keys(facts),
+    fallback_sentence_key,
+    sentence_variants = {},
+  } of manifest.actions) {
+    const expected = [...sentence_facts].sort();
+    checkString(sentence_key, expected, headline);
+    if (fallback_sentence_key !== undefined) {
+      const required = expected.filter((name) => facts[name].required === true);
+      checkString(fallback_sentence_key, required, headline);
+    }
+    for (const key of Object.values(sentence_variants))
+      checkString(key, expected, headline);
+  }
+  for (const key of Object.values(manifest.labels)) checkString(key, []);
+  for (const { label_key } of manifest.groups) checkString(label_key, []);
 }
 
 if (

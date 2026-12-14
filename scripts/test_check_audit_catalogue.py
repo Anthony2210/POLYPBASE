@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from check_audit_catalogue import check_projection, load_manifest, render_projection
 
-from apps.audit.catalogue import validate_manifest
+from apps.audit.catalogue import ACTION_FIELDS, validate_manifest
 
 
 class ManifestTests(unittest.TestCase):
@@ -61,7 +61,7 @@ class ManifestTests(unittest.TestCase):
         )
 
     def test_unknown_or_missing_entry_fields(self):
-        for field in tuple(self.entry):
+        for field in sorted(ACTION_FIELDS):
             with self.subTest(field=field):
                 manifest = deepcopy(self.manifest)
                 del manifest["actions"][0][field]
@@ -97,6 +97,46 @@ class ManifestTests(unittest.TestCase):
     def test_duplicate_code(self):
         self.manifest["actions"].append(self.entry.copy())
         with self.assertRaisesRegex(ValueError, "duplicate"):
+            validate_manifest(self.manifest)
+
+    def test_reassignment_receipt_keeps_its_own_code(self):
+        codes = {entry["code"]: entry for entry in self.manifest["actions"]}
+        self.assertEqual(len(codes), 72)
+        self.assertNotIn("historical_record_reassignment", codes)
+        self.assertEqual(codes["historical_record_reassigned"]["object_type"], "box")
+        self.assertEqual(
+            codes["historical_reassignment_receipt"]["object_type"],
+            "historical_correction",
+        )
+        self.assertEqual(
+            codes["historical_reassignment_receipt"]["sentence_key"],
+            "auditActionHistoricalReassignmentReceiptText",
+        )
+
+    def test_optional_headline_facts_require_a_fallback(self):
+        self.entry["facts"]["boxCode"]["required"] = False
+        self.entry.pop("fallback_sentence_key", None)
+        with self.assertRaisesRegex(ValueError, "require a fallback sentence key"):
+            validate_manifest(self.manifest)
+
+    def test_numeric_facts_do_not_belong_in_headlines(self):
+        self.entry["facts"]["value"] = {"type": "value", "required": True}
+        self.entry["sentence_facts"] = ["boxCode", "value"]
+        with self.assertRaisesRegex(
+            ValueError, "only object labels belong in headlines"
+        ):
+            validate_manifest(self.manifest)
+
+    def test_movement_variant_keys_match_the_typed_kinds(self):
+        entry = next(
+            entry
+            for entry in self.manifest["actions"]
+            if entry["code"] == "box_location_recorded"
+        )
+        entry["sentence_variants"]["unknown"] = entry["sentence_variants"].pop(
+            "ordinary"
+        )
+        with self.assertRaisesRegex(ValueError, r"sentence_variants: expected exactly"):
             validate_manifest(self.manifest)
 
     def test_projection_drift(self):

@@ -2,7 +2,9 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import TestCase
 
-from .catalogue import COARSE_ACTIONS
+from apps.cultures.models import BoxMovement
+
+from .catalogue import COARSE_ACTIONS, MOVEMENT_KINDS
 from .models import AuditLog
 from .writer import prepare_audit_action
 
@@ -73,6 +75,47 @@ class PrepareAuditActionTests(TestCase):
                 self.assertRaisesMessage(ValidationError, message),
             ):
                 prepare_audit_action(**(arguments | overrides))
+
+    def test_missing_optional_target_is_omitted_but_a_supplied_target_must_be_valid(
+        self,
+    ):
+        def prepare(facts):
+            return prepare_audit_action(
+                "member_access_created",
+                action="creation",
+                object_type="account",
+                facts=facts,
+            )
+
+        self.assertEqual(prepare({})["facts"], {})
+        self.assertEqual(
+            prepare({"person": "Fixture Member"})["facts"], {"person": "Fixture Member"}
+        )
+        for value in (None, "", "fixture@example.invalid"):
+            with (
+                self.subTest(value=value),
+                self.assertRaisesMessage(ValidationError, "invalid fact person"),
+            ):
+                prepare({"person": value})
+
+    def test_movement_kind_accepts_only_the_recorded_enum(self):
+        self.assertEqual(MOVEMENT_KINDS, set(BoxMovement.Kind.values))
+        for kind in BoxMovement.Kind.values:
+            with self.subTest(kind=kind):
+                result = prepare_audit_action(
+                    "box_location_recorded",
+                    action="update",
+                    object_type="box",
+                    facts={"movementKind": kind},
+                )
+                self.assertEqual(result["facts"], {"movementKind": kind})
+        with self.assertRaisesMessage(ValidationError, "invalid fact movementKind"):
+            prepare_audit_action(
+                "box_location_recorded",
+                action="update",
+                object_type="box",
+                facts={"movementKind": "estimated"},
+            )
 
     def test_contract_uses_the_model_actions(self):
         self.assertEqual(COARSE_ACTIONS, set(AuditLog.Action.values))

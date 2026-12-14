@@ -1474,7 +1474,7 @@ _HISTORICAL = (
         {"alert_id": 9901, "alert_type": "temperature"},
     ),
     _history(
-        "legacy-correction-import",
+        "legacy-historical-reassignment-receipt",
         f"{_FRONTEND_TEST}:393",
         "import",
         "historical_correction",

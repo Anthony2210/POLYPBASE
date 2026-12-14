@@ -139,6 +139,37 @@ class LegacyAuditFixtureIntegrityTests(SimpleTestCase):
         self.assertEqual(live_box["created_at"], operation["created_at"])
         self.assertEqual(live_box["user_id"], operation["user_id"])
 
+    def test_historical_reassignment_receipt_is_distinct_from_one_record(self):
+        receipt = self.by_label["legacy-historical-reassignment-receipt"].row
+        record = self.by_label["legacy-correction-box-row"].row
+
+        self.assertEqual(
+            (receipt["action"], receipt["object_type"], receipt["object_id"]),
+            ("import", "historical_correction", "cca_eob_v2_20261016_v3"),
+        )
+        self.assertEqual(receipt["description"], "Original import description")
+        self.assertEqual(receipt["metadata"], {"moved": 3})
+
+        self.assertEqual(
+            (record["action"], record["object_type"], record["object_id"]),
+            ("update", "box", "ZZZ-ZZZ-1.902"),
+        )
+        self.assertEqual(
+            record["metadata"],
+            {"operation": receipt["object_id"], "measurement_id": 9504},
+        )
+
+    def test_movement_kind_is_explicit_only_when_present_in_evidence(self):
+        for kind in ("ordinary", "initial_location", "qualification", "reactivation"):
+            with self.subTest(kind=kind):
+                label = f"box-move-{kind.replace('_', '-')}"
+                row = self.by_label[label].row
+                self.assertEqual(row["metadata"]["movement_kind"], kind)
+
+        for label in ("legacy-dated-move", "legacy-label-only-move"):
+            with self.subTest(label=label):
+                self.assertNotIn("movement_kind", self.by_label[label].row["metadata"])
+
     def test_legacy_inputs_preserve_zero_null_empty_and_absent(self):
         values = self.by_label["measurement-entry"].row["metadata"]["valeurs"]
         self.assertIs(type(values["polypes"]), int)

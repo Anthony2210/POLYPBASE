@@ -164,7 +164,13 @@ export const auditActionCatalogue = {
       "order": 6,
       "sentence_key": "auditActionHistoricalRecordReassignedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionHistoricalRecordReassignedFallbackText",
       "correction": true,
       "comparison_kind": "historical_reassignment",
       "journals": [
@@ -174,10 +180,10 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
-      "code": "historical_record_reassignment",
+      "code": "historical_reassignment_receipt",
       "group": "measurements",
       "order": 7,
-      "sentence_key": "auditActionHistoricalRecordReassignmentText",
+      "sentence_key": "auditActionHistoricalReassignmentReceiptText",
       "fact_schema_version": 1,
       "facts": {},
       "correction": true,
@@ -317,8 +323,22 @@ export const auditActionCatalogue = {
       "facts": {
         "boxCode": {
           "type": "box_code",
-          "required": true
+          "required": false
+        },
+        "movementKind": {
+          "type": "movement_kind",
+          "required": false
         }
+      },
+      "sentence_facts": [
+        "boxCode"
+      ],
+      "fallback_sentence_key": "auditActionBoxLocationRecordedFallbackText",
+      "sentence_variants": {
+        "ordinary": "auditActionBoxLocationRecordedOrdinaryText",
+        "initial_location": "auditActionBoxLocationRecordedInitialLocationText",
+        "qualification": "auditActionBoxLocationRecordedQualificationText",
+        "reactivation": "auditActionBoxLocationRecordedReactivationText"
       },
       "correction": false,
       "comparison_kind": "none",
@@ -374,7 +394,12 @@ export const auditActionCatalogue = {
       "order": 10,
       "sentence_key": "auditActionBoxIdentityCorrectedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": true
+        }
+      },
       "correction": true,
       "comparison_kind": "box_identity",
       "journals": [
@@ -389,7 +414,12 @@ export const auditActionCatalogue = {
       "order": 11,
       "sentence_key": "auditActionBoxIdentityCorrectionReceiptText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": true
+        }
+      },
       "correction": true,
       "comparison_kind": "box_identity",
       "journals": [
@@ -410,6 +440,7 @@ export const auditActionCatalogue = {
           "required": true
         }
       },
+      "sentence_facts": [],
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -487,9 +518,10 @@ export const auditActionCatalogue = {
       "facts": {
         "boxCode": {
           "type": "box_code",
-          "required": true
+          "required": false
         }
       },
+      "fallback_sentence_key": "auditActionSubcultureCreatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -579,7 +611,13 @@ export const auditActionCatalogue = {
       "order": 5,
       "sentence_key": "auditActionBoxDonationCancelledText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxDonationCancelledFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -634,7 +672,12 @@ export const auditActionCatalogue = {
       "order": 3,
       "sentence_key": "auditActionLocationDeletedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "location": {
+          "type": "location",
+          "required": true
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -653,8 +696,16 @@ export const auditActionCatalogue = {
         "value": {
           "type": "value",
           "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": false
         }
       },
+      "sentence_facts": [
+        "location"
+      ],
+      "fallback_sentence_key": "auditActionManualTemperatureRecordedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -673,8 +724,16 @@ export const auditActionCatalogue = {
         "value": {
           "type": "value",
           "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": false
         }
       },
+      "sentence_facts": [
+        "location"
+      ],
+      "fallback_sentence_key": "auditActionManualSalinityRecordedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -689,7 +748,13 @@ export const auditActionCatalogue = {
       "order": 6,
       "sentence_key": "auditActionManualSalinityCorrectedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "location": {
+          "type": "location",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionManualSalinityCorrectedFallbackText",
       "correction": true,
       "comparison_kind": "salinity",
       "journals": [
@@ -704,7 +769,12 @@ export const auditActionCatalogue = {
       "order": 7,
       "sentence_key": "auditActionProbeCreatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -719,7 +789,12 @@ export const auditActionCatalogue = {
       "order": 8,
       "sentence_key": "auditActionProbeSamplingIntervalUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -734,7 +809,17 @@ export const auditActionCatalogue = {
       "order": 9,
       "sentence_key": "auditActionProbeLinkCreatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionProbeLinkCreatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -749,7 +834,17 @@ export const auditActionCatalogue = {
       "order": 10,
       "sentence_key": "auditActionProbeLinkUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionProbeLinkUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -764,7 +859,12 @@ export const auditActionCatalogue = {
       "order": 11,
       "sentence_key": "auditActionProbeReplacedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -779,7 +879,17 @@ export const auditActionCatalogue = {
       "order": 12,
       "sentence_key": "auditActionReplacementProbeLinkedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionReplacementProbeLinkedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -808,7 +918,13 @@ export const auditActionCatalogue = {
       "order": 2,
       "sentence_key": "auditActionMemberAccessCreatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionMemberAccessCreatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -823,7 +939,13 @@ export const auditActionCatalogue = {
       "order": 3,
       "sentence_key": "auditActionMemberInvitationResentText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionMemberInvitationResentFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -838,7 +960,13 @@ export const auditActionCatalogue = {
       "order": 4,
       "sentence_key": "auditActionMemberAccessUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionMemberAccessUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -853,7 +981,13 @@ export const auditActionCatalogue = {
       "order": 5,
       "sentence_key": "auditActionManagerPrivilegeGrantedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionManagerPrivilegeGrantedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -868,7 +1002,13 @@ export const auditActionCatalogue = {
       "order": 6,
       "sentence_key": "auditActionManagerPrivilegeRevokedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionManagerPrivilegeRevokedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -883,7 +1023,13 @@ export const auditActionCatalogue = {
       "order": 7,
       "sentence_key": "auditActionManagerPrivilegeRelinquishedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionManagerPrivilegeRelinquishedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -898,7 +1044,13 @@ export const auditActionCatalogue = {
       "order": 8,
       "sentence_key": "auditActionMemberTeamVisibilityUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionMemberTeamVisibilityUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -953,7 +1105,13 @@ export const auditActionCatalogue = {
       "order": 3,
       "sentence_key": "auditActionSpeciesCodeGeneratedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionSpeciesCodeGeneratedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1006,7 +1164,13 @@ export const auditActionCatalogue = {
       "order": 6,
       "sentence_key": "auditActionSpeciesCodeAssignedOnStrainCreationText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionSpeciesCodeAssignedOnStrainCreationFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1020,7 +1184,13 @@ export const auditActionCatalogue = {
       "order": 7,
       "sentence_key": "auditActionInstitutionSpeciesUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionInstitutionSpeciesUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1035,7 +1205,13 @@ export const auditActionCatalogue = {
       "order": 8,
       "sentence_key": "auditActionInstitutionSpeciesCodeChangedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionInstitutionSpeciesCodeChangedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1080,7 +1256,12 @@ export const auditActionCatalogue = {
       "order": 11,
       "sentence_key": "auditActionStrainCreatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "strain": {
+          "type": "strain_code",
+          "required": true
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1095,7 +1276,13 @@ export const auditActionCatalogue = {
       "order": 12,
       "sentence_key": "auditActionStrainUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "strain": {
+          "type": "strain_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionStrainUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1125,7 +1312,13 @@ export const auditActionCatalogue = {
       "order": 1,
       "sentence_key": "auditActionBoxReaderShareCreatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderShareCreatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1140,7 +1333,13 @@ export const auditActionCatalogue = {
       "order": 2,
       "sentence_key": "auditActionBoxReaderSharePolicyUpdatedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderSharePolicyUpdatedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1155,7 +1354,13 @@ export const auditActionCatalogue = {
       "order": 3,
       "sentence_key": "auditActionBoxReaderShareRevokedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderShareRevokedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1170,7 +1375,13 @@ export const auditActionCatalogue = {
       "order": 4,
       "sentence_key": "auditActionBoxReaderShareInvitationReissuedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderShareInvitationReissuedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1185,7 +1396,13 @@ export const auditActionCatalogue = {
       "order": 5,
       "sentence_key": "auditActionBoxReaderShareInvitationDeliveryRecordedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderShareInvitationDeliveryRecordedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1200,7 +1417,13 @@ export const auditActionCatalogue = {
       "order": 6,
       "sentence_key": "auditActionBoxReaderShareInvitationAcceptedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxReaderShareInvitationAcceptedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1282,7 +1505,13 @@ export const auditActionCatalogue = {
       "order": 4,
       "sentence_key": "auditActionSharedBoxDataServedText",
       "fact_schema_version": 1,
-      "facts": {},
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionSharedBoxDataServedFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [
