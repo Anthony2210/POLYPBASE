@@ -106,7 +106,6 @@ const copy = {
     all: 'Toutes',
     filtersTitle: 'Filtres',
     periodTitle: 'P\u00e9riode',
-
     allHistory: "Tout l'historique",
     boxes: 'Boîtes',
     boxesFound: 'boîtes',
@@ -169,7 +168,6 @@ const copy = {
     all: 'All',
     filtersTitle: 'Filters',
     periodTitle: 'Period',
-
     allHistory: 'Full history',
     boxes: 'Boxes',
     boxesFound: 'boxes',
@@ -230,7 +228,6 @@ const copy = {
     all: 'すべて',
     filtersTitle: 'フィルター',
     periodTitle: '期間',
-
     allHistory: '全履歴',
     boxes: '容器',
     boxesFound: '容器',

@@ -29,17 +29,12 @@ export const importBranch = /^i18n\/import-[0-9]{8}$/;
 export const importBot = 'github-actions[bot]';
 export const importStatusContext = (branch) => `i18n/sheet-import/${branch}`;
 
-// Product owner approvals (2026-11-27; 2026-12-14 for chartTitle merge). Each
-// fingerprint binds the exact EN source, previous JA, and reviewer-supplied JA;
-// a later edit is not approved.
+// Product owner approvals (2026-11-27). Each fingerprint binds the exact EN
+// source, previous JA, and reviewer-supplied JA; a later edit is not approved.
 const approvedJapaneseRevisions = new Map([
   [
     'analysisTabLineage',
     '54a307bb613a0d10d97afb8179b1b19611a97009463e7d37a4348268551d56f2',
-  ],
-  [
-    'chartTitle',
-    'e4a6025bfd3af1bcb00a7537242628534324ab5e76c9524fc9e0c1a10d065039',
   ],
   [
     'lastMeasurement',

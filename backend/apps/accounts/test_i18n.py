@@ -33,7 +33,6 @@ PRIVACY_IDENTITIES = (
     "Traçabilité : date, utilisateur et description des créations, modifications, imports, exports et scans.",
     "Ces données servent à exécuter le service de suivi de collection, sécuriser l'accès aux informations, produire des exports scientifiques ou réglementaires et conserver l'historique nécessaire à l'exploitation du laboratoire.",
     "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de son organisation. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection.",
-    "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire.",
 )
 DATE_MESSAGES = (
     "Use YYYY-MM-DD format.",
@@ -76,6 +75,10 @@ class BackendI18nTests(SimpleTestCase):
             "À vérifier": {"en": "Pending"},
             "Emplacement à la qualification": {
                 "en": "Location at time of qualification"
+            },
+            "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire.": {
+                "fr": "L'application limite l'accès par compte, rôle et structure. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire.",
+                "en": "The application limits access by account, role, and institution. In production, it must be served over HTTPS, with regular backups and a database that is not directly exposed to laboratory devices.",
             },
             "Lecture seule": {"en": "Read-only mode"},
             "Provenance non établie": {"en": "Provenance not established"},
