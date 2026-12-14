@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   checkDuplicates,
   findDuplicateGroups,
+  normalizeDuplicateText,
   parseDuplicateExceptions,
   readDuplicateExceptions,
 } from './i18n-duplicates.mjs';
@@ -119,6 +120,63 @@ test('does not flag same-FR-only keys whose EN values differ', () => {
   });
   assert.deepEqual(findDuplicateGroups(inventory), []);
   assert.deepEqual(checkDuplicates(inventory, { version: 1, groups: [] }), []);
+});
+
+test('normalizes NFC/NFD accents and whitespace for detection while keeping case significant', () => {
+  assert.equal(
+    normalizeDuplicateText('  Cafe\u0301\u00a0\t\u202f1  '),
+    'Café 1',
+  );
+
+  const nfcVsNfd = inventoryOf({
+    common: {
+      coffeeNfc: { fr: 'Café', en: 'Coffee', ja: 'コーヒー' },
+    },
+    feature: {
+      coffeeNfd: { fr: 'Cafe\u0301', en: 'Coffee', ja: 'コーヒー' },
+    },
+  });
+  assert.equal(checkDuplicates(nfcVsNfd, { version: 1, groups: [] }).length, 1);
+
+  const trailingSpace = inventoryOf({
+    common: {
+      close: { fr: 'Fermer', en: 'Close', ja: '閉じる' },
+    },
+    feature: {
+      closeWithSpace: { fr: 'Fermer ', en: 'Close\t', ja: '閉じる' },
+    },
+  });
+  assert.equal(
+    checkDuplicates(trailingSpace, { version: 1, groups: [] }).length,
+    1,
+  );
+
+  const nonBreakingSpaces = inventoryOf({
+    common: {
+      boxOne: { fr: 'Boîte 1', en: 'Box 1', ja: '容器 1' },
+    },
+    feature: {
+      boxOneNbsp: { fr: 'Boîte\u00a01', en: 'Box\u202f\u202f1', ja: '容器 1' },
+    },
+  });
+  assert.equal(
+    checkDuplicates(nonBreakingSpaces, { version: 1, groups: [] }).length,
+    1,
+  );
+
+  const caseDifference = inventoryOf({
+    common: {
+      closeUpper: { fr: 'Fermer', en: 'Close', ja: '閉じる' },
+    },
+    feature: {
+      closeLower: { fr: 'fermer', en: 'close', ja: '閉じる' },
+    },
+  });
+  assert.deepEqual(findDuplicateGroups(caseDifference), []);
+  assert.deepEqual(
+    checkDuplicates(caseDifference, { version: 1, groups: [] }),
+    [],
+  );
 });
 
 test('rejects stale exceptions when a key is removed or values diverge', () => {

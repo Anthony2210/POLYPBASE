@@ -82,11 +82,26 @@ export function readDuplicateExceptions(directory = frontendDirectory) {
   return parseDuplicateExceptions(source, duplicateExceptionsPath);
 }
 
-/** Group entries sharing byte-identical FR and EN values (size >= 2). */
+/** Normalize text for duplicate detection only (NFC, trimmed, collapsed whitespace; case kept). */
+export function normalizeDuplicateText(value) {
+  return value
+    .normalize('NFC')
+    .trim()
+    .replace(/[\s\u00a0\u202f]+/g, ' ');
+}
+
+function duplicatePairKey(values) {
+  return JSON.stringify([
+    normalizeDuplicateText(values.fr),
+    normalizeDuplicateText(values.en),
+  ]);
+}
+
+/** Group entries sharing normalized FR and EN values (size >= 2). */
 export function findDuplicateGroups(inventory) {
   const byPair = new Map();
   for (const entry of inventory.entries.values()) {
-    const pairKey = JSON.stringify([entry.values.fr, entry.values.en]);
+    const pairKey = duplicatePairKey(entry.values);
     const list = byPair.get(pairKey) ?? [];
     list.push(entry);
     byPair.set(pairKey, list);
@@ -136,10 +151,9 @@ export function checkDuplicates(
       continue;
     }
     const pairs = new Set(
-      group.keys.map((key) => {
-        const entry = inventory.entries.get(key);
-        return JSON.stringify([entry.values.fr, entry.values.en]);
-      }),
+      group.keys.map((key) =>
+        duplicatePairKey(inventory.entries.get(key).values),
+      ),
     );
     if (pairs.size > 1) {
       errors.push(
