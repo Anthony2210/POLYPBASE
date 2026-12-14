@@ -376,8 +376,9 @@ export function buildCatalogTabs(
       for (const [language, column] of languages) {
         const current = baseline(entry, language);
         const oldLegacy = legacy.get(`${key} ${language}`);
+        const mainReview = pendingReview(old, key, language, column, current);
         const review = mergeReview(
-          pendingReview(old, key, language, column, current),
+          mainReview,
           oldLegacy,
           entry,
           language,
@@ -399,14 +400,16 @@ export function buildCatalogTabs(
         if (review) {
           if (!entry.statuses[language])
             throw new Error(`No matching translation for ${key} (${language})`);
+          const original = readReviewNote(old?.notes?.[column], key, language);
           pending.set(`${key} ${language}`, {
             text: row[column],
             status: review.status,
             verified:
               !stale &&
-              Boolean(readReviewNote(old?.notes?.[column], key, language)) &&
-              !oldLegacy?.status &&
-              !oldLegacy?.correction,
+              mainReview?.status === DONE &&
+              mainReview.text === review.text &&
+              original?.source === current.source &&
+              original.target === current.target,
           });
         }
         row[REMARK_COLUMN] = appendRemark(

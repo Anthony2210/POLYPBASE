@@ -387,3 +387,20 @@ test('nightly sync schedule and Monday import stay separated', () => {
   assert.doesNotMatch(sync, /^ {2}push:/m);
   assert.match(triggers('i18n-sheet-import'), /23 7 \* \* 1/);
 });
+
+test('migration cannot rebase an old approval onto a changed repository target', () => {
+  const data = fixture();
+  const old = buildCatalogTabs(data.inventory, data.metadata);
+  const row = referenceRow(old, 'boxKey');
+  row[4] = 'New target';
+  row[5] = DONE;
+  data.inventory.entries.get('boxKey').values.en = 'New target';
+  const workbook = build(data, {
+    previousTranslations: old.translations,
+    reviewNotes: old.reviewNotes,
+  });
+  const migrated = reviewerRow(workbook, 'en', 'boxKey');
+  assert.equal(migrated[0], false);
+  assert.equal(migrated[3], 'New target');
+  assert.match(migrated[5], /Previous decision needs review/);
+});
