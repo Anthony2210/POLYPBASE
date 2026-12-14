@@ -46,6 +46,17 @@ function quotedBytes(text, fail) {
   });
 }
 
+function messageKey(context, msgid, plural, index) {
+  // Separate namespaces keep arbitrary legacy msgids from colliding with tuples.
+  if (plural !== undefined) {
+    return `django:gettext-plural:${JSON.stringify([context, msgid, plural, index])}`;
+  }
+  if (context !== null) {
+    return `django:gettext-context:${JSON.stringify([context, msgid])}`;
+  }
+  return `django:gettext:${msgid}`;
+}
+
 function parseCatalog(bytes, path) {
   const messages = new Map();
   if (bytes === undefined) return messages;
@@ -63,24 +74,34 @@ function parseCatalog(bytes, path) {
   let fuzzy = false;
   function flush() {
     if (!entry) return;
-    if (!entry.msgstr)
-      throw new Error(`${path}:${entry.line}: msgid has no msgstr`);
+    const { line, context, msgid, plural, translations } = entry;
+    if (!msgid) throw new Error(`${path}:${line}: msgctxt has no msgid`);
+    if (!translations.size)
+      throw new Error(`${path}:${line}: msgid has no msgstr`);
     if (!entry.fuzzy) {
-      const msgid = decode(Buffer.concat(entry.msgid), entry.line);
-      const value = decode(Buffer.concat(entry.msgstr), entry.translationLine);
-      if (msgid) {
-        if (messages.has(msgid)) {
+      const source = decode(Buffer.concat(msgid), line);
+      const scope = context ? decode(Buffer.concat(context), line) : null;
+      const pluralSource = plural
+        ? decode(Buffer.concat(plural), line)
+        : undefined;
+      for (const [index, translation] of translations) {
+        const value = decode(
+          Buffer.concat(translation.fragments),
+          translation.line,
+        );
+        if (!source && scope === null && pluralSource === undefined) continue;
+        const key = messageKey(scope, source, pluralSource, index);
+        if (messages.has(key)) {
           throw new Error(
-            `${path}:${entry.line}: duplicate msgid ${JSON.stringify(msgid)}`,
+            `${path}:${line}: duplicate PO identity ${JSON.stringify(key)}`,
           );
         }
-        messages.set(msgid, { line: entry.line, value });
+        messages.set(key, { line, value });
       }
     }
     entry = fragments = undefined;
   }
 
-  // Match the compiler's singular msgid/msgstr grammar, but omit inactive rows.
   for (const [index, rawLine] of decode(bytes, 1).split('\n').entries()) {
     const line = rawLine.replace(/^[ \t]+|[ \t\r]+$/g, '');
     const number = index + 1;
@@ -97,22 +118,41 @@ function parseCatalog(bytes, path) {
       if (!line || line.startsWith('#~')) fuzzy = false;
       continue;
     }
-    const directive = /^(msgid|msgstr)[ \t]+(.*)$/s.exec(line);
-    if (directive?.[1] === 'msgid') {
-      flush();
-      entry = { line: number, fuzzy, msgid: [] };
-      fragments = entry.msgid;
-      fuzzy = false;
-    } else if (directive?.[1] === 'msgstr') {
-      if (!entry || entry.msgstr) fail('msgstr must follow exactly one msgid');
-      entry.translationLine = number;
-      fragments = entry.msgstr = [];
+    const directive =
+      /^(msgctxt|msgid|msgid_plural|msgstr(?:\[([0-9]+)\])?)[ \t]+(.*)$/s.exec(
+        line,
+      );
+    const field = directive?.[1];
+    if (field === 'msgctxt' || field === 'msgid') {
+      if (field === 'msgctxt' || entry?.msgid) flush();
+      if (!entry) {
+        entry = { line: number, fuzzy, translations: new Map() };
+        fuzzy = false;
+      }
+      if (field === 'msgctxt') fragments = entry.context = [];
+      else {
+        entry.line = number;
+        fragments = entry.msgid = [];
+      }
+    } else if (field === 'msgid_plural') {
+      if (!entry?.msgid || entry.plural || entry.translations.size)
+        fail('msgid_plural must follow msgid and precede its translations');
+      fragments = entry.plural = [];
+    } else if (field?.startsWith('msgstr')) {
+      const indexed = directive[2] !== undefined;
+      if (!entry?.msgid || indexed !== Boolean(entry.plural))
+        fail('msgstr must follow msgid and be indexed only for plurals');
+      const slot = indexed ? Number(directive[2]) : null;
+      if (indexed && !Number.isSafeInteger(slot)) fail('invalid plural index');
+      if (entry.translations.has(slot)) fail(`duplicate ${field}`);
+      fragments = [];
+      entry.translations.set(slot, { fragments, line: number });
     } else if (line.startsWith('"')) {
       if (!fragments) fail('orphan PO string continuation');
     } else {
-      fail('unsupported PO syntax; expected singular msgid/msgstr');
+      fail('unsupported PO syntax; expected a message directive');
     }
-    fragments.push(...quotedBytes(directive ? directive[2] : line, fail));
+    fragments.push(...quotedBytes(directive ? directive[3] : line, fail));
   }
   flush();
   return messages;
@@ -122,14 +162,13 @@ function readEntries(read) {
   const entries = new Map();
   // Visit French first so the primary location prefers FR, then EN, then JA.
   for (const [lang, path] of Object.entries(catalogs)) {
-    for (const [msgid, { value, line }] of parseCatalog(read(path), path)) {
-      const key = `django:gettext:${msgid}`;
+    for (const [key, { value, line }] of parseCatalog(read(path), path)) {
       if (!entries.has(key)) {
         entries.set(key, {
           key,
           path,
           line,
-          values: { fr: msgid },
+          values: {},
           locations: {},
         });
       }
@@ -141,7 +180,7 @@ function readEntries(read) {
   return entries;
 }
 
-/** Compare exact-base and working-tree PO entries, using the msgid when French is missing. */
+/** Compare exact-base and working-tree PO entries without inferring translations from source IDs. */
 export function readDjangoGlossaryEntries(base, directory = frontendDirectory) {
   const root = resolve(directory, '..');
   const git = (...args) =>

@@ -9,7 +9,7 @@ import { readDjangoGlossaryEntries } from './i18n-glossary-django.mjs';
 const catalogPath = (lang) => `backend/locale/${lang}/LC_MESSAGES/django.po`;
 const key = (msgid) => `django:gettext:${msgid}`;
 
-test('unions the PO inputs separately at the exact base and in the worktree', (t) => {
+function createCatalogFixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'polypbase-glossary-po-'));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const frontend = join(root, 'frontend');
@@ -26,6 +26,26 @@ test('unions the PO inputs separately at the exact base and in the worktree', (t
     writeFileSync(path, text);
   };
   git('init', '--quiet');
+  const commit = () => {
+    git('add', '--', 'backend');
+    return git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit-tree',
+      git('write-tree'),
+      '-m',
+      'Fixture base',
+    );
+  };
+  return { frontend, git, write, commit };
+}
+
+test('unions the PO inputs separately at the exact base and in the worktree', (t) => {
+  const { frontend, git, write, commit } = createCatalogFixture(t);
   write(
     'fr',
     'msgid "Label"\nmsgstr "Avant"\n\nmsgid "Removed"\nmsgstr "Retiré"\n',
@@ -34,19 +54,7 @@ test('unions the PO inputs separately at the exact base and in the worktree', (t
     'en',
     'msgid "Label"\nmsgstr "Before"\n\nmsgid "Base only"\nmsgstr "Old translation"\n',
   );
-  git('add', '--', 'backend');
-  const base = git(
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.invalid',
-    '-c',
-    'commit.gpgsign=false',
-    'commit-tree',
-    git('write-tree'),
-    '-m',
-    'Fixture base',
-  );
+  const base = commit();
 
   write(
     'fr',
@@ -74,6 +82,9 @@ msgstr ""
 "suite"
 msgid "New"
 msgstr "Nouveau"
+
+msgid "Blank in French"
+msgstr ""
 `.replaceAll('\n', '\r\n'),
   );
   write(
@@ -83,7 +94,7 @@ msgstr "Nouveau"
   git('add', '--', 'backend');
   write(
     'en',
-    'msgid "Label"\nmsgstr "Worktree"\n\nmsgid "Only in English"\nmsgstr "English translation"\n',
+    'msgid "Label"\nmsgstr "Worktree"\n\nmsgid "Only in English"\nmsgstr "English translation"\n\nmsgid "Blank in French"\nmsgstr "Explicit English translation"\n',
   );
   write(
     'ja',
@@ -96,7 +107,6 @@ msgstr "Nouveau"
     ['Label', 'Removed', 'Base only'].map(key),
   );
   assert.deepEqual(before.get(key('Base only')).values, {
-    fr: 'Base only',
     en: 'Old translation',
   });
   assert.deepEqual(before.get(key('Label')).values, {
@@ -109,6 +119,7 @@ msgstr "Nouveau"
       'Label',
       'Long label',
       'New',
+      'Blank in French',
       'Only in English',
       'Only in Japanese',
       'Untranslated',
@@ -118,18 +129,19 @@ msgstr "Nouveau"
     key: key('Only in English'),
     path: catalogPath('en'),
     line: 4,
-    values: { fr: 'Only in English', en: 'English translation' },
+    values: { en: 'English translation' },
     locations: { en: { path: catalogPath('en'), line: 4 } },
   });
   assert.deepEqual(current.get(key('Only in Japanese')), {
     key: key('Only in Japanese'),
     path: catalogPath('ja'),
     line: 8,
-    values: { fr: 'Only in Japanese', ja: '日本語の翻訳' },
+    values: { ja: '日本語の翻訳' },
     locations: { ja: { path: catalogPath('ja'), line: 8 } },
   });
-  assert.deepEqual(current.get(key('Untranslated')).values, {
-    fr: 'Untranslated',
+  assert.deepEqual(current.get(key('Untranslated')).values, {});
+  assert.deepEqual(current.get(key('Blank in French')).values, {
+    en: 'Explicit English translation',
   });
   assert.deepEqual(current.get(key('Label')).values, {
     fr: 'Après',
@@ -162,6 +174,108 @@ msgstr "Nouveau"
   }
 });
 
+test('keeps context and plural identities separate and aligns explicit indexes', (t) => {
+  const { frontend, write, commit } = createCatalogFixture(t);
+  write(
+    'fr',
+    String.raw`msgid "Item"
+msgstr "Élément"
+msgctxt ""
+msgid "Item"
+msgstr "Article"
+msgctxt ""
+"menu:"
+"\"action\""
+msgid "Item"
+msgstr "Entrée"
+msgctxt "menu:another"
+msgid "Item"
+msgstr "Objet"
+
+msgid "Item"
+msgid_plural "Items"
+msgstr[0] "Pièce"
+msgstr[1] ""
+msgstr[2] "Pièces"
+
+msgctxt "menu:\"action\""
+msgid "Item"
+msgid_plural ""
+"Item "
+"choices"
+msgstr[0] "Choix"
+`,
+  );
+  write(
+    'en',
+    String.raw`msgctxt "menu:\"action\""
+msgid "Item"
+msgstr "Menu item"
+
+msgid "Item"
+msgid_plural "Items"
+msgstr[2] ""
+msgstr[1] ""
+"Many "
+"items"
+msgstr[0] "One item"
+
+msgctxt "menu:\"action\""
+msgid "Item"
+msgid_plural "Item choices"
+msgstr[0] "One choice"
+msgstr[1] "Many choices"
+`,
+  );
+  write(
+    'ja',
+    `msgid "Item"
+msgid_plural "Items"
+msgstr[0] "項目"
+msgstr[3] "複数"
+
+msgid "Item"
+msgid_plural "Different items"
+msgstr[0] "別項目"
+`,
+  );
+  const { before, current } = readDjangoGlossaryEntries(commit(), frontend);
+  for (const snapshot of [before, current]) {
+    assert.deepEqual(
+      Object.fromEntries(
+        [...snapshot].map(([id, entry]) => [id, entry.values]),
+      ),
+      {
+        'django:gettext:Item': { fr: 'Élément' },
+        'django:gettext-context:["","Item"]': { fr: 'Article' },
+        'django:gettext-context:["menu:\\"action\\"","Item"]': {
+          fr: 'Entrée',
+          en: 'Menu item',
+        },
+        'django:gettext-context:["menu:another","Item"]': { fr: 'Objet' },
+        'django:gettext-plural:[null,"Item","Items",0]': {
+          fr: 'Pièce',
+          en: 'One item',
+          ja: '項目',
+        },
+        'django:gettext-plural:[null,"Item","Items",1]': { en: 'Many items' },
+        'django:gettext-plural:[null,"Item","Items",2]': { fr: 'Pièces' },
+        'django:gettext-plural:[null,"Item","Items",3]': { ja: '複数' },
+        'django:gettext-plural:["menu:\\"action\\"","Item","Item choices",0]': {
+          fr: 'Choix',
+          en: 'One choice',
+        },
+        'django:gettext-plural:["menu:\\"action\\"","Item","Item choices",1]': {
+          en: 'Many choices',
+        },
+        'django:gettext-plural:[null,"Item","Different items",0]': {
+          ja: '別項目',
+        },
+      },
+    );
+  }
+});
+
 test('reads the repository runtime Django PO inventory from HEAD and the worktree', () => {
   const { before, current } = readDjangoGlossaryEntries('HEAD');
   for (const snapshot of [before, current]) {
@@ -177,7 +291,7 @@ test('reads the repository runtime Django PO inventory from HEAD and the worktre
     assert.ok(!snapshot.has(key('')));
     const pending = snapshot.get(key('À vérifier'));
     assert.ok(pending);
-    assert.equal(pending.values.fr, 'À vérifier');
+    assert.equal(pending.values.fr, undefined);
     assert.equal(pending.values.en, 'Pending');
     assert.equal(pending.path, catalogPath('en'));
     assert.equal(pending.line, pending.locations.en.line);

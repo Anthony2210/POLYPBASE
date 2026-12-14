@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readMergeBase } from './check-i18n-sections.mjs';
 import { readDjangoGlossaryEntries } from './i18n-glossary-django.mjs';
-import { readSections, sha256 } from './i18n-sections.mjs';
+import { isStaleReview, readSections, sha256 } from './i18n-sections.mjs';
 
 const languages = ['fr', 'en', 'ja'];
 const source = { fr: 'fr', en: 'fr', ja: 'en' };
@@ -28,7 +28,12 @@ const normalize = (text) =>
     .replace(/[‘’]/g, "'")
     .replace(/\s+/gu, ' ');
 const prose = (value = '') =>
-  normalize(value.replace(/\{[\w]+\}|%\([\w]+\)[a-z]/gi, ' '));
+  normalize(
+    value.replace(
+      /\{\w+\}|%(?:\([^)]+\))?[#0 +-]*\d*(?:\.\d+)?[hlL]?[diouxXeEfFgGcrsa%]/g,
+      ' ',
+    ),
+  );
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function pattern(form, language) {
@@ -102,7 +107,16 @@ export function compileGlossary(data, exceptions) {
     }
     for (const rule of entry.forbidden) {
       assert(
-        shape(rule, ['language', 'forms', 'when', 'unless', 'allowed']) &&
+        shape(rule, [
+          'language',
+          'forms',
+          'when',
+          'unless',
+          'allowed',
+          'wholeValue',
+        ]) &&
+          (!Object.hasOwn(rule, 'wholeValue') ||
+            typeof rule.wholeValue === 'boolean') &&
           languages.includes(rule.language) &&
           strings(rule.forms) &&
           (!Object.hasOwn(rule, 'unless') || strings(rule.unless)) &&
@@ -112,7 +126,8 @@ export function compileGlossary(data, exceptions) {
       const { when, language } = rule;
       if (Object.hasOwn(rule, 'when')) {
         assert(
-          shape(when, ['keys', 'fr', 'frExact', 'outsideKeys']) &&
+          shape(when, ['keys', 'fr', 'frExact', 'frUnless', 'outsideKeys']) &&
+            (!when.frUnless || when.fr) &&
             Object.keys(when).length > 0 &&
             Object.values(when).every(strings) &&
             (!when.outsideKeys || Object.keys(when).length === 1),
@@ -124,11 +139,13 @@ export function compileGlossary(data, exceptions) {
         language,
         allowed: rule.allowed ?? entry[language],
         forms: rule.forms.map((form) => [form, pattern(form, language)]),
+        wholeValue: rule.wholeValue,
         unless: (rule.unless ?? []).map((form) => pattern(form, language)),
         keys: when?.keys,
         outsideKeys: when?.outsideKeys,
         frenchExact: (when?.frExact ?? []).map(normalize),
         french: (when?.fr ?? []).map((form) => pattern(form, 'fr')),
+        frenchUnless: (when?.frUnless ?? []).map((form) => pattern(form, 'fr')),
       });
     }
   }
@@ -172,28 +189,62 @@ export function compileGlossary(data, exceptions) {
 
 const exceptionId = (...parts) => JSON.stringify(parts);
 
-function matchesContext({ keys, outsideKeys, french, frenchExact }, entry) {
+export function validateGlossaryEvidence(entries, catalog) {
+  for (const entry of entries) {
+    for (const language of languages) {
+      const { status, evidence } = entry.review[language];
+      if (status !== 'validated') continue;
+      const key = catalog.get(evidence);
+      if (
+        key?.statuses[language]?.status !== 'validated' ||
+        isStaleReview(key, language) ||
+        ![
+          ...prose(key.values[language]).matchAll(
+            pattern(entry[language], language),
+          ),
+        ].length
+      ) {
+        throw new Error(
+          `${entry.id}.${language}: ${evidence} must cite a current validated catalog value containing the term`,
+        );
+      }
+    }
+  }
+}
+
+function matchesContext(
+  { keys, outsideKeys, french, frenchExact, frenchUnless },
+  entry,
+) {
   if (outsideKeys) return !outsideKeys.includes(entry.key);
   if (!keys && !french.length && !frenchExact.length) return true;
+  if (keys?.includes(entry.key)) return true;
   const text = prose(entry.values.fr).trim();
-  return (
-    keys?.includes(entry.key) ||
-    frenchExact.includes(text) ||
-    french.some((regex) => !text.matchAll(regex).next().done)
+  if (frenchExact.includes(text)) return true;
+  const masked = spans(text, frenchUnless);
+  return french.some((regex) => hasUnmaskedMatch(text, regex, masked));
+}
+
+const spans = (text, patterns) =>
+  patterns.flatMap((regex) => [...text.matchAll(regex)]);
+
+function hasUnmaskedMatch(text, regex, masked) {
+  return [...text.matchAll(regex)].some(
+    ({ index, 0: match }) =>
+      !masked.some(
+        ({ index: start, 0: phrase }) =>
+          start <= index && index + match.length <= start + phrase.length,
+      ),
   );
 }
 
 function matchingForms(rule, value) {
   const text = prose(value);
-  const allowed = rule.unless.flatMap((regex) => [...text.matchAll(regex)]);
-  return rule.forms.filter(([, regex]) =>
-    [...text.matchAll(regex)].some(
-      ({ index, 0: match }) =>
-        !allowed.some(
-          ({ index: start, 0: phrase }) =>
-            start <= index && index + match.length <= start + phrase.length,
-        ),
-    ),
+  const allowed = spans(text, rule.unless);
+  return rule.forms.filter(
+    ([form, regex]) =>
+      (!rule.wholeValue || text.trim() === normalize(form)) &&
+      hasUnmaskedMatch(text, regex, allowed),
   );
 }
 
@@ -323,6 +374,7 @@ if (
     const { base, inventory: previous } = readMergeBase();
     const django = readDjangoGlossaryEntries(base);
     const current = readSections();
+    validateGlossaryEvidence(glossary.entries, current.entries);
     const { errors, legacy, unlisted } = checkGlossary(
       new Map([...previous.entries, ...django.before]),
       new Map([...current.entries, ...django.current]),

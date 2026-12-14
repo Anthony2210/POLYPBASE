@@ -3,11 +3,11 @@
     {
       "id": "institution",
       "domain": "institutions",
-      "fr": "Institution",
+      "fr": "Structure",
       "en": "Institution",
       "ja": "機関",
       "context": "The institutional entity that owns data and grants access.",
-      "usage": "Use Institution for the entity. Structure destinataire is the one French exception; unrelated uses of structure and Japanese affiliation wording are distinct.",
+      "usage": "Use Structure or Structures in French and Institution or Institutions in English for the entity. Use the same forms in compound labels such as the working institution. Other senses require an exact-copy exception if the guard flags them.",
       "forbidden": [
         {
           "language": "en",
@@ -18,52 +18,23 @@
             "organisations",
             "aquarium",
             "aquariums",
-            "aquaria"
+            "aquaria",
+            "structure",
+            "structures"
           ],
-          "allowed": "Institution"
+          "allowed": "Institution (plural: Institutions)"
         },
         {
           "language": "fr",
-          "forms": ["aquarium", "aquariums"],
-          "allowed": "Institution"
-        },
-        {
-          "language": "fr",
-          "forms": ["structure", "structures", "organisation", "organisations"],
-          "when": {
-            "fr": [
-              "cette structure",
-              "autre structure",
-              "structure active",
-              "structure actuelle",
-              "structure créée",
-              "structure supprimée",
-              "structure modifiée",
-              "structure sélectionnée",
-              "structure source",
-              "structure propriétaire",
-              "structure destinataire",
-              "structures destinataires",
-              "structures partenaires",
-              "structures et rôles",
-              "toutes les structures",
-              "entre structures",
-              "structure rattachée",
-              "structure dans laquelle",
-              "structure qui vous",
-              "identifiant portable de la structure",
-              "rôle et organisation"
-            ],
-            "keys": [
-              "adminOrganizations",
-              "auditMetaOrganization",
-              "auditObjectOrganization",
-              "adminTransferCurrentOrganization",
-              "shareInstitution"
-            ]
-          },
-          "unless": ["Structure destinataire"],
-          "allowed": "Institution"
+          "forms": [
+            "institution",
+            "institutions",
+            "organisation",
+            "organisations",
+            "aquarium",
+            "aquariums"
+          ],
+          "allowed": "Structure (plural: Structures)"
         },
         {
           "language": "ja",
@@ -74,13 +45,7 @@
           "language": "ja",
           "forms": ["組織"],
           "when": {
-            "fr": [
-              "institution",
-              "institutions",
-              "structure destinataire",
-              "structure active",
-              "structure source"
-            ],
+            "fr": ["structure", "structures", "institution", "institutions"],
             "keys": [
               "auditMetaOrganization",
               "auditObjectOrganization",
@@ -93,21 +58,21 @@
       "review": {
         "fr": {
           "status": "validated",
-          "source_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
-          "text_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
-          "evidence": "manageConfirmOrganization"
+          "source_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
+          "text_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
+          "evidence": "auditMetaOrganization"
         },
         "en": {
           "status": "validated",
-          "source_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
+          "source_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
           "text_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
-          "evidence": "manageConfirmOrganization"
+          "evidence": "auditMetaOrganization"
         },
         "ja": {
           "status": "validated",
           "source_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
           "text_sha256": "ed1aeb2f2211575f62d7a013a4959bbabe029ced9577a9684338c56cd01bb72d",
-          "evidence": "manageConfirmOrganization"
+          "evidence": "auditMetaOrganization"
         }
       }
     },
@@ -116,9 +81,9 @@
       "domain": "institutions",
       "fr": "Structure destinataire",
       "en": "Destination institution",
-      "ja": "移動先の機関",
+      "ja": "移管先の機関",
       "context": "Receiving institution in inter-institution transfers and donations.",
-      "usage": "Keep this exact French exception. The physical destination location is a different field.",
+      "usage": "Use Structure destinataire in French and Destination institution in English. Use Structures destinataires and Destination institutions for the plural. Use 移管先の機関 for the institution receiving a transfer.",
       "forbidden": [
         {
           "language": "en",
@@ -128,10 +93,23 @@
             "recipient institution",
             "receiving organization",
             "destination organization",
-            "target organization"
+            "target organization",
+            "destination structure",
+            "target institutions",
+            "receiving institutions",
+            "recipient institutions",
+            "receiving organizations",
+            "destination organizations",
+            "target organizations",
+            "destination structures"
           ],
           "when": {
-            "fr": ["structure destinataire", "institution destinataire"],
+            "fr": [
+              "structure destinataire",
+              "institution destinataire",
+              "structures destinataires",
+              "institutions destinataires"
+            ],
             "keys": [
               "adminTransferImportOrganization",
               "adminTransferTarget",
@@ -139,12 +117,30 @@
               "commonDestinationInstitution"
             ]
           },
-          "allowed": "Destination institution"
+          "allowed": "Destination institution (plural: Destination institutions)"
         },
         {
           "language": "fr",
           "forms": ["Institution destinataire", "institutions destinataires"],
-          "allowed": "Structure destinataire"
+          "allowed": "Structure destinataire (plural: Structures destinataires)"
+        },
+        {
+          "language": "ja",
+          "forms": ["移動先の機関"],
+          "when": {
+            "fr": [
+              "structure destinataire",
+              "institution destinataire",
+              "structures destinataires",
+              "institutions destinataires"
+            ],
+            "keys": [
+              "adminTransferImportOrganization",
+              "adminTransferTarget",
+              "auditMetaTargetOrganization",
+              "commonDestinationInstitution"
+            ]
+          }
         }
       ],
       "review": {
@@ -161,10 +157,9 @@
           "evidence": "adminTransferImportOrganization"
         },
         "ja": {
-          "status": "validated",
+          "status": "ai",
           "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2",
-          "text_sha256": "f7e388cf96cc2c6521715297b7c0108e3fdd555cf13e538c6c04e84e86425687",
-          "evidence": "adminTransferImportOrganization"
+          "text_sha256": "ac77c8f36feeb24e8f8f91dfcdad24dab8deb6f944b4d61d94d652f4ec143f88"
         }
       }
     },
@@ -225,33 +220,6 @@
           "source_sha256": "ec5ba0abb717da87aab2655bd4b4a40f93f2a591a0ade63611c42925c49c17e9",
           "text_sha256": "7d259dd46fea5d91bcd2cac96eb5369ebdbd57798aaccd17a2d6ca539f4af783",
           "evidence": "profileAllOrganizationsAccess"
-        }
-      }
-    },
-    {
-      "id": "membership",
-      "domain": "accounts",
-      "fr": "Appartenance",
-      "en": "Membership",
-      "ja": "所属",
-      "context": "The affiliation between an account and an institution, including its role.",
-      "usage": "Retained from the terminology reference without a current standalone label. Japanese wording is provisional; do not rename the mixed access metadata automatically.",
-      "forbidden": [],
-      "review": {
-        "fr": {
-          "status": "ai",
-          "source_sha256": "76ed292dc7dc87306f8388ca4699425c32dbf6aba4a5ff9c53d48333e7105ced",
-          "text_sha256": "76ed292dc7dc87306f8388ca4699425c32dbf6aba4a5ff9c53d48333e7105ced"
-        },
-        "en": {
-          "status": "ai",
-          "source_sha256": "76ed292dc7dc87306f8388ca4699425c32dbf6aba4a5ff9c53d48333e7105ced",
-          "text_sha256": "9feceb9333b5ff626aabf80e4c544e2b7efca00f0f8438d895d87921e87d9b81"
-        },
-        "ja": {
-          "status": "ai",
-          "source_sha256": "9feceb9333b5ff626aabf80e4c544e2b7efca00f0f8438d895d87921e87d9b81",
-          "text_sha256": "dae8c66b63296c37712c6fe5a3a2db1a8e60711b21407647b020023a405a7491"
         }
       }
     },
@@ -333,7 +301,8 @@
               "manageViewerAccounts",
               "manageDemoteToViewer",
               "django:gettext:Lecture seule"
-            ]
+            ],
+            "fr": ["lecture seule"]
           },
           "unless": ["Read-only mode"],
           "allowed": "Read-only mode"
@@ -347,7 +316,8 @@
               "manageViewerAccounts",
               "manageDemoteToViewer",
               "django:gettext:Lecture seule"
-            ]
+            ],
+            "fr": ["lecture seule"]
           },
           "allowed": "閲覧専用"
         }
@@ -706,35 +676,11 @@
           "language": "en",
           "forms": ["measurement", "measurements", "reading", "readings"],
           "when": {
-            "frExact": ["Relevé", "Relevés"],
             "fr": [
-              "relevé biologique",
-              "relevés biologiques",
-              "relevé initial",
-              "premier relevé",
-              "relevé historique",
-              "relevés historiques",
-              "relevé de la boîte",
-              "relevés de la boîte",
-              "date du relevé",
-              "jour de relevé",
-              "historique des relevés",
-              "relevé pour cette boîte",
-              "relevé existe déjà",
-              "relevé avant de repiquer",
-              "dernier relevé",
-              "derniers relevés",
-              "relevé le plus récent",
+              "relevé",
+              "relevés",
               "mesure biologique",
-              "mesures biologiques",
-              "relevé de polypes",
-              "relevé des polypes",
-              "relevés de polypes",
-              "relevés des polypes",
-              "relevé d’éphyrules",
-              "relevé des éphyrules",
-              "relevés d’éphyrules",
-              "relevés des éphyrules"
+              "mesures biologiques"
             ],
             "keys": [
               "analysisTabMeasurements",
@@ -758,6 +704,12 @@
               "django:gettext:Ajouter un relevé",
               "django:gettext:Ajouter un relevé pour",
               "django:gettext:Enregistrer le relevé"
+            ],
+            "frUnless": [
+              "relevé de température",
+              "relevés de température",
+              "relevé de salinité",
+              "relevés de salinité"
             ]
           },
           "unless": [
@@ -780,35 +732,11 @@
           "language": "ja",
           "forms": ["測定値"],
           "when": {
-            "frExact": ["Relevé", "Relevés"],
             "fr": [
-              "relevé biologique",
-              "relevés biologiques",
-              "relevé initial",
-              "premier relevé",
-              "relevé historique",
-              "relevés historiques",
-              "relevé de la boîte",
-              "relevés de la boîte",
-              "date du relevé",
-              "jour de relevé",
-              "historique des relevés",
-              "relevé pour cette boîte",
-              "relevé existe déjà",
-              "relevé avant de repiquer",
-              "dernier relevé",
-              "derniers relevés",
-              "relevé le plus récent",
+              "relevé",
+              "relevés",
               "mesure biologique",
-              "mesures biologiques",
-              "relevé de polypes",
-              "relevé des polypes",
-              "relevés de polypes",
-              "relevés des polypes",
-              "relevé d’éphyrules",
-              "relevé des éphyrules",
-              "relevés d’éphyrules",
-              "relevés des éphyrules"
+              "mesures biologiques"
             ],
             "keys": [
               "analysisTabMeasurements",
@@ -832,6 +760,12 @@
               "django:gettext:Ajouter un relevé",
               "django:gettext:Ajouter un relevé pour",
               "django:gettext:Enregistrer le relevé"
+            ],
+            "frUnless": [
+              "relevé de température",
+              "relevés de température",
+              "relevé de salinité",
+              "relevés de salinité"
             ]
           },
           "unless": [
@@ -923,29 +857,49 @@
             "salinity records",
             "temperature record",
             "temperature records",
-            "probe record",
-            "probe records",
             "record of salinity",
             "records of salinity",
             "record of temperature",
-            "records of temperature"
+            "records of temperature",
+            "new record",
+            "new records",
+            "latest record",
+            "latest records",
+            "a record",
+            "the record",
+            "the records",
+            "no record",
+            "no records"
           ],
           "when": {
             "fr": [
-              "mesure",
-              "mesures",
-              "salinité",
-              "température",
-              "sonde",
-              "sondes"
+              "mesure de température",
+              "mesures de température",
+              "mesure de salinité",
+              "mesures de salinité",
+              "mesures des sondes",
+              "Mesure",
+              "Mesure de température",
+              "Mesures de température",
+              "Mesure de salinité",
+              "Mesures de salinité"
             ],
-            "keys": ["zoneSalinityNoReading"]
+            "keys": [
+              "probeReadingsTitle",
+              "zoneSalinityNoReading",
+              "probeLastReading",
+              "commonEditSalinityMeasurement",
+              "zoneSalinityCreateAction",
+              "zoneSalinityCreateTitle",
+              "zoneSalinityEditExpired",
+              "zoneSalinityLatestTitle"
+            ]
           },
           "allowed": "Measurement"
         },
         {
           "language": "en",
-          "forms": ["record", "records"],
+          "forms": ["record", "records", "probe record", "probe records"],
           "when": {
             "frExact": [
               "Mesure",
@@ -973,19 +927,7 @@
             ]
           },
           "allowed": "Measurement",
-          "unless": [
-            "record a measurement",
-            "record a temperature",
-            "record salinity",
-            "record the salinity",
-            "record the temperature",
-            "biological record",
-            "biological records",
-            "record an initial measurement",
-            "record a salinity measurement",
-            "record the measurement",
-            "record a manual measurement"
-          ]
+          "wholeValue": true
         },
         {
           "language": "ja",
@@ -1336,7 +1278,8 @@
               "subcultureNote",
               "auditMetaSubcultureEventId",
               "django:gettext:Repiquage"
-            ]
+            ],
+            "frExact": ["repiquage", "repiquages"]
           },
           "allowed": "Transplant"
         }
@@ -1826,7 +1769,8 @@
           "language": "en",
           "forms": ["cabinet", "location"],
           "when": {
-            "keys": ["adminZoneTypeCabinet", "auditValueCabinet"]
+            "keys": ["adminZoneTypeCabinet", "auditValueCabinet"],
+            "fr": ["armoire", "armoires"]
           },
           "allowed": "Rack"
         }
@@ -1910,7 +1854,10 @@
           "language": "en",
           "forms": ["Origin unknown"],
           "when": {
-            "keys": ["movementKindUnclassified"]
+            "keys": [
+              "movementKindUnclassified",
+              "django:gettext:Provenance non établie"
+            ]
           },
           "allowed": "Provenance not established"
         }
