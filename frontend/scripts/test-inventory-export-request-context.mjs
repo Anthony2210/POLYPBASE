@@ -291,7 +291,7 @@ test('inventory ignores superseded success, counter completion and failure', asy
     3,
     'Legacy counter queries remain server-side',
   );
-  changeInventoryFilter(harness, 'boxInventoryStatus', 'pending_review');
+  changeInventoryFilter(harness, 'commonStatus', 'pending_review');
   harness.flush();
   await resolveInventory(harness, 3, inventoryResponse([2]));
   harness.requests[1].resolve({ count: 99 });
@@ -324,7 +324,7 @@ test('inventory lifecycle dialog from A cannot submit after switching to B', asy
   named(harness.tree, 'BoxInventoryRowMenu')[0].props.onAction('qualify');
   harness.flush();
   assert.equal(named(harness.tree, 'BoxLifecycleModal').length, 1);
-  changeInventoryFilter(harness, 'boxInventoryStatus', 'active');
+  changeInventoryFilter(harness, 'commonStatus', 'active');
   harness.render(false);
   assert.equal(named(harness.tree, 'BoxLifecycleModal').length, 0);
   harness.flush();

@@ -832,7 +832,7 @@ export const auditActionCatalogue = {
       "code": "probe_link_updated",
       "group": "environment",
       "order": 10,
-      "sentence_key": "auditActionProbeLinkUpdatedText",
+      "sentence_key": "auditActionProbeLinkCreatedText",
       "fact_schema_version": 1,
       "facts": {
         "probe": {
@@ -877,7 +877,7 @@ export const auditActionCatalogue = {
       "code": "replacement_probe_linked",
       "group": "environment",
       "order": 12,
-      "sentence_key": "auditActionReplacementProbeLinkedText",
+      "sentence_key": "auditActionProbeLinkCreatedText",
       "fact_schema_version": 1,
       "facts": {
         "probe": {
@@ -945,7 +945,7 @@ export const auditActionCatalogue = {
           "required": false
         }
       },
-      "fallback_sentence_key": "auditActionMemberInvitationResentFallbackText",
+      "fallback_sentence_key": "auditDescriptionInvitationResent",
       "correction": false,
       "comparison_kind": "none",
       "journals": [

@@ -613,7 +613,7 @@
       "code": "probe_link_updated",
       "group": "environment",
       "order": 10,
-      "sentence_key": "auditActionProbeLinkUpdatedText",
+      "sentence_key": "auditActionProbeLinkCreatedText",
       "fact_schema_version": 1,
       "facts": {
         "probe": { "type": "probe_code", "required": true },
@@ -645,7 +645,7 @@
       "code": "replacement_probe_linked",
       "group": "environment",
       "order": 12,
-      "sentence_key": "auditActionReplacementProbeLinkedText",
+      "sentence_key": "auditActionProbeLinkCreatedText",
       "fact_schema_version": 1,
       "facts": {
         "probe": { "type": "probe_code", "required": true },
@@ -695,7 +695,7 @@
       "sentence_key": "auditActionMemberInvitationResentText",
       "fact_schema_version": 1,
       "facts": { "person": { "type": "person", "required": false } },
-      "fallback_sentence_key": "auditActionMemberInvitationResentFallbackText",
+      "fallback_sentence_key": "auditDescriptionInvitationResent",
       "action": "update",
       "object_type": "account",
       "correction": false,

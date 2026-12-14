@@ -141,7 +141,7 @@ export default function BoxHeader({
           },
           {
             key: 'salinity',
-            label: t('boxHeaderSalinity'),
+            label: t('commonSalinityPsu'),
             value: formatSalinity(salinityPsu),
           },
         ]

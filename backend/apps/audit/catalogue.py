@@ -69,7 +69,7 @@ def unique(seen, value, path):
     seen.add(value)
 
 
-def validate_sentences(entry, keys, path):
+def validate_sentences(entry, label_keys, sentence_contracts, path):
     facts = entry["facts"]
     sentence_facts = entry.get("sentence_facts", list(facts))
     require(isinstance(sentence_facts, list), path, "sentence_facts must be an array")
@@ -88,9 +88,13 @@ def validate_sentences(entry, keys, path):
         path,
         "exactly optional headline facts require a fallback sentence key",
     )
-    sentence_keys = [entry["sentence_key"]]
+    signature = frozenset((name, facts[name]["type"]) for name in sentence_facts)
+    sentences = [(entry["sentence_key"], signature)]
     if needs_fallback:
-        sentence_keys.append(entry["fallback_sentence_key"])
+        required_signature = frozenset(
+            slot for slot in signature if facts[slot[0]]["required"]
+        )
+        sentences.append((entry["fallback_sentence_key"], required_signature))
     movement_fact = facts.get("movementKind", {})
     if "sentence_variants" in entry:
         require(
@@ -100,16 +104,23 @@ def validate_sentences(entry, keys, path):
         )
         variants = entry["sentence_variants"]
         fields(variants, MOVEMENT_VARIANTS, f"{path}.sentence_variants")
-        sentence_keys.extend(variants.values())
+        sentences.extend((key, signature) for key in variants.values())
     else:
         require(
             movement_fact.get("type") != "movement_kind",
             path,
             "movementKind requires sentence variants",
         )
-    for key in sentence_keys:
+    local_keys = set()
+    for key, slots in sentences:
         require(matches(KEY, key), path, "invalid sentence key")
-        unique(keys, key, "translation keys")
+        require(key not in label_keys, path, "sentence key is already used as a label")
+        unique(local_keys, key, path)
+        require(
+            sentence_contracts.setdefault(key, slots) == slots,
+            path,
+            f"shared sentence {key} has incompatible placeholders",
+        )
 
 
 def validate_manifest(manifest):
@@ -144,6 +155,7 @@ def validate_manifest(manifest):
         isinstance(actions, list) and actions, "actions", "expected a nonempty array"
     )
     action_codes, action_orders = set(), set()
+    sentence_contracts = {}
     for index, entry in enumerate(actions):
         path = f"actions[{index}]"
         fields(entry, ACTION_FIELDS, path, optional=OPTIONAL_ACTION_FIELDS)
@@ -211,7 +223,7 @@ def validate_manifest(manifest):
                 fact_path,
                 "movement_kind must use the movementKind fact",
             )
-        validate_sentences(entry, keys, path)
+        validate_sentences(entry, keys, sentence_contracts, path)
 
     require(
         {group for group, _ in action_orders} == group_codes,

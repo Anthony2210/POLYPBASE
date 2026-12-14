@@ -421,7 +421,7 @@ function ZoneFunctionalSections({
               <div className="measurement-entry-grid zone-salinity-entry-grid">
                 <label className="measurement-date-field">
                   <span className="measurement-field-label">
-                    {t('commonMeasurementDate')}
+                    {t('commonDate')}
                   </span>
                   <input
                     type="date"
@@ -454,7 +454,7 @@ function ZoneFunctionalSections({
                 </label>
                 <label className="notes-field">
                   <span className="measurement-field-label">
-                    {t('zoneSalinityNotes')}
+                    {t('commonComment')}
                   </span>
                   <textarea
                     rows={3}
@@ -723,7 +723,7 @@ export function ZoneBoxesPage({
                             <button
                               className="zone-directory-box-open"
                               type="button"
-                              aria-label={`${t('openBox')} ${box.global_code}`}
+                              aria-label={`${t('commonOpen')} ${box.global_code}`}
                               onClick={() => onOpenBox(box.id)}
                             >
                               <span className="zone-directory-counts">
@@ -1192,9 +1192,7 @@ function TemperatureEntryModal({
           </div>
           <form className="zone-inline-editor" onSubmit={onSubmit}>
             <label>
-              <span className="measurement-field-label">
-                {t('commonMeasurementDate')}
-              </span>
+              <span className="measurement-field-label">{t('commonDate')}</span>
               <input
                 type="date"
                 value={date}

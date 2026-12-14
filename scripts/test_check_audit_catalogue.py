@@ -139,6 +139,24 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"sentence_variants: expected exactly"):
             validate_manifest(self.manifest)
 
+    def test_shared_probe_headline_keeps_distinct_actions_and_matching_slots(self):
+        rows = {entry["code"]: entry for entry in self.manifest["actions"]}
+        related = [
+            rows[code]
+            for code in (
+                "probe_link_created",
+                "probe_link_updated",
+                "replacement_probe_linked",
+            )
+        ]
+        self.assertEqual(len({entry["sentence_key"] for entry in related}), 1)
+        self.assertEqual(len({entry["fallback_sentence_key"] for entry in related}), 3)
+        related[-1]["facts"]["probe"]["type"] = "strain_code"
+        with self.assertRaisesRegex(
+            ValueError, "shared sentence .* incompatible placeholders"
+        ):
+            validate_manifest(self.manifest)
+
     def test_projection_drift(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "projection.ts"

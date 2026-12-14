@@ -21,7 +21,7 @@ type ProfileLabels = {
   profileNoMembership: string;
   profileAllOrganizationsAccess: string;
   profilePreferences: string;
-  profileActiveOrganization: string;
+  workingInstitution: string;
   profileDefaultOrganization: string;
   profileFullAccess: string;
   roleResponsable: string;
@@ -112,7 +112,7 @@ export default function ProfileView({
         <section className="profile-block profile-organization-context">
           <div className="section-title">
             <div>
-              <h2>{labels.profileActiveOrganization}</h2>
+              <h2>{labels.workingInstitution}</h2>
             </div>
           </div>
           <div className="profile-organization-options">

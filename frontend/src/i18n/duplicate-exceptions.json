@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "keys": ["account", "auditAccountStatus", "auditObjectAccount"],
+      "reason": "audit-history keys are skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": [
+        "adminAuditAllFamilies",
+        "commonAllBoxStatuses",
+        "zoneFilterAll"
+      ],
+      "reason": "French gender agreement differs (feminine boxes vs masculine Emplacement filter) and audit-history is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["adminAuditEmpty", "profileActionsEmpty"],
+      "reason": "Both keys live in audit-history, skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["adminEnvironmentProbePanel", "zoneAddProbeTitle"],
+      "reason": "Both keys are explicit retention holds for the deferred probe phase (unused in source)."
+    },
+    {
+      "keys": ["adminEnvironmentProbesCount", "zoneProbesTitle"],
+      "reason": "adminEnvironmentProbesCount is an explicit retention hold for the deferred probe phase (unused in source)."
+    },
+    {
+      "keys": ["adminLabActiveBoxes", "speciesStrainActiveBoxes"],
+      "reason": "Different Japanese (有効な容器数 vs 有効な容器数 / 総数); pending product owner review."
+    },
+    {
+      "keys": ["adminLabLocationsTitle", "phoneLocations"],
+      "reason": "Different Japanese (設置場所 vs 設置場所一覧); pending product owner review."
+    },
+    {
+      "keys": [
+        "adminPrintLabelsSearchPlaceholder",
+        "adminTransferBoxSearchPlaceholder"
+      ],
+      "reason": "adminTransferBoxSearchPlaceholder is an explicit PR2 transfer retention hold (unused in source)."
+    },
+    {
+      "keys": [
+        "adminProbeLocation",
+        "auditMetaLocation",
+        "auditObjectThermalZone",
+        "zoneLabel"
+      ],
+      "reason": "audit-history keys are skipped for the action catalogue rewrite; adminProbeLocation is retained for the deferred probe phase."
+    },
+    {
+      "keys": ["adminTransferCurrentZone", "commonCurrentLocation"],
+      "reason": "adminTransferCurrentZone is an explicit PR2 transfer retention hold (unused in source)."
+    },
+    {
+      "keys": ["adminZoneProbes", "probes"],
+      "reason": "adminZoneProbes is an explicit retention hold for the deferred probe phase (unused in source)."
+    },
+    {
+      "keys": ["auditActionTransfer", "auditSummaryTransferPrepared"],
+      "reason": "Both keys live in audit-history, skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditFamilyBoxes", "boxes"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditFamilyExports", "exports"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaAccessActive", "shareStateActive"],
+      "reason": "Different Japanese (有効なアクセス権 vs アクセス有効) and audit-history is skipped for the action catalogue rewrite; pending product owner review."
+    },
+    {
+      "keys": [
+        "auditMetaActive",
+        "boxHeaderTrackingActive",
+        "manageStatusActive"
+      ],
+      "reason": "Distinct domain concepts (member status vs box tracking status) and audit-history is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaCode", "speciesDetailCode"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite; speciesDetailCode is a retained Species hold."
+    },
+    {
+      "keys": ["auditMetaDate", "commonDate"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": [
+        "auditMetaEphyrae",
+        "ephyraeCountLabel",
+        "ephyraeFull",
+        "shareEphyrae"
+      ],
+      "reason": "Different Japanese (エフィラ数 for count label vs エフィラ) and audit-history is skipped for the action catalogue rewrite; pending product owner review."
+    },
+    {
+      "keys": ["auditMetaFilters", "overviewFilters"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaName", "taxonomyNameByLanguage"],
+      "reason": "Different Japanese (名前 vs 名称) and audit-history is skipped for the action catalogue rewrite; pending product owner review."
+    },
+    {
+      "keys": ["auditMetaNote", "moveDialogNote"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaOrganization", "auditObjectOrganization"],
+      "reason": "Both keys live in audit-history, skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaPolyps", "polypCountLabel", "polyps", "sharePolyps"],
+      "reason": "Different Japanese (ポリプ数 for count label vs ポリプ) and audit-history is skipped for the action catalogue rewrite; pending product owner review."
+    },
+    {
+      "keys": ["auditMetaStatus", "commonStatus"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaStrobilae", "shareStrobilae"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditMetaType", "donationType"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": [
+        "auditObjectBox",
+        "auditValueBox",
+        "commonBox",
+        "speciesStrainBoxColumn"
+      ],
+      "reason": "audit-history keys are skipped for the action catalogue rewrite; speciesStrainBoxColumn is an explicit Species retention hold (unused in source)."
+    },
+    {
+      "keys": ["auditObjectBoxInventoryInitialization", "commonBoxInventory"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditObjectProbe", "probeLegendProbe"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": [
+        "auditObjectSpecies",
+        "commonSpecies",
+        "speciesCreateRankSpecies"
+      ],
+      "reason": "Distinct semantic roles (species field label vs WoRMS taxonomic rank value) and audit-history is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditObjectStrain", "commonStrain"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditObjectUser", "commonMemberUser"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditSummaryBoxCreated", "createBoxSuccess"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": [
+        "auditValueActive",
+        "boxLifecycleStatusActive",
+        "profileDefaultOrganization"
+      ],
+      "reason": "Distinct domain concepts (box lifecycle state vs active working institution badge) and audit-history is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditValueInactive", "boxLifecycleStatusInactive"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditValueNo", "creationContinueNo"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["auditValueYes", "creationContinueYes"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["boxHeaderTracking", "pilotage"],
+      "reason": "Distinct contexts (top-level navigation tab identifier vs box-sheet tracking status prefix)."
+    },
+    {
+      "keys": ["confirmDetailTargetLocation", "moveDialogNewZone"],
+      "reason": "Different Japanese (新しい設置場所 vs 移動先の設置場所); pending product owner review."
+    },
+    {
+      "keys": ["createBoxNew", "createBoxTitle"],
+      "reason": "Different Japanese (新しい容器 vs 容器を作成); pending product owner review."
+    },
+    {
+      "keys": ["donationTypeDon", "speciesStrainOriginDonation"],
+      "reason": "speciesStrainOriginDonation is an explicit Species retention hold (provenance category vs exchange type)."
+    },
+    {
+      "keys": ["movementOrigin", "speciesStrainOrigin"],
+      "reason": "Different Japanese (移動元 vs 由来) and distinct domain meanings (movement origin vs strain provenance); pending product owner review."
+    },
+    {
+      "keys": ["pilotageActionsHeading", "profileActionsTitle"],
+      "reason": "profileActionsTitle lives in audit-history, skipped for the action catalogue rewrite."
+    },
+    {
+      "keys": ["speciesEditHistoricalNameCollision", "speciesEditNameExists"],
+      "reason": "Distinct API conflict codes with different follow-up actions, kept independent until wording review."
+    },
+    {
+      "keys": ["speciesStrainAddBox", "subcultureAddChild"],
+      "reason": "speciesStrainAddBox is an explicit Species retention hold (unused in source)."
+    },
+    {
+      "keys": ["subcultureAction", "subcultureTitle"],
+      "reason": "Different Japanese (移植する verb vs 移植 title noun); pending product owner review."
+    }
+  ]
+}

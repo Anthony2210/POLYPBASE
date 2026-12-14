@@ -448,11 +448,7 @@ export const auditHistory = {
     en: 'Access updated for {person}',
     ja: '{person}のアクセス権を変更しました',
   },
-  auditActionMemberInvitationResentFallbackText: {
-    fr: 'Invitation renvoyée',
-    en: 'Invitation resent',
-    ja: '招待を再送しました',
-  },
+
   auditActionMemberInvitationResentText: {
     fr: 'Invitation renvoyée à {person}',
     en: 'Invitation resent to {person}',
@@ -493,11 +489,7 @@ export const auditHistory = {
     en: 'Link changed for probe {probe}',
     ja: 'プローブ{probe}の関連付けを変更しました',
   },
-  auditActionProbeLinkUpdatedText: {
-    fr: 'Sonde {probe} associée à {location}',
-    en: 'Probe {probe} linked to {location}',
-    ja: 'プローブ{probe}を{location}に関連付けました',
-  },
+
   auditActionProbeReplacedText: {
     fr: 'Sonde {probe} remplacée',
     en: 'Probe {probe} replaced',
@@ -518,11 +510,7 @@ export const auditHistory = {
     en: 'Link saved for replacement probe {probe}',
     ja: '交換用プローブ{probe}の関連付けを記録しました',
   },
-  auditActionReplacementProbeLinkedText: {
-    fr: 'Sonde {probe} associée à {location}',
-    en: 'Probe {probe} linked to {location}',
-    ja: 'プローブ{probe}を{location}に関連付けました',
-  },
+
   auditActionScan: {
     fr: 'Scan enregistré',
     en: 'Scan saved',

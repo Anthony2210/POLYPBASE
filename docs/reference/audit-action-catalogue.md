@@ -18,8 +18,9 @@ reads the catalogue yet.
    headline; use `sentence_facts` when other facts belong on the detail line.
    If a headline fact may be absent, mark it optional and provide a
    `fallback_sentence_key` that uses only the required headline facts. Omit a
-   missing fact rather than supplying a blank or a guessed value. Add the FR,
-   EN, and JA headlines and alternatives to `frontend/src/i18n/sections/audit-history.ts`
+   missing fact rather than supplying a blank or a guessed value. Reuse an
+   existing headline key when the meaning and typed placeholders match. Add any
+   new FR, EN, and JA headlines and alternatives to `frontend/src/i18n/sections/audit-history.ts`
    and their review records to the matching status file. Follow the
    [i18n review workflow](terminology-i18n.md#frontend-review-workflow).
 3. Run `python scripts/check_audit_catalogue.py --write` from the root and commit

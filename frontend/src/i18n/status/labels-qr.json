@@ -16,23 +16,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "print": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "d674258167f2ecaeac28a61ba33209a88a239b2b4face5c40096f8c915b1be63",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "qrCode": {
     "fr": {
       "status": "validated",

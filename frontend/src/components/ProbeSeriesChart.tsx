@@ -158,7 +158,14 @@ export default function ProbeSeriesChart({
           index === 0 ||
           tick.x - ticks[index - 1].x >= MIN_TIME_TICK_SPACING_PX,
       );
-    return { x, y, timeTicks, valueTicks: y.ticks(height < 200 ? 3 : 5) };
+    // With no domain there is no data to scale: draw no y-axis ticks or labels
+    // rather than a fake 0 to 1 degree axis behind the empty state.
+    return {
+      x,
+      y,
+      timeTicks,
+      valueTicks: domain === null ? [] : y.ticks(height < 200 ? 3 : 5),
+    };
   }, [domain, height, locale, width, window.end, window.start]);
 
   // Paths depend on data and geometry only, so moving the cursor does not rebuild them.

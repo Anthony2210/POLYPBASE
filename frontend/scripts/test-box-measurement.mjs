@@ -90,8 +90,10 @@ test('biological salinity input permits the backend two-decimal precision indepe
   const app = readSource('../src/components/BoxPage.tsx');
   assert.match(
     app,
-    /inputMode="decimal"\s+step="0\.01"\s+placeholder=\{String\(SALINITY_STEP\)\}/,
+    /inputMode="decimal"\s+step="0\.01"\s+type="number"\s+id="measurement-salinity"/,
   );
+  // Empty stays blank: no numeric placeholder that could read as a real value.
+  assert.doesNotMatch(app, /placeholder=\{String\(SALINITY_STEP\)\}/);
 });
 
 function loadUtility(name, dependencies = {}) {

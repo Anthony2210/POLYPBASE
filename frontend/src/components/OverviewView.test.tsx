@@ -578,7 +578,7 @@ it('does not draw a chart if a historical zone series is missing, and retries th
   const error = await screen.findByRole('alert');
   expect(chartSnapshots.draws).toEqual([]);
   await userEvent.click(
-    within(error).getByRole('button', { name: props.t('overviewChartRetry') }),
+    within(error).getByRole('button', { name: props.t('commonRetry') }),
   );
   expect(loadChartBatch).toHaveBeenLastCalledWith(
     [20],
@@ -643,7 +643,7 @@ it('rejects a batch from a different window and retries only that chart', async 
   expect(error.textContent).toContain(props.t('overviewChartFailed'));
   await user.click(
     within(error).getByRole('button', {
-      name: props.t('overviewChartRetry'),
+      name: props.t('commonRetry'),
     }),
   );
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
@@ -952,7 +952,7 @@ it.each([false, true])(
     expect(
       Boolean(
         screen.queryByRole('button', {
-          name: props.t('overviewPlanningPrint'),
+          name: props.t('print'),
         }),
       ),
     ).toBe(admin);

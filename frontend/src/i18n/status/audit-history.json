@@ -1350,20 +1350,6 @@
       "source_sha256": "64a61a79b142615af12179667c2c1510bf34a685ea40ea42f3c909626e4c0b99"
     }
   },
-  "auditActionMemberInvitationResentFallbackText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "6ca3b8ddbeb6174852f58e73c86a6a4c29e7060f8cb2a07505f6cc4270b0ceab"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "6ca3b8ddbeb6174852f58e73c86a6a4c29e7060f8cb2a07505f6cc4270b0ceab"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "cf5a4cdcaabcb6606688cdc1c554c52c579bec05969a33b71d6f46350543b940"
-    }
-  },
   "auditActionMemberInvitationResentText": {
     "fr": {
       "status": "ai",
@@ -1476,20 +1462,6 @@
       "source_sha256": "4a4219572b4fcf57caa3acdde80c05e91e097ec498461fb40234b4d256ead5fc"
     }
   },
-  "auditActionProbeLinkUpdatedText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "ee00bbebb1230e53094ccf31dc0ef3654ef1b98e4a0e2085a3ddedf933c2e4c2"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "ee00bbebb1230e53094ccf31dc0ef3654ef1b98e4a0e2085a3ddedf933c2e4c2"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "dda6b374d59c907ad2878045dabf39ef277c2994f0746b014c678b401a83dff9"
-    }
-  },
   "auditActionProbeReplacedText": {
     "fr": {
       "status": "ai",
@@ -1544,20 +1516,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "e2af9378dfa7a4e2f541afb406dcb767cbcdf8409fd47481cb58eddaa3ea4d63"
-    }
-  },
-  "auditActionReplacementProbeLinkedText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "ee00bbebb1230e53094ccf31dc0ef3654ef1b98e4a0e2085a3ddedf933c2e4c2"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "ee00bbebb1230e53094ccf31dc0ef3654ef1b98e4a0e2085a3ddedf933c2e4c2"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "dda6b374d59c907ad2878045dabf39ef277c2994f0746b014c678b401a83dff9"
     }
   },
   "auditActionScan": {

@@ -608,7 +608,7 @@ export function LabLocationCreateDialog({
                 type="submit"
                 disabled={isSaving || !draft.name.trim()}
               >
-                {isSaving ? t('saving') : t('adminSaveZone')}
+                {isSaving ? t('saving') : t('commonSave')}
               </button>
             </footer>
           </form>
@@ -740,7 +740,7 @@ export function LabLocationEditRow({
               type="submit"
               disabled={isSaving || !draft.name.trim() || !form.hasChanges}
             >
-              {isSaving ? t('saving') : t('adminSaveZone')}
+              {isSaving ? t('saving') : t('commonSave')}
             </button>
           </form>
         </td>
