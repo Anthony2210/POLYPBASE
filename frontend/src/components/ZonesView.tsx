@@ -723,7 +723,7 @@ export function ZoneBoxesPage({
                             <button
                               className="zone-directory-box-open"
                               type="button"
-                              aria-label={`${t('openBox')} ${box.global_code}`}
+                              aria-label={`${t('commonOpen')} ${box.global_code}`}
                               onClick={() => onOpenBox(box.id)}
                             >
                               <span className="zone-directory-counts">

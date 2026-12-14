@@ -84,11 +84,6 @@ export const dna = {
     en: 'Remove this DNA validation? The evidence will remain in the history.',
     ja: 'DNAによる確認を取り消しますか？根拠資料は履歴に残ります。',
   },
-  dnaSave: {
-    fr: 'Enregistrer',
-    en: 'Save',
-    ja: '保存',
-  },
   dnaSaveError: {
     fr: 'Impossible d’enregistrer la validation ADN. Vérifiez le lien et réessayez.',
     en: 'Unable to save the DNA validation. Check the link and try again.',

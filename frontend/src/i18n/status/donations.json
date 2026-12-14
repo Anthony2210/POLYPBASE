@@ -254,21 +254,6 @@
       "source_sha256": "49555deed21fc8f38be0fbfa9320f4c0640c0c624521a2b644c8b8941090c424"
     }
   },
-  "donationForbidden": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "393de72c6ecd1d5503a3055ea920533c8a1dcfa6453ac2d96b1881b33b317188",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "393de72c6ecd1d5503a3055ea920533c8a1dcfa6453ac2d96b1881b33b317188"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "6808e5d88a214f1ce0e9020d20ceb8bc0666d4c9aee126849e419069208e2323"
-    }
-  },
   "donationHistoryChanged": {
     "fr": {
       "status": "validated",

@@ -1470,7 +1470,7 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
     'Aurelia aurita AUR',
     'no partial update',
   );
-  h.click(h.button('speciesEditReload'));
+  h.click(h.button('reloadAction'));
   assert.equal(h.input, undefined);
   assert.equal(
     h.env.requests.at(-1).path,
@@ -2359,7 +2359,7 @@ test('edit: a stale revision is a conflict requiring an explicit reload', async 
   });
   assert.match(h.text(), /speciesEditStale/);
   const reads = h.env.requests.length;
-  h.click(h.button('speciesEditReload'));
+  h.click(h.button('reloadAction'));
   assert.equal(h.input, undefined);
   assert.equal(h.env.requests.length, reads + 1);
   assert.equal(
@@ -4175,7 +4175,7 @@ test('the Species page offers no unsupported control and no mutation of strains 
   // own access-denial copy.
   assert.equal('speciesDetailLabel' in fr, false);
   assert.equal(
-    fr.speciesPageForbidden,
+    fr.commonAccessDenied,
     'Accès refusé. Merci de contacter un administrateur.',
   );
   assert.equal(fr.speciesDetailStrainsAndBoxes, 'Souches et boîtes');

@@ -1,7 +1,14 @@
 export const overview = {
-  overviewAnomalies: { fr: 'Anomalies', en: 'Anomalies', ja: '記録漏れ' },
-
-  overviewBySpecies: { fr: 'Par espèce', en: 'By species', ja: '種別' },
+  overviewAnomalies: {
+    fr: 'Anomalies',
+    en: 'Anomalies',
+    ja: '記録漏れ',
+  },
+  overviewBySpecies: {
+    fr: 'Par espèce',
+    en: 'By species',
+    ja: '種別',
+  },
   overviewByWeekday: {
     fr: 'Par jour prévu',
     en: 'By planned weekday',
@@ -22,13 +29,16 @@ export const overview = {
     en: 'Loading chart…',
     ja: 'グラフを読み込み中…',
   },
-  overviewChartRetry: { fr: 'Réessayer', en: 'Retry', ja: '再試行' },
   overviewChartTitle: {
     fr: 'Évolution des relevés',
     en: 'Record trend',
     ja: '測定記録の推移',
   },
-  overviewDone: { fr: 'Fait', en: 'Done', ja: '記録済み' },
+  overviewDone: {
+    fr: 'Fait',
+    en: 'Done',
+    ja: '記録済み',
+  },
   overviewEmpty: {
     fr: 'Aucune boîte vivante à afficher.',
     en: 'No living box to display.',
@@ -39,8 +49,16 @@ export const overview = {
     en: 'All species',
     ja: 'すべての種',
   },
-  overviewFilters: { fr: 'Filtres', en: 'Filters', ja: 'フィルター' },
-  overviewGroupBy: { fr: 'Regrouper', en: 'Group by', ja: 'グループ化' },
+  overviewFilters: {
+    fr: 'Filtres',
+    en: 'Filters',
+    ja: 'フィルター',
+  },
+  overviewGroupBy: {
+    fr: 'Regrouper',
+    en: 'Group by',
+    ja: 'グループ化',
+  },
   overviewHistoryFailed: {
     fr: 'Impossible de charger cette période. Le graphique conserve la dernière période chargée.',
     en: 'Could not load this period. The graph keeps the last loaded period.',
@@ -56,8 +74,11 @@ export const overview = {
     en: 'Retry loading',
     ja: '読み込みを再試行',
   },
-
-  overviewNoDay: { fr: 'Sans jour', en: 'No day', ja: '曜日なし' },
+  overviewNoDay: {
+    fr: 'Sans jour',
+    en: 'No day',
+    ja: '曜日なし',
+  },
   overviewNoGrouping: {
     fr: 'Aucun regroupement',
     en: 'No grouping',
@@ -83,7 +104,6 @@ export const overview = {
     en: 'Edit planning',
     ja: '記録予定を編集',
   },
-  overviewPlanningPrint: { fr: 'Imprimer', en: 'Print', ja: '印刷' },
   overviewPlanningPrintTitle: {
     fr: 'Planning des relevés',
     en: 'Weekly record schedule',
@@ -109,15 +129,31 @@ export const overview = {
     en: 'Search and filter',
     ja: '検索と絞り込み',
   },
-  overviewResetFilters: { fr: 'Réinitialiser', en: 'Reset', ja: 'リセット' },
+  overviewResetFilters: {
+    fr: 'Réinitialiser',
+    en: 'Reset',
+    ja: 'リセット',
+  },
   overviewSearchPlaceholder: {
     fr: 'Code, espèce ou emplacement',
     en: 'Code, species or location',
     ja: 'コード、種、または設置場所',
   },
-  overviewShowMore: { fr: 'Afficher plus', en: 'Show more', ja: 'さらに表示' },
-  overviewShowing: { fr: 'affichées', en: 'shown', ja: '表示中' },
-  overviewSort: { fr: 'Tri', en: 'Sort', ja: '並べ替え' },
+  overviewShowMore: {
+    fr: 'Afficher plus',
+    en: 'Show more',
+    ja: 'さらに表示',
+  },
+  overviewShowing: {
+    fr: 'affichées',
+    en: 'shown',
+    ja: '表示中',
+  },
+  overviewSort: {
+    fr: 'Tri',
+    en: 'Sort',
+    ja: '並べ替え',
+  },
   overviewSortNewest: {
     fr: 'Plus récent relevé',
     en: 'Latest reading',
@@ -128,5 +164,9 @@ export const overview = {
     en: 'Oldest reading',
     ja: '最も古い測定記録',
   },
-  overviewToRecord: { fr: 'À relever', en: 'To record', ja: '未記録' },
+  overviewToRecord: {
+    fr: 'À relever',
+    en: 'To record',
+    ja: '未記録',
+  },
 };

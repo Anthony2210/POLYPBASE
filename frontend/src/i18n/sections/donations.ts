@@ -84,11 +84,6 @@ export const donations = {
     en: 'No donation proposals',
     ja: '寄贈の提案はありません',
   },
-  donationForbidden: {
-    fr: 'Accès refusé. Merci de contacter un administrateur.',
-    en: 'Access denied. Please contact your administrator.',
-    ja: 'アクセス権がありません。管理者にお問い合わせください。',
-  },
   donationHistoryChanged: {
     fr: 'L’historique a changé. Vérifiez à nouveau la boîte et relisez son historique avant l’envoi.',
     en: 'The history changed. Check the box again and review its history before sending.',

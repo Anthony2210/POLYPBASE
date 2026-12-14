@@ -486,8 +486,8 @@ export default function OverviewView({
       <button
         type="button"
         className="icon-button overview-print-action"
-        aria-label={t('overviewPlanningPrint')}
-        title={t('overviewPlanningPrint')}
+        aria-label={t('print')}
+        title={t('print')}
         onClick={() => window.print()}
       >
         <Printer aria-hidden="true" />
@@ -917,7 +917,7 @@ function OverviewMiniChart({
                   className="secondary-button compact-button"
                   onClick={onRetryChart}
                 >
-                  {t('overviewChartRetry')}
+                  {t('commonRetry')}
                 </button>
               </div>
             ) : (

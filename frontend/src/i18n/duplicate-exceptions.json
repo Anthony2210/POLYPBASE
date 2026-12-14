@@ -50,10 +50,6 @@
       "reason": "audit-history keys are skipped for the action catalogue rewrite; adminProbeLocation is retained for the deferred probe phase."
     },
     {
-      "keys": ["adminSaveZone", "dnaSave", "speciesEditSubmit"],
-      "reason": "Baseline duplicate group before merging Save buttons into commonSave."
-    },
-    {
       "keys": ["adminTransferCurrentZone", "commonCurrentLocation"],
       "reason": "adminTransferCurrentZone is an explicit PR2 transfer retention hold (unused in source)."
     },
@@ -215,24 +211,12 @@
       "reason": "Different Japanese (飼育データの推移 vs 測定値の推移); pending product owner review."
     },
     {
-      "keys": ["commonBoxSearch", "shareSearch", "speciesCatalogSearch"],
-      "reason": "Baseline duplicate group before merging Search controls into commonBoxSearch."
-    },
-    {
-      "keys": ["commonRetry", "overviewChartRetry"],
-      "reason": "Baseline duplicate group before merging overviewChartRetry into commonRetry."
-    },
-    {
       "keys": ["confirmDetailTargetLocation", "moveDialogNewZone"],
       "reason": "Different Japanese (新しい設置場所 vs 移動先の設置場所); pending product owner review."
     },
     {
       "keys": ["createBoxNew", "createBoxTitle"],
       "reason": "Different Japanese (新しい容器 vs 容器を作成); pending product owner review."
-    },
-    {
-      "keys": ["donationForbidden", "speciesPageForbidden"],
-      "reason": "Baseline duplicate group before merging generic 403 messages into commonAccessDenied."
     },
     {
       "keys": ["donationTypeDon", "speciesStrainOriginDonation"],
@@ -247,24 +231,12 @@
       "reason": "Different Japanese (移動元 vs 由来) and distinct domain meanings (movement origin vs strain provenance); pending product owner review."
     },
     {
-      "keys": ["openBox", "organizationChoiceOpen"],
-      "reason": "Baseline duplicate group before merging Open actions into commonOpen."
-    },
-    {
       "keys": ["organizationMenuTitle", "profileActiveOrganization"],
       "reason": "Different Japanese (現在の機関 vs 所属機関); pending product owner review."
     },
     {
-      "keys": ["overviewPlanningPrint", "print"],
-      "reason": "Baseline duplicate group before merging overviewPlanningPrint into print."
-    },
-    {
       "keys": ["pilotageActionsHeading", "profileActionsTitle"],
       "reason": "profileActionsTitle lives in audit-history, skipped for the action catalogue rewrite."
-    },
-    {
-      "keys": ["reloadAction", "speciesEditReload"],
-      "reason": "Baseline duplicate group before merging speciesEditReload into reloadAction."
     },
     {
       "keys": ["speciesDetailStrains", "taxonomyStrains"],

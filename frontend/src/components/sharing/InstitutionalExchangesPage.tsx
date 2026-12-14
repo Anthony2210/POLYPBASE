@@ -88,7 +88,7 @@ function ReadError({
 }) {
   const key =
     error instanceof ApiError && error.status === 403
-      ? 'donationForbidden'
+      ? 'commonAccessDenied'
       : error instanceof ApiError && error.status === 404
         ? 'donationNotFound'
         : 'donationReadError';

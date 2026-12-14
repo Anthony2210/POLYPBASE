@@ -3974,7 +3974,7 @@ function OrganizationChoiceScreen({
                   <strong>{organization.name}</strong>
                   <small>{roleLabel}</small>
                 </span>
-                <span aria-hidden="true">{t('organizationChoiceOpen')}</span>
+                <span aria-hidden="true">{t('commonOpen')}</span>
               </button>
             );
           })}

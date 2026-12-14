@@ -84,23 +84,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "adminSaveZone": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "71dc74873e23107dfda512ec806b4cf4b98270b4937e2bcc4202b8a79359d6b5",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "71dc74873e23107dfda512ec806b4cf4b98270b4937e2bcc4202b8a79359d6b5",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "adminZoneName": {
     "fr": {
       "status": "validated",
@@ -285,23 +268,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "7c6fff45646ef3b4ee25c5ca7d88f5ffef8f37a5ff03b10f56c8510df7eae718",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "openBox": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "9fb440435a0466471535fbd53edeba3bfb5abf47f12a7890ef30b67606558a7e",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "9fb440435a0466471535fbd53edeba3bfb5abf47f12a7890ef30b67606558a7e",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "ed077f3d8125d60dca1979c7133601bd187d47c73ed9975028f677e49e709942",
       "reviewer": "japanese-reviewer"
     }
   },

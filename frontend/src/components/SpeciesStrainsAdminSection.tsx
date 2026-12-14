@@ -345,7 +345,7 @@ export default function SpeciesStrainsAdminSection({
           ) : null}
           <div className="box-inventory-filters species-admin-filters">
             <label className="box-inventory-search">
-              <span>{t('speciesCatalogSearch')}</span>
+              <span>{t('commonBoxSearch')}</span>
               <span className="box-inventory-search-control">
                 <Search aria-hidden="true" size={17} />
                 <input
@@ -1303,7 +1303,7 @@ export function SpeciesFormDialog({
     TranslationKey
   > = {
     open: 'speciesCreateShowExisting',
-    reload: 'speciesEditReload',
+    reload: 'reloadAction',
     without_reference: isEdit
       ? 'speciesEditWithoutReference'
       : 'speciesCreateWithoutReference',
@@ -1700,7 +1700,7 @@ export function SpeciesFormDialog({
                         ? 'saving'
                         : 'createBoxCreating'
                       : isEdit
-                        ? 'speciesEditSubmit'
+                        ? 'commonSave'
                         : 'speciesCreateSubmit',
                   )}
                 </button>

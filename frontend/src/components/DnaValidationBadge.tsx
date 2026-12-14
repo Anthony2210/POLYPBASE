@@ -423,7 +423,7 @@ export default function DnaValidationBadge({
                       )
                     }
                   >
-                    {t(busy ? 'saving' : 'dnaSave')}
+                    {t(busy ? 'saving' : 'commonSave')}
                   </button>
                 </footer>
               </form>

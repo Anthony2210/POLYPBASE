@@ -254,21 +254,6 @@
       "source_sha256": "4194881aef928acdd8ffd1a3e6df92e6bf7c820cfc68beac53b42452c4b2e5b4"
     }
   },
-  "dnaSave": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "71dc74873e23107dfda512ec806b4cf4b98270b4937e2bcc4202b8a79359d6b5",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "71dc74873e23107dfda512ec806b4cf4b98270b4937e2bcc4202b8a79359d6b5"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d"
-    }
-  },
   "dnaSaveError": {
     "fr": {
       "status": "validated",
