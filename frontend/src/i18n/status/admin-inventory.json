@@ -607,6 +607,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "boxInventoryLoadErrorTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6e85ab0aa40d670b42e782b51e8a8b131246be6dff86dc8d4626e1efb8cfff28"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6e85ab0aa40d670b42e782b51e8a8b131246be6dff86dc8d4626e1efb8cfff28"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bedd83097bcf6a5acad5e9f596a91d57a7e760dce0c6f9524c07b570e8dbeb10"
+    }
+  },
   "boxInventoryLocationAll": {
     "fr": {
       "status": "validated",
@@ -656,6 +670,34 @@
       "status": "validated",
       "source_sha256": "16837433443196b57199277283d81f9432152d4d389026deae3266b96bbe980d",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "boxInventoryNoBoxesText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "08a81736ca8485ae97b704f6046a07230092e9ece2cc7b19e62cdc0ae278c064"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "08a81736ca8485ae97b704f6046a07230092e9ece2cc7b19e62cdc0ae278c064"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "970a51ecf1c229b0b4f5ee6f5b2574d3f7c1a72df94b0f5e541b408a2b8fefb4"
+    }
+  },
+  "boxInventoryNoBoxesTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b1941cd32f9352f013b4b0c0dbca69454bb61cb38c21e01340eaaca4d328ea8a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b1941cd32f9352f013b4b0c0dbca69454bb61cb38c21e01340eaaca4d328ea8a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d734431ea80bdff9de828be9fe7dc65319fe9c6ee89b17751c7c7e5afc6ea8a9"
     }
   },
   "boxInventoryNoData": {

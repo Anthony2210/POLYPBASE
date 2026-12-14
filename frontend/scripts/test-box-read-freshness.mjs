@@ -803,7 +803,7 @@ for (const kind of ['wrapper', 'initial', 'recent', 'openBox']) {
     );
     assert.equal(h.state.data.boxDetails[7].status, 'inactive');
     assertZero(h);
-    assert.equal(h.state.error, undefined);
+    assert.equal(h.state.error ?? null, null);
   });
 }
 

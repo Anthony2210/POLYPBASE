@@ -697,7 +697,7 @@ test('all browser history writes use the helper and zone subview callbacks use c
   assert.equal(
     (
       source.match(
-        /onBack=\{\(\) => closeZoneSubview\(route\.zoneId as number\)\}/g,
+        /onBack=\{\(\) =>\s*closeZoneSubview\(route\.zoneId as number\)\s*\}/g,
       ) ?? []
     ).length,
     2,

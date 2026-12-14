@@ -108,6 +108,11 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     './ModalPortal': { default: Placeholder },
     './PolypbaseIcon': { default: Placeholder },
     './ZoneMovementHistory': { ZoneRecentMovements: Placeholder },
+    './states': {
+      EmptyState: Placeholder,
+      InlineError: Placeholder,
+      LoadingState: Placeholder,
+    },
     ...zoneImports,
   });
   const history = load(`${historySource}\nexport { MovementRows };`, {

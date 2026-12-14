@@ -1,12 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 
-import { apiGet } from '../api/client';
+import { ApiError, apiGet } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { BoxInventoryResponse, UserProfile } from '../types';
 import BoxInventoryAdminSection from './BoxInventoryAdminSection';
 
-vi.mock('../api/client', () => ({ apiGet: vi.fn() }));
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  return { ...actual, apiGet: vi.fn() };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
 const response: BoxInventoryResponse = {
   count: 1,
@@ -119,4 +127,150 @@ it('keeps the species name as plain text when no page can be resolved', async ()
 
   expect(await screen.findByText('Aurelia aurita')).toBeDefined();
   expect(screen.queryByRole('link', { name: 'Aurelia aurita' })).toBeNull();
+});
+
+const emptyResponse: BoxInventoryResponse = {
+  ...response,
+  count: 0,
+  results: [],
+};
+
+function renderInventory() {
+  return render(
+    <BoxInventoryAdminSection
+      language="fr"
+      profile={profile}
+      onAssignLocation={async () => {}}
+      onBatchQualify={async () => ({
+        requested_count: 0,
+        success_count: 0,
+        failure_count: 0,
+        active_with_location_count: 0,
+        active_without_location_count: 0,
+        successes: [],
+        failures: [],
+      })}
+      onDeactivate={async () => {}}
+      onOpenBox={vi.fn()}
+      onOpenZone={vi.fn()}
+      onOpenMemberSpecies={vi.fn()}
+      onQualify={async () => {}}
+      onReactivate={async () => {}}
+      t={createTranslator('fr')}
+      zones={[]}
+    />,
+  );
+}
+
+it('keeps previous rows visible while filtering and shows stale-data banner on refresh failure', async () => {
+  let resolveSecond: ((value: BoxInventoryResponse) => void) | null = null;
+  let rejectSecond: ((reason?: unknown) => void) | null = null;
+  vi.mocked(apiGet)
+    .mockResolvedValueOnce(response)
+    .mockImplementationOnce(
+      () =>
+        new Promise<BoxInventoryResponse>((resolve, reject) => {
+          resolveSecond = resolve;
+          rejectSecond = reject;
+        }),
+    )
+    .mockResolvedValueOnce(response);
+
+  renderInventory();
+  expect(await screen.findByText('Aurelia aurita')).toBeDefined();
+
+  // Change status filter: previous row stays visible while the new request is in flight.
+  fireEvent.change(screen.getByLabelText('Statut'), {
+    target: { value: 'inactive' },
+  });
+  expect(screen.getByText('Aurelia aurita')).toBeDefined();
+  expect(
+    screen.getByText('Aurelia aurita').closest('[aria-busy="true"]'),
+  ).not.toBeNull();
+
+  // Refresh fails: keep displayed row and show StaleDataBanner with HH:MM + Réessayer.
+  await act(async () => {
+    rejectSecond?.(new ApiError(500, 'Server down'));
+  });
+  expect(screen.getByText('Aurelia aurita')).toBeDefined();
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toMatch(/La liste affichée date de \d{2}:\d{2}/);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+  expect(await screen.findByText('Aurelia aurita')).toBeDefined();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(resolveSecond).not.toBeNull();
+});
+
+it('distinguishes filtered empty state with Clear filters from truly empty inventory', async () => {
+  vi.mocked(apiGet)
+    .mockResolvedValueOnce(emptyResponse)
+    .mockResolvedValueOnce(emptyResponse)
+    .mockResolvedValueOnce(response);
+
+  renderInventory();
+
+  // Truly empty inventory (no filters): no "Effacer les filtres" button.
+  expect(
+    await screen.findByText('Aucune boîte dans l’inventaire'),
+  ).toBeDefined();
+  expect(
+    screen.queryByRole('button', { name: 'Effacer les filtres' }),
+  ).toBeNull();
+
+  // Apply a filter that yields 0 rows: distinct filtered empty state + "Effacer les filtres".
+  fireEvent.change(screen.getByLabelText('Statut'), {
+    target: { value: 'inactive' },
+  });
+  expect(
+    await screen.findByText('Aucune boîte ne correspond à ces filtres'),
+  ).toBeDefined();
+  const clearButton = screen.getByRole('button', {
+    name: 'Effacer les filtres',
+  });
+  fireEvent.click(clearButton);
+
+  expect(await screen.findByText('Aurelia aurita')).toBeDefined();
+});
+
+it('shows InlineError on initial load failure and retries cleanly', async () => {
+  vi.mocked(apiGet)
+    .mockRejectedValueOnce(new ApiError(500, 'Erreur serveur'))
+    .mockResolvedValueOnce(response);
+
+  renderInventory();
+
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Inventaire indisponible');
+  expect(alert.textContent).toContain('Erreur serveur');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+  expect(await screen.findByText('Aurelia aurita')).toBeDefined();
+});
+
+it('never hides a box with 0 polyps and 0 ephyrae behind an empty state', async () => {
+  vi.mocked(apiGet).mockResolvedValueOnce({
+    ...response,
+    results: [
+      {
+        ...response.results[0],
+        latest_measurement: {
+          measured_on: '2026-01-10',
+          polyp_count: 0,
+          ephyrae_count: 0,
+          strobilae_count: 0,
+        },
+        current_polyp_state: {
+          polyp_count: 0,
+          revision: 'zero',
+          source: 'measurement',
+        },
+      },
+    ],
+  });
+
+  renderInventory();
+  expect(await screen.findByText('Aurelia aurita')).toBeDefined();
+  expect(screen.queryByText('Aucune boîte dans l’inventaire')).toBeNull();
+  expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(2);
 });
