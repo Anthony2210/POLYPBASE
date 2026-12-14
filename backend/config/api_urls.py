@@ -96,7 +96,10 @@ from apps.measurements.import_api import (
     MeasurementImportReceiptAPIView,
     MeasurementImportSourceAPIView,
 )
-from apps.organizations.api_views import OrganizationDetailAPIView
+from apps.organizations.api_views import (
+    InstitutionSettingsAPIView,
+    OrganizationDetailAPIView,
+)
 from apps.sharing.api_views import (
     BoxShareDetailAPIView,
     BoxShareInvitationReissueAPIView,
@@ -505,6 +508,11 @@ urlpatterns = [
         "organizations/<int:pk>/",
         OrganizationDetailAPIView.as_view(),
         name="api_organization_detail",
+    ),
+    path(
+        "institution/settings/",
+        InstitutionSettingsAPIView.as_view(),
+        name="api_institution_settings",
     ),
     path(
         "taxonomy/references/",

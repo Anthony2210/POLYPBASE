@@ -128,6 +128,9 @@ def _classification(log):
         "box_dna_validation_revoked": "box_dna_validation_revoked",
         "box_planned_weekday_updated": "box_planned_weekday_updated",
         "box_movement_correction": "box_movement_corrected",
+        "institution_temperature_thresholds_updated": (
+            "institution_temperature_thresholds_updated"
+        ),
     }
     event = metadata.get("event")
     if isinstance(event, str) and event in event_codes:
@@ -351,6 +354,8 @@ DETAIL_FIELDS = {
         "salinite_psu",
         "temperature_consigne",
         "capacite",
+        "temperature_watch_threshold_c",
+        "temperature_out_threshold_c",
     },
     "accounts": {"role", "acces_actif", "is_responsable"},
     "exports": {"box_count", "measurement_count", "week_count"},
