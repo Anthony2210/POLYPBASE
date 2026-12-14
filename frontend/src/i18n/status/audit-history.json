@@ -1322,6 +1322,34 @@
       "source_sha256": "7d87d7df66b8fa7aa9f053a003bc4910b827826675fd9b47636ebbb1973c28b4"
     }
   },
+  "auditActionMemberAccessRestoredFallbackText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6800d41986e2521b808daa049a0dc14eccb86f7dcb9559a8058358d3a09bd652"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6800d41986e2521b808daa049a0dc14eccb86f7dcb9559a8058358d3a09bd652"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7aab87d0257a9e146978e72997e8409020668460a1f70b0cd99d91a0535798f5"
+    }
+  },
+  "auditActionMemberAccessRestoredText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "34139c67fed02083c5d725974d23edb43c1aebe904d97a3f6c9e810ed2b98b5e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "34139c67fed02083c5d725974d23edb43c1aebe904d97a3f6c9e810ed2b98b5e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "850aa6b176cb2f197f9e65309348ce30e6d7d90fd83f7c645e421ade3eaaabbb"
+    }
+  },
   "auditActionMemberAccessUpdatedFallbackText": {
     "fr": {
       "status": "ai",

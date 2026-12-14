@@ -12,15 +12,23 @@ from .models import Box, BoxLocalIdAlias
 _IDENTITY_FIELDS = ("id", "organization_id", "merged_into_id")
 
 
-def _canonical_ids(queryset, sources):
-    """Resolve a batch, loading only missing merge hops inside the caller's scope."""
-    nodes = {row["id"]: row for row in queryset.filter(pk__in=sources).values(*_IDENTITY_FIELDS)}
+def canonical_box_ids(queryset, sources):
+    """Resolve Box IDs through explicit merges inside the caller's scoped queryset."""
+    nodes = {
+        row["id"]: row
+        for row in queryset.filter(pk__in=sources).values(*_IDENTITY_FIELDS)
+    }
     frontier = set(nodes)
     while frontier:
-        missing = {nodes[pk]["merged_into_id"] for pk in frontier} - {None} - nodes.keys()
+        missing = (
+            {nodes[pk]["merged_into_id"] for pk in frontier} - {None} - nodes.keys()
+        )
         if not missing:
             break
-        loaded = {row["id"]: row for row in queryset.filter(pk__in=missing).values(*_IDENTITY_FIELDS)}
+        loaded = {
+            row["id"]: row
+            for row in queryset.filter(pk__in=missing).values(*_IDENTITY_FIELDS)
+        }
         nodes.update(loaded)
         frontier = set(loaded)
 
@@ -50,7 +58,7 @@ def resolve_box_identity(queryset, pk):
     source = get_object_or_404(queryset, pk=pk)
     if source.merged_into_id is None:
         return source
-    targets = _canonical_ids(queryset, {pk})
+    targets = canonical_box_ids(queryset, {pk})
     if pk not in targets:
         raise Http404("No Box matches the given query.")
     return get_object_or_404(queryset, pk=targets[pk])
@@ -64,10 +72,16 @@ def _resolve_box_local_id_targets(queryset, codes):
     Multiple claims are valid only when all explicitly reach the same terminal.
     No historical code, alias source or audit row is rewritten.
     """
-    codes = {code for code in codes if isinstance(code, str) and code and code == code.strip()}
+    codes = {
+        code
+        for code in codes
+        if isinstance(code, str) and code and code == code.strip()
+    }
     if not codes:
         return {}
-    aliases = list(BoxLocalIdAlias.objects.filter(code__in=codes).values_list("code", "box_id"))
+    aliases = list(
+        BoxLocalIdAlias.objects.filter(code__in=codes).values_list("code", "box_id")
+    )
     claims = defaultdict(set)
     for code, source in aliases:
         claims[code].add(source)
@@ -79,7 +93,7 @@ def _resolve_box_local_id_targets(queryset, codes):
             if code in codes:
                 claims[code].add(source)
     sources = {source for owners in claims.values() for source in owners}
-    canonical = _canonical_ids(queryset, sources)
+    canonical = canonical_box_ids(queryset, sources)
     resolved = {}
     for code, owners in claims.items():
         targets = {canonical.get(source) for source in owners}
@@ -114,13 +128,20 @@ def box_local_id_search_ids(queryset, search):
     """
     aliases = BoxLocalIdAlias.objects.filter(code__icontains=search)
     candidates = queryset.filter(
-        Q(global_code__icontains=search) | Q(previous_global_code__icontains=search)
+        Q(global_code__icontains=search)
+        | Q(previous_global_code__icontains=search)
         | Q(pk__in=Subquery(aliases.values("box_id")))
     )
     codes = set()
-    for current, previous in candidates.values_list("global_code", "previous_global_code"):
+    for current, previous in candidates.values_list(
+        "global_code", "previous_global_code"
+    ):
         for code in (current, previous):
             if code and search.casefold() in code.casefold():
                 codes.add(code)
-    codes.update(aliases.filter(box_id__in=Subquery(queryset.values("pk"))).values_list("code", flat=True))
+    codes.update(
+        aliases.filter(box_id__in=Subquery(queryset.values("pk"))).values_list(
+            "code", flat=True
+        )
+    )
     return set(_resolve_box_local_id_targets(queryset, codes).values())

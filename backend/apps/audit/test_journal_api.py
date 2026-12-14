@@ -1,9 +1,14 @@
 import json
 from datetime import datetime, timezone as datetime_timezone
+from io import StringIO
+from time import perf_counter
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -197,6 +202,64 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(wrong_org.status_code, 403)
         self.assertFalse(AuditJournalProjection.objects.filter(audit=foreign).exists())
 
+    def test_projection_management_command_is_scoped_and_idempotent(self):
+        self._log(description="Local row one")
+        self._log(description="Local row two")
+        foreign = self._log(
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            description="Foreign row",
+            user=self.foreign_member,
+        )
+
+        output = StringIO()
+        call_command(
+            "project_audit_journal",
+            organization_id=self.organization.pk,
+            stdout=output,
+        )
+        self.assertEqual(
+            AuditJournalProjection.objects.filter(
+                audit__organization=self.organization
+            ).count(),
+            2,
+        )
+        self.assertFalse(AuditJournalProjection.objects.filter(audit=foreign).exists())
+        self.assertIn("Total rows processed: 2", output.getvalue())
+
+        output = StringIO()
+        call_command(
+            "project_audit_journal",
+            organization_id=self.organization.pk,
+            stdout=output,
+        )
+        self.assertIn("Total rows processed: 0", output.getvalue())
+        self.assertEqual(AuditJournalProjection.objects.count(), 2)
+
+    def test_management_command_projects_a_synthetic_history_in_batches(self):
+        row_count = 2500
+        for index in range(row_count):
+            self._log(description=f"Synthetic history row {index}")
+
+        started = perf_counter()
+        call_command(
+            "project_audit_journal",
+            organization_id=self.organization.pk,
+            stdout=StringIO(),
+        )
+        elapsed = perf_counter() - started
+
+        self.assertEqual(
+            AuditJournalProjection.objects.filter(
+                audit__organization=self.organization
+            ).count(),
+            row_count,
+        )
+        print(
+            f"Synthetic audit journal projection: {row_count} rows in "
+            f"{elapsed:.3f}s (isolated SQLite)."
+        )
+
     def test_author_and_target_person_names_require_institution_membership(self):
         outsider_row = self._log(
             description="Out-of-scope author",
@@ -266,7 +329,8 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(len(all_rows), 1)
         page = self._admin_get("?period=all&limit=1")
         self.assertTrue(page.json()["has_more"])
-        self.assertEqual(page.json()["next_offset"], 1)
+        self.assertTrue(page.json()["next_cursor"])
+        self.assertNotIn("next_offset", page.json())
 
         recorded_type = self._admin_get(
             "?period=all&type=biological_measurement_recorded"
@@ -384,6 +448,72 @@ class AuditJournalApiTests(TestCase):
             included_today.created_at.isoformat(),
             {row["created_at"] for row in seven_days["results"]},
         )
+
+    def test_cursor_pagination_is_stable_when_a_new_row_arrives(self):
+        self._log(
+            description="Oldest row",
+            metadata={"valeurs": {"note": "oldest"}},
+            created_at=datetime(2026, 12, 1, 12, tzinfo=datetime_timezone.utc),
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Biological measurement recorded",
+            metadata={"valeurs": {"polypes": 0}},
+            created_at=datetime(2026, 12, 2, 12, tzinfo=datetime_timezone.utc),
+        )
+        newest = self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-02",
+            metadata={"modifications": {"polypes": {"avant": 2, "apres": 0}}},
+            created_at=datetime(2026, 12, 2, 12, tzinfo=datetime_timezone.utc),
+        )
+
+        first_page = self._admin_get("?period=all&limit=1").json()
+        self.assertEqual(
+            first_page["results"][0]["action_code"],
+            "biological_measurement_corrected",
+        )
+        cursor_payload = signing.loads(
+            first_page["next_cursor"], salt="audit.journal.cursor.v1"
+        )
+        self.assertEqual(set(cursor_payload), {"created_at", "audit_key"})
+        self.assertNotIn(newest.pk, cursor_payload.values())
+        self._log(
+            description="Inserted between pages",
+            metadata={"valeurs": {"note": "inserted"}},
+            created_at=datetime(2026, 12, 4, 12, tzinfo=datetime_timezone.utc),
+        )
+
+        cursor = first_page["next_cursor"]
+        second_response = self._admin_get(
+            "?" + urlencode({"period": "all", "limit": 1, "cursor": cursor})
+        )
+        self.assertEqual(second_response.status_code, 200, second_response.content)
+        second_page = second_response.json()
+        third_page = self._admin_get(
+            "?"
+            + urlencode(
+                {
+                    "period": "all",
+                    "limit": 1,
+                    "cursor": second_page["next_cursor"],
+                }
+            )
+        ).json()
+        returned_codes = [
+            first_page["results"][0]["action_code"],
+            second_page["results"][0]["action_code"],
+            third_page["results"][0]["action_code"],
+        ]
+        self.assertEqual(
+            returned_codes,
+            [
+                "biological_measurement_corrected",
+                "biological_measurement_recorded",
+                GENERIC_ACTION,
+            ],
+        )
+        self.assertEqual(second_page["total_count"], 4)
 
     def test_technical_rows_are_never_projected_into_either_journal(self):
         for action, kind, description in (
@@ -555,6 +685,37 @@ class AuditJournalApiTests(TestCase):
         self.assertNotIn("description", row)
         self.assertNotIn("id", row)
 
+    def test_location_projection_prefers_event_time_name_then_scoped_current_name(self):
+        event_time = self._log(
+            description="Historical location action",
+            metadata={
+                "to_thermal_zone_id": self.location.pk,
+                "to_thermal_zone_name": "Cabinet before rename",
+                "valeurs": {"nouvelle_zone": "Cabinet before rename"},
+            },
+        )
+        fallback = self._log(
+            description="Location without stored name",
+            metadata={"thermal_zone_id": self.location.pk},
+        )
+        self.location.name = "Cabinet after rename"
+        self.location.save(update_fields=["name"])
+
+        rows = self._results(self._admin_get("?period=all"))
+        by_time = {row["created_at"]: row for row in rows}
+        self.assertEqual(
+            by_time[event_time.created_at.isoformat()]["location"],
+            "Cabinet before rename",
+        )
+        self.assertEqual(
+            by_time[fallback.created_at.isoformat()]["location"],
+            "Cabinet after rename",
+        )
+        self.assertEqual(
+            len(self._results(self._admin_get("?period=all&search=before%20rename"))),
+            1,
+        )
+
     def test_box_link_uses_current_public_code_and_preserves_former_code(self):
         log = self._log(object_id="JRN-OLD-1.001", description="Historical box action")
         row = self._results(self._admin_get("?period=all"))[0]
@@ -569,6 +730,80 @@ class AuditJournalApiTests(TestCase):
         )
         self.assertNotIn('"id"', json.dumps(row))
         self.assertTrue(AuditJournalProjection.objects.filter(audit=log).exists())
+
+    def test_merged_box_rows_link_to_the_canonical_box(self):
+        source = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="JRN-MRG-1.001",
+            box_number="002",
+            status=Box.Status.INACTIVE,
+        )
+        first_log = self._log(object_id=source.global_code)
+        first_row = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(first_row["box"]["code"], source.global_code)
+
+        Box.objects.filter(pk=source.pk).update(merged_into=self.box)
+        second_source = Box.objects.create(
+            organization=self.organization,
+            strain=self.box.strain,
+            global_code="JRN-MRG-1.002",
+            box_number="003",
+            status=Box.Status.INACTIVE,
+        )
+        Box.objects.filter(pk=second_source.pk).update(merged_into=self.box)
+        second_log = self._log(object_id=second_source.global_code)
+
+        rows = self._results(self._admin_get("?period=all"))
+        by_time = {row["created_at"]: row for row in rows}
+        for log, former in (
+            (first_log, source.global_code),
+            (second_log, second_source.global_code),
+        ):
+            with self.subTest(former=former):
+                self.assertEqual(
+                    by_time[log.created_at.isoformat()]["box"],
+                    {
+                        "code": self.box.global_code,
+                        "href": f"/boxes/{self.box.global_code}",
+                        "formerly": former,
+                        "species": "Aurelia fixture",
+                    },
+                )
+
+    def test_restored_access_and_alert_resolution_have_specific_safe_actions(self):
+        restored = self._log(
+            action=AuditLog.Action.UPDATE,
+            object_type="account",
+            object_id="member-account",
+            description="Member access restored",
+            metadata={"user_id": self.member.pk},
+            user=self.admin,
+        )
+        alert = self._log(
+            action=AuditLog.Action.UPDATE,
+            object_type="alert",
+            object_id="99123",
+            description="Alert resolved: private synthetic alert message",
+            metadata={"alert_id": 99123, "alert_type": "temperature"},
+            user=self.member,
+        )
+
+        response = self._admin_get("?period=all").json()
+        rows = {row["created_at"]: row for row in response["results"]}
+        restored_row = rows[restored.created_at.isoformat()]
+        alert_row = rows[alert.created_at.isoformat()]
+        self.assertEqual(restored_row["action_code"], "member_access_restored")
+        self.assertEqual(
+            restored_row["sentence_key"], "auditActionMemberAccessRestoredText"
+        )
+        self.assertEqual(restored_row["facts"], {"person": "Mina Member"})
+        self.assertEqual(alert_row["action_code"], "alert_resolved")
+        self.assertEqual(alert_row["facts"], {})
+        self.assertEqual(alert_row["sentence_key"], "auditSummaryAlertResolved")
+        serialized = json.dumps(response)
+        self.assertNotIn("private synthetic alert message", serialized)
+        self.assertNotIn("99123", serialized)
 
     def test_legacy_fixture_patterns_classify_only_to_catalogue_or_generic(self):
         cases = load_legacy_audit_cases()
@@ -592,7 +827,7 @@ class AuditJournalApiTests(TestCase):
             "member-create": "member_access_created",
             "legacy-correction-box-row": "historical_record_reassigned",
             "transfer-v1-import": "box_transfer_imported",
-            "legacy-alert-resolved": GENERIC_ACTION,
+            "legacy-alert-resolved": "alert_resolved",
         }
         for label, code in expected.items():
             with self.subTest(label=label):

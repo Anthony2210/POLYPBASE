@@ -443,6 +443,16 @@ export const auditHistory = {
     en: 'Access created for {person}',
     ja: '{person}のアクセス権を作成しました',
   },
+  auditActionMemberAccessRestoredFallbackText: {
+    fr: 'Accès rétabli',
+    en: 'Access restored',
+    ja: 'アクセス権を復元しました',
+  },
+  auditActionMemberAccessRestoredText: {
+    fr: 'Accès rétabli pour {person}',
+    en: 'Access restored for {person}',
+    ja: '{person}のアクセス権を復元しました',
+  },
   auditActionMemberAccessUpdatedFallbackText: {
     fr: 'Accès modifié',
     en: 'Access updated',

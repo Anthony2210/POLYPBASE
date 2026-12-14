@@ -1,12 +1,14 @@
 """Authorized catalogue projections for the administration and personal journals."""
 
+import re
 from datetime import date, datetime, time, timedelta
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from urllib.parse import quote
-
+from django.core import signing
 from django.db.models import Count, Q
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -28,10 +30,13 @@ from .journal_projection import (
     GENERIC_ACTION,
     _safe_box_code,
     _safe_text,
+    _canonical_boxes_by_id,
     ensure_journal_projections,
 )
 
 MANIFEST = load_manifest()
+CURSOR_SALT = "audit.journal.cursor.v1"
+CURSOR_ID_SALT = "audit.journal.cursor.id.v1"
 GROUPS = MANIFEST["groups"]
 VISIBLE_CODES = {
     code: action
@@ -184,6 +189,50 @@ def _catalogue_types(journal, counts):
     return result
 
 
+def _cursor_identifier(audit_id):
+    return salted_hmac(CURSOR_ID_SALT, str(audit_id), algorithm="sha256").hexdigest()
+
+
+def _encode_cursor(audit):
+    return signing.dumps(
+        {
+            "created_at": audit.created_at.isoformat(),
+            "audit_key": _cursor_identifier(audit.pk),
+        },
+        salt=CURSOR_SALT,
+    )
+
+
+def _decode_cursor(value):
+    if not value:
+        return None
+    if len(value) > 512:
+        raise ValidationError({"cursor": "Invalid journal cursor."})
+    try:
+        payload = signing.loads(value, salt=CURSOR_SALT)
+        created_at = datetime.fromisoformat(payload["created_at"])
+        audit_key = payload["audit_key"]
+    except (signing.BadSignature, KeyError, TypeError, ValueError):
+        raise ValidationError({"cursor": "Invalid journal cursor."}) from None
+    if (
+        not timezone.is_aware(created_at)
+        or not isinstance(audit_key, str)
+        or re.fullmatch(r"[0-9a-f]{64}", audit_key) is None
+    ):
+        raise ValidationError({"cursor": "Invalid journal cursor."})
+    return created_at, audit_key
+
+
+def _cursor_audit_id(queryset, created_at, audit_key):
+    candidates = queryset.filter(audit__created_at=created_at).values_list(
+        "audit_id", flat=True
+    )
+    for audit_id in candidates.iterator(chunk_size=500):
+        if constant_time_compare(_cursor_identifier(audit_id), audit_key):
+            return audit_id
+    raise ValidationError({"cursor": "Invalid journal cursor."})
+
+
 def _safe_comparison(value):
     if not isinstance(value, dict) or value.get("available") is not True:
         return {"available": False, "label_key": "auditComparisonUnavailable"}
@@ -194,7 +243,7 @@ def _safe_comparison(value):
     }
 
 
-def _row_projection(projection, *, request, organization_id):
+def _row_projection(projection, *, request, organization_id, canonical_boxes):
     log = projection.audit
     action = ACTIONS.get(projection.action_code)
     facts = dict(projection.facts or {})
@@ -224,7 +273,7 @@ def _row_projection(projection, *, request, organization_id):
         person = {"label_key": "auditPersonUnknownAuthor"}
 
     box_payload = None
-    box = projection.box
+    box = canonical_boxes.get(projection.box_id)
     if box is not None and box.organization_id == organization_id:
         current_code = _safe_box_code(box.global_code)
         if current_code:
@@ -301,7 +350,10 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         raise ValidationError({"search": "Search is limited to 200 characters."})
     shortcut = params.get("shortcut", "all")
     types = _parse_types(params.get("type", ""))
-    limit, offset = parse_audit_pagination(params)
+    if "offset" in params:
+        raise ValidationError({"offset": "Use cursor pagination instead of offset."})
+    limit, _ = parse_audit_pagination(params)
+    cursor = _decode_cursor(params.get("cursor"))
 
     base = _base_projection_queryset(
         organization_id=organization_id,
@@ -329,29 +381,45 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         base = base.filter(action_code__in=types)
 
     total_count = base.count()
+    page_queryset = base
+    if cursor is not None:
+        cursor_created_at, cursor_audit_key = cursor
+        cursor_audit_id = _cursor_audit_id(base, cursor_created_at, cursor_audit_key)
+        page_queryset = page_queryset.filter(
+            Q(audit__created_at__lt=cursor_created_at)
+            | Q(
+                audit__created_at=cursor_created_at,
+                audit_id__lt=cursor_audit_id,
+            )
+        )
     page = list(
-        base.select_related(
+        page_queryset.select_related(
             "audit__user",
             "box__strain__species",
-        ).order_by("-audit__created_at", "-audit_id")[offset : offset + limit + 1]
+        ).order_by("-audit__created_at", "-audit_id")[: limit + 1]
     )
     has_more = len(page) > limit
     page = page[:limit]
+    canonical_boxes = _canonical_boxes_by_id(
+        (projection.box_id for projection in page),
+        organization_id=organization_id,
+    )
     results = [
         _row_projection(
             projection,
             request=request,
             organization_id=organization_id,
+            canonical_boxes=canonical_boxes,
         )
         for projection in page
     ]
+    next_cursor = _encode_cursor(page[-1].audit) if has_more and page else None
     response = {
         "results": results,
         "limit": limit,
-        "offset": offset,
         "total_count": total_count,
         "has_more": has_more,
-        "next_offset": offset + len(results) if has_more else None,
+        "next_cursor": next_cursor,
         "period": period,
         "timezone": display_zone.key,
         "types": type_options,

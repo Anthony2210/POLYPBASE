@@ -5,6 +5,7 @@ import re
 
 from django.db.models import Q
 
+from apps.cultures.identity_resolution import canonical_box_ids
 from apps.cultures.models import Box, ThermalZone
 from apps.accounts.identity import full_user_display_name
 
@@ -43,7 +44,7 @@ class ProjectionInput:
     search_text: str
     author_name: str
     box: Box | None
-    location: ThermalZone | None
+    location: str | None
     legacy_import: bool = False
 
 
@@ -244,6 +245,7 @@ def _classification(log):
             "Member access created": "member_access_created",
             "Member invitation resent": "member_invitation_resent",
             "Member access updated": "member_access_updated",
+            "Member access restored": "member_access_restored",
             "Institution Responsable granted by platform": "manager_privilege_granted",
             "Institution Responsable revoked by platform": "manager_privilege_revoked",
             "Institution Responsable relinquished": "manager_privilege_relinquished",
@@ -251,8 +253,7 @@ def _classification(log):
         }
         if description == "Password reset from the login page":
             return "password_reset"
-        if description == "Member access restored":
-            return "legacy_generic"
+
         if description in account_codes:
             return account_codes[description]
 
@@ -303,8 +304,12 @@ def _classification(log):
             return "shared_box_data_served"
         if description in share_codes:
             return share_codes[description]
-    if kind == "alert" and description.startswith("Alert resolved: "):
-        return GENERIC_ACTION
+    if (
+        action == "update"
+        and kind == "alert"
+        and description.startswith("Alert resolved: ")
+    ):
+        return "alert_resolved"
 
     taxonomy = _taxonomy_code(action, kind, description)
     if taxonomy:
@@ -538,11 +543,56 @@ def _resolve_box(log, boxes_by_code, boxes_by_id):
     return None
 
 
-def _resolve_location(log, zones_by_id, box):
-    zone_id = _zone_id(_metadata(log))
-    if zone_id and zone_id in zones_by_id:
-        return zones_by_id[zone_id]
+def _event_location_name(metadata, zone_id):
+    values = metadata.get("valeurs")
+    values = values if isinstance(values, dict) else {}
+    modifications = metadata.get("modifications")
+    modifications = modifications if isinstance(modifications, dict) else {}
+    candidates = []
+    for id_key, name_keys, value_keys in (
+        (
+            "to_thermal_zone_id",
+            ("to_thermal_zone_name",),
+            ("nouvelle_zone", "emplacement"),
+        ),
+        (
+            "thermal_zone_id",
+            ("thermal_zone_name", "location_name"),
+            ("emplacement", "nouvelle_zone", "nom"),
+        ),
+        (
+            "zone_id",
+            ("zone_name", "location_name"),
+            ("emplacement", "nouvelle_zone", "nom"),
+        ),
+        (
+            "from_thermal_zone_id",
+            ("from_thermal_zone_name",),
+            ("ancienne_zone",),
+        ),
+    ):
+        if metadata.get(id_key) != zone_id:
+            continue
+        candidates.extend(metadata.get(key) for key in name_keys)
+        candidates.extend(values.get(key) for key in value_keys)
+        for key in value_keys:
+            change = modifications.get(key)
+            if isinstance(change, dict):
+                candidates.extend((change.get("apres"), change.get("after")))
+    for candidate in candidates:
+        name = _safe_text(candidate, maximum=120)
+        if name:
+            return name
     return None
+
+
+def _resolve_location(log, zones_by_id, box):
+    metadata = _metadata(log)
+    zone_id = _zone_id(metadata)
+    zone = zones_by_id.get(zone_id)
+    if zone is None:
+        return None
+    return _event_location_name(metadata, zone_id) or _safe_text(zone.name, maximum=120)
 
 
 def _fact_candidates(
@@ -564,7 +614,7 @@ def _fact_candidates(
     if strain_code:
         candidates["strain"] = strain_code
     if location is not None:
-        name = _safe_text(location.name)
+        name = _safe_text(location, maximum=120)
         if name:
             candidates["location"] = name
     person_name = full_user_display_name(person) if person is not None else None
@@ -745,10 +795,8 @@ def _build_projection(
             )
             if code
         )
-    if location is not None:
-        location_name = _safe_text(location.name, maximum=120)
-        if location_name:
-            search_parts.append(location_name)
+    if location:
+        search_parts.append(location)
     note = _safe_text(
         _values(log).get("note", _values(log).get("notes", _metadata(log).get("note"))),
         maximum=500,
@@ -834,23 +882,38 @@ def _resolver_maps(logs, organization_id):
         value = metadata.get("strain_id")
         if type(value) is int and value > 0:
             strain_ids.add(value)
-    boxes = (
-        Box.objects.filter(organization_id=organization_id)
-        .filter(
+    box_scope = Box.objects.filter(organization_id=organization_id)
+    boxes = list(
+        box_scope.filter(
             Q(global_code__in=codes)
             | Q(previous_global_code__in=codes)
             | Q(id__in=box_ids)
-        )
-        .select_related("strain__species")
+        ).select_related("strain__species")
+    )
+    canonical_by_source = _canonical_boxes_by_id(
+        (box.pk for box in boxes), organization_id=organization_id
     )
     by_code = {}
     by_id = {}
-    for box in boxes:
-        by_id[box.id] = box
-        by_code[box.global_code] = box
-        if box.previous_global_code:
-            by_code[box.previous_global_code] = box
-    zone_ids.update(box.thermal_zone_id for box in boxes if box.thermal_zone_id)
+    for source in boxes:
+        box = canonical_by_source.get(source.pk)
+        if box is None:
+            continue
+        by_id[source.pk] = box
+        by_id[box.pk] = box
+        for code in (
+            source.global_code,
+            source.previous_global_code,
+            box.global_code,
+            box.previous_global_code,
+        ):
+            if code:
+                by_code[code] = box
+    zone_ids.update(
+        box.thermal_zone_id
+        for box in set(canonical_by_source.values())
+        if box.thermal_zone_id
+    )
     zones = ThermalZone.objects.filter(
         organization_id=organization_id,
         id__in=zone_ids,
@@ -893,9 +956,29 @@ def _resolver_maps(logs, organization_id):
     )
 
 
+def _canonical_boxes_by_id(box_ids, *, organization_id):
+    box_ids = {box_id for box_id in box_ids if type(box_id) is int and box_id > 0}
+    if not box_ids:
+        return {}
+    scope = Box.objects.filter(organization_id=organization_id)
+    canonical_ids = canonical_box_ids(scope, box_ids)
+    boxes = {
+        box.pk: box
+        for box in scope.filter(pk__in=set(canonical_ids.values())).select_related(
+            "strain__species"
+        )
+    }
+    return {
+        source_id: boxes[target_id]
+        for source_id, target_id in canonical_ids.items()
+        if target_id in boxes
+    }
+
+
 def ensure_journal_projections(*, organization_id, actor=None):
     """Fill missing projections in the caller's already authorized audit scope."""
     pending = []
+    projected_count = 0
     from .models import AuditLog
 
     logs = (
@@ -957,20 +1040,18 @@ def ensure_journal_projections(*, organization_id, actor=None):
                     comparison=projected.comparison,
                     search_text=projected.search_text,
                     box=projected.box,
-                    location_name=(
-                        _safe_text(projected.location.name, maximum=120)
-                        if projected.location
-                        else ""
-                    )
-                    or "",
+                    location_name=projected.location or "",
                     legacy_import=projected.legacy_import,
                     **flags,
                 )
             )
         if pending:
+            batch_count = len(pending)
             AuditJournalProjection.objects.bulk_create(
                 pending, ignore_conflicts=True, batch_size=500
             )
+            projected_count += batch_count
             pending.clear()
         if len(batch) < 500:
             break
+    return projected_count

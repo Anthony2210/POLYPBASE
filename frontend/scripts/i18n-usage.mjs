@@ -10,8 +10,6 @@ import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
 export const usageExceptions = Object.freeze({
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
-  auditSummaryAlertResolved:
-    'B03/B06 preservation decision: retain the legacy alert summary; current audit rendering uses auditDescriptionAlertResolved.',
   auditActionLegacyGenericText:
     'The projected audit API supplies this sentence key dynamically for unclassified legacy rows; retain it for the journal UI consumer.',
   adminTransferText:
