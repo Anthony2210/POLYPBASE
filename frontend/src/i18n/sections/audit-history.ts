@@ -917,6 +917,121 @@ export const auditHistory = {
     en: 'Transfer of {box} prepared',
     ja: '{box}の移動準備完了',
   },
+  auditJournalAllPeople: {
+    fr: 'Toutes les personnes',
+    en: 'All people',
+    ja: 'すべての担当者',
+  },
+  auditJournalComparisonHeading: {
+    fr: 'Avant cette correction → Après',
+    en: 'Before this correction → After',
+    ja: '修正前 → 修正後',
+  },
+  auditJournalComparisonToggle: {
+    fr: 'Afficher la comparaison de la correction',
+    en: 'Show correction comparison',
+    ja: '修正前後の比較を表示',
+  },
+  auditJournalCustomRangeInvalidMessage: {
+    fr: 'La date de fin doit être postérieure ou égale à la date de début.',
+    en: 'The end date must be on or after the start date.',
+    ja: '終了日は開始日以降にしてください。',
+  },
+  auditJournalDayCountMany: {
+    fr: '{count} actions',
+    en: '{count} actions',
+    ja: '{count}件',
+  },
+  auditJournalDayCountOne: {
+    fr: '1 action',
+    en: '1 action',
+    ja: '1件',
+  },
+  auditJournalErrorTitle: {
+    fr: 'Impossible de charger le journal.',
+    en: 'Unable to load the journal.',
+    ja: '履歴を読み込めませんでした。',
+  },
+  auditJournalFilterPeriod: {
+    fr: 'Période',
+    en: 'Period',
+    ja: '期間',
+  },
+  auditJournalFilterPerson: {
+    fr: 'Personne',
+    en: 'Person',
+    ja: '担当者',
+  },
+  auditJournalFilteredEmptyTitle: {
+    fr: 'Aucune action ne correspond à ces filtres.',
+    en: 'No action matches these filters.',
+    ja: '条件に一致する操作はありません。',
+  },
+  auditJournalFormerly: {
+    fr: '(anciennement {code})',
+    en: '(formerly {code})',
+    ja: '（旧コード：{code}）',
+  },
+  auditJournalLoadOlder: {
+    fr: 'Afficher les actions plus anciennes',
+    en: 'Show older actions',
+    ja: '過去の操作を表示',
+  },
+  auditJournalPeriodAll: {
+    fr: 'Tout',
+    en: 'All time',
+    ja: '全期間',
+  },
+  auditJournalPeriodCustom: {
+    fr: 'Du … au …',
+    en: 'From … to …',
+    ja: '期間を指定',
+  },
+  auditJournalPeriodThisMonth: {
+    fr: 'Ce mois-ci',
+    en: 'This month',
+    ja: '今月',
+  },
+  auditJournalPersonalSearchPlaceholder: {
+    fr: 'Boîte, ancien code, espèce, emplacement ou note',
+    en: 'Box, former code, species, location, or note',
+    ja: '容器、旧コード、種、設置場所、メモ',
+  },
+  auditJournalRefreshing: {
+    fr: 'Actualisation du journal',
+    en: 'Refreshing journal',
+    ja: '履歴を更新しています',
+  },
+  auditJournalSearchLabel: {
+    fr: 'Rechercher dans le journal',
+    en: 'Search the journal',
+    ja: '履歴を検索',
+  },
+  auditJournalSearchPlaceholder: {
+    fr: 'Boîte, ancien code, espèce, emplacement, personne ou note',
+    en: 'Box, former code, species, location, person, or note',
+    ja: '容器、旧コード、種、設置場所、担当者、メモ',
+  },
+  auditJournalShortcutsLabel: {
+    fr: 'Raccourcis',
+    en: 'Shortcuts',
+    ja: 'クイック選択',
+  },
+  auditJournalTitle: {
+    fr: 'Journal',
+    en: 'Journal',
+    ja: '履歴',
+  },
+  auditJournalTypesSelectedMany: {
+    fr: '{count} types',
+    en: '{count} types',
+    ja: '{count}種類',
+  },
+  auditJournalTypesSelectedOne: {
+    fr: '1 type',
+    en: '1 type',
+    ja: '1種類',
+  },
   auditLinkedActionAuthor: {
     fr: 'par {name}',
     en: 'by {name}',

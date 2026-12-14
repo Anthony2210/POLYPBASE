@@ -1067,6 +1067,20 @@
       "source_sha256": "5d5bc45034a21580a0375628303269f4112ab4f74a7c48c5fe255b2ee8cb7d96"
     }
   },
+  "auditActionLegacyGenericText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
+    }
+  },
   "auditActionLocationCreatedText": {
     "fr": {
       "status": "ai",
@@ -2895,6 +2909,328 @@
       "status": "validated",
       "source_sha256": "9610891ac80060106c46b9d9554817569e649b9fef13c705f497de650c7e3554",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "auditJournalAllPeople": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c7d3809294ba8f5fbe206cbe6614f25ecc8760649e92a73ef8e02b8c2b1c98ac"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c7d3809294ba8f5fbe206cbe6614f25ecc8760649e92a73ef8e02b8c2b1c98ac"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7e3e7ca9ed866b1ad11f9e5aadc0aa053c87306eb1b321076a5e49f0a35f6e4f"
+    }
+  },
+  "auditJournalComparisonHeading": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f8a789a7f16ade191638121feaefcfe9b9b3ebcca5620cf5db7ccb690edaf27f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f8a789a7f16ade191638121feaefcfe9b9b3ebcca5620cf5db7ccb690edaf27f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "16f72fe30ceb01a39731f4f8df1ea0ba98e662e38e7b55d55fcf7920041de61b"
+    }
+  },
+  "auditJournalComparisonToggle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a4ab4acbfb60b16b43f405d2f6533d89f9cace6d82ece66709bd6f1cc923580b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a4ab4acbfb60b16b43f405d2f6533d89f9cace6d82ece66709bd6f1cc923580b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1def21c75bd194d11ac1cc4113aa2bf375a88f226443cbe4857b03d78b71528b"
+    }
+  },
+  "auditJournalCustomRangeInvalidMessage": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3a1f3abdc48b63c7b0bf58681d42f4618ef6efdf988fe9584fce6e1b4415ab28"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3a1f3abdc48b63c7b0bf58681d42f4618ef6efdf988fe9584fce6e1b4415ab28"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e2337a49cb2496ce2a7307d5bcb1cd80dc05374a5dab4eafb09ac03bbf414caa"
+    }
+  },
+  "auditJournalDayCountMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "40d5b171fa26c502c929b5516791978fb9dd24ad374607b15969c8d8ed8893de"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "40d5b171fa26c502c929b5516791978fb9dd24ad374607b15969c8d8ed8893de"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "40d5b171fa26c502c929b5516791978fb9dd24ad374607b15969c8d8ed8893de"
+    }
+  },
+  "auditJournalDayCountOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "85654ec0c82f7e00c6723dd12f988dc737699aadb252efb4ea6632cb23a98651"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "85654ec0c82f7e00c6723dd12f988dc737699aadb252efb4ea6632cb23a98651"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "85654ec0c82f7e00c6723dd12f988dc737699aadb252efb4ea6632cb23a98651"
+    }
+  },
+  "auditJournalErrorTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "49b39f95303e3819fd7f88feda387f0a27a1e1caddb225bab285341fdaba3076"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "49b39f95303e3819fd7f88feda387f0a27a1e1caddb225bab285341fdaba3076"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a0d914a5629404378258204d5f568ac6308af681d231483974cbb9476211bd7a"
+    }
+  },
+  "auditJournalFilterPeriod": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2171009f4e2a3d1cd6b03751d013884a83d345758370c097dc0833d74ca7b0d7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2171009f4e2a3d1cd6b03751d013884a83d345758370c097dc0833d74ca7b0d7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6e795d4d3cc21c5ca8349ab5e917482197aa612d1a218f9e9411467db73242bb"
+    }
+  },
+  "auditJournalFilterPerson": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "040db0d289e7fa3b3308504620e0961126878084bb40add5b235cdfd78f2bdd3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "040db0d289e7fa3b3308504620e0961126878084bb40add5b235cdfd78f2bdd3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6007db63e18e532c7399975ed77d2e3900810aa75cad165b8d2e5d8b08085c3d"
+    }
+  },
+  "auditJournalFilteredEmptyTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bdc48bafa2a61f3ef671c7b7c3bfcb91b59ccff35fbc98938766a496ae3e8475"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bdc48bafa2a61f3ef671c7b7c3bfcb91b59ccff35fbc98938766a496ae3e8475"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a8bd4777a437f32c8432da13aa05dac2c1cdfc60ec235f0278777860eaba77c5"
+    }
+  },
+  "auditJournalFormerly": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "dbffa2e540804a9bf18a4f5e8dcc9e5d921af7d5e6bc619cdfa59873560d0d1b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "dbffa2e540804a9bf18a4f5e8dcc9e5d921af7d5e6bc619cdfa59873560d0d1b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7fc3badab77fa0785be1af43642d3b0b71a74cbdf5d62c5c54fcab8f4825b3ea"
+    }
+  },
+  "auditJournalLoadOlder": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d424f8e53e324338aac11217613bf8a51c903c762a532ea67f7d902b20fdfbf1"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d424f8e53e324338aac11217613bf8a51c903c762a532ea67f7d902b20fdfbf1"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "febd6dc5b6befb6fb0551adcba71aa00396579101b8c02084578510d4c1ccaf3"
+    }
+  },
+  "auditJournalPeriodAll": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bcda4a955df7a539b685f62ae6d8b704870209b6f7586add66e1f0734db963e9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bcda4a955df7a539b685f62ae6d8b704870209b6f7586add66e1f0734db963e9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9755c8d7d44a62589c873ca19a4119a594b98fbf3744cda4eb14b87a199765cb"
+    }
+  },
+  "auditJournalPeriodCustom": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "423a629c7b7e4bc82a9d853e0a702fb23559843f3abfad230bb73d38fbf28509"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "423a629c7b7e4bc82a9d853e0a702fb23559843f3abfad230bb73d38fbf28509"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6a00f4bed1576447dfcfdfcb1dd330c661baa9c0bd98501f620371e49ebce415"
+    }
+  },
+  "auditJournalPeriodThisMonth": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f1a1956befbf9be927b08c5cec3ea12fff7eb67c94570ef07ed84b0ac0e82c65"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f1a1956befbf9be927b08c5cec3ea12fff7eb67c94570ef07ed84b0ac0e82c65"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fd787ef3d46c9b82d8cf2130a66bf71e81435981c2a3280759e73fcefb26988c"
+    }
+  },
+  "auditJournalPersonalSearchPlaceholder": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "49937dc9c0ac2be0d75c7d897793abd86d0278c8a175ef10046dd3be84b15210"
+    }
+  },
+  "auditJournalRefreshing": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e35d328bdc8f60f2b87a3b5af4e31390486de50ab2f7267150776b181e39c88f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e35d328bdc8f60f2b87a3b5af4e31390486de50ab2f7267150776b181e39c88f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "abe1defd9cb9a87fd3ce844a3ae39c8d90f5f1b1407c07925a87953944efc114"
+    }
+  },
+  "auditJournalSearchLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c1457d5d066df162121b9683c2849bbab7a66e50510c2ffc71f9add954f39007"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c1457d5d066df162121b9683c2849bbab7a66e50510c2ffc71f9add954f39007"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fdd17a881d820620d042cd66c5d82adfb7c83c5b9c4260e0f8f6cebff82c34c3"
+    }
+  },
+  "auditJournalSearchPlaceholder": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4a825eeb1223593a773cc561b3a755be739e85296638ffbc33e652d778c9cf59"
+    }
+  },
+  "auditJournalShortcutsLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1224a1cc563d17bd7a8da7ee70504ce6fac17008c5ce30b50e260b6440b61eab"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1224a1cc563d17bd7a8da7ee70504ce6fac17008c5ce30b50e260b6440b61eab"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "46e978d0c19397c7d0318f6440950c15e046f5841a0feb03c35fdc68e1dfc68a"
+    }
+  },
+  "auditJournalTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "43b7c75d56f02a885fd7ea66592af16ad33f3ddb82f31b786136d4b96821b3e2"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "43b7c75d56f02a885fd7ea66592af16ad33f3ddb82f31b786136d4b96821b3e2"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "43b7c75d56f02a885fd7ea66592af16ad33f3ddb82f31b786136d4b96821b3e2"
+    }
+  },
+  "auditJournalTypesSelectedMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4ecc877a73afbb5ea0802ff682addd8165ea44ce83362d9b0bb2653d084ced42"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4ecc877a73afbb5ea0802ff682addd8165ea44ce83362d9b0bb2653d084ced42"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4ecc877a73afbb5ea0802ff682addd8165ea44ce83362d9b0bb2653d084ced42"
+    }
+  },
+  "auditJournalTypesSelectedOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5d29721937152defa25c110b03c8c7dc73bc224c2e82e75bdc032585e776650d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5d29721937152defa25c110b03c8c7dc73bc224c2e82e75bdc032585e776650d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5d29721937152defa25c110b03c8c7dc73bc224c2e82e75bdc032585e776650d"
     }
   },
   "auditLinkedActionAuthor": {
@@ -5160,20 +5496,6 @@
       "status": "validated",
       "source_sha256": "61d6dc916967e50c800c7f5d83d5ac1f0ab5c5d9fc77b4d7ebe02861d7a2a13d",
       "reviewer": "japanese-reviewer"
-    }
-  },
-  "auditActionLegacyGenericText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "d5757cd51dd0c3bef24adff0138f7d5711f3a9afc96d5c76dfda72762a1811ae"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
     }
   }
 }

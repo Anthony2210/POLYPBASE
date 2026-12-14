@@ -1,0 +1,523 @@
+import type { TranslationKey, Translator } from '../i18n';
+import type { PlannedWeekday } from '../types';
+import { auditActionCatalogue } from './auditActionCatalogue.generated';
+import { formatWeekdayName } from './weekday';
+
+export type JournalScalar = string | number | boolean | null;
+
+export type JournalChangePair = {
+  before: JournalScalar;
+  after: JournalScalar;
+};
+
+export type JournalDetailValue = JournalScalar | JournalChangePair;
+
+export type JournalPerson = { name: string } | { label_key: TranslationKey };
+
+export type JournalBox = {
+  code: string;
+  href: string;
+  formerly: string | null;
+  species: string | null;
+};
+
+export type JournalComparison =
+  | {
+      available: true;
+      before: Record<string, JournalScalar>;
+      after: Record<string, JournalScalar>;
+    }
+  | {
+      available: false;
+      label_key: TranslationKey;
+    };
+
+export type JournalProofLink = {
+  href: string;
+  label_key: TranslationKey;
+};
+
+export type JournalEntry = {
+  created_at: string;
+  person: JournalPerson;
+  action_code: string;
+  group: string;
+  sentence_key: string;
+  facts: Record<string, JournalScalar>;
+  details: Record<string, JournalDetailValue>;
+  box: JournalBox | null;
+  location: string | null;
+  comparison: JournalComparison | null;
+  proof_link: JournalProofLink | null;
+};
+
+export type JournalTypeOption = {
+  code: string;
+  group: string;
+  sentence_key: string;
+  count: number;
+};
+
+export type JournalPersonOption = {
+  name: string;
+};
+
+export type JournalShortcut =
+  | 'all'
+  | 'all_except_recorded_measurements'
+  | 'corrections_only';
+
+export type JournalPeriod = '7d' | '30d' | 'this_month' | 'all' | 'custom';
+
+export type JournalResponse = {
+  results: JournalEntry[];
+  limit: number;
+  total_count: number;
+  has_more: boolean;
+  next_cursor: string | null;
+  period: JournalPeriod;
+  timezone: string;
+  types: JournalTypeOption[];
+  shortcuts: JournalShortcut[];
+  people?: JournalPersonOption[];
+};
+
+export type JournalMode = 'admin' | 'personal';
+
+export type JournalFilters = {
+  search: string;
+  types: string[];
+  person: string;
+  shortcut: JournalShortcut;
+  period: JournalPeriod;
+  from: string;
+  to: string;
+};
+
+export type JournalDayGroup = {
+  key: string;
+  label: string;
+  count: number;
+  entries: JournalEntry[];
+};
+
+export type JournalSentenceToken =
+  | { kind: 'text'; key: string; text: string }
+  | { kind: 'box'; key: string; code: string };
+
+export const DEFAULT_JOURNAL_FILTERS: JournalFilters = {
+  search: '',
+  types: [],
+  person: '',
+  shortcut: 'all',
+  period: '7d',
+  from: '',
+  to: '',
+};
+
+const CATALOGUE_ACTION_BY_CODE = new Map<
+  string,
+  (typeof auditActionCatalogue.actions)[number]
+>(auditActionCatalogue.actions.map((action) => [action.code, action]));
+
+const CATALOGUE_GROUP_BY_CODE = new Map<
+  string,
+  (typeof auditActionCatalogue.groups)[number]
+>(auditActionCatalogue.groups.map((group) => [group.code, group]));
+
+const SHORTCUT_LABEL_KEYS: Record<JournalShortcut, TranslationKey> = {
+  all: auditActionCatalogue.labels.all as TranslationKey,
+  all_except_recorded_measurements: auditActionCatalogue.labels
+    .all_except_recorded_measurements as TranslationKey,
+  corrections_only: auditActionCatalogue.labels
+    .corrections_only as TranslationKey,
+};
+
+const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
+  acces_actif: 'auditMetaAccessActive',
+  allocated_polyp_count: 'subcultureAllocatedPolyps',
+  ancienne_zone: 'auditMetaPreviousZone',
+  box_count: 'auditMetaBoxCount',
+  capacite: 'auditMetaCapacity',
+  code_global: 'auditMetaGlobalCode',
+  date: 'auditMetaDate',
+  date_deplacement: 'auditMetaMovementDate',
+  ephyrules: 'auditMetaEphyrae',
+  global_code: 'auditMetaGlobalCode',
+  is_responsable: 'auditMetaResponsableStatus',
+  measured_on: 'auditMetaDate',
+  measurement_count: 'auditMetaMeasurementCount',
+  note: 'auditMetaNote',
+  notes: 'auditMetaNotes',
+  nouvelle_zone: 'auditMetaNewZone',
+  parent_polyp_count_after: 'auditNew',
+  parent_polyp_count_before: 'auditPrevious',
+  planned_weekday: 'plannedWeekdayLabel',
+  polypes: 'auditMetaPolyps',
+  role: 'commonMembershipRole',
+  salinite_psu: 'commonSalinityPsu',
+  species_name: 'auditObjectSpecies',
+  status: 'auditMetaStatus',
+  statut: 'auditMetaStatus',
+  strain_code: 'auditObjectStrain',
+  temperature_c: 'auditMetaMeasuredTemperature',
+  temperature_consigne: 'commonTargetTemperature',
+  volume_litres: 'auditMetaVolumeLiters',
+  week_count: 'auditMetaWeekCount',
+};
+
+const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {
+  active: 'auditValueActive',
+  admin: 'auditValueAdmin',
+  bad: 'auditValueBad',
+  dead: 'auditValueDead',
+  good: 'auditValueGood',
+  inactive: 'auditValueInactive',
+  lab_technician: 'auditValueLabTechnician',
+  medium: 'auditValueMedium',
+  pending_review: 'auditValuePendingReview',
+  viewer: 'auditValueViewer',
+};
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function getBrowserTimeZone(): string {
+  try {
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return resolved && typeof resolved === 'string' ? resolved : 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function isJournalChangePair(
+  value: JournalDetailValue,
+): value is JournalChangePair {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'before' in value &&
+    'after' in value
+  );
+}
+
+export function isCustomPeriodValid(from: string, to: string): boolean {
+  if (!ISO_DATE_PATTERN.test(from) || !ISO_DATE_PATTERN.test(to)) return false;
+  return to >= from;
+}
+
+export function hasActiveJournalFilters(
+  filters: JournalFilters,
+  mode: JournalMode,
+): boolean {
+  if (filters.search.trim()) return true;
+  if (filters.types.length > 0) return true;
+  if (mode === 'admin' && filters.person) return true;
+  if (filters.shortcut !== 'all') return true;
+  if (filters.period !== '7d') return true;
+  return false;
+}
+
+export function buildJournalQuery({
+  mode,
+  filters,
+  timeZone,
+  limit,
+  cursor,
+}: {
+  mode: JournalMode;
+  filters: JournalFilters;
+  timeZone: string;
+  limit: number;
+  cursor?: string | null;
+}): string {
+  const params = new URLSearchParams();
+  params.set('period', filters.period);
+  params.set('timezone', timeZone);
+  params.set('limit', String(limit));
+  if (filters.shortcut !== 'all') {
+    params.set('shortcut', filters.shortcut);
+  }
+  const trimmedSearch = filters.search.trim();
+  if (trimmedSearch) {
+    params.set('search', trimmedSearch);
+  }
+  if (filters.types.length > 0) {
+    params.set('type', filters.types.join(','));
+  }
+  if (mode === 'admin' && filters.person) {
+    params.set('person', filters.person);
+  }
+  if (filters.period === 'custom' && filters.from && filters.to) {
+    params.set('from', filters.from);
+    params.set('to', filters.to);
+  }
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  return params.toString();
+}
+
+export function getJournalShortcutLabel(
+  shortcut: JournalShortcut,
+  t: Translator,
+): string {
+  return t(SHORTCUT_LABEL_KEYS[shortcut]);
+}
+
+export function getJournalGroupLabel(groupCode: string, t: Translator): string {
+  const group = CATALOGUE_GROUP_BY_CODE.get(groupCode);
+  return group ? t(group.label_key as TranslationKey) : groupCode;
+}
+
+export function getJournalTypeLabel(
+  option: Pick<JournalTypeOption, 'code' | 'sentence_key'>,
+  t: Translator,
+): string {
+  const catalogueAction = CATALOGUE_ACTION_BY_CODE.get(option.code);
+  const fallbackKey =
+    catalogueAction && 'fallback_sentence_key' in catalogueAction
+      ? (catalogueAction.fallback_sentence_key as TranslationKey)
+      : null;
+  if (fallbackKey) {
+    return t(fallbackKey);
+  }
+  const raw = translateSafe(option.sentence_key, t);
+  return raw
+    .replace(/\s+(?:pour|for|de|of|à|to|vers|depuis|from)\s+\{[^}]+\}/gi, '')
+    .replace(/\s*[:：]\s*\{[^}]+\}/g, '')
+    .replace(/\{[^}]+\}の/g, '')
+    .replace(/\s*\{[^}]+\}\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function translateSafe(key: string, t: Translator): string {
+  try {
+    const value = t(key as TranslationKey);
+    return value || t('auditActionLegacyGenericText');
+  } catch {
+    return t('auditActionLegacyGenericText');
+  }
+}
+
+export function resolveJournalPerson(
+  person: JournalPerson,
+  t: Translator,
+): string {
+  if ('name' in person && person.name) return person.name;
+  if ('label_key' in person && person.label_key) {
+    return translateSafe(person.label_key, t);
+  }
+  return t('auditPersonUnknownAuthor');
+}
+
+export function getJournalDayKey(isoDate: string, timeZone: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return 'unknown';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(parsed);
+  } catch {
+    return parsed.toISOString().slice(0, 10);
+  }
+}
+
+export function formatJournalDayHeading(
+  isoDate: string,
+  timeZone: string,
+  locale: string,
+): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  try {
+    const formatted = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(parsed);
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  } catch {
+    return isoDate.slice(0, 10);
+  }
+}
+
+export function formatJournalTime(
+  isoDate: string,
+  timeZone: string,
+  locale: string,
+): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return '--:--';
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(parsed);
+  } catch {
+    return parsed.toISOString().slice(11, 16);
+  }
+}
+
+export function formatJournalDateTime(
+  isoDate: string,
+  timeZone: string,
+  locale: string,
+): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(parsed);
+  } catch {
+    return parsed.toISOString();
+  }
+}
+
+export function groupJournalEntriesByDay(
+  entries: JournalEntry[],
+  timeZone: string,
+  locale: string,
+): JournalDayGroup[] {
+  const groups = new Map<string, JournalDayGroup>();
+  for (const entry of entries) {
+    const key = getJournalDayKey(entry.created_at, timeZone);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.entries.push(entry);
+      existing.count += 1;
+    } else {
+      groups.set(key, {
+        key,
+        label: formatJournalDayHeading(entry.created_at, timeZone, locale),
+        count: 1,
+        entries: [entry],
+      });
+    }
+  }
+  return [...groups.values()];
+}
+
+export function splitJournalSentence(
+  entry: JournalEntry,
+  t: Translator,
+): { tokens: JournalSentenceToken[]; hasBoxToken: boolean } {
+  const template = translateSafe(entry.sentence_key, t);
+  const tokens: JournalSentenceToken[] = [];
+  let hasBoxToken = false;
+  const placeholderRegex = /\{([a-zA-Z0-9_]+)\}/g;
+  let lastIndex = 0;
+
+  for (const match of template.matchAll(placeholderRegex)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      tokens.push({
+        kind: 'text',
+        key: `text:${lastIndex}`,
+        text: template.slice(lastIndex, start),
+      });
+    }
+    const factName = match[1];
+    const factValue = entry.facts[factName];
+    const factText =
+      factValue === null || factValue === undefined ? '' : String(factValue);
+
+    if (
+      entry.box &&
+      (factName === 'boxCode' || (factText && factText === entry.box.code))
+    ) {
+      tokens.push({ kind: 'box', key: `box:${start}`, code: entry.box.code });
+      hasBoxToken = true;
+    } else if (factText) {
+      tokens.push({ kind: 'text', key: `fact:${start}`, text: factText });
+    }
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < template.length) {
+    tokens.push({
+      kind: 'text',
+      key: `text:${lastIndex}`,
+      text: template.slice(lastIndex),
+    });
+  }
+
+  return { tokens, hasBoxToken };
+}
+
+export function getJournalFieldLabel(field: string, t: Translator): string {
+  const key = FIELD_LABEL_KEYS[field];
+  return key ? t(key) : field;
+}
+
+export function formatJournalScalar(
+  field: string,
+  value: JournalScalar | undefined,
+  locale: string,
+  t: Translator,
+): string {
+  if (value === null || value === undefined || value === '') {
+    if (field === 'planned_weekday') return t('plannedWeekdayValueNone');
+    return t('auditValueNotSpecified');
+  }
+  if (typeof value === 'boolean') {
+    return t(value ? 'auditValueYes' : 'auditValueNo');
+  }
+  if (field === 'planned_weekday') {
+    const weekday = Number(value);
+    if (Number.isInteger(weekday) && weekday >= 1 && weekday <= 7) {
+      return formatWeekdayName(weekday as PlannedWeekday, locale);
+    }
+  }
+  if (typeof value === 'number') {
+    const text = String(value);
+    if (field === 'temperature_c' || field === 'temperature_consigne') {
+      return `${text} °C`;
+    }
+    if (field === 'salinite_psu') {
+      return `${text} PSU`;
+    }
+    if (field === 'volume_litres') {
+      return `${text} L`;
+    }
+    return text;
+  }
+  const normalized = value.trim();
+  const statusKey = STATUS_VALUE_KEYS[normalized.toLowerCase()];
+  if (
+    statusKey &&
+    (field === 'statut' || field === 'status' || field === 'role')
+  ) {
+    return t(statusKey);
+  }
+  if (
+    (field === 'date' ||
+      field === 'measured_on' ||
+      field === 'date_deplacement') &&
+    ISO_DATE_PATTERN.test(normalized)
+  ) {
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(new Date(`${normalized}T00:00:00Z`));
+    } catch {
+      return normalized;
+    }
+  }
+  return normalized;
+}
+
+export function getJournalEntryKey(entry: JournalEntry, index: number): string {
+  return `${entry.created_at}:${entry.action_code}:${entry.box?.code ?? ''}:${index}`;
+}
