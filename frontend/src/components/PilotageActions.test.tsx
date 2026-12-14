@@ -1,81 +1,101 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { apiGet } from '../api/client';
 import { createTranslator } from '../i18n';
-import type { PersonalActionsResponse } from '../types';
+import type { JournalResponse } from '../utils/auditJournal';
 import PilotageActions from './PilotageActions';
 
 vi.mock('../api/client', () => ({ apiGet: vi.fn() }));
 
 const code = 'DEMO-AAU-1.001';
-const description = `Box planned weekday updated: ${code}`;
-const boxReference = { id: 12, global_code: code, species_scientific_name: '' };
 
-it.each([
-  {
-    language: 'en',
-    isTablet: false,
-    after: 5,
-    headline: `Record day changed for ${code}:`,
-    changeText: 'Previous: Monday→New: Friday',
-  },
-  {
-    language: 'fr',
-    isTablet: true,
-    after: null,
-    headline: `Modification du jour de relevé de ${code} :`,
-    changeText: 'Avant: lundi→Après: aucun jour',
-  },
-] as const)(
-  'shows the localized weekday change in $language',
-  async ({ language, isTablet, after, headline, changeText }) => {
-    const changes = { planned_weekday: { before: 1, after } };
-    vi.mocked(apiGet).mockResolvedValueOnce({
-      results: [
-        {
-          id: 1,
-          user_identity: null,
-          edited_by_identity: null,
-          created_at: '2026-04-15T10:00:00Z',
-          action: 'update',
-          action_label: 'Updated',
-          family: 'boxes',
-          resource: {
-            type: 'box',
-            account_identity: null,
-            identifier: code,
-            label: null,
-          },
-          description,
-          details: { changes },
-          business_details: { type: 'box', changes },
-          box_reference: isTablet ? null : boxReference,
-          context: {},
-        },
-      ],
-    } satisfies PersonalActionsResponse);
-    const onOpenBox = vi.fn();
-    render(
-      <PilotageActions
-        activeOrganizationId={7}
-        isTablet={isTablet}
-        onOpenBox={onOpenBox}
-        onOpenProfileActions={vi.fn()}
-        t={createTranslator(language)}
-      />,
-    );
+function makePersonalJournalResponse(
+  count: number,
+  overrides: Partial<JournalResponse> = {},
+): JournalResponse {
+  return {
+    results: Array.from({ length: count }, (_, index) => ({
+      created_at: `2026-04-15T10:${String(59 - index).padStart(2, '0')}:00Z`,
+      person: { name: 'Mina Member' },
+      action_code: 'biological_measurement_recorded',
+      group: 'measurements',
+      sentence_key: 'auditActionBiologicalMeasurementRecordedText',
+      facts: { boxCode: `${code}-${index + 1}` },
+      details: { polypes: index },
+      box: {
+        code: `${code}-${index + 1}`,
+        href: `/boxes/${code}-${index + 1}`,
+        formerly: index === 0 ? 'OLD-AAU-001' : null,
+        species: 'Aurelia aurita',
+      },
+      location: 'Armoire Nord',
+      comparison: null,
+      proof_link: null,
+    })),
+    limit: 50,
+    total_count: count,
+    has_more: false,
+    next_cursor: null,
+    period: 'all',
+    timezone: 'Europe/Paris',
+    types: [],
+    shortcuts: ['all', 'all_except_recorded_measurements', 'corrections_only'],
+    ...overrides,
+  };
+}
 
-    const row = await screen.findByRole('listitem');
-    expect(row.textContent).toContain(`${headline} ${changeText}`);
-    expect(row.textContent).not.toContain(description);
-    if (isTablet) {
-      expect(within(row).queryByRole('link')).toBeNull();
-    } else {
-      const boxLink = within(row).getByRole('link', { name: code });
-      expect(boxLink.getAttribute('href')).toBe(`/boxes/${code}`);
-      fireEvent.click(boxLink);
-      expect(onOpenBox).toHaveBeenCalledWith(boxReference.id);
-    }
-  },
-);
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+it('renders projected personal journal sentences, box link, formerly code, italic species, and opens Journal modal', async () => {
+  vi.mocked(apiGet).mockResolvedValueOnce(makePersonalJournalResponse(1));
+  const onOpenBoxByCode = vi.fn();
+  const onOpenPersonalJournal = vi.fn();
+
+  render(
+    <PilotageActions
+      activeOrganizationId={7}
+      isTablet={false}
+      onOpenBoxByCode={onOpenBoxByCode}
+      onOpenPersonalJournal={onOpenPersonalJournal}
+      t={createTranslator('fr')}
+    />,
+  );
+
+  const row = await screen.findByRole('listitem');
+  expect(row.textContent).toContain(`Relevé saisi pour ${code}-1`);
+  expect(row.textContent).toContain('(anciennement OLD-AAU-001)');
+  expect(row.querySelector('em')?.textContent).toBe('Aurelia aurita');
+
+  const boxLink = within(row).getByRole('link', { name: `${code}-1` });
+  expect(boxLink.getAttribute('href')).toBe(`/boxes/${code}-1`);
+  fireEvent.click(boxLink);
+  expect(onOpenBoxByCode).toHaveBeenCalledWith(`${code}-1`);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
+  expect(onOpenPersonalJournal).toHaveBeenCalledTimes(1);
+});
+
+it('fills the available height on tablet width without capping at 5 rows', async () => {
+  vi.mocked(apiGet).mockResolvedValueOnce(makePersonalJournalResponse(10));
+
+  render(
+    <PilotageActions
+      activeOrganizationId={7}
+      isTablet
+      onOpenBoxByCode={vi.fn()}
+      onOpenPersonalJournal={vi.fn()}
+      t={createTranslator('fr')}
+    />,
+  );
+
+  const items = await screen.findAllByRole('listitem');
+  // All 10 rows are rendered in the DOM for ResizeObserver height fitting (no 5-row tablet cap)
+  expect(items).toHaveLength(10);
+  expect(vi.mocked(apiGet)).toHaveBeenCalledWith(
+    expect.stringContaining('/api/profile/journal/?period=all&limit=50'),
+    expect.any(Object),
+  );
+});

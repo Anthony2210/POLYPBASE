@@ -91,5 +91,36 @@ export function adminFixtures(count) {
       total_count: 0,
       family_options: [],
     },
+    '/api/accounts/audit-journal/': {
+      results: [],
+      limit: 40,
+      total_count: 0,
+      has_more: false,
+      next_cursor: null,
+      period: '7d',
+      timezone: 'UTC',
+      types: [],
+      shortcuts: [
+        'all',
+        'all_except_recorded_measurements',
+        'corrections_only',
+      ],
+      people: [],
+    },
+    '/api/profile/journal/': {
+      results: [],
+      limit: 50,
+      total_count: 0,
+      has_more: false,
+      next_cursor: null,
+      period: 'all',
+      timezone: 'UTC',
+      types: [],
+      shortcuts: [
+        'all',
+        'all_except_recorded_measurements',
+        'corrections_only',
+      ],
+    },
   };
 }

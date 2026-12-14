@@ -463,8 +463,8 @@ test('desktop/tablet Home renders recent access before Today and forwards naviga
   const h = pilotageHarness({
     activeOrganizationId: 7,
     recentBoxes: [searchBox(1)],
+    onOpenBoxByCode() {},
     onOpenZone() {},
-    onOpenProfileActions() {},
   });
   const Today = h.env.load('../src/components/PilotageToday.tsx').default;
   const recent = h.node('RecentAccessList');
@@ -474,8 +474,9 @@ test('desktop/tablet Home renders recent access before Today and forwards naviga
   assert.ok(h.nodes.indexOf(recent) < h.nodes.indexOf(today));
   assert.equal(today.props.activeOrganizationId, h.props.activeOrganizationId);
   assert.equal(today.props.onOpenBox, h.props.onSelectBox);
+  assert.equal(today.props.onOpenBoxByCode, h.props.onOpenBoxByCode);
   assert.equal(today.props.onOpenZone, h.props.onOpenZone);
-  assert.equal(today.props.onOpenProfileActions, h.props.onOpenProfileActions);
+  assert.equal(typeof today.props.onOpenPersonalJournal, 'function');
 
   h.view.setProps({ activeOrganizationId: null });
   assert.equal(h.node(Today), undefined);
@@ -604,7 +605,7 @@ for (const isPhoneLayout of [false, true])
     assert.equal(panel().props.isBoxCollectionReady, undefined);
   });
 
-test('App imports the actual default module once and wires all 26 Pilotage props', () => {
+test('App imports the actual default module once and wires all 27 Pilotage props', () => {
   const imports = ast.statements.filter(
     (node) =>
       ts.isImportDeclaration(node) &&
@@ -627,7 +628,7 @@ test('App imports the actual default module once and wires all 26 Pilotage props
   }
   visit(ast);
   assert.equal(elements.length, 1);
-  assert.equal(elements[0].attributes.properties.length, 26);
+  assert.equal(elements[0].attributes.properties.length, 27);
   const h = pilotageHarness();
   const PilotageView = h.env.load('../src/components/PilotageView.tsx').default;
   const names = [
@@ -642,14 +643,15 @@ test('App imports the actual default module once and wires all 26 Pilotage props
     'search',
     'filteredBoxes',
     'recentBoxes',
+    'pendingRecentBoxCount',
     'zones',
     'createBox',
     'resolveBoxCreation',
     'setIsCreateBoxOpen',
     'setSearch',
     'openBox',
+    'openBoxByCode',
     'openZone',
-    'openProfileActions',
     'openTab',
     't',
   ];
@@ -693,14 +695,15 @@ test('App imports the actual default module once and wires all 26 Pilotage props
     search: 'search',
     searchResults: 'filteredBoxes',
     recentBoxes: 'recentBoxes',
+    pendingRecentBoxCount: 'pendingRecentBoxCount',
     zones: 'zones',
     onCreateBox: 'createBox',
     onResolveBoxCreation: 'resolveBoxCreation',
     onCreateBoxOpenChange: 'setIsCreateBoxOpen',
     onSearch: 'setSearch',
     onSelectBox: 'openBox',
+    onOpenBoxByCode: 'openBoxByCode',
     onOpenZone: 'openZone',
-    onOpenProfileActions: 'openProfileActions',
     t: 't',
   };
   for (const [prop, binding] of Object.entries(mapping))
