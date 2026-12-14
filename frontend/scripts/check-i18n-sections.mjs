@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  checkDuplicates,
+  readDuplicateExceptions,
+} from './i18n-duplicates.mjs';
+import {
   analyzeRetirements,
   readRetirements,
 } from './i18n-key-retirements.mjs';
@@ -361,6 +365,11 @@ if (
     const inventory = readSections();
     for (const warning of inventory.warnings)
       console.warn(`Warning: ${warning}`);
+    const duplicateErrors = checkDuplicates(
+      inventory,
+      readDuplicateExceptions(),
+    );
+    if (duplicateErrors.length) throw new Error(duplicateErrors.join('\n'));
     if (mode) {
       const importBase = mode === '--ci-delta' ? ciImportBase() : null;
       const { base, inventory: previous } = importBase
