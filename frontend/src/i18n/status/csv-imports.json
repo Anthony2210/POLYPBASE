@@ -1,13 +1,12 @@
 {
   "csvErrorPermission": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "38978ba6413fb336cd672dc0f631208757f4cfdf4aa1b399775fb1826a852990",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "1848b1c27a8830285aad6ce527ffc748527682d861582561d144998412f8a7db"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "38978ba6413fb336cd672dc0f631208757f4cfdf4aa1b399775fb1826a852990"
+      "source_sha256": "1848b1c27a8830285aad6ce527ffc748527682d861582561d144998412f8a7db"
     },
     "ja": {
       "status": "ai",

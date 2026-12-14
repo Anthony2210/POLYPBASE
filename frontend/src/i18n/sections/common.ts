@@ -100,7 +100,7 @@ export const common = {
     ja: '日付',
   },
   commonDestinationInstitution: {
-    fr: 'Institution destinataire',
+    fr: 'Structure destinataire',
     en: 'Destination institution',
     ja: '受け取り先の機関',
   },
@@ -130,7 +130,7 @@ export const common = {
     ja: '無効',
   },
   commonInstitutionActions: {
-    fr: "Actions de l'institution",
+    fr: "Actions de la structure",
     en: 'Institution actions',
     ja: '機関の管理操作',
   },
@@ -275,7 +275,7 @@ export const common = {
     ja: '再試行',
   },
   commonWorkingInstitution: {
-    fr: 'Institution de travail',
+    fr: 'Structure de travail',
     en: 'Working institution',
     ja: '所属機関',
   },

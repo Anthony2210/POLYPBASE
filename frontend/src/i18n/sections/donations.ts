@@ -105,7 +105,7 @@ export const donations = {
     ja: '絞り込み条件に一致する提案はありません',
   },
   donationNotFound: {
-    fr: 'Proposition ou liste indisponible dans cette institution.',
+    fr: 'Proposition ou liste indisponible dans cette structure.',
     en: 'Proposal or list unavailable in this institution.',
     ja: 'この機関では提案または一覧を表示できません。',
   },
@@ -145,7 +145,7 @@ export const donations = {
     ja: '提案の参照番号',
   },
   donationSearch: {
-    fr: 'Boîte, espèce ou institution',
+    fr: 'Boîte, espèce ou structure',
     en: 'Box, species or institution',
     ja: '容器、種、機関',
   },
@@ -165,7 +165,7 @@ export const donations = {
     ja: '送信結果を確認できませんでした。ここから再試行しても提案は重複しません。または、送信済みの提案一覧をご確認ください。',
   },
   donationSource: {
-    fr: 'Institution d’origine',
+    fr: 'Structure d’origine',
     en: 'Source institution',
     ja: '送り元の機関',
   },

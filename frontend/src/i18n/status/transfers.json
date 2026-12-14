@@ -265,9 +265,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "8cb76d3f24aa8a7065067127992df791ab659aa2e686b58aae3bdb3898959063",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "b8c4d2d9aad10d96db07107091cc3b6391fdd651616006e91cb0650a8b5d67ea"
     }
   },
   "adminTransferImportConfirmTitle": {
@@ -384,9 +383,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2"
     }
   },
   "adminTransferImportPreview": {
@@ -476,19 +474,16 @@
   },
   "adminTransferKnownInstitutions": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "0d9283b8fc72ed789a4b6267dbbc0a22e831250bed53e28f181fdcd0e595bfe4",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "d6b7925e85c6d8b8fcb01273a59182353e2b5ee71538ee7fcfd87be5f68834fe"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "0d9283b8fc72ed789a4b6267dbbc0a22e831250bed53e28f181fdcd0e595bfe4",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "d6b7925e85c6d8b8fcb01273a59182353e2b5ee71538ee7fcfd87be5f68834fe"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "5b885b45b62506ff879f933f4827ed45bb9f598c7e58314f017c46a370e16e71",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "5b885b45b62506ff879f933f4827ed45bb9f598c7e58314f017c46a370e16e71"
     }
   },
   "adminTransferNoBox": {
@@ -600,14 +595,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "0662145bfd47d9d9449e8ae604036faeb37afaa1aa2349fe1e90ee5c3205b35b",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2"
     }
   },
   "adminTransferText": {

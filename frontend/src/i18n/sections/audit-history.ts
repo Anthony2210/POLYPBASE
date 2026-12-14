@@ -323,37 +323,37 @@ export const auditHistory = {
     ja: '{boxCode}の初回測定記録',
   },
   auditActionInstitutionSpeciesCodeChangedFallbackText: {
-    fr: 'Code d’espèce modifié dans l’institution',
+    fr: 'Code d’espèce modifié dans la structure',
     en: 'Institutional species code changed',
     ja: '機関内の種コードを変更しました',
   },
   auditActionInstitutionSpeciesCodeChangedText: {
-    fr: 'Code de l’espèce {species} modifié dans l’institution',
+    fr: 'Code de l’espèce {species} modifié dans la structure',
     en: 'Institutional species code changed for {species}',
     ja: '{species}の機関内コードを変更しました',
   },
   auditActionInstitutionSpeciesEnabledOnEditText: {
-    fr: 'Fiche ajoutée à l’institution pour {species} (modification)',
+    fr: 'Fiche ajoutée à la structure pour {species} (modification)',
     en: 'Institutional profile for {species} added during an edit',
     ja: '編集時に{species}の機関内情報を登録しました',
   },
   auditActionInstitutionSpeciesEnabledOnStrainCreationText: {
-    fr: 'Fiche ajoutée à l’institution pour {species} (nouvelle souche)',
+    fr: 'Fiche ajoutée à la structure pour {species} (nouvelle souche)',
     en: 'Institutional profile for {species} added during strain creation',
     ja: '系統の作成時に{species}の機関内情報を登録しました',
   },
   auditActionInstitutionSpeciesRegisteredText: {
-    fr: 'Espèce {species} enregistrée dans l’institution',
+    fr: 'Espèce {species} enregistrée dans la structure',
     en: 'Species {species} registered with the institution',
     ja: '機関に{species}を登録しました',
   },
   auditActionInstitutionSpeciesUpdatedFallbackText: {
-    fr: 'Fiche d’espèce modifiée dans l’institution',
+    fr: 'Fiche d’espèce modifiée dans la structure',
     en: 'Institutional species profile updated',
     ja: '種の機関内情報を変更しました',
   },
   auditActionInstitutionSpeciesUpdatedText: {
-    fr: 'Fiche de l’espèce {species} modifiée dans l’institution',
+    fr: 'Fiche de l’espèce {species} modifiée dans la structure',
     en: 'Institutional profile for {species} updated',
     ja: '{species}の機関内情報を変更しました',
   },
@@ -516,7 +516,7 @@ export const auditHistory = {
     ja: 'プローブ{probe}の測定間隔を変更しました',
   },
   auditActionProvenanceCodeCreatedText: {
-    fr: 'Code de provenance créé pour l’institution',
+    fr: 'Code de provenance créé pour la structure',
     en: 'Provenance code created for the institution',
     ja: '機関の由来コードを作成しました',
   },
@@ -552,12 +552,12 @@ export const auditHistory = {
     ja: '系統の作成時に{species}に種コードを割り当てました',
   },
   auditActionSpeciesCodeGeneratedFallbackText: {
-    fr: 'Code d’espèce généré dans l’institution',
+    fr: 'Code d’espèce généré dans la structure',
     en: 'Institutional species code generated',
     ja: '機関内の種コードを生成しました',
   },
   auditActionSpeciesCodeGeneratedText: {
-    fr: 'Code d’espèce généré pour {species} dans l’institution',
+    fr: 'Code d’espèce généré pour {species} dans la structure',
     en: 'Institutional species code generated for {species}',
     ja: '{species}の機関内コードを生成しました',
   },
@@ -602,7 +602,7 @@ export const auditHistory = {
     ja: '移動の準備が完了しました。',
   },
   auditActionTransferSourcePackageCreatedText: {
-    fr: 'Dossier de transfert créé par l’institution d’origine',
+    fr: 'Dossier de transfert créé par la structure d’origine',
     en: 'Transfer package created by the source institution',
     ja: '移管元の機関が移管用データを作成しました',
   },
@@ -1061,7 +1061,7 @@ export const auditHistory = {
     ja: 'ソースコード',
   },
   auditMetaSourceOrganization: {
-    fr: 'Institution source',
+    fr: 'Structure source',
     en: 'Source institution',
     ja: '元の機関',
   },
@@ -1079,8 +1079,8 @@ export const auditHistory = {
   },
   auditMetaTargetOrganization: {
     fr: 'Structure destinataire',
-    en: 'Target institution',
-    ja: '移動先の機関',
+    en: 'Destination institution',
+    ja: '移管先の機関',
   },
   auditMetaThermalZoneId: {
     fr: 'Identifiant emplacement',
@@ -1166,7 +1166,7 @@ export const auditHistory = {
     ja: '{source} → {destination}',
   },
   auditRelationUnknownOrganization: {
-    fr: 'Institution non renseignée',
+    fr: 'Structure non renseignée',
     en: 'Institution not provided',
     ja: '機関情報なし',
   },

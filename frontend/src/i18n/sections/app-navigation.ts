@@ -145,7 +145,7 @@ export const appNavigation = {
     ja: 'アカウントを読み込み中',
   },
   organizationChoiceTitle: {
-    fr: 'Choisir une institution',
+    fr: 'Choisir une structure',
     en: 'Choose an institution',
     ja: '機関を選択',
   },
