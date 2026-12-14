@@ -46,9 +46,12 @@ in the reference. Retired entries are excluded from import.
 Before the first rebuild, the bot reconciles every reference row whose key is
 not in the repository, using [`key-retirements.json`](../../frontend/src/i18n/key-retirements.json):
 
-- a renamed key carries its correction and remark to the current key as
-  unchecked work to recheck; an approval is never carried as checked;
-- a Django row is skipped, and the archive keeps it;
+- a renamed key's correction is added to the current key's cell note as
+  `<old key>: <correction>`; corrections from multiple old keys are joined.
+  The correction never replaces editable text, and old approvals are never
+  carried as checked;
+- only keys beginning with `django:` are Django rows and skipped; local, inline,
+  retired, and other unknown keys follow the reviewer-work checks below;
 - a retired or unknown key with no correction and no remark is skipped and
   listed in the sync report, so a bare `Fait` status is not blocking;
 - a retired or unknown key with a correction or a remark aborts the rebuild and

@@ -266,15 +266,8 @@ function createLayout(language, entries, separator) {
   };
 }
 
-/** A repository key is a plain identifier, like every frontend catalog key. */
-const repositoryKey = /^[A-Za-z][A-Za-z0-9_]*$/;
-
-/**
- * A pre-migration reference row whose key is not a repository identifier is a
- * Django row. Sync never rebuilds those, so migration skips them and the
- * archive keeps the copy.
- */
-const isDjangoRow = (key) => !repositoryKey.test(key);
+/** Django rows are not rebuilt; local and inline legacy keys are not Django. */
+const isDjangoRow = (key) => key.startsWith('django:');
 
 /**
  * Reviewer work on a row that has no current repository key: a Correction (the
@@ -324,18 +317,26 @@ function migrateReferenceRows(previous, inventory, retirements) {
     else skipped.push({ key, section: prior.section });
   }
   for (const { destination, prior } of renames) {
-    const existing = byKey.get(destination);
+    let existing = byKey.get(destination);
     if (!existing) {
-      const row = [...prior.row];
+      const row = Array(TRANSLATIONS_HEADER.length).fill('');
       row[1] = destination;
-      byKey.set(destination, { row, notes: [...(prior.notes ?? [])] });
-      continue;
+      existing = { row, notes: Array(TRANSLATIONS_HEADER.length).fill('') };
+      byKey.set(destination, existing);
     }
-    const remark = prior.row[REMARK_COLUMN] ?? '';
-    if (remark)
-      existing.row[REMARK_COLUMN] = [existing.row[REMARK_COLUMN], remark]
+    for (const [column, note] of (prior.notes ?? []).entries()) {
+      if (!note) continue;
+      existing.notes[column] = [existing.notes[column], note]
         .filter(Boolean)
         .join('\n');
+    }
+    const correction = prior.row[REMARK_COLUMN] ?? '';
+    if (correction) {
+      const note = `${prior.row[1]}: ${correction}`;
+      existing.notes[REMARK_COLUMN] = [existing.notes[REMARK_COLUMN], note]
+        .filter(Boolean)
+        .join('\n');
+    }
   }
   const rows = [TRANSLATIONS_HEADER];
   const notes = [[]];

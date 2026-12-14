@@ -383,7 +383,10 @@ export function buildCatalogTabs(
         '',
         '',
       ];
-      const rowNotes = Array(TRANSLATIONS_HEADER.length).fill('');
+      const rowNotes = Array.from(
+        { length: TRANSLATIONS_HEADER.length },
+        (_, column) => old?.notes?.[column] ?? '',
+      );
       for (const [language, column] of languages) {
         const current = baseline(entry, language);
         const oldLegacy = legacy.get(`${key} ${language}`);

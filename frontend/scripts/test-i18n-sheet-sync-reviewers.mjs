@@ -422,7 +422,11 @@ const legacy = (...rows) => [legacyHeader, ...rows];
 
 test('first sync migrates the legacy reference without dropping reviewer work', () => {
   const data = fixture();
-  const retirements = { renamedKey: 'boxKey', retiredGone: 'removed' };
+  const retirements = {
+    renamedKey: 'boxKey',
+    renamedKeyAlso: 'boxKey',
+    retiredGone: 'removed',
+  };
   const workbook = build(data, {
     retirements,
     previousTranslations: legacy(
@@ -430,9 +434,19 @@ test('first sync migrates the legacy reference without dropping reviewer work', 
         'Fiche boîte',
         'renamedKey',
         'Français',
-        'Renamed correction',
+        'English',
         'Fait',
-        'Carried remark',
+        'Renamed correction',
+        '日本語',
+        'Fait',
+      ],
+      [
+        'Fiche boîte',
+        'renamedKeyAlso',
+        'Français',
+        'English',
+        'Fait',
+        'Second correction',
         '日本語',
         'Fait',
       ],
@@ -448,23 +462,59 @@ test('first sync migrates the legacy reference without dropping reviewer work', 
       ],
       ['Fiche boîte', 'unknownGone', 'Disparu', 'Gone', 'Fait', '', '', ''],
       ['Fiche boîte', 'retiredGone', 'Retiré', 'Retired', 'Fait', '', '', ''],
+      [
+        'Fiche boîte',
+        'local:Old.tsx#title',
+        'Ancien',
+        'Old',
+        'Fait',
+        '',
+        '',
+        '',
+      ],
+      [
+        'Fiche boîte',
+        'inline:Old.tsx:12#label',
+        'Ancien',
+        'Old',
+        'Fait',
+        '',
+        '',
+        '',
+      ],
     ),
+    reviewNotes: [[], ['', '', '', '', '', 'Carried remark', '', '']],
   });
-  // A renamed key carries its correction and remark to the current key as
-  // unchecked work, never as a carried approval.
+  // Renamed corrections and remarks become target-cell notes, not editable
+  // text, and old approvals never carry as checked.
+  const targetIndex = workbook.translations.findIndex(
+    (row) => row[1] === 'boxKey',
+  );
   const review = reviewerRow(workbook, 'en', 'boxKey');
   assert.equal(review[0], false);
-  assert.equal(review[3], 'Renamed correction');
-  assert.match(review[5], /Carried remark/);
-  assert.match(review[5], /Previous decision needs review/);
+  assert.equal(review[3], 'English');
+
+  assert.match(workbook.reviewNotes[targetIndex][6], /Carried remark/);
+  assert.match(
+    workbook.reviewNotes[targetIndex][6],
+    /renamedKey: Renamed correction/,
+  );
+  assert.match(
+    workbook.reviewNotes[targetIndex][6],
+    /renamedKeyAlso: Second correction/,
+  );
   // Django rows and work-free rows leave the new tabs, and the archive keeps
   // the full old reference. The work-free rows are listed in the report.
   assert.equal(referenceRow(workbook, 'django:gettext:Texte'), undefined);
   assert.equal(referenceRow(workbook, 'unknownGone'), undefined);
   assert.equal(referenceRow(workbook, 'retiredGone'), undefined);
+  assert.equal(referenceRow(workbook, 'local:Old.tsx#title'), undefined);
+  assert.equal(referenceRow(workbook, 'inline:Old.tsx:12#label'), undefined);
   assert.deepEqual(workbook.retiredSkipped, [
     { key: 'unknownGone', section: 'Fiche boîte' },
     { key: 'retiredGone', section: 'Fiche boîte' },
+    { key: 'local:Old.tsx#title', section: 'Fiche boîte' },
+    { key: 'inline:Old.tsx:12#label', section: 'Fiche boîte' },
   ]);
 });
 
@@ -492,13 +542,35 @@ test('first sync aborts before any write when a work-free key carries reviewer w
       '',
       '',
     ],
+    [
+      'Fiche boîte',
+      'local:Old.tsx#title',
+      'Ancien',
+      'Old',
+      'Fait',
+      'Correction locale',
+      '',
+      '',
+    ],
+    [
+      'Fiche boîte',
+      'inline:Old.tsx:12#label',
+      'Ancien',
+      'Old',
+      'Fait',
+      '',
+      '',
+      '',
+    ],
   );
   const before = JSON.stringify(previousTranslations);
   assert.throws(
     () => build(data, { retirements, previousTranslations }),
     (error) =>
       /blockedKey \(Fiche boîte\)/.test(error.message) &&
-      /retiredBlocked \(Fiche boîte\)/.test(error.message),
+      /retiredBlocked \(Fiche boîte\)/.test(error.message) &&
+      /local:Old\.tsx#title \(Fiche boîte\)/.test(error.message) &&
+      !/inline:Old\.tsx:12#label/.test(error.message),
   );
   // The abort returns no workbook and leaves the caller's reference untouched.
   assert.equal(JSON.stringify(previousTranslations), before);
