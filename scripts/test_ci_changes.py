@@ -19,6 +19,12 @@ class PathTests(unittest.TestCase):
             b"frontend/src/example.ts": {"frontend"},
             b"frontend/src/i18n/sections/example.ts": {"frontend"},
             b"frontend/src/i18n/status/example.json": {"frontend"},
+            **{
+                f"backend/locale/{language}/LC_MESSAGES/django.po".encode(): set(
+                    ci_changes.CHECKS
+                )
+                for language in ("fr", "en", "ja")
+            },
             b"backend/locale/coverage-exception-evidence.csv": {
                 "backend",
                 "backend_postgres",

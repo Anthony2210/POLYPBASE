@@ -1,0 +1,18 @@
+[
+  {
+    "key": "auditValuePendingReview",
+    "language": "fr",
+    "term": "box-needs-review",
+    "form": "À vérifier",
+    "text_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9",
+    "reason": "This existing audit label is shared by box status and historical temperature status."
+  },
+  {
+    "key": "auditValuePendingReview",
+    "language": "en",
+    "term": "box-needs-review",
+    "form": "Needs review",
+    "text_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4",
+    "reason": "This existing audit label is shared by box status and historical temperature status."
+  }
+]

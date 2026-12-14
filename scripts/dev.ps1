@@ -215,6 +215,11 @@ function Invoke-DevCheck {
     }
 
     if (-not $Fast) {
+        Write-Host ''
+        Write-Host '== i18n glossary (npm run check:i18n-glossary) =='
+        & npm --prefix frontend run check:i18n-glossary
+        if ($LASTEXITCODE -ne 0) { $script:Failures.Add('i18n glossary') }
+
         $selection = Get-DevSelection -Base $base
         if (@($selection.checks) -contains 'frontend') {
             Write-Host ''
