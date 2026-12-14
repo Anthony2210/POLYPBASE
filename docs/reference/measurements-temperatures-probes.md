@@ -227,6 +227,17 @@ The fixed four-hour API contract is unchanged, as is the separate `thermal-contr
 
 Regression coverage for the fixed-window API: `backend/apps/measurements/test_thermal_monitoring.py`.
 
+### Institution temperature deviation levels (product decision, December 14, 2026)
+
+Each institution stores two thresholds on `Organization`: `temperature_watch_threshold_c` (default `0.5`) and `temperature_out_threshold_c` (default `1.5`), in °C with one decimal place. PostgreSQL checks keep the first strictly positive and the second strictly above the first. A location's level compares `abs(4-hour mean − target)` with them: **Normal** up to the first threshold included, **À surveiller** (Watch) up to the second included, **Hors limite** (Out of range) beyond. Without a 4-hour mean or a target there is no level; a `0 °C` mean or target is a value.
+
+- `apps.measurements.temperature_deviation.deviation_level(mean, setpoint, thresholds)` is the only implementation of that rule. It returns `normal`, `watch`, `out` or `None`, accepts `Decimal` or `int` only (binary floats would move the boundaries) and compares at the same 60-digit precision as the four-hour mean. `TemperatureThresholds.for_organization()` reads the thresholds of an already authorized institution. No screen shows a level yet; the home screen will call this function.
+- `GET /api/institution/settings/` returns both thresholds as decimal strings and `can_edit` for every active member of the explicitly selected institution (`X-Organization-Id` is required). `PUT` replaces both and is reserved to that institution's administrators. Validation returns `{"code": "invalid_temperature_thresholds", "errors": {field: code}}` with `required`, `invalid`, `not_positive`, `too_precise`, `too_large` (above `99.9`) or `not_above_watch`.
+- A change locks the institution row and writes one `institution_temperature_thresholds_updated` audit row with the old and new values in the same transaction. An unchanged submission writes nothing.
+- The level colors are fixed and are not themeable: `--color-data-temperature-normal` (green), `--color-data-temperature-watch` (amber), `--color-data-temperature-out` (brick red). A level is always written next to its color.
+
+Regression coverage: `backend/apps/measurements/test_temperature_deviation.py`, `backend/apps/organizations/test_temperature_thresholds.py`, `frontend/src/utils/temperatureThresholds.test.ts` and `frontend/src/components/InstitutionSettingsAdminSection.test.tsx`.
+
 ### Recent thermal control (explicit decision `thermal-last-reading`, November 4, 2026)
 
 Recent thermal control is separate from daily statistics. It uses the zone's active probes belonging to the same institution, regardless of probe type, without requiring configured iMinilide collection.

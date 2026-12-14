@@ -65,9 +65,17 @@ if you can administer the active institution. The shortcut is no longer in
 
 Administration opens on **Team**. The active institution is shown beside the
 page title. The links below appear in this order: **Team**, **Inventory**, **Species**,
-**Locations**, **Sending and receiving**, **History**. Detail pages do not show the section
+**Locations**, **Sending and receiving**, **History**, **Institution settings**. Detail pages do not show the section
 links. On a tablet or phone, the Administration entry is hidden and opening
 an Administration link takes you straight to the home page without a message.
+
+**Institution settings** holds the two temperature deviation thresholds of the
+active institution. A location is **Normal** while the difference between its
+mean over the last 4 hours and its target is at most the first threshold,
+**Watch** up to the second threshold, and **Out of range** beyond. The preview
+shows the three levels with their fixed colors while you type. Only
+administrators of the institution can save, and every change appears in
+**History** with the old and new values.
 
 The former **Shared references** and **Institutions** sections have been
 removed. A species already used by the institution offers the same actions
