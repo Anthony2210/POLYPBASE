@@ -37,6 +37,7 @@ const inventory = () => readSections(fixtureDirectory);
 const metadata = readSheetSectionMetadata(fixtureDirectory);
 const columns = { fr: 2, en: 4, ja: 7 };
 const remarkColumn = 6;
+const archiveTitle = 'Traductions i18n (archive 2026-11, avant bot)';
 const hintKey = 'demoWidgetHint';
 const editedJapanese = '  ヘルプ: {name} (v2)\n';
 const sectionPath = 'src/i18n/sections/demo-widgets.ts';
@@ -83,7 +84,7 @@ function cleanSnapshot(data = inventory()) {
   approve(snapshot.values, hintKey, 'en');
   approve(snapshot.values, hintKey, 'ja', editedJapanese);
   approve(snapshot.values, 'demoWidgetNotice', 'en');
-  return snapshot;
+  return { ...snapshot, archiveTitle };
 }
 
 const planPairs = (plans) =>
@@ -665,6 +666,7 @@ function reviewerSnapshot(copy, snapshot) {
   const { reviewerLayouts } = buildReviewerWorkbook(inventory, metadata, {
     previousTranslations: snapshot.values,
     reviewNotes: snapshot.reviewNotes,
+    archiveTitle,
   });
   return { reviewers: reviewerLayouts };
 }

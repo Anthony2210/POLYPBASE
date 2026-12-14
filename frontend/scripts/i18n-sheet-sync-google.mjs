@@ -423,8 +423,19 @@ export async function createSheetsClient(config, fetchImpl = fetch) {
 }
 
 /** Recheck the workbook inputs, then replace the bot tabs in one atomic batch. */
-export function syncBotTabs(client, inventory, metadata, references) {
+export function syncBotTabs(
+  client,
+  inventory,
+  metadata,
+  references,
+  retirements = {},
+) {
   return syncCatalogTabs(client, (state) =>
-    buildReviewerWorkbook(inventory, metadata, state, references),
+    buildReviewerWorkbook(
+      inventory,
+      metadata,
+      { ...state, retirements },
+      references,
+    ),
   );
 }

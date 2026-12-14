@@ -73,6 +73,7 @@ async function exportCommand(args) {
   const inventory = readSections(args.frontend);
 
   const metadata = readSheetSectionMetadata(args.frontend);
+  const { keys: retirements } = readRetirements(args.frontend);
   const references = usageByKey(args.frontend, inventory);
   if (args.apply) {
     // Loaded only on --apply so a dry-run never touches the network path.
@@ -84,6 +85,7 @@ async function exportCommand(args) {
       inventory,
       metadata,
       references,
+      retirements,
     );
     if (result.aborted) {
       console.error(`i18n sheet sync export aborted: ${result.reason}`);
@@ -105,6 +107,8 @@ async function exportCommand(args) {
         : previous.values,
       reviewNotes: previous.reviewNotes,
       previousReviewers: previous.reviewers,
+      archiveTitle: previous.archiveTitle,
+      retirements,
     },
     references,
   );
@@ -137,12 +141,20 @@ async function exportCommand(args) {
   return 0;
 }
 
-function logLayoutChanges({ unknownSections, sourceChanges }) {
+function logLayoutChanges({
+  unknownSections,
+  sourceChanges,
+  retiredSkipped = [],
+}) {
   for (const slug of unknownSections)
     console.log(`Unconfigured section appended: ${slug}`);
   for (const { key, language } of sourceChanges)
     console.log(
       `Reviewer decision needs recheck after repository drift: ${key} (${language})`,
+    );
+  for (const { key, section } of retiredSkipped)
+    console.log(
+      `Skipped key without a current repository key: ${key} (${section || 'no section'})`,
     );
 }
 

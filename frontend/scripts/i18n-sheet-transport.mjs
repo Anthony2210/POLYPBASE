@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
+  ARCHIVE_TITLES,
   SECTIONS_HEADER,
   SECTIONS_TAB_TITLE,
   TRANSLATIONS_HEADER,
@@ -19,10 +20,7 @@ const SECTIONS = SECTIONS_TAB_TITLE;
 const BACKUP = `${MAIN} (sauvegarde)`;
 const LEGACY = 'À vérifier';
 const LEGACY_BACKUP = `${LEGACY} (sauvegarde)`;
-const ARCHIVES = [
-  `${MAIN} (archive 2026-11, avant bot)`,
-  `${MAIN} (archive 2026-11)`,
-];
+const ARCHIVES = ARCHIVE_TITLES;
 export const WRITTEN_TITLES = [
   MAIN,
   SECTIONS,
@@ -564,6 +562,7 @@ export async function syncCatalogTabs(client, buildTabs) {
     const layout = buildTabs({
       previousTranslations: tabValues(main, MAIN_WIDTH),
       previousSections: tabValues(latest.tabs.get(SECTIONS), SECTIONS_WIDTH),
+      archiveTitle: latest.archiveTitle,
       archiveRows: tabValues(latest.tabs.get(latest.archiveTitle), 2),
       locale: latest.locale,
       legacyRows: tabValues(latest.tabs.get(LEGACY), 10),

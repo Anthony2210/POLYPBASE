@@ -4,9 +4,11 @@ import { lengthLimit } from './check-i18n-copy.mjs';
 import { sha256, sourceLanguages } from './i18n-sections.mjs';
 import { collectUsage, readUsageSources } from './i18n-usage.mjs';
 import {
+  ARCHIVE_TITLES,
   buildCatalogTabs,
   formulaSeparator,
   snapshotByKey,
+  TRANSLATIONS_HEADER,
 } from './i18n-sheet-catalog.mjs';
 import {
   baseline,
@@ -264,6 +266,90 @@ function createLayout(language, entries, separator) {
   };
 }
 
+/** A repository key is a plain identifier, like every frontend catalog key. */
+const repositoryKey = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+/**
+ * A pre-migration reference row whose key is not a repository identifier is a
+ * Django row. Sync never rebuilds those, so migration skips them and the
+ * archive keeps the copy.
+ */
+const isDjangoRow = (key) => !repositoryKey.test(key);
+
+/**
+ * Reviewer work on a row that has no current repository key: a Correction (the
+ * shared correction cell) or a remark (a cell note). A bare `Fait` status is not
+ * work, because the archive keeps it and the old approval is never carried as
+ * checked.
+ */
+const hasReviewerWork = (prior) =>
+  (prior.row[REMARK_COLUMN] ?? '') !== '' ||
+  (prior.notes ?? []).some((note) => (note ?? '') !== '');
+
+/**
+ * Classify the pre-migration reference rows that have no current repository
+ * key, so the first sync can run against the live workbook:
+ *
+ * - a renamed key (`key-retirements.json` points to a current key) carries its
+ *   correction and remark to that key as unverified work to recheck;
+ * - a Django row is skipped;
+ * - a retired or unknown key with a Correction or a remark blocks the migration,
+ *   so nothing is dropped silently;
+ * - a retired or unknown key with no work is skipped and reported.
+ *
+ * Rows that carry no reviewer work are left out of the rebuilt tabs, which is
+ * safe because the archive tab keeps the full old reference.
+ */
+function migrateReferenceRows(previous, inventory, retirements) {
+  const byKey = new Map();
+  const skipped = [];
+  const blockers = [];
+  const renames = [];
+  for (const [key, prior] of previous.byKey) {
+    if (inventory.entries.has(key)) {
+      byKey.set(key, { row: [...prior.row], notes: [...(prior.notes ?? [])] });
+      continue;
+    }
+    const destination = retirements[key];
+    if (
+      destination &&
+      destination !== 'removed' &&
+      inventory.entries.has(destination)
+    ) {
+      renames.push({ destination, prior });
+      continue;
+    }
+    if (isDjangoRow(key)) continue;
+    if (hasReviewerWork(prior)) blockers.push({ key, section: prior.section });
+    else skipped.push({ key, section: prior.section });
+  }
+  for (const { destination, prior } of renames) {
+    const existing = byKey.get(destination);
+    if (!existing) {
+      const row = [...prior.row];
+      row[1] = destination;
+      byKey.set(destination, { row, notes: [...(prior.notes ?? [])] });
+      continue;
+    }
+    const remark = prior.row[REMARK_COLUMN] ?? '';
+    if (remark)
+      existing.row[REMARK_COLUMN] = [existing.row[REMARK_COLUMN], remark]
+        .filter(Boolean)
+        .join('\n');
+  }
+  const rows = [TRANSLATIONS_HEADER];
+  const notes = [[]];
+  for (const { row, notes: rowNotes } of byKey.values()) {
+    rows.push(row);
+    notes.push(rowNotes);
+  }
+  for (const prior of previous.retired) {
+    rows.push([...prior.row]);
+    notes.push([...(prior.notes ?? [])]);
+  }
+  return { rows, notes, skipped, blockers };
+}
+
 /** Generate the reference and reviewer queues together, preserving work by key. */
 export function buildReviewerWorkbook(
   inventory,
@@ -283,7 +369,33 @@ export function buildReviewerWorkbook(
       'Reviewer tabs and reference migration marker disagree; recover the workbook before syncing',
     );
   const previous = snapshotByKey(state.previousTranslations ?? [], oldNotes);
-  const catalog = buildCatalogTabs(inventory, metadata, state);
+  let catalogState = state;
+  let retiredSkipped = [];
+  if (!migrated) {
+    if (previous.byKey.size && !ARCHIVE_TITLES.includes(state.archiveTitle))
+      throw new Error(
+        'The archive tab is missing; keep a copy of the reference under an accepted archive title before the first sync',
+      );
+    const migration = migrateReferenceRows(
+      previous,
+      inventory,
+      state.retirements ?? {},
+    );
+    if (migration.blockers.length)
+      throw new Error(
+        'Reviewer work on keys with no current repository key; triage before syncing:\n' +
+          migration.blockers
+            .map(({ key, section }) => `- ${key} (${section || 'no section'})`)
+            .join('\n'),
+      );
+    retiredSkipped = migration.skipped;
+    catalogState = {
+      ...state,
+      previousTranslations: migration.rows,
+      reviewNotes: migration.notes,
+    };
+  }
+  const catalog = buildCatalogTabs(inventory, metadata, catalogState);
   const { active, sectionOrder } = referenceRows(inventory, catalog);
   const reviews = Object.fromEntries(
     languages.map(([language]) => [
@@ -293,13 +405,6 @@ export function buildReviewerWorkbook(
         : new Map(),
     ]),
   );
-  if (
-    !migrated &&
-    [...previous.byKey.keys()].some((key) => !inventory.entries.has(key))
-  )
-    throw new Error(
-      'A pre-migration reference row has no matching repository key; reconcile it before syncing',
-    );
   if (migrated && catalog.pending.size)
     throw new Error(
       'Review work was found outside the reviewer tabs; reconcile it before syncing',
@@ -419,5 +524,5 @@ export function buildReviewerWorkbook(
   }
   // Existing retirement rows and newly retired reviewer work stay in the reference.
   archiveReviewerRows(catalog, previous, reviews, inventory);
-  return { ...catalog, reviewerLayouts };
+  return { ...catalog, reviewerLayouts, retiredSkipped };
 }

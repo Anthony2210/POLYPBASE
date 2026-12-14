@@ -419,6 +419,7 @@ const catalogInputs = {
     ['Archived', 'b'],
     ['', 'a'],
   ],
+  archiveTitle: ARCHIVE,
   locale: 'fr_FR',
   legacyRows: [['legacy', lookalike]],
   legacyBackupRows: [['legacy backup']],

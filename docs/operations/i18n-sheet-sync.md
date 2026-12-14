@@ -43,6 +43,22 @@ and unmatched work abort the rebuild. Reconcile them privately before retrying.
 After migration, removed keys with reviewer work move to `Retirées de l'app`
 in the reference. Retired entries are excluded from import.
 
+Before the first rebuild, the bot reconciles every reference row whose key is
+not in the repository, using [`key-retirements.json`](../../frontend/src/i18n/key-retirements.json):
+
+- a renamed key carries its correction and remark to the current key as
+  unchecked work to recheck; an approval is never carried as checked;
+- a Django row is skipped, and the archive keeps it;
+- a retired or unknown key with no correction and no remark is skipped and
+  listed in the sync report, so a bare `Fait` status is not blocking;
+- a retired or unknown key with a correction or a remark aborts the rebuild and
+  is listed with its section.
+
+The first sync refuses to run unless the archive tab (`Traductions i18n
+(archive 2026-11, avant bot)`, or the fallback `Traductions i18n (archive
+2026-11)`) is present. Rows that carry no reviewer work are left out of the
+rebuilt tabs because the archive keeps the full old reference.
+
 The bot temporarily locks all existing tabs it will update, replace, or delete,
 then rechecks the inputs. A change or lock failure aborts the rebuild. The batch
 is atomic and the bot releases temporary locks on failure. The next serialized
@@ -138,9 +154,10 @@ npm run i18n:sheet-sync -- export --dry-run
 ```
 
 The export dry run prints headers, group counts, and row counts. Add
-`--previous <snapshot.json>` for a local main-tab snapshot with `values` and
-`reviewNotes` or a migrated workbook snapshot with the same reference fields
-and a `reviewers` object keyed by reviewer-tab title. For offline import, use
+`--previous <snapshot.json>` for a local main-tab snapshot with `values`,
+`reviewNotes`, and the `archiveTitle` of the archive tab, or a migrated workbook
+snapshot with the same reference fields and a `reviewers` object keyed by
+reviewer-tab title. For offline import, use
 `npm run i18n:sheet-sync -- import --from <snapshot.json> --dry-run` with that
 `reviewers` object. Each tab has `values` and `reviewNotes` arrays. Local import
 can apply changes on a disposable checkout and does not publish a PR.

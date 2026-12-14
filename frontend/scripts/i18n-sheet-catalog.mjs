@@ -44,6 +44,12 @@ export const SECTIONS_HEADER = [
   'start_row',
   'end_row',
 ];
+// The product owner keeps a full copy of the pre-sync reference under one of
+// these titles. Migration refuses to run when neither is present.
+export const ARCHIVE_TITLES = [
+  `${TRANSLATIONS_TAB_TITLE} (archive 2026-11, avant bot)`,
+  `${TRANSLATIONS_TAB_TITLE} (archive 2026-11)`,
+];
 
 export function readSheetSectionMetadata(directory) {
   return JSON.parse(
@@ -96,9 +102,13 @@ export function snapshotByKey(rows, notes) {
   const byKey = new Map();
   const retired = [];
   let isRetired = false;
+  let section = '';
   for (const [i, row] of normalized.entries()) {
     if (!i) continue;
-    if (row[0]) isRetired = row[0] === RETIRED_SECTION;
+    if (row[0]) {
+      isRetired = row[0] === RETIRED_SECTION;
+      section = row[0];
+    }
     if (!row[1]) {
       if (row.slice(2).some((cell) => cell !== '') || notes[i]?.some(Boolean))
         throw new Error(`Translation row ${i + 1} has work without a key`);
@@ -106,6 +116,7 @@ export function snapshotByKey(rows, notes) {
     }
     const prior = {
       row,
+      section,
       notes:
         normalized === rows || !notes[i]
           ? notes[i]

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildCatalogTabs } from './i18n-sheet-catalog.mjs';
+import {
+  buildCatalogTabs,
+  TRANSLATIONS_HEADER,
+} from './i18n-sheet-catalog.mjs';
 import { planImport } from './i18n-sheet-import-plan.mjs';
 import {
   baseline,
@@ -62,8 +65,15 @@ function fixture() {
   };
 }
 
-function build({ inventory, metadata, references }, state) {
-  return buildReviewerWorkbook(inventory, metadata, state, references);
+const archiveTitle = 'Traductions i18n (archive 2026-11, avant bot)';
+
+function build({ inventory, metadata, references }, state = {}) {
+  return buildReviewerWorkbook(
+    inventory,
+    metadata,
+    { archiveTitle, ...state },
+    references,
+  );
 }
 
 function next(workbook) {
@@ -403,4 +413,115 @@ test('migration cannot rebase an old approval onto a changed repository target',
   assert.equal(migrated[0], false);
   assert.equal(migrated[3], 'New target');
   assert.match(migrated[5], /Previous decision needs review/);
+});
+
+// The real legacy reference is the main tab before the reviewer split: it has
+// no French validation column and keeps one shared "Correction" cell.
+const legacyHeader = TRANSLATIONS_HEADER.filter((_, column) => column !== 3);
+const legacy = (...rows) => [legacyHeader, ...rows];
+
+test('first sync migrates the legacy reference without dropping reviewer work', () => {
+  const data = fixture();
+  const retirements = { renamedKey: 'boxKey', retiredGone: 'removed' };
+  const workbook = build(data, {
+    retirements,
+    previousTranslations: legacy(
+      [
+        'Fiche boîte',
+        'renamedKey',
+        'Français',
+        'Renamed correction',
+        'Fait',
+        'Carried remark',
+        '日本語',
+        'Fait',
+      ],
+      [
+        'EXCLU — Django historique non routé',
+        'django:gettext:Texte',
+        'Texte',
+        'Text',
+        'Fait',
+        '',
+        '',
+        '',
+      ],
+      ['Fiche boîte', 'unknownGone', 'Disparu', 'Gone', 'Fait', '', '', ''],
+      ['Fiche boîte', 'retiredGone', 'Retiré', 'Retired', 'Fait', '', '', ''],
+    ),
+  });
+  // A renamed key carries its correction and remark to the current key as
+  // unchecked work, never as a carried approval.
+  const review = reviewerRow(workbook, 'en', 'boxKey');
+  assert.equal(review[0], false);
+  assert.equal(review[3], 'Renamed correction');
+  assert.match(review[5], /Carried remark/);
+  assert.match(review[5], /Previous decision needs review/);
+  // Django rows and work-free rows leave the new tabs, and the archive keeps
+  // the full old reference. The work-free rows are listed in the report.
+  assert.equal(referenceRow(workbook, 'django:gettext:Texte'), undefined);
+  assert.equal(referenceRow(workbook, 'unknownGone'), undefined);
+  assert.equal(referenceRow(workbook, 'retiredGone'), undefined);
+  assert.deepEqual(workbook.retiredSkipped, [
+    { key: 'unknownGone', section: 'Fiche boîte' },
+    { key: 'retiredGone', section: 'Fiche boîte' },
+  ]);
+});
+
+test('first sync aborts before any write when a work-free key carries reviewer work', () => {
+  const data = fixture();
+  const retirements = { retiredBlocked: 'removed' };
+  const previousTranslations = legacy(
+    [
+      'Fiche boîte',
+      'blockedKey',
+      'Bloqué',
+      'Blocked',
+      'Fait',
+      'Needs triage',
+      '',
+      '',
+    ],
+    [
+      'Fiche boîte',
+      'retiredBlocked',
+      'Retiré',
+      'Retired',
+      'En attente',
+      'Also needs triage',
+      '',
+      '',
+    ],
+  );
+  const before = JSON.stringify(previousTranslations);
+  assert.throws(
+    () => build(data, { retirements, previousTranslations }),
+    (error) =>
+      /blockedKey \(Fiche boîte\)/.test(error.message) &&
+      /retiredBlocked \(Fiche boîte\)/.test(error.message),
+  );
+  // The abort returns no workbook and leaves the caller's reference untouched.
+  assert.equal(JSON.stringify(previousTranslations), before);
+});
+
+test('first sync refuses to migrate without the archive tab', () => {
+  const data = fixture();
+  const previousTranslations = legacy([
+    'Fiche boîte',
+    'unknownGone',
+    'Disparu',
+    'Gone',
+    'Fait',
+    '',
+    '',
+    '',
+  ]);
+  assert.throws(
+    () => build(data, { previousTranslations, archiveTitle: undefined }),
+    /archive tab is missing/,
+  );
+  for (const title of [archiveTitle, 'Traductions i18n (archive 2026-11)'])
+    assert.doesNotThrow(() =>
+      build(data, { previousTranslations, archiveTitle: title }),
+    );
 });
