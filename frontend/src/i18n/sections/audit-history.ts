@@ -42,10 +42,170 @@ export const auditHistory = {
     en: 'Archiving saved',
     ja: 'アーカイブを記録しました',
   },
+  auditActionBiologicalMeasurementCorrectedText: {
+    fr: 'Relevé biologique corrigé pour la boîte {boxCode}.',
+    en: 'Biological record corrected for box {boxCode}.',
+    ja: '容器{boxCode}の生物測定記録を修正しました。',
+  },
+  auditActionBiologicalMeasurementRecordedText: {
+    fr: 'Relevé biologique enregistré pour la boîte {boxCode}.',
+    en: 'Biological record saved for box {boxCode}.',
+    ja: '容器{boxCode}の生物測定記録を保存しました。',
+  },
+  auditActionBiologicalProvenanceCreatedText: {
+    fr: 'Provenance biologique créée.',
+    en: 'Biological provenance created.',
+    ja: '生物学的由来を登録しました。',
+  },
+  auditActionBoxCreatedText: {
+    fr: 'Boîte {boxCode} créée.',
+    en: 'Box {boxCode} created.',
+    ja: '容器{boxCode}を作成しました。',
+  },
+  auditActionBoxDeactivatedText: {
+    fr: 'Boîte {boxCode} désactivée.',
+    en: 'Box {boxCode} deactivated.',
+    ja: '容器{boxCode}を無効にしました。',
+  },
+  auditActionBoxDnaValidationAddedText: {
+    fr: 'Validation ADN ajoutée pour la boîte {boxCode}.',
+    en: 'DNA validation added for box {boxCode}.',
+    ja: '容器{boxCode}のDNA確認情報を追加しました。',
+  },
+  auditActionBoxDnaValidationRevokedText: {
+    fr: 'Validation ADN révoquée pour la boîte {boxCode}.',
+    en: 'DNA validation revoked for box {boxCode}.',
+    ja: '容器{boxCode}のDNA確認を取り消しました。',
+  },
+  auditActionBoxDnaValidationUpdatedText: {
+    fr: 'Validation ADN mise à jour pour la boîte {boxCode}.',
+    en: 'DNA validation updated for box {boxCode}.',
+    ja: '容器{boxCode}のDNA確認情報を更新しました。',
+  },
+  auditActionBoxDonationCancelledText: {
+    fr: 'Proposition de don de boîte annulée.',
+    en: 'Box donation proposal cancelled.',
+    ja: '容器の譲渡提案を取り消しました。',
+  },
+  auditActionBoxDonationProposedText: {
+    fr: 'Don proposé pour la boîte {boxCode}.',
+    en: 'Donation proposed for box {boxCode}.',
+    ja: '容器{boxCode}の譲渡を提案しました。',
+  },
+  auditActionBoxGlobalIdentityEnrolledText: {
+    fr: 'Identité globale enregistrée pour la boîte {boxCode}.',
+    en: 'Global identity registered for box {boxCode}.',
+    ja: '容器{boxCode}のグローバル識別情報を登録しました。',
+  },
+  auditActionBoxIdentityCorrectedText: {
+    fr: 'Identité de la boîte corrigée.',
+    en: 'Box identity corrected.',
+    ja: '容器の識別情報を修正しました。',
+  },
+  auditActionBoxIdentityCorrectionReceiptText: {
+    fr: 'Reçu de correction de l’identité de la boîte enregistré.',
+    en: 'Box identity correction receipt recorded.',
+    ja: '容器の識別情報の修正証跡を記録しました。',
+  },
+  auditActionBoxInventoryInitializedText: {
+    fr: 'Inventaire historique initialisé (nombre de boîtes : {count}).',
+    en: 'Historical inventory initialized (box count: {count}).',
+    ja: '過去の容器台帳を初期化しました（容器数：{count}）。',
+  },
+  auditActionBoxLocationRecordedText: {
+    fr: 'Emplacement enregistré pour la boîte {boxCode}.',
+    en: 'Location recorded for box {boxCode}.',
+    ja: '容器{boxCode}の設置場所を記録しました。',
+  },
+  auditActionBoxMovementCorrectedText: {
+    fr: 'Déplacement de la boîte {boxCode} corrigé.',
+    en: 'Movement of box {boxCode} corrected.',
+    ja: '容器{boxCode}の移動記録を修正しました。',
+  },
+  auditActionBoxOpenedText: {
+    fr: 'Fiche de la boîte {boxCode} ouverte.',
+    en: 'Details for box {boxCode} opened.',
+    ja: '容器{boxCode}の詳細を開きました。',
+  },
+  auditActionBoxPlannedWeekdayUpdatedText: {
+    fr: 'Jour de relevé planifié modifié pour la boîte {boxCode}.',
+    en: 'Scheduled record day changed for box {boxCode}.',
+    ja: '容器{boxCode}の記録予定の曜日を変更しました。',
+  },
+  auditActionBoxQrScannedText: {
+    fr: 'Code QR de la boîte {boxCode} scanné.',
+    en: 'QR code for box {boxCode} scanned.',
+    ja: '容器{boxCode}のQRコードを読み取りました。',
+  },
+  auditActionBoxQualifiedActiveText: {
+    fr: 'Boîte historique {boxCode} confirmée active.',
+    en: 'Historical box {boxCode} confirmed as active.',
+    ja: '過去の容器{boxCode}を有効と確認しました。',
+  },
+  auditActionBoxQualifiedInactiveText: {
+    fr: 'Boîte historique {boxCode} confirmée inactive.',
+    en: 'Historical box {boxCode} confirmed as inactive.',
+    ja: '過去の容器{boxCode}を無効と確認しました。',
+  },
+  auditActionBoxReactivatedText: {
+    fr: 'Boîte {boxCode} réactivée.',
+    en: 'Box {boxCode} reactivated.',
+    ja: '容器{boxCode}を再び有効にしました。',
+  },
+  auditActionBoxReaderShareCreatedText: {
+    fr: 'Partage de boîte en lecture seule créé.',
+    en: 'Read-only box share created.',
+    ja: '容器の閲覧専用共有を作成しました。',
+  },
+  auditActionBoxReaderShareInvitationAcceptedText: {
+    fr: 'Invitation au partage de boîte acceptée.',
+    en: 'Box share invitation accepted.',
+    ja: '容器の共有招待が承認されました。',
+  },
+  auditActionBoxReaderShareInvitationDeliveryRecordedText: {
+    fr: 'Résultat de l’envoi de l’invitation au partage enregistré.',
+    en: 'Box share invitation delivery outcome recorded.',
+    ja: '容器の共有招待の配信結果を記録しました。',
+  },
+  auditActionBoxReaderShareInvitationReissuedText: {
+    fr: 'Nouvelle invitation émise pour le partage de boîte.',
+    en: 'New invitation issued for the box share.',
+    ja: '容器の共有に新しい招待を発行しました。',
+  },
+  auditActionBoxReaderSharePolicyUpdatedText: {
+    fr: 'Paramètres du partage de boîte modifiés.',
+    en: 'Box sharing settings updated.',
+    ja: '容器の共有設定を更新しました。',
+  },
+  auditActionBoxReaderShareRevokedText: {
+    fr: 'Partage de boîte révoqué.',
+    en: 'Box share revoked.',
+    ja: '容器の共有を取り消しました。',
+  },
+  auditActionBoxTransferImportedText: {
+    fr: 'Boîte {boxCode} importée par transfert.',
+    en: 'Box {boxCode} imported from a transfer.',
+    ja: '移管された容器{boxCode}を取り込みました。',
+  },
+  auditActionBoxTransferPreparedText: {
+    fr: 'Transfert de la boîte {boxCode} préparé.',
+    en: 'Transfer prepared for box {boxCode}.',
+    ja: '容器{boxCode}の移管を準備しました。',
+  },
   auditActionCreation: {
     fr: 'Création enregistrée',
     en: 'Creation saved',
     ja: '作成を記録しました',
+  },
+  auditActionCsvBiologicalMeasurementRecordedText: {
+    fr: 'Relevé biologique importé par CSV pour la boîte {boxCode}.',
+    en: 'Biological record imported from CSV for box {boxCode}.',
+    ja: '容器{boxCode}の生物測定記録をCSVから取り込みました。',
+  },
+  auditActionCsvMeasurementImportAcceptedText: {
+    fr: 'Import CSV de relevés biologiques accepté.',
+    en: 'Biological record import from CSV accepted.',
+    ja: '生物測定記録のCSV取り込みを承認しました。',
   },
   auditActionDeletion: {
     fr: 'Suppression enregistrée',
@@ -62,26 +222,221 @@ export const auditHistory = {
     en: 'Export completed',
     ja: 'エクスポートを実行しました',
   },
+  auditActionFailedLoginText: {
+    fr: 'Échec d’une tentative de connexion.',
+    en: 'Sign-in attempt failed.',
+    ja: 'ログイン試行に失敗しました。',
+  },
+  auditActionHistoricalDataRestoredText: {
+    fr: 'Données historiques restaurées à partir d’une sauvegarde.',
+    en: 'Historical data restored from a backup.',
+    ja: '過去のデータをバックアップから復元しました。',
+  },
+  auditActionHistoricalRecordReassignedText: {
+    fr: 'Un relevé historique a été réaffecté à une autre boîte.',
+    en: 'A historical record was reassigned to another box.',
+    ja: '過去の測定記録を別の容器に再割り当てしました。',
+  },
+  auditActionHistoricalRecordReassignmentText: {
+    fr: 'Les relevés historiques ont été réaffectés. Les emplacements et les déplacements restent inchangés.',
+    en: 'Historical records were reassigned. Locations and movement history were unchanged.',
+    ja: '過去の測定記録を再割り当てしました。設置場所と移動履歴は変更されていません。',
+  },
   auditActionImport: {
     fr: 'Import enregistré',
     en: 'Import saved',
     ja: 'インポートを記録しました',
   },
+  auditActionInitialBiologicalMeasurementRecordedText: {
+    fr: 'Relevé initial enregistré pour la boîte {boxCode}.',
+    en: 'Initial biological record saved for box {boxCode}.',
+    ja: '容器{boxCode}の初回の生物測定記録を保存しました。',
+  },
+  auditActionInstitutionSpeciesCodeChangedText: {
+    fr: 'Code d’espèce de la structure modifié.',
+    en: 'Institutional species code changed.',
+    ja: '機関の種コードを変更しました。',
+  },
+  auditActionInstitutionSpeciesEnabledOnEditText: {
+    fr: 'Fiche de l’espèce {species} créée lors de la modification.',
+    en: 'Institutional profile for {species} created during editing.',
+    ja: '編集時に種「{species}」の機関内情報を登録しました。',
+  },
+  auditActionInstitutionSpeciesEnabledOnStrainCreationText: {
+    fr: 'Fiche de l’espèce {species} créée lors de la création d’une souche.',
+    en: 'Institutional profile for {species} created during strain creation.',
+    ja: '系統の作成時に種「{species}」の機関内情報を登録しました。',
+  },
+  auditActionInstitutionSpeciesRegisteredText: {
+    fr: 'Espèce {species} enregistrée dans la structure.',
+    en: 'Species {species} registered with the institution.',
+    ja: '種「{species}」を機関に登録しました。',
+  },
+  auditActionInstitutionSpeciesUpdatedText: {
+    fr: 'Fiche d’espèce de la structure mise à jour.',
+    en: 'Institutional species profile updated.',
+    ja: '種の機関内情報を更新しました。',
+  },
+  auditActionLocationCreatedText: {
+    fr: 'Emplacement « {location} » créé.',
+    en: 'Location “{location}” created.',
+    ja: '設置場所「{location}」を作成しました。',
+  },
+  auditActionLocationDeletedText: {
+    fr: 'Emplacement supprimé.',
+    en: 'Location deleted.',
+    ja: '設置場所を削除しました。',
+  },
+  auditActionLocationUpdatedText: {
+    fr: 'Emplacement « {location} » modifié.',
+    en: 'Location “{location}” updated.',
+    ja: '設置場所「{location}」を更新しました。',
+  },
   auditActionLogin: { fr: 'Connexion', en: 'Sign-in', ja: 'ログイン' },
+  auditActionManagerPrivilegeGrantedText: {
+    fr: 'Statut de responsable accordé.',
+    en: 'Manager privilege granted.',
+    ja: '責任者権限を付与しました。',
+  },
+  auditActionManagerPrivilegeRelinquishedText: {
+    fr: 'Un membre a renoncé à son statut de responsable.',
+    en: 'A member relinquished their manager privilege.',
+    ja: 'メンバーが責任者権限を返上しました。',
+  },
+  auditActionManagerPrivilegeRevokedText: {
+    fr: 'Statut de responsable retiré.',
+    en: 'Manager privilege revoked.',
+    ja: '責任者権限を取り消しました。',
+  },
+  auditActionManualSalinityCorrectedText: {
+    fr: 'Mesure manuelle de salinité corrigée.',
+    en: 'Manual salinity measurement corrected.',
+    ja: '手入力の塩分測定値を修正しました。',
+  },
+  auditActionManualSalinityRecordedText: {
+    fr: 'Salinité saisie manuellement : {value} PSU.',
+    en: 'Manual salinity recorded: {value} PSU.',
+    ja: '塩分を手入力で記録しました（{value} PSU）。',
+  },
+  auditActionManualTemperatureRecordedText: {
+    fr: 'Température saisie manuellement : {value} °C.',
+    en: 'Manual temperature recorded: {value} °C.',
+    ja: '水温を手入力で記録しました（{value} °C）。',
+  },
+  auditActionMemberAccessCreatedText: {
+    fr: 'Accès d’un membre créé.',
+    en: 'Member access created.',
+    ja: 'メンバーのアクセス権を設定しました。',
+  },
+  auditActionMemberAccessUpdatedText: {
+    fr: 'Accès d’un membre modifié.',
+    en: 'Member access updated.',
+    ja: 'メンバーのアクセス権を更新しました。',
+  },
+  auditActionMemberInvitationResentText: {
+    fr: 'Invitation d’un membre renvoyée.',
+    en: 'Member invitation resent.',
+    ja: 'メンバーへの招待を再送しました。',
+  },
+  auditActionMemberTeamVisibilityUpdatedText: {
+    fr: 'Visibilité d’un membre dans l’équipe modifiée.',
+    en: 'Team visibility for a member changed.',
+    ja: 'チーム内でのメンバーの表示設定を変更しました。',
+  },
+  auditActionPasswordResetText: {
+    fr: 'Mot de passe réinitialisé depuis la page de connexion.',
+    en: 'Password reset from the sign-in page.',
+    ja: 'ログイン画面からパスワードを再設定しました。',
+  },
+  auditActionProbeCreatedText: {
+    fr: 'Sonde créée.',
+    en: 'Probe created.',
+    ja: 'センサーを作成しました。',
+  },
+  auditActionProbeLinkCreatedText: {
+    fr: 'Sonde iMinilide associée à un emplacement.',
+    en: 'iMinilide probe linked to a location.',
+    ja: 'iMinilideセンサーを設置場所に紐付けました。',
+  },
+  auditActionProbeLinkUpdatedText: {
+    fr: 'Association de la sonde iMinilide mise à jour.',
+    en: 'iMinilide probe link updated.',
+    ja: 'iMinilideセンサーの紐付けを更新しました。',
+  },
+  auditActionProbeReplacedText: {
+    fr: 'Ancienne sonde iMinilide désactivée lors du remplacement.',
+    en: 'Previous iMinilide probe deactivated during replacement.',
+    ja: '交換に伴い、旧iMinilideセンサーを無効にしました。',
+  },
+  auditActionProbeSamplingIntervalUpdatedText: {
+    fr: 'Intervalle de mesure de la sonde modifié.',
+    en: 'Probe sampling interval changed.',
+    ja: 'センサーの測定間隔を変更しました。',
+  },
+  auditActionProvenanceCodeCreatedText: {
+    fr: 'Code de provenance créé pour la structure.',
+    en: 'Institutional provenance code created.',
+    ja: '機関の由来コードを作成しました。',
+  },
+  auditActionReplacementProbeLinkedText: {
+    fr: 'Sonde iMinilide de remplacement associée à un emplacement.',
+    en: 'Replacement iMinilide probe linked to a location.',
+    ja: '交換用のiMinilideセンサーを設置場所に紐付けました。',
+  },
   auditActionScan: {
     fr: 'Scan enregistré',
     en: 'Scan saved',
     ja: 'スキャンを記録しました',
+  },
+  auditActionSharedBoxDataServedText: {
+    fr: 'Données partagées de la boîte transmises.',
+    en: 'Shared box data served.',
+    ja: '共有された容器データを送信しました。',
+  },
+  auditActionSpeciesCodeAssignedOnStrainCreationText: {
+    fr: 'Code d’espèce attribué lors de la création d’une souche.',
+    en: 'Species code assigned during strain creation.',
+    ja: '系統の作成時に種コードを割り当てました。',
+  },
+  auditActionSpeciesCodeGeneratedText: {
+    fr: 'Code d’espèce généré pour la structure.',
+    en: 'Institutional species code generated.',
+    ja: '機関の種コードを生成しました。',
+  },
+  auditActionSpeciesReferenceCreatedText: {
+    fr: 'Référence créée pour l’espèce {species}.',
+    en: 'Reference created for species {species}.',
+    ja: '種「{species}」の参照データを作成しました。',
+  },
+  auditActionStrainCreatedText: {
+    fr: 'Souche créée.',
+    en: 'Strain created.',
+    ja: '系統を作成しました。',
+  },
+  auditActionStrainUpdatedText: {
+    fr: 'Souche modifiée.',
+    en: 'Strain updated.',
+    ja: '系統を更新しました。',
   },
   auditActionSubculture: {
     fr: 'Repiquage enregistré',
     en: 'Transplant saved',
     ja: '移植を記録しました',
   },
+  auditActionSubcultureCreatedText: {
+    fr: 'Repiquage effectué à partir de la boîte {boxCode}.',
+    en: 'Transplant from box {boxCode} recorded.',
+    ja: '容器{boxCode}からの移植を記録しました。',
+  },
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
     ja: '移動の準備が完了しました',
+  },
+  auditActionTransferSourcePackageCreatedText: {
+    fr: 'Dossier de transfert créé par la structure d’origine.',
+    en: 'Transfer package created by the source institution.',
+    ja: '移管元の機関が移管パッケージを作成しました。',
   },
   auditActionUpdate: {
     fr: 'Modification enregistrée',
@@ -89,7 +444,17 @@ export const auditHistory = {
     ja: '変更を保存しました',
   },
   auditActionView: { fr: 'Consultation', en: 'View', ja: '閲覧' },
+  auditActionWeeklyMeasurementExportedText: {
+    fr: 'Relevés biologiques hebdomadaires exportés en CSV.',
+    en: 'Weekly biological records exported to CSV.',
+    ja: '週ごとの生物測定記録をCSVにエクスポートしました。',
+  },
   auditBusinessNoteLabel: { fr: 'Note :', en: 'Note:', ja: '備考：' },
+  auditComparisonUnavailable: {
+    fr: 'Comparaison indisponible',
+    en: 'Comparison unavailable',
+    ja: '比較できません',
+  },
   auditCorrectMeasurement: {
     fr: 'Corriger ce relevé',
     en: 'Correct this record',
@@ -317,7 +682,17 @@ export const auditHistory = {
     en: 'References',
     ja: '参照データ',
   },
+  auditFamilySharing: {
+    fr: 'Partages',
+    en: 'Sharing',
+    ja: '共有',
+  },
   auditFamilySubcultures: { fr: 'Repiquages', en: 'Transplants', ja: '移植' },
+  auditFamilyTechnical: {
+    fr: 'Événements techniques',
+    en: 'Technical events',
+    ja: '技術イベント',
+  },
   auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移動' },
   auditInlineBoxActivated: {
     fr: '{box} activée',
@@ -581,6 +956,16 @@ export const auditHistory = {
   auditObjectStrain: { fr: 'Souche', en: 'Strain', ja: '系統' },
   auditObjectThermalZone: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   auditObjectUser: { fr: 'Utilisateur', en: 'User', ja: 'ユーザー' },
+  auditPersonLegacyImport: {
+    fr: "Reprise de l'ancien suivi",
+    en: 'Legacy records migration',
+    ja: '旧記録の移行',
+  },
+  auditPersonUnknownAuthor: {
+    fr: 'Auteur inconnu',
+    en: 'Unknown author',
+    ja: '記録者不明',
+  },
   auditPrevious: { fr: 'Avant', en: 'Previous', ja: '変更前' },
   auditPreviousLocation: {
     fr: 'Anciennement : {location}',
@@ -621,6 +1006,21 @@ export const auditHistory = {
     fr: 'Actions pour {target}',
     en: 'Actions for {target}',
     ja: '{target}の操作',
+  },
+  auditShortcutAll: {
+    fr: 'Toutes les actions',
+    en: 'All',
+    ja: 'すべての操作',
+  },
+  auditShortcutAllExceptRecordedMeasurements: {
+    fr: 'Tout sauf les relevés enregistrés',
+    en: 'All except recorded measurements',
+    ja: '生物測定記録の登録を除くすべて',
+  },
+  auditShortcutCorrections: {
+    fr: 'Corrections uniquement',
+    en: 'Corrections only',
+    ja: '修正のみ',
   },
   auditSummaryAlertResolved: {
     fr: 'Alerte résolue',
