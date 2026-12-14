@@ -136,8 +136,8 @@ export const appNavigation = {
   },
   organizationChoiceIntro: {
     fr: 'Choisissez la structure dans laquelle vous souhaitez travailler. Les données affichées et vos droits dépendent de la structure sélectionnée.',
-    en: 'Each institution keeps its own data and permissions. Choose the working context for this session.',
-    ja: '表示されるデータと利用できる操作は機関によって異なります。このセッションで作業する機関を選択してください。',
+    en: 'Choose the institution you want to work in. The data you see and what you can do depend on the institution you choose.',
+    ja: '作業する機関を選択してください。表示されるデータと利用できる操作は、選択した機関によって異なります。',
   },
   organizationChoiceLoading: {
     fr: 'Chargement du compte',

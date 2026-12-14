@@ -54,6 +54,14 @@
       "reason": "adminTransferCurrentZone is an explicit PR2 transfer retention hold (unused in source)."
     },
     {
+      "keys": ["adminTransferTarget", "auditMetaTargetOrganization"],
+      "reason": "The transfer form label is a PR2 retention hold; the audit metadata label describes a recorded destination."
+    },
+    {
+      "keys": ["analysisTabMeasurements", "commonRecordsAuditLabel"],
+      "reason": "The box tab is limited to biological records; the audit label is also used for mixed measurement metadata."
+    },
+    {
       "keys": ["adminZoneProbes", "probes"],
       "reason": "adminZoneProbes is an explicit retention hold for the deferred probe phase (unused in source)."
     },

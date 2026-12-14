@@ -106,7 +106,7 @@ const copy = {
     all: 'Toutes',
     filtersTitle: 'Filtres',
     periodTitle: 'P\u00e9riode',
-    selectedMeasurementsTitle: 'Analyse des relev\u00e9s',
+
     allHistory: "Tout l'historique",
     boxes: 'Boîtes',
     boxesFound: 'boîtes',
@@ -169,7 +169,7 @@ const copy = {
     all: 'All',
     filtersTitle: 'Filters',
     periodTitle: 'Period',
-    selectedMeasurementsTitle: 'Measurement review',
+
     allHistory: 'Full history',
     boxes: 'Boxes',
     boxesFound: 'boxes',
@@ -230,7 +230,7 @@ const copy = {
     all: 'すべて',
     filtersTitle: 'フィルター',
     periodTitle: '期間',
-    selectedMeasurementsTitle: '測定記録の確認',
+
     allHistory: '全履歴',
     boxes: '容器',
     boxesFound: '容器',
@@ -929,7 +929,7 @@ export default function ExportsView({
       <section className="export-preview">
         <header className="export-step-heading">
           <div>
-            <h2>{labels.selectedMeasurementsTitle}</h2>
+            <h2>{translations[language].exportsRecordsReviewTitle}</h2>
             <p>{labels.boxPreviewHelp}</p>
           </div>
           {exportState ? (

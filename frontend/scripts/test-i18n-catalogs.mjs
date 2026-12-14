@@ -11,6 +11,7 @@ const permissionKeys = [
   'manageErrorResponsableRequired',
   'measurementForbidden',
   'moveForbidden',
+  'movementErrorForbidden',
   'manageErrorActiveResponsableRequired',
   'boxArchiveForbidden',
   'subcultureForbidden',
@@ -33,8 +34,7 @@ const advisoryExclusions = {
     'Mixed session/institution guidance; not in the approved sentence-only batch.',
   manualTemperatureForbidden:
     'Deferred legacy temperature refusal; not in the approved permission-key batch.',
-  movementErrorForbidden:
-    'Deferred shared 401/403 movement fallback; not in the approved permission-key batch.',
+
   manageErrorResponsableProtected:
     'Manager-protection invariant, not a permission refusal.',
   manageErrorLastActiveResponsable:
@@ -58,6 +58,7 @@ const approved = {
     auditValuePendingReview: 'Needs review',
     adminZoneTypeCabinet: 'Rack',
     historicalTemperaturePeriod: 'Measured for the period:',
+    exportsRecordsReviewTitle: 'Records review',
     commonCurrentLocation: 'Current location',
     loginIntro: 'Access your boxes and records.',
     recentAccess: 'Latest access',
