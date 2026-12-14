@@ -37,9 +37,12 @@ from .serializers import available_content_languages
 
 logger = logging.getLogger(__name__)
 
+
 def _require_admin(request):
     organization = get_required_active_organization_from_request(request)
-    if organization is None or not user_can_administer_organization(request.user, organization):
+    if organization is None or not user_can_administer_organization(
+        request.user, organization
+    ):
         raise PermissionDenied("Administrator access is required.")
     return organization
 
@@ -58,8 +61,20 @@ def _strain_payload(strain, organization, species_codes, *, include_provenance=F
     if include_provenance:
         # Only the active institution's verified recorded provenance; never a
         # provider, place or acquisition event, and never inferred when absent.
-        payload["recorded_provenance_name"] = identity["recorded_provenance_name"] if is_usable else None
-        payload["recorded_country_code"] = identity["recorded_country_code"] if is_usable else None
+        # The explicit unknown flags travel with it: "inconnu" is only ever a
+        # recorded marker, never a guess about missing data.
+        payload["recorded_provenance_name"] = (
+            identity["recorded_provenance_name"] if is_usable else None
+        )
+        payload["recorded_country_code"] = (
+            identity["recorded_country_code"] if is_usable else None
+        )
+        payload["recorded_country_unknown"] = (
+            identity["recorded_country_unknown"] if is_usable else False
+        )
+        payload["recorded_location_unknown"] = (
+            identity["recorded_location_unknown"] if is_usable else False
+        )
     return payload
 
 
@@ -80,7 +95,10 @@ def _species_payload(species, species_codes, strains):
 
 def build_catalog(organization, *, species_ids=None):
     species_queryset = Species.objects.prefetch_related(
-        Prefetch("translations", queryset=SpeciesTranslation.objects.order_by("language_code"))
+        Prefetch(
+            "translations",
+            queryset=SpeciesTranslation.objects.order_by("language_code"),
+        )
     ).order_by("scientific_name", "pk")
     strain_queryset = (
         eligible_strains(organization)
@@ -88,18 +106,29 @@ def build_catalog(organization, *, species_ids=None):
             "local_identity__species_code_assignment",
             "local_identity__provenance_code_assignment__biological_provenance",
         )
-        .prefetch_related(Prefetch("translations", queryset=StrainTranslation.objects.order_by("language_code")))
-        .annotate(active_box_count=Count(
-            "boxes",
-            filter=Q(boxes__organization=organization, boxes__status=Box.Status.ACTIVE),
-        ))
+        .prefetch_related(
+            Prefetch(
+                "translations",
+                queryset=StrainTranslation.objects.order_by("language_code"),
+            )
+        )
+        .annotate(
+            active_box_count=Count(
+                "boxes",
+                filter=Q(
+                    boxes__organization=organization, boxes__status=Box.Status.ACTIVE
+                ),
+            )
+        )
         .order_by("code", "pk")
     )
     if species_ids is not None:
         species_queryset = species_queryset.filter(pk__in=species_ids)
         strain_queryset = strain_queryset.filter(species_id__in=species_ids)
     species_list = list(species_queryset)
-    species_codes = institution_species_codes(organization, [species.pk for species in species_list])
+    species_codes = institution_species_codes(
+        organization, [species.pk for species in species_list]
+    )
     strains_by_species = {}
     for strain in strain_queryset:
         strains_by_species.setdefault(strain.species_id, []).append(
@@ -116,10 +145,12 @@ class SpeciesCatalogAPIView(APIView):
 
     def get(self, request):
         organization = _require_admin(request)
-        return Response({
-            "languages": available_content_languages(),
-            "species": build_catalog(organization),
-        })
+        return Response(
+            {
+                "languages": available_content_languages(),
+                "species": build_catalog(organization),
+            }
+        )
 
 
 class _ClosedMutationAPIView(APIView):
@@ -136,7 +167,8 @@ class _ClosedMutationAPIView(APIView):
     def post(self, request, pk=None):
         _require_admin(request)
         return Response(
-            {"code": "superseded_by_institution_species"}, status=status.HTTP_410_GONE,
+            {"code": "superseded_by_institution_species"},
+            status=status.HTTP_410_GONE,
         )
 
 
@@ -184,7 +216,9 @@ def _local_matches(organization, records):
         if profile.worms_aphia_id is not None:
             by_aphia.setdefault(profile.worms_aphia_id, reference)
         by_name.setdefault(profile.name_key, reference)
-    profiled = InstitutionSpecies.objects.for_organization(organization).values("species_id")
+    profiled = InstitutionSpecies.objects.for_organization(organization).values(
+        "species_id"
+    )
     historical = (
         Species.objects.filter(pk__in=historical_species_ids(organization))
         .exclude(pk__in=profiled)
@@ -220,28 +254,54 @@ class WormsSearchAPIView(APIView):
         organization = _require_admin(request)
         query = worms.normalize_query(request.query_params.get("q"))
         if query is None:
-            return Response({"code": "invalid_query"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"code": "invalid_query"}, status=status.HTTP_400_BAD_REQUEST
+            )
         try:
             records, truncated = worms.search_by_name(query)
         except worms.WormsError as error:
             logger.warning("WoRMS search failed (%s)", error.code)
-            return Response({"code": error.code}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response(
+                {"code": error.code}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
 
         # Exact name matches first; WoRMS order is otherwise preserved.
         query_key = query.lower()
-        records = sorted(records, key=lambda record: record["scientific_name"].lower() != query_key)
+        records = sorted(
+            records, key=lambda record: record["scientific_name"].lower() != query_key
+        )
         by_aphia, by_name = _local_matches(organization, records)
         results = []
         for record in records:
-            is_synonym = bool(record["valid_aphia_id"]) and record["valid_aphia_id"] != record["aphia_id"]
-            results.append({
-                **record,
-                "url": worms.record_url(record["aphia_id"]),
-                "local_species": _match(by_aphia, by_name, record["aphia_id"], record["scientific_name"]),
-                "valid_local_species": (
-                    _match(by_aphia, by_name, record["valid_aphia_id"], record["valid_name"])
-                    if is_synonym else None
-                ),
-            })
+            is_synonym = (
+                bool(record["valid_aphia_id"])
+                and record["valid_aphia_id"] != record["aphia_id"]
+            )
+            results.append(
+                {
+                    **record,
+                    "url": worms.record_url(record["aphia_id"]),
+                    "local_species": _match(
+                        by_aphia, by_name, record["aphia_id"], record["scientific_name"]
+                    ),
+                    "valid_local_species": (
+                        _match(
+                            by_aphia,
+                            by_name,
+                            record["valid_aphia_id"],
+                            record["valid_name"],
+                        )
+                        if is_synonym
+                        else None
+                    ),
+                }
+            )
         # "truncated": WoRMS returned more than the displayed limit; refine the query.
-        return Response({"query": query, "results": results, "truncated": truncated, "limit": worms.MAX_RESULTS})
+        return Response(
+            {
+                "query": query,
+                "results": results,
+                "truncated": truncated,
+                "limit": worms.MAX_RESULTS,
+            }
+        )

@@ -197,13 +197,28 @@ button {
   color: var(--color-primary-hover);
 }
 
-.move-trigger,
-.subculture-trigger,
-.archive-box-trigger,
-.activate-box-trigger,
+/* Destructive counterpart of the secondary button: same size and shape, with
+   the danger palette, for actions that stop or remove something. */
+:where(.danger-button) {
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  color: var(--color-danger-hover);
+  font-weight: var(--font-weight-heavy);
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger-control-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+:where(.danger-button):hover {
+  background: var(--color-danger-control-hover);
+  border-color: var(--color-danger);
+}
+
 .profile-sign-out {
   min-height: var(--control-height-base);
   padding: 0 var(--space-4);
+  color: var(--color-danger-hover);
   font-weight: var(--font-weight-bold);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
@@ -211,25 +226,6 @@ button {
   cursor: pointer;
 }
 
-.move-trigger:hover,
-.subculture-trigger:hover,
-.activate-box-trigger:hover {
-  color: var(--color-primary-hover);
-  border-color: var(--color-primary);
-  background: var(--color-primary-faint);
-}
-
-.archive-box-trigger {
-  color: var(--color-danger-hover);
-  background: var(--color-danger-soft);
-  border-color: var(--color-danger-control-line);
-}
-
-.profile-sign-out {
-  color: var(--color-danger-hover);
-}
-
-.archive-box-trigger:hover,
 .profile-sign-out:hover {
   color: var(--color-danger-hover);
   background: var(--color-danger-control-hover);

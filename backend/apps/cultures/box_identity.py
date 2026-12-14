@@ -96,6 +96,8 @@ def strain_box_identity(strain, organization, *, species_codes=None):
 
     provenance_name = None
     country_code = None
+    country_unknown = False
+    location_unknown = False
     identity = _local_identity(strain)
     if identity is not None:
         provenance = identity.provenance_code_assignment
@@ -108,6 +110,9 @@ def strain_box_identity(strain, organization, *, species_codes=None):
         if provenance is not None:
             provenance_name = provenance.biological_provenance.name or None
             country_code = provenance.country_code
+            # Explicit "unknown" markers of the recorded BBB, never inferred.
+            country_unknown = provenance.country_unknown
+            location_unknown = provenance.location_unknown
 
     return {
         "status": USABLE,
@@ -120,6 +125,8 @@ def strain_box_identity(strain, organization, *, species_codes=None):
         "recorded_provenance_name": provenance_name,
         # ISO 3166-1 alpha-2 country recorded for that BBB, or None (never inferred).
         "recorded_country_code": country_code,
+        "recorded_country_unknown": country_unknown,
+        "recorded_location_unknown": location_unknown,
     }
 
 

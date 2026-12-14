@@ -28,7 +28,7 @@ export default function OverviewWeekdayPicker({
     {
       value: NO_DAY,
       label: t('plannedWeekdayValueNone'),
-      ariaLabel: t('plannedWeekdayNone'),
+      ariaLabel: t('noPlannedWeekday'),
     },
   ];
   return (

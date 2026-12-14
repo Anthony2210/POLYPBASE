@@ -14,6 +14,21 @@ class ApiError extends Error {
 }
 
 const Placeholder = () => null;
+const thermalZoneOrdering = (() => {
+  const source = readFileSync(
+    new URL('../src/utils/thermalZoneOrdering.ts', import.meta.url),
+    'utf8',
+  );
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const exports = {};
+  vm.runInNewContext(outputText, { exports });
+  return exports;
+})();
 
 // Exercise the actual component handlers without a database or network.
 function createView(
@@ -72,6 +87,7 @@ function createView(
     '../hooks/useProbeMonitoring': {
       default: () => ({ monitoring: null, error: null, revalidate() {} }),
     },
+    '../utils/thermalZoneOrdering': thermalZoneOrdering,
     './ZoneProbeCharts': {
       ZoneProbeChart: Placeholder,
       useZoneChartReadings: () => ({ initial: { settled: true, data: null } }),

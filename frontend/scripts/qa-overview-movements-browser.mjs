@@ -7,9 +7,12 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
-import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
+import {
+  assertChartWindow,
+  assertCompactLegend,
+} from './chart-window-browser.mjs';
 
 const alpha = { id: 41, name: 'Synthetic Alpha Lab', slug: 'synthetic-alpha' };
 const beta = { id: 42, name: 'Synthetic Beta Lab', slug: 'synthetic-beta' };
@@ -181,6 +184,7 @@ function overviewBox(isAlpha, partial, redacted, historical = false) {
     // Reuse the box id across synthetic contexts to catch id-keyed client state.
     id: 901,
     earliest_biological_measurement_on: earliest,
+    latest_biological_measurement_on: measurements.at(-1).date,
     global_code: isAlpha ? 'QA-ALPHA-901' : 'QA-BETA-901',
     species_name: 'Synthetic species',
     species_id: 14,
@@ -221,6 +225,7 @@ function weeklyBox(
     missed_weeks,
     recorded_current_week: false,
     earliest_biological_measurement_on: null,
+    latest_biological_measurement_on: null,
     thermal_zone: null,
     locations: [],
     movements: [],
@@ -262,12 +267,17 @@ before(async () => {
   // The org picker can be usable before Vite has transformed the lazy Overview route.
   await vite.transformRequest('/src/components/OverviewView.tsx');
   await vite.waitForRequestsIdle();
-  browser = await chromium.launch({
-    args: [
-      '--disable-background-networking',
-      '--proxy-server=http://127.0.0.1:1',
-    ],
-  });
+  browser =
+    process.env.POLYPBASE_OVERVIEW_FIREFOX === '1'
+      ? await firefox.launch({
+          proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
+        })
+      : await chromium.launch({
+          args: [
+            '--disable-background-networking',
+            '--proxy-server=http://127.0.0.1:1',
+          ],
+        });
 });
 
 after(async () => {
@@ -294,6 +304,11 @@ async function openOverview(
     admin = false,
     scopedDelayMs = 0,
     storedOrganizationId = null,
+    planningGate,
+    plannedWeekday = null,
+    chartBatchGate,
+    expiredPlanningDate = null,
+    waitForChart = true,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -314,12 +329,27 @@ async function openOverview(
   const unexpected = [],
     errors = [],
     overviewRequests = [],
+    chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
+  let allowPlanningPreviewTemperatures = false;
+  let observeChartBatchRequest;
+  const chartBatchStarted = new Promise((resolve) => {
+    observeChartBatchRequest = resolve;
+  });
   const plannedDays = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() !== 'error') return;
+    if (
+      expiredPlanningDate &&
+      message
+        .location()
+        .url.includes(`reference_date=${expiredPlanningDate}`) &&
+      message.text().includes('400 (Bad Request)')
+    )
+      return;
+    errors.push(message.text());
   });
   t.after(async () => {
     await context.close();
@@ -332,8 +362,41 @@ async function openOverview(
     unexpected.push(`WebSocket ${route.url()}`);
     return route.close();
   });
+  function overviewSetpoints(orgId) {
+    if (!redacted || orgId !== alpha.id) return [];
+    const localFill = (
+      zone,
+      intervalStart,
+      intervalEnd,
+      temperature,
+      bounds,
+    ) => ({
+      id: `synthetic-fill-${zone.id}`,
+      source_kind: 'zone_setpoint',
+      zone_id: zone.id,
+      zone_name: zone.name,
+      iso_year: 2026,
+      iso_week: 37,
+      interval_start: intervalStart,
+      interval_end: intervalEnd,
+      temperature_c: temperature,
+      ...bounds,
+    });
+    return [
+      localFill(originZone, '2026-09-07', '2026-09-09', '0', {
+        display_ends_at: morningMove.moved_at,
+      }),
+      localFill(destinationZone, '2026-09-09', '2026-09-13', '15', {
+        display_starts_at: eveningMove.moved_at,
+      }),
+    ];
+  }
   function overviewSnapshot(orgId) {
     const box = overviewBox(orgId === alpha.id, partial, redacted, historical);
+    if (plannedWeekday != null && orgId === alpha.id) {
+      box.planned_weekday = plannedWeekday;
+      box.weekly_status = 'recorded';
+    }
     const results = [box];
     const counters = { to_record: 0, done: 1, anomalies: 0 };
     if (weekly && orgId === alpha.id) {
@@ -400,7 +463,7 @@ async function openOverview(
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
-    const json = (data) => route.fulfill({ json: data });
+    const json = (data, status = 200) => route.fulfill({ json: data, status });
     // Hold the scoped bootstrap reads so the overview response can land first,
     // reproducing the concurrent load the organization switch starts.
     const delayScoped = () =>
@@ -462,15 +525,120 @@ async function openOverview(
         return delayScoped().then(() => json(emptyPage));
       if (path === '/api/overview/active-boxes/') {
         const planningOnly = url.searchParams.get('planning_only') === '1';
+        const chartBatch = url.searchParams.get('chart_batch') === '1';
         if (
-          !planningOnly &&
-          (url.searchParams.get('months') !== '3' ||
-            url.searchParams.get('history') !== 'full')
+          url.searchParams.get('months') !== '3' ||
+          url.searchParams.get('history') !== 'full'
         )
           return reject();
-        overviewRequests.push(orgId);
         const { planning, results } = overviewSnapshot(orgId);
-        if (planningOnly) return json(compactPlanning(planning, results));
+        if (planningOnly) {
+          overviewRequests.push(orgId);
+          assert.equal(url.searchParams.get('projection'), 'page');
+          const stale = expiredPlanningDate && overviewRequests.length === 1;
+          const referenceDate = stale ? expiredPlanningDate : today;
+          await planningGate;
+          return json({
+            months: 3,
+            history_start_date: stale ? '2026-07-01' : cutoff,
+            history_end_date: referenceDate,
+            complete_history: !partial,
+            planning: { ...planning, reference_date: referenceDate },
+            results: results.map((box) => ({
+              id: box.id,
+              earliest_biological_measurement_on:
+                box.earliest_biological_measurement_on,
+              latest_biological_measurement_on:
+                box.latest_biological_measurement_on,
+              global_code: box.global_code,
+              species_id: box.species_id,
+              species_name: box.species_name,
+              strain_code: box.strain_code,
+              planned_weekday: box.planned_weekday,
+              weekly_status: box.weekly_status,
+              recorded_current_week: box.recorded_current_week,
+              missed_weeks: box.missed_weeks,
+              thermal_zone: box.thermal_zone,
+            })),
+          });
+        }
+        if (chartBatch) {
+          assert.equal(url.searchParams.get('projection'), 'charts');
+          assert.equal(url.searchParams.get('temperature_format'), 'shared');
+          const referenceDate = url.searchParams.get('reference_date');
+          if (expiredPlanningDate && chartBatchRequests.length === 0) {
+            assert.equal(referenceDate, expiredPlanningDate);
+          } else {
+            assert.equal(referenceDate, today);
+          }
+          const boxIds = url.searchParams
+            .get('box_ids')
+            .split(',')
+            .map((id) => Number(id));
+          const knownZoneIds = (url.searchParams.get('known_zone_ids') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .map(Number);
+          chartBatchRequests.push({
+            orgId,
+            boxIds,
+            knownZoneIds,
+            referenceDate,
+          });
+          observeChartBatchRequest();
+          if (expiredPlanningDate && referenceDate === expiredPlanningDate)
+            return json({ reference_date: 'Invalid reference date.' }, 400);
+          await chartBatchGate;
+          const ids = new Set(boxIds);
+          const chartBoxes = results
+            .filter((box) => ids.has(box.id))
+            .map((box) => ({
+              id: box.id,
+              earliest_biological_measurement_on:
+                box.earliest_biological_measurement_on,
+              locations: box.locations,
+              movements: box.movements,
+              measurements: box.measurements,
+              historical_transitions: box.historical_transitions,
+              lifecycle_events: box.lifecycle_events,
+              temperature_periods: box.locations.map((location) => ({
+                zone_id: location.thermal_zone.id,
+                zone_name: location.thermal_zone.name,
+                start: location.starts_at.slice(0, 10),
+                end: location.ends_at?.slice(0, 10) ?? today,
+              })),
+              historical_temperatures: [],
+              temperature_setpoints:
+                box.id === 901 ? overviewSetpoints(orgId) : [],
+            }));
+          const temperaturesByZone = {};
+          for (const box of chartBoxes) {
+            for (const { zone_id } of box.temperature_periods) {
+              if (!knownZoneIds.includes(zone_id))
+                temperaturesByZone[zone_id] =
+                  zone_id === derivedZone.id
+                    ? [
+                        {
+                          date: today,
+                          average_temperature_c: 0,
+                          min_temperature_c: 0,
+                          max_temperature_c: 0,
+                          computed_from_probes: true,
+                          probe_started: true,
+                        },
+                      ]
+                    : [];
+            }
+          }
+          return json({
+            months: 3,
+            history_start_date: cutoff,
+            history_end_date: today,
+            complete_history: !partial,
+            results: chartBoxes,
+            temperatures_by_zone: temperaturesByZone,
+          });
+        }
         return json({
           months: 3,
           history_start_date: cutoff,
@@ -504,59 +672,16 @@ async function openOverview(
       }
       if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
         return json({ events: [] });
-      if (path === '/api/boxes/901/temperature-setpoints/') {
-        const localFill = (
-          zone,
-          intervalStart,
-          intervalEnd,
-          temperature,
-          bounds,
-        ) => ({
-          id: `synthetic-fill-${zone.id}`,
-          source_kind: 'zone_setpoint',
-          zone_id: zone.id,
-          zone_name: zone.name,
-          iso_year: 2026,
-          iso_week: 37,
-          interval_start: intervalStart,
-          interval_end: intervalEnd,
-          temperature_c: temperature,
-          ...bounds,
-        });
-        return json({
-          results:
-            redacted && orgId === alpha.id
-              ? [
-                  localFill(originZone, '2026-09-07', '2026-09-09', '0', {
-                    display_ends_at: morningMove.moved_at,
-                  }),
-                  localFill(destinationZone, '2026-09-09', '2026-09-13', '15', {
-                    display_starts_at: eveningMove.moved_at,
-                  }),
-                ]
-              : [],
-        });
+      // The planning hover preview is a box chart even while the URL is /overview.
+      if (
+        new URL(page.url()).pathname !== '/overview' ||
+        (allowPlanningPreviewTemperatures && orgId === alpha.id)
+      ) {
+        if (path === '/api/boxes/901/temperature-setpoints/')
+          return json({ results: overviewSetpoints(orgId) });
+        if (/^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path))
+          return json(emptyPage);
       }
-      if (
-        printVolume &&
-        /^\/api\/boxes\/1[1-3]\d{2}\/temperature-setpoints\/$/.test(path)
-      )
-        return json({ results: [] });
-      if (
-        weekly &&
-        /^\/api\/boxes\/90[2-4]\/temperature-setpoints\/$/.test(path)
-      )
-        return json({ results: [] });
-      if (
-        /^\/api\/boxes\/901\/(historical-)?temperatures\/$/.test(path) ||
-        (weekly &&
-          /^\/api\/boxes\/90[2-4]\/(historical-)?temperatures\/$/.test(path)) ||
-        (printVolume &&
-          /^\/api\/boxes\/1[1-3]\d{2}\/(historical-)?temperatures\/$/.test(
-            path,
-          ))
-      )
-        return json(emptyPage);
       return reject();
     }
     if (/^\/(accounts|bac|boites)(\/|$)/.test(path)) return reject();
@@ -586,7 +711,9 @@ async function openOverview(
             .click({ timeout: startupTimeout })
         : undefined,
     ]);
-    await plot(card).waitFor({ timeout: startupTimeout });
+    if (waitForChart) await plot(card).waitFor({ timeout: startupTimeout });
+    else if (!planningGate)
+      await card.getByText('Loading chart…', { exact: true }).waitFor();
   } catch (error) {
     throw new Error(
       `Overview startup did not complete (Overview requests for orgs: ${overviewRequests.join(', ') || 'none'}). Page: ${await page.locator('body').textContent()}`,
@@ -597,8 +724,18 @@ async function openOverview(
     page,
     card,
     overviewRequests,
+    chartBatchRequests,
+    chartBatchStarted,
     detailRequests,
     weekdayPatches,
+    async withPlanningPreviewTemperatures(interact) {
+      allowPlanningPreviewTemperatures = true;
+      try {
+        await interact();
+      } finally {
+        allowPlanningPreviewTemperatures = false;
+      }
+    },
   };
 }
 
@@ -627,12 +764,153 @@ async function screenshot(card, name) {
     await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
 }
 
-for (const width of chartViewports) {
-  test(`Overview chart period works at ${width}px`, async (t) => {
-    const tablet = width === 768 || width === 1024;
+for (const width of [1440, 1024, 820, 390]) {
+  test(`Overview planning and compact chart work at ${width}px`, async (t) => {
+    const tablet = width === 820 || width === 1024;
     const phone = width === 390;
-    const { page, card } = await openOverview(t, { width, tablet, phone });
-    await assertChartWindow(page, card, { touch: tablet || phone });
+    const planning = Promise.withResolvers();
+    const charts = Promise.withResolvers();
+    t.after(() => {
+      planning.resolve();
+      charts.resolve();
+    });
+    const { page, card, chartBatchRequests, chartBatchStarted } =
+      await openOverview(t, {
+        width,
+        tablet,
+        phone,
+        admin: true,
+        planningGate: planning.promise,
+        plannedWeekday: 6,
+        chartBatchGate: charts.promise,
+        waitForChart: false,
+      });
+    const skeleton = page.locator('.page-loader-overview.is-visible');
+    await skeleton.waitFor();
+    assert.equal(await card.count(), 0);
+    planning.resolve();
+    await skeleton.waitFor({ state: 'detached' });
+    await page
+      .getByRole('heading', { name: 'Overview', exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: 'Done: 1' }).waitFor();
+    await page.getByRole('searchbox').waitFor();
+    await page.getByRole('combobox', { name: 'Group by' }).waitFor();
+    await page.locator('.overview-group-heading').first().waitFor();
+    await card
+      .getByRole('link', { name: 'QA-ALPHA-901', exact: true })
+      .waitFor();
+    await card
+      .getByRole('link', { name: 'Synthetic species', exact: true })
+      .waitFor();
+    await card
+      .getByRole('button', { name: derivedZone.name, exact: true })
+      .waitFor();
+    await card.getByText('Loading chart…', { exact: true }).waitFor();
+    if (!tablet && !phone) {
+      await page.getByRole('button', { name: 'Edit planning' }).waitFor();
+      await page.getByRole('button', { name: 'Print' }).waitFor();
+    }
+    assert.equal(await plot(card).count(), 0);
+    await chartBatchStarted;
+    assert.deepEqual(chartBatchRequests[0], {
+      orgId: alpha.id,
+      boxIds: [901],
+      knownZoneIds: [],
+      referenceDate: today,
+    });
+    const start = card.getByRole('slider', {
+      name: 'Start of displayed period',
+    });
+    const initialDate = await start.getAttribute('aria-valuetext');
+    await start.press('ArrowRight');
+    const pendingDate = await start.getAttribute('aria-valuetext');
+    assert.notEqual(pendingDate, initialDate);
+    await start.evaluate((node) => node.blur());
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const identity = card.locator('.overview-box-identity');
+    assert.equal(
+      await identity.evaluate((node) => getComputedStyle(node).rowGap),
+      '4px',
+    );
+    const loadingHeight = (await card.boundingBox()).height;
+    await screenshot(card, `overview-loading-${width}`);
+    charts.resolve();
+    await plot(card).waitFor({ timeout: startupTimeout });
+    assert.equal(await start.getAttribute('aria-valuetext'), pendingDate);
+    const loadedHeight = (await card.boundingBox()).height;
+    t.diagnostic(
+      `Card height at ${width}px: ${loadingHeight}px loading, ${loadedHeight}px loaded`,
+    );
+    assert.ok(
+      Math.abs(loadedHeight - loadingHeight) < 1,
+      'Chart arrival must not move the card',
+    );
+    await assertCompactLegend(card);
+    await screenshot(card, `overview-compact-${width}`);
+    await assertChartWindow(page, card, {
+      touch: (tablet || phone) && browser.browserType().name() === 'chromium',
+    });
+  });
+}
+
+for (const [width, device] of [
+  [1440, 'desktop'],
+  [820, 'tablet'],
+  [390, 'phone'],
+]) {
+  test(`Overview movement toggle works at ${width}px (${device})`, async (t) => {
+    const tablet = device === 'tablet';
+    const phone = device === 'phone';
+    const { page, card } = await openOverview(t, {
+      width,
+      tablet,
+      phone,
+      historical: true,
+    });
+    const chart = plot(card);
+    const toggle = card.getByRole('button', {
+      name: 'Movements',
+      exact: true,
+    });
+    const movementMarkers = chart.getByRole('button', {
+      name: /^Movement - /,
+    });
+    const reconstructed = chart.getByRole('button', {
+      name: /^Move - .*weeks 7 and 12 of 2026/,
+    });
+    const reactivation = chart.getByRole('button', {
+      name: /^Reactivation - /,
+    });
+    const deactivation = chart.getByRole('button', {
+      name: /^Deactivation - /,
+    });
+    await toggle.waitFor();
+    const initialMovementCount = await movementMarkers.count();
+    assert.ok(initialMovementCount > 0, 'Synthetic movement markers render');
+    await reactivation.waitFor();
+    await deactivation.waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+
+    if (phone || tablet) await toggle.tap();
+    else await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await movementMarkers.count(), 0);
+    assert.equal(await reconstructed.count(), 0);
+    await reactivation.waitFor();
+    await deactivation.waitFor();
+
+    if (phone || tablet) await toggle.tap();
+    else await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await movementMarkers.count(), initialMovementCount);
+    await reconstructed.waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      'The chart remains within the viewport',
+    );
   });
 }
 
@@ -692,7 +970,7 @@ for (const [device, options] of [
   ['wide touch tablet', { tablet: true, width: 1024 }],
   ['phone', { phone: true }],
 ]) {
-  test(`Overview hides planning actions from admins on ${device}`, async (t) => {
+  test(`Overview hides planning actions but keeps species links for admins on ${device}`, async (t) => {
     const { page, card } = await openOverview(t, {
       ...options,
       admin: true,
@@ -708,17 +986,20 @@ for (const [device, options] of [
       0,
     );
     assert.equal(await page.locator('.overview-print-plan').count(), 0);
-    assert.equal(await cardSpeciesLinks(page), 0);
+    // Admins are members too, so the shared species page remains available.
+    assert.equal(await cardSpeciesLinks(page), 4);
     assert.ok(await card.isVisible());
     if (device === 'tablet') await screenshot(page, 'planning-tablet');
   });
 }
 
 test('Overview assigns directly without a popup on desktop', async (t) => {
-  const { page, overviewRequests, weekdayPatches } = await openOverview(t, {
-    admin: true,
-    weekly: true,
-  });
+  const {
+    page,
+    overviewRequests,
+    weekdayPatches,
+    withPlanningPreviewTemperatures,
+  } = await openOverview(t, { admin: true, weekly: true });
   const heading = page.locator('.overview-heading');
   const toggle = heading.getByRole('button', { name: 'Edit planning' });
   await heading.getByRole('heading', { level: 1 }).waitFor();
@@ -733,16 +1014,35 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   await picker.waitFor();
   const filters = page.getByRole('region', { name: 'Filters' });
   await filters.getByRole('searchbox').waitFor();
-  await page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover();
-  await page.getByRole('dialog', { name: 'QA-ALPHA-901' }).waitFor();
-  await page.keyboard.press('Escape');
-  await page
-    .getByRole('dialog', { name: 'QA-ALPHA-901' })
-    .waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('article').count(), 0);
+  await withPlanningPreviewTemperatures(async () => {
+    const dialog = page.getByRole('dialog', { name: 'QA-ALPHA-901' });
+    const sources = [
+      'temperatures',
+      'historical-temperatures',
+      'temperature-setpoints',
+    ];
+    await Promise.all([
+      ...sources.map((source) =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/boxes/901/${source}/` &&
+            response.ok(),
+        ),
+      ),
+      page.getByRole('link', { name: 'QA-ALPHA-901', exact: true }).hover(),
+    ]);
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.mouse.move(0, 0);
+  });
   assert.equal(await page.getByRole('checkbox').count(), 0);
   assert.equal(await page.getByRole('article').count(), 0);
   const requestsBefore = overviewRequests.length;
-  await picker.getByRole('button', { name: 'No day' }).press('ArrowLeft');
+  await picker
+    .getByRole('button', { name: 'No record day' })
+    .press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(weekdayPatches, []);
   await page.keyboard.press('Enter');
@@ -780,14 +1080,14 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
     0,
   );
   await toggle.click();
-  await secondPicker.getByRole('button', { name: 'No day' }).click();
+  await secondPicker.getByRole('button', { name: 'No record day' }).click();
   await secondPicker
-    .getByRole('button', { name: 'No day', pressed: true })
+    .getByRole('button', { name: 'No record day', pressed: true })
     .and(page.locator('button:enabled'))
     .waitFor();
   await toggle.click();
   await page.getByRole('button', { name: 'To record: 1' }).waitFor();
-  await groupedCard.getByText('No day', { exact: true }).waitFor();
+  await groupedCard.getByText('no day', { exact: true }).waitFor();
   assert.equal(weekdayPatches.length, 3);
   assert.equal(overviewRequests.length, requestsBefore);
   await verifyPlanningPdf(page);
@@ -910,6 +1210,20 @@ test('Overview print paginates a dense planning on A4 landscape', async (t) => {
   await sheet.waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Print', exact: true }).waitFor();
+});
+
+test('Overview reloads planning and restarts charts after its reference date expires', async (t) => {
+  const expiredPlanningDate = '2026-10-01';
+  const { card, overviewRequests, chartBatchRequests } = await openOverview(t, {
+    expiredPlanningDate,
+  });
+  await plot(card).waitFor();
+  assert.deepEqual(overviewRequests, [alpha.id, alpha.id]);
+  assert.deepEqual(
+    chartBatchRequests.map(({ referenceDate }) => referenceDate),
+    [expiredPlanningDate, today],
+  );
+  assert.deepEqual(chartBatchRequests[1].knownZoneIds, []);
 });
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {

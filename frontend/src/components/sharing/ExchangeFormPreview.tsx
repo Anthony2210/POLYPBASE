@@ -66,7 +66,7 @@ function ChoiceStatus({
           <p role="alert">
             {t(
               error instanceof ApiError && error.status === 403
-                ? 'donationForbidden'
+                ? 'commonAccessDenied'
                 : 'donationChoicesError',
             )}
           </p>
@@ -81,7 +81,7 @@ function ChoiceStatus({
 
 function donationErrorKey(error: unknown, phase: 'preflight' | 'send') {
   if (error instanceof ApiError) {
-    if (error.status === 403) return 'donationForbidden';
+    if (error.status === 403) return 'commonAccessDenied';
     const code = (error.data as { code?: string } | null)?.code;
     if (code === 'source_history_changed') return 'donationHistoryChanged';
     if (code === 'donation_already_pending') return 'donationAlreadyPending';
@@ -316,7 +316,7 @@ export default function ExchangeFormPreview({
                   disabled={locked}
                   onClick={runSearch}
                 >
-                  {t('shareSearch')}
+                  {t('commonSearch')}
                 </button>
                 <label htmlFor={`${id}-box`}>{t('exchangePreviewBox')}</label>
                 <select

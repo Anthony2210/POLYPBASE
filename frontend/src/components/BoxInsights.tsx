@@ -61,7 +61,7 @@ type BoxInsightsLabels = {
   ephyraeFull: string;
   events: string;
   historyButton: string;
-  historyAllYears: string;
+  allYears: string;
   historyVisibleCount: (visible: number, total: number) => string;
   historyYearFilter: string;
   historyEnteredBy: string;
@@ -69,7 +69,7 @@ type BoxInsightsLabels = {
   recordObservation: string;
   historyReadComment: string;
   historyShowMore: string;
-  historyDate: string;
+  recordDate: string;
   lineageEmptyGraph: string;
   lineageLoading: string;
   retryLineage: string;
@@ -112,7 +112,7 @@ export default function BoxInsights({
   temperatures,
   historicalTemperatureRefreshKey,
   locations,
-  correctableMovementId,
+  correctableMovementIds,
   correctMovementLabel,
   onCorrectMovement,
   onLoadLineageGraph,
@@ -134,9 +134,12 @@ export default function BoxInsights({
   temperatures?: BoxTemperaturePoint[];
   historicalTemperatureRefreshKey?: unknown;
   locations: BoxLocation[];
-  correctableMovementId?: number | null;
+  correctableMovementIds?: readonly number[];
   correctMovementLabel?: string;
-  onCorrectMovement?: (movementId: number) => void;
+  onCorrectMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
   onLoadLineageGraph: () => void;
   onOpenHistory: () => void;
   onSelectBox: (boxId: number, globalCode: string) => void;
@@ -236,7 +239,7 @@ export default function BoxInsights({
             loading={history.loading || history.failed}
             labels={labels}
             language={language}
-            correctableMovementId={correctableMovementId}
+            correctableMovementIds={correctableMovementIds}
             correctMovementLabel={correctMovementLabel}
             onCorrectMovement={onCorrectMovement}
           />
@@ -305,7 +308,7 @@ function MovementTimeline({
   startingLocation,
   loading,
   language,
-  correctableMovementId,
+  correctableMovementIds,
   correctMovementLabel,
   onCorrectMovement,
 }: {
@@ -318,9 +321,12 @@ function MovementTimeline({
   startingLocation?: StartingLocation | null;
   loading: boolean;
   language: Language;
-  correctableMovementId?: number | null;
+  correctableMovementIds?: readonly number[];
   correctMovementLabel?: string;
-  onCorrectMovement?: (movementId: number) => void;
+  onCorrectMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
 }) {
   const t = createTranslator(language);
   // The server establishes an observation anchor, not a physical placement date.
@@ -473,13 +479,16 @@ function MovementTimeline({
               {onCorrectMovement &&
               movement.can_correct &&
               movement.recorded_movement_id != null &&
-              movement.recorded_movement_id === correctableMovementId ? (
+              correctableMovementIds?.includes(
+                movement.recorded_movement_id,
+              ) ? (
                 <button
                   type="button"
                   className="secondary-button movement-correct-button"
-                  onClick={() => {
+                  onClick={(event) => {
                     const movementId = movement.recorded_movement_id;
-                    if (movementId) onCorrectMovement(movementId);
+                    if (movementId)
+                      onCorrectMovement(movementId, event.currentTarget);
                   }}
                 >
                   {correctMovementLabel}
@@ -511,13 +520,16 @@ function MovementTimeline({
             {onCorrectMovement &&
             initialAssignment?.can_correct &&
             initialAssignment.recorded_movement_id != null &&
-            initialAssignment.recorded_movement_id === correctableMovementId ? (
+            correctableMovementIds?.includes(
+              initialAssignment.recorded_movement_id,
+            ) ? (
               <button
                 type="button"
                 className="secondary-button movement-correct-button"
-                onClick={() => {
+                onClick={(event) => {
                   const movementId = initialAssignment.recorded_movement_id;
-                  if (movementId) onCorrectMovement(movementId);
+                  if (movementId)
+                    onCorrectMovement(movementId, event.currentTarget);
                 }}
               >
                 {correctMovementLabel}
@@ -703,7 +715,7 @@ export function MeasurementHistoryModal({
                 value={selectedYear}
                 onChange={(event) => selectYear(event.target.value)}
               >
-                <option value="all">{labels.historyAllYears}</option>
+                <option value="all">{labels.allYears}</option>
                 {availableYears.map((year) => (
                   <option key={year} value={year}>
                     {year}
@@ -846,7 +858,7 @@ function MeasurementHistoryList({
       aria-label={labels.measurementHistory}
     >
       <div className="measurement-history-columns" role="row">
-        <span role="columnheader">{labels.historyDate}</span>
+        <span role="columnheader">{labels.recordDate}</span>
         <span role="columnheader">{labels.polyps}</span>
         <span role="columnheader">{labels.ephyraeFull}</span>
         <span role="columnheader">PSU</span>
@@ -886,7 +898,7 @@ function MeasurementHistoryList({
             data-entry-kind={entry.kind}
           >
             <div className="measurement-history-date" role="cell">
-              <small aria-hidden="true">{labels.historyDate}</small>
+              <small aria-hidden="true">{labels.recordDate}</small>
               <time dateTime={entry.effective_date}>
                 {formatDisplayDate(entry.effective_date)}
               </time>

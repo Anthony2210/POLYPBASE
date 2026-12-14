@@ -31,6 +31,7 @@ function load(source, imports = {}, globals = {}) {
       exports,
       ...globals,
       require(name) {
+        if (name.endsWith('.module.css')) return { default: {} };
         if (/^\.{1,2}\/.*\.css$/.test(name)) return {};
         assert.ok(
           Object.hasOwn(imports, name),
@@ -77,6 +78,7 @@ const common = {
 const box = {
   id: 7,
   global_code: 'BOX-7',
+  local_code: 'LOCAL-7',
   species: { scientific_name: 'Aurelia aurita' },
   organization: { id: 1, name: 'Local lab' },
   thermal_zone: { id: 1, name: 'Current zone' },
@@ -143,6 +145,12 @@ for (const language of ['fr', 'en']) {
     const MoveBoxModal = load(read('../src/components/MoveBoxModal.tsx'), {
       ...common,
       '../i18n': i18n,
+      './BoxDialogIdentity': load(
+        read('../src/components/BoxDialogIdentity.tsx'),
+        {
+          'react/jsx-runtime': jsxRuntime,
+        },
+      ),
       './PolypbaseIcon': {
         default: load(read('../src/components/PolypbaseIcon.tsx'), {
           'react/jsx-runtime': jsxRuntime,
@@ -187,7 +195,7 @@ for (const language of ['fr', 'en']) {
       markup,
       /role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="move-title"/,
     );
-    assert.ok(markup.includes('BOX-7'));
+    assert.ok(markup.includes('LOCAL-7'));
     assert.ok(markup.includes('Aurelia aurita'));
     assert.ok(markup.includes('Target zone'));
     assert.equal(markup.includes('Foreign zone'), false);

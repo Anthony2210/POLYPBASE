@@ -6,7 +6,7 @@ The frontend is a React/TypeScript application built with Vite. `frontend/src/Ap
 
 Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. Routes that need the full list (zone views other than history, labels, and typed search) request it via `requestBoxCollection` in `App.tsx` and display their own loading or error state; `needsFullBoxCollection` in `utils/boxCollection.ts` lists those routes. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction. A detail page reached by URL or QR is resolved through `/api/boxes/?q=` and then `/api/boxes/<id>/`, without the list.
 
-The M8/M9 extractions are integrated: `PilotageView`, `CreateBoxPanel`, their leaf components, `QrSearchModal` (eager import), and `BoxPage` are in `components/`. `BoxPage` owns local detail state and interactions, and `LatestMovementBanner` owns its editor; `App` retains mutations, caches, navigation, institution context, and recovery. The detail page's mount key combines institution and box. Source/AST tests must follow the actual owner after extraction without weakening assertions. The current architectural recommendation is not to split modules further solely because of line count; it is not a permanent ban on extraction.
+The M8/M9 extractions are integrated: `PilotageView`, `CreateBoxPanel`, their leaf components, `QrSearchModal` (eager import), and `BoxPage` are in `components/`. `BoxPage` owns local detail state and interactions, and `MovementCorrectionEditor` owns the editor opened from movement history; `App` retains mutations, caches, navigation, institution context, and recovery. The detail page's mount key combines institution and box. Source/AST tests must follow the actual owner after extraction without weakening assertions. The current architectural recommendation is not to split modules further solely because of line count; it is not a permanent ban on extraction.
 
 There is no React Router. The browser path is mapped to route state and managed through the History API. Before changing navigation, locate the relevant path parsers, navigation helpers, `popstate` handling, and internal links.
 
@@ -30,7 +30,7 @@ These boundaries are client-side tokens, **not a server commit order** or a glob
 
 The tablet layout uses a permanent 88px side rail, not top navigation: it applies from 760 to 1023px, extending to 1180px with `pointer: coarse`, except where the phone layout applies (under 760px, or portrait up to 900px). The `useIsTabletLayout` / `useIsPhoneLayout` hooks and `styles/responsive/tablet.css` implement this contract.
 
-Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On non-desktop devices, the Administration navigation entry is absent and any `/administration...` route is replaced with `/` before the view renders. There must be no intermediate admin screen, no message asking users to switch to a computer, and no attempt to make these pages responsive without a new product decision. This display rule never replaces backend permissions. The active sections are Équipe, Inventaire, Espèces, Emplacements, Envois et réceptions, and Historique. The former sections Référentiels partagés and Institutions are no longer routed; their old URLs on desktop return to Pilotage.
+Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. Do not make Administration responsive without a new product decision. The device guard does not replace backend permissions.
 
 ## Internationalization
 
@@ -49,7 +49,69 @@ Use `npm run i18n:find -- <key or text>` from `frontend/` to find the owning sec
 - Do not display the same information twice when it is already clear within the same block.
 - Do not duplicate in React a permission, transition, or validation for which Django is the authority.
 
-For significant changes, inspect the result in a real browser on the devices actually affected. Check Administration on desktop; on tablets, check only that the menu is absent and the redirect works. Remove temporary screenshots and QA artifacts afterward.
+For significant changes, inspect the result in a real browser on the devices actually affected. On desktop, check that the Administration entry follows the active institution's permissions and that its section links work with the keyboard. On tablets and phones, check only that the entry is absent and direct Administration URLs redirect silently. Remove temporary screenshots and QA artifacts afterward.
+
+## Home: today's records and personal Journal
+
+The validated [Home v3 milestone](../DECISIONS.md) supersedes the December 9,
+2026 Home v2 decisions. This describes the product decision, not a production
+release or deployment date.
+
+- **Order and layout:** Search or scanning comes first, then Recent Access (up
+  to three boxes on desktop and tablet), then Today's records and My actions.
+  Use one three-column grid on desktop and tablet. Recent accesses occupy
+  individual columns; Today's records spans the first two columns and My actions
+  occupies the third, at a matching height. Today's records uses two columns of
+  location blocks.
+  On phone, omit both cards and make neither the compact records GET nor the
+  personal actions preview GET from Home.
+- **Planning scope:** Include only active, unmerged boxes in the active
+  institution whose current planned weekday matches today's Europe/Paris date.
+  Omit unscheduled boxes and every other weekday, even if a box was missed
+  earlier this week. Keep [Overview's ISO-week completion rules](overview.md#weekly-planning):
+  a canonical record earlier in the week satisfies today's obligation, even
+  when its value is `0`; a bonus or future-dated record does not. Refetch the
+  day view each time the user returns to Home.
+- **Compact read:** `GET /api/overview/active-boxes/?today_only=1` uses the same
+  permissions and active-institution scoping as Overview. The response adds
+  `reference_date` (the server's Europe/Paris date, `YYYY-MM-DD`) alongside
+  `results`. Each result still has `id`, `local_code`, `global_code`, `status`,
+  and `thermal_zone`. The location is `{id, name}` only when visible in scope,
+  otherwise `null`. Results use `due_today` or `recorded`. When `results` is empty,
+  the same response includes `next_planned_day` (`{date, count}` or `null`): the
+  closest future weekday with active, unmerged, scheduled boxes, including the
+  next ISO week when needed. It counts only boxes in the active institution.
+  This aggregate runs only for the empty-day response, so the existing 8-query
+  budget for a populated day is unchanged and the frontend makes no extra request.
+  The read is chart-free.
+- **Date and location gauges:** In the Today's records header, show the server's
+  `reference_date`, not the device's date. For each location, the gauge shows boxes
+  recorded in the reference ISO week out of all boxes returned for that
+  location, not all boxes in the location or all weekly obligations. Use the same
+  ascending reference-temperature order as the Locations page: target temperature,
+  otherwise latest measured temperature, with unknown values last and stable input
+  order for ties. Keep the no-location group last. Link visible location names to
+  their detail pages. Show complete remaining box identifiers,
+  sorted by the full stored `global_code`, on one line: fit as many codes as the
+  available width permits, then place `+N` immediately after the last visible code.
+  Use that identifier verbatim throughout Home, never the legacy `local_code`.
+  `+N` opens the full remaining list. The header ends with a thin, straight
+  separator that doubles as the gauge: neutral at zero and accent-filled in
+  proportion to progress. When none remain, show a green border, a full green line,
+  and a check icon with **All recorded**. If the response is empty, show the
+  no-boxes-planned state and, when supplied, a link to the next planned day and
+  its active-box count. If no active box has a planned weekday, show only the
+  no-boxes-planned sentence.
+- **My actions:** Preview the signed-in user's recent actions in the active
+  institution via `/api/profile/actions/`, not the administrative audit. Planned
+  weekday changes use the same headline and localized weekdays as History; a
+  cleared day uses the shared no-day label (FR `aucun jour`, EN `no day`, JA
+  `曜日なし`, with EN/JA pending review). On desktop, show at least three recent
+  action rows when available and fit
+  as many additional whole rows as the matching card height allows, without
+  inner scrolling. On tablet, show up to five rows. **View all** opens the
+  paginated personal actions section at `/profile#profile-actions`, replacing
+  the v2 full-screen Journal dialog.
 
 ## Ordinary box creation
 
@@ -57,23 +119,40 @@ The home button opens `CreateBoxPanel` as a modal on desktop and tablet; phones 
 
 The form uses `POST /api/boxes/automatic/intents/` and then `/intents/execute/`: first it durably registers an immutable intent tied to the actor, institution, UUID, and an independent recovery secret, then the server allocates the code atomically. No additional confirmation is requested. Before any request, the session saves the raw UUID and a complete v2 envelope containing the scope, secret, parameters, and integrity fingerprint. After an interruption or reload, an intact envelope resumes registration with exactly the same identity and parameters, even if the first registration never reached Django. The panel resumes automatically with bounded delays, including on reconnection and reopening. A committed creation is recovered; a durable rejection releases the draft, unlike a plain `4xx`. Bare UUIDs, old records without a secret, corrupted envelopes, and mismatched UUIDs remain inspection-only: no automatic execution or cancellation, and no replacement after `unknown`/`pending`. Committed boxes stay visible even if another candidate remains uncertain. No identifier, secret, or technical control is shown to the researcher. See the [creation contract](boxes-lifecycle.md#automatic-creation-of-an-ordinary-box).
 
+## Administration navigation
+
+Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.
+
+Administration section pages show the active institution beside the page title, followed by a row of links in the order below. Use semantic navigation links, not an ARIA tab interface, and mark the current page with `aria-current="page"` and an underline. Keep section headings available to assistive technology without repeating the tab labels visually. Keep counts and secondary actions on the filter or action row. Detail pages omit the section links and retain their existing back navigation.
+
+| Section | Canonical path |
+|---|---|
+| Team | `/administration/team` |
+| Inventory | `/administration/box-inventory` |
+| Species | `/administration/species` |
+| Locations | `/administration/laboratory` |
+| Sending and receiving | `/administration/transfers` |
+| History | `/administration/history` |
+
+`/administration` opens Team. Canonical and legacy paths and their guards are unchanged: legacy `/administration/species-strains` URLs still redirect to the Species catalogue, and the retired `/administration/reference-data` and `/administration/institutions` URLs still return to Pilotage (`/`). This is a navigation-only change; authorization remains with Django.
+
 ## Administration: references by domain
 
-- [Espèces: catalogue, detail page, and dialogs](taxonomy-species.md).
-- [Envois et réceptions: donations between institutions](imports-exports-transfers.md#whole-box-donations-between-institutions).
+- [Species: catalogue, detail page, and dialogs](taxonomy-species.md).
+- [Transfers: donations between institutions](imports-exports-transfers.md#whole-box-donations-between-institutions).
 - [Box creation, events, and detail history](boxes-lifecycle.md).
 - [Tests and QA by device](../operations/development-qa.md); [catalogues and vocabulary](terminology-i18n.md).
 
 ## Administration: Espèces
 
-The catalogue and detail page use institution-scoped routes with `X-Organization-Id`. Navigation uses the profile ID or, if needed, the shared reference ID. After association, the old URL returns the full profile and its revision. Box counts and dates remain hidden until the box collection is complete. Retrying after an error does not switch institutions.
+The catalogue uses an institution-scoped route with `X-Organization-Id` at `/administration/species`; legacy `/administration/species-strains` URLs redirect there. Catalogue links, including admin clicks, open the shared member page at `/species/<species_id>`. Box counts and dates remain hidden until the box collection is complete. Retrying after an error does not switch institutions.
 
 A species already used by the institution offers the same actions with or without a profile. Opening or closing the detail page or a dialog writes nothing. “Nom scientifique et WoRMS” is prefilled and cannot submit an unchanged state. The normalized name is limited to 150 characters and follows the format validated by Django; an invalid non-empty name shows a field-level error and blocks saving, even without a WoRMS reference. The server remains the authority. If the revision is stale, the interface offers to reload. “Nouvelle souche” follows `can_create_strain` and `strain_creation_issue`, never the displayed code; after creation, the detail page is fetched again. See the [taxonomy contracts](taxonomy-species.md#institutional-catalogue).
 
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Correct a movement in its banner, not in a new modal.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction from the movement history, using the existing inline editor.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.

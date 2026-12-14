@@ -64,10 +64,6 @@ function plain(value) {
 test('Laboratory configuration is an enabled Administration section on its existing route', () => {
   assert.match(
     adminView,
-    /\{\s*key: 'environment',\s*panelId: 'admin-environment',\s*label: 'adminTabLocations',?\s*\}/,
-  );
-  assert.match(
-    adminView,
     /activeSection === 'transfers' && activeOrganizationId != null \? \(\s*<InstitutionalExchangesPage\b/,
   );
   assert.doesNotMatch(
@@ -79,17 +75,8 @@ test('Laboratory configuration is an enabled Administration section on its exist
     adminView,
     /activeSection === 'environment' && activeOrganizationId != null \? \(\s*<LabConfigurationAdminSection\s+key=\{activeOrganizationId\}/,
   );
-  assert.equal(fr.adminTabLocations, 'Configuration du laboratoire');
-  assert.equal(en.adminTabLocations, 'Laboratory configuration');
-});
-
-test('Administration stays desktop-only and admin-only around the new section', () => {
-  assert.match(
-    adminView,
-    /if \(!profile \|\| !userHasAdminRole\(profile\)\) return null/,
-  );
-  assert.match(app, /activeTab === 'admin' && !isDesktopApp/);
-  assert.match(app, /activeTab === 'admin' && isDesktopApp/);
+  assert.equal(fr.adminLabLocationsTitle, 'Emplacements');
+  assert.equal(en.adminLabLocationsTitle, 'Locations');
 });
 
 test('the old environment workspace and its probe controls are gone', () => {

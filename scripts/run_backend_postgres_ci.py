@@ -22,9 +22,20 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_shared_temperature_wire_format_matches_legacy_and_masks_foreign_zone",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_chart_projection_preserves_the_shared_chart_payload",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_batch_temperature_inputs_match_box_endpoints_across_local_stays",
+    "apps.cultures.test_overview_history.OverviewHistoryTests."
+    "test_progressive_chart_batches_reassemble_the_single_chart_projection",
     "apps.cultures.test_box_detail_organization_scoping",
     "apps.cultures.test_zone_visibility_audit",
     "apps.cultures.test_zone_visibility_projections",
+    "apps.cultures.test_zone_summary_api",
+    "apps.cultures.test_zone_history_api",
+    "apps.cultures.test_box_strain_names",
     "apps.exports.test_zone_visibility",
 )
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)

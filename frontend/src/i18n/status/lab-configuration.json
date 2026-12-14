@@ -472,23 +472,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "adminTabLocations": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "f0a4b4b904ceed5652f714776376311f105dfe0ff4ca3b43eb79619cbfcc0cd6",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "f0a4b4b904ceed5652f714776376311f105dfe0ff4ca3b43eb79619cbfcc0cd6",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "d9f4f5ecca12601b8bd64c0216ff2e69d97ee093ff1ea8c9c8839bb502ec5a11",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "adminZoneProbes": {
     "fr": {
       "status": "validated",

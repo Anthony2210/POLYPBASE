@@ -238,13 +238,11 @@ export default function AdminAuditSection({
     <section
       className="admin-section admin-audit-section admin-audit-page"
       id="admin-history"
+      aria-labelledby="admin-history-title"
     >
-      <header className="box-inventory-heading">
-        <div>
-          <h2>{t('commonInstitutionActions')}</h2>
-        </div>
-      </header>
-
+      <h2 className="sr-only" id="admin-history-title">
+        {t('commonInstitutionActions')}
+      </h2>
       <div className="admin-audit-filter-bar">
         <div
           className="admin-audit-family-filters"
@@ -374,6 +372,8 @@ function AdminAuditRow({
     entry.business_details,
   );
   const targetLabel = getAuditTargetLabel(entry, t);
+  const author =
+    formatReadableUserIdentity(entry.user_identity) || t('historicalUser');
 
   return (
     <article className="admin-audit-entry" data-family={entry.family}>
@@ -381,9 +381,8 @@ function AdminAuditRow({
         <time className="admin-audit-time" dateTime={entry.effective_at}>
           {formatAuditTime(entry.effective_at)}
         </time>
-        <strong className="admin-audit-author">
-          {formatReadableUserIdentity(entry.user_identity) ||
-            t('historicalUser')}
+        <strong className="admin-audit-author" title={author}>
+          {author}
         </strong>
         <div className="admin-audit-main">
           <AuditPrimarySummary

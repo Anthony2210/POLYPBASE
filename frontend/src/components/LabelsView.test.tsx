@@ -19,49 +19,47 @@ vi.mock('../api/client', () => {
   };
 });
 
+vi.mock('../utils/qrLabels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/qrLabels')>();
+  return {
+    ...actual,
+    printQrLabels: vi.fn<typeof actual.printQrLabels>(async () => ({
+      status: 'prepared',
+    })),
+  };
+});
+
 import { createTranslator } from '../i18n';
-import type { BoxItem } from '../types';
-import { buildQrLabelItem, type QrLabelItem } from '../utils/qrLabels';
+import type { LabelBoxItem } from '../types';
+import {
+  buildQrLabelItem,
+  printQrLabels,
+  type QrLabelItem,
+} from '../utils/qrLabels';
 import { getLabelsViewLabels } from '../utils/presentationLabels';
 import LabelsView from './LabelsView';
 
-function makeBox(index: number, overrides: Partial<BoxItem> = {}): BoxItem {
-  const organization = { id: 1, name: 'Demo Lab', slug: 'demo-lab' };
-  const species = {
-    id: 1,
-    scientific_name: 'Aurelia aurita',
-    common_name: '',
-    genus_species_code: 'AAU',
-  };
+function makeBox(
+  index: number,
+  overrides: Partial<LabelBoxItem> = {},
+): LabelBoxItem {
+  const organization = { id: 1 };
+  const species = { id: 1, scientific_name: 'Aurelia aurita' };
   const boxNumber = String(index).padStart(3, '0');
   return {
     id: index,
     global_code: `ATL-AAU-1.${boxNumber}`,
     local_code: `AAU-1.${boxNumber}`,
-    box_number: boxNumber,
     status: 'active',
     organization,
     species,
     strain: {
-      id: index,
       code: `AAU-ATL-${index}`,
-      number: index,
-      origin_code: 'ATL',
-      species,
       name: `Demo strain ${index}`,
     },
     thermal_zone: null,
-    entered_on: '2026-11-27',
-    current_location_started_at: null,
-    latest_measurement: null,
-    current_polyp_state: {
-      polyp_count: 8,
-      revision: 'demo',
-      source: null,
-    },
-    latest_salinity_psu: null,
     ...overrides,
-  } as BoxItem;
+  };
 }
 
 function renderLabelsView({
@@ -159,6 +157,30 @@ describe('LabelsView toolbar', () => {
       (call) => (call[0] as QrLabelItem).globalCode,
     );
     expect(addedCodes).toEqual(['ATL-AAU-1.002', 'ATL-AAU-1.003']);
+  });
+
+  it('prints selected inactive boxes with current display names in the existing order', async () => {
+    const active = makeBox(2);
+    const previous = buildQrLabelItem(makeBox(1), '/existing-label.svg');
+    const inactive = makeBox(1, {
+      status: 'inactive',
+      strain: { code: 'AAU-ATL-1', name: 'Renamed strain' },
+    });
+    renderLabelsView({
+      boxes: [active, inactive, makeBox(4, { status: 'inactive' })],
+      qrLabelSelection: [
+        buildQrLabelItem(active),
+        buildQrLabelItem(makeBox(3)),
+        previous,
+      ],
+    });
+
+    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    expect(printQrLabels).toHaveBeenCalledWith(
+      [{ ...previous, strainName: 'Renamed strain' }, buildQrLabelItem(active)],
+      expect.any(Object),
+    );
   });
 
   it('uses the singular copy for exactly one result', () => {

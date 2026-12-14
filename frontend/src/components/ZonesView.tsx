@@ -24,6 +24,11 @@ import {
   getProbeElapsedTime,
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
+import {
+  getZoneReferenceTemperature,
+  parseZoneTemperature,
+  sortZonesByReferenceTemperature,
+} from '../utils/thermalZoneOrdering';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import ModalPortal from './ModalPortal';
@@ -41,26 +46,21 @@ type ZoneOverviewEntry = {
 };
 
 export function ZonesView({
-  boxes,
+  occupancy,
   isLoading,
   zones,
   onOpenZone,
   t,
 }: {
-  boxes: BoxItem[];
+  occupancy: Record<number, { active: number }>;
   isLoading: boolean;
   zones: ThermalZone[];
   onOpenZone: (id: number) => void;
   t: Translator;
 }) {
-  const zoneEntries = zones.map((zone) => buildZoneOverviewEntry(zone, boxes));
-  const sortedEntries = [...zoneEntries].sort((first, second) => {
-    const firstTemperature =
-      first.referenceTemperature ?? Number.POSITIVE_INFINITY;
-    const secondTemperature =
-      second.referenceTemperature ?? Number.POSITIVE_INFINITY;
-    return firstTemperature - secondTemperature;
-  });
+  const sortedEntries = sortZonesByReferenceTemperature(zones).map((zone) =>
+    buildZoneOverviewEntry(zone, occupancy[zone.id]?.active ?? 0),
+  );
 
   return (
     <section className="zone-overview-shell">
@@ -177,7 +177,7 @@ export function ZonesView({
 }
 
 export function ZoneDetailPage({
-  boxes,
+  boxCount,
   isLoading,
   language,
   zone,
@@ -192,7 +192,7 @@ export function ZoneDetailPage({
   onUpdateManualSalinity,
   t,
 }: {
-  boxes: BoxItem[];
+  boxCount: number;
   isLoading: boolean;
   language: Language;
   zone: ThermalZone | null;
@@ -238,7 +238,6 @@ export function ZoneDetailPage({
     );
   }
 
-  const zoneBoxes = boxes.filter((box) => box.thermal_zone?.id === zone.id);
   const boxDirectoryLabel = t('zoneBoxesDirectoryAction');
 
   return (
@@ -266,7 +265,7 @@ export function ZoneDetailPage({
         language={language}
         onOpenBox={onOpenBox}
         onOpenHistory={(direction) => onOpenHistory(zone.id, direction)}
-        boxCount={zoneBoxes.length}
+        boxCount={boxCount}
         canRecordManualSalinity={canRecordManualTemperature}
         boxDirectoryLabel={boxDirectoryLabel}
         onOpenBoxes={onOpenBoxes}
@@ -422,7 +421,7 @@ function ZoneFunctionalSections({
               <div className="measurement-entry-grid zone-salinity-entry-grid">
                 <label className="measurement-date-field">
                   <span className="measurement-field-label">
-                    {t('commonMeasurementDate')}
+                    {t('commonDate')}
                   </span>
                   <input
                     type="date"
@@ -455,7 +454,7 @@ function ZoneFunctionalSections({
                 </label>
                 <label className="notes-field">
                   <span className="measurement-field-label">
-                    {t('zoneSalinityNotes')}
+                    {t('commonComment')}
                   </span>
                   <textarea
                     rows={3}
@@ -724,7 +723,7 @@ export function ZoneBoxesPage({
                             <button
                               className="zone-directory-box-open"
                               type="button"
-                              aria-label={`${t('openBox')} ${box.global_code}`}
+                              aria-label={`${t('commonOpen')} ${box.global_code}`}
                               onClick={() => onOpenBox(box.id)}
                             >
                               <span className="zone-directory-counts">
@@ -843,21 +842,19 @@ function buildZoneBoxSpeciesGroups(
 
 function buildZoneOverviewEntry(
   zone: ThermalZone,
-  boxes: BoxItem[],
+  livingBoxes: number,
 ): ZoneOverviewEntry {
-  const zoneBoxes = boxes.filter((box) => box.thermal_zone?.id === zone.id);
-  const activeBoxes = zoneBoxes.filter((box) => box.status === 'active');
-  const targetTemperature = parseTemperatureNumber(zone.target_temperature_c);
-  const measuredTemperature = parseTemperatureNumber(
+  const targetTemperature = parseZoneTemperature(zone.target_temperature_c);
+  const measuredTemperature = parseZoneTemperature(
     zone.latest_temperature?.average_temperature_c,
   );
 
   return {
     zone,
-    livingBoxes: activeBoxes.length,
+    livingBoxes,
     targetTemperature,
     measuredTemperature,
-    referenceTemperature: targetTemperature ?? measuredTemperature,
+    referenceTemperature: getZoneReferenceTemperature(zone),
   };
 }
 
@@ -1195,9 +1192,7 @@ function TemperatureEntryModal({
           </div>
           <form className="zone-inline-editor" onSubmit={onSubmit}>
             <label>
-              <span className="measurement-field-label">
-                {t('commonMeasurementDate')}
-              </span>
+              <span className="measurement-field-label">{t('commonDate')}</span>
               <input
                 type="date"
                 value={date}
@@ -1266,13 +1261,6 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function formatTemperature(value: number | undefined) {
   return value === undefined ? '-' : `${value.toFixed(1)}°C`;
-}
-
-function parseTemperatureNumber(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === '') return null;
-  const numericValue =
-    typeof value === 'number' ? value : Number.parseFloat(value);
-  return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function getTodayInputValue() {

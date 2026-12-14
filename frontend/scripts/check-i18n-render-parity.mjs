@@ -5,7 +5,11 @@ import {
   readMergeBase,
   validatedChanges,
 } from './check-i18n-sections.mjs';
-import { languages, readRetirements } from './i18n-key-retirements.mjs';
+import {
+  isApprovedJapaneseMergeAlignment,
+  languages,
+  readRetirements,
+} from './i18n-key-retirements.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
 import { checkRepository } from './i18n-usage.mjs';
@@ -46,6 +50,7 @@ const before = moduleLoader({}, {}, (path) => {
 })('src/i18n/index.ts');
 const after = loadI18n();
 let compared = 0;
+let alignedJa = 0;
 let dead = 0;
 for (const language of languages) {
   const oldTranslate = before.createTranslator(language);
@@ -66,11 +71,23 @@ for (const language of languages) {
       Object.hasOwn(after.translations[language], destination),
       `Missing ${destination}.${language}`,
     );
-    assert.equal(
-      translate(destination),
-      oldTranslate(key),
-      `${key} -> ${destination}.${language}`,
-    );
+    const beforeText = oldTranslate(key);
+    const afterText = translate(destination);
+    if (
+      language === 'ja' &&
+      beforeText !== afterText &&
+      isApprovedJapaneseMergeAlignment(
+        key,
+        destination,
+        after.translations.en[destination],
+        beforeText,
+        afterText,
+      )
+    ) {
+      alignedJa++;
+      continue;
+    }
+    assert.equal(afterText, beforeText, `${key} -> ${destination}.${language}`);
     compared++;
   }
   assert.deepEqual(
@@ -79,6 +96,9 @@ for (const language of languages) {
     `${language}: unexpected runtime keys`,
   );
 }
+const alignmentSummary = alignedJa
+  ? `; ${alignedJa} product-owner-approved JA alignments`
+  : '';
 console.log(
-  `Render parity against ${base}: ${compared} exact FR/EN/JA outputs; ${dead / languages.length} documented dead keys excluded.`,
+  `Render parity against ${base}: ${compared} exact FR/EN/JA outputs${alignmentSummary}; ${dead / languages.length} documented dead keys excluded.`,
 );

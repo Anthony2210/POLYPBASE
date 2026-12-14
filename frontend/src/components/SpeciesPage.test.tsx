@@ -1,0 +1,545 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../api/client', () => {
+  // BoxTrackingPreview fetches only when its popover opens; the static render stays offline.
+  const contextSignal = new AbortController().signal;
+  return {
+    ApiError: class ApiError extends Error {
+      status: number;
+      data: unknown;
+      constructor(status: number, message: string, data: unknown = null) {
+        super(message);
+        this.status = status;
+        this.data = data;
+      }
+    },
+    ApiResourceCancelledError: class ApiResourceCancelledError extends Error {},
+    apiGet: vi.fn(async (path: string) => {
+      if (path.startsWith('/api/boxes/'))
+        throw new Error('the tracking preview fetches only when opened');
+      if (failure) throw failure;
+      return responses[path as keyof typeof responses] as never;
+    }),
+    apiGetResource: vi.fn(async () => {
+      throw new Error('not fetched in this test');
+    }),
+    apiPost: vi.fn(),
+    getOrganizationResourceSignal: () => contextSignal,
+  };
+});
+
+import { createTranslator } from '../i18n';
+import type { Language } from '../i18n';
+import type { BoxItem } from '../types';
+import type { SpeciesStrain } from '../utils/speciesCatalog';
+import type {
+  MemberSpeciesBoxesResponse,
+  MemberSpeciesCapabilities,
+  MemberSpeciesDetail,
+} from '../utils/memberSpecies';
+import SpeciesPage from './SpeciesPage';
+
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
+const organization = { id: 1, name: 'Demo Lab', slug: 'demo-lab' };
+const species = {
+  id: 7,
+  scientific_name: 'Aurelia aurita',
+  common_name: '',
+  genus_species_code: 'AAU',
+};
+
+function makeStrain(overrides: Partial<SpeciesStrain> = {}): SpeciesStrain {
+  return {
+    id: 11,
+    code: 'AAU-ATL-1',
+    name: '',
+    strain_number: 1,
+    active_box_count: 1,
+    is_box_usable: true,
+    is_owned: true,
+    recorded_provenance_name: 'Baie de Quiberon',
+    recorded_country_code: 'FR',
+    origin: {
+      source_type: 'field_collection',
+      event_date: null,
+      description: '',
+      origin_institution_name: '',
+      latitude: null,
+      longitude: null,
+      technique: '',
+    },
+    ...overrides,
+  };
+}
+
+function makeBox(overrides: Partial<BoxItem> = {}): BoxItem {
+  return {
+    id: 17,
+    global_code: 'AAU-ATL-1.001',
+    local_code: '',
+    box_number: '001',
+    status: 'active',
+    organization,
+    species,
+    strain: {
+      id: 11,
+      code: 'AAU-ATL-1',
+      number: 1,
+      origin_code: 'ATL',
+      species,
+    },
+    thermal_zone: { id: 2, name: 'Armoire 4' },
+    entered_on: '2026-11-01',
+    current_location_started_at: null,
+    latest_measurement: null,
+    current_polyp_state: { polyp_count: 12, revision: 'demo', source: null },
+    latest_salinity_psu: null,
+    ...overrides,
+  } as BoxItem;
+}
+
+function capabilities(
+  overrides: Partial<MemberSpeciesCapabilities> = {},
+): MemberSpeciesCapabilities {
+  return {
+    can_add_box: false,
+    can_add_strain: false,
+    can_edit_species: false,
+    can_use_worms: false,
+    ...overrides,
+  };
+}
+
+function makeDetail(
+  overrides: Partial<MemberSpeciesDetail> = {},
+): MemberSpeciesDetail {
+  return {
+    species_id: 7,
+    shared_scientific_name: 'Aurelia aurita',
+    institution_species_id: 3,
+    scientific_name: 'Aurelia aurita',
+    worms_aphia_id: 135199,
+    worms_url: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=135199',
+    species_code: 'AAU',
+    requires_historical_adoption: false,
+    strain_count: 2,
+    box_count: 3,
+    active_box_count: 2,
+    can_create_strain: true,
+    strain_creation_issue: null,
+    capabilities: capabilities(),
+    strains: [
+      makeStrain(),
+      makeStrain({
+        id: 12,
+        code: 'AAU-ATL-2',
+        strain_number: 2,
+        recorded_provenance_name: null,
+        recorded_country_code: null,
+        origin: null,
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+const boxesResponse: MemberSpeciesBoxesResponse = {
+  species_id: 7,
+  boxes: [
+    makeBox({
+      latest_measurement: {
+        polyp_count: 0,
+        ephyrae_count: 2,
+      } as BoxItem['latest_measurement'],
+    }),
+    makeBox({ id: 18, global_code: 'AAU-ATL-1.002', box_number: '002' }),
+    makeBox({
+      id: 19,
+      global_code: 'AAU-ATL-2.001',
+      box_number: '001',
+      strain: {
+        id: 12,
+        code: 'AAU-ATL-2',
+        number: 2,
+        origin_code: 'ATL',
+        species,
+      },
+    }),
+  ],
+};
+
+let responses: Record<string, unknown> = {};
+let failure: unknown = null;
+
+function renderPage({
+  detail = makeDetail(),
+  boxes = boxesResponse,
+  language = 'fr',
+  onCreateBox,
+}: {
+  detail?: MemberSpeciesDetail;
+  boxes?: MemberSpeciesBoxesResponse;
+  language?: Language;
+  onCreateBox?: (strainId: number) => void;
+} = {}) {
+  failure = null;
+  responses = {
+    '/api/species/7/': detail,
+    '/api/species/7/boxes/?view=table': boxes,
+  };
+  return render(
+    <SpeciesPage
+      speciesId={7}
+      organizationId={1}
+      language={language}
+      onOpenBox={vi.fn()}
+      onOpenZone={vi.fn()}
+      onCreateBox={onCreateBox}
+      onBack={vi.fn()}
+      t={createTranslator('fr')}
+    />,
+  );
+}
+
+describe('SpeciesPage (member-facing species page)', () => {
+  it('renders the header with name and code on one line and the counts line', async () => {
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1 });
+    expect(title.textContent).toBe('Aurelia aurita AAU');
+    expect(
+      screen.queryByRole('heading', { name: 'Souches et boîtes' }),
+    ).toBeNull();
+    const summary = document.querySelector('.species-page-summary');
+    expect(summary?.textContent).toContain(
+      '2 souches, 3 boîtes dont 2 actives',
+    );
+    // The recorded WoRMS reference stays a plain external link.
+    const worms = screen.getByRole('link', { name: /WoRMS 135199/ });
+    expect(worms.getAttribute('href')).toBe(
+      'https://www.marinespecies.org/aphia.php?p=taxdetails&id=135199',
+    );
+  });
+
+  it('shows strain code, country and location provenance and acquisition type', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      'AAU-ATL-1',
+      'AAU-ATL-2',
+    ]);
+    const [known, missing] = headings.map((heading) =>
+      heading.closest('header'),
+    );
+    expect(known?.textContent).toContain('Provenance France, Baie de Quiberon');
+    expect(known?.textContent).toContain(
+      'Acquisition Prélèvement dans le milieu naturel',
+    );
+    expect(known?.textContent).not.toMatch(/\d+ boîtes?/);
+    expect(missing?.textContent).toContain('Provenance non renseignée');
+    expect(missing?.textContent).toContain('Acquisition non renseignée');
+    expect(missing?.textContent).not.toContain('inconnu');
+  });
+
+  it('deduplicates a recorded location that repeats the country in every language', async () => {
+    for (const language of ['fr', 'en', 'ja'] as const) {
+      const { unmount } = renderPage({
+        language,
+        detail: makeDetail({
+          strains: [
+            makeStrain({
+              recorded_country_code: 'DE',
+              recorded_provenance_name: 'Allemagne',
+            }),
+          ],
+        }),
+      });
+      await screen.findByRole('heading', { level: 1 });
+      const heading = screen.getByRole('heading', { name: 'AAU-ATL-1' });
+      const strainHeader = heading.closest('header');
+      expect(strainHeader?.textContent).not.toContain('Allemagne, Allemagne');
+      if (language === 'fr') {
+        expect(strainHeader?.textContent).toContain('Provenance Allemagne');
+      }
+      unmount();
+    }
+  });
+
+  it('shows the recorded donor institution in the strain metadata line', async () => {
+    renderPage({
+      detail: makeDetail({
+        strains: [
+          makeStrain({
+            origin: {
+              source_type: 'donation',
+              event_date: null,
+              description: '',
+              origin_institution_name: 'Station marine',
+              latitude: null,
+              longitude: null,
+              technique: '',
+            },
+          }),
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const header = screen
+      .getByRole('heading', { name: 'AAU-ATL-1' })
+      .closest('header');
+    expect(header?.textContent).toContain('Origine Station marine');
+  });
+
+  it('groups strains without boxes after boxed strains in one compact card', async () => {
+    const detail = makeDetail({
+      capabilities: capabilities({ can_add_box: true }),
+      strains: [
+        makeStrain(),
+        makeStrain({ id: 12, code: 'AAU-ATL-2', strain_number: 2 }),
+        makeStrain({ id: 13, code: 'AAU-ATL-3', strain_number: 3 }),
+      ],
+    });
+    renderPage({
+      detail,
+      boxes: {
+        species_id: 7,
+        boxes: boxesResponse.boxes.filter((box) => box.strain.id === 11),
+      },
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('link', { name: 'AAU-ATL-1.001' });
+    const groupTitle = screen.getByRole('heading', {
+      name: 'Souches sans boîte',
+    });
+    const noBoxCard = groupTitle.nextElementSibling;
+    expect(noBoxCard?.tagName).toBe('UL');
+    expect(
+      Array.from(
+        noBoxCard?.querySelectorAll('h3') ?? [],
+        (heading) => heading.textContent,
+      ),
+    ).toEqual(['AAU-ATL-2', 'AAU-ATL-3']);
+    expect(document.querySelectorAll('.species-strain')).toHaveLength(1);
+    expect(noBoxCard?.querySelector('.box-inventory-list')).toBeNull();
+    expect(screen.queryByText('Aucune boîte pour cette souche.')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: 'Nouvelle boîte' }),
+    ).toHaveLength(3);
+    const boxedCard = document.querySelector('.species-strain');
+    if (!boxedCard) throw new Error('Expected the boxed strain card');
+    expect(
+      boxedCard.compareDocumentPosition(groupTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows explicit unknown markers and both parts on partial unknown', async () => {
+    renderPage({
+      detail: makeDetail({
+        strains: [
+          makeStrain({
+            id: 13,
+            code: 'AAU-ATL-3',
+            strain_number: 3,
+            recorded_provenance_name: null,
+            recorded_country_code: null,
+            recorded_country_unknown: true,
+            recorded_location_unknown: false,
+            origin: null,
+          }),
+          makeStrain({
+            id: 14,
+            code: 'AAU-ATL-4',
+            strain_number: 4,
+            recorded_provenance_name: null,
+            recorded_country_code: 'FR',
+            recorded_location_unknown: true,
+            origin: null,
+          }),
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.getByText('Pays inconnu')).toBeTruthy();
+    expect(screen.getByText('France, Lieu inconnu')).toBeTruthy();
+  });
+
+  it('keeps the existing table headers, links, scientific values and action cell', async () => {
+    renderPage();
+    await screen.findByRole('link', { name: 'AAU-ATL-1.001' });
+    const t = createTranslator('fr');
+    const table = document.querySelector(
+      '.box-inventory-list.species-box-list',
+    );
+    const headers = table?.querySelectorAll('.box-inventory-table-head > span');
+    expect(Array.from(headers ?? [], (cell) => cell.textContent)).toEqual([
+      t('commonBox'),
+      t('zoneLabel'),
+      t('boxInventoryDates'),
+      t('commonLatestRecord'),
+      '',
+    ]);
+    const row = table?.querySelector('article.box-inventory-row');
+    expect(
+      row?.querySelector('.box-tracking-preview-link')?.getAttribute('href'),
+    ).toBe('/boxes/AAU-ATL-1.001');
+    expect(
+      row?.querySelector('.box-inventory-location a')?.getAttribute('href'),
+    ).toBe('/zones/2');
+    expect(row?.querySelectorAll('.box-inventory-dates strong')).toHaveLength(
+      2,
+    );
+    expect(
+      Array.from(
+        row?.querySelectorAll('.box-inventory-counts strong') ?? [],
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['0', '2']);
+    expect(row?.querySelector('.box-inventory-actions button')).not.toBeNull();
+    expect(
+      document.querySelectorAll('.box-tracking-preview-link'),
+    ).toHaveLength(3);
+  });
+
+  it('shows no action button for a reader capability payload', async () => {
+    renderPage({ detail: makeDetail({ capabilities: capabilities() }) });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.querySelectorAll('.species-strain').length).toBe(2),
+    );
+    expect(screen.queryByRole('button', { name: /Nouvelle boîte/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Ajouter une souche' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Nom scientifique et WoRMS' }),
+    ).toBeNull();
+  });
+
+  it('shows "Nouvelle boîte" per usable strain only when can_add_box is true', async () => {
+    const onCreateBox = vi.fn();
+    renderPage({
+      detail: makeDetail({
+        capabilities: capabilities({ can_add_box: true }),
+      }),
+      onCreateBox,
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const buttons = await screen.findAllByRole('button', {
+      name: /Nouvelle boîte/,
+    });
+    expect(buttons.length).toBe(2);
+    expect(buttons[0].className).toBe('secondary-button');
+    expect(buttons[0].querySelector('svg')).toBeNull();
+    const user = userEvent.setup();
+    await user.click(buttons[0]);
+    expect(onCreateBox).toHaveBeenCalledWith(11);
+  });
+
+  it('hides the box action for an unusable strain even when can_add_box is true', async () => {
+    renderPage({
+      detail: makeDetail({
+        capabilities: capabilities({ can_add_box: true }),
+        strains: [makeStrain({ is_box_usable: false })],
+      }),
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.querySelectorAll('.species-strain').length).toBe(1),
+    );
+    expect(screen.queryByRole('button', { name: /Nouvelle boîte/ })).toBeNull();
+  });
+
+  it('shows both header actions for an admin capability payload, in the secondary-button style', async () => {
+    renderPage({
+      detail: makeDetail({
+        capabilities: capabilities({
+          can_add_box: true,
+          can_add_strain: true,
+          can_edit_species: true,
+          can_use_worms: true,
+        }),
+      }),
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const addStrain = screen.getByRole('button', {
+      name: /Ajouter une souche/,
+    });
+    const editSpecies = screen.getByRole('button', {
+      name: /Nom scientifique et WoRMS/,
+    });
+    expect(addStrain.className).toContain('secondary-button');
+    expect(editSpecies.className).toContain('secondary-button');
+    expect(addStrain.querySelector('svg')).toBeNull();
+    expect(editSpecies.querySelector('svg')).toBeNull();
+    // The actions sit in the header's right-side action area.
+    expect(addStrain.closest('.species-page-actions')).not.toBeNull();
+    expect(editSpecies.closest('.species-page-actions')).not.toBeNull();
+    // "Nouvelle boîte" stays per strain.
+    expect(
+      screen.getAllByRole('button', { name: /Nouvelle boîte/ }).length,
+    ).toBe(2);
+  });
+
+  it('technician capabilities show only the per-strain box action, no header actions', async () => {
+    renderPage({
+      detail: makeDetail({ capabilities: capabilities({ can_add_box: true }) }),
+      onCreateBox: vi.fn(),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.querySelectorAll('.species-strain').length).toBe(2),
+    );
+    expect(
+      screen.getAllByRole('button', { name: /Nouvelle boîte/ }).length,
+    ).toBe(2);
+    expect(
+      screen.queryByRole('button', { name: /Ajouter une souche/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Nom scientifique et WoRMS/ }),
+    ).toBeNull();
+    expect(document.querySelector('.species-page-actions')).toBeNull();
+  });
+
+  it('a 403 shows the member-access denial copy, not the administrator one', async () => {
+    failure = new (await import('../api/client')).ApiError(403, 'no');
+    render(
+      <SpeciesPage
+        speciesId={7}
+        organizationId={1}
+        language="fr"
+        onOpenBox={vi.fn()}
+        onOpenZone={vi.fn()}
+        onBack={vi.fn()}
+        t={createTranslator('fr')}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        'Accès refusé. Merci de contacter un administrateur.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/réservée aux administrateurs/)).toBeNull();
+  });
+});

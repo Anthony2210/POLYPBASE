@@ -1,21 +1,22 @@
 import { useMemo, useState } from 'react';
 
 import { getBoxStatusPresentation } from '../boxStatus';
-import type { Language, Translator } from '../i18n';
-import type { BoxItem } from '../types';
+import type { Language, TranslationKey, Translator } from '../i18n';
+import type { SpeciesTableBox } from '../utils/memberSpecies';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
 import { formatDisplayDate } from '../utils/dateFormat';
 import {
   countryName,
   groupBoxesByStrain,
+  normalizeCatalogText,
   recordedStrainName,
   sortSpeciesStrains,
   type SpeciesStrain,
-  strainTitle,
 } from '../utils/speciesCatalog';
 import BoxTrackingPreview from './BoxTrackingPreview';
-import PolypbaseIcon from './PolypbaseIcon';
+
 import { RowActionMenu } from './RowActionMenu';
+import styles from './SpeciesStrainsPanel.module.css';
 
 const BOX_PAGE_SIZE = 50;
 
@@ -35,7 +36,7 @@ export default function SpeciesStrainsPanel({
   t,
 }: {
   strains: readonly SpeciesStrain[];
-  boxes: readonly BoxItem[];
+  boxes: readonly SpeciesTableBox[];
   boxCollectionStatus: BoxCollectionStatus;
   onRetryBoxCollection: () => void;
   organizationId: number;
@@ -60,15 +61,19 @@ export default function SpeciesStrainsPanel({
     [boxes, isCollectionReady, organizationId, strains],
   );
 
-  return (
-    <section
-      className="species-strains-panel"
-      aria-labelledby="species-detail-strains-title"
-    >
-      <h3 id="species-detail-strains-title">
-        {t('speciesDetailStrainsAndBoxes')}
-      </h3>
+  const strainsWithBoxes = isCollectionReady
+    ? sortedStrains.filter(
+        (strain) => (boxesByStrain.get(strain.id)?.length ?? 0) > 0,
+      )
+    : sortedStrains;
+  const strainsWithoutBoxes = isCollectionReady
+    ? sortedStrains.filter(
+        (strain) => (boxesByStrain.get(strain.id)?.length ?? 0) === 0,
+      )
+    : [];
 
+  return (
+    <div className="species-strains-panel">
       {boxCollectionStatus === 'error' ? (
         <div className="species-admin-notice is-error" role="alert">
           <p>{t('boxCollectionLoadError')}</p>
@@ -82,9 +87,9 @@ export default function SpeciesStrainsPanel({
         </div>
       ) : null}
 
-      {strains.length ? (
+      {strainsWithBoxes.length ? (
         <ul className="species-strain-list">
-          {sortedStrains.map((strain) => (
+          {strainsWithBoxes.map((strain) => (
             <StrainItem
               key={strain.id}
               strain={strain}
@@ -105,10 +110,124 @@ export default function SpeciesStrainsPanel({
             />
           ))}
         </ul>
-      ) : (
+      ) : null}
+
+      {strainsWithoutBoxes.length ? (
+        <section
+          className={styles.noBoxGroup}
+          aria-labelledby="species-empty-strains-title"
+        >
+          <h2 id="species-empty-strains-title" className={styles.noBoxTitle}>
+            {t('speciesStrainsWithoutBoxes')}
+          </h2>
+          <ul className={styles.noBoxCard}>
+            {strainsWithoutBoxes.map((strain) => (
+              <li className={styles.noBoxRow} key={strain.id}>
+                <div className={styles.noBoxSummary}>
+                  <h3 className={styles.noBoxCode}>{strain.code}</h3>
+                  <StrainMetadata strain={strain} language={language} t={t} />
+                </div>
+                {strain.is_box_usable && onCreateBox ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => onCreateBox(strain.id)}
+                  >
+                    {t('createBoxNew')}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {!strains.length ? (
         <p className="species-detail-empty">{t('speciesDetailNoStrains')}</p>
-      )}
-    </section>
+      ) : null}
+    </div>
+  );
+}
+
+const ACQUISITION_KEYS: Record<string, TranslationKey> = {
+  field_collection: 'strainAcquisitionFieldCollection',
+  artificial_fertilization_wild: 'strainAcquisitionFertilizationWild',
+  artificial_fertilization_captive: 'strainAcquisitionFertilizationCaptive',
+  reproduction: 'speciesStrainOriginReproduction',
+  donation: 'strainAcquisitionDonation',
+  exchange: 'speciesStrainOriginExchange',
+  unknown: 'speciesStrainOriginUnknown',
+};
+
+function StrainMetadata({
+  strain,
+  language,
+  t,
+}: {
+  strain: SpeciesStrain;
+  language: Language;
+  t: Translator;
+}) {
+  const countryCode = strain.recorded_country_code;
+  const country = countryCode ? countryName(countryCode, language) : null;
+  const countryPart =
+    country ??
+    (strain.recorded_country_unknown
+      ? t('strainProvenanceCountryUnknown')
+      : null);
+  const recordedLocation = strain.recorded_provenance_name;
+  const countryLabels = countryCode
+    ? new Set(
+        [language, 'fr', 'en', 'ja'].map((locale) =>
+          normalizeCatalogText(countryName(countryCode, locale)),
+        ),
+      )
+    : null;
+  const locationDuplicatesCountry = Boolean(
+    countryLabels &&
+      recordedLocation &&
+      countryLabels.has(normalizeCatalogText(recordedLocation)),
+  );
+  const locationPart = locationDuplicatesCountry
+    ? null
+    : (recordedLocation ??
+      (strain.recorded_location_unknown
+        ? t('strainProvenanceLocationUnknown')
+        : null));
+  const provenanceParts = [countryPart, locationPart].filter(
+    (part): part is string => Boolean(part),
+  );
+  const provenance = provenanceParts.length
+    ? provenanceParts.join(', ')
+    : t('speciesStrainNoProvenance');
+  const sourceType = strain.origin?.source_type;
+  const acquisitionKey =
+    sourceType && Object.keys(ACQUISITION_KEYS).includes(sourceType)
+      ? ACQUISITION_KEYS[sourceType as keyof typeof ACQUISITION_KEYS]
+      : undefined;
+  const acquisition = acquisitionKey
+    ? t(acquisitionKey)
+    : t('speciesStrainNoProvenance');
+  const originInstitution = strain.origin?.origin_institution_name || null;
+
+  return (
+    <dl className={styles.metadata}>
+      <div>
+        <dt>{t('speciesStrainProvenance')}</dt>{' '}
+        <dd className={styles['species-strain-provenance']}>{provenance}</dd>
+      </div>
+      <div>
+        <dt>{t('speciesStrainAcquisition')}</dt> <dd>{acquisition}</dd>
+      </div>
+      {originInstitution ? (
+        <div>
+          <dt>{t('speciesStrainOrigin')}</dt>{' '}
+          <dd className={styles['species-strain-provenance']}>
+            {originInstitution}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
   );
 }
 
@@ -126,7 +245,7 @@ function StrainItem({
   key?: number;
   strain: SpeciesStrain;
 
-  boxes: readonly BoxItem[] | null;
+  boxes: readonly SpeciesTableBox[] | null;
   isCollectionLoading: boolean;
 
   speciesName: string;
@@ -139,60 +258,33 @@ function StrainItem({
 }) {
   const [areAllBoxesShown, setAreAllBoxesShown] = useState(false);
   const name = recordedStrainName(strain, language);
-  const title = strainTitle({ ...strain, name }, t('commonStrain'));
   const origin = strain.origin;
   const description = strain.translations?.[language]?.description;
-  const legacyLocation = !strain.recorded_country_code
-    ? strain.recorded_provenance_name
-    : null;
-  const originTypeKey = {
-    // The four product-approved acquisition types use the creation form labels.
-    field_collection: 'strainAcquisitionFieldCollection',
-    artificial_fertilization_wild: 'strainAcquisitionFertilizationWild',
-    artificial_fertilization_captive: 'strainAcquisitionFertilizationCaptive',
-    reproduction: 'speciesStrainOriginReproduction',
-    donation: 'strainAcquisitionDonation',
-    exchange: 'speciesStrainOriginExchange',
-    unknown: 'speciesStrainOriginUnknown',
-  } as const;
-  const originType =
-    origin &&
-    Object.prototype.hasOwnProperty.call(originTypeKey, origin.source_type)
-      ? originTypeKey[origin.source_type as keyof typeof originTypeKey]
-      : null;
   const bodyId = `species-strain-${strain.id}`;
   const shownBoxes =
     boxes && !areAllBoxesShown ? boxes.slice(0, BOX_PAGE_SIZE) : boxes;
 
   return (
-    <li className="species-strain">
-      <h4 className="species-strain-heading">
-        <span className="species-strain-summary">
-          <strong className="species-strain-name">{`${title} (${strain.code})`}</strong>
-          <span className="species-strain-provenance">
-            {`${t('commonCountry')} : ${strain.recorded_country_code ? countryName(strain.recorded_country_code, language) : t('speciesStrainNoProvenance')}`}
-            {originType
-              ? t('speciesStrainAcquisitionVia').replace(
-                  '{acquisition}',
-                  t(originType),
-                )
-              : null}
-          </span>
-        </span>
-        {strain.is_box_usable && onCreateBox ? (
-          <button
-            className="primary-button button-icon-label"
-            type="button"
-            onClick={() => onCreateBox(strain.id)}
-          >
-            <PolypbaseIcon name="plus" size={16} aria-hidden="true" />
-            {t('createBoxNew')}
-          </button>
-        ) : null}
-      </h4>
-
-      <div className="species-strain-body" id={bodyId}>
-        {name || description || origin || legacyLocation ? (
+    <li className={`species-strain ${styles.card}`}>
+      <header className={styles.cardHeader}>
+        <div className={styles['species-strain-heading']}>
+          <div className={styles['species-strain-summary']}>
+            <h2 className={styles['species-strain-name']}>
+              <em>{strain.code}</em>
+            </h2>
+            <StrainMetadata strain={strain} language={language} t={t} />
+          </div>
+          {strain.is_box_usable && onCreateBox ? (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => onCreateBox(strain.id)}
+            >
+              {t('createBoxNew')}
+            </button>
+          ) : null}
+        </div>
+        {name || description || origin ? (
           <dl className="species-strain-facts">
             {name ? (
               <div>
@@ -207,12 +299,6 @@ function StrainItem({
                 <dd>{description}</dd>
               </div>
             ) : null}
-            {legacyLocation ? (
-              <div>
-                <dt>{t('speciesStrainLocation')}</dt>
-                <dd>{legacyLocation}</dd>
-              </div>
-            ) : null}
 
             {origin ? (
               <>
@@ -222,12 +308,7 @@ function StrainItem({
                     <dd>{formatDisplayDate(origin.event_date)}</dd>
                   </div>
                 ) : null}
-                {origin.origin_institution_name ? (
-                  <div>
-                    <dt>{t('speciesStrainOriginInstitution')}</dt>
-                    <dd>{origin.origin_institution_name}</dd>
-                  </div>
-                ) : null}
+
                 {origin.description ? (
                   <div>
                     <dt>{t('movementOrigin')}</dt>
@@ -261,15 +342,15 @@ function StrainItem({
             <span>{t('speciesCatalogNotBoxUsable')}</span>
           </p>
         ) : null}
+      </header>
 
+      <div className="species-strain-body" id={bodyId}>
         {isCollectionLoading ? (
           <p className="species-detail-empty" role="status">
             {t('speciesStrainBoxesLoading')}
           </p>
         ) : null}
-        {boxes && !boxes.length ? (
-          <p className="species-detail-empty">{t('speciesStrainNoBoxes')}</p>
-        ) : null}
+
         {shownBoxes?.length ? (
           // Same row layout and classes as the Box Inventory.
           <div className="box-inventory-list species-box-list">
@@ -319,7 +400,7 @@ function SpeciesBoxRow({
   t,
 }: {
   key?: number;
-  box: BoxItem;
+  box: SpeciesTableBox;
   speciesName: string;
   language: Language;
   onOpenBox: (boxId: number, code: string) => void;

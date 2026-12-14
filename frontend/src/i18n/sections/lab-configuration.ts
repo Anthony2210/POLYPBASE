@@ -154,11 +154,6 @@ export const labConfiguration = {
     en: 'You do not administer any locations.',
     ja: '管理している設置場所はありません。',
   },
-  adminTabLocations: {
-    fr: 'Configuration du laboratoire',
-    en: 'Laboratory configuration',
-    ja: '飼育設備の設定',
-  },
   adminZoneProbes: { fr: 'Sondes', en: 'Probes', ja: 'センサー' },
   adminZonesProbesTitle: {
     fr: 'Emplacements thermiques et sondes',

@@ -1,0 +1,75 @@
+@layer components {
+  .chart {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--space-2);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    text-align: center;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(20% - 1px),
+      var(--color-line-soft) calc(20% - 1px) 20%
+    );
+  }
+
+  .overview {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .overview :is(.shape, .summaryShape, .filterShape, .railShape) {
+    background: var(--color-surface-subtle);
+  }
+
+  .overview .summaryShape {
+    height: var(--space-8);
+    background: var(--color-line-soft);
+  }
+
+  .filters,
+  .cards {
+    display: grid;
+    gap: var(--space-2-5);
+  }
+
+  .filters {
+    grid-template-columns: 1.4fr repeat(3, 1fr);
+  }
+
+  .overview .filterShape {
+    height: var(--space-6);
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .overview .railShape {
+    height: var(--space-half);
+  }
+
+  @container (max-width: 829px) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container (width < 778px) {
+    .filters {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card:nth-child(n + 2) {
+      display: none;
+    }
+  }
+}

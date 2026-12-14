@@ -853,10 +853,6 @@ test('organization switch discards historical points and late completion', async
 
 test('box publication is wired through both chart consumers, not just count/date fingerprints', () => {
   assert.match(
-    read('../src/components/BoxPage.tsx'),
-    /historicalTemperatureRefreshKey=\{box\}/,
-  );
-  assert.match(
     read('../src/components/BoxInsights.tsx'),
     /historicalTemperatureRefreshKey=\{historicalTemperatureRefreshKey\}/,
   );

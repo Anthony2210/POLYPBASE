@@ -90,9 +90,12 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await capture('admin-team');
   await captureInteraction(
     'admin-tab',
-    page.locator('.admin-flow-step[aria-controls="admin-inventory"]'),
+    page.locator('nav a[href="/administration/box-inventory"]'),
   );
-  const addMember = page.locator('#admin-accounts .admin-primary-action');
+  const addMember = page.locator('#admin-accounts').getByRole('button', {
+    name: 'Nouvel accès',
+    exact: true,
+  });
   await captureInteraction('admin-button', addMember);
   await addMember.click();
   await recordDialog('admin-team-add-member', '.admin-action-panel');
@@ -134,26 +137,38 @@ export async function captureAdminCases({ page, go, capture, width }) {
     '.species-catalog-list .species-list-name',
   );
   await capture('admin-species');
-  await page.locator('.species-admin-actions .primary-button').click();
+  await page
+    .locator('#admin-species')
+    .getByRole('button', {
+      name: 'Nouvelle espèce',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-species-add', '.species-form-dialog');
   // Open the existing species without submitting a WoRMS search or following an external link.
   await page
     .locator('.species-catalog-list')
     .getByRole('link', { name: /^Chrysaora colorata(?: \(CCO\))?$/ })
     .click();
-  await page.locator('.species-sheet-identity h2').waitFor();
+  await page.locator('.species-page-title').waitFor();
   await capture('admin-species-detail');
-  await page.locator('.species-action-stack .secondary-button').click();
+  await page.locator('.species-page-actions .secondary-button').last().click();
   await recordDialog('admin-species-identification', '.species-form-dialog');
   // The standard seed has no verified species-code evidence for a new strain.
   await page
-    .locator('.species-action-stack .primary-button:disabled')
+    .locator('.species-page-actions .secondary-button:disabled')
     .waitFor();
 
   const locationTable = '.lab-location-table';
   await go('/administration/laboratory', `${locationTable} tbody tr`);
   await capture('admin-locations');
-  await page.locator('#admin-environment .admin-primary-action').click();
+  await page
+    .locator('#admin-environment')
+    .getByRole('button', {
+      name: 'Ajouter un emplacement',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-locations-add', '.lab-location-modal');
   const location = page
     .locator(`${locationTable} tbody tr`)
@@ -177,7 +192,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await go('/administration/transfers', `#admin-transfers ${emptyExchanges}`);
   await page.locator(`#admin-receipts ${emptyExchanges}`).waitFor();
   await capture('admin-exchanges');
-  await page.locator('#admin-transfers .admin-primary-action').click();
+  await page
+    .locator('#admin-transfers')
+    .getByRole('button', {
+      name: 'Envoyer',
+      exact: true,
+    })
+    .click();
   await recordDialog('admin-exchanges-send', '.lab-location-modal');
 
   const auditBox =

@@ -66,21 +66,23 @@ type BoxCollectionNeed = {
   activeTab: string;
   isBoxRoute: boolean;
   hasSearch: boolean;
-  zoneId?: number | null;
-  zoneHistory?: boolean;
+  zoneBoxes?: boolean;
   adminSection?: string;
+  isAdminSpeciesDetail?: boolean;
   isAdminAvailable: boolean;
 };
 
 /** Routes and interactions that genuinely need every box of the organization. */
 export function needsFullBoxCollection(need: BoxCollectionNeed) {
   if (need.activeTab === 'pilotage') return !need.isBoxRoute && need.hasSearch;
-  if (need.activeTab === 'zones')
-    return !(need.zoneId != null && need.zoneHistory);
-  if (need.activeTab === 'labels') return true;
-  // Species groups all institution Boxes; sharing keeps its bounded server lookup.
+  if (need.activeTab === 'zones') return need.zoneBoxes === true;
+  // Only the catalogue needs institutional totals; a species detail is scoped.
   if (need.activeTab === 'admin') {
-    return need.isAdminAvailable && need.adminSection === 'species';
+    return (
+      need.isAdminAvailable &&
+      need.adminSection === 'species' &&
+      !need.isAdminSpeciesDetail
+    );
   }
   return false;
 }

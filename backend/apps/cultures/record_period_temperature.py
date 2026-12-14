@@ -9,6 +9,7 @@ INVARIANT: zero is a real measurement. A period without data has no payload;
 it is never reported as zero.
 """
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
@@ -29,7 +30,7 @@ from .models import BoxLocation
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
-    exclude_foreign_historical_readings,
+    page_historical_reading_has_foreign_stay,
 )
 
 # A period without daily values may fall back to week-precision readings whose
@@ -52,10 +53,9 @@ def first_period_start(record_day, created_on):
     return record_day - timedelta(days=FIRST_RECORD_FALLBACK_DAYS)
 
 
-def _period_ranges(record_days, created_on):
+def _period_ranges(record_days, created_on, previous=None):
     """(record day, inclusive start, inclusive end) per unique record day."""
     ranges = []
-    previous = None
     for day in sorted(set(record_days)):
         start = (
             first_period_start(day, created_on)
@@ -67,7 +67,9 @@ def _period_ranges(record_days, created_on):
     return ranges
 
 
-def record_period_payloads(record_days, created_on, daily_samples, weekly_samples):
+def record_period_payloads(
+    record_days, created_on, daily_samples, weekly_samples, *, previous_day=None
+):
     """Payload per record day; days without temperature data get no entry.
 
     `daily_samples` are `(day, mean, min or None, max or None)` tuples of one
@@ -80,19 +82,24 @@ def record_period_payloads(record_days, created_on, daily_samples, weekly_sample
     daily_by_day = {}
     for sample in daily_samples:
         daily_by_day.setdefault(sample[0], []).append(sample[1:])
-    weekly = list(weekly_samples)
+    daily_days = sorted(daily_by_day)
+    # ISO weeks do not partially overlap. One sorted key array bounds each
+    # lookup; retain source order within the slice for Decimal arithmetic.
+    weekly = sorted(enumerate(weekly_samples), key=lambda item: item[1][0])
+    week_starts = [sample[0] for _, sample in weekly]
+    week_ends = [sample[1] for _, sample in weekly]
     payloads = {}
-    for record_day, start, end in _period_ranges(record_days, created_on):
+    for record_day, start, end in _period_ranges(record_days, created_on, previous_day):
         averages, minima, maxima = [], [], []
-        day = start
-        while day <= end:
-            for average, minimum, maximum in daily_by_day.get(day, ()):
+        for day in daily_days[
+            bisect_left(daily_days, start) : bisect_right(daily_days, end)
+        ]:
+            for average, minimum, maximum in daily_by_day[day]:
                 averages.append(average)
                 if minimum is not None:
                     minima.append(minimum)
                 if maximum is not None:
                     maxima.append(maximum)
-            day += timedelta(days=1)
         if averages:
             mean = sum(averages, Decimal(0)) / len(averages)
             payload = {
@@ -101,11 +108,8 @@ def record_period_payloads(record_days, created_on, daily_samples, weekly_sample
                 "max_c": str(max(maxima)) if maxima else None,
             }
         else:
-            weeks = [
-                value
-                for week_start, week_end, value in weekly
-                if week_start <= end and week_end >= start
-            ]
+            lo, hi = bisect_left(week_ends, start), bisect_right(week_starts, end)
+            weeks = [sample[2] for _, sample in sorted(weekly[lo:hi])]
             if not weeks:
                 continue
             # A week-only value is its own mean, minimum, and maximum.
@@ -146,12 +150,16 @@ def _series_for(box, load_start, load_end):
     return daily, weekly
 
 
-def _load_bounds(chain_days, created_on):
-    """Inclusive range covering every period of the chain."""
-    ranges = _period_ranges(chain_days, created_on)
-    if not ranges:
+def _load_bounds(chain_days, created_on, previous_day=None):
+    """Inclusive range covering every requested period of the chain."""
+    if not chain_days:
         return None
-    return min(start for _, start, _ in ranges), max(end for _, _, end in ranges)
+    start = (
+        first_period_start(min(chain_days), created_on)
+        if previous_day is None
+        else previous_day + timedelta(days=1)
+    )
+    return start, max(chain_days)
 
 
 def annotate_record_period_temperatures(box, measurements, *, chain_days=None):
@@ -191,7 +199,9 @@ def canonical_record_days(box_id):
     )
 
 
-def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, today):
+def page_record_period_payloads(
+    boxes, chain_days_by_box, organization_ids, *, today, previous_days=None
+):
     """Period payload per record day for a page of boxes.
 
     A fixed number of queries serves the whole page (occupancy periods, daily
@@ -199,14 +209,18 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
     Each box keeps the temperature-history series semantics: the daily rows of
     the zones its recorded occupancy — or a merged identity's — covers, and its
     own confirmed historical readings. The caller supplies the current day
-    used to close open location periods.
+    used to close open location periods. For a window, `previous_days` anchors
+    the first loaded record to the preceding canonical record, when present.
     """
+    previous_days = previous_days or {}
     page_ids = {box.pk for box in boxes}
     if not page_ids:
         return {}
     ranges = []
     for box in boxes:
-        bounds = _load_bounds(chain_days_by_box.get(box.pk, ()), box.created_on)
+        bounds = _load_bounds(
+            chain_days_by_box.get(box.pk, ()), box.created_on, previous_days.get(box.pk)
+        )
         if bounds is not None:
             ranges.append(bounds)
     if not ranges:
@@ -293,7 +307,9 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
         biological_measurement__week_start__lte=page_end
         + timedelta(days=WEEK_MARGIN_DAYS),
     )
-    rows = exclude_foreign_historical_readings(readings).values_list(
+    rows = readings.filter(
+        ~page_historical_reading_has_foreign_stay(organization_ids)
+    ).values_list(
         "biological_measurement__box_id", "iso_year", "iso_week", "temperature_c"
     )
     for box_id, iso_year, iso_week, temperature_c in rows:
@@ -307,5 +323,6 @@ def page_record_period_payloads(boxes, chain_days_by_box, organization_ids, *, t
             box.created_on,
             daily_by_box.get(box.pk, ()),
             weekly_by_box.get(box.pk, ()),
+            previous_day=previous_days.get(box.pk),
         )
     return payloads_by_box

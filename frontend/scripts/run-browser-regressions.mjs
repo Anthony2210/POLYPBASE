@@ -4,15 +4,26 @@ import { spec } from 'node:test/reporters';
 import { fileURLToPath } from 'node:url';
 
 const required = new Set([
+  'Administration header and section controls at 1440 px',
+  'Administration header and section controls at 1024 px',
+  'box dialogs share a compact identity and usable controls at 1440 and 390 px',
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',
   'phone chart fits its viewport and distinguishes legend shapes without color',
+  'Exports uses the compact chart legend and toggles movements on desktop',
+  'Box chart toggles reconstructed-only movements across periods at 1440px',
+  'Box chart toggles reconstructed-only movements across periods at 820px',
+  'Overview movement toggle works at 1440px (desktop)',
+  'Overview movement toggle works at 820px (tablet)',
   'Labels expands and collapses every species group at once',
   'QR label prints long Latin text in the 41 × 28 mm stock',
   'batch print hands off two complete, escaped labels and produces two PDF pages',
   'Overview desktop shows recorded moves and filters them with the range control',
   'Overview touch tablet reveals a recorded move without an origin',
   'Overview movement controls follow the selected organization',
+  ...[1440, 1024, 820, 390].map(
+    (width) => `Overview planning and compact chart work at ${width}px`,
+  ),
   'Overview partial history restores older moves from box detail',
   'Overview keeps its data across the organization switch',
   'Overview keeps its data on a resolved first load',
@@ -33,6 +44,8 @@ async function* observe(events) {
 }
 
 const files = [
+  fileURLToPath(new URL('./qa-admin-desktop-browser.mjs', import.meta.url)),
+  fileURLToPath(new URL('./qa-box-dialogs-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),

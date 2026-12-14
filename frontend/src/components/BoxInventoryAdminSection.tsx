@@ -26,8 +26,10 @@ import type {
   BoxInventorySelectionItem,
   BoxQualifyPayload,
   ThermalZone,
+  UserProfile,
 } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
+import { followEntityLink } from '../utils/entityLink';
 import { getErrorMessage } from '../utils/errors';
 import {
   buildBoxInventoryQuery,
@@ -37,6 +39,7 @@ import {
   isZeroZeroMeasurement,
   type InventoryMeasurementFilter,
 } from '../utils/boxInventory';
+import { boxSpeciesPageHref } from '../utils/speciesLinks';
 import BoxLifecycleModal, {
   type BoxLifecycleAction,
   type BoxLifecycleSubmission,
@@ -84,8 +87,12 @@ export default function BoxInventoryAdminSection({
   onReactivate,
   t,
   zones,
+  profile,
+  onOpenMemberSpecies,
 }: {
   language: Language;
+  profile: UserProfile | null;
+  onOpenMemberSpecies: (speciesId: number) => void;
   onAssignLocation: (
     boxId: number,
     payload: BoxInitialLocationPayload,
@@ -402,18 +409,11 @@ export default function BoxInventoryAdminSection({
     <section
       className="admin-section box-inventory-section"
       id="admin-inventory"
+      aria-labelledby="admin-inventory-title"
     >
-      <header className="box-inventory-heading">
-        <div>
-          <h2>{t('commonBoxInventory')}</h2>
-        </div>
-        {response ? (
-          <strong>
-            {totalCount} {t('commonBoxCountPlural')}
-          </strong>
-        ) : null}
-      </header>
-
+      <h2 className="sr-only" id="admin-inventory-title">
+        {t('commonBoxInventory')}
+      </h2>
       {SHOW_INVENTORY_SUMMARY ? (
         <div
           className="box-inventory-summary"
@@ -454,9 +454,9 @@ export default function BoxInventoryAdminSection({
         </div>
       ) : null}
 
-      <div className="box-inventory-filters">
+      <div className="box-inventory-filters inventory-filters-with-count">
         <label className="box-inventory-search">
-          <span>{t('commonBoxSearch')}</span>
+          <span>{t('commonSearch')}</span>
           <span className="box-inventory-search-control">
             <Search aria-hidden="true" size={17} />
             <input
@@ -473,7 +473,7 @@ export default function BoxInventoryAdminSection({
         </label>
 
         <label className="box-inventory-status-filter">
-          <span>{t('boxInventoryStatus')}</span>
+          <span>{t('commonStatus')}</span>
           <select
             value={statusFilter}
             onChange={(event) => updateStatusFilter(event.target.value)}
@@ -508,7 +508,7 @@ export default function BoxInventoryAdminSection({
             value={creationYearFilter}
             onChange={(event) => updateCreationYearFilter(event.target.value)}
           >
-            <option value="">{t('boxInventoryAllYears')}</option>
+            <option value="">{t('commonAllYears')}</option>
             {creationYears.map((year) => (
               <option key={year} value={year}>
                 {year}
@@ -528,6 +528,11 @@ export default function BoxInventoryAdminSection({
             </button>
           ) : null}
         </div>
+        {response ? (
+          <strong className="admin-section-count inventory-filter-count">
+            {totalCount} {t('commonBoxCountPlural')}
+          </strong>
+        ) : null}
       </div>
 
       {isQualificationWorkflow ? (
@@ -750,6 +755,7 @@ export default function BoxInventoryAdminSection({
               referenceDate,
               Number(ageMonths),
             );
+            const speciesHref = boxSpeciesPageHref(box.species.id, profile);
             const reviewSignal =
               measurementAge == null
                 ? null
@@ -809,9 +815,23 @@ export default function BoxInventoryAdminSection({
                     onOpenBox={onOpenBox}
                     t={t}
                   />
-                  <span className="box-inventory-species">
-                    {box.species.scientific_name}
-                  </span>
+                  {speciesHref ? (
+                    <a
+                      className="box-inventory-species box-species-name entity-link"
+                      href={speciesHref}
+                      onClick={(event) =>
+                        followEntityLink(event, () =>
+                          onOpenMemberSpecies(box.species.id),
+                        )
+                      }
+                    >
+                      {box.species.scientific_name}
+                    </a>
+                  ) : (
+                    <span className="box-inventory-species">
+                      {box.species.scientific_name}
+                    </span>
+                  )}
                 </div>
                 <div
                   className="box-inventory-cell box-inventory-location"
@@ -819,6 +839,7 @@ export default function BoxInventoryAdminSection({
                 >
                   {currentZone ? (
                     <a
+                      className="entity-link"
                       href={`/zones/${currentZone.id}`}
                       onClick={(event) => {
                         if (

@@ -1,0 +1,575 @@
+{
+  "version": 1,
+  "exceptions": {
+    "backend/apps/accounts/api_views.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "InstitutionResponsableRelinquishAPIView.post", "operation": "create", "fingerprint": "8e14b3394eef182580c3122908b48941db08026b7d225113b7bb4bc36dcb10cf", "count": 1},
+        {"scope": "OrganizationInvitationResendAPIView.post", "operation": "create", "fingerprint": "f53a17bc78f4af4646405168361f6ec96ef248a8f4aed65153fd48bb8263d143", "count": 1},
+        {"scope": "OrganizationMemberListCreateAPIView.post", "operation": "create", "fingerprint": "4a529e9cd4a47004d86225443d99945b2408cc6b9a6ad5a08debc16e638037f1", "count": 1},
+        {"scope": "OrganizationMembershipDetailAPIView.patch", "operation": "create", "fingerprint": "d5b1f4658340d8290fd36c0599933304546b87cb5b3984cb47e7b142c655ff94", "count": 1},
+        {"scope": "PasswordResetConfirmAPIView.post", "operation": "create", "fingerprint": "5fa68117c722a4678cecbba924fd494d217ce662b4cff3e0679e334bceb28f49", "count": 1},
+        {"scope": "_record_failed_login", "operation": "create", "fingerprint": "42486a95df1279e4875f467e37a0538655e473074e8c8fe4f4a5c5bc7e53c1b2", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/management/commands/set_institution_responsable.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "Command._apply", "operation": "create", "fingerprint": "35019cb7e20ef6eb5234d99aa45eda56a6a9ffe6fe30616306646795dcde0f49", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/management/commands/set_team_membership_visibility.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "Command.handle", "operation": "create", "fingerprint": "43229627a200037492a5600add926a2b006058ae073f2f8e6bbd2c639c36095d", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/test_anonymize_prod_copy.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AnonymizeProdCopyTests._create_fake_production_data", "operation": "create", "fingerprint": "65796da917eb8bd1e18ac707d3a9fe8a9aaba378db83c59f11332ed3a862b9ce", "count": 1},
+        {"scope": "AnonymizeProdCopyTests._create_fake_production_data", "operation": "create", "fingerprint": "904c70d2600fda94c1ad77e21888d3c4550a097f2f4ae2603a316a06cf0a3985", "count": 1},
+        {"scope": "AnonymizeProdCopyTests._create_fake_production_data", "operation": "create", "fingerprint": "a81ce2a402fd3f4a7446d678c0c5f4fd6ec3cf2fb9e45f738ce9fbdf546fd8ff", "count": 1},
+        {"scope": "AnonymizeProdCopyTests.test_clears_a_fake_shaped_reference_that_matches_no_username", "operation": "create", "fingerprint": "1b4831e28f1af0bdbd0c0219f64cf4e684c2084900a5bd6682ef36137a17bf3a", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/test_anonymize_prod_copy_postgres.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AnonymizeProdCopyPostgresTests.test_retained_fake_shaped_values_are_caught_and_rolled_back", "operation": "create", "fingerprint": "d0ebabfda80d8e0c174b24520e74976c37b159dc2d430a325bcdd6fcf60af65a", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/test_invitation_hardening.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "LegacyClassificationTests.test_audit_for_another_membership_or_user_does_not_count", "operation": "create", "fingerprint": "2f7fc69e26187fc74eb1fcc957b69b578e32d535e97fd3a8f6fe879ec6aa7cae", "count": 1},
+        {"scope": "LegacyClassificationTests.test_audit_for_another_membership_or_user_does_not_count", "operation": "create", "fingerprint": "bfaa4d46001152cdd7b7828a57a1bd66a4920f0e9fe739914fa7c504cac9fa78", "count": 1},
+        {"scope": "LegacyClassificationTests.test_audit_in_another_organization_does_not_count", "operation": "create", "fingerprint": "ede34aab37f66c6f345344b6ecf1bb2682c28a4fe142d06a52fdd3aa2e7d2102", "count": 1},
+        {"scope": "ResendStateTests.test_audit_failure_rolls_back_resend.failing_create", "operation": "create", "fingerprint": "bb2827869d31e8c07f20c6cbaecb490ffff8b858a3eb16d75e3ca5b9c6a4d8e9", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/test_invitations.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "InvitationTestCase.make_legacy_invitation", "operation": "create", "fingerprint": "5f1187cd87fd12494c1049f64f7dfc01eb20ae1af6a768a85d6d9231721d57e7", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/tests.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AccountMemberManagementTests.test_member_creation_rolls_back_when_email_send_count_is_not_one", "operation": "create", "fingerprint": "459f7190cfef72ad3801f556e95aaf3a551bd53f0ea4a143b0e5eeb45d734e9d", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/tests_actions_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ActionApiTests._create_action", "operation": "create", "fingerprint": "ca2d809523ba8f3bf8b9cbf68270eb4e527aa2d23a5a0c12d3cd33c029421942", "count": 1},
+        {"scope": "ActionApiTests.test_administration_actor_display_is_null_without_a_readable_actor", "operation": "create", "fingerprint": "7df8a9a95175d5333052ff3c0e4432acf177e7a60a898459827e1b32395da9c3", "count": 1},
+        {"scope": "ActionApiTests.test_an_affected_account_is_not_treated_as_the_actor", "operation": "create", "fingerprint": "ee0a8147774c14d0659d6982ebe7d1c55b125e71dd60066763622224a07b3310", "count": 1},
+        {"scope": "ActionApiTests.test_personal_account_action_uses_current_identity_not_snapshot", "operation": "create", "fingerprint": "ee27e51764697f0624af6f3fc851ae24e954093d8e3c41b05337457be4f23212", "count": 1},
+        {"scope": "ActionApiTests.test_personal_account_actions_expose_a_readable_target", "operation": "create", "fingerprint": "18046e4f5994e7e43710dc377777e8eddcf02329549dcd04d3ab955ca234ed7b", "count": 1},
+        {"scope": "ActionApiTests.test_personal_account_actions_expose_a_readable_target", "operation": "create", "fingerprint": "650184c723fb8fa2a1d7554320a66b600bb87589a3538225e3198c2c79c0a00a", "count": 1},
+        {"scope": "ActionApiTests.test_personal_alert_actions_expose_no_database_identifier", "operation": "create", "fingerprint": "d80f9ef4eea787a3503fa9bd44841ce72d7006abffaac8ff9e11ebb53cceb0b9", "count": 1},
+        {"scope": "ActionApiTests.test_salinity_actions_expose_historical_values_in_both_timelines", "operation": "create", "fingerprint": "be8edfeb5d4d996121bceadec5b9a33bf90718271281c27964a167c21b4c04e8", "count": 1},
+        {"scope": "ActionApiTests.test_salinity_actions_expose_historical_values_in_both_timelines", "operation": "create", "fingerprint": "bf10b9e8f211aa9b3cefe5c3b976f223c9addc52925bd8c0dd59672380b27be0", "count": 1},
+        {"scope": "ActionApiTests.test_salinity_actions_expose_historical_values_in_both_timelines", "operation": "create", "fingerprint": "e251a261f82bd53207c109eca52d722f82fb3e910b71be996dc3b237d8cf728d", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/tests_audit_measurement.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AuditLogMeasurementLinkTests.test_a_correction_surfaces_as_a_new_history_event", "operation": "create", "fingerprint": "0ee29f9daa8454f315c8b19ccbbd011b9425108194a9a83fb86f5fb5abe79564", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_a_correction_surfaces_as_a_new_history_event", "operation": "create", "fingerprint": "91ffc87ab4e9debb7f85e6e3ca5d69749774fd2153ba50e0415ef8908a8b1639", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_an_untouched_entry_reports_no_edit", "operation": "create", "fingerprint": "91ffc87ab4e9debb7f85e6e3ca5d69749774fd2153ba50e0415ef8908a8b1639", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_entry_carries_what_is_needed_to_open_the_measurement", "operation": "create", "fingerprint": "025e39ba290370fa44e8762504449354abef4c3b4cb4f2fd9d8b72a972305f27", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_entry_pointing_at_a_deleted_measurement_is_not_editable", "operation": "create", "fingerprint": "025e39ba290370fa44e8762504449354abef4c3b4cb4f2fd9d8b72a972305f27", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_entry_without_a_measurement_is_not_editable", "operation": "create", "fingerprint": "cb7d3666fff457fe529d528d4ffa70f3e3d9aaf5945f5bd7ff649ab1f57d80fe", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_export_entry_is_never_editable", "operation": "create", "fingerprint": "3aafe0854f7394b14b5f65b35508ea7e28a53b3dc3d900e7d2031278e5ea4277", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_foreign_direct_measurement_reference_is_not_enriched", "operation": "create", "fingerprint": "7959e8f7d65f25193f363a717b775daaf696026d1735535485c27cb5ad8cd9e3", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_foreign_legacy_box_date_reference_is_not_enriched", "operation": "create", "fingerprint": "1b195e37ca6aa044200a7b31faca6b9f9d8c01ddff2ba356d498038f4bac1437", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_invalid_direct_measurement_reference_does_not_use_fallback", "operation": "create", "fingerprint": "70393168ab134942f69d878b3674612a88647c133fb10e73dc77027491ced22e", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_legacy_lookup_predicate_matches_measurement_classification", "operation": "create", "fingerprint": "557f67d01b35c97b2627f77a3c4986b881acfd6bcb03ba45deb27f7f3d0666fe", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_legacy_lookup_predicate_matches_measurement_classification", "operation": "create", "fingerprint": "6cc5f5cd0b7cc109aa366556e373135568f50a62d1a5be31985b75bf343b69ba", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_legacy_measurements_are_resolved_with_one_page_level_query", "operation": "create", "fingerprint": "aebb97863f70e33f52fa052142d2d8bf08013aed2018a7f6eda3b55c9cf26b64", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_rejects_non_measurement_and_missing_measurement_roots", "operation": "create", "fingerprint": "2b465eb6fac7a0cf823982f17d28e7098091b0098b8eab9105ac910bdbeb04d6", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_rejects_non_measurement_and_missing_measurement_roots", "operation": "create", "fingerprint": "ffc00897c45ce8afc9f49b8739353611bf3cfff7a714c81908ece6c6baa2bd01", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_returns_complete_chronological_scoped_chain", "operation": "create", "fingerprint": "0ee29f9daa8454f315c8b19ccbbd011b9425108194a9a83fb86f5fb5abe79564", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_returns_complete_chronological_scoped_chain", "operation": "create", "fingerprint": "54affc04d63257ab841f2350ee219f88a8aee00df8d07f777f58ef86843383fa", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_returns_complete_chronological_scoped_chain", "operation": "create", "fingerprint": "55365b1e6ba99eeb5d7b7a02b22d90fdd102aaa6ce4ba8a507c613810f7517c2", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_returns_complete_chronological_scoped_chain", "operation": "create", "fingerprint": "b24a5a22ec9886c364f05e2062d8660c86b123b2b4033fb3e1816a6daa49ade0", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_linked_route_returns_complete_chronological_scoped_chain", "operation": "create", "fingerprint": "ee9a403b46c1e54c7371ac314f6bc12d6ca067da3d6676b07d93b7cbc616bfce", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_old_rows_expose_current_second_correction_and_remain_immutable", "operation": "create", "fingerprint": "0ee29f9daa8454f315c8b19ccbbd011b9425108194a9a83fb86f5fb5abe79564", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "01cff0427493e4dc867d355520c3e11c26ed4b6b7ea47a67948432beda3d7143", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "0ee29f9daa8454f315c8b19ccbbd011b9425108194a9a83fb86f5fb5abe79564", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "55365b1e6ba99eeb5d7b7a02b22d90fdd102aaa6ce4ba8a507c613810f7517c2", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "557f67d01b35c97b2627f77a3c4986b881acfd6bcb03ba45deb27f7f3d0666fe", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "a5f1bd08ba52b601ca63989ad5fe0c182116d009bc027d233eb19a1ad81a527c", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "b58a2eeab9202e423ca95d4f34f2a6c158be410ea2036334d7860104488f92cd", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_related_action_counts_use_one_grouped_scoped_query", "operation": "create", "fingerprint": "ee9a403b46c1e54c7371ac314f6bc12d6ca067da3d6676b07d93b7cbc616bfce", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_same_institution_legacy_box_date_reference_is_enriched", "operation": "create", "fingerprint": "ab14be7ef78a1e91d0d69467c4cc4a5030b7f3992103c818e394b841edd86f8b", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_supported_legacy_format_must_match_the_complete_description", "operation": "create", "fingerprint": "bc79e690025566a901bbaa9b77d44afa1fefc24824aa8618ad583fc62c014fea", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_the_entry_keeps_the_date_the_measurement_was_first_recorded", "operation": "create", "fingerprint": "0ee29f9daa8454f315c8b19ccbbd011b9425108194a9a83fb86f5fb5abe79564", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_transfer_entry_is_never_editable", "operation": "create", "fingerprint": "4023283adddf896a0bff0f116f6d85a93c322c57ad80f43468bfb57cf30980fb", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_unrelated_dated_box_events_are_not_measurement_enriched", "operation": "create", "fingerprint": "60fda082c1a1c07b208d7a3d9dcb97faede52f0e6d5266eb276a567fbe7c25d1", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_unrelated_dated_box_events_are_not_measurement_enriched", "operation": "create", "fingerprint": "c5927239f4596e45e5acd3104bd827e5c58de8a82bdf5d777d9985ea4aa61957", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_unrelated_dated_box_events_are_not_measurement_enriched", "operation": "create", "fingerprint": "cad7ae738b473679b88584e5c470753c83426c55d553e891713e0aa13a27b251", "count": 1},
+        {"scope": "AuditLogMeasurementLinkTests.test_unresolved_supported_legacy_measurement_degrades_safely", "operation": "create", "fingerprint": "ca749f3fafe79ee0c7cde26e2b2cb67fc9f5b2c53244a6db3448bb4e1b395b80", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/tests_identity.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AuditIdentityApiTests._log", "operation": "create", "fingerprint": "7c9c9026a318b93cfd8d9eb89c40543c4d902f8f712ec0f8e54cc49336c14c1d", "count": 1}
+      ]
+    },
+    "backend/apps/audit/test_identity.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AuditAccountResolutionTests._log", "operation": "create", "fingerprint": "0be950e03969f61f13c902a36e64afadc8ba33989843e7e2c1cbab9341ce12a4", "count": 1}
+      ]
+    },
+    "backend/apps/audit/tests.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "BusinessAuditApiTests._log", "operation": "create", "fingerprint": "9f09472e32e73c9ad99fc97f98cf275f2cc4b2cae0cca2deb0fa38e443451673", "count": 1}
+      ]
+    },
+    "backend/apps/audit/test_admin.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AuditLogAdminReadOnlyTests.setUp", "operation": "create", "fingerprint": "90bc1d37d3d47c41e61ff7001edd1d42ba22be5ba869a56e25bf2f3924201a86", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/api_views.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "BoxAccessAPIView.post", "operation": "create", "fingerprint": "78cffc9c402b036b1b3908a8ca477f081b6c5df644082de27cb240fbd291335d", "count": 1},
+        {"scope": "BoxScanAPIView.post", "operation": "create", "fingerprint": "e1d548bf24ee45a81c0d408f7f999e7ca57c884f90b0ac0629aa03bf97fbdcd6", "count": 1},
+        {"scope": "ProbeCreateAPIView.perform_create", "operation": "create", "fingerprint": "2441894385fbbdd00624ce4b254feff8d588c32dfd4e68e6429721a2cc39924c", "count": 1},
+        {"scope": "ThermalZoneDetailAPIView.perform_update", "operation": "create", "fingerprint": "5569f9cbd51322eb8de20183fcc67f1feb7399adff35105887e9f253b53b3231", "count": 1},
+        {"scope": "ThermalZoneListCreateAPIView.perform_create", "operation": "create", "fingerprint": "550d61ef12dcbdc5be12492f467c8aa44d29be74f68a2b6a64f44470e663b009", "count": 1},
+        {"scope": "ThermalZoneManualSalinityAPIView.patch", "operation": "create", "fingerprint": "7fb71c3d9a629c63c1e47aa8a83b2baf16d27c5aee9379cfd26172334fd77fbd", "count": 1},
+        {"scope": "ThermalZoneManualSalinityAPIView.post", "operation": "create", "fingerprint": "0db654cab737b3b50b8c9b7151356a7237e22cfc83e52b12e2384edd2d53ab96", "count": 1},
+        {"scope": "ThermalZoneManualTemperatureAPIView.post", "operation": "create", "fingerprint": "7313665a1d4431f29d041b2e9b3f105b3568b66fd90e694e8572c859b4d2439b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/automatic_box_creation.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "create_automatic_box", "operation": "create", "fingerprint": "a47bb384262aa509f9f4f83c285c6d278f7835fed15913e16ae6ae5a627c5f66", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/box_1902_test_fixtures.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ClaBox1902Fixture.create_fixture", "operation": "create", "fingerprint": "2926c406680c1e17af51c0c2ef97a0c5e902fd3b43596b49eff5a011e2226edc", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/box_donation.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "cancel_proposal", "operation": "create", "fingerprint": "fae93f660f517ad9901d05513779190bec5b1ff4cea37fea9adeeae8c100e599", "count": 1},
+        {"scope": "create_proposal", "operation": "create", "fingerprint": "8118435832b62b3be655320514ed3a6a8b9036b56c47bfac05f01086ad0592f6", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/box_ownership.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "enroll_origin_box_as_admin", "operation": "create", "fingerprint": "ce40375b04a82a7e2b8224a7ecbb204f3069115a8028ec655dd709b22107c2ab", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/dna_validation.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_audit", "operation": "create", "fingerprint": "ca3e7ee197b74ffb3051ad8a72834afcb9d6ba890f810fda560a65ef5c82347f", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/historical_movement_test_fixtures.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "record_reconstruction", "operation": "create", "fingerprint": "77dfcccacbadf495223ed5b5e2ff1c574e3eb5d1649d823067f9117e6ac48fb5", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/location_deletion.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "delete_unused_thermal_zone", "operation": "create", "fingerprint": "581c491fc584b3ca61807293774cf7bf15799c74674bfbec7ea52589115eff5a", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/management/commands/initialize_box_inventory.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "Command._apply", "operation": "create", "fingerprint": "37f717c9c126b1b15c3e5ae6d67d508c5799f19000f43712cb33e14fa7de9203", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/management/commands/seed_demo_data.py": {
+      "reason": "Preserve idempotent audit fixtures for the isolated demo seed command.",
+      "sites": [
+        {"scope": "Command._create_audit_logs", "operation": "get_or_create", "fingerprint": "0508d01268dbc135764049da312e5fb2a69613b3e13a05f547bf379a27d54cee", "count": 1},
+        {"scope": "Command._create_audit_logs", "operation": "get_or_create", "fingerprint": "158526af63645cfeb89cf958bdde924d49e16c1a669c571ffd31768afe80ae3d", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/movement_corrections.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "correct_box_movement", "operation": "create", "fingerprint": "5d087ea4b413c0f57dce5757324d267f8959fb5ff5c450758a427729ebadd476", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/pca_test_fixtures.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "PcaFixtureMixin.setUp", "operation": "create", "fingerprint": "2e5c4c49beedebb0b199b7898bb683b8e932519778237a359dd3c34ed62b2870", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/services.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_change_planned_weekday", "operation": "create", "fingerprint": "a53a8515e77423208a3bbd910f485ec0c976f9bd2f3ee77f96ef65cb99421253", "count": 1},
+        {"scope": "create_subculture", "operation": "create", "fingerprint": "30a03de6aeb32ebcb9795d837a99c04bb504b60284da6c0f00e946f19d08a0b8", "count": 1},
+        {"scope": "deactivate_box", "operation": "create", "fingerprint": "ff63d1057c30432c24778c6f5187789407a3149742aba3defba35dd7c8083132", "count": 1},
+        {"scope": "move_box_to_thermal_zone", "operation": "create", "fingerprint": "bbc921d181bb54a54f64c4a9c71c14ed625c50ef293ddcfbb55bec19038146cf", "count": 1},
+        {"scope": "qualify_pending_box", "operation": "create", "fingerprint": "f79620f0db3709297ae3071862615d44a0246812ec8feefef2a3570e8e9dcba2", "count": 1},
+        {"scope": "reactivate_box", "operation": "create", "fingerprint": "256e4bb85b0ee93ace576405573e132fc468ffe30ee6f51a24244650fc661279", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_automatic_box_concurrency.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AutomaticBoxConcurrencyTests.ordered.audit", "operation": "create", "fingerprint": "165c411f77b717e887ee6052fdf2033fa1aeedae6d1cf8e4e0c2dd728bcdc71b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_box_alias_resolution.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "BoxAliasResolutionTests.test_audit_ambiguous_or_invalid_codes_are_not_linked", "operation": "create", "fingerprint": "ffb64027a90101c762d9248106e82aa82fb4912a06b1981a4e942c525c1fdbb7", "count": 1},
+        {"scope": "BoxAliasResolutionTests.test_audit_references_use_stored_ids_without_rewriting_history", "operation": "create", "fingerprint": "e80509deac411902bdc8facf64ffb927c8ed8eefcf9a40adb0272d6f8cf5472a", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_box_donation.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "CreationTests.test_enrollment_audit_failure_rolls_back_everything.fail_on_enrollment", "operation": "create", "fingerprint": "165c411f77b717e887ee6052fdf2033fa1aeedae6d1cf8e4e0c2dd728bcdc71b", "count": 1},
+        {"scope": "CreationTests.test_partial_audit_failure_rolls_back_enrollment_and_proposal.fail_on_proposal_audit", "operation": "create", "fingerprint": "165c411f77b717e887ee6052fdf2033fa1aeedae6d1cf8e4e0c2dd728bcdc71b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_box_inventory_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AdminBoxInventoryApiTests.test_batch_qualify_rolls_back_only_the_box_that_fails.create_audit_or_fail", "operation": "create", "fingerprint": "9d53268a5dd25730e0d5d5747bda586caa250a465e84f2af3bf8f4131ce72ccd", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_box_planned_weekday_bulk.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "BulkPlannedWeekdayTests.test_later_failure_rolls_back_earlier_box_and_audit.fail_second_audit", "operation": "create", "fingerprint": "152a48046df8cd11b3768ee2686e7375bb49674e493ab85852a6f13939f37f17", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_data_health.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "DataHealthFixtures._build_baseline", "operation": "create", "fingerprint": "1a6e44ed2cdab68d24f78897875570afec3dbaa703bfc764ce90feaca3b3b70b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_data_health_classification.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "WeeklyRecordGapTests._transition", "operation": "create", "fingerprint": "f942a3207f1514bb636aae3771af0350e16e2abb333275fbb305911d81291163", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_data_health_history.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ba534b65ea0c3b5e2fbf3357408fdbee33158d1bfe48f27e6b5d347a61358750", "count": 1},
+        {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ec90ca31b5a1c860262328e6d0d04701b288dace7de71fea496c02a46b731dc3", "count": 1},
+        {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_movement_reference", "operation": "create", "fingerprint": "aab0ebcc74c8e11a2497bd0fc379b88524fec30c8e8f234e8f20b774ceaffbc7", "count": 1},
+        {"scope": "DataHealthHistoryCheckTests._movement_audit", "operation": "create", "fingerprint": "6574f7ec1d26a5314dfa52ea94e9fd212abf2f4ba146872a51c0d56f6f3975b7", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_dna_validation_concurrency.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "DnaValidationConcurrencyTests.test_box_locked_audit_commits_while_dna_waits_for_box", "operation": "create", "fingerprint": "8a694aa8171607b72b39c1e954e1469cbb0ba338d1b08f166453c2834615317d", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_effective_history_sources.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "RecordedHistorySourceTests.test_deactivation_with_foreign_or_missing_period_is_not_established", "operation": "create", "fingerprint": "0a659b001dfa3d43ade86c1425ba12eb3b4473c11694721efbbc7792d577c29c", "count": 1},
+        {"scope": "RecordedHistorySourceTests.test_unpaired_reactivation_keeps_both_representations_without_guessing", "operation": "create", "fingerprint": "79f2332b2c9f897137ed90c18da96bbf80a4bf9cf5badbf976e10d24708db92e", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_historical_movements.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "HistoricalMovementsTests.test_ambiguous_correction_revision_and_current_state_mismatch_are_not_proof", "operation": "create", "fingerprint": "ca7926ff656899ac6c1c6157bcb30dbbd728cb482579d98cbb4f5456cb45f2fc", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_audit_labelled_as_weekday_edit_but_carrying_more_is_still_a_barrier", "operation": "create", "fingerprint": "8f3100c95f4132ef563bca57e799d8b4f0fd67c3e7b6ba9b3f34be6243adbbcb", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_duplicate_deactivation_audit_prevents_pairing", "operation": "create", "fingerprint": "1ad4b45d8e97ec1b242a4239c79b68032df74c385557bd4a7da5a385bc5eccba", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_duplicate_deactivation_claim_does_not_certify_period_end", "operation": "create", "fingerprint": "c83b9d7bbeade056c36de1466c3e85ee2169d36ecdd1fe055fcecebbcf9eb30e", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_duplicate_lifecycle_claim_never_certifies_movement_pair", "operation": "create", "fingerprint": "c83b9d7bbeade056c36de1466c3e85ee2169d36ecdd1fe055fcecebbcf9eb30e", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_foreign_audit_cannot_create_or_block_pairing", "operation": "create", "fingerprint": "e9f27df3b9387a6cb1c93484ba77c26079f04cb285470f3792dc9f04d82a4171", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_initial_location_service_audit_proves_null_origin_and_same_utc_instant", "operation": "save", "fingerprint": "9a761139b6082cb1d7107b4cacc430646b8632f819a199960c9312b317026054", "count": 2},
+        {"scope": "HistoricalMovementsTests.test_interposed_audit_by_code_without_numeric_box_id_prevents_pairing", "operation": "create", "fingerprint": "f26192c8c37cf467199daf55e73784d9e893673c9a93fb4cc44384ac9c6e8f57", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_interposed_lifecycle_even_unresolved_prevents_pairing", "operation": "create", "fingerprint": "0dc768b309e932ee0fb53fd85fc1db8906d5f487ceab3de95be22e2f0b81ea8f", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_legacy_service_audit_proves_unclassified_without_period_pairing", "operation": "create", "fingerprint": "446b906288024241a49f47d61143f5016d3f00eb16848fc07a71cabda03d648d", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_legacy_service_audit_proves_unclassified_without_period_pairing", "operation": "save", "fingerprint": "9a761139b6082cb1d7107b4cacc430646b8632f819a199960c9312b317026054", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_lifecycle_association_survives_rename_and_rejects_other_organization", "operation": "create", "fingerprint": "997a8a2d7b07294b53b3fec031e3b429001973f0137feb28d9dd36ae678a8969", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_lifecycle_association_survives_rename_and_rejects_other_organization", "operation": "create", "fingerprint": "f0023a774c0b6d238ea7615792f5252dd81721ce2bd590b8ca139c37b29e70e1", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_lifecycle_event_blocks_week_reconstruction", "operation": "create", "fingerprint": "ff5196e7ba150fd142e25112ee8a333f113508be29d176c23647de2478138b4c", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_lifecycle_pair_requires_unique_original_movement_receipt", "operation": "create", "fingerprint": "cd7184de044241b40b13822f96bdd40323d6057c240d90708bf0ee5d3783a6a2", "count": 1},
+        {"scope": "HistoricalMovementsTests.test_malformed_lifecycle_fields_are_not_pairing_evidence", "operation": "create", "fingerprint": "cd0a797236925b7af580c0c83f640deb85a7d3a4b9c16f2b5fb97d068a07ea1b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_historical_movements_postgres_ci.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "HistoricalMovementsPostgresCITests.make_audit", "operation": "create", "fingerprint": "6029dbe025a3e6143a5630fd3cf5263bfe7694afa9b969ac03c27cf7c24260ce", "count": 1},
+        {"scope": "HistoricalMovementsPostgresCITests.test_selective_lookup_equivalence_query_count_and_unforced_plans", "operation": "bulk_create", "fingerprint": "27bbe8d7e804a4b9ca4d2256e519f67976eea76f2d5a9de456901f369d7f53a8", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_history_audit_lookup.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "HistoryAuditLookupTests.audit", "operation": "create", "fingerprint": "a82f11c59052b379f271fd6448065f3279bad94fae300f5aaba2b3dff47fb544", "count": 1},
+        {"scope": "HistoryAuditLookupTests.test_synthetic_before_after_sqlite_full_identity_index_plans", "operation": "bulk_create", "fingerprint": "5b33d5a6cc9e83d9433ff0282ea18fd78d07d1b87a6ef91055039d9a45f50ba4", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_history_revision_postgres_ci.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "HistoryRevisionSourcePreservationPostgresCITests.test_committed_revision_replay_preserves_scientific_and_operational_sources", "operation": "create", "fingerprint": "683f7e34a048e404cbff39f79e5ccc57153dc100838f0703643979ba1815a9b7", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_laboratory_configuration_concurrency.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "LaboratoryConfigurationConcurrencyTests.test_refused_deletion_releases_the_location_for_the_waiting_intent", "operation": "create", "fingerprint": "7912961dd53d9bba7a14df0e87c3e4b1943532d947850a874e5807cee594ddcc", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_laboratory_location_deletion.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "LocationDeletionTests.test_every_associated_record_kind_blocks_deletion", "operation": "create", "fingerprint": "58477dd002e5d970c07cc9789c5b468f7fdb7e681cdf48a9a29b4d293ed5ed93", "count": 1},
+        {"scope": "LocationDeletionTests.test_every_associated_record_kind_blocks_deletion", "operation": "create", "fingerprint": "8b77f73971de3d5dad4c8e29cd8bea995d3a60fbf76e6fa8b649802c0d0eb68b", "count": 1},
+        {"scope": "LocationDeletionTests.test_every_associated_record_kind_blocks_deletion", "operation": "create", "fingerprint": "af8ed133952fae55c6babfdf7499f6dbfc8130e44034807bcaeac9ba0bf9fb63", "count": 1},
+        {"scope": "LocationDeletionTests.test_every_associated_record_kind_blocks_deletion", "operation": "create", "fingerprint": "b4c8a46eff99e236b41caa31cbe8a3b89cd958261d7dffb56f1e31b2c36c4775", "count": 1},
+        {"scope": "LocationDeletionTests.test_former_name_reference_blocks_after_a_rename", "operation": "create", "fingerprint": "020b2c68f3077fe47b321772c31ed852614e9974810de0987a465d9932298cb7", "count": 1},
+        {"scope": "LocationDeletionTests.test_never_used_location_is_deleted_with_audit_and_history_kept", "operation": "create", "fingerprint": "48bd23a0ca24fc8f18d199dc850968269ad71af01cb728482d705dc2bc77dace", "count": 1},
+        {"scope": "LocationDeletionTests.test_references_to_other_locations_and_booleans_do_not_block", "operation": "create", "fingerprint": "c771043591dcde568e7cc0d14d6d7f376a90a54a5a0bb153de176313d5e7b319", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_location_history_diagnostic.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "LocationHistoryDiagnosticTests.audit", "operation": "create", "fingerprint": "f2721bb3d5812712a34b67f92334b18a0b240e31157cbc29a101b3e66196ab19", "count": 1},
+        {"scope": "LocationHistoryDiagnosticTests.test_corrupt_cross_organization_relations_do_not_leak_foreign_data", "operation": "create", "fingerprint": "5fd8e804a9cbe0a1da687e9163192a682f0af7ac109f081911244c34a6de709c", "count": 1},
+        {"scope": "LocationHistoryDiagnosticTests.test_movement_without_period_and_unknown_audit_references_are_detected", "operation": "create", "fingerprint": "3a3e8d4a7ff732d3c380c3a56af20b16660536e4e8f2f67809c861e260df2aa2", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_overview_deactivation_markers.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "OverviewDeactivationMarkerTests.audit", "operation": "create", "fingerprint": "3cf8dfb8773f1d152d152b4361cb3b5e497591bea90f0baa67bb19b26f79fb9b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_overview_weekly_planning.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "OverviewWeeklyPlanningTests.test_other_institution_records_and_audits_do_not_affect_status", "operation": "create", "fingerprint": "3f47ba65c1fd1afef6c0ed24f92198d589ec283dc345af12184af78137999726", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_pca_identity_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "PcaIdentityApiTests.test_old_code_and_date_audits_resolve_to_the_correct_preserved_record", "operation": "create", "fingerprint": "c2c2c14380018fc6c08383df80ca64eb62180bf5243f95b02c22e69f5e80272e", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_quantitative_subculture_concurrency.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "QuantitativeSubcultureConcurrencyTests._ordered.blocking_audit", "operation": "create", "fingerprint": "9d53268a5dd25730e0d5d5747bda586caa250a465e84f2af3bf8f4131ce72ccd", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_transfer_v2_lineage_source.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "TransferV21SourcePackageTests.test_late_audit_failure_rolls_back_audit_as_well_as_bridges_envelope_and_items.fail_after_audit_insert", "operation": "create", "fingerprint": "9d53268a5dd25730e0d5d5747bda586caa250a465e84f2af3bf8f4131ce72ccd", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_zone_visibility_audit.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ZoneVisibilityAuditTests.audit", "operation": "create", "fingerprint": "a681236da3dcac12003f43a0a1434c0c83f88527158c85dfcc033bb258f88d5b", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/tests.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "PolypbaseApiTests.test_box_accesses_are_saved_for_the_current_account_only", "operation": "create", "fingerprint": "d4e3ba46d732f7d75a5591cde4dc6242bd4d2f0e0dd0e62cbd0ee9b8559ee0f6", "count": 1},
+        {"scope": "PolypbaseApiTests.test_normalize_box_codes_updates_legacy_prefix_safely", "operation": "create", "fingerprint": "d65f498239c01c4a1b8ac6ee289cf49f35ff98bd8b7a7b6ed914b45e9104d714", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/tests_admin_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "AdminResourceCreationApiTests.test_admin_audit_log_recovers_measurement_values_from_box_and_date", "operation": "create", "fingerprint": "e054e2e2afad9ec0e2fcc1fed503b2328e56cde6f8f83357a9e4f6954c236896", "count": 1},
+        {"scope": "AdminResourceCreationApiTests.test_admin_can_view_organization_audit_log", "operation": "create", "fingerprint": "8c2aff80602b80706fde0800b1c41624ab1f92e8baa554fbc0e4ba242607e0a2", "count": 1},
+        {"scope": "AdminResourceCreationApiTests.test_admin_can_view_organization_audit_log", "operation": "create", "fingerprint": "c56ef9bf275ab2d3d8fb9ff7ed3b4faa07ff0efa3a265a2f7e5170643f0ea7ce", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/transfer_v1.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_import_transfer_v1", "operation": "create", "fingerprint": "aa94be04ae238589e9fc1fef87dbf785b8fccf6f56247efaecbcee120277f105", "count": 1},
+        {"scope": "prepare_transfer_v1", "operation": "create", "fingerprint": "a6232e11a738b4c840e0fe054258e57ed4428f9148a0a13d0688fc55e91e6110", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/transfer_v2.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_create_source_package", "operation": "create", "fingerprint": "3a7a43de03c808a1a35c8a8b224a3e7aa6d027ba1298b97d58938e31b215819f", "count": 1}
+      ]
+    },
+    "backend/apps/exports/views.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "WeeklyMeasurementCSVExportAPIView.get", "operation": "create", "fingerprint": "f7a43ecfe6892fd82157954d838d87ef22563ed774dae3bc37170058028a8c51", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/box_1902_sql.py": {
+      "reason": "Preserve the audited box 1902 correction inside its database-side transaction.",
+      "sites": [
+        {"scope": "<module>", "operation": "sql_insert", "fingerprint": "210e81dbd202bb064af2f7c60d43faa0ef829742733472d7e6d60ded153acb5a", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/import_apply.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "apply_measurement_import", "operation": "create", "fingerprint": "395cf7fc9a02fe97feb4ab448953449bed0f782c52785c3622c656ce8d6f027d", "count": 1},
+        {"scope": "apply_measurement_import", "operation": "create", "fingerprint": "a6bc9cbc73b464c7d652c525611c1a6060ac2fb97482408990b86d56d3bfc657", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/management/commands/set_probe_sampling_interval.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "Command.handle", "operation": "create", "fingerprint": "43a9f2500e615a5bc1031a072c363ae49825d7e9e172d6145cc41c9e9fd37847", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/probe_linking.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_audit", "operation": "create", "fingerprint": "e805db05f7e8717eddf698de314fdeb04ea3b5114d3083395ef08abf57f13de5", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/services.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_record_measurement_audit", "operation": "create", "fingerprint": "6a8b69975ca760f96ad5b7f7d4b66cbeaafc5af66916020a794621033a389fa7", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/test_import_apply.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "MeasurementImportApplyTests.test_acceptance_audit_failure_rolls_back_row_audit_and_measurement.fail_acceptance", "operation": "create", "fingerprint": "165c411f77b717e887ee6052fdf2033fa1aeedae6d1cf8e4e0c2dd728bcdc71b", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/test_import_apply_concurrency.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "MeasurementImportApplyConcurrencyTests._ordered.blocking_audit", "operation": "create", "fingerprint": "eb6e5831bf7bc2f53fcbdcf5e7b1b495ba9c3febbfbdaf62937b58c540313c6b", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/test_import_planner.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "MeasurementImportPlannerTests.test_planning_all_outcomes_preserves_models_revisions_and_audit", "operation": "create", "fingerprint": "58b46d7cfb669fe4f78e733e5bdc504348ea1f8a14296341273e7b2badb35236", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/test_observer_origin.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ObserverOriginMigrationTests.test_upgrade_0007_to_0009_preserves_fields_provenance_and_related_history", "operation": "create", "fingerprint": "32169e187d58845f33e31656af60ec54099df007d4865bdc1ecc56cabd6bf75b", "count": 1}
+      ]
+    },
+    "backend/apps/measurements/test_probe_replacement.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "LinkReplacementTests.test_each_audit_failure_rolls_back_deactivation_creation_and_audits.fail_audit", "operation": "create", "fingerprint": "f17f0e251853ca5008db2c50978b3e3d9e0bb769109307f7a03fab52768f1fc0", "count": 1}
+      ]
+    },
+    "backend/apps/sharing/services.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_audit", "operation": "create", "fingerprint": "95c09c032ef4b3dc70ecfd033490064d9194bd5530e0ec734f71bc4dd4078068", "count": 1}
+      ]
+    },
+    "backend/apps/sharing/test_admin_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ShareCreationRulesTests.test_delivery_outcome_audit_failure_does_not_undo_the_sent_email.fail_only_delivery", "operation": "create", "fingerprint": "165c411f77b717e887ee6052fdf2033fa1aeedae6d1cf8e4e0c2dd728bcdc71b", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/api_views.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_write_audit_log", "operation": "create", "fingerprint": "e71696a689f1374675b7ef2dbb6a25c88debbd1aa9b751254c4415eef8ff3607", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/institution_species_services.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_audit", "operation": "create", "fingerprint": "5918b353f9037c4c63af99e2ae5973edd61ae09c442db54858a93b5cc868c4a5", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/institution_strains.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_resolve_location", "operation": "create", "fingerprint": "f158fb3de616d638a93854fdc61fdf3a077dfff32a2d5f2df358865a69054c12", "count": 1},
+        {"scope": "_resolve_location", "operation": "create", "fingerprint": "f5ef258235c7b3e4fb5432d8367261acc16872d412ff598d52aecc284900e111", "count": 1},
+        {"scope": "create_institution_strain", "operation": "create", "fingerprint": "cf8c8f22218e5ddfe84ae1dff65b86794db516bbc76168a538bd014091617159", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/species_code_change_apply.py": {
+      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "sites": [
+        {"scope": "_apply", "operation": "create", "fingerprint": "cefcff029c0d56dd13c6c6b9f5e998c96ae61e9c965ce075ed9e362909eaebd0", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/test_institution_species_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "InstitutionSpeciesRegistrationTests.test_audit_failure_rolls_back_everything.fail_third", "operation": "create", "fingerprint": "f17f0e251853ca5008db2c50978b3e3d9e0bb769109307f7a03fab52768f1fc0", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/test_provenance_codes_api.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "ProvenanceCodesApiTests.test_refused_writes_preserve_historical_identities_boxes_and_audits", "operation": "create", "fingerprint": "0259f2bd816a0b5dd8a73babfbbd4abc0d8fb19569e31758452d7a21a524dc48", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/test_species_code_change_apply.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "SpeciesCodeChangeApplyTests.rich_fixture", "operation": "create", "fingerprint": "1ff9e1637c2150a9701d2b237fa477b4f16e1a10e679b96198491a6b682798f5", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/test_species_code_change_preview.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "SpeciesCodeChangePlanTests.test_complete_plan_includes_inactive_records_and_writes_nothing", "operation": "create", "fingerprint": "e90e06f9895ae412dc29071900826b2c2b6784478648c0e54c93b6da8d6f2925", "count": 1},
+        {"scope": "SpeciesCodeChangePlanTests.test_plan_is_deterministic_and_fingerprint_tracks_identity_state", "operation": "create", "fingerprint": "5cb3cfad35ab5947b1015ebc83bfc4390ccc8055f1cc795d58a9ed3424edde16", "count": 1}
+      ]
+    },
+    "backend/apps/taxonomy/test_species_resolution_retirement.py": {
+      "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
+      "sites": [
+        {"scope": "TechnicalActivityNoiseTests.log", "operation": "create", "fingerprint": "60db4d50d5f6cbf6d4c3a0810d748f4d315e043c0b26bbe3948b95ca232c7933", "count": 1}
+      ]
+    },
+    "deploy/scripts/clean_staging_database.py": {
+      "reason": "Preserve the existing audit marker for the staging database rebuild.",
+      "sites": [
+        {"scope": "main", "operation": "create", "fingerprint": "8d46883a577a96beaf301244259f0f89f90cdc87bfadfc49f8f82c04e5640cb0", "count": 1}
+      ]
+    }
+  }
+}

@@ -38,6 +38,7 @@ from .institution_species_services import (
     InstitutionSpeciesNotFound,
     WormsReferenceRejected,
     WormsReferenceUnavailable,
+    _has_history,
     edit_existing_species,
     historical_species_ids,
     register_institution_species,
@@ -45,6 +46,7 @@ from .institution_species_services import (
 )
 from .models import InstitutionSpecies, Species, StrainTranslation
 from .scoping import eligible_strains
+from .species_box_table import species_box_table
 from .species_code_change import plan_species_code_change
 from .species_codes import SpeciesCodeError
 
@@ -251,22 +253,36 @@ class InstitutionSpeciesListCreateAPIView(APIView):
         return _service_errors(register)
 
 
-def _strain_creation_payload(organization, species_id):
+def _strain_creation_payload(organization, species_id, code_resolution):
     """Read-only readiness of the explicit Strain creation.
 
     A missing AAA registration that the creation would itself register from
     proven institutional evidence is not an obstacle; missing, contradictory or
     colliding evidence still is. Nothing is registered by this read.
     """
-    issue = strain_creation_issue(organization, species_id, include_recoverable=True)
+    issue = strain_creation_issue(
+        organization,
+        species_id,
+        include_recoverable=True,
+        code_resolution=code_resolution,
+    )
     return {"can_create_strain": issue is None, "strain_creation_issue": issue}
 
 
 def _detail_response(organization, profile):
+    species_id = profile.species_id
+    code_resolution = resolve_institution_species_codes(organization, [species_id])
+    codes, issues = code_resolution
+    strains = _strains(organization, species_id)
     return {
-        **_profile_response(organization, profile),
-        **_strain_creation_payload(organization, profile.species_id),
-        "strains": _strains(organization, profile.species_id),
+        **profile_payload(
+            profile,
+            species_code=codes.get(species_id),
+            strain_count=len(strains),
+            species_code_issue=issues.get(species_id),
+        ),
+        **_strain_creation_payload(organization, species_id, code_resolution),
+        "strains": strains,
     }
 
 
@@ -297,7 +313,10 @@ class InstitutionSpeciesDetailAPIView(APIView):
         profile = profiles.filter(pk=pk).first()
         if profile is None:
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(_detail_response(organization, profile))
+        payload = _detail_response(organization, profile)
+        if request.query_params.get("include") == "box_table":
+            payload["box_table"] = species_box_table(organization, profile.species_id)
+        return Response(payload)
 
     def patch(self, request, pk):
         organization, _profiles = _authorized(request)
@@ -449,11 +468,20 @@ class HistoricalSpeciesDetailAPIView(APIView):
 
     def get(self, request, species_id):
         organization, profiles = _authorized(request)
-        profile = profiles.filter(species_id=species_id).first()
-        if profile is None and species_id not in historical_species_ids(organization):
+        profile = (
+            profiles.filter(species_id=species_id).select_related("species").first()
+        )
+        species = (
+            profile.species
+            if profile
+            else Species.objects.filter(pk=species_id).first()
+        )
+        if species is None or (
+            profile is None and not _has_history(organization, species)
+        ):
             return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
-        species = Species.objects.get(pk=species_id)
-        codes, issues = resolve_institution_species_codes(organization, [species_id])
+        code_resolution = resolve_institution_species_codes(organization, [species_id])
+        codes, issues = code_resolution
         strains = _strains(organization, species_id)
         aphia_id = profile.worms_aphia_id if profile else species.worms_aphia_id
         return Response(
@@ -466,7 +494,12 @@ class HistoricalSpeciesDetailAPIView(APIView):
                 else species.scientific_name,
                 "worms_aphia_id": aphia_id,
                 "worms_url": worms.record_url(aphia_id) if aphia_id else None,
-                **_strain_creation_payload(organization, species_id),
+                **_strain_creation_payload(organization, species_id, code_resolution),
+                **(
+                    {"box_table": species_box_table(organization, species_id)}
+                    if request.query_params.get("include") == "box_table"
+                    else {}
+                ),
                 "species_code": codes.get(species_id),
                 **(
                     {"species_code_issue": issues[species_id]}

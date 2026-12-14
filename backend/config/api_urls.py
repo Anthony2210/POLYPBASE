@@ -133,6 +133,12 @@ from apps.taxonomy.api_views import (
     StrainReferenceListCreateAPIView,
     TaxonomyReferenceListAPIView,
 )
+from apps.taxonomy.member_species_api import (
+    MemberSpeciesBoxesAPIView,
+    MemberSpeciesDetailAPIView,
+    MemberSpeciesStrainBoxesAPIView,
+    MemberSpeciesStrainsAPIView,
+)
 
 urlpatterns = [
     path(
@@ -593,6 +599,27 @@ urlpatterns = [
         "taxonomy/strains/<int:pk>/",
         StrainReferenceDetailAPIView.as_view(),
         name="api_taxonomy_strains_detail",
+    ),
+    # Member-facing species page: every active member of the active institution.
+    path(
+        "species/<int:species_id>/",
+        MemberSpeciesDetailAPIView.as_view(),
+        name="api_member_species_detail",
+    ),
+    path(
+        "species/<int:species_id>/strains/",
+        MemberSpeciesStrainsAPIView.as_view(),
+        name="api_member_species_strains",
+    ),
+    path(
+        "species/<int:species_id>/boxes/",
+        MemberSpeciesBoxesAPIView.as_view(),
+        name="api_member_species_boxes",
+    ),
+    path(
+        "species/<int:species_id>/strains/<int:strain_id>/boxes/",
+        MemberSpeciesStrainBoxesAPIView.as_view(),
+        name="api_member_species_strain_boxes",
     ),
     path(
         "exports/options/",

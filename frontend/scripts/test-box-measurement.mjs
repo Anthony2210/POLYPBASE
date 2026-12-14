@@ -90,8 +90,10 @@ test('biological salinity input permits the backend two-decimal precision indepe
   const app = readSource('../src/components/BoxPage.tsx');
   assert.match(
     app,
-    /inputMode="decimal"\s+step="0\.01"\s+placeholder=\{String\(SALINITY_STEP\)\}/,
+    /inputMode="decimal"\s+step="0\.01"\s+type="number"\s+id="measurement-salinity"/,
   );
+  // Empty stays blank: no numeric placeholder that could read as a real value.
+  assert.doesNotMatch(app, /placeholder=\{String\(SALINITY_STEP\)\}/);
 });
 
 function loadUtility(name, dependencies = {}) {
@@ -376,7 +378,7 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
   );
   const summarySource = appSource.slice(
     summaryStart,
-    appSource.indexOf('\n        </section>', summaryStart),
+    appSource.indexOf('\n          </section>', summaryStart),
   );
   assert.notEqual(summaryStart, -1);
   assert.match(
@@ -521,7 +523,7 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   );
   assert.match(
     css,
-    /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "movement" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,
+    /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,
   );
   assert.match(
     css,

@@ -38,9 +38,16 @@ async function openBoxAction(page, layout, action) {
       .locator('.row-action-menu[role="menu"]')
       .getByRole('menuitem', { name, exact: true })
       .click();
+  } else if (action === 'deactivate') {
+    // Desktop and tablet keep deactivation behind the more-actions menu.
+    await page.locator('.box-header-more .row-action-menu-trigger').click();
+    await page
+      .locator('.row-action-menu[role="menu"]')
+      .getByRole('menuitem', { name, exact: true })
+      .click();
   } else if (layout === 'tablet') {
     await page
-      .locator('.box-tablet-actions')
+      .locator('.box-header-actions')
       .getByRole('button', { name, exact: true })
       .click();
   } else {
@@ -111,9 +118,9 @@ async function captureBoxCases({ page, goBox, capture, layout }) {
   }
 
   await goBox();
-  await page.locator('.box-planned-weekday-link').click();
-  await page.locator('[aria-labelledby="planned-weekday-title"]').waitFor();
-  await capture('box-planned-weekday-dialog');
+  const weekdaySelect = page.locator('.box-planned-weekday-select');
+  await weekdaySelect.focus();
+  await capture('box-planned-weekday-select');
 
   await goBox();
   await page.locator('.box-sheet-identity button.dna-validation-badge').click();

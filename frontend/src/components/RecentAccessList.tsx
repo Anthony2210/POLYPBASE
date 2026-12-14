@@ -1,6 +1,7 @@
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './RecentAccessList.module.css';
 
 export default function RecentAccessList({
   boxes,
@@ -18,13 +19,22 @@ export default function RecentAccessList({
   }
 
   return (
-    <section className="recent-panel" aria-label={t('recentAccessAriaLabel')}>
+    <section
+      className={
+        isPhoneLayout ? 'recent-panel' : `recent-panel ${styles.compactPanel}`
+      }
+      aria-label={t('recentAccessAriaLabel')}
+    >
       <div className="section-title">
         <h2>{t('recentAccess')}</h2>
         <span>{t('scanSearch')}</span>
       </div>
 
-      <div className="recent-strip">
+      <div
+        className={
+          isPhoneLayout ? 'recent-strip' : `recent-strip ${styles.compact}`
+        }
+      >
         {boxes.map((box) => (
           <button
             key={box.id}

@@ -1,0 +1,7 @@
+/* Layout shared by the member and Administration species pages. */
+.species-page {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-3);
+}

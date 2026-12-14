@@ -152,6 +152,7 @@ function harness(initialPath = '/zones', organization = 1) {
     'chooseOrganization',
     'handleAuthenticated',
     'logoutCurrentUser',
+    'openAdminSection',
   ]) {
     evaluate(functionNode(name).getText(ast));
   }
@@ -184,6 +185,10 @@ function harness(initialPath = '/zones', organization = 1) {
       context.syncRoute();
     },
     guard() {
+      context.isAdministrationPath =
+        location.pathname.startsWith('/administration');
+      context.error = null;
+      context.canChooseAdminOrganization = false;
       const app = functionNode('App');
       const effect = app.body.statements.find(
         (node) =>
@@ -192,7 +197,7 @@ function harness(initialPath = '/zones', organization = 1) {
           node.expression.expression.getText(ast) === 'useLayoutEffect' &&
           node.expression.arguments[0]
             .getText(ast)
-            .includes("activeTab === 'admin'"),
+            .includes('legacySpeciesAdminRedirect'),
       );
       assert.ok(effect);
       evaluate(`(${effect.expression.arguments[0].getText(ast)})()`);
@@ -238,6 +243,8 @@ test('App classifier positively recognizes parser routes and respects access pol
     '/zones/3/history/?direction=departure#reading',
     '/bac/42/',
     '/?scan_box=42',
+    '/species/7/',
+    '/species/7',
     '/administration/',
     ...Object.values(h.context.ADMIN_SECTION_PATHS),
   ]) {
@@ -266,6 +273,11 @@ test('App classifier positively recognizes parser routes and respects access pol
     '/boxes/A%2FB//',
     '/zones/3%2Fhistory',
     '/administration%2Fteam',
+    '/species/abc',
+    '/species/0',
+    '/species/-1',
+    '/species/7/extra',
+    '/species/9007199254740992',
     '/unknown/A%2FB',
     '/boxes/A/../B',
     '/boxes/%2e%2e',
@@ -282,6 +294,36 @@ test('App classifier positively recognizes parser routes and respects access pol
   assert.equal(classify('/administration/team', false, true), false);
   assert.equal(classify('/administration/team', true, false), false);
   assert.equal(classify('/exports', false, true), false);
+  // The member-facing species page is recognized on every device, unlike Administration.
+  assert.equal(classify('/species/7', true, true), true);
+  assert.equal(classify('/species/7', false, false), true);
+  assert.equal(classify('/species/7', false, true), true);
+});
+
+test('member species route parses to the Pilotage species page on every device', () => {
+  const h = harness('/species/7');
+  const route = (path) => {
+    h.context.window.location.pathname = path;
+    return JSON.parse(JSON.stringify(h.context.getCurrentRoute()));
+  };
+  assert.deepEqual(route('/species/7'), {
+    tab: 'pilotage',
+    boxCode: null,
+    boxId: null,
+    speciesId: 7,
+  });
+  assert.deepEqual(route('/species/42/'), {
+    tab: 'pilotage',
+    boxCode: null,
+    boxId: null,
+    speciesId: 42,
+  });
+  // Recognition does not depend on the desktop/admin access policy.
+  assert.equal(h.context.isRecognizedAppPath('/species/7', false, false), true);
+  assert.equal(
+    h.context.isRecognizedAppPath('/species/8/', false, false),
+    true,
+  );
 });
 
 test('actual replaceRoute rejects decoded dot segments without changing the route or trusted history', () => {
@@ -560,6 +602,67 @@ test('logout resets pending traversal and never retains authenticated provenance
   assert.equal(h.backCalls, 1);
 });
 
+test('canonical Administration deep links open their own section', () => {
+  const sections = [
+    ['/administration', 'accounts'],
+    ['/administration/team', 'accounts'],
+    ['/administration/box-inventory', 'inventory'],
+    ['/administration/species', 'species'],
+    ['/administration/laboratory', 'environment'],
+    ['/administration/transfers', 'transfers'],
+    ['/administration/history', 'history'],
+    ['/administration/species/12', 'species', { kind: 'profile', id: 12 }],
+    [
+      '/administration/species/historical/7',
+      'species',
+      { kind: 'historical', id: 7 },
+    ],
+  ];
+  for (const [path, section, target] of sections) {
+    const h = harness(path);
+    Object.assign(h.context, {
+      activeTab: h.context.route.tab,
+      isDesktopApp: true,
+      canUseAdmin: true,
+      isLoading: false,
+      availableTabs: ['pilotage', 'admin'],
+    });
+    h.guard();
+    assert.equal(h.path, path);
+    assert.equal(h.context.route.tab, 'admin', path);
+    assert.equal(h.context.route.adminSection ?? 'accounts', section, path);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(h.context.route.adminSpecies ?? null)),
+      target ?? null,
+      path,
+    );
+    assert.equal(h.pushCalls, 0, path);
+  }
+});
+
+test('Back and Forward preserve the default Administration URL and section changes', () => {
+  const h = harness('/administration');
+  function assertSection(path, section) {
+    assert.equal(h.path, path);
+    assert.equal(h.context.route.tab, 'admin');
+    assert.equal(h.context.route.adminSection ?? 'accounts', section);
+  }
+  assertSection('/administration', 'accounts');
+  h.context.openAdminSection('inventory');
+  assertSection('/administration/box-inventory', 'inventory');
+  h.context.openAdminSection('history');
+  assertSection('/administration/history', 'history');
+  assert.equal(h.pushCalls, 2);
+  h.travel(-1);
+  assertSection('/administration/box-inventory', 'inventory');
+  h.travel(-1);
+  assertSection('/administration', 'accounts');
+  h.travel(1);
+  assertSection('/administration/box-inventory', 'inventory');
+  h.travel(1);
+  assertSection('/administration/history', 'history');
+});
+
 test('tablet and unauthorized Administration guards reset rather than push a loop', () => {
   for (const isDesktopApp of [false, true]) {
     const h = harness('/labels');
@@ -611,52 +714,66 @@ test('all browser history writes use the helper and zone subview callbacks use c
   );
 });
 
-test('Species detail routes are desktop Administration paths with a strict identifier', () => {
+test('member species routes work on every device and legacy Administration URLs redirect to the catalogue', () => {
   const h = harness();
   const classify = h.context.isRecognizedAppPath;
+  for (const path of ['/species/12', '/species/12/']) {
+    assert.equal(classify(path, true, true), true, path);
+    assert.equal(classify(path, false, true), true, path);
+    assert.equal(classify(path, true, false), true, path);
+  }
   for (const path of [
+    '/species/0',
+    '/species/-1',
+    '/species/abc',
+    '/species/12/extra',
+    '/species/9007199254740992',
+  ]) {
+    assert.equal(classify(path, true, true), false, path);
+  }
+
+  for (const path of [
+    '/administration/species-strains',
+    '/administration/species-strains/',
     '/administration/species-strains/12',
-    '/administration/species-strains/12/',
-    '/administration/species-strains/historical/7',
     '/administration/species-strains/historical/7/',
   ]) {
     assert.equal(classify(path, true, true), true, path);
-    // Tablet or non-admin: never an Administration screen.
     assert.equal(classify(path, false, true), false, path);
     assert.equal(classify(path, true, false), false, path);
+    const direct = harness(path);
+    Object.assign(direct.context, {
+      activeTab: direct.context.route.tab,
+      isDesktopApp: true,
+      canUseAdmin: true,
+      isLoading: false,
+      availableTabs: ['pilotage', 'admin'],
+    });
+    direct.guard();
+    assert.equal(direct.path, '/administration/species', path);
+    assert.equal(direct.context.route.adminSection, 'species', path);
+    assert.equal(direct.pushCalls, 0, path);
   }
   for (const path of [
-    '/administration/species-strains/0',
-    '/administration/species-strains/-1',
     '/administration/species-strains/abc',
     '/administration/species-strains/12/extra',
     '/administration/species-strains/historical',
-    '/administration/species-strains/historical/0',
     '/administration/species-strains/other/7',
-    '/administration/species-strains/9007199254740992',
     '/administration/species-strains%2F12',
   ]) {
     assert.equal(classify(path, true, true), false, path);
   }
-  const route = (path) => {
-    h.context.window.location.pathname = path;
-    return JSON.parse(JSON.stringify(h.context.getCurrentRoute()));
-  };
-  assert.deepEqual(route('/administration/species-strains/12'), {
-    tab: 'admin',
+
+  h.context.window.location.pathname = '/species/12/';
+  assert.deepEqual(JSON.parse(JSON.stringify(h.context.getCurrentRoute())), {
+    tab: 'pilotage',
     boxCode: null,
     boxId: null,
-    adminSection: 'species',
-    adminSpecies: { kind: 'profile', id: 12 },
+    speciesId: 12,
   });
-  assert.deepEqual(route('/administration/species-strains/historical/7/'), {
-    tab: 'admin',
-    boxCode: null,
-    boxId: null,
-    adminSection: 'species',
-    adminSpecies: { kind: 'historical', id: 7 },
-  });
-  assert.deepEqual(route('/administration/species-strains'), {
+  h.context.window.location.pathname =
+    '/administration/species-strains/historical/7/';
+  assert.deepEqual(JSON.parse(JSON.stringify(h.context.getCurrentRoute())), {
     tab: 'admin',
     boxCode: null,
     boxId: null,
@@ -680,30 +797,23 @@ test('retired Administration URLs are unrecognized and resolve to home', () => {
   }
 });
 
-test('Species detail opens as an in-app page and Back returns to the list', () => {
-  const h = harness('/administration/species-strains');
+test('species catalogue opens the shared member page', () => {
+  const h = harness('/administration/species');
   const app = functionNode('App');
-  h.context.adminSpeciesPath = (target) =>
-    target.kind === 'historical'
-      ? `/administration/species-strains/historical/${target.id}`
-      : `/administration/species-strains/${target.id}`;
-  for (const name of ['openAdminSpecies', 'closeAdminSpecies']) {
-    h.evaluate(
-      app.body.statements
-        .find(
-          (node) => ts.isFunctionDeclaration(node) && node.name?.text === name,
-        )
-        .getText(ast),
-    );
-  }
-  h.context.openAdminSpecies({ kind: 'profile', id: 12 });
-  assert.equal(h.path, '/administration/species-strains/12');
-  assert.deepEqual(JSON.parse(JSON.stringify(h.context.route.adminSpecies)), {
-    kind: 'profile',
-    id: 12,
+  h.evaluate(
+    app.body.statements
+      .find(
+        (node) =>
+          ts.isFunctionDeclaration(node) && node.name?.text === 'openSpecies',
+      )
+      .getText(ast),
+  );
+  h.context.openSpecies(12);
+  assert.equal(h.path, '/species/12');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.context.route)), {
+    tab: 'pilotage',
+    boxCode: null,
+    boxId: null,
+    speciesId: 12,
   });
-  h.context.closeAdminSpecies();
-  h.flush();
-  assert.equal(h.path, '/administration/species-strains');
-  assert.equal(h.context.route.adminSpecies, undefined);
 });

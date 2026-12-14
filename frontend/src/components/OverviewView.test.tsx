@@ -1,23 +1,54 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import type BiologicalTrendChart from './BiologicalTrendChart';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
-import type { OverviewBox, OverviewResponse } from '../types';
+import type {
+  OverviewBox,
+  OverviewChartBatchResponse,
+  OverviewResponse,
+} from '../types';
 import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 
-vi.mock('./BiologicalTrendChart', () => ({ default: () => null }));
-vi.mock('../hooks/useTemperatureChartActivation', () => ({
-  useTemperatureChartActivation: () => ({ active: false, ref: null }),
+const chartSnapshots = vi.hoisted(() => ({
+  draws: [] as ComponentProps<typeof BiologicalTrendChart>[],
+  renderChart: false,
 }));
+vi.mock('./BiologicalTrendChart', async (importOriginal) => {
+  const { default: Chart } =
+    await importOriginal<typeof import('./BiologicalTrendChart')>();
+  return {
+    default: (props: ComponentProps<typeof Chart>) => {
+      if (chartSnapshots.renderChart) return <Chart {...props} />;
+      if (!props.placeholder) chartSnapshots.draws.push(props);
+      return props.placeholder ?? null;
+    },
+  };
+});
 
 const history = {
   history_start_date: '2025-09-30',
   history_end_date: '2025-12-30',
 };
-const rack = { id: 1, name: 'Demo rack' };
+const rack = {
+  id: 1,
+  name: 'Demo rack',
+  zone_type: 'cabinet',
+  target_temperature_c: null,
+  capacity: null,
+  is_active: true,
+};
 const coldRack = { id: 2, name: 'Demo cold rack' };
 
 function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
@@ -27,6 +58,7 @@ function box(id: number, overrides: Partial<OverviewBox>): OverviewBox {
     history_complete: true,
     earliest_biological_measurement_on: null,
     global_code: `DEMO-${id}`,
+    species_id: 41,
     species_name: 'Demo species A',
     strain_code: 'DEMO',
     planned_weekday: null,
@@ -93,6 +125,64 @@ const overview: OverviewResponse = {
   ],
 };
 
+function chartBatch(
+  boxIds: number[],
+  knownZoneIds: number[],
+  sourceOverview: OverviewResponse = overview,
+): OverviewChartBatchResponse {
+  const temperaturesByZone: OverviewChartBatchResponse['temperatures_by_zone'] =
+    {};
+  for (const id of boxIds) {
+    const source = sourceOverview.results.find((entry) => entry.id === id);
+    if (!source) throw new Error(`Missing synthetic Overview box ${id}.`);
+    const zoneId = source.thermal_zone?.id;
+    if (zoneId == null || knownZoneIds.includes(zoneId)) continue;
+    temperaturesByZone[String(zoneId)] = [
+      {
+        date: history.history_end_date,
+        average_temperature_c: 0,
+        min_temperature_c: 0,
+        max_temperature_c: 0,
+        computed_from_probes: true,
+        probe_started: true,
+      },
+    ];
+  }
+  return {
+    months: 3,
+    history_start_date: history.history_start_date,
+    history_end_date: history.history_end_date,
+    complete_history: true,
+    results: boxIds.map((id) => {
+      const source = sourceOverview.results.find((entry) => entry.id === id);
+      if (!source) throw new Error(`Missing synthetic Overview box ${id}.`);
+      return {
+        id,
+        earliest_biological_measurement_on:
+          source.earliest_biological_measurement_on,
+        locations: source.locations,
+        movements: source.movements,
+        measurements: source.measurements,
+        historical_transitions: source.historical_transitions,
+        lifecycle_events: source.lifecycle_events,
+        temperature_periods: source.thermal_zone
+          ? [
+              {
+                zone_id: source.thermal_zone.id,
+                zone_name: source.thermal_zone.name,
+                start: history.history_start_date,
+                end: history.history_end_date,
+              },
+            ]
+          : [],
+        historical_temperatures: [],
+        temperature_setpoints: [],
+      };
+    }),
+    temperatures_by_zone: temperaturesByZone,
+  };
+}
+
 const props = {
   t: createTranslator('fr'),
   language: 'fr',
@@ -100,7 +190,471 @@ const props = {
   loadHistory: vi.fn(),
   onSelectBox: vi.fn(),
   onOpenZone: vi.fn(),
+  onOpenSpecies: vi.fn(),
 } as const;
+
+it('renders planning immediately and cancels chart batches when grouping changes', async () => {
+  const user = userEvent.setup();
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const signals: AbortSignal[] = [];
+  const loadChartBatch = vi.fn(
+    (
+      _ids: number[],
+      signal: AbortSignal,
+    ): Promise<OverviewChartBatchResponse> =>
+      new Promise((_resolve, reject) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        });
+      }),
+  );
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      loadChartBatch={loadChartBatch}
+      onQuickSavePlanning={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('heading', { level: 1, name: props.t('overview') }),
+  ).toBeTruthy();
+  expect(visibleCodes()).toHaveLength(6);
+  expect(screen.getByRole('button', { name: /imprimer/i })).toBeTruthy();
+  const card = screen
+    .getAllByRole('article')
+    .find((article) => within(article).queryByRole('link', { name: 'DEMO-2' }));
+  if (!card) throw new Error('Missing planning card');
+  const cardView = within(card);
+  expect(cardView.getByText('Demo species A')).toBeTruthy();
+  expect(cardView.getByRole('button', { name: 'Demo rack' })).toBeTruthy();
+  expect(
+    cardView.getByRole('slider', { name: props.t('chartStartPeriod') }),
+  ).toBeTruthy();
+  expect(cardView.getByRole('status').textContent).toBe(
+    props.t('overviewChartLoading'),
+  );
+  await act(async () => observer.trigger(2));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
+  expect(loadChartBatch).toHaveBeenCalledWith(
+    [2],
+    expect.any(AbortSignal),
+    [],
+    history.history_end_date,
+  );
+
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: props.t('overviewGroupBy') }),
+    'species',
+  );
+  expect(signals[0].aborted).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it('draws the first chart once with all batch temperatures, without any follow-up reads', async () => {
+  chartSnapshots.draws = [];
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  const loadHistory = vi.fn();
+  const page = {
+    ...overview,
+    results: [box(20, {}), box(21, { thermal_zone: coldRack })],
+  };
+  const batch = chartBatch([20], [], page);
+  const oldZone = { zone_id: 9, zone_name: 'Old rack' };
+  const emptyZone = { zone_id: 12, zone_name: 'Empty rack' };
+  const moveDate = '2025-12-30';
+  const oldStart = '2025-12-27';
+  batch.results[0].temperature_periods.push(
+    { ...oldZone, start: oldStart, end: moveDate },
+    { ...oldZone, start: moveDate, end: moveDate },
+    { ...emptyZone, start: oldStart, end: oldStart },
+  );
+  const zero = {
+    date: oldStart,
+    average_temperature_c: 0,
+    min_temperature_c: null,
+    max_temperature_c: null,
+    computed_from_probes: true,
+    probe_started: true,
+  };
+  const manual = {
+    ...zero,
+    date: moveDate,
+    average_temperature_c: 15,
+    computed_from_probes: false,
+  };
+  Object.assign(batch.temperatures_by_zone, {
+    9: [manual, zero, { ...zero, date: '2025-12-26' }],
+    12: [],
+  });
+  batch.results[0].historical_temperatures.push({
+    id: 7,
+    key: 'demo-week',
+    source_kind: 'historical_weekly',
+    temporal_precision: 'iso_week',
+    statistic: 'source_reading',
+    temperature_c: '0.00',
+    unit: 'degC',
+    iso_year: 2025,
+    iso_week: 51,
+    interval_start: '2025-12-15',
+    interval_end: '2025-12-21',
+    measured_on: null,
+    measured_at: null,
+    biological_measurement_id: 3,
+    box_id: 20,
+    thermal_zone_id: 9,
+    probe_id: null,
+    evidence_count: 1,
+  });
+  batch.results[0].temperature_setpoints.push({
+    ...oldZone,
+    id: 'demo-setpoint',
+    source_kind: 'zone_setpoint',
+    temperature_c: '12',
+    iso_year: 2025,
+    iso_week: 52,
+    interval_start: '2025-12-22',
+    interval_end: '2025-12-26',
+    display_ends_at: '2025-12-27T00:00:00Z',
+  });
+  let resolveBatch!: (batch: OverviewChartBatchResponse) => void;
+  const loadChartBatch = vi.fn(
+    (_ids: number[], _signal: AbortSignal, _knownZoneIds: number[]) =>
+      new Promise<OverviewChartBatchResponse>((resolve) => {
+        resolveBatch = resolve;
+      }),
+  );
+  render(
+    <OverviewView
+      {...props}
+      overview={page}
+      loadChartBatch={loadChartBatch}
+      loadHistory={loadHistory}
+    />,
+  );
+  await act(async () => observer.trigger(20));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledOnce());
+  expect(loadChartBatch).toHaveBeenCalledWith(
+    [20],
+    expect.any(AbortSignal),
+    [],
+    history.history_end_date,
+  );
+  expect(chartSnapshots.draws).toHaveLength(0);
+
+  await act(async () => resolveBatch(batch));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(2));
+  const knownZoneIds = [rack.id, oldZone.zone_id, emptyZone.zone_id];
+  expect(loadChartBatch).toHaveBeenLastCalledWith(
+    [21],
+    expect.any(AbortSignal),
+    knownZoneIds,
+    history.history_end_date,
+  );
+  expect(
+    chartSnapshots.draws.map(({ selectionScope }) => selectionScope),
+  ).toEqual([20]);
+  expect(chartSnapshots.draws[0].temperatures).toEqual([
+    { ...zero, ...oldZone },
+    expect.objectContaining({
+      date: moveDate,
+      average_temperature_c: 0,
+      zone_id: rack.id,
+    }),
+    { ...manual, ...oldZone },
+    expect.objectContaining({
+      source_kind: 'historical_weekly',
+      average_temperature_c: 0,
+      zone_id: 9,
+    }),
+    expect.objectContaining({
+      source_kind: 'zone_setpoint',
+      average_temperature_c: 12,
+      display_ends_at: '2025-12-27T00:00:00Z',
+    }),
+  ]);
+  const second = chartBatch([21], knownZoneIds, page);
+  second.results[0].temperature_periods.push({
+    ...oldZone,
+    start: oldStart,
+    end: oldStart,
+  });
+  await act(async () => resolveBatch(second));
+  expect(
+    chartSnapshots.draws.map(({ selectionScope }) => selectionScope),
+  ).toEqual([20, 21]);
+  expect(chartSnapshots.draws[1].temperatures).toContainEqual({
+    ...zero,
+    ...oldZone,
+  });
+  expect(loadHistory).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+it('keeps recorded movements hidden when another Overview chart batch arrives', async () => {
+  chartSnapshots.renderChart = true;
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        if (target.getAttribute('data-overview-box-id') === '20') {
+          this.callback(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        }
+      }
+      disconnect() {}
+    },
+  );
+  try {
+    const page = { ...overview, results: [box(20, {}), box(21, {})] };
+    const first = chartBatch([20], [], page);
+    first.results[0].movements = [
+      {
+        id: 1,
+        kind: 'ordinary',
+        revision: 1,
+        from_thermal_zone: { ...rack, ...coldRack },
+        to_thermal_zone: rack,
+        moved_at: '2025-12-20T10:00:00Z',
+        notes: '',
+        user: null,
+        user_identity: null,
+      },
+    ];
+    let publishNext!: (batch: OverviewChartBatchResponse) => void;
+    const loadChartBatch = vi
+      .fn<
+        (
+          ids: number[],
+          signal: AbortSignal,
+          knownZoneIds: number[],
+          referenceDate: string,
+        ) => Promise<OverviewChartBatchResponse>
+      >()
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            publishNext = resolve;
+          }),
+      );
+    const user = userEvent.setup();
+    render(
+      <OverviewView
+        {...props}
+        overview={page}
+        loadChartBatch={loadChartBatch}
+      />,
+    );
+    const card = cardFor('DEMO-20');
+    const otherCard = cardFor('DEMO-21');
+    const legend = { name: props.t('movementLegend') };
+    const mark = { name: /^Déplacement - / };
+    await card.findByRole('button', mark);
+    expect(otherCard.queryByRole('button', legend)).toBeNull();
+    await user.click(card.getByRole('button', legend));
+    expect(
+      card.getByRole('button', { ...legend, pressed: false }),
+    ).toBeTruthy();
+    expect(card.queryByRole('button', mark)).toBeNull();
+
+    await act(async () => publishNext(chartBatch([21], [rack.id], page)));
+    expect(
+      otherCard.getByRole('button', { name: props.t('polypCountLabel') }),
+    ).toBeTruthy();
+    expect(
+      card.getByRole('button', { ...legend, pressed: false }),
+    ).toBeTruthy();
+    expect(card.queryByRole('button', mark)).toBeNull();
+    expect(otherCard.queryByRole('button', legend)).toBeNull();
+
+    await user.click(card.getByRole('button', legend));
+    expect(card.getByRole('button', { ...legend, pressed: true })).toBeTruthy();
+    expect(card.getByRole('button', mark)).toBeTruthy();
+  } finally {
+    cleanup();
+    chartSnapshots.renderChart = false;
+    vi.unstubAllGlobals();
+  }
+});
+
+it('does not draw a chart if a historical zone series is missing, and retries the batch', async () => {
+  vi.stubGlobal('IntersectionObserver', undefined);
+  chartSnapshots.draws = [];
+  const page = { ...overview, results: [box(20, {})] };
+  const incomplete = chartBatch([20], [], page);
+  incomplete.results[0].temperature_periods.push({
+    zone_id: 9,
+    zone_name: 'Old rack',
+    start: '2025-12-01',
+    end: '2025-12-20',
+  });
+  const loadChartBatch = vi
+    .fn()
+    .mockResolvedValueOnce(incomplete)
+    .mockResolvedValueOnce({
+      ...incomplete,
+      temperatures_by_zone: { 9: [] },
+    });
+  render(
+    <OverviewView {...props} overview={page} loadChartBatch={loadChartBatch} />,
+  );
+  const error = await screen.findByRole('alert');
+  expect(chartSnapshots.draws).toEqual([]);
+  await userEvent.click(
+    within(error).getByRole('button', { name: props.t('commonRetry') }),
+  );
+  expect(loadChartBatch).toHaveBeenLastCalledWith(
+    [20],
+    expect.any(AbortSignal),
+    [rack.id],
+    history.history_end_date,
+  );
+  expect(
+    chartSnapshots.draws.map(({ selectionScope }) => selectionScope),
+  ).toEqual([20]);
+  vi.unstubAllGlobals();
+});
+
+it('rejects a batch from a different window and retries only that chart', async () => {
+  const user = userEvent.setup();
+  let observer: {
+    observe: (target: Element) => void;
+    disconnect: () => void;
+    trigger: (boxId: number) => void;
+  };
+  class TestObserver {
+    private callback: IntersectionObserverCallback;
+    private targets: Element[] = [];
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(target: Element) {
+      this.targets.push(target);
+    }
+    disconnect() {}
+    trigger(boxId: number) {
+      const target = this.targets.find(
+        (element) =>
+          (element as HTMLElement).dataset.overviewBoxId === String(boxId),
+      );
+      if (target)
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', TestObserver);
+  const loadChartBatch = vi.fn(
+    async (ids: number[], _signal: AbortSignal, knownZoneIds: number[]) =>
+      chartBatch(ids, knownZoneIds),
+  );
+  loadChartBatch.mockResolvedValueOnce({
+    ...chartBatch([1], []),
+    history_end_date: '2025-12-31',
+  });
+  render(
+    <OverviewView
+      {...props}
+      overview={overview}
+      loadChartBatch={loadChartBatch}
+    />,
+  );
+  await act(async () => observer.trigger(1));
+  const error = await screen.findByRole('alert');
+  expect(error.textContent).toContain(props.t('overviewChartFailed'));
+  await user.click(
+    within(error).getByRole('button', {
+      name: props.t('commonRetry'),
+    }),
+  );
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
+  expect(loadChartBatch).toHaveBeenLastCalledWith(
+    [1],
+    expect.any(AbortSignal),
+    [1, 2],
+    history.history_end_date,
+  );
+  vi.unstubAllGlobals();
+});
 
 function visibleCodes() {
   return screen
@@ -113,6 +667,17 @@ function headingNames() {
     .queryAllByRole('heading', { level: 2 })
     .map((node) => node.firstChild?.textContent);
 }
+
+it('shows the species label beside the box navigation link', async () => {
+  const user = userEvent.setup();
+  const onSelectBox = vi.fn();
+  render(
+    <OverviewView {...props} overview={overview} onSelectBox={onSelectBox} />,
+  );
+  expect(screen.getAllByText('Demo species A').length).toBeGreaterThan(0);
+  await user.click(screen.getByRole('link', { name: 'DEMO-1' }));
+  expect(onSelectBox).toHaveBeenCalledExactlyOnceWith(1);
+});
 
 it('filters by server status and counts box–week anomalies, not distinct cards', async () => {
   const user = userEvent.setup();
@@ -329,15 +894,15 @@ it('prints many codes in one cell without an unneeded no-location row', () => {
   expect(screen.getByText(/^Imprimé le /)).toBeTruthy();
 });
 
-it('keeps status text screen-reader only and shares species link styling between modes', async () => {
+it('keeps status text screen-reader only and links species to the shared member page', async () => {
   const user = userEvent.setup();
+  const onOpenSpecies = vi.fn();
   render(
     <OverviewView
       {...props}
       overview={overview}
       onQuickSavePlanning={vi.fn()}
-      speciesTarget={() => ({ kind: 'historical', id: 8 })}
-      onOpenSpecies={vi.fn()}
+      onOpenSpecies={onOpenSpecies}
     />,
   );
   expect(
@@ -345,15 +910,20 @@ it('keeps status text screen-reader only and shares species link styling between
       .getByText(props.t('overviewAnomalies'))
       .classList.contains('sr-only'),
   ).toBe(true);
-  const linkClass = cardFor('DEMO-1').getByRole('link', {
+  const link = cardFor('DEMO-1').getByRole('link', {
     name: 'Demo species A',
-  }).className;
-  expect(linkClass).toBe('overview-species-link');
+  });
+  expect(link.className).toBe('entity-link box-species-name');
+  expect(link.getAttribute('href')).toBe('/species/41');
+  await user.click(link);
+  expect(onOpenSpecies).toHaveBeenCalledWith(41);
   await openEditor(user);
+  const editorLinks = screen.getAllByRole('link', { name: 'Demo species A' });
+  expect(editorLinks.length).toBeGreaterThan(0);
   expect(
-    screen
-      .getAllByRole('link', { name: 'Demo species A' })
-      .every((node) => node.className === linkClass),
+    editorLinks.every(
+      (node) => node.className === 'entity-link box-species-name',
+    ),
   ).toBe(true);
 });
 
@@ -382,7 +952,7 @@ it.each([false, true])(
     expect(
       Boolean(
         screen.queryByRole('button', {
-          name: props.t('overviewPlanningPrint'),
+          name: props.t('print'),
         }),
       ),
     ).toBe(admin);
@@ -399,7 +969,9 @@ it.each([false, true])(
     }
     await user.selectOptions(grouping, 'location');
     expect(cardFor('DEMO-2').getByText('mardi')).toBeTruthy();
-    expect(cardFor('DEMO-4').getByText('Aucun jour')).toBeTruthy();
+    expect(
+      cardFor('DEMO-4').getByText(props.t('plannedWeekdayValueNone')),
+    ).toBeTruthy();
     expect(
       cardFor('DEMO-2').queryByRole('button', { name: /mardi/ }),
     ).toBeNull();
@@ -471,7 +1043,10 @@ it('saves a single day directly and highlights it before the request returns', a
     props.t('plannedWeekdayForbidden'),
   );
   expect(
-    picker.getByRole('button', { name: 'Aucun jour', pressed: true }),
+    picker.getByRole('button', {
+      name: props.t('noPlannedWeekday'),
+      pressed: true,
+    }),
   ).toBeTruthy();
 });
 

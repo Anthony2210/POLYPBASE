@@ -50,7 +50,7 @@ const expectedKeys = {
     'ephyraeFull',
     'events',
     'historyButton',
-    'historyAllYears',
+    'allYears',
     'historyVisibleCount',
     'historyYearFilter',
     'historyEnteredBy',
@@ -58,7 +58,7 @@ const expectedKeys = {
     'recordObservation',
     'historyReadComment',
     'historyShowMore',
-    'historyDate',
+    'recordDate',
     'lineageEmptyGraph',
     'lineageLoading',
     'retryLineage',
@@ -91,13 +91,12 @@ const expectedKeys = {
     'logoutError',
     'profileEmail',
     'profileLanguage',
-    'profileAdminAction',
     'profileMemberships',
     'profileNoEmail',
     'profileNoMembership',
     'profileAllOrganizationsAccess',
     'profilePreferences',
-    'profileActiveOrganization',
+    'workingInstitution',
     'profileDefaultOrganization',
     'profileFullAccess',
     'roleResponsable',
@@ -256,8 +255,9 @@ for (const language of ['fr', 'en']) {
 
   test(`getProfileLabels ${language} maps every key to its catalogue entry`, () => {
     const labels = builders.getProfileLabels(recorder(language).t);
+    const catalogKeyOf = { workingInstitution: 'commonWorkingInstitution' };
     for (const [key, value] of Object.entries(labels))
-      assert.equal(value, catalogues[language][key], key);
+      assert.equal(value, catalogues[language][catalogKeyOf[key] ?? key], key);
   });
 }
 

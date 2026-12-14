@@ -55,12 +55,17 @@ function functions(path, names, globals) {
 }
 const identity = compile(read('../src/utils/userIdentity.ts'));
 const dateFormat = compile(read('../src/utils/dateFormat.ts'));
+const weekday = compile(read('../src/utils/weekday.ts'));
 const catalogs = loadI18n().translations;
 const createTranslator = (language) => (key) => catalogs[language][key] ?? key;
 const audit = compile(
   read('../src/utils/auditPresentation.ts'),
   {},
-  { './dateFormat': dateFormat, './userIdentity': identity },
+  {
+    './dateFormat': dateFormat,
+    './weekday': weekday,
+    './userIdentity': identity,
+  },
 );
 const timeline = compile(read('../src/utils/biologicalTimeline.ts'));
 const current = Object.freeze({

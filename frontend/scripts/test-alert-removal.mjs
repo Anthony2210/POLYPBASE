@@ -54,6 +54,15 @@ function loadFunctions(path, names, globals = {}) {
 
 const t = (key) => key;
 const noop = () => {};
+const orderingSource = readSource('utils/thermalZoneOrdering.ts');
+const { outputText: orderingCode } = ts.transpileModule(orderingSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2022,
+  },
+});
+const thermalZoneOrdering = {};
+vm.runInNewContext(orderingCode, { exports: thermalZoneOrdering });
 const zoneFunctions = loadFunctions(
   'components/ZonesView.tsx',
   [
@@ -62,12 +71,12 @@ const zoneFunctions = loadFunctions(
     'getZoneThermalStatus',
     'getZoneOccupancyPercentage',
     'getTemperatureMarkerPosition',
-    'parseTemperatureNumber',
     'formatTemperature',
     'formatSalinity',
     'formatZoneOccupancy',
   ],
   {
+    ...thermalZoneOrdering,
     PageLoader: ({ label }) =>
       React.createElement('p', { role: 'status' }, label),
   },
@@ -94,7 +103,12 @@ const presentationModules = {
 };
 const boxFunctions = {
   BoxSearchStatus: loadComponent('BoxSearchStatus', runtimeModules),
-  RecentAccessList: loadComponent('RecentAccessList', presentationModules),
+  RecentAccessList: loadComponent('RecentAccessList', {
+    ...presentationModules,
+    './RecentAccessList.module.css': {
+      default: { compact: 'compact', compactPanel: 'compactPanel' },
+    },
+  }),
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
     '../utils/dateFormat': dateFormatExports,
@@ -118,11 +132,11 @@ function zone(overrides = {}) {
   };
 }
 
-function renderZone(value, isLoading = false) {
+function renderZone(value, isLoading = false, occupancy = {}) {
   return renderToStaticMarkup(
     React.createElement(zoneFunctions.ZonesView, {
       zones: [value],
-      boxes: [],
+      occupancy,
       isLoading,
       onOpenZone: noop,
       t,
@@ -169,7 +183,7 @@ test('dead alert selectors and active alert translations are absent', () => {
 
 test('zone cards retain factual zero temperatures, salinity, and capacity without alerts', () => {
   const value = zone();
-  const entry = zoneFunctions.buildZoneOverviewEntry(value, []);
+  const entry = zoneFunctions.buildZoneOverviewEntry(value, 0);
   assert.equal(entry.targetTemperature, 0);
   assert.equal(entry.measuredTemperature, 0);
   assert.equal(entry.referenceTemperature, 0);
@@ -203,7 +217,7 @@ test('zone target is never substituted for a missing observed temperature or vic
     latest_temperature: { average_temperature_c: '0.00' },
   });
   assert.equal(
-    zoneFunctions.buildZoneOverviewEntry(observedOnly, []).referenceTemperature,
+    zoneFunctions.buildZoneOverviewEntry(observedOnly, 0).referenceTemperature,
     0,
   );
   const html = renderZone(observedOnly);
@@ -215,16 +229,11 @@ test('zone target is never substituted for a missing observed temperature or vic
 test('zone loading and navigation survive removal of the alert control', () => {
   assert.match(renderZone(zone(), true), /role="status">zonesTitle/);
   const value = zone();
-  const entry = zoneFunctions.buildZoneOverviewEntry(value, [
-    { thermal_zone: { id: 1 }, status: 'active', latest_measurement: null },
-    { thermal_zone: { id: 1 }, status: 'inactive' },
-    { thermal_zone: { id: 2 }, status: 'active' },
-  ]);
-  assert.equal(entry.livingBoxes, 1);
+
   let opened = null;
   const tree = zoneFunctions.ZonesView({
     zones: [value],
-    boxes: [],
+    occupancy: { [value.id]: { active: 1 } },
     isLoading: false,
     onOpenZone: (id) => {
       opened = id;
@@ -232,6 +241,10 @@ test('zone loading and navigation survive removal of the alert control', () => {
     t,
   });
   const card = tree.props.children.props.children.props.children[0];
+  assert.match(
+    renderZone(value, false, { [value.id]: { active: 1 } }),
+    /zone-occupancy">1 \/ 0/,
+  );
   card.props.children.props.onClick();
   assert.equal(opened, value.id);
 });
@@ -452,6 +465,29 @@ for (const isPhoneLayout of [false, true]) {
         (node) => node.props['aria-selected'] === false,
       ),
     );
+  });
+
+  test(`recent access displays exact stored global codes (phone=${isPhoneLayout})`, () => {
+    const codes = ['TUB-NOR-1.001', 'CSO-JKA-4.010', 'AAL-FGU-12.100'];
+    const boxes = codes.map((code, index) => ({
+      ...sampleBoxes[0],
+      id: index + 1,
+      global_code: code,
+      local_code: `BOX-${index + 1}`,
+    }));
+    const tree = boxFunctions.RecentAccessList({
+      boxes,
+      isPhoneLayout,
+      onSelectBox: noop,
+      t,
+    });
+    const buttons = nodes(tree, (node) => node.type === 'button');
+    assert.equal(buttons.length, codes.length);
+    buttons.forEach((button, index) => {
+      const row = renderToStaticMarkup(button);
+      assert.ok(row.includes(`>${codes[index]}<`));
+      assert.ok(!row.includes(boxes[index].local_code));
+    });
   });
 
   test(`real recent access preserves empty feedback, input ordering and responsive chevrons (phone=${isPhoneLayout})`, () => {

@@ -132,6 +132,14 @@ export type TrendEvent = {
   instant?: string;
 };
 
+function isMovementMarker(event: TrendEvent) {
+  return (
+    event.kind === 'movement' ||
+    event.kind === 'historical_movement' ||
+    event.kind === 'historical_reconstruction'
+  );
+}
+
 type TrendLabels = {
   chartTitle: string;
   empty: string;
@@ -148,6 +156,7 @@ type TrendLabels = {
   locationChangeNote?: string;
   missingReading: string;
   movement: string;
+  movements: string;
   movementAtBoundaryNote?: string;
   observation?: string;
   polyps: string;
@@ -446,8 +455,10 @@ export default function BiologicalTrendChart({
   endDate,
   events = [],
   labels,
+  loadedEvents = events,
   locations = [],
   measurements,
+  placeholder,
   polypStates = [],
   selectionScope,
   startDate,
@@ -458,8 +469,11 @@ export default function BiologicalTrendChart({
   endDate: string;
   events?: TrendEvent[];
   labels: TrendLabels;
+  // Supply the full history if the caller prefilters events for plot geometry.
+  loadedEvents?: readonly TrendEvent[];
   locations?: TrendLocation[];
   measurements: TrendMeasurement[];
+  placeholder?: ReactNode;
   polypStates?: TrendPolypState[];
   selectionScope?: number | string;
   startDate: string;
@@ -478,6 +492,7 @@ export default function BiologicalTrendChart({
     polyps: true,
     ephyrae: true,
   });
+  const [movementsVisible, setMovementsVisible] = useState(true);
   const [temperatureVisible, setTemperatureVisible] = useState(true);
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, responsive: false });
@@ -556,6 +571,7 @@ export default function BiologicalTrendChart({
     setFocusedDetail(null);
     setPointerIsTouch(false);
     setVisibleSeries({ polyps: true, ephyrae: true });
+    setMovementsVisible(true);
     setTemperatureVisible(true);
   }, [selectionScope]);
 
@@ -587,6 +603,19 @@ export default function BiologicalTrendChart({
   function clearDetailTransients() {
     setHoveredDetail(null);
     setFocusedDetail(null);
+  }
+
+  function toggleMovementVisibility() {
+    setMovementsVisible((current) => !current);
+    const keepNonMovementDetail = (detail: ActiveDetail | null) =>
+      detail != null &&
+      events.some(
+        (event) => isMovementMarker(event) && detail.id === `event-${event.id}`,
+      )
+        ? null
+        : detail;
+    setHoveredDetail(keepNonMovementDetail);
+    setFocusedDetail(keepNonMovementDetail);
   }
 
   function handleDetailKey(event: KeyboardEvent<SVGGElement>) {
@@ -627,7 +656,11 @@ export default function BiologicalTrendChart({
     yTemperature,
   } = geometry;
   const eventDetails = eventPoints
-    .filter(({ event }) => event.kind !== 'location_change')
+    .filter(
+      ({ event }) =>
+        event.kind !== 'location_change' &&
+        (movementsVisible || !isMovementMarker(event)),
+    )
     .map(({ event, x }) => {
       const isDerived = event.kind === 'location_change';
       const eventTitle = isDerived
@@ -986,7 +1019,6 @@ export default function BiologicalTrendChart({
       className={`bio-trend${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
     >
       <div ref={canvasRef} className="bio-trend-canvas">
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: This is the plot background's pointer dismissal; focusable marks handle Escape and details follow hover and focus. */}
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}
         <svg
           ref={svgRef}
@@ -994,6 +1026,7 @@ export default function BiologicalTrendChart({
           viewBox={`0 0 ${width} ${countHeight}`}
           role="group"
           aria-label={labels.chartTitle}
+          aria-hidden={placeholder ? true : undefined}
           onPointerDown={(pointerEvent) => {
             // Touch tooltips stay interactive and are dismissed by a scroll or a tap elsewhere.
             setPointerIsTouch(
@@ -1423,6 +1456,7 @@ export default function BiologicalTrendChart({
             </text>
           ))}
         </svg>
+        {placeholder}
       </div>
 
       {visibleDetail ? (
@@ -1556,6 +1590,7 @@ export default function BiologicalTrendChart({
       {/* biome-ignore lint/a11y/useSemanticElements: These are chart visibility controls, not a fieldset in a form. */}
       <div
         className="bio-trend-legend bio-trend-legend--footer"
+        aria-hidden={placeholder ? true : undefined}
         role="group"
         aria-label={labels.chartTitle}
       >
@@ -1579,6 +1614,16 @@ export default function BiologicalTrendChart({
         >
           {labels.ephyrae}
         </button>
+        {placeholder || loadedEvents.some(isMovementMarker) ? (
+          <button
+            type="button"
+            className={`is-movements${movementsVisible ? '' : ' is-hidden'}`}
+            aria-pressed={movementsVisible}
+            onClick={toggleMovementVisibility}
+          >
+            {labels.movements}
+          </button>
+        ) : null}
         {temperatureEnabled ? (
           <button
             type="button"

@@ -1,4 +1,32 @@
 {
+  "manageAccountCountMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "85aea90c299a74e3fba2821c8a82a0869cfcb6fc34c11c48dd6693ebaf481e0b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "85aea90c299a74e3fba2821c8a82a0869cfcb6fc34c11c48dd6693ebaf481e0b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2600ec6423cf46adb0e651354664e83d6939ca27606021ecdcff644a0cc55d3b"
+    }
+  },
+  "manageAccountCountOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1a2b944aa7f45ecb1c125cd2de160c0018e96625ba27b908a83e8895fd2ee808"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1a2b944aa7f45ecb1c125cd2de160c0018e96625ba27b908a83e8895fd2ee808"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "80b947f2431e6731381ddf88a3a8af7d07328b9684523a70617fe0f895a6d3ca"
+    }
+  },
   "manageAccountsTitle": {
     "fr": {
       "status": "validated",
@@ -115,23 +143,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "0d39602dc3a2200ebf393c9da42f49363cf9880bfad1f080acd9fb001dd9eb25",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "manageColStatus": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "dee377cfd8cddfb8db49d63a6f80174955c594a7cb995d4a70c2f6f305286786",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "dee377cfd8cddfb8db49d63a6f80174955c594a7cb995d4a70c2f6f305286786",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "920e413c7d411b61ef3e8c63b1cb6ad058d5f95f8b481dbafe60248387d8c355",
       "reviewer": "japanese-reviewer"
     }
   },

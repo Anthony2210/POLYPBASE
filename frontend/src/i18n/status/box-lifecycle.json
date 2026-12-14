@@ -350,6 +350,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "boxLifecycleReuseLocationAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7c975f73751622c709ca95e4cce946a70167c4b04d8c8d8418e2619d9af498ee"
+    }
+  },
   "boxLifecycleReuseLastLocation": {
     "fr": {
       "status": "validated",

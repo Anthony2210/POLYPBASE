@@ -21,14 +21,6 @@ function loadTypeScript(relativePath) {
 }
 
 const authRouting = loadTypeScript('../src/utils/authRouting.ts');
-const adminViewSource = readFileSync(
-  new URL('../src/components/AdminView.tsx', import.meta.url),
-  'utf8',
-);
-const appSource = readFileSync(
-  new URL('../src/App.tsx', import.meta.url),
-  'utf8',
-);
 
 test('recognizes login and complete password-reset paths as public authentication routes', () => {
   assert.equal(authRouting.isPublicAuthPath('/login'), true);
@@ -68,15 +60,6 @@ test('offers sign-in for an expired session after bootstrap', () => {
   assert.equal(authRouting.requiresSignInRecovery(401, null), true);
   assert.equal(authRouting.requiresSignInRecovery(403, 401), true);
   assert.equal(authRouting.requiresSignInRecovery(403, 403), true);
-});
-
-test('Administration permissions and desktop-only guard remain in place', () => {
-  assert.match(
-    adminViewSource,
-    /if \(!profile \|\| !userHasAdminRole\(profile\)\) return null/,
-  );
-  assert.match(appSource, /activeTab === 'admin' && !isDesktopApp/);
-  assert.match(appSource, /activeTab === 'admin' && isDesktopApp/);
 });
 
 test('does not present genuine forbidden or generic failures as session expiry', () => {

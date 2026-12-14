@@ -344,8 +344,20 @@ function harness() {
   );
   assert.ok(overviewPath);
   evaluate(overviewPath.getText(ast));
+  const decoder = readFileSync(
+    new URL('../src/api/overview.ts', import.meta.url),
+    'utf8',
+  );
+  const decoderAst = ts.createSourceFile(
+    'overview.ts',
+    decoder,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const decode = decoderAst.statements.find(ts.isFunctionDeclaration);
+  assert.ok(decode);
+  evaluate(decode.getText(decoderAst).replace(/^export /, ''));
   for (const name of [
-    'withOverviewHistory',
     'getOperationRequests',
     'fetchAllPages',
     'readZoneCollection',

@@ -7,13 +7,13 @@ function fillCount(template: string, count: number) {
 export function getBoxInsightsLabels(t: Translator) {
   return {
     chartEmpty: t('chartEmpty'),
-    chartTitle: t('boxRecordsTrend'),
+    chartTitle: t('chartTitle'),
     children: t('children'),
     close: t('close'),
     ephyraeFull: t('ephyraeCountLabel'),
     events: t('events'),
     historyButton: t('historyButton'),
-    historyAllYears: t('historyAllYears'),
+    allYears: t('commonAllYears'),
     historyVisibleCount: (visible: number, total: number) =>
       t('historyVisibleCount')
         .replace('{visible}', String(visible))
@@ -24,7 +24,7 @@ export function getBoxInsightsLabels(t: Translator) {
     recordObservation: t('observation'),
     historyReadComment: t('historyReadComment'),
     historyShowMore: t('historyShowMore'),
-    historyDate: t('historyDate'),
+    recordDate: t('commonDate'),
     lineageEmptyGraph: t('lineageEmptyGraph'),
     lineageLoading: t('lineageLoading'),
     retryLineage: t('reloadAction'),
@@ -60,13 +60,12 @@ export function getProfileLabels(t: Translator) {
     logoutError: t('logoutError'),
     profileEmail: t('profileEmail'),
     profileLanguage: t('profileLanguage'),
-    profileAdminAction: t('profileAdminAction'),
     profileMemberships: t('profileMemberships'),
     profileNoEmail: t('profileNoEmail'),
     profileNoMembership: t('profileNoMembership'),
     profileAllOrganizationsAccess: t('profileAllOrganizationsAccess'),
     profilePreferences: t('profilePreferences'),
-    profileActiveOrganization: t('profileActiveOrganization'),
+    workingInstitution: t('commonWorkingInstitution'),
     profileDefaultOrganization: t('profileDefaultOrganization'),
     profileFullAccess: t('profileFullAccess'),
     roleResponsable: t('roleResponsable'),

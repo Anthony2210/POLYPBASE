@@ -29,11 +29,6 @@ export const dna = {
     en: 'The DNA validation has changed or already exists. Reload the box before taking any further action. No write will be replayed.',
     ja: 'DNAによる確認は変更済みか登録済みです。続ける前に容器情報を再読み込みしてください。変更は自動再送されません。',
   },
-  dnaDateLabel: {
-    fr: 'Date',
-    en: 'Date',
-    ja: '日付',
-  },
   dnaEdit: {
     fr: 'Modifier le lien',
     en: 'Edit link',
@@ -83,11 +78,6 @@ export const dna = {
     fr: 'Retirer cette validation ADN ? La preuve restera conservée dans l’historique.',
     en: 'Remove this DNA validation? The evidence will remain in the history.',
     ja: 'DNAによる確認を取り消しますか？根拠資料は履歴に残ります。',
-  },
-  dnaSave: {
-    fr: 'Enregistrer',
-    en: 'Save',
-    ja: '保存',
   },
   dnaSaveError: {
     fr: 'Impossible d’enregistrer la validation ADN. Vérifiez le lien et réessayez.',

@@ -51,23 +51,208 @@ seven more with one or with many. The frontend draws these events with
 `projectBoxHistory()`, the box page projection. A box without such an audit
 gets `[]`.
 
+The shared movement legend is shown when the loaded history contains a recorded
+or reconstructed movement, even if it is outside the displayed period. The
+control hides those markers without hiding deactivations or reactivations or
+changing the temperature series.
+
 
 ## Temperature charts
 
-Overview and box detail use the same per-box daily, confirmed weekly, and
-eligible setpoint read APIs and chart geometry. Setpoints are display-only
-continuations of the temperature series, not a second series. They stop and
-start at the eligible occupancy boundaries, preserve probe outages, and yield
-to manual daily aggregates. See the [temperature chart contract](measurements-temperatures-probes.md#box-records-chart-product-decision-november-28-2026).
+For a full Overview response (not `planning_only=1`), clients can opt in with
+`temperature_format=shared`. The response omits `results[].temperatures` and
+returns `temperatures_by_zone` at the top level, keyed by the string form of
+the visible current `thermal_zone.id`. The ordinary shared response retains its
+ordered `{date, average_temperature_c}` points for visible current zones. The
+ordinary format does not change the temperature window, measurements, locations,
+markers, or planning. The default response is unchanged.
 
-Overview shares two request slots for all three temperature sources across
-viewport-activated charts. The daily and historical reads use the selected
-range and reuse completed coverage. The setpoint read runs once per box
-projection rather than per zoom, and a failure leaves the measured series
-available. Changing the institution or disposing a chart cancels its requests.
-The shared period selector shows the selected dates next to the slider. It
-keeps the accessible period label but no longer displays a caption; the unused
-`chartFullHistory` translation was retired.
+`decodeOverviewResponse()` in `frontend/src/api/overview.ts` accepts either wire
+shape and restores the per-box arrays and history metadata before the data is
+used by the charts. The shared series should be treated as read-only.
+
+Chart batches and the `shared_chart` single response include each box's
+`temperature_periods` (zone and inclusive UTC occupancy dates),
+`historical_temperatures`, and `temperature_setpoints`. Daily probe and manual
+readings, including min/max bounds and probe flags, are shared by authorized
+current and historical zones. An empty zone series is explicit. Weekly readings
+and setpoint fill are box-specific: occupancy, confirmed readings and reconstructed
+moves can differ between boxes in the same zone. Foreign stays never contribute
+values; setpoints never fill probe outages or replace manual readings.
+See the [temperature chart contract](measurements-temperatures-probes.md#box-records-chart-product-decision-november-28-2026).
+
+The Overview mounts a chart only after its complete temperature inputs are
+available. Zooming uses the loaded data; the Overview does not request the three
+per-box temperature endpoints. The box page keeps its own reads and chart geometry.
+
+## Progressive page and chart data
+
+The Overview page first requests `planning_only=1&projection=page`. This returns
+counters, per-box planning status, codes, species, the current visible zone, and
+minimum/maximum biological dates used by the page's grouping and sort order. It
+contains no chart points, movement history, or temperature series, so the cards,
+edit controls, and print action can render before chart history arrives. The
+existing `planning_only=1` response without `projection=page` retains its compact
+shape for other callers.
+
+The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
+IDs. Each batch sends the planning response's `history_end_date` as
+`reference_date`, so the server keeps the same history window across local
+midnight. The field is required and must be today or yesterday in the server's
+Europe/Paris time zone, in `YYYY-MM-DD` format. A `400` on `reference_date`
+triggers a fresh planning request; the page restarts chart loading if the date
+changes. It rejects a batch with different bounds before caching its data.
+The server filters those IDs through the active institution's active, unmerged
+boxes and returns only their chart history and markers; weekly planning
+is not recomputed for each batch. Each chart batch returns full-window daily
+series for needed zones that the client does not already hold. The client sends
+cached zone IDs with each batch and serializes batches because each can discover
+historical zones. Beyond 256 zone series on one page, older zone IDs are omitted from the hint and the server may recompute those series; chart data stays complete, and real institutions have far fewer zones.
+Each selected box is returned once, so batches do not repeat its
+measurement, location, movement, or marker projection. The ordinary endpoint
+response remains unchanged.
+
+The full-temperature query budget is at most 23 queries per request on the
+synthetic 100-box fixture; the planning response is measured separately. The benchmark
+reports its planning response, first visible batch with temperature, all-batch
+server-time sum, query counts per request, request count, single-chart
+comparison, and chart input digest parity. Its single-request control opts into
+`temperature_format=shared_chart` and uses the same planning reference date.
+The digest covers scoped daily readings for every stay, confirmed weekly readings,
+and setpoint fill. The existing `temperature_format=shared` response stays unchanged.
+It does not assert wall-clock timing; server timings exclude browser rendering,
+HTTP, and network latency. The opt-in
+`overview_progressive` input on the CI `workflow_dispatch` runs the same 100-box
+fixture on its attested disposable PostgreSQL 18 service and prints measurements
+to the workflow log.
+
+For the earlier, daily-only projection, [CI run 48617554973](https://github.com/Anthony2210/POLYPBASE/actions/runs/48617554973) used three samples and a 25-box batch size. All samples had identical chart-input digests and no remaining response-field differences. Median timings: single request 692.7 ms; planning response 31.1 ms; first visible batch with temperature 58.3 ms (89.4 ms cumulative from request start); all chart batches 774.8 ms; total progressive server time 806.8 ms, or 1.165x the single request. The observed ratio range was 1.056x–1.293x, so one sample exceeded 1.2x.
+
+There were six progressive requests (planning plus five batches) versus one comparison request. Query counts were 2 for planning, 18 for each batch, 18 for the single request, and 92 total across progressive requests.
+
+## Real-volume performance sweep
+
+The Overview page also requests `projection=charts`. This omits only
+`results[].tracked_in_app` and `results[].current_polyp_state`, which no Overview
+consumer reads. The existing response for clients without the flag is unchanged.
+Neither flag changes history, chart points, temperature tooltips, movement or
+lifecycle markers, or weekly planning.
+
+### Run the synthetic regression scenario
+
+From the repository root, use a **new disposable PostgreSQL 18 cluster** and the
+repository's Python environment (`uv sync --frozen`). The following commands
+assume the PostgreSQL binaries are on `PATH`. Use an unused port 55439 and never
+substitute an existing cluster or database. The harness disables dotenv, checks
+that the loopback server uses `.venv/overview-pg`, and will not reseed a populated
+fixture. `--seed` runs the full migration graph with the synthetic cluster's
+required roles before inserting the fixture and marks `subculture_qa` with the
+`polypbase-overview-benchmark:v1` database comment required by the read-only
+measurement command. The command checks the database name and marker before any
+application-table query.
+
+```sh
+initdb -D .venv/overview-pg -A trust -U subculture_qa --no-locale -E UTF8
+pg_ctl -D .venv/overview-pg -l .venv/overview-pg.log -o '-p 55439 -h 127.0.0.1' -w start
+createdb -h 127.0.0.1 -p 55439 -U subculture_qa subculture_qa
+uv run --no-sync python scripts/benchmark_overview_volume.py --seed
+uv run --no-sync python scripts/benchmark_overview_volume.py --chart-projection --max-queries 18 --runs 5 --profile --explain
+uv run --no-sync python scripts/benchmark_overview_volume.py --progressive --max-queries 23 --runs 5
+pg_ctl -D .venv/overview-pg -m fast stop
+```
+
+On Windows, if the shell cleans up child processes on exit, run cluster startup,
+seed, sweeps and shutdown in one shell invocation. To compare revisions on the
+same fixture, create detached checkouts for `origin/main` and `79e00d6` and pass
+`--checkout <path>` on separate runs without `--seed` or `--chart-projection`.
+Compare `digest` for exact decoded legacy-response parity and `chart_digest` to
+compare the chart input across response formats. Budget 18 queries on this
+fixture for the chart response. Do not enforce the wall-clock results in CI.
+
+The fixture freezes the request on 2026-12-07 and creates 100 boxes in five
+zones, 25,800 weekly biological records from 2022, 23,600 confirmed historical
+readings with synthetic evidence, five setpoints, and 460 zone-day aggregates.
+It activates the historical reconstruction rule for that synthetic institution.
+Recent probe data follows `probe_collection.py`: one reading per minute per
+probe for 14 days (100,800 rows), with the preceding 78 days represented by
+15-minute buckets (37,440 rows), one probe per zone. The Overview endpoint
+uses `DailyTemperature`, not minute rows or buckets.
+
+### Measured results
+
+Medians of five in-process DRF requests on the same local PostgreSQL 18 fixture;
+SQL measures driver execution time. Total includes JSON rendering, not gzip,
+HTTP, network transfer, or the browser. Sizes are bytes (gzip level 6).
+
+| Request | Total (ms) | Queries | SQL (ms) | Other dispatch (ms) | JSON (ms) | Raw | Gzip |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `79e00d6` (before #149) | 3,955.0 | 21 | 2,686.4 | 1,200.6 | 64.8 | 5,991,155 | 510,878 |
+| `62a615e` (`origin/main`, #149) | 3,250.0 | 21 | 1,732.0 | 1,406.0 | 66.7 | 5,543,770 | 479,181 |
+| Revised code, same request | 1,033.5 | 21 | 264.3 | 744.7 | 67.7 | 5,543,770 | 479,181 |
+| Revised chart projection (page request) | 543.5 | 18 | 113.9 | 405.3 | 27.6 | 5,523,617 | 468,390 |
+
+- #149 improved the synthetic median and payload size. It did not remove the
+  separate reconstruction query's latest-stay lookup: PostgreSQL executed it
+  23,600 times in the baseline plan (~1.54 s for that query). The revised batch
+  checks for foreign candidates once and runs exact attribution only for them;
+  the correlated branch did not execute on this fixture. No index or migration
+  was needed. Existing foreign-stay rules still apply.
+- Profiling attributed about 0.67 s to building record periods before the
+  change versus 0.30 s with the chart projection. Bounded day/week lookups
+  replace scanning the whole history for each record. Windowed reads aggregate
+  the preceding record date in SQL rather than loading and building periods
+  for records older than the window. Django queryset evaluation (including SQL
+  and materialization) went from 1.73 s to 0.41 s under the profiler. Serializer
+  representation was about 0.12 s in both profiles; JSON rendering is separate.
+- The chart projection removes three current-state reads, including a query
+  that sorted 25,800 rows to return 100. The original request's decoded
+  response matched exactly; chart-input digests matched across all four runs.
+
+Product alternatives, **not enabled** (three-run medians after the change):
+
+| Alternative | Total | Raw / gzip bytes | Change to the experience |
+|---|---:|---:|---|
+| Three-month history only | 419 ms (125 ms faster) | 1,096,461 / 51,337 | Removes older biological chart points from the initial response |
+| One-month history only | 385 ms (158 ms faster) | 909,490 / 44,020 | Also shortens the initial history period |
+| Planning-only first response | 4 ms (539 ms faster) | 10,553 / 641 | Lower bound for a progressive design; excludes fetching and rendering the graphs |
+
+The reported live 26.6 s was not reproduced in the synthetic sweep. Database
+size outside the fixture, institution history distribution, HTTP compression,
+network transfer, and browser behavior are not inferred from these numbers.
+
+### Measure an existing local copy without exporting rows
+
+The product owner can run this from the checkout configured for the local
+PostgreSQL copy, using an existing active user ID authorized for the chosen
+organization. Replace the numeric examples with local IDs. Omit
+`--chart-projection` to replay the original request instead.
+
+```sh
+uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --chart-projection
+```
+
+To measure the progressive requests on the same authorized local copy, run this
+exact command with the owner's local user and organization IDs:
+
+```sh
+uv run python backend/manage.py benchmark_overview --user-id 123 --organization-id 456 --progressive
+```
+
+The progressive mode compares the single chart projection with the planning
+response and visible-first batches, including the temperature series each batch
+returns. It reports per-request query counts and total server time without
+printing response data. This command was not run as part of this change.
+
+This command does not create a session or make writes. It accepts only two
+targets: the PR's synthetic `subculture_qa` database with its fixture-written
+marker, or a database ending in `_prodcopy` that passes the existing PR #90
+local marker-file, server-comment, and system-identifier check. It keeps the
+production-signature refusal and requires direct loopback PostgreSQL plus a
+verified local server and `postmaster.pid`. Unmarked local databases, remote
+hosts, and forwarded connections are refused before looking up a user or
+querying application tables. It prints only request, SQL, rendering and gzip
+timings, request query count, and sizes. The count excludes local-server proof,
+target verification, and user lookup. Do not run it on a VM or production.
 
 ## Weekly planning
 

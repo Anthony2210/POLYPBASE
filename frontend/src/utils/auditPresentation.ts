@@ -1,4 +1,6 @@
 import type { TranslationKey, Translator } from '../i18n';
+import type { PlannedWeekday } from '../types';
+import { formatWeekdayName } from './weekday';
 import type {
   AuditBusinessDetails,
   AuditChanges,
@@ -535,6 +537,15 @@ export function getAuditBoxSummaryParts(
             template.slice(placeholderIndex + '{box}'.length),
           ];
     }
+  } else if (getAuditPlannedWeekdayChange(entry, t)) {
+    const template = t('auditSummaryPlannedWeekday');
+    const placeholderIndex = template.indexOf('{code}');
+    return placeholderIndex < 0
+      ? null
+      : [
+          template.slice(0, placeholderIndex),
+          template.slice(placeholderIndex + '{code}'.length),
+        ];
   } else if (details?.type === 'box_status') {
     if (details.transition?.to === 'inactive')
       key = 'auditInlineBoxDeactivated';
@@ -736,7 +747,13 @@ export function getAuditInlineBusinessItems(
       isManualEnvironmentDescription(description);
     const entries = [
       ...Object.entries(content.changes ?? {}).filter(
-        ([key]) => !isAuditNoteField(key),
+        ([key]) =>
+          !isAuditNoteField(key) &&
+          !(
+            key === 'planned_weekday' &&
+            entry &&
+            getAuditPlannedWeekdayChange(entry, t)
+          ),
       ),
       ...Object.entries(content.values ?? {}).filter(
         ([key]) =>
@@ -849,10 +866,36 @@ function getDnaAuditEvidence(value: unknown): string | null {
   return typeof url === 'string' ? url : null;
 }
 
+export function getAuditPlannedWeekdayChange(
+  entry: AuditEntryLike,
+  t: Translator,
+): { before: string; after: string } | null {
+  if (!(entry.description || '').startsWith('Box planned weekday updated: '))
+    return null;
+  const details = entry.business_details;
+  if (!details || !('changes' in details)) return null;
+  const change = getAuditValueChange(details.changes?.planned_weekday);
+  if (!change) return null;
+  const formatDay = (value: unknown) => {
+    if (value == null || value === '') return t('plannedWeekdayValueNone');
+    if (typeof value !== 'number' || value < 1 || value > 7) return null;
+    return formatWeekdayName(value as PlannedWeekday, t.language);
+  };
+  const before = formatDay(change.before);
+  const after = formatDay(change.after);
+  if (before == null || after == null) return null;
+  return { before, after };
+}
+
 export function getAuditBusinessSummary(
   entry: AuditEntryLike,
   t: Translator,
 ): string {
+  const plannedWeekdayChange = getAuditPlannedWeekdayChange(entry, t);
+  if (plannedWeekdayChange) {
+    const code = entry.description.split(': ').slice(1).join(': ');
+    return fillTemplate(t('auditSummaryPlannedWeekday'), { code });
+  }
   const dnaSummary = getDnaAuditSummary(entry, t);
   if (dnaSummary) return dnaSummary;
   const description = (entry.description || '').trim();

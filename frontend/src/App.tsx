@@ -32,10 +32,16 @@ import {
 import type { AdminSectionKey } from './components/AdminView';
 import {
   adminSpeciesPath,
+  legacySpeciesAdminRedirect,
   type AdminSpeciesTarget,
-  boxSpeciesTarget,
 } from './utils/speciesCatalog';
+import {
+  memberSpeciesPath,
+  memberSpeciesStrainBoxesPath,
+  parseMemberSpeciesPath,
+} from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
+import { decodeOverviewPageResponse } from './api/overview';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -78,9 +84,12 @@ import type {
   CurrentPolypState,
   ExportOptions,
   LineageGraph,
+  LabelBoxItem,
   Organization,
   OverviewResponse,
   OverviewBox,
+  OverviewChartBatchResponse,
+  OverviewPageResponse,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -99,6 +108,7 @@ import type {
 } from './types/admin';
 import { getAccountMemberRoleLabel } from './utils/accountMembers';
 import {
+  userCanAccessAdministration,
   userCanCreateBoxes,
   userCanWriteLabData,
   userHasAdminRole,
@@ -126,6 +136,7 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
+import { PROFILE_ACTIONS_PATH } from './utils/personalActions';
 import {
   PHONE_NAVIGATION_ITEMS,
   type PhoneDestination,
@@ -143,6 +154,7 @@ const AdminView = lazy(() => import('./components/AdminView'));
 const ExportsView = lazy(() => import('./components/ExportsView'));
 const LabelsView = lazy(() => import('./components/LabelsView'));
 const OverviewView = lazy(() => import('./components/OverviewView'));
+const SpeciesPage = lazy(() => import('./components/SpeciesPage'));
 const ZoneDetailPage = lazy(() =>
   import('./components/ZonesView').then((module) => ({
     default: module.ZoneDetailPage,
@@ -216,6 +228,12 @@ type MutationRefreshRecovery = (() => Promise<void>) & {
   isFresh?: () => boolean;
 };
 
+type ZoneOccupancy = Record<number, { active: number; total: number }>;
+type RouteCollection =
+  | { kind: 'labels'; boxes: LabelBoxItem[] }
+  | { kind: 'occupancy'; counts: ZoneOccupancy }
+  | { kind: 'error' };
+
 type AppData = {
   boxes: BoxItem[];
   boxDetails: Record<number, BoxDetail>;
@@ -226,19 +244,10 @@ type AppData = {
   profile: UserProfile | null;
 };
 
-const OVERVIEW_PATH = '/api/overview/active-boxes/?months=3&history=full';
-
-function withOverviewHistory(overview: OverviewResponse): OverviewResponse {
-  return {
-    ...overview,
-    results: overview.results.map((box) => ({
-      ...box,
-      history_start_date: overview.history_start_date,
-      history_end_date: overview.history_end_date,
-      history_complete: overview.complete_history === true,
-    })),
-  };
-}
+const OVERVIEW_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&planning_only=1&projection=page';
+const OVERVIEW_CHART_BATCH_PATH =
+  '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts&chart_batch=1';
 
 type ApplicationError = {
   message: string;
@@ -258,12 +267,14 @@ type RouteState = {
   zoneHistoryDirection?: 'arrival' | 'departure';
   adminSection?: AdminSectionKey;
   adminSpecies?: AdminSpeciesTarget | null;
+  // Member-facing species page (/species/<id>), outside /administration.
+  speciesId?: number | null;
 };
 
 const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
   accounts: '/administration/team',
   inventory: '/administration/box-inventory',
-  species: '/administration/species-strains',
+  species: '/administration/species',
   environment: '/administration/laboratory',
   transfers: '/administration/transfers',
   history: '/administration/history',
@@ -273,7 +284,7 @@ const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
 // used by the institution without a profile (read-only).
 function parseAdminSpeciesPath(pathname: string): AdminSpeciesTarget | null {
   const match = pathname.match(
-    /^\/administration\/species-strains\/(?:(historical)\/)?(\d+)\/?$/,
+    /^\/administration\/species\/(?:(historical)\/)?(\d+)\/?$/,
   );
   if (!match) return null;
   const id = Number(match[2]);
@@ -290,6 +301,7 @@ const desktopTabs: TabId[] = [
   'zones',
   'exports',
   'labels',
+  'admin',
   'profile',
 ];
 
@@ -321,10 +333,20 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
+  const [routeCollection, setRouteCollection] = useState<{
+    key: string;
+    value: RouteCollection;
+  } | null>(null);
+  const [routeCollectionAttempt, setRouteCollectionAttempt] = useState(0);
   const [isPhoneQrOpen, setIsPhoneQrOpen] = useState(false);
   const [isCreateBoxOpen, setIsCreateBoxOpen] = useState(false);
   // New Box form opened from an Administration Strain context.
   const [adminBoxStrainId, setAdminBoxStrainId] = useState<number | null>(null);
+  const [adminSpeciesBoxVersion, setAdminSpeciesBoxVersion] = useState(0);
+  // New Box form opened from a member-facing species page Strain context.
+  const [speciesBoxStrainId, setSpeciesBoxStrainId] = useState<number | null>(
+    null,
+  );
   // Values carried over when the history sends the user to correct a
   // measurement; consumed once by the box sheet, then cleared.
   const [measurementPrefill, setMeasurementPrefill] =
@@ -394,6 +416,7 @@ export default function App() {
   const activeTab = route.tab;
   const isBoxRoute =
     route.boxCode != null || route.boxId != null || route.globalBoxId != null;
+  const isSpeciesRoute = route.speciesId != null;
   const isZoneRoute = activeTab === 'zones' && route.zoneId != null;
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
@@ -401,7 +424,8 @@ export default function App() {
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const isTabletLayout = useIsTabletLayout();
-  const recentBoxLimit = useRecentBoxLimit();
+  const mobileRecentBoxLimit = useRecentBoxLimit();
+  const recentBoxLimit = isPhoneLayout ? mobileRecentBoxLimit : 3;
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
     getStoredSidebarCollapsed(),
   );
@@ -419,6 +443,12 @@ export default function App() {
   // The tablet rail is always icon-only, so it hides labels just like the collapsed desktop sidebar.
   const isNavLabelHidden = isEffectiveCollapsed || isTabletLayout;
   const hasAdminRole = userHasAdminRole(data.profile, activeOrganizationId);
+  const canUseAdmin = userCanAccessAdministration(
+    data.profile,
+    activeOrganizationId,
+  );
+  const isAdministrationPath =
+    window.location.pathname.startsWith('/administration');
   const canCreateBox = userCanCreateBoxes(data.profile);
 
   useEffect(() => {
@@ -431,7 +461,7 @@ export default function App() {
     if (activeTab !== 'admin' || isBoxRoute || !isDesktopApp)
       setAdminBoxStrainId(null);
   }, [activeTab, isBoxRoute, isPhoneLayout, isDesktopApp]);
-  const canUseAdmin = hasAdminRole;
+
   const navigationPolicyRef = useRef({ isDesktopApp, canUseAdmin });
   navigationPolicyRef.current = { isDesktopApp, canUseAdmin };
 
@@ -448,20 +478,32 @@ export default function App() {
     : route.zoneBoxes
       ? 'boxes'
       : 'detail';
-  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${route.boxCode ?? route.boxId ?? route.globalBoxId ?? 'list'}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
+  const routeSubject =
+    route.boxCode ??
+    route.boxId ??
+    route.globalBoxId ??
+    (route.speciesId != null ? `species-${route.speciesId}` : 'list');
+  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
   const brandOrganizationName = getBrandOrganizationName(data.profile, t);
   const selectableOrganizations = useMemo(
     () => getSelectableOrganizations(data.profile),
     [data.profile],
   );
+  const canChooseAdminOrganization =
+    needsOrganizationChoice &&
+    selectableOrganizations.some(({ id }) =>
+      userCanAccessAdministration(data.profile, id),
+    );
   const activeOrganization = useMemo(
     () => getOrganizationById(data.profile, activeOrganizationId),
     [activeOrganizationId, data.profile],
   );
   const availableTabs = useMemo(() => {
     if (!isDesktopApp) return labTabs;
-    return desktopTabs;
-  }, [isDesktopApp]);
+    return canUseAdmin
+      ? desktopTabs
+      : desktopTabs.filter((tab) => tab !== 'admin');
+  }, [canUseAdmin, isDesktopApp]);
 
   const operationGeneration = organizationRequestGenerationRef.current;
 
@@ -1088,6 +1130,15 @@ export default function App() {
 
         updateNavigationOrganization(resolvedOrganizationId);
         setNeedsOrganizationChoice(false);
+        // Publish the scoped profile before slower workspace reads so the
+        // first desktop menu already reflects the institution's permissions.
+        setData((current) => ({
+          ...current,
+          profile: setProfileActiveOrganization(
+            profile,
+            resolvedOrganizationId,
+          ),
+        }));
 
         const { zoneRead, ...nextData } = await fetchScopedData(
           profile,
@@ -1213,6 +1264,56 @@ export default function App() {
     [activeOrganizationId, operationGeneration],
   );
 
+  const loadOverviewChartBatch = useCallback(
+    async (
+      boxIds: number[],
+      signal: AbortSignal,
+      knownZoneIds: number[],
+      referenceDate: string,
+    ) => {
+      const query = new URLSearchParams({
+        box_ids: boxIds.join(','),
+        known_zone_ids: knownZoneIds.join(','),
+        reference_date: referenceDate,
+      });
+      const isCurrent = () =>
+        !signal.aborted &&
+        operationGeneration === organizationRequestGenerationRef.current;
+      try {
+        const response = await apiGet<OverviewChartBatchResponse>(
+          `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
+          { signal },
+        );
+        if (!isCurrent()) throw new Error('Overview request was superseded.');
+        return response;
+      } catch (requestError) {
+        if (
+          isCurrent() &&
+          requestError instanceof ApiError &&
+          requestError.status === 400 &&
+          requestError.data != null &&
+          typeof requestError.data === 'object' &&
+          'reference_date' in requestError.data
+        ) {
+          const planning = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
+            cache: 'no-store',
+            signal,
+          });
+          if (planning.history_end_date !== referenceDate) {
+            setData((current) =>
+              isCurrent() &&
+              current.overview?.history_end_date === referenceDate
+                ? { ...current, overview: decodeOverviewPageResponse(planning) }
+                : current,
+            );
+          }
+        }
+        throw requestError;
+      }
+    },
+    [operationGeneration],
+  );
+
   useEffect(() => {
     if (
       isLoginRoute ||
@@ -1231,11 +1332,11 @@ export default function App() {
 
     async function loadOverview() {
       try {
-        const overview = await apiGet<OverviewResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         setData((current) => ({
           ...current,
-          overview: withOverviewHistory(overview),
+          overview: decodeOverviewPageResponse(overview),
         }));
       } catch (requestError) {
         if (!isCurrentRequest()) return;
@@ -1258,15 +1359,65 @@ export default function App() {
     needsOrganizationChoice,
   ]);
 
+  const routeCollectionKind =
+    activeTab === 'labels'
+      ? 'labels'
+      : activeTab === 'zones' && !route.zoneBoxes && !route.zoneHistory
+        ? 'occupancy'
+        : null;
+  const routeCollectionKey =
+    !isLoginRoute &&
+    !isLoading &&
+    !needsOrganizationChoice &&
+    activeOrganizationId != null &&
+    data.profile &&
+    routeCollectionKind
+      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}:${routeCollectionAttempt}`
+      : null;
+  const currentRouteCollection =
+    routeCollection?.key === routeCollectionKey ? routeCollection.value : null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The key identifies the scope, language (for labels) and retry; box changes invalidate both projections.
+  useEffect(() => {
+    setRouteCollection(null);
+    if (!routeCollectionKey) return;
+    let current = true;
+    const generation = organizationRequestGenerationRef.current;
+    const publish = (value: RouteCollection) => {
+      if (current && generation === organizationRequestGenerationRef.current)
+        setRouteCollection({ key: routeCollectionKey, value });
+    };
+    if (routeCollectionKind === 'labels') {
+      void fetchAllPages<LabelBoxItem>(
+        `/api/boxes/?view=labels&limit=${BOX_LIST_LIMIT}`,
+        undefined,
+        true,
+      ).then(
+        (boxes) => publish({ kind: 'labels', boxes }),
+        () => publish({ kind: 'error' }),
+      );
+    } else {
+      void getOperationRequests(generation)
+        .apiGet<ZoneOccupancy>('/api/boxes/?view=occupancy', true)
+        .then(
+          (counts) => publish({ kind: 'occupancy', counts }),
+          () => publish({ kind: 'error' }),
+        );
+    }
+    return () => {
+      current = false;
+    };
+  }, [routeCollectionKey, data.boxes]);
+
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const hasSearch = search.trim() !== '';
   const needsBoxCollection = needsFullBoxCollection({
     activeTab,
     isBoxRoute,
     hasSearch,
-    zoneId: route.zoneId,
-    zoneHistory: route.zoneHistory,
+    zoneBoxes: route.zoneBoxes,
     adminSection: route.adminSection,
+    isAdminSpeciesDetail: route.adminSpecies != null,
     isAdminAvailable: canUseAdmin && isDesktopApp,
   });
 
@@ -1743,6 +1894,13 @@ export default function App() {
     navigateTo({ tab, boxCode: null, boxId: null }, paths[tab]);
   }
 
+  function openProfileActions() {
+    navigateTo(
+      { tab: 'profile', boxCode: null, boxId: null },
+      PROFILE_ACTIONS_PATH,
+    );
+  }
+
   function openScannedBox(boxId: number) {
     setIsTabletScannerOpen(false);
     openBox(boxId);
@@ -1766,6 +1924,18 @@ export default function App() {
       },
       adminSpeciesPath(target),
     );
+  }
+
+  // Member-facing species page (/species/<id>): every active member, every device.
+  function openSpecies(speciesId: number) {
+    navigateTo(
+      { tab: 'pilotage', boxCode: null, boxId: null, speciesId },
+      memberSpeciesPath(speciesId),
+    );
+  }
+
+  function closeSpeciesPage() {
+    goBack('/');
   }
 
   function closeAdminSpecies() {
@@ -1798,27 +1968,44 @@ export default function App() {
     if (!isPhoneLayout) setIsPhoneQrOpen(false);
   }, [isPhoneLayout]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The guard redirects only when the active tab becomes unavailable; replaceRoute is stable and idempotent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Run the navigation guard for route and device changes before the view paints.
   useLayoutEffect(() => {
-    if (activeTab === 'admin' && !isDesktopApp) {
+    if (
+      isAdministrationPath &&
+      (!isDesktopApp ||
+        (data.profile
+          ? !canUseAdmin && !canChooseAdminOrganization
+          : error !== null))
+    ) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
       return;
     }
-    if (isLoading || !data.profile) return;
-    if (
-      availableTabs.includes(activeTab) ||
-      (activeTab === 'admin' && canUseAdmin && isDesktopApp)
-    )
+    const legacySpeciesPath = legacySpeciesAdminRedirect(
+      window.location.pathname,
+    );
+    if (route.tab === 'admin' && canUseAdmin && legacySpeciesPath) {
+      replaceRoute(
+        { tab: 'admin', boxCode: null, boxId: null, adminSection: 'species' },
+        legacySpeciesPath,
+        true,
+      );
       return;
+    }
+    if (isLoading || !data.profile) return;
+    if (availableTabs.includes(activeTab)) return;
 
     replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
   }, [
     activeTab,
     availableTabs,
     canUseAdmin,
+    canChooseAdminOrganization,
     data.profile,
+    error,
+    isAdministrationPath,
     isDesktopApp,
     isLoading,
+    route,
   ]);
 
   useEffect(() => {
@@ -2187,16 +2374,20 @@ export default function App() {
     );
     assertCurrent();
     const publication = commit(boxId);
-    publication.setData((current) => ({
-      ...mergeBoxDetail(current, detail),
-      overview: null,
-    }));
-    await refreshAfterMutation(
-      () => refreshBoxAfterMeasurement(boxId),
-      assertCurrent,
-      publication.isCurrent,
-    );
-    assertCurrent();
+    publication.setData((current) => {
+      const cached = current.boxDetails[boxId];
+      const planned_weekday = detail.planned_weekday;
+      return {
+        ...current,
+        boxes: current.boxes.map((box) =>
+          box.id === boxId ? { ...box, planned_weekday } : box,
+        ),
+        boxDetails: cached
+          ? { ...current.boxDetails, [boxId]: { ...cached, planned_weekday } }
+          : current.boxDetails,
+        overview: null,
+      };
+    });
   }
 
   async function updateOverviewPlanning(
@@ -2247,8 +2438,8 @@ export default function App() {
                   ...byId.get(box.id),
                 })),
               }
-            : withOverviewHistory(
-                await apiGet<OverviewResponse>(OVERVIEW_PATH, true),
+            : decodeOverviewPageResponse(
+                await apiGet<OverviewPageResponse>(OVERVIEW_PATH, true),
               );
         // Another mutation can invalidate the Overview while this read is pending.
         setData((current) =>
@@ -2372,6 +2563,38 @@ export default function App() {
     const detail = result.box;
     const publication = commit(detail.id);
 
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      boxes: upsertBoxes(current.boxes, [detail]),
+      overview: null,
+      exportOptions: null,
+    }));
+    await publication.reconcile();
+    assertCurrent();
+    return detail;
+  }
+
+  // Box creation from a member-facing species page ("Nouvelle boîte" on a
+  // strain): member-level write path scoped to the species and strain, with
+  // the server-side role check. It reuses the ordinary creation service, so
+  // the request_id stays idempotent and the automatic resolve keeps working.
+  async function createBoxFromStrain(
+    speciesId: number,
+    strainId: number,
+    payload: BoxCreationIntent,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    // The strain-scoped endpoint takes the plain creation payload; the
+    // recovery token belongs to the intents flow, not to this route.
+    const { resume_token: _resumeToken, ...body } = payload;
+    const detail = await apiPost<BoxDetail>(
+      memberSpeciesStrainBoxesPath(speciesId, strainId),
+      body,
+    );
+    assertCurrent();
+    const publication = commit(detail.id);
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
@@ -2942,6 +3165,12 @@ export default function App() {
     );
   }
 
+  if (
+    isAdministrationPath &&
+    (!isDesktopApp || (!canUseAdmin && !canChooseAdminOrganization))
+  )
+    return null;
+
   if (needsOrganizationChoice && data.profile) {
     return (
       <>
@@ -2957,28 +3186,35 @@ export default function App() {
     );
   }
 
-  if (activeTab === 'admin' && !isDesktopApp) return null;
-
   // Routes that need every box wait for the list on their own, so the rest of
   // the application stays usable while it loads or if it fails.
   const isBoxCollectionLoading =
     !isBoxCollectionReady && boxCollection.status !== 'error';
   const requestBoxCollectionRetry = () =>
     void requestBoxCollection({ retry: true });
+  const renderCollectionError = (retry: () => void) => (
+    <section className="login-notice" role="alert">
+      <h2>{t('pageLoadErrorTitle')}</h2>
+      <p>{t('boxCollectionLoadError')}</p>
+      <button className="secondary-button" type="button" onClick={retry}>
+        {t('commonTryAgain')}
+      </button>
+    </section>
+  );
   const boxCollectionError =
-    boxCollection.status === 'error' ? (
-      <section className="login-notice" role="alert">
-        <h2>{t('pageLoadErrorTitle')}</h2>
-        <p>{t('boxCollectionLoadError')}</p>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={requestBoxCollectionRetry}
-        >
-          {t('commonTryAgain')}
-        </button>
-      </section>
-    ) : null;
+    boxCollection.status === 'error'
+      ? renderCollectionError(requestBoxCollectionRetry)
+      : null;
+  const routeCollectionError =
+    currentRouteCollection?.kind === 'error'
+      ? renderCollectionError(() =>
+          setRouteCollectionAttempt((attempt) => attempt + 1),
+        )
+      : null;
+  const zoneOccupancy =
+    currentRouteCollection?.kind === 'occupancy'
+      ? currentRouteCollection.counts
+      : null;
 
   const brandIdentity = (
     <>
@@ -3017,7 +3253,7 @@ export default function App() {
           {isOrganizationMenuOpen && selectableOrganizations.length > 1 ? (
             <div className="organization-menu" role="menu">
               <p className="organization-menu-title">
-                {t('organizationMenuTitle')}
+                {t('commonWorkingInstitution')}
               </p>
               {selectableOrganizations.map((organization) => {
                 const role = getMembershipRoleLabel(
@@ -3065,40 +3301,42 @@ export default function App() {
           </button>
         ) : null}
 
-        <nav className="tabbar" aria-label={t('mainNavigation')}>
-          {availableTabs.map((tab) => {
-            const label = t(tab);
-            return (
-              <button
-                key={tab}
-                className={
-                  tab === activeTab
-                    ? `tab tab-${tab} is-active`
-                    : `tab tab-${tab}`
-                }
-                type="button"
-                aria-label={isNavLabelHidden ? label : undefined}
-                title={isNavLabelHidden ? label : undefined}
-                onClick={() => openTab(tab)}
-              >
-                {isDesktopApp || isTabletLayout ? (
-                  <span className="tab-icon-slot" aria-hidden="true">
-                    <PolypbaseIcon
-                      name={
-                        tab === 'labels' && isTabletLayout
-                          ? 'label-qr'
-                          : TAB_ICONS[tab]
-                      }
-                      size={isTabletLayout ? 22 : 19}
-                      className="tab-icon"
-                    />
-                  </span>
-                ) : null}
-                <span className="tab-label">{label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {!isDesktopApp || data.profile ? (
+          <nav className="tabbar" aria-label={t('mainNavigation')}>
+            {availableTabs.map((tab) => {
+              const label = t(tab);
+              return (
+                <button
+                  key={tab}
+                  className={
+                    tab === activeTab
+                      ? `tab tab-${tab} is-active`
+                      : `tab tab-${tab}`
+                  }
+                  type="button"
+                  aria-label={isNavLabelHidden ? label : undefined}
+                  title={isNavLabelHidden ? label : undefined}
+                  onClick={() => openTab(tab)}
+                >
+                  {isDesktopApp || isTabletLayout ? (
+                    <span className="tab-icon-slot" aria-hidden="true">
+                      <PolypbaseIcon
+                        name={
+                          tab === 'labels' && isTabletLayout
+                            ? 'label-qr'
+                            : TAB_ICONS[tab]
+                        }
+                        size={isTabletLayout ? 22 : 19}
+                        className="tab-icon"
+                      />
+                    </span>
+                  ) : null}
+                  <span className="tab-label">{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        ) : null}
 
         {isPhoneLayout ? (
           <PhoneBottomNavigation
@@ -3136,6 +3374,7 @@ export default function App() {
         {demoBanner}
         {!isBoxRoute &&
         !isZoneRoute &&
+        !isSpeciesRoute &&
         activeTab !== 'overview' &&
         !(
           activeTab === 'admin' &&
@@ -3146,10 +3385,15 @@ export default function App() {
             className={
               activeTab === 'pilotage'
                 ? 'page-heading pilotage-page-heading'
-                : 'page-heading'
+                : activeTab === 'admin'
+                  ? 'page-heading admin-page-heading'
+                  : 'page-heading'
             }
           >
             <h1>{getTitle(activeTab, t)}</h1>
+            {activeTab === 'admin' && data.profile?.active_organization ? (
+              <span>{data.profile.active_organization.name}</span>
+            ) : null}
             {activeTab === 'pilotage' && !isPhoneLayout && canCreateBox ? (
               <button
                 className="secondary-button button-icon-label pilotage-create-action"
@@ -3250,6 +3494,7 @@ export default function App() {
                   }
                   onOpenBox={openBox}
                   onOpenZone={openZone}
+                  onOpenSpecies={openSpecies}
                   onAddQrLabel={addQrLabelToSelection}
                   onBack={closeBoxPage}
                   onOpenQrLabelSelection={openQrLabelSelection}
@@ -3258,7 +3503,25 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'pilotage' && !isBoxRoute && (
+              {isSpeciesRoute && route.speciesId != null && (
+                <SpeciesPage
+                  key={`${activeOrganizationId ?? 'none'}:${route.speciesId}`}
+                  speciesId={route.speciesId}
+                  organizationId={activeOrganizationId ?? -1}
+                  language={language}
+                  onOpenBox={openBox}
+                  onOpenZone={openZone}
+                  onCreateBox={
+                    canCreateBox
+                      ? (strainId) => setSpeciesBoxStrainId(strainId)
+                      : undefined
+                  }
+                  onBack={closeSpeciesPage}
+                  t={t}
+                />
+              )}
+
+              {activeTab === 'pilotage' && !isBoxRoute && !isSpeciesRoute && (
                 <PilotageView
                   activeOrganizationId={activeOrganizationId}
                   boxes={data.boxes}
@@ -3284,19 +3547,20 @@ export default function App() {
                   onRequestOptions={() => setExportOptionsRequested(true)}
                   onSearch={setSearch}
                   onSelectBox={openBox}
+                  onOpenZone={openZone}
+                  onOpenProfileActions={openProfileActions}
+                  onOpenOverview={() => openTab('overview')}
+                  zones={data.zones}
                   t={t}
                 />
               )}
 
               {activeTab === 'overview' && (
                 <OverviewView
-                  key={activeOrganizationId}
+                  key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
                   loadHistory={loadOverviewHistory}
+                  loadChartBatch={loadOverviewChartBatch}
                   institutionName={activeOrganization?.name ?? ''}
-                  speciesTarget={(id) =>
-                    boxSpeciesTarget(canUseAdmin && isDesktopApp, id)
-                  }
-                  onOpenSpecies={openAdminSpecies}
                   onQuickSavePlanning={
                     hasAdminRole && isDesktopApp
                       ? updateOverviewPlanning
@@ -3311,6 +3575,7 @@ export default function App() {
                   language={language}
                   onSelectBox={openBox}
                   onOpenZone={openZone}
+                  onOpenSpecies={openSpecies}
                   t={t}
                 />
               )}
@@ -3330,46 +3595,52 @@ export default function App() {
                       onOpenBox={openBox}
                       t={t}
                     />
-                  ) : boxCollectionError ? (
-                    boxCollectionError
                   ) : route.zoneBoxes ? (
-                    <ZoneBoxesPage
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
-                      language={language}
-                      zone={selectedZone}
-                      onBack={() => closeZoneSubview(route.zoneId as number)}
-                      onOpenBox={openBox}
-                      t={t}
-                    />
+                    (boxCollectionError ?? (
+                      <ZoneBoxesPage
+                        boxes={data.boxes}
+                        isLoading={isLoading || isBoxCollectionLoading}
+                        language={language}
+                        zone={selectedZone}
+                        onBack={() => closeZoneSubview(route.zoneId as number)}
+                        onOpenBox={openBox}
+                        t={t}
+                      />
+                    ))
                   ) : (
-                    <ZoneDetailPage
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
-                      language={language}
-                      zone={selectedZone}
-                      canRecordManualTemperature={userCanWriteLabData(
-                        data.profile,
-                        selectedZone?.organization.id ?? -1,
-                      )}
-                      onBack={closeZonePage}
-                      onOpenBox={openBox}
-                      onOpenBoxes={openZoneBoxes}
-                      onOpenHistory={openZoneHistory}
-                      onRecordManualSalinity={recordManualSalinity}
-                      onRefreshZoneSalinityCapability={
-                        refreshZoneSalinityCapability
-                      }
-                      onRecordManualTemperature={recordManualTemperature}
-                      onUpdateManualSalinity={updateManualSalinity}
-                      t={t}
-                    />
+                    (routeCollectionError ?? (
+                      <ZoneDetailPage
+                        boxCount={
+                          route.zoneId == null
+                            ? 0
+                            : (zoneOccupancy?.[route.zoneId]?.total ?? 0)
+                        }
+                        isLoading={isLoading || zoneOccupancy == null}
+                        language={language}
+                        zone={selectedZone}
+                        canRecordManualTemperature={userCanWriteLabData(
+                          data.profile,
+                          selectedZone?.organization.id ?? -1,
+                        )}
+                        onBack={closeZonePage}
+                        onOpenBox={openBox}
+                        onOpenBoxes={openZoneBoxes}
+                        onOpenHistory={openZoneHistory}
+                        onRecordManualSalinity={recordManualSalinity}
+                        onRefreshZoneSalinityCapability={
+                          refreshZoneSalinityCapability
+                        }
+                        onRecordManualTemperature={recordManualTemperature}
+                        onUpdateManualSalinity={updateManualSalinity}
+                        t={t}
+                      />
+                    ))
                   )
                 ) : (
-                  (boxCollectionError ?? (
+                  (routeCollectionError ?? (
                     <ZonesView
-                      boxes={data.boxes}
-                      isLoading={isLoading || isBoxCollectionLoading}
+                      occupancy={zoneOccupancy ?? {}}
+                      isLoading={isLoading || zoneOccupancy == null}
                       zones={data.zones}
                       onOpenZone={openZone}
                       t={t}
@@ -3385,12 +3656,15 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'admin' && isDesktopApp && (
+              {activeTab === 'admin' && isDesktopApp && canUseAdmin && (
                 <AdminView
                   activeOrganizationId={activeOrganizationId}
                   activeSection={route.adminSection ?? 'accounts'}
+                  sectionPaths={ADMIN_SECTION_PATHS}
                   speciesTarget={route.adminSpecies ?? null}
+                  speciesBoxTableVersion={adminSpeciesBoxVersion}
                   onOpenSpecies={openAdminSpecies}
+                  onOpenMemberSpecies={openSpecies}
                   onCloseSpecies={closeAdminSpecies}
                   boxes={data.boxes}
                   boxCollectionStatus={boxCollection.status}
@@ -3439,7 +3713,11 @@ export default function App() {
                   presentation="modal"
                   profile={data.profile}
                   t={t}
-                  onCreateBox={createBox}
+                  onCreateBox={async (payload) => {
+                    const box = await createBox(payload);
+                    setAdminSpeciesBoxVersion((version) => version + 1);
+                    return box;
+                  }}
                   onResolveBoxCreation={resolveBoxCreation}
                   isOperationCurrent={() =>
                     operationGeneration ===
@@ -3453,11 +3731,51 @@ export default function App() {
                 />
               ) : null}
 
+              {isSpeciesRoute &&
+              canCreateBox &&
+              speciesBoxStrainId != null &&
+              route.speciesId != null ? (
+                <CreateBoxPanel
+                  key={`species:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${route.speciesId}:${speciesBoxStrainId}`}
+                  exportOptions={data.exportOptions}
+                  initialStrainId={speciesBoxStrainId}
+                  lockStrain
+                  isOpen
+                  isOptionsLoading={isExportOptionsLoading}
+                  presentation="modal"
+                  profile={data.profile}
+                  t={t}
+                  onCreateBox={(payload) =>
+                    createBoxFromStrain(
+                      route.speciesId as number,
+                      speciesBoxStrainId,
+                      payload,
+                    )
+                  }
+                  onResolveBoxCreation={resolveBoxCreation}
+                  isOperationCurrent={() =>
+                    operationGeneration ===
+                    organizationRequestGenerationRef.current
+                  }
+                  onOpenChange={(isOpen) => {
+                    if (!isOpen) setSpeciesBoxStrainId(null);
+                  }}
+                  onRequestOptions={() => setExportOptionsRequested(true)}
+                  onSelectBox={openBox}
+                />
+              ) : null}
+
               {activeTab === 'labels' &&
-                (boxCollectionError ?? (
+                (routeCollectionError ?? (
                   <LabelsView
-                    boxes={data.boxes}
-                    isLoading={isLoading || isBoxCollectionLoading}
+                    boxes={
+                      currentRouteCollection?.kind === 'labels'
+                        ? currentRouteCollection.boxes
+                        : []
+                    }
+                    isLoading={
+                      isLoading || currentRouteCollection?.kind !== 'labels'
+                    }
                     labels={getLabelsViewLabels(t)}
                     language={language}
                     profile={data.profile}
@@ -3477,11 +3795,9 @@ export default function App() {
                   language={language}
                   profile={data.profile}
                   activeOrganizationId={activeOrganizationId}
-                  canOpenAdmin={canUseAdmin && isDesktopApp}
                   onSelectOrganization={(organizationId) =>
                     void chooseOrganization(organizationId)
                   }
-                  onOpenAdmin={() => openTab('admin')}
                   onOpenBox={openBox}
                   onLogout={logoutCurrentUser}
                   onUpdateLanguage={updateLanguage}
@@ -3658,7 +3974,7 @@ function OrganizationChoiceScreen({
                   <strong>{organization.name}</strong>
                   <small>{roleLabel}</small>
                 </span>
-                <span aria-hidden="true">{t('organizationChoiceOpen')}</span>
+                <span aria-hidden="true">{t('commonOpen')}</span>
               </button>
             );
           })}
@@ -3851,6 +4167,8 @@ function isRecognizedAppPath(
       return false;
     if (['/', '/zones', '/overview', '/labels', '/profile'].includes(pathname))
       return true;
+    // The member-facing species page is available on every device, unlike Administration.
+    if (parseMemberSpeciesPath(pathname) !== null) return true;
     if (
       /^\/shared-boxes(?:\/(?:accept|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}))?\/?$/i.test(
         pathname,
@@ -3876,6 +4194,7 @@ function isRecognizedAppPath(
     return (
       pathname === '/administration' ||
       pathname === '/administration/' ||
+      legacySpeciesAdminRedirect(pathname) !== null ||
       parseAdminSpeciesPath(pathname) !== null ||
       Object.values(ADMIN_SECTION_PATHS).some(
         (sectionPath) =>
@@ -3924,6 +4243,17 @@ function getCurrentRoute(): RouteState {
         path.replace('/boxes/', '').replace(/\/$/, ''),
       ),
       boxId: null,
+    };
+  }
+
+  // Member-facing species page, parented under Pilotage like a box detail page.
+  const speciesRouteId = parseMemberSpeciesPath(path);
+  if (speciesRouteId !== null) {
+    return {
+      tab: 'pilotage',
+      boxCode: null,
+      boxId: null,
+      speciesId: speciesRouteId,
     };
   }
 
@@ -3987,6 +4317,15 @@ function getCurrentRoute(): RouteState {
       boxCode: null,
       boxId: null,
       adminSection: 'accounts',
+    };
+  }
+
+  if (legacySpeciesAdminRedirect(path) !== null) {
+    return {
+      tab: 'admin',
+      boxCode: null,
+      boxId: null,
+      adminSection: 'species',
     };
   }
 

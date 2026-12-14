@@ -311,7 +311,7 @@
   position: relative;
   display: grid;
   min-width: 0;
-  padding: 0 var(--space-3-5) var(--space-3);
+  padding: 0 var(--space-3-5) var(--space-2);
   align-content: start;
   gap: 0;
   border-radius: var(--radius-sm);
@@ -323,6 +323,20 @@
   gap: 0;
 }
 
+.overview-chart-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: var(--space-4);
+  gap: var(--space-half);
+  align-content: center;
+  justify-items: center;
+  color: var(--color-ink-soft);
+  text-align: center;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-sm);
+}
+
 .overview-mini-chart .bio-trend.is-compact {
   min-height: 0;
   align-self: start;
@@ -331,12 +345,11 @@
 .overview-box-summary > header {
   display: grid;
   margin-inline: calc(-1 * var(--space-3-5));
-  padding: var(--space-3) var(--space-3-5);
+  padding: var(--space-2) var(--space-3-5) 0;
   grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: center;
   gap: var(--space-3);
   background: var(--color-surface);
-  border-block-end: 1px solid var(--color-line);
   border-start-start-radius: var(--radius-sm);
   border-start-end-radius: var(--radius-sm);
 }
@@ -344,11 +357,35 @@
 .overview-box-identity {
   display: grid;
   min-width: 0;
+  padding: 0;
+  justify-self: stretch;
   justify-items: start;
-  gap: var(--space-half);
+  gap: var(--space-1);
+  color: inherit;
 }
 
-.overview-box-identity span,
+.overview-box-identity > .inventory-box-link {
+  min-height: 0;
+  line-height: var(--line-height-single);
+}
+
+.overview-box-code {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.overview-box-identity strong {
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-ui-100);
+  font-style: italic;
+  font-weight: var(--font-weight-heavy-strong);
+  line-height: var(--line-height-heading);
+  overflow-wrap: anywhere;
+}
+
 .overview-zone-label {
   color: var(--color-ink-soft);
   font-size: var(--font-size-ui-076);
@@ -366,18 +403,7 @@
 
 .overview-box-identity span {
   font-style: italic;
-}
-
-.overview-species-link {
-  color: var(--color-ink-soft);
-  font-style: italic;
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-half);
-}
-
-.overview-species-link:is(:hover, :focus-visible) {
-  color: var(--color-primary-hover);
-  text-decoration-color: currentColor;
+  line-height: var(--line-height-single);
 }
 
 .overview-box-summary-priority:not(.is-neutral) {
@@ -441,6 +467,10 @@
 }
 
 @media (min-width: 760px) and (max-width: 1180px) {
+  .overview-box-identity strong {
+    font-size: var(--font-size-ui-100);
+  }
+
   .overview-box-identity span,
   .overview-zone-label {
     font-size: var(--font-size-ui-078);

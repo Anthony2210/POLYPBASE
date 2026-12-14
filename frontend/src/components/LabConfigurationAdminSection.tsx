@@ -141,18 +141,21 @@ export default function LabConfigurationAdminSection({
   }
 
   return (
-    <section className="admin-section lab-configuration" id="admin-environment">
-      <div className="admin-section-heading account-management-heading section-title">
-        <div>
-          <h2>{t('adminLabLocationsTitle')}</h2>
-        </div>
+    <section
+      className="admin-section lab-configuration"
+      id="admin-environment"
+      aria-labelledby="admin-environment-title"
+    >
+      <h2 className="sr-only" id="admin-environment-title">
+        {t('adminLabLocationsTitle')}
+      </h2>
+      <div className="admin-section-toolbar">
         <button
           ref={addButtonRef}
-          className="admin-primary-action"
+          className="secondary-button"
           type="button"
           onClick={() => setIsCreating(true)}
         >
-          <PolypbaseIcon name="plus" size={18} />
           {t('adminLabAddLocation')}
         </button>
       </div>
@@ -605,7 +608,7 @@ export function LabLocationCreateDialog({
                 type="submit"
                 disabled={isSaving || !draft.name.trim()}
               >
-                {isSaving ? t('saving') : t('adminSaveZone')}
+                {isSaving ? t('saving') : t('commonSave')}
               </button>
             </footer>
           </form>
@@ -737,7 +740,7 @@ export function LabLocationEditRow({
               type="submit"
               disabled={isSaving || !draft.name.trim() || !form.hasChanges}
             >
-              {isSaving ? t('saving') : t('adminSaveZone')}
+              {isSaving ? t('saving') : t('commonSave')}
             </button>
           </form>
         </td>

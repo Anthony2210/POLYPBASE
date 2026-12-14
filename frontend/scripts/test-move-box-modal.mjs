@@ -1,4 +1,3 @@
-import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -89,7 +88,8 @@ function harness(overrides = {}) {
       });
     }
   }
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) =>
+    typeof type === 'function' ? type(props) : { type, props };
   function load(path, imports = {}) {
     const exports = {};
     const code = ts.transpileModule(read(path), {
@@ -123,7 +123,13 @@ function harness(overrides = {}) {
   const i18n = loadI18n();
 
   const useMutationDialog = load('hooks/useMutationDialog.ts').default;
+  const BoxDialogIdentity = load('components/BoxDialogIdentity.tsx', {
+    './BoxDialogIdentity.module.css': {
+      default: { summary: 'summary', identity: 'identity', fact: 'fact' },
+    },
+  }).default;
   const Modal = load('components/MoveBoxModal.tsx', {
+    './BoxDialogIdentity': { default: BoxDialogIdentity },
     '../i18n': i18n,
     '../hooks/useMutationDialog': { default: useMutationDialog },
     './ModalPortal': { default: 'portal' },
@@ -135,6 +141,7 @@ function harness(overrides = {}) {
     box: {
       id: 17,
       global_code: 'BOX-17',
+      local_code: 'LAB-17',
       species: { scientific_name: 'Aurelia aurita' },
       organization,
       thermal_zone: { id: 1, name: 'Current' },
@@ -251,10 +258,6 @@ const labelKeys = [
   'moveDialogNewZone',
   'moveDialogNote',
   'moveDialogNotePlaceholder',
-  'movementHistoryTitle',
-  'moveDialogCurrent',
-  'moveDialogUnknownEnd',
-  'moveDialogNoHistory',
   'cancel',
   'moveAction',
   'saving',
@@ -268,10 +271,6 @@ const originalLabels = {
     'Date du déplacement',
     'Note',
     'Ex. changement de température, rangement, manipulation',
-    'Historique des emplacements',
-    'actuel',
-    'date de fin inconnue',
-    'Aucun historique d’emplacement pour cette boîte.',
     'Annuler',
     'Déplacer',
     'Enregistrement...',
@@ -284,10 +283,6 @@ const originalLabels = {
     'Movement date',
     'Note',
     'For example, temperature change, storage, handling',
-    'Location history',
-    'current',
-    'end date unknown',
-    'No location history for this box.',
     'Cancel',
     'Move',
     'Saving...',
@@ -304,10 +299,7 @@ for (const language of ['fr', 'en']) {
       expected.filter((_, index) => index !== 3),
     );
     assert.equal(text(h.find((node) => node.type === 'h2')), expected[0]);
-    assert.equal(
-      text(h.byClass('move-current-zone').props.children[0]),
-      expected[1],
-    );
+    assert.equal(text(h.find((node) => node.type === 'dt')), expected[1]);
     assert.equal(
       text(h.field('thermal_zone_id').parent.props.children[0]),
       expected[2],
@@ -326,78 +318,29 @@ for (const language of ['fr', 'en']) {
     assert.equal(text(h.field('notes').parent.props.children[0]), expected[4]);
     assert.equal(h.field('notes').props.placeholder, expected[5]);
     assert.equal(
-      text(h.find((node) => node.type === 'summary').props.children[0]),
+      h.byClass('box-dialog-close').props['aria-label'],
       expected[6],
     );
-    assert.ok(text(h.byClass('move-location-history')).includes(expected[9]));
-    assert.equal(
-      h.byClass('box-dialog-close').props['aria-label'],
-      expected[10],
-    );
-    assert.equal(h.byClass('box-dialog-close').props.title, expected[10]);
+    assert.equal(h.byClass('box-dialog-close').props.title, expected[6]);
     assert.equal(
       text(h.find((node) => node.props.type === 'submit')),
-      expected[11],
+      expected[7],
     );
-    assert.equal(text(h.find((node) => node.type === 'option')), expected[13]);
-    h.setProps({
-      box: {
-        ...h.props.box,
-        thermal_zone: null,
-        locations: [
-          {
-            id: 1,
-            thermal_zone: { name: 'Past' },
-            starts_at: '2026-01-01T10:00:00Z',
-            ends_at: null,
-            end_date_unknown: true,
-          },
-          {
-            id: 2,
-            thermal_zone: { name: 'Current' },
-            starts_at: '2026-01-02T10:00:00Z',
-            ends_at: null,
-            end_date_unknown: false,
-          },
-        ],
-      },
-    });
-    assert.equal(
-      text(h.byClass('move-current-zone').props.children[1]),
-      expected[13],
-    );
-    const history = text(h.byClass('move-location-history'));
-    const rows = h.nodes.filter(
-      (node) => node.props.className === 'move-location-row',
-    );
-    assert.equal(text(rows[1]).includes(h.t('moveHistoryDeparture')), false);
-    assert.equal(
-      rows[1].props.children[1].props.children.filter(Boolean).length,
-      1,
-    );
-    assert.ok(text(rows[0]).includes(h.t('moveHistoryDeparture')));
-    assert.ok(history.includes(expected[8]));
-    assert.equal(history.includes('→'), false);
-    assert.ok(history.includes(h.t('moveHistoryArrival')));
-    assert.ok(history.includes(h.t('moveHistoryDeparture')));
-    assert.equal(text(h.byClass('move-subject-panel')).includes('Lab'), false);
-    assert.ok(
-      h.nodes
-        .filter((node) => node.type === 'time')
-        .every((node) => node.props.dateTime),
-    );
+    assert.equal(text(h.find((node) => node.type === 'option')), expected[9]);
+    h.setProps({ box: { ...h.props.box, thermal_zone: null } });
+    assert.equal(text(h.find((node) => node.type === 'dd')), expected[9]);
     h.setProps({ isSaving: true });
     assert.equal(
       text(h.find((node) => node.props.type === 'submit')),
-      expected[12],
+      expected[8],
     );
     h.unmount();
   });
 
-  test(`Move ${language}: body identity, arrow-free native select and collapsed lightweight history`, () => {
+  test(`Move ${language}: body identity, current-location fact and arrow-free native select`, () => {
     const h = harness({ language, error: 'Retry the move' });
-    const identity = h.byClass('utility-dialog-identity');
-    assert.equal(text(identity), 'BOX-17Aurelia aurita');
+    const identity = h.byClass('identity');
+    assert.equal(text(identity), 'LAB-17Aurelia aurita');
     assert.equal(
       h.find((node) => node.type === 'header').contains(identity),
       false,
@@ -407,16 +350,17 @@ for (const language of ['fr', 'en']) {
     assert.equal(h.field('notes').props.rows, 2);
     assert.equal(
       h.nodes.filter(
-        (node) => node.type === 'strong' && text(node) === 'BOX-17',
+        (node) => node.type === 'strong' && text(node) === 'LAB-17',
       ).length,
       1,
     );
     const flow = h.byClass('box-dialog-location-flow');
     assert.equal(h.field('thermal_zone_id').type, 'select');
     assert.equal(h.field('thermal_zone_id').parent.parent, flow);
-    const current = h.byClass('move-current-zone');
-    assert.equal(current.parent, h.byClass('move-subject-panel'));
-    assert.ok(current.parent.contains(identity));
+    const current = h.byClass('fact');
+    assert.equal(current.type, 'dl');
+    assert.equal(current.parent, identity.parent);
+    assert.doesNotMatch(text(h.byClass('box-dialog-body')), /BOX-17/);
     assert.equal(flow.contains(current), false);
     assert.equal(text(current), `${h.t('commonCurrentLocation')}Current`);
     assert.equal(
@@ -429,22 +373,15 @@ for (const language of ['fr', 'en']) {
     );
     assert.equal(h.byClass('move-direction'), undefined);
     assert.equal(h.byClass('current-zone-card'), undefined);
-    const history = h.byClass('move-location-history');
-    assert.equal(history.type, 'details');
-    assert.equal(history.props.open, undefined);
-    assert.equal(h.find((node) => node.type === 'summary').props.tabIndex, 0);
-    const body = h.byClass('box-dialog-body');
-    assert.ok(body.contains(h.find((node) => node.props.role === 'alert')));
-    const children = body.props.children.filter(Boolean);
-    assert.ok(
-      children.indexOf(h.find((node) => node.props.role === 'alert')) <
-        children.indexOf(history),
-    );
+    assert.ok(!h.find((node) => node.type === 'details'));
+    const alert = h.find((node) => node.props.role === 'alert');
+    assert.ok(h.byClass('box-dialog-body').contains(alert));
+    assert.equal(text(alert), 'Retry the move');
     h.unmount();
   });
 }
 
-test('Move filters current, inactive and foreign zones, preserves all stored history and exact payload', async () => {
+test('Move filters inactive and foreign zones, hides supplied history and sends the exact payload', async () => {
   const organization = { id: 1, name: 'Lab' },
     submitted = [];
   const locations = Array.from({ length: 8 }, (_, id) => ({
@@ -459,6 +396,7 @@ test('Move filters current, inactive and foreign zones, preserves all stored his
     box: {
       id: 17,
       global_code: 'BOX-17',
+      local_code: 'LAB-17',
       species: { scientific_name: 'Aurelia' },
       organization,
       thermal_zone: null,
@@ -476,12 +414,16 @@ test('Move filters current, inactive and foreign zones, preserves all stored his
     'Allowed A',
     'Allowed B',
   ]);
-  assert.equal(
-    h.nodes.filter((node) => node.props.className === 'move-location-row')
-      .length,
-    8,
+  assert.ok(
+    !h.find((node) => ['details', 'summary', 'time'].includes(node.type)),
+    'the Move modal must not render location history',
   );
-  assert.match(text(h.byClass('move-location-history')), /end date unknown/);
+  const body = text(h.byClass('box-dialog-body'));
+  assert.ok(!body.includes(h.t('movementHistoryTitle')));
+  for (const location of locations) {
+    assert.ok(!body.includes(location.thermal_zone.name));
+    assert.ok(!body.includes(location.notes));
+  }
   h.change('thermal_zone_id', '5');
   h.change('notes', '  Kept note  ');
   await h.submit();
@@ -642,41 +584,4 @@ test('Move sends the exact date-free modal payload to the API only after confirm
   app.requests[1].resolve({ results: h.props.zones, next: null });
   await pending;
   h.unmount();
-});
-
-test('local Move CSS gives phone fields 16px, visible focus and no nested history scroller', () => {
-  const css = resolveTypography(read('components/box-utility-dialogs.css'));
-  assert.match(
-    read('components/MoveBoxModal.tsx'),
-    /import '\.\/box-utility-dialogs\.css'/,
-  );
-  assert.match(
-    css,
-    /\.box-dialog--move :is\(\s*input,\s*select,\s*textarea\s*\)\s*\{\s*font-size: 16px;/,
-  );
-  assert.match(
-    css,
-    /:focus-visible \{\s*outline: 2px solid var\(--color-primary\)/,
-  );
-  assert.doesNotMatch(
-    css,
-    /overflow: auto|overflow-y: auto|position: sticky|!important/,
-  );
-  assert.match(css, /\.move-location-row p[^}]*white-space: pre-line/);
-  assert.doesNotMatch(
-    css,
-    /summary::before|summary::-webkit-details-marker|list-style: none/,
-  );
-  assert.doesNotMatch(
-    read('components/MoveBoxModal.tsx'),
-    /movedAt|setMovedAt|getCurrentDateTimeValue|datetime-local|moved_at/,
-  );
-  assert.doesNotMatch(
-    css.match(/\.move-location-history \{[^}]*\}/)[0],
-    /border/,
-  );
-  assert.doesNotMatch(
-    css.match(/\.move-location-history summary \{[^}]*\}/)[0],
-    /border/,
-  );
 });

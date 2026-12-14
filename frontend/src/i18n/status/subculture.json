@@ -167,21 +167,18 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "subcultureChild": {
+  "subcultureAvailablePolyps": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "2dc85bf0b5250677362a56ff4d344f327f51f787b205b5e03d22d930f47623fd"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "2dc85bf0b5250677362a56ff4d344f327f51f787b205b5e03d22d930f47623fd"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "512fd3c6042cd1d9150d46fa59b5911a1f97b8275d73eb0a841daa31e93bd349",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "9d03c6f1299721333d11b380814c46cf9239776988cb23923a34a1f398ae7afc"
     }
   },
   "subcultureChildLimit": {

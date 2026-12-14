@@ -316,20 +316,26 @@ test('only list-dependent routes and interactions ask for the complete Box list'
     'a direct Box sheet',
   );
   assert.equal(need({ hasSearch: true }), true, 'a Pilotage search');
-  assert.equal(need({ activeTab: 'zones' }), true, 'zones overview');
-  assert.equal(need({ activeTab: 'zones', zoneId: 3 }), true, 'zone detail');
-  assert.equal(need({ activeTab: 'zones', zoneId: 3 }), true, 'zone boxes');
+  assert.equal(need({ activeTab: 'zones' }), false, 'zone counts');
   assert.equal(
-    need({ activeTab: 'zones', zoneId: 3, zoneHistory: true }),
-    false,
-    'zone movement history',
+    need({ activeTab: 'zones', zoneBoxes: true }),
+    true,
+    'zone boxes',
   );
-  assert.equal(need({ activeTab: 'labels' }), true);
-  // Species pages group every Box by Strain, so they need the complete list too.
+  assert.equal(need({ activeTab: 'labels' }), false, 'label projection');
   assert.equal(
     need({ activeTab: 'admin', adminSection: 'species' }),
     true,
-    'Administration species',
+    'Administration species catalogue',
+  );
+  assert.equal(
+    need({
+      activeTab: 'admin',
+      adminSection: 'species',
+      isAdminSpeciesDetail: true,
+    }),
+    false,
+    'Administration species detail loads only its own boxes',
   );
   assert.equal(
     need({
@@ -842,12 +848,7 @@ test('list-dependent views gate on the collection status and unrelated routes ne
     assert.ok(match, view);
     return match[0];
   };
-  for (const view of [
-    'ZonesView',
-    'ZoneDetailPage',
-    'ZoneBoxesPage',
-    'LabelsView',
-  ]) {
+  for (const view of ['ZoneBoxesPage']) {
     assert.match(
       element(view),
       /isLoading=\{isLoading \|\| isBoxCollectionLoading\}/,
@@ -855,6 +856,9 @@ test('list-dependent views gate on the collection status and unrelated routes ne
     );
   }
   for (const view of [
+    'ZonesView',
+    'ZoneDetailPage',
+    'LabelsView',
     'OverviewView',
     'ExportsView',
     'ProfileView',

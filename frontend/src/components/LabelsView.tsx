@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Printer } from 'lucide-react';
 
 import type { Language, Translator } from '../i18n';
-import type { BoxItem, UserProfile } from '../types';
+import type { LabelBoxItem, UserProfile } from '../types';
 import {
   DEFAULT_QR_LABEL_PRINT_SETTINGS,
   buildQrLabelItem,
@@ -50,7 +50,7 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   zoneLabel: string;
 };
 
-type SpeciesGroup = { key: number; name: string; boxes: BoxItem[] };
+type SpeciesGroup = { key: number; name: string; boxes: LabelBoxItem[] };
 
 export default function LabelsView({
   boxes,
@@ -65,7 +65,7 @@ export default function LabelsView({
   qrLabelSelection,
   t,
 }: {
-  boxes: BoxItem[];
+  boxes: LabelBoxItem[];
   isLoading: boolean;
   labels: LabelsViewLabels;
   language: Language;
@@ -172,7 +172,7 @@ export default function LabelsView({
     setIsPreparing(false);
   }
 
-  function toggleQrLabel(box: BoxItem) {
+  function toggleQrLabel(box: LabelBoxItem) {
     if (selectedLabelIds.has(box.id)) onRemoveQrLabel(box.id);
     else onAddQrLabel(buildQrLabelItem(box));
   }
@@ -503,7 +503,7 @@ function getQrLabelOrganizationIds(profile: UserProfile) {
 function compareLabelItems(
   first: QrLabelItem,
   second: QrLabelItem,
-  boxById: Map<number, BoxItem>,
+  boxById: Map<number, LabelBoxItem>,
 ) {
   const firstBox = boxById.get(first.id);
   const secondBox = boxById.get(second.id);
@@ -515,7 +515,7 @@ function compareLabelItems(
   );
 }
 
-function compareLabelBoxes(first: BoxItem, second: BoxItem) {
+function compareLabelBoxes(first: LabelBoxItem, second: LabelBoxItem) {
   return (
     compareLabelValue(
       first.species.scientific_name,
@@ -535,7 +535,7 @@ function compareLabelValue(first: string, second: string) {
 }
 
 function filterLabelBoxes(
-  boxes: BoxItem[],
+  boxes: LabelBoxItem[],
   zoneFilter: string,
   normalizedLabelSearch: string,
 ) {
@@ -555,7 +555,10 @@ function filterLabelBoxes(
   });
 }
 
-function getSpeciesSelectionState(boxes: BoxItem[], selectedIds: Set<number>) {
+function getSpeciesSelectionState(
+  boxes: LabelBoxItem[],
+  selectedIds: Set<number>,
+) {
   const unselectedBoxes = boxes.filter((box) => !selectedIds.has(box.id));
   return {
     selectedCount: boxes.length - unselectedBoxes.length,
@@ -564,7 +567,7 @@ function getSpeciesSelectionState(boxes: BoxItem[], selectedIds: Set<number>) {
   };
 }
 
-function groupLabelBoxes(boxes: BoxItem[]): SpeciesGroup[] {
+function groupLabelBoxes(boxes: LabelBoxItem[]): SpeciesGroup[] {
   const groups = new Map<number, SpeciesGroup>();
   boxes.forEach((box) => {
     const key = box.species.id;
@@ -591,7 +594,7 @@ function groupLabelBoxes(boxes: BoxItem[]): SpeciesGroup[] {
     );
 }
 
-function getLabelZoneOptions(boxes: BoxItem[], noZoneLabel: string) {
+function getLabelZoneOptions(boxes: LabelBoxItem[], noZoneLabel: string) {
   const zones = new Map<string, { name: string; count: number }>();
   boxes.forEach((box) => {
     const key = getLabelZoneKey(box);
@@ -606,6 +609,6 @@ function getLabelZoneOptions(boxes: BoxItem[], noZoneLabel: string) {
   );
 }
 
-function getLabelZoneKey(box: BoxItem) {
+function getLabelZoneKey(box: LabelBoxItem) {
   return box.thermal_zone ? `zone-${box.thermal_zone.id}` : 'zone-none';
 }

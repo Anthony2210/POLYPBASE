@@ -409,7 +409,7 @@ def run(screenshots=False, inspect_seconds=0, keep_screenshots=False):
                 page.set_viewport_size({"width": width, "height": height})
                 expect(
                     page.locator(
-                        ".admin-flow-nav .admin-flow-step[aria-current='page']"
+                        "nav a[href='/administration/transfers'][aria-current='page']"
                     )
                 ).to_have_text("Envois et réceptions")
                 outgoing = page.locator("#admin-transfers")
@@ -441,7 +441,7 @@ def run(screenshots=False, inspect_seconds=0, keep_screenshots=False):
                 ).to_have_count(0)
                 capture(f"desktop-{width}")
                 passed(
-                    f"{width}x{height}: native AdminFlowNav, stacked sections, no page/row overflow, active Send, no old warning, no Accept, incoming no graph",
+                    f"{width}x{height}: current Transfers link, stacked sections, no page/row overflow, active Send, no old warning, no Accept, incoming no graph",
                     metrics(".exchange-row"),
                 )
 
@@ -758,11 +758,11 @@ def run(screenshots=False, inspect_seconds=0, keep_screenshots=False):
 
             # Compare native reference screens, with mocked rows rather than production fixtures.
             exchange_metrics = metrics(".exchange-row")
-            page.locator(".admin-flow-step[aria-controls='admin-inventory']").click()
+            page.locator("nav a[href='/administration/box-inventory']").click()
             expect(page.locator("#admin-inventory .box-inventory-row")).to_have_count(1)
             inventory_metrics = metrics("#admin-inventory .box-inventory-row")
             capture("inventory-reference")
-            page.locator(".admin-flow-step[aria-controls='admin-accounts']").click()
+            page.locator("nav a[href='/administration/team']").click()
             expect(page.locator(".member-table tbody tr")).to_have_count(1)
             capture("team-reference")
             team_metrics = metrics(".member-table tbody tr")
@@ -827,11 +827,13 @@ def run(screenshots=False, inspect_seconds=0, keep_screenshots=False):
                 "EN headings, translated donation form reads only its choices, close restores focus, Pending/Cancelled labels and filters"
             )
             load("/profile")
-            expect(page.locator(".profile-identity-actions")).to_be_visible()
+            profile = page.locator(".profile-page")
+            expect(profile).to_be_visible()
             expect(page.locator("a[href^='/shared-boxes']")).to_have_count(0)
-            expect(page.locator(".profile-identity-actions")).not_to_contain_text(
-                "Received shares"
-            )
+            expect(profile).not_to_contain_text("Received shares")
+            expect(
+                profile.get_by_role("button", name="Open admin panel")
+            ).to_have_count(0)
             for path in [
                 "/shared-boxes",
                 "/shared-boxes/accept#token=mock",
@@ -870,8 +872,11 @@ def run(screenshots=False, inspect_seconds=0, keep_screenshots=False):
             tp.goto(BASE + "/administration/transfers")
             expect(tp).to_have_url(BASE + "/")
             tp.wait_for_load_state("networkidle")
+            expect(tp.locator(".admin-panel, .exchange-section")).to_have_count(0)
             expect(
-                tp.locator(".admin-panel, .admin-flow-nav, .exchange-section")
+                tp.get_by_role(
+                    "navigation", name="Navigation administrateur", exact=True
+                )
             ).to_have_count(0)
             assert not tp.evaluate("window.__adminSeen")
             assert not any("box-donations" in r["path"] for r in requests[before:])

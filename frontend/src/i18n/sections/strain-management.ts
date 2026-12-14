@@ -1,4 +1,9 @@
 export const strainManagement = {
+  speciesStrainAcquisition: {
+    fr: 'Acquisition',
+    en: 'Acquisition',
+    ja: '入手方法',
+  },
   speciesStrainAcquisitionVia: {
     fr: ', via {acquisition}',
     en: ', via {acquisition}',
@@ -135,11 +140,7 @@ export const strainManagement = {
     en: 'Add a strain',
     ja: '系統を追加',
   },
-  speciesStrainNoBoxes: {
-    fr: 'Aucune boîte pour cette souche.',
-    en: 'No boxes for this strain.',
-    ja: 'この系統の容器はありません。',
-  },
+
   speciesStrainNoLocations: {
     fr: 'Aucun lieu de collecte n’est encore enregistré dans cette structure.',
     en: 'No collection location is recorded in this institution yet.',
@@ -151,8 +152,8 @@ export const strainManagement = {
     ja: '記録なし',
   },
   speciesStrainNoProvenance: {
-    fr: 'Non enregistré',
-    en: 'Not recorded',
+    fr: 'non renseignée',
+    en: 'not recorded',
     ja: '未記録',
   },
   speciesStrainNumberAutomatic: {
@@ -181,11 +182,7 @@ export const strainManagement = {
     en: 'Field collection',
     ja: '野外採集',
   },
-  speciesStrainOriginInstitution: {
-    fr: 'Structure d’origine',
-    en: 'Origin institution',
-    ja: '由来の機関',
-  },
+
   speciesStrainOriginReproduction: {
     fr: 'Reproduction',
     en: 'Reproduction',
@@ -200,6 +197,11 @@ export const strainManagement = {
     fr: 'Origine inconnue',
     en: 'Unknown origin',
     ja: '由来不明',
+  },
+  speciesStrainProvenance: {
+    fr: 'Provenance',
+    en: 'Provenance',
+    ja: '由来',
   },
   speciesStrainRequestConflict: {
     fr: 'Cette demande a déjà été envoyée avec d’autres informations. Fermez cette fenêtre pour créer une nouvelle souche.',

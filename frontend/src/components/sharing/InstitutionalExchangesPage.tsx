@@ -88,7 +88,7 @@ function ReadError({
 }) {
   const key =
     error instanceof ApiError && error.status === 403
-      ? 'donationForbidden'
+      ? 'commonAccessDenied'
       : error instanceof ApiError && error.status === 404
         ? 'donationNotFound'
         : 'donationReadError';
@@ -135,29 +135,16 @@ export function DonationSection({
       className="admin-section box-inventory-section exchange-section"
       id={outgoing ? 'admin-transfers' : 'admin-receipts'}
     >
-      <header className="admin-section-heading section-title exchange-heading">
-        <h2>{t(outgoing ? 'shareOutgoing' : 'donationIncoming')}</h2>
-        {outgoing ? (
-          <button
-            className="admin-primary-action"
-            type="button"
-            onClick={() => {
-              setSent(false);
-              setPreviewOpen(true);
-            }}
-          >
-            <PolypbaseIcon name="plus" size={18} />
-            {t('donationSend')}
-          </button>
-        ) : null}
-      </header>
+      <h2 className="exchange-heading">
+        {t(outgoing ? 'shareOutgoing' : 'donationIncoming')}
+      </h2>
 
       {outgoing ? (
         <div role="status">{sent ? t('donationProposalSent') : null}</div>
       ) : null}
       <div className="box-inventory-filters exchange-filters">
         <label className="box-inventory-search">
-          <span>{t('commonBoxSearch')}</span>
+          <span>{t('commonSearch')}</span>
           <span className="box-inventory-search-control">
             <Search size={17} aria-hidden="true" />
             <input
@@ -205,6 +192,18 @@ export function DonationSection({
             </button>
           ) : null}
         </div>
+        {outgoing ? (
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
+              setSent(false);
+              setPreviewOpen(true);
+            }}
+          >
+            {t('donationSend')}
+          </button>
+        ) : null}
       </div>
       <div
         className="box-inventory-list exchange-list"
@@ -214,7 +213,7 @@ export function DonationSection({
           <span>{t('commonBox')}</span>
           <span>{counterpart}</span>
           <span>{t('donationType')}</span>
-          <span>{t('donationDate')}</span>
+          <span>{t('commonDate')}</span>
           <span>{t('donationState')}</span>
           <span />
         </div>
@@ -271,7 +270,7 @@ export function DonationSection({
               </div>
               <div
                 className="box-inventory-cell exchange-date"
-                data-label={t('donationDate')}
+                data-label={t('commonDate')}
               >
                 {formatDisplayDate(row.created_at)}
               </div>
@@ -410,7 +409,7 @@ export function DonationDetailDialog({
                   <dd>{t('donationTypeDon')}</dd>
                 </div>
                 <div>
-                  <dt>{t('donationDate')}</dt>
+                  <dt>{t('commonDate')}</dt>
                   <dd>{formatDisplayDate(row.created_at)}</dd>
                 </div>
                 <div>

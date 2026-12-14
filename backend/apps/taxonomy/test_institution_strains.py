@@ -194,6 +194,8 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
                 "is_box_usable": True,
                 "recorded_provenance_name": location.biological_provenance.name,
                 "recorded_country_code": "FR",
+                "recorded_country_unknown": False,
+                "recorded_location_unknown": False,
                 "is_owned": True,
             },
         )

@@ -1,5 +1,5 @@
 // From frontend/: node --test scripts/qa-labels-browser.mjs
-// Uses the installed Playwright Chromium, without Django or any external API.
+// Uses Playwright without Django or any external API.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -8,9 +8,13 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
-import { assertChartWindow, chartViewports } from './chart-window-browser.mjs';
+import {
+  assertChartWindow,
+  assertCompactLegend,
+  chartViewports,
+} from './chart-window-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const organization = { id: 42, name: 'Demo Lab', slug: 'demo-lab' };
@@ -23,6 +27,23 @@ const species = {
 const qrSvg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path d="M4 4h7v7H4z M18 4h7v7h-7z M4 18h7v7H4z M14 14h3v3h-3z M21 21h4v4h-4z"/></svg>';
 const today = '2026-11-27';
+const demoMovement = {
+  id: 'movement:1',
+  kind: 'ordinary',
+  temporal_precision: 'exact',
+  occurred_at: '2026-11-20T10:00:00Z',
+  iso_year: 2026,
+  iso_week: 47,
+  from_thermal_zone: { id: 1, name: 'Demo origin' },
+  to_thermal_zone: { id: 2, name: 'Demo destination' },
+  actor: null,
+  provenance: 'box_movement',
+  evidence: {},
+  reconciliation_status: 'recorded',
+  recorded_movement_id: 1,
+  can_correct: false,
+  notes: '',
+};
 
 function measurement(id, polyp_count = 8, measured_on = today) {
   return {
@@ -140,12 +161,17 @@ before(async () => {
     server.once('error', reject).listen(0, '127.0.0.1', resolve),
   );
   origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({
-    args: [
-      '--disable-background-networking',
-      '--proxy-server=http://127.0.0.1:1',
-    ],
-  });
+  browser =
+    process.env.POLYPBASE_LABELS_FIREFOX === '1'
+      ? await firefox.launch({
+          proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
+        })
+      : await chromium.launch({
+          args: [
+            '--disable-background-networking',
+            '--proxy-server=http://127.0.0.1:1',
+          ],
+        });
 });
 
 after(async () => {
@@ -193,6 +219,8 @@ async function demoPage(
     height = 1000,
     hasTouch = false,
     boxes = catalogue,
+    historyEvents = [],
+    historyGate,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -277,15 +305,56 @@ async function demoPage(
         return json({ stats: {}, latest_entries: [], recent_accesses: [] });
       if (path === '/api/thermal-zones/')
         return json({ count: 0, next: null, previous: null, results: [] });
+      if (path === '/api/exports/options/') {
+        return json({
+          organizations: [organization],
+          species: [{ id: species.id, name: species.scientific_name }],
+          strains: [
+            {
+              id: named.strain.id,
+              code: named.strain.code,
+              species_id: species.id,
+              species_name: species.scientific_name,
+            },
+          ],
+          boxes: [
+            {
+              id: named.id,
+              global_code: named.global_code,
+              local_code: named.local_code,
+              species_id: species.id,
+              strain_id: named.strain.id,
+              thermal_zone_id: null,
+              organization_id: organization.id,
+            },
+          ],
+          zones: [],
+        });
+      }
+      if (path === '/api/exports/eligible-boxes/')
+        return json({
+          box_ids: [named.id],
+          latest_measurement_on_by_box: { [named.id]: today },
+          measurement_count: 2,
+        });
+      if (path === `/api/exports/boxes/${named.id}/trend/`) {
+        const { biological_measurements, locations } = boxDetail(named);
+        return json({ id: named.id, biological_measurements, locations });
+      }
       if (path === '/api/boxes/') {
+        if (url.searchParams.get('view') === 'occupancy')
+          return url.searchParams.size === 1 ? json({}) : reject();
+        const view = url.searchParams.get('view');
         if (
+          (view !== null && view !== 'labels') ||
           url.searchParams.get('limit') !== '100' ||
           url.searchParams.has('q')
         )
           return reject();
         const offset = Number(url.searchParams.get('offset') ?? 0);
         offsets.push(offset);
-        const pageUrl = (start) => `${origin}${path}?limit=100&offset=${start}`;
+        const pageUrl = (start) =>
+          `${origin}${path}?${view ? `view=${view}&` : ''}limit=100&offset=${start}`;
         return json({
           count: boxes.length,
           next: offset + 100 < boxes.length ? pageUrl(offset + 100) : null,
@@ -295,8 +364,10 @@ async function demoPage(
       }
       if (
         detailFixtures.some((box) => path === `/api/boxes/${box.id}/history/`)
-      )
-        return json({ events: [] });
+      ) {
+        await historyGate;
+        return json({ events: historyEvents });
+      }
       if (
         detailFixtures.some((box) =>
           [
@@ -528,11 +599,89 @@ for (const width of chartViewports) {
       hasTouch: touch,
     });
     await page.goto(`${origin}/boxes/${named.global_code}`);
-    await assertChartWindow(page, page.locator('.chart-window-header'), {
-      touch,
+    const chart = page.locator('.measurement-chart');
+    await assertChartWindow(page, chart, {
+      touch: touch && browser.browserType().name() === 'chromium',
     });
+    await assertCompactLegend(chart, { hasMovements: false });
+    assert.equal(await movementControls(chart).toggle.count(), 0);
   });
 }
+
+function movementControls(chart) {
+  return {
+    toggle: chart.getByRole('button', { name: 'Movements', exact: true }),
+    marker: chart
+      .locator('.bio-trend-svg')
+      .getByRole('button', { name: /^Movement - / }),
+  };
+}
+
+for (const width of [1440, 820]) {
+  test(`Box chart toggles reconstructed-only movements across periods at ${width}px`, async (t) => {
+    const touch = width === 820;
+    const history = Promise.withResolvers();
+    const { page } = await demoPage(t, {
+      width,
+      height: touch ? 600 : 1000,
+      hasTouch: touch,
+      historyEvents: [
+        {
+          ...demoMovement,
+          id: 'historical:1',
+          kind: 'historical_reconstruction',
+          temporal_precision: 'iso_week',
+          occurred_at: null,
+          provenance: 'historical_box_movement',
+          reconciliation_status: 'accepted',
+          recorded_movement_id: null,
+        },
+      ],
+      historyGate: history.promise,
+    });
+    t.after(() => history.resolve());
+    await page.goto(`${origin}/boxes/${named.global_code}`);
+    const chart = page.locator('.measurement-chart');
+    const { toggle, marker } = movementControls(chart);
+    const press = () => (touch ? toggle.tap() : toggle.click());
+    await chart.locator('.bio-trend-legend').waitFor();
+    assert.equal(await toggle.count(), 0);
+    history.resolve();
+    await marker.waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    await press();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await marker.count(), 0);
+
+    const start = chart.getByRole('slider', {
+      name: 'Start of displayed period',
+    });
+    await start.press('End');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await press();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await marker.count(), 0);
+    await start.press('Home');
+    await marker.waitFor();
+  });
+}
+
+// Exports is available on desktop only.
+test('Exports uses the compact chart legend and toggles movements on desktop', async (t) => {
+  const { page } = await demoPage(t, { historyEvents: [demoMovement] });
+  await page.goto(`${origin}/exports`);
+  await page.getByRole('button', { name: /Analysed box/ }).click();
+  await page.getByRole('option').filter({ hasText: named.global_code }).click();
+  const chart = page.locator('.export-trend-panel');
+  const { toggle, marker } = movementControls(chart);
+  await marker.waitFor();
+  await assertCompactLegend(chart);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(await marker.count(), 0);
+  await toggle.click();
+  await marker.waitFor();
+});
 
 test('phone chart fits its viewport and distinguishes legend shapes without color', async (t) => {
   const { page } = await demoPage(t, {

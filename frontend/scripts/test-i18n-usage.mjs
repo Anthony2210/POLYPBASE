@@ -345,13 +345,17 @@ test('Species retention is exact, justified and expires when a consumer returns'
   ]) {
     assert.equal(Object.hasOwn(usageExceptions, key), false, key);
   }
+  const formerPageCopy = [
+    'speciesDetailStrainsAndBoxes',
+    'speciesStrainAcquisitionVia',
+  ];
   for (const [key, reason] of Object.entries(retainedSpeciesCopy)) {
-    assert.match(
-      reason,
-      retiredCountryKeys.includes(key)
-        ? /Provenance locations replaced the country-to-code workflow/
-        : /Species integration \(2026-11-17\)/,
-    );
+    const expectedReason = retiredCountryKeys.includes(key)
+      ? /Provenance locations replaced the country-to-code workflow/
+      : formerPageCopy.includes(key)
+        ? /Species page identity \(2026-12-09\)/
+        : /Species integration \(2026-11-17\)/;
+    assert.match(reason, expectedReason);
     assert.match(
       analyze([key], `t('${key}')`, { [key]: reason }).errors.join('\n'),
       /stale exception/,

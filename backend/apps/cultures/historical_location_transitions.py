@@ -33,7 +33,10 @@ from .models import (
     HistoricalBoxMovement,
     ThermalZone,
 )
-from .temperature_history import historical_reading_has_foreign_stay
+from .temperature_history import (
+    historical_reading_has_foreign_stay,
+    page_historical_reading_has_foreign_stay,
+)
 
 RULE_ORGANIZATION_ID = 1
 HISTORICAL_CUTOFF = date(2026, 10, 5)
@@ -652,11 +655,19 @@ def project_historical_transitions(*, organization_id, box_ids=None):
     measurement_scope = {
         f"biological_measurement__{key}": value for key, value in scope.items()
     }
+    # Push the biological date cutoffs down for both readings and their evidence.
+    # The source ISO week still needs the exact Python validity/cutoff check.
+    measurement_scope.update(
+        biological_measurement__week_start__lt=HISTORICAL_CUTOFF,
+        biological_measurement__measured_on__lt=HISTORICAL_CUTOFF,
+    )
     readings_by_box = defaultdict(list)
     readings = (
         HistoricalTemperatureReading.objects.filter(**measurement_scope)
         .annotate(
-            has_foreign_stay=historical_reading_has_foreign_stay(),
+            has_foreign_stay=page_historical_reading_has_foreign_stay(
+                [organization_id]
+            ),
         )
         .values(*_READING_FIELDS, "has_foreign_stay")
     )

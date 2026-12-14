@@ -1,5 +1,9 @@
 export const subculture = {
-  children: { fr: 'Enfants', en: 'Children', ja: '子' },
+  children: {
+    fr: 'Enfants',
+    en: 'Children',
+    ja: '子',
+  },
   confirmSubcultureAction: {
     fr: 'Enregistrer le repiquage',
     en: 'Save transplant',
@@ -15,14 +19,26 @@ export const subculture = {
     en: 'Save this transplant',
     ja: 'この移植を記録',
   },
-  parents: { fr: 'Parents', en: 'Parents', ja: '親' },
-  subcultureAction: { fr: 'Repiquer', en: 'Transplanting', ja: '移植する' },
+  parents: {
+    fr: 'Parents',
+    en: 'Parents',
+    ja: '親',
+  },
+  subcultureAction: {
+    fr: 'Repiquer',
+    en: 'Transplanting',
+    ja: '移植する',
+  },
   subcultureAddChild: {
     fr: 'Ajouter une boîte',
     en: 'Add a box',
     ja: '容器を追加',
   },
-  subcultureAllocated: { fr: 'Réparti', en: 'Allocated', ja: '割り当て済み' },
+  subcultureAllocated: {
+    fr: 'Réparti',
+    en: 'Allocated',
+    ja: '割り当て済み',
+  },
   subcultureAllocatedPolyps: {
     fr: 'Polypes alloués',
     en: 'Allocated polyps',
@@ -33,7 +49,11 @@ export const subculture = {
     en: 'Available',
     ja: '割り当て可能',
   },
-  subcultureChild: { fr: 'Boîte', en: 'Box', ja: '容器' },
+  subcultureAvailablePolyps: {
+    fr: '{count} polypes',
+    en: '{count} polyps',
+    ja: 'ポリプ{count}個',
+  },
   subcultureChildLimit: {
     fr: 'Maximum de 20 boîtes atteint.',
     en: 'Maximum of 20 boxes reached.',
@@ -54,7 +74,11 @@ export const subculture = {
     en: 'Take the parent box’s record day',
     ja: '親容器の記録日を引き継ぐ',
   },
-  subcultureCreating: { fr: 'Création...', en: 'Creating...', ja: '作成中…' },
+  subcultureCreating: {
+    fr: 'Création...',
+    en: 'Creating...',
+    ja: '作成中…',
+  },
   subcultureDeactivateParentMessage: {
     fr: 'Le repiquage est enregistré. La boîte parent contient maintenant 0 polype. Voulez-vous la désactiver ?',
     en: 'The transplant is recorded. The parent box now contains 0 polyps. Do you want to deactivate it?',
@@ -65,7 +89,11 @@ export const subculture = {
     en: 'Deactivate the parent box?',
     ja: '親容器を無効化しますか？',
   },
-  subcultureEvent: { fr: 'Repiquage', en: 'Transplant', ja: '移植' },
+  subcultureEvent: {
+    fr: 'Repiquage',
+    en: 'Transplant',
+    ja: '移植',
+  },
   subcultureForbidden: {
     fr: 'Ce compte ne peut pas créer de repiquage. Merci de contacter un administrateur.',
     en: 'This account cannot create transplant events. Please contact your administrator.',
@@ -106,7 +134,11 @@ export const subculture = {
     en: 'Polyps to allocate (optional)',
     ja: '割り当てるポリプ数（任意）',
   },
-  subcultureRemaining: { fr: 'Restant', en: 'Remaining', ja: '残り' },
+  subcultureRemaining: {
+    fr: 'Restant',
+    en: 'Remaining',
+    ja: '残り',
+  },
   subcultureRemoveChild: {
     fr: 'Supprimer la boîte',
     en: 'Remove box',
@@ -122,8 +154,16 @@ export const subculture = {
     en: 'The box state has changed. Review the refreshed quantities before confirming again.',
     ja: '容器の状態が変わりました。更新されたポリプ数などを確認してから、もう一度確定してください。',
   },
-  subcultureTitle: { fr: 'Repiquer', en: 'Transplanting', ja: '移植' },
-  subcultureUnknown: { fr: 'Inconnu', en: 'Unknown', ja: '不明' },
+  subcultureTitle: {
+    fr: 'Repiquer',
+    en: 'Transplanting',
+    ja: '移植',
+  },
+  subcultureUnknown: {
+    fr: 'Inconnu',
+    en: 'Unknown',
+    ja: '不明',
+  },
   subcultureUnknownCount: {
     fr: 'Le nombre actuel de polypes est inconnu. Renseignez un relevé avant de repiquer.',
     en: 'The current polyp count is unknown. Record a measurement before subculturing.',

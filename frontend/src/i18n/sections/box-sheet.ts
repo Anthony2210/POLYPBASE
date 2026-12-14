@@ -1,11 +1,39 @@
 export const boxSheet = {
-  analysisTabLineage: { fr: 'Parenté', en: 'Lineage', ja: '系統' },
+  analysisTabLineage: {
+    fr: 'Parenté',
+    en: 'Lineage',
+    ja: '系統',
+  },
   analysisTabMeasurements: {
     fr: 'Relevés',
     en: 'Measurements',
     ja: '測定記録',
   },
-  analysisTabMovements: { fr: 'Mouvements', en: 'Movements', ja: '移動履歴' },
+  analysisTabMovements: {
+    fr: 'Mouvements',
+    en: 'Movements',
+    ja: '移動履歴',
+  },
+  boxHeaderMoreActions: {
+    fr: 'Plus d’actions',
+    en: 'More actions',
+    ja: 'その他の操作',
+  },
+  boxHeaderTemperature: {
+    fr: 'Température (°C)',
+    en: 'Temperature (°C)',
+    ja: '温度（°C）',
+  },
+  boxHeaderTracking: {
+    fr: 'Suivi',
+    en: 'Tracking',
+    ja: '管理',
+  },
+  boxHeaderTrackingActive: {
+    fr: 'Actif',
+    en: 'Active',
+    ja: '有効',
+  },
   boxNotFound: {
     fr: 'Boîte introuvable',
     en: 'Box not found',
@@ -16,13 +44,16 @@ export const boxSheet = {
     en: 'This box does not exist in the loaded data.',
     ja: '読み込んだデータに、この容器は見つかりません。',
   },
-  boxRecordsTrend: {
-    fr: 'Évolution des relevés',
-    en: 'Records trend',
-    ja: '飼育データの推移',
+  boxSalinityShort: {
+    fr: 'Sal. boîte',
+    en: 'Box sal.',
+    ja: '容器内の塩分',
   },
-  boxSalinityShort: { fr: 'Sal. boîte', en: 'Box sal.', ja: '容器内の塩分' },
-  boxSheet: { fr: 'Fiche de la boîte', en: 'Box details', ja: '容器情報' },
+  boxSheet: {
+    fr: 'Fiche de la boîte',
+    en: 'Box details',
+    ja: '容器情報',
+  },
   chartEmpty: {
     fr: 'Aucun relevé sur cette période.',
     en: 'No records in this period.',
@@ -33,7 +64,6 @@ export const boxSheet = {
     en: 'End of displayed period',
     ja: '表示期間の終了日',
   },
-
   chartMissingReading: {
     fr: 'Période sans relevé',
     en: 'Period without records',
@@ -44,18 +74,21 @@ export const boxSheet = {
     en: 'Move displayed period',
     ja: '表示期間を移動',
   },
-  chartPeriodTo: { fr: 'au', en: 'to', ja: '～' },
+  chartPeriodTo: {
+    fr: 'au',
+    en: 'to',
+    ja: '～',
+  },
   chartStartPeriod: {
     fr: 'Début de la période affichée',
     en: 'Start of displayed period',
     ja: '表示期間の開始日',
   },
-  chartTitle: {
-    fr: 'Évolution des relevés',
-    en: 'Records trend',
-    ja: '測定値の推移',
+  chartTotalPeriod: {
+    fr: 'Période totale',
+    en: 'Entire period',
+    ja: '全期間',
   },
-  chartTotalPeriod: { fr: 'Période totale', en: 'Entire period', ja: '全期間' },
   confirmDetailTargetLocation: {
     fr: 'Nouvel emplacement',
     en: 'New location',
@@ -86,12 +119,26 @@ export const boxSheet = {
     en: 'Measured for the period:',
     ja: '測定対象期間：',
   },
-  historicalTemperatureWeek: { fr: 'Semaine', en: 'Week', ja: '週' },
-  historyAllYears: { fr: 'Toutes les années', en: 'All years', ja: '全期間' },
-  historyButton: { fr: 'Voir détails', en: 'View details', ja: '詳細を見る' },
-  historyDate: { fr: 'Date', en: 'Date', ja: '日付' },
-  historyEnteredBy: { fr: 'Saisi par', en: 'Entered by', ja: '入力者' },
-  historyHideComment: { fr: 'Réduire', en: 'Show less', ja: '折りたたむ' },
+  historicalTemperatureWeek: {
+    fr: 'Semaine',
+    en: 'Week',
+    ja: '週',
+  },
+  historyButton: {
+    fr: 'Voir détails',
+    en: 'View details',
+    ja: '詳細を見る',
+  },
+  historyEnteredBy: {
+    fr: 'Saisi par',
+    en: 'Entered by',
+    ja: '入力者',
+  },
+  historyHideComment: {
+    fr: 'Réduire',
+    en: 'Show less',
+    ja: '折りたたむ',
+  },
   historyReadComment: {
     fr: 'Lire la suite',
     en: 'Read more',
@@ -107,7 +154,11 @@ export const boxSheet = {
     en: '{visible} of {total} records shown',
     ja: '{total}件中{visible}件を表示',
   },
-  historyYearFilter: { fr: 'Année', en: 'Year', ja: '年' },
+  historyYearFilter: {
+    fr: 'Année',
+    en: 'Year',
+    ja: '年',
+  },
   holdToSave: {
     fr: 'Maintenir pour enregistrer',
     en: 'Hold to save',
@@ -143,7 +194,11 @@ export const boxSheet = {
     en: 'Polyps and ephyrae are required.',
     ja: 'ポリプ数とエフィラ数を入力してください。',
   },
-  measurementDate: { fr: 'Date du relevé', en: 'Record date', ja: '測定日' },
+  measurementDate: {
+    fr: 'Date du relevé',
+    en: 'Record date',
+    ja: '測定日',
+  },
   measurementForbidden: {
     fr: 'Ce compte ne peut pas créer de relevé. Merci de contacter un administrateur.',
     en: 'This account cannot create records. Please contact your administrator.',
@@ -169,7 +224,11 @@ export const boxSheet = {
     en: 'New measurement',
     ja: '新しい測定記録',
   },
-  noDate: { fr: 'aucune date', en: 'no date', ja: '日付なし' },
+  noDate: {
+    fr: 'aucune date',
+    en: 'no date',
+    ja: '日付なし',
+  },
   noMeasurementHistory: {
     fr: 'Aucun relevé pour cette boîte.',
     en: 'No record for this box.',
@@ -185,24 +244,26 @@ export const boxSheet = {
     en: 'Quick lab note',
     ja: '飼育メモ',
   },
-  plannedWeekdayDialogHelp: {
-    fr: 'Jour prévu pour le relevé hebdomadaire de cette boîte.',
-    en: 'Day planned for this box’s weekly record.',
-    ja: 'この容器で週次記録を行う予定の曜日です。',
-  },
-  plannedWeekdayDialogTitle: {
-    fr: 'Modifier le jour de relevé',
-    en: 'Edit the record day',
-    ja: '記録日を編集',
-  },
   plannedWeekdayForbidden: {
     fr: 'Ce compte ne peut pas modifier le jour de relevé. Merci de contacter un administrateur.',
     en: 'This account cannot change the record day. Please contact your administrator.',
     ja: 'このアカウントでは記録日を変更できません。管理者に連絡してください。',
   },
-  plannedWeekdayLabel: { fr: 'Jour de relevé', en: 'Record day', ja: '記録日' },
-  plannedWeekdayNone: { fr: 'Aucun jour', en: 'No day', ja: '曜日なし' },
-  plannedWeekdayValueNone: { fr: 'Aucun', en: 'None', ja: 'なし' },
+  plannedWeekdayLabel: {
+    fr: 'Jour de relevé',
+    en: 'Record day',
+    ja: '記録日',
+  },
+  plannedWeekdaySaveError: {
+    fr: 'Impossible d’enregistrer le jour de relevé.',
+    en: 'Could not save the record day.',
+    ja: '記録日を保存できませんでした。',
+  },
+  plannedWeekdayValueNone: {
+    fr: 'aucun jour',
+    en: 'no day',
+    ja: '曜日なし',
+  },
   saveMeasurement: {
     fr: 'Enregistrer le relevé',
     en: 'Save this record',

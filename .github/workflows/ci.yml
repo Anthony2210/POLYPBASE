@@ -7,6 +7,12 @@ on:
     # A maintainer can trigger CI by marking the bot's draft ready for review.
     types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_dispatch:
+    inputs:
+      overview_progressive:
+        description: Run the synthetic PostgreSQL Overview progressive benchmark
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +54,33 @@ jobs:
       - name: Check PR title and commit subjects
         if: github.event_name == 'pull_request'
         run: python3 -B scripts/check_commit_messages.py
+
+  audit-catalogue:
+    name: Audit catalogue guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check manifest, projection and insertion exceptions
+        run: |
+          python3 -B scripts/check_audit_catalogue.py
+          python3 -B scripts/check_audit_insertions.py
+          python3 -B -m unittest discover -s scripts -p 'test_check_audit_*.py'
+      - name: Check all catalogue sentences and review records
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/check-audit-catalogue-i18n.mjs
+          node --test scripts/test-audit-catalogue-i18n.mjs
 
   changed-quality:
     name: Changed-file lint and format checks
@@ -208,6 +241,9 @@ jobs:
       - name: Check CSS, TypeScript, and production build
         run: npm run build -- --manifest
 
+      - name: Check packaged audit catalogue
+        run: python3 -B ../scripts/check_audit_catalogue.py --built dist
+
       - name: Check lazy chunk boundaries
         run: node scripts/check-lazy-chunks.mjs
 
@@ -261,6 +297,8 @@ jobs:
           path: |
             ${{ runner.temp }}/overview-demo/planning-desktop.png
             ${{ runner.temp }}/overview-demo/planning-tablet.png
+            ${{ runner.temp }}/overview-demo/overview-loading-820.png
+            ${{ runner.temp }}/overview-demo/overview-compact-820.png
             ${{ runner.temp }}/overview-demo/planning-print.pdf
             ${{ runner.temp }}/overview-demo/planning-print-multipage.pdf
           if-no-files-found: error
@@ -427,6 +465,17 @@ jobs:
           PYTHON_DOTENV_DISABLED: "1"
         run: uv run --frozen python -B scripts/run_backend_postgres_ci.py
 
+      - name: Measure synthetic progressive Overview
+        if: github.event_name == 'workflow_dispatch' && inputs.overview_progressive
+        env:
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: postgres
+          PYTHON_DOTENV_DISABLED: "1"
+        run: uv run --frozen python -B scripts/run_overview_progressive_ci.py
+
   deploy-scripts:
     name: Deployment script checks
     needs: changes
@@ -498,7 +547,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, changed-quality, documentation, frontend, frontend-build, frontend-browser, backend, backend-rest, backend-postgres, deploy-scripts]
+    needs: [changes, audit-catalogue, changed-quality, documentation, frontend, frontend-build, frontend-browser, backend, backend-rest, backend-postgres, deploy-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -517,6 +566,9 @@ jobs:
               result = job.get('result')
               print(f'{name}: {result}')
               failed |= result not in ('success', 'skipped')
+          if jobs.get('audit-catalogue', {}).get('result') != 'success':
+              print('Audit catalogue guard did not pass.')
+              failed = True
           changes = jobs.get('changes', {})
           frontend = changes.get('outputs', {}).get('frontend')
           browser = jobs.get('frontend-browser', {})

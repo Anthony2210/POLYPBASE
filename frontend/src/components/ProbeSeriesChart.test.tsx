@@ -99,6 +99,35 @@ beforeAll(() => {
   });
 });
 
+describe('ProbeSeriesChart axes', () => {
+  it('draws no y-axis ticks or labels when there is no domain', () => {
+    const { container } = render(
+      <ProbeSeriesChart
+        ariaLabel="Relevés des sondes"
+        average={[]}
+        domain={null}
+        height={320}
+        labels={labels}
+        locale="fr-FR"
+        series={[]}
+        target={null}
+        window={chartWindow}
+      />,
+    );
+    expect(container.querySelectorAll('.probe-series-grid')).toHaveLength(0);
+    expect(container.querySelectorAll('.probe-series-grid text')).toHaveLength(
+      0,
+    );
+  });
+
+  it('keeps the y-axis ticks when a domain exists', () => {
+    const view = renderChart();
+    expect(
+      view.container.querySelectorAll('.probe-series-grid').length,
+    ).toBeGreaterThan(0);
+  });
+});
+
 describe('ProbeSeriesChart tooltips', () => {
   it('shows the probe code and value, with no location line', () => {
     const view = renderChart();

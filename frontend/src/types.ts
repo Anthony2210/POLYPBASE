@@ -228,6 +228,16 @@ export type BoxItem = {
   readonly planned_weekday?: PlannedWeekday | null;
 };
 
+export type LabelBoxItem = Pick<
+  BoxItem,
+  'id' | 'global_code' | 'local_code' | 'status'
+> & {
+  organization: Pick<Organization, 'id'>;
+  species: Pick<Species, 'id' | 'scientific_name'>;
+  strain: Pick<Strain, 'code' | 'name'>;
+  thermal_zone: Pick<ThermalZoneSummary, 'id' | 'name'> | null;
+};
+
 export type PlannedWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type BoxInventoryItem = {
@@ -341,6 +351,10 @@ export type OverviewMeasurementPoint = {
 export type OverviewTemperaturePoint = {
   date: string;
   average_temperature_c: number;
+  min_temperature_c?: number | null;
+  max_temperature_c?: number | null;
+  computed_from_probes?: boolean;
+  probe_started?: boolean;
   zone_id?: number;
   zone_name?: string;
 };
@@ -366,19 +380,21 @@ export type OverviewPlanning = {
 export type OverviewBox = {
   id: number;
   earliest_biological_measurement_on: string | null;
+  latest_biological_measurement_on?: string | null;
   history_start_date: string;
   history_end_date: string;
   history_complete?: boolean;
   global_code: string;
+  // Shared Species reference, so the card can link to the member species page.
+  species_id?: number | null;
   species_name: string;
-  species_id?: number;
   strain_code: string;
   planned_weekday: PlannedWeekday | null;
   weekly_status: OverviewWeeklyStatus;
   recorded_current_week: boolean;
   missed_weeks: string[];
-  tracked_in_app: boolean;
-  current_polyp_state: CurrentPolypState;
+  tracked_in_app?: boolean;
+  current_polyp_state?: CurrentPolypState;
   thermal_zone: {
     id: number;
     name: string;
@@ -400,6 +416,62 @@ export type OverviewResponse = {
   complete_history?: boolean;
   planning: OverviewPlanning;
   results: OverviewBox[];
+};
+
+export type OverviewPageBox = Pick<
+  OverviewBox,
+  | 'id'
+  | 'earliest_biological_measurement_on'
+  | 'global_code'
+  | 'species_id'
+  | 'species_name'
+  | 'strain_code'
+  | 'planned_weekday'
+  | 'weekly_status'
+  | 'recorded_current_week'
+  | 'missed_weeks'
+  | 'thermal_zone'
+> & {
+  latest_biological_measurement_on: string | null;
+};
+
+export type OverviewPageResponse = {
+  months: number;
+  history_start_date: string;
+  history_end_date: string;
+  complete_history: boolean;
+  planning: OverviewPlanning;
+  results: OverviewPageBox[];
+};
+
+export type OverviewChartBatchBox = Pick<
+  OverviewBox,
+  | 'id'
+  | 'earliest_biological_measurement_on'
+  | 'locations'
+  | 'movements'
+  | 'measurements'
+  | 'historical_transitions'
+  | 'lifecycle_events'
+> & {
+  temperature_periods: {
+    zone_id: number;
+    zone_name: string;
+    // Inclusive UTC calendar dates.
+    start: string;
+    end: string;
+  }[];
+  historical_temperatures: HistoricalTemperaturePoint[];
+  temperature_setpoints: BoxSetpointWeek[];
+};
+
+export type OverviewChartBatchResponse = {
+  months: number;
+  history_start_date: string;
+  history_end_date: string;
+  complete_history: boolean;
+  results: OverviewChartBatchBox[];
+  temperatures_by_zone: Partial<Record<string, OverviewTemperaturePoint[]>>;
 };
 
 export type DnaValidation = {
@@ -802,6 +874,7 @@ export type UserProfile = {
   first_name: string;
   last_name: string;
   is_superuser: boolean;
+  admin_organization_ids?: number[];
   interface_language: string;
   organizations: Organization[];
   active_organization: Organization | null;
