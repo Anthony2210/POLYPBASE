@@ -74,7 +74,9 @@ class BackendI18nTests(SimpleTestCase):
     def test_approved_translations(self):
         cases = {
             "À vérifier": {"en": "Pending"},
-            "Emplacement à la qualification": {"en": "Location at time of qualification"},
+            "Emplacement à la qualification": {
+                "en": "Location at time of qualification"
+            },
             "Lecture seule": {"en": "Read-only mode"},
             "Provenance non établie": {"en": "Provenance not established"},
             "The culture identity changed. Reload the culture.": {
