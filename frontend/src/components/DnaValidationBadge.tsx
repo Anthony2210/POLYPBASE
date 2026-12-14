@@ -357,7 +357,7 @@ export default function DnaValidationBadge({
                         <dd>{editValidation.created_by}</dd>
                       </div>
                       <div>
-                        <dt>{t('commonMeasurementDate')}</dt>
+                        <dt>{t('commonDate')}</dt>
                         <dd>
                           <time dateTime={editValidation.created_at}>
                             {formatDisplayDateTime(editValidation.created_at)}

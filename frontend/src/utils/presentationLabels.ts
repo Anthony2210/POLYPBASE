@@ -24,7 +24,7 @@ export function getBoxInsightsLabels(t: Translator) {
     recordObservation: t('observation'),
     historyReadComment: t('historyReadComment'),
     historyShowMore: t('historyShowMore'),
-    recordDate: t('commonMeasurementDate'),
+    recordDate: t('commonDate'),
     lineageEmptyGraph: t('lineageEmptyGraph'),
     lineageLoading: t('lineageLoading'),
     retryLineage: t('reloadAction'),

@@ -456,7 +456,7 @@ export default function BoxInventoryAdminSection({
 
       <div className="box-inventory-filters inventory-filters-with-count">
         <label className="box-inventory-search">
-          <span>{t('commonBoxSearch')}</span>
+          <span>{t('commonSearch')}</span>
           <span className="box-inventory-search-control">
             <Search aria-hidden="true" size={17} />
             <input

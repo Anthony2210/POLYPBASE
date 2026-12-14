@@ -59,11 +59,6 @@ export const common = {
     en: 'Box inventory',
     ja: '容器一覧',
   },
-  commonBoxSearch: {
-    fr: 'Rechercher',
-    en: 'Search',
-    ja: '検索',
-  },
   commonChooseLocation: {
     fr: 'Choisir un emplacement',
     en: 'Choose a location',
@@ -88,6 +83,11 @@ export const common = {
     fr: 'Emplacement actuel',
     en: 'Current location',
     ja: '現在の設置場所',
+  },
+  commonDate: {
+    fr: 'Date',
+    en: 'Date',
+    ja: '日付',
   },
   commonDestinationInstitution: {
     fr: 'Institution destinataire',
@@ -128,11 +128,6 @@ export const common = {
     fr: 'Dernier relevé',
     en: 'Latest record',
     ja: '最新の測定記録',
-  },
-  commonMeasurementDate: {
-    fr: 'Date',
-    en: 'Date',
-    ja: '日付',
   },
   commonMemberUser: {
     fr: 'Utilisateur',
@@ -183,6 +178,11 @@ export const common = {
     fr: 'Enregistrer',
     en: 'Save',
     ja: '保存',
+  },
+  commonSearch: {
+    fr: 'Rechercher',
+    en: 'Search',
+    ja: '検索',
   },
   commonSpecies: {
     fr: 'Espèce',

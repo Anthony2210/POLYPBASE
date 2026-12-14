@@ -421,7 +421,7 @@ function ZoneFunctionalSections({
               <div className="measurement-entry-grid zone-salinity-entry-grid">
                 <label className="measurement-date-field">
                   <span className="measurement-field-label">
-                    {t('commonMeasurementDate')}
+                    {t('commonDate')}
                   </span>
                   <input
                     type="date"
@@ -1192,9 +1192,7 @@ function TemperatureEntryModal({
           </div>
           <form className="zone-inline-editor" onSubmit={onSubmit}>
             <label>
-              <span className="measurement-field-label">
-                {t('commonMeasurementDate')}
-              </span>
+              <span className="measurement-field-label">{t('commonDate')}</span>
               <input
                 type="date"
                 value={date}

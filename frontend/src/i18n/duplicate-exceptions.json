@@ -86,7 +86,7 @@
       "reason": "audit-history key is skipped for the action catalogue rewrite; speciesDetailCode is a retained Species hold."
     },
     {
-      "keys": ["auditMetaDate", "commonMeasurementDate"],
+      "keys": ["auditMetaDate", "commonDate"],
       "reason": "audit-history key is skipped for the action catalogue rewrite."
     },
     {

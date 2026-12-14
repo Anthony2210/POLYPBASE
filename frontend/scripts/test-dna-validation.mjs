@@ -454,7 +454,7 @@ for (const language of ['fr', 'en']) {
       copy.dnaTitle,
       copy.dnaEvidenceLabel,
       copy.dnaAddedByLabel,
-      copy.commonMeasurementDate,
+      copy.commonDate,
     ]) {
       assert.ok(text.includes(value), value);
     }

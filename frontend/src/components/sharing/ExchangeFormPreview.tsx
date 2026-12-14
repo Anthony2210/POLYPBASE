@@ -314,7 +314,7 @@ export default function ExchangeFormPreview({
                   disabled={locked}
                   onClick={runSearch}
                 >
-                  {t('commonBoxSearch')}
+                  {t('commonSearch')}
                 </button>
                 <label htmlFor={`${id}-box`}>{t('exchangePreviewBox')}</label>
                 <select

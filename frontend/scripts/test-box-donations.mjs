@@ -821,7 +821,7 @@ test('source and destination errors can be retried; empty results remain disable
     );
   }
   change(field(tree, 'search'), '  BOX-001  ');
-  button(f.renderPreview(), 'commonBoxSearch').props.onClick();
+  button(f.renderPreview(), 'commonSearch').props.onClick();
   f.renderPreview();
   f.runtime.commit();
   assert.equal(f.requests.length, 5);
