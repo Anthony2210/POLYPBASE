@@ -282,6 +282,7 @@ const ADMIN_SECTION_PATHS: Record<AdminSectionKey, string> = {
   environment: '/administration/laboratory',
   transfers: '/administration/transfers',
   history: '/administration/history',
+  institution: '/administration/settings',
 };
 
 // Species detail pages: an institutional profile, or a historical reference

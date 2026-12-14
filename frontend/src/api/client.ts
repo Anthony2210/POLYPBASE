@@ -247,6 +247,22 @@ export async function apiPatch<T>(
   });
 }
 
+export async function apiPut<T>(
+  path: string,
+  payload: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
+  return apiRequest<T>(path, {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCookie('csrftoken'),
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function apiDelete<T>(path: string): Promise<T> {
   return apiRequest<T>(path, {
     method: 'DELETE',

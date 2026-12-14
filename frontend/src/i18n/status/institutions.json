@@ -15,5 +15,313 @@
       "source_sha256": "650e3a7103178eb0c88621a8c6d9f95a679016c5c6f740a09b86dff0dfad85c0",
       "reviewer": "japanese-reviewer"
     }
+  },
+  "adminTabInstitutionSettings": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "756ab47581b1384e0cf96cb033da4d006e8845d42d9e4c0dcd5d2bcb8ef756e8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "756ab47581b1384e0cf96cb033da4d006e8845d42d9e4c0dcd5d2bcb8ef756e8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9402e407b80c7928a8d89cbc10a1e420c4913d11f71c420410ac31a6d6589bbf"
+    }
+  },
+  "institutionSettingsErrorInvalid": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4d72dc717fa5051d626e435d09f36ae949adce08f89502a1770eeb5fba897aa3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4d72dc717fa5051d626e435d09f36ae949adce08f89502a1770eeb5fba897aa3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7b2968fb595b02f18a4fd14239cb5e31c6ba35ae061dc17d26310c56251cff29"
+    }
+  },
+  "institutionSettingsErrorNotAboveWatch": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "60f4b3baf4c9a13161756d8d109effe6b09888f4c1fc9de6a0c06ea8a4ac88a5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "60f4b3baf4c9a13161756d8d109effe6b09888f4c1fc9de6a0c06ea8a4ac88a5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7244c3fa8fc109197ec8c4a05bf8b38d0f266ae65c1fe15eecafa1f2406feb7c"
+    }
+  },
+  "institutionSettingsErrorNotPositive": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3dc0fa210456029e70c8bc31a33c3fe2ce6fb92b813fb04f5c297bc3dfe24846"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3dc0fa210456029e70c8bc31a33c3fe2ce6fb92b813fb04f5c297bc3dfe24846"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fc9417d74d38296bf4c6fb609fa33858c5f329f335e8f055942fa594b187b20e"
+    }
+  },
+  "institutionSettingsErrorRequired": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d4c98e47f895108e5abc7a3ca71de5dfc628be7c4fe8eb8dcfa3187386d6de42"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d4c98e47f895108e5abc7a3ca71de5dfc628be7c4fe8eb8dcfa3187386d6de42"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8b347a23ecbb7b44548d01ac8a8bc847df702ce3f537cf4758a4fc8260ebcbf8"
+    }
+  },
+  "institutionSettingsErrorTooLarge": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d71727e80b3d40236a836182426c89c01ff96d86a5d8207460752976a6da1082"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d71727e80b3d40236a836182426c89c01ff96d86a5d8207460752976a6da1082"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e199d19ab4d37e06692225d4c9300920972bca1bd9a8484760d5cb61457d67cf"
+    }
+  },
+  "institutionSettingsErrorTooPrecise": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "62df8ba956a90912559d038d4b1a1a86837ab7b20aafa78857824d71d334fb90"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "62df8ba956a90912559d038d4b1a1a86837ab7b20aafa78857824d71d334fb90"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f95e8657f1e56babb5d743f37e7901f2ef734ebb431f12938b286fb67aaa3772"
+    }
+  },
+  "institutionSettingsForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "55a9409436a5b93f8db2f6bc07c725037aef08193ef158ea1191a9fd0dceda48"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "55a9409436a5b93f8db2f6bc07c725037aef08193ef158ea1191a9fd0dceda48"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "552bc79af37e534c07a1944d48776581b442ab745c8e82b2ae53475291e7071c"
+    }
+  },
+  "institutionSettingsLoadErrorText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "14522300dc687c992841f9c38876b9ae03250e2f74631aea13bb87d0219f354a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "14522300dc687c992841f9c38876b9ae03250e2f74631aea13bb87d0219f354a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac687ad23fa2541ccff76201808898d3cd8c55bc579fa9347a46d5ff16c3acad"
+    }
+  },
+  "institutionSettingsLoadErrorTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bc5ca9941ed6ca4a42e558a33e87816c7f061135418e8f4133ceaaf181a6c7eb"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bc5ca9941ed6ca4a42e558a33e87816c7f061135418e8f4133ceaaf181a6c7eb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ed3094e14900453d8c05ec02d8efa6aeb6103e7eba660cc4ee77396e8c30e87d"
+    }
+  },
+  "institutionSettingsOutThresholdLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ca4a38614596b8a46ad8c34e70e1141a4c6a5ef10bd36ec2f5262d0dd13acb18"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ca4a38614596b8a46ad8c34e70e1141a4c6a5ef10bd36ec2f5262d0dd13acb18"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e0d7e007fd5dd5069033374e5766ef18db381d466661cdb3343902866309bd12"
+    }
+  },
+  "institutionSettingsPreviewNormal": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a7dee34ead8d3ebd3096213f67e7753acfad52bce237b0deabddb966bf4d8235"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a7dee34ead8d3ebd3096213f67e7753acfad52bce237b0deabddb966bf4d8235"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d102aaf094869349d21528cc7998090cf4c9159be4c918014f559227c48da543"
+    }
+  },
+  "institutionSettingsPreviewOut": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "fdb3e33e9a335971026de60562450bac9f0a0f010f450cb3b3f3d470c98590a9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "fdb3e33e9a335971026de60562450bac9f0a0f010f450cb3b3f3d470c98590a9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a4a386d144a0030061f44cd980aea7092ffe84070b105f0b91da3261dd7b4ce0"
+    }
+  },
+  "institutionSettingsPreviewTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4adf31f299c21ab973c05212dcf7ff7c18497c05f08d890a5555259c93768799"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4adf31f299c21ab973c05212dcf7ff7c18497c05f08d890a5555259c93768799"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f3c63a01fc1fdaddacb38bd52ee182b188262525f235958be91fe5e949430fdb"
+    }
+  },
+  "institutionSettingsPreviewUnavailable": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "364e13b196a06b6ac8216f75f00ba3818a18bc23f0b90f7609c50ee3810c2d78"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "364e13b196a06b6ac8216f75f00ba3818a18bc23f0b90f7609c50ee3810c2d78"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f94c2e1e1dc8d124e9fa8cc5d20f19690f3bbc1a90e2ff5dd66295e3725b28d0"
+    }
+  },
+  "institutionSettingsPreviewWatch": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1950e1ccc5f5626de738bed7ee6e118f1ef5f92ee726dd8b2b90fcaa2a4e58c9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1950e1ccc5f5626de738bed7ee6e118f1ef5f92ee726dd8b2b90fcaa2a4e58c9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "cc8559a477e7538f65eba07db27d5dc9486509ae1a03892ecfbbb5e463705e22"
+    }
+  },
+  "institutionSettingsSaveErrorText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "61e3525773b8237e3d85fed85cd27856d79ace8a4e583a97d8f957830d679619"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "61e3525773b8237e3d85fed85cd27856d79ace8a4e583a97d8f957830d679619"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6106996d48ce9343ab227a065cb441c1fdd9252612addf159d8372c37705f0ef"
+    }
+  },
+  "institutionSettingsSaveErrorTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6539cff46ebd0820588a8510476f090f5766c7ea11da527dd43a75a69b0decc9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6539cff46ebd0820588a8510476f090f5766c7ea11da527dd43a75a69b0decc9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d87aa0a7881e78dfb0fbe078b56c8b0ec584e39aaf003196b4bffafd943daad5"
+    }
+  },
+  "institutionSettingsSaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ed45ee3e15a4537a2115bdb52299965ddfbd65a1e881e9d851c04c8022c71975"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ed45ee3e15a4537a2115bdb52299965ddfbd65a1e881e9d851c04c8022c71975"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0bb4c639e1e8c381048a6c0d733c3acc1cace27d53f22daf5e09c78359dea96f"
+    }
+  },
+  "institutionSettingsThresholdsHelp": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "207cb86f37423bcd62710bfe51b3bd121fef4f75ec31d436ff41eb877a1b98a8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "207cb86f37423bcd62710bfe51b3bd121fef4f75ec31d436ff41eb877a1b98a8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7b9b044738dee15de4091d3287b9f02d108c1d024ec28b7b38585156876d3b63"
+    }
+  },
+  "institutionSettingsThresholdsTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3a607f0457fff0cd7edf0434e43534ac1a8a328657db0908fb8ba7bca3950116"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3a607f0457fff0cd7edf0434e43534ac1a8a328657db0908fb8ba7bca3950116"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "38f9dc8eb3fe4713aadb6e64ebe323256a9afaa375582b6640746ce8acd8343a"
+    }
+  },
+  "institutionSettingsWatchThresholdLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2b77a4eec1fb63f4580af67346142c2285fbb2bf00f0ac005289087fe778f5ae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2b77a4eec1fb63f4580af67346142c2285fbb2bf00f0ac005289087fe778f5ae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6955f93fa1bda25a6622ee72a6771343305175973cb1155dc1ae33ac7e77ecf6"
+    }
   }
 }

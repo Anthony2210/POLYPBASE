@@ -69,6 +69,7 @@ import AccountInvitationsPanel, {
 import AdminActionPanel from './AdminActionPanel';
 import AdminAuditSection from './AdminAuditSection';
 import BoxInventoryAdminSection from './BoxInventoryAdminSection';
+import InstitutionSettingsAdminSection from './InstitutionSettingsAdminSection';
 import InstitutionalExchangesPage from './sharing/InstitutionalExchangesPage';
 import { useConfirmAction } from './ConfirmActionModal';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
@@ -90,6 +91,7 @@ const ADMIN_SECTIONS = [
   { key: 'environment', label: 'adminLabLocationsTitle' },
   { key: 'transfers', label: 'adminTabTransfers' },
   { key: 'history', label: 'adminSectionHistory' },
+  { key: 'institution', label: 'adminTabInstitutionSettings' },
 ] as const;
 
 export type AdminSectionKey = (typeof ADMIN_SECTIONS)[number]['key'];
@@ -1103,6 +1105,14 @@ export default function AdminView({
               language={language}
               onEditMeasurement={onEditMeasurement}
               onOpenBox={onOpenBox}
+              t={t}
+            />
+          ) : null}
+
+          {activeSection === 'institution' && activeOrganizationId != null ? (
+            <InstitutionSettingsAdminSection
+              key={activeOrganizationId}
+              language={language}
               t={t}
             />
           ) : null}

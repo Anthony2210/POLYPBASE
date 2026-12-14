@@ -183,6 +183,7 @@ const OBJECT_TYPE_KEYS: Partial<Record<string, TranslationKey>> = {
   strain: 'auditObjectStrain',
   alert: 'auditObjectAlert',
   box_inventory_initialization: 'auditObjectBoxInventoryInitialization',
+  temperature_thresholds: 'auditObjectOrganization',
 };
 
 const METADATA_KEY_KEYS: Partial<Record<string, TranslationKey>> = {
@@ -241,6 +242,8 @@ const METADATA_KEY_KEYS: Partial<Record<string, TranslationKey>> = {
   subculture_event_id: 'auditMetaSubcultureEventId',
   temperature_c: 'auditMetaMeasuredTemperature',
   temperature_consigne: 'commonTargetTemperature',
+  temperature_out_threshold_c: 'institutionSettingsOutThresholdLabel',
+  temperature_watch_threshold_c: 'institutionSettingsWatchThresholdLabel',
   thermal_zone_id: 'auditMetaThermalZoneId',
   to_organization: 'auditMetaTargetOrganization',
   date_from: 'auditMetaDateFrom',
@@ -304,6 +307,8 @@ const DESCRIPTION_EXACT_KEYS: Partial<Record<string, TranslationKey>> = {
   'Institution Responsable relinquished':
     'auditDescriptionResponsableRelinquished',
   'Password reset from the login page': 'auditDescriptionPasswordReset',
+  'Institution temperature thresholds updated':
+    'auditActionInstitutionTemperatureThresholdsUpdatedText',
 };
 
 const ACCOUNT_DESCRIPTIONS = new Set([
@@ -1270,7 +1275,8 @@ export function getAuditEventFamily(
   if (
     entry.object_type === 'thermal_zone' ||
     entry.object_type === 'probe' ||
-    entry.object_type === 'alert'
+    entry.object_type === 'alert' ||
+    entry.object_type === 'temperature_thresholds'
   ) {
     return 'environment';
   }

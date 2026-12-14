@@ -1,0 +1,217 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { apiGet, apiPut, ApiError } = vi.hoisted(() => {
+  class ApiError extends Error {
+    status: number;
+    data: unknown;
+    constructor(status: number, message: string, data: unknown = null) {
+      super(message);
+      this.status = status;
+      this.data = data;
+    }
+  }
+  return { apiGet: vi.fn(), apiPut: vi.fn(), ApiError };
+});
+
+vi.mock('../api/client', () => ({ ApiError, apiGet, apiPut }));
+
+import { renderWithLocale } from '../test/renderWithLocale';
+import InstitutionSettingsAdminSection from './InstitutionSettingsAdminSection';
+
+const SETTINGS = {
+  temperature_watch_threshold_c: '0.5',
+  temperature_out_threshold_c: '1.5',
+  can_edit: true,
+};
+
+function renderSection(language: 'fr' | 'en' = 'fr') {
+  return renderWithLocale(language, (t) => (
+    <InstitutionSettingsAdminSection language={language} t={t} />
+  ));
+}
+
+function previewRows() {
+  const preview = screen.getByRole('region', { name: 'Aperçu des niveaux' });
+  return within(preview)
+    .getAllByRole('listitem')
+    .map((row) => [row.getAttribute('data-level'), row.textContent]);
+}
+
+describe('InstitutionSettingsAdminSection', () => {
+  beforeEach(() => {
+    apiGet.mockReset().mockResolvedValue(SETTINGS);
+    apiPut.mockReset();
+  });
+
+  it('shows both thresholds and the three fixed levels with their names', async () => {
+    renderSection();
+    expect(await screen.findByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
+      'value',
+      '0.5',
+    );
+    expect(screen.getByLabelText('À surveiller jusqu’à (°C)')).toHaveProperty(
+      'value',
+      '1.5',
+    );
+    expect(apiGet).toHaveBeenCalledWith('/api/institution/settings/');
+    expect(previewRows()).toEqual([
+      ['normal', 'NormalÉcart jusqu’à 0,5 °C'],
+      ['watch', 'À surveillerÉcart de plus de 0,5 °C, jusqu’à 1,5 °C'],
+      ['out', 'Hors limiteÉcart de plus de 1,5 °C'],
+    ]);
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('updates the preview live and explains invalid values', async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const watch = await screen.findByLabelText('Normal jusqu’à (°C)');
+    const out = screen.getByLabelText('À surveiller jusqu’à (°C)');
+
+    await user.clear(out);
+    await user.type(out, '2,5');
+    expect(previewRows()[2]).toEqual([
+      'out',
+      'Hors limiteÉcart de plus de 2,5 °C',
+    ]);
+
+    await user.clear(watch);
+    await user.type(watch, '0');
+    await user.tab();
+    expect(screen.getByText('Saisir une valeur supérieure à 0.')).toBeTruthy();
+    expect(watch.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen.getByText('Corrigez les seuils pour afficher l’aperçu.'),
+    ).toBeTruthy();
+
+    await user.clear(watch);
+    await user.type(watch, '0.55');
+    expect(screen.getByText('Saisir au plus une décimale.')).toBeTruthy();
+
+    await user.clear(watch);
+    await user.type(watch, '3');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(
+      screen.getByText(
+        'Saisir une valeur supérieure à celle du niveau Normal.',
+      ),
+    ).toBeTruthy();
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it('saves valid thresholds and shows the saving state', async () => {
+    const user = userEvent.setup();
+    let resolve: (value: unknown) => void = () => {};
+    apiPut.mockReturnValue(new Promise((done) => (resolve = done)));
+    renderSection();
+    const watch = await screen.findByLabelText('Normal jusqu’à (°C)');
+    await user.clear(watch);
+    await user.type(watch, '0,8');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(apiPut).toHaveBeenCalledWith('/api/institution/settings/', {
+      temperature_watch_threshold_c: '0.8',
+      temperature_out_threshold_c: '1.5',
+    });
+    const saving = screen.getByRole('button', { name: 'Enregistrement...' });
+    expect(saving).toHaveProperty('disabled', true);
+    expect(watch.matches(':disabled')).toBe(true);
+
+    resolve({ ...SETTINGS, temperature_watch_threshold_c: '0.8' });
+    expect(await screen.findByText('Seuils enregistrés.')).toBeTruthy();
+    expect(screen.getByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
+      'value',
+      '0.8',
+    );
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('keeps the values after a failed save and retries them', async () => {
+    const user = userEvent.setup();
+    apiPut
+      .mockRejectedValueOnce(new ApiError(500, 'Server error'))
+      .mockResolvedValueOnce({
+        ...SETTINGS,
+        temperature_out_threshold_c: '2.0',
+      });
+    renderSection();
+    const out = await screen.findByLabelText('À surveiller jusqu’à (°C)');
+    await user.clear(out);
+    await user.type(out, '2');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Seuils non enregistrés')).toBeTruthy();
+    expect(out).toHaveProperty('value', '2');
+    await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
+
+    expect(await screen.findByText('Seuils enregistrés.')).toBeTruthy();
+    expect(apiPut).toHaveBeenCalledTimes(2);
+    expect(apiPut.mock.calls[1][1]).toEqual({
+      temperature_watch_threshold_c: '0.5',
+      temperature_out_threshold_c: '2.0',
+    });
+    expect(screen.queryByText('Seuils non enregistrés')).toBeNull();
+  });
+
+  it('shows the server field codes and the permission message', async () => {
+    const user = userEvent.setup();
+    apiPut
+      .mockRejectedValueOnce(
+        new ApiError(400, 'Bad request', {
+          code: 'invalid_temperature_thresholds',
+          errors: { temperature_out_threshold_c: 'too_large' },
+        }),
+      )
+      .mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+    renderSection();
+    const out = await screen.findByLabelText('À surveiller jusqu’à (°C)');
+    await user.clear(out);
+    await user.type(out, '3');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(
+      await screen.findByText('Saisir une valeur jusqu’à 99,9.'),
+    ).toBeTruthy();
+
+    await user.type(out, '1');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(
+      await screen.findByText(
+        'Seul un administrateur de la structure peut modifier ces seuils. Merci de contacter un administrateur.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('is read-only when the server does not grant editing', async () => {
+    apiGet.mockResolvedValue({ ...SETTINGS, can_edit: false });
+    renderSection('en');
+    const watch = await screen.findByLabelText('Normal up to (°C)');
+    expect(watch.matches(':disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Only an institution administrator can change these thresholds.',
+    );
+  });
+
+  it('offers a retry when the thresholds cannot be loaded', async () => {
+    const user = userEvent.setup();
+    apiGet.mockRejectedValueOnce(new ApiError(500, 'Server error'));
+    renderSection();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Seuils indisponibles')).toBeTruthy();
+    await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
+    expect(await screen.findByLabelText('Normal jusqu’à (°C)')).toBeTruthy();
+  });
+});

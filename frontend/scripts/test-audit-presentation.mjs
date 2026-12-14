@@ -249,6 +249,62 @@ test('planned weekday detail suppression preserves other changed fields', () => 
   );
 });
 
+test('institution temperature threshold changes show translated old and new values', () => {
+  const entry = {
+    action: 'update',
+    object_type: 'temperature_thresholds',
+    family: 'environment',
+    description: 'Institution temperature thresholds updated',
+    business_details: {
+      type: 'environment',
+      values: {
+        temperature_watch_threshold_c: '0.8',
+        temperature_out_threshold_c: '2.0',
+      },
+      changes: {
+        temperature_watch_threshold_c: { before: '0.5', after: '0.8' },
+      },
+    },
+  };
+  assert.equal(
+    audit.getAuditDescriptionLabel(entry, tFr),
+    fr.auditActionInstitutionTemperatureThresholdsUpdatedText,
+  );
+  assert.equal(audit.getAuditEventFamily(entry), 'environment');
+  assert.equal(
+    audit.getAuditEventFamily({ ...entry, family: undefined }),
+    'environment',
+  );
+  assert.equal(
+    audit.getAuditObjectTypeLabel('temperature_thresholds', tFr),
+    fr.auditObjectOrganization,
+  );
+  const items = audit.getAuditInlineBusinessItems(
+    entry.business_details,
+    tFr,
+    entry.description,
+    entry,
+  );
+  assert.equal(
+    JSON.stringify(
+      items.map(({ key, label, before, after }) => ({
+        key,
+        label,
+        before,
+        after,
+      })),
+    ),
+    JSON.stringify([
+      {
+        key: 'temperature_watch_threshold_c',
+        label: fr.institutionSettingsWatchThresholdLabel,
+        before: '0.5',
+        after: '0.8',
+      },
+    ]),
+  );
+});
+
 test('metadata labels translate only known own keys and preserve the exact unknown fallback', () => {
   for (const catalog of [fr, en]) {
     const calls = [];
@@ -941,6 +997,7 @@ test('known business events never fall through to raw English in FR', () => {
     'Institution Responsable revoked by platform',
     'Institution Responsable relinquished',
     'Password reset from the login page',
+    'Institution temperature thresholds updated',
   ];
 
   for (const description of descriptions) {

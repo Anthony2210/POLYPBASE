@@ -1086,6 +1086,114 @@
       }
     },
     {
+      "id": "temperature-deviation-threshold",
+      "domain": "measurements",
+      "fr": "Seuil",
+      "en": "Threshold",
+      "ja": "しきい値",
+      "context": "An institution limit on the absolute difference between a location's 4-hour mean temperature and its target.",
+      "usage": "Name the level the limit closes, as in Normal up to or Watch up to. A threshold is never a target.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "eb212e3d44c1d6a4f056478ecd8b0de6a5141a23491544d829aa257f83de061e",
+          "text_sha256": "eb212e3d44c1d6a4f056478ecd8b0de6a5141a23491544d829aa257f83de061e"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "eb212e3d44c1d6a4f056478ecd8b0de6a5141a23491544d829aa257f83de061e",
+          "text_sha256": "0da627ada476c179bb6421d267cb6de8c9f770a2274b5d673d898e33cea29247"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "0da627ada476c179bb6421d267cb6de8c9f770a2274b5d673d898e33cea29247",
+          "text_sha256": "d677a372143c0ee419c2cc06cf5c1b7c228857a90c5ef83fad4b7d3c9ef80ac3"
+        }
+      }
+    },
+    {
+      "id": "temperature-level-normal",
+      "domain": "measurements",
+      "fr": "Normal",
+      "en": "Normal",
+      "ja": "正常",
+      "context": "Temperature level when the deviation from the target is at most the first institution threshold.",
+      "usage": "Always write the level name next to the value; its fixed green color is never the only signal.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90",
+          "text_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90",
+          "text_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90",
+          "text_sha256": "296de0e31f8c22d9343c1f07f7fcd2e88a425d769cb0c88d8b24cc865f2c0685"
+        }
+      }
+    },
+    {
+      "id": "temperature-level-watch",
+      "domain": "measurements",
+      "fr": "À surveiller",
+      "en": "Watch",
+      "ja": "要注意",
+      "context": "Temperature level when the deviation is above the first institution threshold and at most the second.",
+      "usage": "Not the box status Needs review. Always write the level name next to its fixed amber color.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "1a9a292c78f999bda25bfcd1c18e16d33aa02c3b7f5f93c5b2ed66f7f0240804",
+          "text_sha256": "1a9a292c78f999bda25bfcd1c18e16d33aa02c3b7f5f93c5b2ed66f7f0240804"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "1a9a292c78f999bda25bfcd1c18e16d33aa02c3b7f5f93c5b2ed66f7f0240804",
+          "text_sha256": "a71e757324467ccfe2ae90f483fd759eff5378e6afcfcce4c620de929b3f2dd8"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "a71e757324467ccfe2ae90f483fd759eff5378e6afcfcce4c620de929b3f2dd8",
+          "text_sha256": "6f3b868294e3f6631156f5b7f904d2200fc0db04f9dc5ec4b0f56e3cbe7f2627"
+        }
+      }
+    },
+    {
+      "id": "temperature-level-out",
+      "domain": "measurements",
+      "fr": "Hors limite",
+      "en": "Out of range",
+      "ja": "範囲外",
+      "context": "Temperature level when the deviation from the target is above the second institution threshold.",
+      "usage": "Always write the level name next to its fixed brick-red color.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "1d69e367f38b6e7e632411da6b272b605a49cbe9c709e0c1e39ab3a2fc76b670",
+          "text_sha256": "1d69e367f38b6e7e632411da6b272b605a49cbe9c709e0c1e39ab3a2fc76b670"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "1d69e367f38b6e7e632411da6b272b605a49cbe9c709e0c1e39ab3a2fc76b670",
+          "text_sha256": "312e9333f389bcb7c6eb6e2756f37911e5706afc03e643c5dd7db148a9fe4756"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "312e9333f389bcb7c6eb6e2756f37911e5706afc03e643c5dd7db148a9fe4756",
+          "text_sha256": "a70d07dc80abeb43662e79391780f633b253e64160810134441e1250019a85f6"
+        }
+      }
+    },
+    {
       "id": "salinity",
       "domain": "measurements",
       "fr": "Salinité",

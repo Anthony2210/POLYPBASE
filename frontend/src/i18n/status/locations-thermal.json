@@ -386,6 +386,48 @@
       "source_sha256": "bc804651365d80907bbc13f5710cfbf4818131ecdcb661f2d4f7526a02f6e23d"
     }
   },
+  "temperatureLevelNormal": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a7248eeb45eb1ce247f81693283e22e8b39e8a50890cecd22d02e75025547d90"
+    }
+  },
+  "temperatureLevelOut": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1d69e367f38b6e7e632411da6b272b605a49cbe9c709e0c1e39ab3a2fc76b670"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1d69e367f38b6e7e632411da6b272b605a49cbe9c709e0c1e39ab3a2fc76b670"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "312e9333f389bcb7c6eb6e2756f37911e5706afc03e643c5dd7db148a9fe4756"
+    }
+  },
+  "temperatureLevelWatch": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1a9a292c78f999bda25bfcd1c18e16d33aa02c3b7f5f93c5b2ed66f7f0240804"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1a9a292c78f999bda25bfcd1c18e16d33aa02c3b7f5f93c5b2ed66f7f0240804"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a71e757324467ccfe2ae90f483fd759eff5378e6afcfcce4c620de929b3f2dd8"
+    }
+  },
   "temperatureMultipleSources": {
     "fr": {
       "status": "validated",
