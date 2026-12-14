@@ -11,6 +11,16 @@ def serialize_user_identity(user):
     }
 
 
+def full_user_display_name(user):
+    """Use both loaded name fields or return None; never fall back to another identifier."""
+    if user is None:
+        return None
+    parts = [user.__dict__.get(field) for field in ("first_name", "last_name")]
+    if not all(isinstance(part, str) and part.strip() for part in parts):
+        return None
+    return " ".join(part.strip() for part in parts)
+
+
 def readable_user_identity_label(user):
     """Return a current name with an uppercase surname, falling back to email."""
     identity = serialize_user_identity(user)

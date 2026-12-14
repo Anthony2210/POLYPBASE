@@ -24,6 +24,7 @@
 - Django is the authority for permissions, validation, and domain transitions.
 - Preserve historical measurements, locations, movements, lineages, authors, and audit records.
 - For every domain write, consider transactions, constraints, concurrency, alerts, and audit consistency.
+- Every new audited action needs an [action catalogue](docs/reference/audit-action-catalogue.md) entry with FR, EN, and JA copy in the same PR.
 - Never expose, copy, or commit a secret, a `.env` file, production data, a password, database credentials, or an SSH key.
 - Never use Neon or production for testing, demos, or trial imports. Production migrations use a dedicated procedure and require explicit approval separate from application deployment.
 
