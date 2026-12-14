@@ -130,7 +130,7 @@ export const common = {
     ja: '無効',
   },
   commonInstitutionActions: {
-    fr: "Actions de la structure",
+    fr: 'Actions de la structure',
     en: 'Institution actions',
     ja: '機関の管理操作',
   },
