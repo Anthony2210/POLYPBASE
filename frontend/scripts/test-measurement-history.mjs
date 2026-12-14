@@ -1102,7 +1102,7 @@ test('legacy subculture retains lineage but never fabricates zero counts or occu
   assert.doesNotMatch(history.html, />0<|No measurement history/);
 });
 
-test('timeline-only real readings retain their payload and edit capability without reclassifying legacy readings', () => {
+test('timeline references resolve real readings and retain legacy behavior', () => {
   const reading = Object.freeze(
     measurement({
       notes: 'legacy initialization reading',
@@ -1112,7 +1112,7 @@ test('timeline-only real readings retain their payload and edit capability witho
       can_edit: true,
     }),
   );
-  const history = createHistory([], {
+  const history = createHistory([reading], {
     biologicalTimeline: [
       {
         kind: 'measurement',
@@ -1120,7 +1120,6 @@ test('timeline-only real readings retain their payload and edit capability witho
         identity: `measurement:${reading.id}`,
         effective_date: reading.measured_on,
         timestamp: reading.created_at,
-        measurement: reading,
         polyp_count_after: 500,
         can_edit: false,
       },

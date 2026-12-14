@@ -28,7 +28,6 @@ export type BiologicalTimelineEntry = {
   children?: Array<{ id: number; global_code: string }>;
   parent?: { id: number; global_code: string };
   event_id?: number;
-  measurement?: BiologicalMeasurement;
   notes?: string;
 };
 
@@ -65,14 +64,7 @@ export function prepareBiologicalChartData(
 ) {
   // Evidence marked in either input must not re-enter through the other input.
   const duplicateIds = new Set(
-    [
-      ...measurements,
-      ...(timeline ?? []).flatMap((entry) =>
-        entry.kind === 'measurement' && entry.measurement
-          ? [entry.measurement]
-          : [],
-      ),
-    ]
+    [...measurements]
       .filter((measurement) => measurement.duplicate_of != null)
       .map((measurement) => measurement.id),
   );
@@ -91,14 +83,8 @@ export function prepareBiologicalChartData(
       if (seen.has(identity)) return;
       seen.add(identity);
       if (entry.kind === 'measurement') {
-        if (
-          duplicateIds.has(entry.id) ||
-          (entry.measurement && duplicateIds.has(entry.measurement.id))
-        )
-          return;
-        const reading = entry.measurement
-          ? toTrendMeasurement(entry.measurement)
-          : readings.get(entry.id);
+        if (duplicateIds.has(entry.id)) return;
+        const reading = readings.get(entry.id);
         if (reading) readings.set(entry.id, { ...reading, timelineOrder });
         return;
       }

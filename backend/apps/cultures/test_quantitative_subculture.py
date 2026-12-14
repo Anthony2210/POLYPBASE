@@ -624,14 +624,17 @@ class QuantitativeSubcultureTests(TestCase):
         self.assertTrue(rows[1]["can_edit"])
         self.assertEqual(rows[0]["author"]["id"], self.user.pk)
         self.assertEqual(rows[0]["allocations"][1]["allocated_polyps"], 0)
-        child_rows = self.client.get(
+        child_detail = self.client.get(
             reverse("api_box_detail", args=[children[1].pk]),
             HTTP_X_ORGANIZATION_ID=str(self.org.pk),
-        ).json()["biological_timeline"]
+        ).json()
+        child_rows = child_detail["biological_timeline"]
         # The zero allocation is the child's bonus record, not a separate
         # initialization entry: exactly one typed row, the editable measurement.
         self.assertEqual([row["kind"] for row in child_rows], ["measurement"])
-        self.assertEqual(child_rows[0]["measurement"]["origin"], "box_creation")
+        self.assertEqual(
+            child_detail["biological_measurements"][0]["origin"], "box_creation"
+        )
         self.assertEqual(child_rows[0]["polyp_count_after"], 0)
         self.assertTrue(child_rows[0]["can_edit"])
 
