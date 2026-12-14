@@ -29,7 +29,7 @@ class PortableBtreeGistExtension(BtreeGistExtension):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cultures", "0027_box_planned_weekday_change"),
+        ("cultures", "0001_initial"),
         ("measurements", "0020_bonus_record_week_slot"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
