@@ -7,6 +7,7 @@ from .models import (
     DailyTemperature,
     Observation,
     Probe,
+    ProbeLocationAssignment,
     SalinityMeasurement,
     TemperatureMeasurement,
     ThermalAnomaly,
@@ -42,7 +43,9 @@ class BiologicalMeasurementAdmin(admin.ModelAdmin):
     def delete_queryset(self, request, queryset):
         duplicates = list(queryset.filter(duplicate_of__isnull=False))
         if duplicates:
-            raise ProtectedError(_("Duplicate measurement evidence cannot be deleted."), duplicates)
+            raise ProtectedError(
+                _("Duplicate measurement evidence cannot be deleted."), duplicates
+            )
         return super().delete_queryset(request, queryset)
 
 
@@ -58,6 +61,30 @@ class ProbeAdmin(admin.ModelAdmin):
     list_display = ("code", "organization", "thermal_zone", "probe_type", "is_active")
     list_filter = ("organization", "probe_type", "is_active")
     search_fields = ("code", "thermal_zone__name")
+
+
+@admin.register(ProbeLocationAssignment)
+class ProbeLocationAssignmentAdmin(admin.ModelAdmin):
+    list_display = ("probe", "thermal_zone", "valid_from", "valid_to", "inferred")
+    list_filter = ("inferred", "thermal_zone")
+    readonly_fields = (
+        "probe",
+        "thermal_zone",
+        "valid_from",
+        "valid_to",
+        "created_at",
+        "created_by",
+        "inferred",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TemperatureMeasurement)
@@ -91,6 +118,13 @@ class SalinityMeasurementAdmin(admin.ModelAdmin):
 
 @admin.register(ThermalAnomaly)
 class ThermalAnomalyAdmin(admin.ModelAdmin):
-    list_display = ("thermal_zone", "starts_at", "ends_at", "reference_temperature_c", "max_deviation_c", "level")
+    list_display = (
+        "thermal_zone",
+        "starts_at",
+        "ends_at",
+        "reference_temperature_c",
+        "max_deviation_c",
+        "level",
+    )
     list_filter = ("thermal_zone", "level")
     date_hierarchy = "starts_at"

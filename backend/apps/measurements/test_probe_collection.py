@@ -27,7 +27,12 @@ from .iminilide import (
     format_since,
     parse_readings,
 )
-from .models import DailyTemperature, Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    DailyTemperature,
+    Probe,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_collection import (
     collect_iminilide,
     collection_start,
@@ -53,17 +58,25 @@ class ParseReadingsTests(TestCase):
         )
         parsed = parse_readings(payload, time_zone="Europe/Paris")
         self.assertEqual(
-            [(reading.measured_at, reading.temperature_c) for reading in parsed.readings],
+            [
+                (reading.measured_at, reading.temperature_c)
+                for reading in parsed.readings
+            ],
             [
                 (paris(2026, 10, 28, 0, 0), Decimal("25.4")),
                 (paris(2026, 10, 28, 0, 1), Decimal("0")),
                 (paris(2026, 10, 28, 0, 2), Decimal("4.5")),
             ],
         )
-        self.assertEqual(parsed.readings[0].measured_at.astimezone(UTC), datetime(2026, 10, 27, 23, 0, tzinfo=UTC))
+        self.assertEqual(
+            parsed.readings[0].measured_at.astimezone(UTC),
+            datetime(2026, 10, 27, 23, 0, tzinfo=UTC),
+        )
 
     def test_absent_values_are_skipped_not_converted_to_zero(self):
-        parsed = parse_readings([["2026/10/28 00:00:00", None], ["2026/10/28 00:01:00", ""]])
+        parsed = parse_readings(
+            [["2026/10/28 00:00:00", None], ["2026/10/28 00:01:00", ""]]
+        )
         self.assertEqual(parsed.readings, [])
         self.assertEqual(parsed.missing_values, 2)
 
@@ -78,7 +91,9 @@ class ParseReadingsTests(TestCase):
                 ["2026/10/28 00:03:00", 250],
             ]
         )
-        self.assertEqual([reading.temperature_c for reading in parsed.readings], [Decimal("250")])
+        self.assertEqual(
+            [reading.temperature_c for reading in parsed.readings], [Decimal("250")]
+        )
         self.assertEqual(parsed.out_of_range_values, 2)
         self.assertEqual(parsed.invalid_rows, 3)
 
@@ -111,8 +126,14 @@ class ParseReadingsTests(TestCase):
 
     def test_rejects_nonempty_responses_with_only_malformed_rows(self):
         bad_rows = [
-            "garbage", None, {}, [], ["2026/10/28 00:00:00"], [123, 25],
-            ["not a date", 25], ["2026/02/30 00:00:00", 25],
+            "garbage",
+            None,
+            {},
+            [],
+            ["2026/10/28 00:00:00"],
+            [123, 25],
+            ["not a date", 25],
+            ["2026/02/30 00:00:00", 25],
             ["2026/10/28 00:00:00", "abc"],
             ["2026/10/28 00:00:00", {}],
             ["2026/10/28 00:00:00", "NaN"],
@@ -120,15 +141,22 @@ class ParseReadingsTests(TestCase):
             ["2026/10/25 02:10:00", "abc"],
         ]
         for payload in [[row] for row in bad_rows] + [bad_rows]:
-            with self.subTest(payload=payload), self.assertRaisesRegex(
-                IminilideResponseError, "only malformed reading rows",
+            with (
+                self.subTest(payload=payload),
+                self.assertRaisesRegex(
+                    IminilideResponseError,
+                    "only malformed reading rows",
+                ),
             ):
                 parse_readings(payload, time_zone="Europe/Paris")
 
     def test_empty_response_is_not_a_schema_failure(self):
         parsed = parse_readings([])
         self.assertEqual(parsed.readings, [])
-        self.assertEqual((parsed.missing_values, parsed.out_of_range_values, parsed.invalid_rows), (0, 0, 0))
+        self.assertEqual(
+            (parsed.missing_values, parsed.out_of_range_values, parsed.invalid_rows),
+            (0, 0, 0),
+        )
 
     def test_unusable_readings_are_not_mistaken_for_malformed_schema(self):
         cases = [
@@ -146,11 +174,19 @@ class ParseReadingsTests(TestCase):
                 parsed = parse_readings(["garbage", row], time_zone="Europe/Paris")
                 self.assertEqual(parsed.readings, [])
                 self.assertEqual(
-                    (parsed.missing_values, parsed.out_of_range_values, parsed.invalid_rows), expected,
+                    (
+                        parsed.missing_values,
+                        parsed.out_of_range_values,
+                        parsed.invalid_rows,
+                    ),
+                    expected,
                 )
 
     def test_since_is_formatted_in_local_time(self):
-        self.assertEqual(format_since(datetime(2026, 10, 28, 23, 0, tzinfo=UTC), "Europe/Paris"), "20261029000000")
+        self.assertEqual(
+            format_since(datetime(2026, 10, 28, 23, 0, tzinfo=UTC), "Europe/Paris"),
+            "20261029000000",
+        )
 
 
 class FakeResponse(io.BytesIO):
@@ -177,40 +213,80 @@ class IminilideClientTests(TestCase):
             IminilideClient(email="", password="")
 
     def test_signs_in_then_fetches_one_channel(self):
-        opener = FakeOpener([b"<html>ok</html>", json.dumps([["2026/10/28 00:00:00", 25.4]]).encode()])
-        client = IminilideClient(email="lab@example.org", password="secret", base_url="https://cloud.test", opener=opener)
-        parsed = client.fetch_readings(serial="1162040825", channel=12, since=paris(2026, 10, 28, 0, 0))
+        opener = FakeOpener(
+            [b"<html>ok</html>", json.dumps([["2026/10/28 00:00:00", 25.4]]).encode()]
+        )
+        client = IminilideClient(
+            email="lab@example.org",
+            password="secret",
+            base_url="https://cloud.test",
+            opener=opener,
+        )
+        parsed = client.fetch_readings(
+            serial="1162040825", channel=12, since=paris(2026, 10, 28, 0, 0)
+        )
 
         login, readings = opener.requests
         self.assertEqual(login.get_method(), "POST")
         self.assertEqual(login.full_url, "https://cloud.test/en/")
         self.assertEqual(
             parse_qs(login.data.decode()),
-            {"action": ["se_connecter"], "email": ["lab@example.org"], "mdp": ["secret"]},
+            {
+                "action": ["se_connecter"],
+                "email": ["lab@example.org"],
+                "mdp": ["secret"],
+            },
         )
-        self.assertEqual(readings.full_url, "https://cloud.test/en/mesuresjson_1162040825_12_20261028000000")
+        self.assertEqual(
+            readings.full_url,
+            "https://cloud.test/en/mesuresjson_1162040825_12_20261028000000",
+        )
         self.assertEqual(len(parsed.readings), 1)
 
     def test_malformed_readings_raise_response_error_without_authentication_retry(self):
-        opener = FakeOpener([b"ok", json.dumps([{"date": "2026/10/28", "value": 25}]).encode()])
-        client = IminilideClient(email="lab@example.org", password="synthetic", opener=opener)
+        opener = FakeOpener(
+            [b"ok", json.dumps([{"date": "2026/10/28", "value": 25}]).encode()]
+        )
+        client = IminilideClient(
+            email="lab@example.org", password="synthetic", opener=opener
+        )
         with self.assertRaises(IminilideResponseError):
-            client.fetch_readings(serial="1162040825", channel=1, since=paris(2026, 10, 28))
+            client.fetch_readings(
+                serial="1162040825", channel=1, since=paris(2026, 10, 28)
+            )
         self.assertEqual(len(opener.requests), 2)
 
     def test_retries_sign_in_once_then_reports_refused_session(self):
-        opener = FakeOpener([b"<html></html>", b"<html>login</html>", b"<html></html>", b"<html>login</html>"])
-        client = IminilideClient(email="lab@example.org", password="wrong", base_url="https://cloud.test", opener=opener)
+        opener = FakeOpener(
+            [
+                b"<html></html>",
+                b"<html>login</html>",
+                b"<html></html>",
+                b"<html>login</html>",
+            ]
+        )
+        client = IminilideClient(
+            email="lab@example.org",
+            password="wrong",
+            base_url="https://cloud.test",
+            opener=opener,
+        )
         with self.assertRaises(IminilideAuthenticationError):
-            client.fetch_readings(serial="1162040825", channel=1, since=paris(2026, 10, 28, 0, 0))
+            client.fetch_readings(
+                serial="1162040825", channel=1, since=paris(2026, 10, 28, 0, 0)
+            )
         self.assertEqual(len(opener.requests), 4)
 
     def test_rejects_unexpected_serial_or_channel(self):
         client = IminilideClient(email="a", password="b", opener=FakeOpener([]))
         with self.assertRaises(IminilideError):
-            client.fetch_readings(serial="../admin", channel=1, since=paris(2026, 10, 28))
+            client.fetch_readings(
+                serial="../admin", channel=1, since=paris(2026, 10, 28)
+            )
         with self.assertRaises(IminilideError):
-            client.fetch_readings(serial="1162040825", channel=0, since=paris(2026, 10, 28))
+            client.fetch_readings(
+                serial="1162040825", channel=0, since=paris(2026, 10, 28)
+            )
 
 
 class FakeClient:
@@ -232,7 +308,9 @@ class ProbeFixtureMixin:
     def setUp(self):
         self.organization = Organization.objects.create(name="Probe lab")
         self.zone = ThermalZone.objects.create(
-            organization=self.organization, name="ETUVE 25", target_temperature_c=Decimal("25.0")
+            organization=self.organization,
+            name="ETUVE 25",
+            target_temperature_c=Decimal("25.0"),
         )
         self.left = Probe.objects.create(
             organization=self.organization,
@@ -289,8 +367,12 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
         result = collect_iminilide(client=FakeClient(self.payloads()), now=NOW)
 
         self.assertEqual(result.created, 4)
-        self.assertEqual(TemperatureMeasurement.objects.filter(source="iminilide").count(), 4)
-        daily = DailyTemperature.objects.get(thermal_zone=self.zone, date=date(2026, 10, 28))
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(source="iminilide").count(), 4
+        )
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
         self.assertTrue(daily.computed_from_probes)
         self.assertEqual(daily.measurement_count, 4)
         self.assertEqual(daily.average_temperature_c, Decimal("18.50"))
@@ -306,7 +388,9 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
     def test_resumes_after_the_last_stored_reading_within_cloud_retention(self):
         self.assertEqual(collection_start(self.left, now=NOW), NOW - timedelta(days=10))
         collect_iminilide(client=FakeClient(self.payloads()), now=NOW)
-        self.assertEqual(collection_start(self.left, now=NOW), paris(2026, 10, 28, 10, 1))
+        self.assertEqual(
+            collection_start(self.left, now=NOW), paris(2026, 10, 28, 10, 1)
+        )
 
     def test_a_day_with_a_manual_value_is_never_overwritten(self):
         DailyTemperature.objects.create(
@@ -318,20 +402,28 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
             measurement_count=1,
         )
         result = collect_iminilide(client=FakeClient(self.payloads()), now=NOW)
-        daily = DailyTemperature.objects.get(thermal_zone=self.zone, date=date(2026, 10, 28))
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
         self.assertEqual(result.days_kept_manual, 1)
         self.assertFalse(daily.computed_from_probes)
         self.assertEqual(daily.average_temperature_c, Decimal("24.00"))
         self.assertEqual(TemperatureMeasurement.objects.count(), 4)
 
     def test_one_failing_channel_does_not_stop_the_others(self):
-        result = collect_iminilide(client=FakeClient(self.payloads(), failing_channels={12}), now=NOW)
+        result = collect_iminilide(
+            client=FakeClient(self.payloads(), failing_channels={12}), now=NOW
+        )
         self.assertEqual(len(result.failed), 1)
-        self.assertEqual(TemperatureMeasurement.objects.filter(probe=self.right).count(), 2)
+        self.assertEqual(
+            TemperatureMeasurement.objects.filter(probe=self.right).count(), 2
+        )
 
     def test_malformed_channel_fails_before_storage_and_next_channel_is_collected(self):
         client = FakeClient({11: ["garbage"], 12: [["2026/10/28 10:00:00", 0]]})
-        with patch("apps.measurements.probe_collection.store_readings", wraps=store_readings) as store:
+        with patch(
+            "apps.measurements.probe_collection.store_readings", wraps=store_readings
+        ) as store:
             result = collect_iminilide(client=client, now=NOW)
         self.assertEqual([call[1] for call in client.calls], [11, 12])
         self.assertEqual(len(result.failed), 1)
@@ -339,15 +431,22 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
         self.assertIn("only malformed reading rows", result.failed[0].error)
         store.assert_called_once()
         self.assertEqual(store.call_args.args[0].pk, self.left.pk)
-        self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.right).exists())
-        self.assertEqual(TemperatureMeasurement.objects.get(probe=self.left).temperature_c, 0)
+        self.assertFalse(
+            TemperatureMeasurement.objects.filter(probe=self.right).exists()
+        )
+        self.assertEqual(
+            TemperatureMeasurement.objects.get(probe=self.left).temperature_c, 0
+        )
         daily = DailyTemperature.objects.get(thermal_zone=self.zone)
         self.assertEqual((daily.measurement_count, daily.average_temperature_c), (1, 0))
 
     def test_empty_and_unusable_channels_remain_successful_without_new_readings(self):
         for payload in (
-            [], [["2026/10/28 10:00:00", None]], [["2026/10/28 10:00:00", 999]],
-            [["2026/10/25 02:10:00", 0]], [["2026/03/29 02:10:00", 0]],
+            [],
+            [["2026/10/28 10:00:00", None]],
+            [["2026/10/28 10:00:00", 999]],
+            [["2026/10/25 02:10:00", 0]],
+            [["2026/03/29 02:10:00", 0]],
         ):
             with self.subTest(payload=payload):
                 result = collect_iminilide(client=FakeClient({11: payload}), now=NOW)
@@ -371,11 +470,17 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
     def test_command_reports_malformed_channel_as_failed_but_collects_the_next(self):
         with patch(
             "apps.measurements.probe_collection.IminilideClient",
-            return_value=FakeClient({11: ["garbage"], 12: [["2026/10/28 10:00:00", 0]]}),
+            return_value=FakeClient(
+                {11: ["garbage"], 12: [["2026/10/28 10:00:00", 0]]}
+            ),
         ):
             out, err = io.StringIO(), io.StringIO()
-            with self.assertRaisesRegex(CommandError, r"1 probe\(s\) could not be collected"):
-                call_command("collect_iminilide", skip_condense=True, stdout=out, stderr=err)
+            with self.assertRaisesRegex(
+                CommandError, r"1 probe\(s\) could not be collected"
+            ):
+                call_command(
+                    "collect_iminilide", skip_condense=True, stdout=out, stderr=err
+                )
         self.assertIn("ETUVE 25 D: FAILED", err.getvalue())
         self.assertIn("only malformed reading rows", err.getvalue())
         self.assertNotIn("ETUVE 25 D: 0 new", out.getvalue())
@@ -385,14 +490,21 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
     def test_inactive_and_non_collected_probes_are_not_requested(self):
         self.right.is_active = False
         self.right.save()
-        Probe.objects.create(organization=self.organization, thermal_zone=self.zone, code="manual")
+        Probe.objects.create(
+            organization=self.organization, thermal_zone=self.zone, code="manual"
+        )
         client = FakeClient(self.payloads())
         collect_iminilide(client=client, now=NOW)
         self.assertEqual([call[1] for call in client.calls], [12])
 
     def test_command_fails_clearly_without_credentials(self):
-        with override_settings(IMINILIDE_EMAIL="", IMINILIDE_PASSWORD=""), self.assertRaises(CommandError):
-            call_command("collect_iminilide", stdout=io.StringIO(), stderr=io.StringIO())
+        with (
+            override_settings(IMINILIDE_EMAIL="", IMINILIDE_PASSWORD=""),
+            self.assertRaises(CommandError),
+        ):
+            call_command(
+                "collect_iminilide", stdout=io.StringIO(), stderr=io.StringIO()
+            )
 
     def test_command_reports_failed_probes(self):
         with patch(
@@ -413,23 +525,37 @@ class CondensationTests(ProbeFixtureMixin, TestCase):
         values = [Decimal("24.0"), Decimal("25.0"), Decimal("26.5")]
         TemperatureMeasurement.objects.bulk_create(
             [
-                TemperatureMeasurement(probe=self.left, measured_at=start + timedelta(minutes=index), temperature_c=value)
+                TemperatureMeasurement(
+                    probe=self.left,
+                    measured_at=start + timedelta(minutes=index),
+                    temperature_c=value,
+                )
                 for index, value in enumerate(values)
             ]
             + [
                 TemperatureMeasurement(
-                    probe=self.left, measured_at=start + timedelta(minutes=20), temperature_c=Decimal("0")
+                    probe=self.left,
+                    measured_at=start + timedelta(minutes=20),
+                    temperature_c=Decimal("0"),
                 )
             ]
         )
-        recompute_daily_temperature(self.zone.id, day, organization_id=self.organization.pk)
+        recompute_daily_temperature(
+            self.zone.id, day, organization_id=self.organization.pk
+        )
         before = DailyTemperature.objects.get(thermal_zone=self.zone, date=day)
 
         result = condense_probe_readings(now=NOW)
 
         self.assertEqual(result.readings_condensed, 4)
-        self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.left).exists())
-        buckets = list(ProbeTemperatureBucket.objects.filter(probe=self.left).order_by("period_start"))
+        self.assertFalse(
+            TemperatureMeasurement.objects.filter(probe=self.left).exists()
+        )
+        buckets = list(
+            ProbeTemperatureBucket.objects.filter(probe=self.left).order_by(
+                "period_start"
+            )
+        )
         self.assertEqual(len(buckets), 2)
         self.assertEqual(buckets[0].period_start, start)
         self.assertEqual(buckets[0].measurement_count, 3)
@@ -438,7 +564,9 @@ class CondensationTests(ProbeFixtureMixin, TestCase):
         self.assertEqual(buckets[0].max_temperature_c, Decimal("26.50"))
         self.assertEqual(buckets[1].min_temperature_c, Decimal("0.00"))
 
-        recompute_daily_temperature(self.zone.id, day, organization_id=self.organization.pk)
+        recompute_daily_temperature(
+            self.zone.id, day, organization_id=self.organization.pk
+        )
         after = DailyTemperature.objects.get(thermal_zone=self.zone, date=day)
         self.assertEqual(after.min_temperature_c, before.min_temperature_c)
         self.assertEqual(after.max_temperature_c, before.max_temperature_c)
@@ -447,7 +575,9 @@ class CondensationTests(ProbeFixtureMixin, TestCase):
 
     def test_recent_minutes_are_kept(self):
         TemperatureMeasurement.objects.create(
-            probe=self.left, measured_at=NOW - timedelta(days=13), temperature_c=Decimal("25.0")
+            probe=self.left,
+            measured_at=NOW - timedelta(days=13),
+            temperature_c=Decimal("25.0"),
         )
         result = condense_probe_readings(now=NOW)
         self.assertEqual(result.readings_condensed, 0)
@@ -455,19 +585,29 @@ class CondensationTests(ProbeFixtureMixin, TestCase):
 
     def test_condensed_periods_never_receive_minutes_again(self):
         TemperatureMeasurement.objects.create(
-            probe=self.left, measured_at=paris(2026, 10, 1, 10, 0), temperature_c=Decimal("25.0")
+            probe=self.left,
+            measured_at=paris(2026, 10, 1, 10, 0),
+            temperature_c=Decimal("25.0"),
         )
         condense_probe_readings(now=NOW)
-        client = FakeClient({12: [["2026/10/01 10:05:00", 30], ["2026/10/28 10:00:00", 25]]})
+        client = FakeClient(
+            {12: [["2026/10/01 10:05:00", 30], ["2026/10/28 10:00:00", 25]]}
+        )
         collect_iminilide(client=client, now=NOW)
         self.assertEqual(
-            list(TemperatureMeasurement.objects.filter(probe=self.left).values_list("measured_at", flat=True)),
+            list(
+                TemperatureMeasurement.objects.filter(probe=self.left).values_list(
+                    "measured_at", flat=True
+                )
+            ),
             [paris(2026, 10, 28, 10, 0)],
         )
 
     def test_condensing_twice_is_harmless(self):
         TemperatureMeasurement.objects.create(
-            probe=self.left, measured_at=paris(2026, 10, 1, 10, 0), temperature_c=Decimal("25.0")
+            probe=self.left,
+            measured_at=paris(2026, 10, 1, 10, 0),
+            temperature_c=Decimal("25.0"),
         )
         condense_probe_readings(now=NOW)
         second = condense_probe_readings(now=NOW)
@@ -478,9 +618,13 @@ class CondensationTests(ProbeFixtureMixin, TestCase):
 class ProbeApiTests(ProbeFixtureMixin, TestCase):
     def setUp(self):
         super().setUp()
-        self.user = get_user_model().objects.create_user(username="tech", email="tech@example.org")
+        self.user = get_user_model().objects.create_user(
+            username="tech", email="tech@example.org"
+        )
         OrganizationMembership.objects.create(
-            user=self.user, organization=self.organization, role=OrganizationMembership.Role.LAB_TECHNICIAN
+            user=self.user,
+            organization=self.organization,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
         )
         self.client = APIClient()
         self.client.force_authenticate(self.user)
@@ -488,12 +632,18 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
 
     def add_minutes(self, probe, start, values):
         TemperatureMeasurement.objects.bulk_create(
-            TemperatureMeasurement(probe=probe, measured_at=start + timedelta(minutes=index), temperature_c=value)
+            TemperatureMeasurement(
+                probe=probe,
+                measured_at=start + timedelta(minutes=index),
+                temperature_c=value,
+            )
             for index, value in enumerate(values)
         )
 
     def test_zone_without_collected_probe_keeps_manual_entry(self):
-        zone = ThermalZone.objects.create(organization=self.organization, name="Manual zone")
+        zone = ThermalZone.objects.create(
+            organization=self.organization, name="Manual zone"
+        )
         monitoring = zone_probe_monitoring(zone)
         self.assertFalse(monitoring["has_collected_probes"])
         self.assertTrue(monitoring["manual_entry_available"])
@@ -533,9 +683,13 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
         now = datetime.now(tz=UTC)
         today = now.astimezone(PARIS).date()
         DailyTemperature.objects.create(
-            thermal_zone=self.zone, date=today, average_temperature_c=Decimal("25.00"),
-            min_temperature_c=Decimal("25.00"), max_temperature_c=Decimal("25.00"),
-            measurement_count=10, computed_from_probes=True,
+            thermal_zone=self.zone,
+            date=today,
+            average_temperature_c=Decimal("25.00"),
+            min_temperature_c=Decimal("25.00"),
+            max_temperature_c=Decimal("25.00"),
+            measurement_count=10,
+            computed_from_probes=True,
         )
         response = self.client.post(
             f"/api/thermal-zones/{self.zone.pk}/temperature/",
@@ -544,12 +698,18 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
             **self.headers,
         )
         self.assertEqual(response.status_code, 201)
-        self.assertFalse(DailyTemperature.objects.get(thermal_zone=self.zone, date=today).computed_from_probes)
+        self.assertFalse(
+            DailyTemperature.objects.get(
+                thermal_zone=self.zone, date=today
+            ).computed_from_probes
+        )
 
     @patch("apps.measurements.probe_views.timezone.now", return_value=NOW)
     def test_series_uses_minutes_for_short_periods(self, _now):
         start = paris(2026, 10, 28, 10, 0)
-        self.add_minutes(self.left, start, [Decimal("25.0"), Decimal("0"), Decimal("26.0")])
+        self.add_minutes(
+            self.left, start, [Decimal("25.0"), Decimal("0"), Decimal("26.0")]
+        )
         response = self.client.get(
             f"/api/thermal-zones/{self.zone.pk}/probe-readings/",
             {"start": "2026-10-28T09:00:00+01:00", "end": "2026-10-28T12:00:00+01:00"},
@@ -566,9 +726,15 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
         start = paris(2026, 10, 20, 10, 0)
         self.add_minutes(self.left, start, [Decimal("24.0"), Decimal("26.0")])
         ProbeTemperatureBucket.objects.create(
-            probe=self.left, last_measured_at=paris(2026, 10, 10, 10, 0), period_start=paris(2026, 10, 10, 10, 0), period_minutes=15,
-            min_temperature_c=Decimal("20"), average_temperature_c=Decimal("21"),
-            max_temperature_c=Decimal("22"), measurement_count=15, temperature_sum_c=Decimal("315"),
+            probe=self.left,
+            last_measured_at=paris(2026, 10, 10, 10, 0),
+            period_start=paris(2026, 10, 10, 10, 0),
+            period_minutes=15,
+            min_temperature_c=Decimal("20"),
+            average_temperature_c=Decimal("21"),
+            max_temperature_c=Decimal("22"),
+            measurement_count=15,
+            temperature_sum_c=Decimal("315"),
         )
         response = self.client.get(
             f"/api/thermal-zones/{self.zone.pk}/probe-readings/",
@@ -584,26 +750,41 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
     def test_series_is_scoped_to_the_active_organization(self):
         other = Organization.objects.create(name="Other lab")
         other_zone = ThermalZone.objects.create(organization=other, name="ETUVE 25")
-        response = self.client.get(f"/api/thermal-zones/{other_zone.pk}/probe-readings/", **self.headers)
+        response = self.client.get(
+            f"/api/thermal-zones/{other_zone.pk}/probe-readings/", **self.headers
+        )
         self.assertEqual(response.status_code, 404)
 
     def test_series_rejects_invalid_periods(self):
         url = f"/api/thermal-zones/{self.zone.pk}/probe-readings/"
         self.assertEqual(
-            self.client.get(url, {"start": "2026-10-28T12:00:00Z", "end": "2026-10-28T10:00:00Z"}, **self.headers).status_code,
+            self.client.get(
+                url,
+                {"start": "2026-10-28T12:00:00Z", "end": "2026-10-28T10:00:00Z"},
+                **self.headers,
+            ).status_code,
             400,
         )
         self.assertEqual(
-            self.client.get(url, {"start": "2024-01-01T00:00:00Z", "end": "2026-10-28T10:00:00Z"}, **self.headers).status_code,
+            self.client.get(
+                url,
+                {"start": "2024-01-01T00:00:00Z", "end": "2026-10-28T10:00:00Z"},
+                **self.headers,
+            ).status_code,
             400,
         )
-        self.assertEqual(self.client.get(url, {"start": "yesterday"}, **self.headers).status_code, 400)
+        self.assertEqual(
+            self.client.get(url, {"start": "yesterday"}, **self.headers).status_code,
+            400,
+        )
 
 
 class LinkCommandTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Aquarium de Paris")
-        self.zone = ThermalZone.objects.create(organization=self.organization, name="Etuve 25")
+        self.zone = ThermalZone.objects.create(
+            organization=self.organization, name="Etuve 25"
+        )
 
     def link(self, **options):
         defaults = {
@@ -623,6 +804,10 @@ class LinkCommandTests(TestCase):
         self.assertEqual(probe.code, "ETUVE 25 DROITE")
         self.assertEqual(probe.external_channel, 11)
         self.assertEqual(probe.probe_type, Probe.ProbeType.IMINILIDE)
+        assignment = probe.location_assignments.get()
+        self.assertEqual(assignment.thermal_zone_id, self.zone.pk)
+        self.assertFalse(assignment.inferred)
+        self.assertIsNone(assignment.created_by_id)
         self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 2)
 
     def test_refuses_unknown_zone_and_bad_channel(self):

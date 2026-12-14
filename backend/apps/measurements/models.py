@@ -5,9 +5,15 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, router, transaction
+
+from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
+
+from django.db.models import Func, Value
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from .constraints import PortableExclusionConstraint
 
 
 class BiologicalMeasurementQuerySet(models.QuerySet):
@@ -601,6 +607,66 @@ class Probe(models.Model):
     @property
     def is_collected(self):
         return bool(self.external_serial) and self.external_channel is not None
+
+
+class ProbeLocationAssignment(models.Model):
+    probe = models.ForeignKey(
+        Probe, on_delete=models.PROTECT, related_name="location_assignments"
+    )
+    thermal_zone = models.ForeignKey(
+        "cultures.ThermalZone",
+        on_delete=models.PROTECT,
+        related_name="probe_assignments",
+    )
+    valid_from = models.DateTimeField()
+    valid_to = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_probe_location_assignments",
+        null=True,
+        blank=True,
+    )
+    inferred = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(valid_to__isnull=True)
+                | models.Q(valid_to__gt=models.F("valid_from")),
+                name="probe_assignment_positive_interval",
+            ),
+            PortableExclusionConstraint(
+                name="probe_assignment_no_pair_overlap",
+                expressions=[
+                    (models.F("probe"), RangeOperators.EQUAL),
+                    (models.F("thermal_zone"), RangeOperators.EQUAL),
+                    (
+                        Func(
+                            models.F("valid_from"),
+                            models.F("valid_to"),
+                            Value("[)"),
+                            function="TSTZRANGE",
+                            output_field=DateTimeRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.valid_to is not None and self.valid_to <= self.valid_from:
+            raise ValidationError({"valid_to": "End must be later than start."})
+        if self.probe_id and self.thermal_zone_id:
+            if self.probe.organization_id != self.thermal_zone.organization_id:
+                raise ValidationError(
+                    {
+                        "thermal_zone": "Probe and location must belong to the same institution."
+                    }
+                )
 
 
 class TemperatureMeasurement(models.Model):

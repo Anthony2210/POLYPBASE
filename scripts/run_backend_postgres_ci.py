@@ -45,6 +45,7 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health_history",
     "apps.cultures.test_data_health_classification",
 )
+PROBE_ASSIGNMENT_LABELS = ("apps.measurements.test_probe_assignments",)
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
 ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
@@ -462,6 +463,12 @@ def run(service, evidence_dir):
                     DATA_HEALTH_LABELS,
                     template=template,
                     suffix="data_health",
+                )
+                test_suite(
+                    service,
+                    PROBE_ASSIGNMENT_LABELS,
+                    template=template,
+                    suffix="probe_assignments",
                 )
                 test_suite(
                     service,
