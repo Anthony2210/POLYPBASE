@@ -29,6 +29,11 @@ export const common = {
     en: 'All',
     ja: 'すべて',
   },
+  commonAllYears: {
+    fr: 'Toutes les années',
+    en: 'All years',
+    ja: '全期間',
+  },
   commonAssignLocation: {
     fr: 'Attribuer un emplacement',
     en: 'Assign a location',
@@ -63,6 +68,11 @@ export const common = {
     fr: 'Choisir un emplacement',
     en: 'Choose a location',
     ja: '設置場所を選択',
+  },
+  commonComment: {
+    fr: 'Commentaire',
+    en: 'Comment',
+    ja: 'コメント',
   },
   commonConfirmQualification: {
     fr: 'Confirmer la qualification',
@@ -184,6 +194,11 @@ export const common = {
     en: 'Species',
     ja: '種一覧',
   },
+  commonStatus: {
+    fr: 'Statut',
+    en: 'Status',
+    ja: 'ステータス',
+  },
   commonStrain: {
     fr: 'Souche',
     en: 'Strain',
@@ -258,6 +273,11 @@ export const common = {
     fr: 'Consigne',
     en: 'Target',
     ja: '設定値',
+  },
+  taxonomyStrains: {
+    fr: 'Souches',
+    en: 'Strains',
+    ja: '系統',
   },
   temperature: {
     fr: 'Température',

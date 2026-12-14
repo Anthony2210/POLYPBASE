@@ -38,7 +38,7 @@ const requiredKeys = [
   'commonEditSalinityMeasurement',
   'zoneSalinityCreateTitle',
   'commonEditSalinityMeasurement',
-  'zoneSalinityNotes',
+  'commonComment',
 
   'zoneCapacityMissing',
   'zoneNoProbe',

@@ -304,11 +304,6 @@ export const taxonomy = {
     en: 'This species is not available in this institution.',
     ja: 'この機関ではこの種を表示できません。',
   },
-  speciesDetailStrains: {
-    fr: 'Souches',
-    en: 'Strains',
-    ja: '系統',
-  },
   speciesDetailStrainsAndBoxes: {
     fr: 'Souches et boîtes',
     en: 'Strains and boxes',
@@ -428,10 +423,5 @@ export const taxonomy = {
     fr: 'Nom scientifique',
     en: 'Scientific name',
     ja: '学名',
-  },
-  taxonomyStrains: {
-    fr: 'Souches',
-    en: 'Strains',
-    ja: '系統',
   },
 };

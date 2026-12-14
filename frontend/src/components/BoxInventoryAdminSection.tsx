@@ -473,7 +473,7 @@ export default function BoxInventoryAdminSection({
         </label>
 
         <label className="box-inventory-status-filter">
-          <span>{t('boxInventoryStatus')}</span>
+          <span>{t('commonStatus')}</span>
           <select
             value={statusFilter}
             onChange={(event) => updateStatusFilter(event.target.value)}
@@ -508,7 +508,7 @@ export default function BoxInventoryAdminSection({
             value={creationYearFilter}
             onChange={(event) => updateCreationYearFilter(event.target.value)}
           >
-            <option value="">{t('boxInventoryAllYears')}</option>
+            <option value="">{t('commonAllYears')}</option>
             {creationYears.map((year) => (
               <option key={year} value={year}>
                 {year}

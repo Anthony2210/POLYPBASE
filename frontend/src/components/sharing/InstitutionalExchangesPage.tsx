@@ -213,7 +213,7 @@ export function DonationSection({
           <span>{t('commonBox')}</span>
           <span>{counterpart}</span>
           <span>{t('donationType')}</span>
-          <span>{t('donationDate')}</span>
+          <span>{t('commonMeasurementDate')}</span>
           <span>{t('donationState')}</span>
           <span />
         </div>
@@ -270,7 +270,7 @@ export function DonationSection({
               </div>
               <div
                 className="box-inventory-cell exchange-date"
-                data-label={t('donationDate')}
+                data-label={t('commonMeasurementDate')}
               >
                 {formatDisplayDate(row.created_at)}
               </div>
@@ -409,7 +409,7 @@ export function DonationDetailDialog({
                   <dd>{t('donationTypeDon')}</dd>
                 </div>
                 <div>
-                  <dt>{t('donationDate')}</dt>
+                  <dt>{t('commonMeasurementDate')}</dt>
                   <dd>{formatDisplayDate(row.created_at)}</dd>
                 </div>
                 <div>

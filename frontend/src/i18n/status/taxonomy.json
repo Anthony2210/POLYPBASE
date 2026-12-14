@@ -914,21 +914,6 @@
       "source_sha256": "9173f9a68d8f3f5a264760bafeb95e061dbbcf2d7960782cfd8bd5c7355bca02"
     }
   },
-  "speciesDetailStrains": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "15e726b2c2cef16fca9f0cc1d13db0a374ef1f65db310bc71d7700767d9b8110",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "15e726b2c2cef16fca9f0cc1d13db0a374ef1f65db310bc71d7700767d9b8110"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "a10ee8028ea8a1925416f01ea005393433fe4532c9c2d5a3791fbf0e4aa1ed47"
-    }
-  },
   "speciesDetailStrainsAndBoxes": {
     "fr": {
       "status": "validated",
@@ -1290,23 +1275,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "a37144249188366d6a21294d543c6d931c3b20d074142623ade63cb4c3fb9dcd",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "taxonomyStrains": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "15e726b2c2cef16fca9f0cc1d13db0a374ef1f65db310bc71d7700767d9b8110",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "15e726b2c2cef16fca9f0cc1d13db0a374ef1f65db310bc71d7700767d9b8110",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "a10ee8028ea8a1925416f01ea005393433fe4532c9c2d5a3791fbf0e4aa1ed47",
       "reviewer": "japanese-reviewer"
     }
   }

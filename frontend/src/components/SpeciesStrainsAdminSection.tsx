@@ -410,7 +410,7 @@ export default function SpeciesStrainsAdminSection({
             <div className="box-inventory-list species-catalog-list">
               <div className="species-list-header" aria-hidden="true">
                 <span>{t('commonSpecies')}</span>
-                <span className="is-numeric">{t('speciesDetailStrains')}</span>
+                <span className="is-numeric">{t('taxonomyStrains')}</span>
                 <span className="is-numeric">
                   {t('speciesStrainActiveBoxes')}
                 </span>

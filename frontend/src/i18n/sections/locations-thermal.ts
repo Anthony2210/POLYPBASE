@@ -324,11 +324,6 @@ export const locationsThermal = {
     en: 'No measurements',
     ja: '未記録',
   },
-  zoneSalinityNotes: {
-    fr: 'Commentaire',
-    en: 'Comment',
-    ja: 'コメント',
-  },
   zoneSheet: {
     fr: 'Fiche emplacement thermique',
     en: 'Thermal zone sheet',

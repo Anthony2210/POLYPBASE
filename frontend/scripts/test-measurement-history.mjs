@@ -160,11 +160,11 @@ const biologicalTimeline = loadModule('../src/utils/biologicalTimeline.ts');
 const labels = {
   close: 'Close history',
   ephyraeFull: 'Ephyrae',
-  historyAllYears: 'All years',
+  allYears: 'All years',
   historyVisibleCount: (visible, total) =>
     `${visible} of ${total} measurements`,
   historyYearFilter: 'Filter by year',
-  historyDate: 'Date',
+  recordDate: 'Date',
   historyEnteredBy: 'Entered by',
   historyHideComment: 'Hide comment',
   recordObservation: 'Observation',
@@ -461,7 +461,7 @@ test('lists distinct descending years and separates the filter label from Date',
     ['all', '2026', '2025', '2024'],
   );
   assert.deepEqual(options.map(text), [
-    labels.historyAllYears,
+    labels.allYears,
     '2026',
     '2025',
     '2024',
@@ -473,7 +473,7 @@ test('lists distinct descending years and separates the filter label from Date',
   );
   assert.equal(
     text(history.find((node) => node.props.role === 'columnheader')[0]),
-    labels.historyDate,
+    labels.recordDate,
   );
   assert.match(history.html, /<label><span>Filter by year<\/span><select/);
 });
@@ -613,7 +613,7 @@ test('shows empty history with a zero count and no show-more control', () => {
   assert.equal(history.more().length, 0);
   assert.match(history.html, /No measurement history/);
   assert.deepEqual(history.find((node) => node.type === 'option').map(text), [
-    labels.historyAllYears,
+    labels.allYears,
   ]);
 });
 

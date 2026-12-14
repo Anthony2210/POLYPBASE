@@ -874,7 +874,7 @@ test('list reads only the institutional API and shows quiet, compact rows', asyn
   assert.equal(h.all('species-list-code').length, 0);
   assert.equal(
     flatText(h.all('species-list-header')[0]),
-    'commonSpecies speciesDetailStrains speciesStrainActiveBoxes boxInventoryDates',
+    'commonSpecies taxonomyStrains speciesStrainActiveBoxes boxInventoryDates',
   );
   assert.doesNotMatch(h.text(), /verified|pending|vérifié/i);
   assert.equal(h.all('species-list-kind').length, 0);

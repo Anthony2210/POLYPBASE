@@ -454,7 +454,7 @@ function ZoneFunctionalSections({
                 </label>
                 <label className="notes-field">
                   <span className="measurement-field-label">
-                    {t('zoneSalinityNotes')}
+                    {t('commonComment')}
                   </span>
                   <textarea
                     rows={3}

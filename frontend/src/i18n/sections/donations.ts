@@ -64,11 +64,6 @@ export const donations = {
     en: 'Country not specified',
     ja: '国情報なし',
   },
-  donationDate: {
-    fr: 'Date',
-    en: 'Date',
-    ja: '日付',
-  },
   donationDestinationUnavailable: {
     fr: 'Cette structure destinataire n’est plus disponible. Choisissez une autre structure.',
     en: 'This destination institution is no longer available. Choose another institution.',

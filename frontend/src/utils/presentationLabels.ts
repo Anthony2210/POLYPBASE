@@ -13,7 +13,7 @@ export function getBoxInsightsLabels(t: Translator) {
     ephyraeFull: t('ephyraeCountLabel'),
     events: t('events'),
     historyButton: t('historyButton'),
-    historyAllYears: t('historyAllYears'),
+    allYears: t('commonAllYears'),
     historyVisibleCount: (visible: number, total: number) =>
       t('historyVisibleCount')
         .replace('{visible}', String(visible))
@@ -24,7 +24,7 @@ export function getBoxInsightsLabels(t: Translator) {
     recordObservation: t('observation'),
     historyReadComment: t('historyReadComment'),
     historyShowMore: t('historyShowMore'),
-    historyDate: t('historyDate'),
+    recordDate: t('commonMeasurementDate'),
     lineageEmptyGraph: t('lineageEmptyGraph'),
     lineageLoading: t('lineageLoading'),
     retryLineage: t('reloadAction'),

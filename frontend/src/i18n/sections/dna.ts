@@ -29,11 +29,6 @@ export const dna = {
     en: 'The DNA validation has changed or already exists. Reload the box before taking any further action. No write will be replayed.',
     ja: 'DNAによる確認は変更済みか登録済みです。続ける前に容器情報を再読み込みしてください。変更は自動再送されません。',
   },
-  dnaDateLabel: {
-    fr: 'Date',
-    en: 'Date',
-    ja: '日付',
-  },
   dnaEdit: {
     fr: 'Modifier le lien',
     en: 'Edit link',

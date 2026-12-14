@@ -86,14 +86,8 @@
       "reason": "audit-history key is skipped for the action catalogue rewrite; speciesDetailCode is a retained Species hold."
     },
     {
-      "keys": [
-        "auditMetaDate",
-        "commonMeasurementDate",
-        "dnaDateLabel",
-        "donationDate",
-        "historyDate"
-      ],
-      "reason": "Baseline duplicate group before merging non-audit date labels into commonMeasurementDate."
+      "keys": ["auditMetaDate", "commonMeasurementDate"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
     },
     {
       "keys": [
@@ -125,8 +119,8 @@
       "reason": "Different Japanese (ポリプ数 for count label vs ポリプ) and audit-history is skipped for the action catalogue rewrite; pending product owner review."
     },
     {
-      "keys": ["auditMetaStatus", "boxInventoryStatus", "manageColStatus"],
-      "reason": "Baseline duplicate group before merging non-audit status labels into commonStatus."
+      "keys": ["auditMetaStatus", "commonStatus"],
+      "reason": "audit-history key is skipped for the action catalogue rewrite."
     },
     {
       "keys": ["auditMetaStrobilae", "shareStrobilae"],
@@ -141,10 +135,9 @@
         "auditObjectBox",
         "auditValueBox",
         "commonBox",
-        "speciesStrainBoxColumn",
-        "subcultureChild"
+        "speciesStrainBoxColumn"
       ],
-      "reason": "Baseline duplicate group before merging subcultureChild into commonBox."
+      "reason": "audit-history keys are skipped for the action catalogue rewrite; speciesStrainBoxColumn is an explicit Species retention hold (unused in source)."
     },
     {
       "keys": ["auditObjectBoxInventoryInitialization", "commonBoxInventory"],
@@ -195,16 +188,8 @@
       "reason": "audit-history key is skipped for the action catalogue rewrite."
     },
     {
-      "keys": ["boxHeaderSalinity", "commonSalinityPsu"],
-      "reason": "Baseline duplicate group before merging boxHeaderSalinity into commonSalinityPsu."
-    },
-    {
       "keys": ["boxHeaderTracking", "pilotage"],
       "reason": "Distinct contexts (top-level navigation tab identifier vs box-sheet tracking status prefix)."
-    },
-    {
-      "keys": ["boxInventoryAllYears", "historyAllYears"],
-      "reason": "Baseline duplicate group before merging All years filter options into commonAllYears."
     },
     {
       "keys": ["boxRecordsTrend", "chartTitle"],
@@ -223,10 +208,6 @@
       "reason": "speciesStrainOriginDonation is an explicit Species retention hold (provenance category vs exchange type)."
     },
     {
-      "keys": ["movementNotes", "zoneSalinityNotes"],
-      "reason": "Baseline duplicate group before merging Comment labels into commonComment."
-    },
-    {
       "keys": ["movementOrigin", "speciesStrainOrigin"],
       "reason": "Different Japanese (移動元 vs 由来) and distinct domain meanings (movement origin vs strain provenance); pending product owner review."
     },
@@ -237,10 +218,6 @@
     {
       "keys": ["pilotageActionsHeading", "profileActionsTitle"],
       "reason": "profileActionsTitle lives in audit-history, skipped for the action catalogue rewrite."
-    },
-    {
-      "keys": ["speciesDetailStrains", "taxonomyStrains"],
-      "reason": "Baseline duplicate group before merging speciesDetailStrains into taxonomyStrains."
     },
     {
       "keys": ["speciesEditHistoricalNameCollision", "speciesEditNameExists"],
