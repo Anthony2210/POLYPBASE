@@ -5,36 +5,78 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('accounts', '0010_authenticationthrottle_reserved_count'),
-        ('organizations', '0002_organization_portable_id'),
+        ("accounts", "0010_authenticationthrottle_reserved_count"),
+        ("organizations", "0002_organization_portable_id"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='userpreference',
-            name='box_search_filter_desktop',
-            field=models.CharField(choices=[('active', 'Active'), ('inactive', 'Inactive'), ('all', 'All')], db_default='active', default='active', max_length=16),
+            model_name="userpreference",
+            name="box_search_filter_desktop",
+            field=models.CharField(
+                choices=[
+                    ("active", "Active"),
+                    ("inactive", "Inactive"),
+                    ("all", "All"),
+                ],
+                db_default="active",
+                default="active",
+                max_length=16,
+            ),
         ),
         migrations.AddField(
-            model_name='userpreference',
-            name='box_search_filter_phone',
-            field=models.CharField(choices=[('active', 'Active'), ('inactive', 'Inactive'), ('all', 'All')], db_default='active', default='active', max_length=16),
+            model_name="userpreference",
+            name="box_search_filter_phone",
+            field=models.CharField(
+                choices=[
+                    ("active", "Active"),
+                    ("inactive", "Inactive"),
+                    ("all", "All"),
+                ],
+                db_default="active",
+                default="active",
+                max_length=16,
+            ),
         ),
         migrations.AddField(
-            model_name='userpreference',
-            name='box_search_filter_tablet',
-            field=models.CharField(choices=[('active', 'Active'), ('inactive', 'Inactive'), ('all', 'All')], db_default='active', default='active', max_length=16),
+            model_name="userpreference",
+            name="box_search_filter_tablet",
+            field=models.CharField(
+                choices=[
+                    ("active", "Active"),
+                    ("inactive", "Inactive"),
+                    ("all", "All"),
+                ],
+                db_default="active",
+                default="active",
+                max_length=16,
+            ),
         ),
         migrations.AddField(
-            model_name='userpreference',
-            name='default_organization',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='default_for_preferences', to='organizations.organization'),
+            model_name="userpreference",
+            name="default_organization",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="default_for_preferences",
+                to="organizations.organization",
+            ),
         ),
         migrations.AddField(
-            model_name='userpreference',
-            name='overview_grouping',
-            field=models.CharField(choices=[('weekday', 'Weekday'), ('location', 'Location'), ('species', 'Species'), ('none', 'None')], db_default='weekday', default='weekday', max_length=16),
+            model_name="userpreference",
+            name="overview_grouping",
+            field=models.CharField(
+                choices=[
+                    ("weekday", "Weekday"),
+                    ("location", "Location"),
+                    ("species", "Species"),
+                    ("none", "None"),
+                ],
+                db_default="weekday",
+                default="weekday",
+                max_length=16,
+            ),
         ),
     ]
