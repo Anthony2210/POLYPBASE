@@ -6,7 +6,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from apps.cultures.data_health_history import (
@@ -53,6 +53,29 @@ class ProbeLocationAssignmentTests(TestCase):
         with self.assertRaises(ValidationError):
             self.assignment(thermal_zone=foreign_zone).full_clean()
 
+    def test_current_pointer_matches_any_current_assignment(self):
+        now = timezone.now()
+        another_zone = ThermalZone.objects.create(
+            organization=self.organization, name="B"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=self.zone,
+            valid_from=now - timedelta(days=2),
+            valid_to=now + timedelta(days=2),
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=another_zone,
+            valid_from=now - timedelta(days=1),
+        )
+        self.assertEqual(
+            check_probe_assignment_current(
+                organization_id=None, example_limit=10
+            ).count,
+            0,
+        )
+
     def test_health_checks_report_missing_current_assignment_and_foreign_reference(
         self,
     ):
@@ -74,10 +97,11 @@ class ProbeLocationAssignmentTests(TestCase):
             1,
         )
 
-    @skipUnlessDBFeature("supports_exclusion_constraints")
     def test_postgresql_exclusion_blocks_same_pair_overlap_but_allows_other_location(
         self,
     ):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL GiST exclusion constraint")
         now = timezone.now()
         ProbeLocationAssignment.objects.create(
             probe=self.probe,
@@ -104,8 +128,40 @@ class ProbeLocationAssignmentTests(TestCase):
             thermal_zone=self.zone,
             valid_from=now + timedelta(hours=2),
         )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT pg_get_constraintdef(oid)
+                FROM pg_constraint
+                WHERE conname = 'probe_assignment_no_pair_overlap'
+                """
+            )
+            definition = cursor.fetchone()[0]
+        self.assertIn("EXCLUDE USING gist", definition)
+        self.assertIn("polypbase_extensions.gist_int8_ops", definition)
+        self.assertIn("&&", definition)
 
-    def test_health_check_reports_overlapping_same_pair(self):
+    def test_health_check_accepts_adjacent_and_open_ended_intervals(self):
+        start = timezone.now() - timedelta(days=2)
+        ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=self.zone,
+            valid_from=start,
+            valid_to=start + timedelta(days=1),
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=self.zone,
+            valid_from=start + timedelta(days=1),
+        )
+        self.assertEqual(
+            check_probe_assignment_overlap(
+                organization_id=None, example_limit=10
+            ).count,
+            0,
+        )
+
+    def create_overlapping_assignments(self):
         now = timezone.now()
         ProbeLocationAssignment.objects.create(
             probe=self.probe,
@@ -119,6 +175,13 @@ class ProbeLocationAssignmentTests(TestCase):
             valid_from=now - timedelta(days=1),
             valid_to=now + timedelta(days=1),
         )
+
+    def test_health_check_reports_overlapping_same_pair(self):
+        if connection.vendor == "postgresql":
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                self.create_overlapping_assignments()
+            return
+        self.create_overlapping_assignments()
         self.assertEqual(
             check_probe_assignment_overlap(
                 organization_id=None, example_limit=10

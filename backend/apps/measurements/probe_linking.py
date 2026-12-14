@@ -2,12 +2,23 @@
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.cultures.models import ThermalZone
 from apps.organizations.models import Organization
 
-from .models import Probe
+from .models import Probe, ProbeLocationAssignment
+
+
+def create_initial_probe_assignment(probe, *, created_by=None):
+    return ProbeLocationAssignment.objects.create(
+        probe=probe,
+        thermal_zone=probe.thermal_zone,
+        valid_from=timezone.now(),
+        created_by=created_by,
+        inferred=False,
+    )
 
 
 def _snapshot(probe):
@@ -60,6 +71,8 @@ def link_probe(*, organization, zone, serial, channel, code, location="", replac
     probe.location = location
     probe.is_active = True
     probe.save()
+    if created:
+        create_initial_probe_assignment(probe)
     if replace:
         _audit(previous, AuditLog.Action.UPDATE, previous_before, replacement_probe_id=probe.pk)
     _audit(probe, AuditLog.Action.CREATION if created else AuditLog.Action.UPDATE, before,

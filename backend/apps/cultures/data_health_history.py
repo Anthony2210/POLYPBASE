@@ -31,7 +31,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement, ProbeLocationAssignment
 
-from .data_health import ERROR, WARNING, _boxes, _finish, _ids
+from .data_health import ERROR, WARNING, _FAR_FUTURE, _boxes, _finish, _ids
 from .models import (
     BoxPlannedWeekdayChange,
     BoxLocation,
@@ -644,11 +644,10 @@ def check_probe_assignment_current(*, organization_id, example_limit):
     probes = Probe.objects.all()
     if organization_id is not None:
         probes = probes.filter(organization_id=organization_id)
-    rows = probes.annotate(
-        current_zone=Subquery(
-            current.order_by("-valid_from").values("thermal_zone_id")[:1]
-        )
-    ).filter(Q(current_zone__isnull=True) | ~Q(current_zone=F("thermal_zone_id")))
+    matching_current = current.filter(thermal_zone_id=OuterRef("thermal_zone_id"))
+    rows = probes.annotate(has_matching_current=Exists(matching_current)).filter(
+        has_matching_current=False
+    )
     return _finish(
         "probe_assignment_current_mismatch",
         rows.count(),
@@ -676,8 +675,8 @@ def check_probe_assignment_overlap(*, organization_id, example_limit):
             probe_id=OuterRef("probe_id"),
             thermal_zone_id=OuterRef("thermal_zone_id"),
         )
+        .filter(valid_from__lt=Coalesce(OuterRef("valid_to"), _FAR_FUTURE))
         .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=OuterRef("valid_from")))
-        .filter(Q(valid_from__lt=OuterRef("valid_to")) | Q(valid_to__isnull=True))
     )
     rows = ProbeLocationAssignment.objects.annotate(has_overlap=Exists(later)).filter(
         has_overlap=True

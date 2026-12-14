@@ -623,6 +623,10 @@ class LinkCommandTests(TestCase):
         self.assertEqual(probe.code, "ETUVE 25 DROITE")
         self.assertEqual(probe.external_channel, 11)
         self.assertEqual(probe.probe_type, Probe.ProbeType.IMINILIDE)
+        assignment = probe.location_assignments.get()
+        self.assertEqual(assignment.thermal_zone_id, self.zone.pk)
+        self.assertFalse(assignment.inferred)
+        self.assertIsNone(assignment.created_by_id)
         self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 2)
 
     def test_refuses_unknown_zone_and_bad_channel(self):

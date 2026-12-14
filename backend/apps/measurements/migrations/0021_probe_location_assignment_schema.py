@@ -21,6 +21,23 @@ class PortableBtreeGistExtension(BtreeGistExtension):
             schema_editor.execute(
                 "CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA polypbase_extensions"
             )
+            with schema_editor.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT n.nspname
+                    FROM pg_extension e
+                    JOIN pg_namespace n ON n.oid = e.extnamespace
+                    WHERE e.extname = 'btree_gist'
+                    """
+                )
+                row = cursor.fetchone()
+            if row is None or row[0] != "polypbase_extensions":
+                actual_schema = row[0] if row else "missing"
+                raise RuntimeError(
+                    "btree_gist must be installed in polypbase_extensions; "
+                    f"found it in {actual_schema}. Move or drop the existing "
+                    "extension before applying this migration."
+                )
 
     def database_backwards(self, app_label, schema_editor, from_state, to_state):
         # btree_gist may be shared by unrelated constraints; leave it installed.

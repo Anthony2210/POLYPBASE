@@ -14,7 +14,13 @@ from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
-from apps.measurements.models import BiologicalMeasurement, DailyTemperature, Probe, SalinityMeasurement
+from apps.measurements.models import (
+    BiologicalMeasurement,
+    DailyTemperature,
+    Probe,
+    ProbeLocationAssignment,
+    SalinityMeasurement,
+)
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -730,6 +736,10 @@ class AdminResourceCreationApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         probe = Probe.objects.get(code="SONDE-15-01")
         self.assertEqual(probe.thermal_zone, self.zone)
+        assignment = probe.location_assignments.get()
+        self.assertEqual(assignment.thermal_zone, self.zone)
+        self.assertFalse(assignment.inferred)
+        self.assertEqual(assignment.created_by, self.admin)
         # The organization is never sent by the client: it comes from the zone.
         self.assertEqual(probe.organization, self.organization)
         log = AuditLog.objects.get(
@@ -753,6 +763,9 @@ class AdminResourceCreationApiTests(TestCase):
             )
 
         self.assertFalse(Probe.objects.filter(code="ROLLBACK-PROBE").exists())
+        self.assertFalse(
+            ProbeLocationAssignment.objects.filter(probe__code="ROLLBACK-PROBE").exists()
+        )
 
     def test_probe_validation_does_not_disclose_or_accept_foreign_zones(self):
         inactive_foreign_zone = ThermalZone.objects.create(
