@@ -684,6 +684,25 @@ test('coincident weekly and daily anchors sort deterministically by display date
   }
 });
 
+const mockInlineError = ({
+  className,
+  title,
+  message,
+  retryLabel,
+  onRetry,
+}) => ({
+  type: 'section',
+  props: {
+    className,
+    role: 'alert',
+    children: [
+      title,
+      message,
+      { type: 'button', props: { children: retryLabel, onClick: onRetry } },
+    ],
+  },
+});
+
 test('historical loading stays out of the layout while failures keep a visible retry', () => {
   const jsx = (type, props) => ({ type, props });
   const { default: Status } = compile(
@@ -691,6 +710,7 @@ test('historical loading stays out of the layout while failures keep a visible r
     {
       'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
       '../i18n': loadI18n(),
+      './states': { InlineError: mockInlineError },
     },
   );
   const { createTranslator } = loadI18n();
@@ -711,13 +731,15 @@ test('historical loading stays out of the layout while failures keep a visible r
   }
   assert.equal(loading.props.children, t('historicalTemperatureLoading'));
 
-  const [, alert] = render(false, true);
+  const [, alertNode] = render(false, true);
+  const alert = alertNode.type(alertNode.props);
   assert.equal(alert.props.role, 'alert');
   assert.equal(alert.props.className, 'bio-trend-series-status');
-  const [message, , retry] = alert.props.children;
+  const [title, message, retry] = alert.props.children;
+  assert.equal(title, t('commonTemperatureUnavailableTitle'));
   assert.equal(message, t('historicalTemperatureFailed'));
   assert.equal(retry.type, 'button');
-  assert.equal(retry.props.children, t('commonTryAgain'));
+  assert.equal(retry.props.children, t('commonRetry'));
   retry.props.onClick();
   assert.equal(retries, 1);
 });

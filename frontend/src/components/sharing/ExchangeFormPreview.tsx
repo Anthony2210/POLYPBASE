@@ -461,7 +461,7 @@ export default function ExchangeFormPreview({
               >
                 {t(
                   retry && !isBusy
-                    ? 'reloadAction'
+                    ? 'commonRetry'
                     : validatedHash
                       ? 'donationSubmitProposal'
                       : 'donationCheckEligibility',

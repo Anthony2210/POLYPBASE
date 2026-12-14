@@ -1105,6 +1105,59 @@ test('average does not appear from individual readings or across an absent minut
 });
 
 // Actual combined chart, with the data hook controlled.
+const mockStateComponents = {
+  EmptyState: ({ className, title, action, canAct = true }) => ({
+    type: 'div',
+    props: {
+      className,
+      role: 'status',
+      children: [
+        { type: 'strong', props: { children: title } },
+        action && canAct
+          ? {
+              type: 'button',
+              props: {
+                type: 'button',
+                onClick: action.onClick,
+                children: action.label,
+              },
+            }
+          : null,
+      ],
+    },
+  }),
+  InlineError: ({ className, title, message, retryLabel, onRetry }) => ({
+    type: 'section',
+    props: {
+      className,
+      role: 'alert',
+      children: [
+        { type: 'h3', props: { children: title } },
+        { type: 'p', props: { children: message } },
+        onRetry && retryLabel
+          ? {
+              type: 'button',
+              props: {
+                type: 'button',
+                onClick: onRetry,
+                children: retryLabel,
+              },
+            }
+          : null,
+      ],
+    },
+  }),
+  LoadingState: ({ className, label }) => ({
+    type: 'div',
+    props: {
+      className,
+      role: 'status',
+      'aria-busy': true,
+      children: label,
+    },
+  }),
+};
+
 function zoneCharts({ state = {}, language = 'fr' } = {}) {
   const copy = language === 'fr' ? fr : en;
   const calls = [];
@@ -1204,6 +1257,7 @@ function zoneCharts({ state = {}, language = 'fr' } = {}) {
         seriesClassName: (slot) => `probe-series-${slot + 1}`,
         averageSeriesStyle: () => undefined,
       },
+      './states': mockStateComponents,
     },
     { document: { documentElement: { lang: language } } },
     (name, next, component) => {
@@ -1477,7 +1531,7 @@ test('error reports and retries without blanking retained data', () => {
   const status = view.find(
     (node) => node.props.className === 'probe-series-status',
   )[0];
-  assert.equal(status.props.role, 'status');
+  assert.equal(status.props.role, 'alert');
   assert.match(view.text(status), /Offline/);
   view.find((node) => node.type === 'button', status)[0].props.onClick();
   assert.equal(view.current.retried, 1);
@@ -1693,6 +1747,7 @@ test('range parsing keeps the bounds the server accepts', () => {
     '../utils/probeSeries': series,
     './PolypbaseIcon': {},
     './ProbeSeriesChart': {},
+    './states': {},
   });
   assert.equal(parseRangeInputs('', '2026-11-09T10:00', now), null);
   assert.equal(
