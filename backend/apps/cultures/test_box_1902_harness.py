@@ -151,6 +151,8 @@ class Box1902HarnessTests(SimpleTestCase):
             {
                 ("measurements", "0019_box_creation_initial_origin"),
                 ("measurements", "0020_bonus_record_week_slot"),
+                ("measurements", "0021_probe_location_assignment_schema"),
+                ("measurements", "0022_probe_location_assignment_backfill"),
             },
         )
         complete = set().union(
