@@ -1650,7 +1650,6 @@ export default function App() {
     selectedBoxId != null && !selectedBoxDetail && !selectedBox;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The detail load keys on the selected box; the presence flag avoids refetching an already loaded detail.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: bootstrapRetryVersion intentionally re-runs initial session and workspace loading on user retry.
   useEffect(() => {
     let isActive = true;
     const requestGeneration = organizationRequestGenerationRef.current;

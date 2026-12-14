@@ -107,7 +107,7 @@ export function scanSource(source, filePath, addedLines = null) {
         category: rule.category,
         replacement: rule.replacement,
       };
-      if (addedLines && addedLines.has(lineNumber)) {
+      if (addedLines?.has(lineNumber)) {
         errors.push(finding);
       } else {
         warnings.push(finding);
