@@ -64,6 +64,114 @@ class PythonScannerTests(unittest.TestCase):
         )
         self.assertEqual(rows[-1].site.scope, "write")
 
+    def test_local_query_helpers_report_the_write_at_the_call_site(self):
+        cases = {
+            "manager": (
+                "def helper():\n    return AuditLog.objects\n",
+                "helper().create()",
+                "create",
+            ),
+            "default manager": (
+                "def helper():\n    return AuditLog._default_manager\n",
+                "helper().bulk_create([])",
+                "bulk_create",
+            ),
+            "local queryset and callable alias": (
+                dedent("""\
+                    def helper():
+                        qs = AuditLog.objects.filter(action='entry')
+                        return qs
+                    get_qs = helper
+                    insert = get_qs().using('other').create
+                    """),
+                "insert()",
+                "create",
+            ),
+            "helper forwarding and result alias": (
+                dedent("""\
+                    def helper():
+                        return AuditLog.objects
+                    def forward():
+                        return helper().all()
+                    qs = forward()
+                    """),
+                "qs.get_or_create(id=1)",
+                "get_or_create",
+            ),
+            "multiple returns": (
+                dedent("""\
+                    def helper(flag):
+                        if flag:
+                            return AuditLog.objects
+                        return Other.objects
+                    """),
+                "helper(flag).create()",
+                "create",
+            ),
+            "conditional expression": (
+                "def helper(flag):\n"
+                "    return AuditLog.objects if flag else Other.objects\n",
+                "helper(flag).create()",
+                "create",
+            ),
+            "lambda alias": (
+                "helper = lambda: AuditLog.objects.all()\n",
+                "helper().update_or_create(id=1)",
+                "update_or_create",
+            ),
+            "inline lambda": ("", "(lambda: AuditLog.objects)().create()", "create"),
+        }
+        for form, (setup, write, operation) in cases.items():
+            with self.subTest(form=form):
+                source = AUDIT_IMPORT + setup + write
+                rows = scan(source)
+                self.assertEqual(operations(rows), [operation])
+                self.assertEqual(rows[0].line, len(source.splitlines()))
+                self.assertEqual(rows[0].site.scope, "<module>")
+
+    def test_nested_async_query_helper(self):
+        rows = scan(
+            AUDIT_IMPORT
+            + dedent("""\
+            async def write():
+                async def helper():
+                    return AuditLog.objects.filter(action='entry')
+                await (await helper()).acreate()
+            """)
+        )
+        self.assertEqual(operations(rows), ["acreate"])
+        self.assertEqual(rows[0].site.scope, "write")
+
+    def test_query_helper_tracking_respects_scope_and_does_not_flag_reads(self):
+        rows = scan(
+            AUDIT_IMPORT
+            + dedent("""\
+            def helper():
+                return AuditLog.objects
+            helper().filter(id=1).first()
+            helper().update(action='entry')
+
+            def outer():
+                def inner():
+                    return AuditLog.objects
+                return Other.objects
+            outer().create()
+            inner().create()
+
+            def shadowed(AuditLog):
+                return AuditLog.objects
+            shadowed(Other).create()
+            (lambda AuditLog: AuditLog.objects)(Other).create()
+
+            def write(helper):
+                helper().create()
+            (lambda helper: helper().create())(Other.manager)
+            helper = Other.manager
+            helper().create()
+            """)
+        )
+        self.assertEqual(rows, [])
+
     def test_instance_saves_but_not_unsaved_construction_or_update_only_saves(self):
         rows = scan(
             AUDIT_IMPORT

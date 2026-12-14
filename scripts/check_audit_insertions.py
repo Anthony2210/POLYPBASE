@@ -7,12 +7,12 @@ occurrences, not rows or executions. Remove stale exceptions when retiring sites
 new exceptions require an explicit site, count and rationale in the V1 JSON.
 
 This is a review guard, not a runtime guarantee. Python resolution is local and
-source-ordered, not control-flow or interprocedural analysis. It recognizes common
-Django receivers, simple aliases and literal historical model lookups, but not
-arbitrary reflection, factories, re-exports, containers or data passed across
-functions. Saves on known instances are treated as potential inserts unless
-literal keyword arguments make the save update-only. SQL is
-scanned as tokens in .sql files and Python strings (including literal concatenation
+source-ordered. It recognizes common Django receivers, simple aliases, literal
+historical model lookups and direct calls to local query-returning helpers. It does
+not analyze control flow, call arguments, dynamic dispatch, arbitrary reflection,
+re-exports or containers. Saves on known instances are treated as potential inserts
+unless literal keyword arguments make the save update-only. SQL is scanned as tokens
+in .sql files and Python strings (including literal concatenation
 and f-string templates). It does not evaluate dynamic SQL, follow a string into
 an execution API, parse SQL dialects fully, or inspect external code/fixtures.
 """
@@ -260,11 +260,23 @@ def binding_name(node):
     return None
 
 
+def parameter_bindings(args):
+    parameters = (
+        *args.posonlyargs,
+        *args.args,
+        *args.kwonlyargs,
+        args.vararg,
+        args.kwarg,
+    )
+    return {arg.arg: None for arg in parameters if arg is not None}
+
+
 class PythonScanner(ast.NodeVisitor):
     def __init__(self, path):
         self.path = path
         self.scope = []
         self.names = {}
+        self.returns_query = False
         self.occurrences = []
 
     def record(self, operation, fingerprint, line):
@@ -282,12 +294,19 @@ class PythonScanner(ast.NodeVisitor):
             if historical_model(node):
                 return "model"
             callee = self.resolve(node.func)
-            if callee in QUERY_CHAIN:
+            if callee == "query_helper" or callee in QUERY_CHAIN:
                 return "query"
             if callee in ROW_READS or callee in {"model", "create", "acreate"}:
                 return "row"
             if callee in UPSERTS:
                 return "row_pair"
+        if isinstance(node, ast.Lambda):
+            if self.inspect_lambda_body(node, self.resolve) == "query":
+                return "query_helper"
+        if isinstance(node, ast.IfExp) and any(
+            self.resolve(branch) == "query" for branch in (node.body, node.orelse)
+        ):
+            return "query"
         if isinstance(node, ast.Await):
             return self.resolve(node.value)
         if isinstance(node, ast.Subscript):
@@ -358,44 +377,50 @@ class PythonScanner(ast.NodeVisitor):
 
     visit_AsyncWith = visit_With
 
-    def visit_body(self, node, arguments=()):
-        outer_names = self.names
-        self.names = outer_names.copy()
-        for arg in arguments:
-            self.names[arg.arg] = None
+    def visit_body(self, node, bindings=None):
+        outer_names, outer_return = self.names, self.returns_query
+        self.names = outer_names | (bindings or {})
+        self.returns_query = False
         self.scope.append(node.name)
         for statement in node.body:
             self.visit(statement)
         self.scope.pop()
-        self.names = outer_names
-        self.names[node.name] = None
+        returns_query = self.returns_query
+        self.names, self.returns_query = outer_names, outer_return
+        return returns_query
 
     def visit_ClassDef(self, node):
         for expr in (*node.decorator_list, *node.bases, *node.keywords):
             self.visit(expr)
         self.visit_body(node)
+        self.names[node.name] = None
 
     def visit_FunctionDef(self, node):
         for expr in (*node.decorator_list, node.args, node.returns):
             if expr is not None:
                 self.visit(expr)
-        args = node.args
-        self.visit_body(
-            node,
-            [
-                arg
-                for arg in (
-                    *args.posonlyargs,
-                    *args.args,
-                    *args.kwonlyargs,
-                    args.vararg,
-                    args.kwarg,
-                )
-                if arg is not None
-            ],
-        )
+        returns_query = self.visit_body(node, parameter_bindings(node.args))
+        self.names[node.name] = "query_helper" if returns_query else None
 
     visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Return(self, node):
+        self.generic_visit(node)
+        # One possible query return is enough to make a caller's write suspect.
+        if self.resolve(node.value) == "query":
+            self.returns_query = True
+
+    def inspect_lambda_body(self, node, inspect):
+        outer_names = self.names
+        self.names = outer_names | parameter_bindings(node.args)
+        try:
+            return inspect(node.body)
+        finally:
+            self.names = outer_names
+
+    def visit_Lambda(self, node):
+        self.visit(node.args)
+        self.inspect_lambda_body(node, self.visit)
 
     def visit_Call(self, node):
         operation = self.resolve(node.func)
