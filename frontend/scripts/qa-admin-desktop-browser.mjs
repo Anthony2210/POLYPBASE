@@ -291,9 +291,7 @@ async function readyPanel(page, section, count) {
     team: count
       ? 'member-11@example.test'
       : 'Aucun compte à afficher pour cet aquarium.',
-    'box-inventory': count
-      ? 'QA-BOX-10'
-      : 'Aucune boîte ne correspond à ces filtres',
+    'box-inventory': count ? 'QA-BOX-10' : 'Aucune boîte dans l’inventaire',
     transfers: 'Aucune proposition de don',
     history: 'Aucune action enregistrée.',
   }[section.path];
