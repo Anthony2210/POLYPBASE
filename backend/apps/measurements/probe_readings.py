@@ -13,6 +13,7 @@ from django.db.models import (
     DateTimeField,
     DurationField,
     ExpressionWrapper,
+    Exists,
     F,
     Func,
     IntegerField,
@@ -295,7 +296,16 @@ def probe_series(probe, start, end, resolution_minutes):
     return probe_series_with_sources(probe, start, end, resolution_minutes)[0]
 
 
-def _zone_series_rows(probe_ids, start, end, group_minutes=None, average_minutes=None):
+def _zone_series_rows(
+    probe_ids,
+    start,
+    end,
+    group_minutes=None,
+    average_minutes=None,
+    *,
+    assignments=None,
+    legacy_probe_ids=(),
+):
     """Read both storage tiers in one statement, without any row lock.
 
     Condensation moves readings between tiers inside one transaction. A single
@@ -314,14 +324,42 @@ def _zone_series_rows(probe_ids, start, end, group_minutes=None, average_minutes
     """
     if not probe_ids:
         return []
-    buckets = (
-        overlapping_probe_buckets(start, end).filter(probe_id__in=probe_ids).order_by()
-    )
+    buckets = overlapping_probe_buckets(start, end).filter(probe_id__in=probe_ids)
     raw = TemperatureMeasurement.objects.filter(
         probe_id__in=probe_ids,
         measured_at__gte=start,
         measured_at__lt=end,
-    ).order_by()
+    )
+    if assignments is not None:
+        assignment_ids = [assignment.pk for assignment in assignments]
+
+        assignment_filter = Q(location_assignment_id__in=assignment_ids)
+        if legacy_probe_ids:
+            assigned_sibling = ProbeTemperatureBucket.objects.filter(
+                probe_id=OuterRef("probe_id"),
+                period_start=OuterRef("period_start"),
+                location_assignment_id__in=assignment_ids,
+            )
+            buckets = buckets.annotate(has_assigned_slice=Exists(assigned_sibling))
+            assignment_filter |= Q(
+                probe_id__in=legacy_probe_ids,
+                location_assignment__isnull=True,
+                has_assigned_slice=False,
+            )
+        buckets = buckets.filter(assignment_filter)
+        raw_scope = Q(pk__in=[])
+        for assignment in assignments:
+            interval_start = max(start, assignment.valid_from)
+            interval_end = min(end, assignment.valid_to or end)
+            if interval_start < interval_end:
+                raw_scope |= Q(
+                    probe_id=assignment.probe_id,
+                    measured_at__gte=interval_start,
+                    measured_at__lt=interval_end,
+                )
+        raw = raw.filter(raw_scope)
+    buckets = buckets.order_by()
+    raw = raw.order_by()
     if average_minutes:
         return _grouped_average_rows(
             buckets.values_list(
@@ -461,20 +499,47 @@ def _split_tiers(rows):
     return tiers
 
 
-def zone_probe_series(probes, start, end, *, group_sources=False):
+def zone_probe_series(
+    probes, start, end, *, group_sources=False, assignments=None, legacy_probe_ids=()
+):
     """Return one common resolution and each probe's series from a single snapshot."""
     resolution, series, _average = _zone_probe_read(
-        probes, start, end, group_sources, with_average=False
+        probes,
+        start,
+        end,
+        group_sources,
+        with_average=False,
+        assignments=assignments,
+        legacy_probe_ids=legacy_probe_ids,
     )
     return resolution, series
 
 
-def zone_probe_series_and_average(probes, start, end, *, group_sources=False):
+def zone_probe_series_and_average(
+    probes, start, end, *, group_sources=False, assignments=None, legacy_probe_ids=()
+):
     """Also return the inter-probe average of the same snapshot and periods."""
-    return _zone_probe_read(probes, start, end, group_sources, with_average=True)
+    return _zone_probe_read(
+        probes,
+        start,
+        end,
+        group_sources,
+        with_average=True,
+        assignments=assignments,
+        legacy_probe_ids=legacy_probe_ids,
+    )
 
 
-def _zone_probe_read(probes, start, end, group_sources, *, with_average):
+def _zone_probe_read(
+    probes,
+    start,
+    end,
+    group_sources,
+    *,
+    with_average,
+    assignments=None,
+    legacy_probe_ids=(),
+):
     probe_ids = [probe.pk for probe in probes]
     requested = series_resolution_minutes(start, end)
     group_minutes = (
@@ -484,7 +549,15 @@ def _zone_probe_read(probes, start, end, group_sources, *, with_average):
     # One statement only: the period is the least common multiple of the
     # requested resolution and every stored interval resolution, so raw groups
     # and stored intervals always align with the displayed periods.
-    rows = _zone_series_rows(probe_ids, start, end, group_minutes, average_minutes)
+    rows = _zone_series_rows(
+        probe_ids,
+        start,
+        end,
+        group_minutes,
+        average_minutes,
+        assignments=assignments,
+        legacy_probe_ids=legacy_probe_ids,
+    )
     tiers = _split_tiers(rows)
     resolution = _common_resolution(requested, tiers)
     series = {

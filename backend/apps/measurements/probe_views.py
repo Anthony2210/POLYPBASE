@@ -105,8 +105,18 @@ class ThermalZoneProbeReadingsAPIView(APIView):
                 {"start": "The requested period cannot exceed 366 days."}
             )
 
-        assigned_probe_ids = {
-            assignment.probe_id for assignment in zone.probe_assignments.all()
+        assignments = list(zone.probe_assignments.all())
+        assigned_probe_ids = {assignment.probe_id for assignment in assignments}
+        source_locations = {}
+        for probe_id, location_id in ProbeLocationAssignment.objects.filter(
+            probe_id__in=assigned_probe_ids,
+            probe__organization_id__in=get_active_organization_ids(request),
+        ).values_list("probe_id", "thermal_zone_id"):
+            source_locations.setdefault(probe_id, set()).add(location_id)
+        legacy_probe_ids = {
+            probe_id
+            for probe_id, locations in source_locations.items()
+            if locations == {zone.pk}
         }
         probes = list(
             with_latest_collected_reading_times(
@@ -118,6 +128,8 @@ class ThermalZoneProbeReadingsAPIView(APIView):
             start,
             end,
             group_sources=request.query_params.get("group_sources") == "1",
+            assignments=assignments,
+            legacy_probe_ids=legacy_probe_ids,
         )
         last_reading_at = max(
             (
