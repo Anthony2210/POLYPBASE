@@ -45,6 +45,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/institution-species/<int:pk>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.InstitutionSpeciesDetailAPIView` |
 | `/api/admin/institution-species/<int:pk>/code-change-preview/` | `GET` | `apps.taxonomy.institution_species_api.InstitutionSpeciesCodeChangePreviewAPIView` |
 | `/api/admin/institution-species/<int:pk>/strains/` | `GET`, `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesStrainsAPIView` |
+| `/api/admin/institution-species/<int:pk>/worms-check/` | `GET` | `apps.taxonomy.institution_species_api.InstitutionSpeciesWormsCheckAPIView` |
+| `/api/admin/institution-species/<int:pk>/worms-name/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesWormsApplyAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.HistoricalSpeciesDetailAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/strains/` | `POST` | `apps.taxonomy.institution_species_api.HistoricalSpeciesStrainsAPIView` |
 | `/api/admin/institution-species/resolve/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesResolveAPIView` |
@@ -95,6 +97,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/automatic/strains/` | `GET` | `apps.cultures.api_views.AutomaticBoxStrainOptionsAPIView` |
 | `/api/boxes/by-code/<path:code>/` | `GET` | `apps.cultures.api_views.BoxDetailByCodeAPIView` |
 | `/api/boxes/global/<uuid:global_id>/` | `GET` | `apps.cultures.api_views.BoxGlobalIdResolveAPIView` |
+| `/api/boxes/global/<uuid:global_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |
 | `/api/boxes/planned-weekday/bulk/` | `POST` | `apps.cultures.api_views.BoxBulkPlannedWeekdayAPIView` |
 | `/api/dashboard/` | `GET` | `apps.cultures.api_views.DashboardAPIView` |
 | `/api/exports/boxes/<int:box_id>/trend/` | `GET` | `apps.exports.views.BoxMeasurementTrendAPIView` |
@@ -111,10 +114,15 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/measurement-import/receipts/<uuid:receipt_id>/source/` | `GET` | `apps.measurements.import_api.MeasurementImportSourceAPIView` |
 | `/api/organizations/<int:pk>/` | `GET` | `apps.organizations.api_views.OrganizationDetailAPIView` |
 | `/api/overview/active-boxes/` | `GET` | `apps.cultures.api_views.OverviewActiveBoxesAPIView` |
+| `/api/probe-assignments/<int:assignment_id>/end/` | `POST` | `apps.measurements.probe_assignment_api.ProbeLocationAssignmentEndAPIView` |
 | `/api/probes/` | `POST` | `apps.cultures.api_views.ProbeCreateAPIView` |
 | `/api/profile/` | `GET`, `PATCH` | `apps.accounts.api_views.UserProfileAPIView` |
 | `/api/profile/actions/` | `GET` | `apps.accounts.api_views.PersonalAuditLogListAPIView` |
 | `/api/profile/journal/` | `GET` | `apps.audit.journal_api.PersonalAuditJournalAPIView` |
+| `/api/profile/password-link/` | `POST` | `apps.accounts.api_views.ProfilePasswordLinkAPIView` |
+| `/api/profile/sessions/` | `GET` | `apps.accounts.session_api.ProfileSessionListAPIView` |
+| `/api/profile/sessions/<uuid:session_id>/close/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |
+| `/api/profile/sessions/close-others/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |
 | `/api/shared-boxes/` | `GET` | `apps.sharing.api_views.SharedBoxListAPIView` |
 | `/api/shared-boxes/<uuid:public_id>/` | `GET` | `apps.sharing.api_views.SharedBoxDetailAPIView` |
 | `/api/shared-boxes/invitations/accept/` | `POST` | `apps.sharing.api_views.SharedBoxInvitationAcceptAPIView` |
@@ -135,6 +143,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/thermal-zones/<int:pk>/deletion/` | `GET` | `apps.cultures.api_views.ThermalZoneDeletionAPIView` |
 | `/api/thermal-zones/<int:pk>/history/` | `GET` | `apps.cultures.api_views.ThermalZoneMovementHistoryAPIView` |
 | `/api/thermal-zones/<int:pk>/history/summary/` | `GET` | `apps.cultures.api_views.ThermalZoneMovementHistorySummaryAPIView` |
+| `/api/thermal-zones/<int:pk>/probe-assignments/` | `GET`, `POST` | `apps.measurements.probe_assignment_api.ThermalZoneProbeAssignmentsAPIView` |
+| `/api/thermal-zones/<int:pk>/probe-candidates/` | `GET` | `apps.measurements.probe_assignment_api.ThermalZoneProbeCandidatesAPIView` |
 | `/api/thermal-zones/<int:pk>/probe-readings/` | `GET` | `apps.measurements.probe_views.ThermalZoneProbeReadingsAPIView` |
 | `/api/thermal-zones/<int:pk>/salinity/` | `PATCH`, `POST` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |
 | `/api/thermal-zones/<int:pk>/salinity/<int:measurement_id>/` | `PATCH`, `POST` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |

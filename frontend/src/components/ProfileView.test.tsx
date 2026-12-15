@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithLocale } from '../test/renderWithLocale';
 import type { UserProfile } from '../types';
@@ -48,11 +48,15 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('ProfileView', () => {
   it('renders Preferences and Security tabs without active institution and without recent actions', async () => {
     const user = userEvent.setup();
     const onUpdatePreferences = vi.fn().mockResolvedValue(undefined);
     const onLogout = vi.fn().mockResolvedValue(undefined);
+    const request = vi.fn().mockResolvedValue(Response.json([]));
+    vi.stubGlobal('fetch', request);
 
     renderWithLocale('en', (t) => (
       <ProfileView
@@ -122,8 +126,14 @@ describe('ProfileView', () => {
     expect(within(membershipsList).getByText('Lab Beta')).toBeTruthy();
     expect(within(membershipsList).queryByRole('button')).toBeNull();
 
-    // Switch to Security tab: sign-out works, no password/sessions UI.
+    // Account security loads only when its tab opens; sign-out is still available.
+    expect(request).not.toHaveBeenCalled();
     await user.click(screen.getByRole('tab', { name: 'Security' }));
+    await screen.findByText('No sessions to display.');
+    expect(request).toHaveBeenCalledWith(
+      '/api/profile/sessions/',
+      expect.anything(),
+    );
     const signOut = screen.getByRole('button', { name: 'Sign out' });
     await user.click(signOut);
     expect(onLogout).toHaveBeenCalledOnce();

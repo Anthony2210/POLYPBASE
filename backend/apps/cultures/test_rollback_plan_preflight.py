@@ -211,6 +211,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(TAXONOMY_0012),
             [
+                "taxonomy.0018_strain_revision",
+                "taxonomy.0017_institutionspeciespreviousname",
                 "taxonomy.0016_provenance_locations",
                 "taxonomy.0015_provenance_country_acquisition_types",
                 "taxonomy.0014_speciescodechangerequest",
@@ -495,19 +497,31 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     def test_single_guarded_rollback_is_still_allowed_without_its_evidence(self):
         box, identity = self.assigned_global_id()
-        target = ("taxonomy", "0015_provenance_country_acquisition_types")
-        plan = MigrationExecutor(connection).migration_plan([target])
-        self.assertEqual(
-            [
-                (migration.app_label, migration.name, backwards)
-                for migration, backwards in plan
-            ],
-            [
-                ("taxonomy", "0016_provenance_locations", True),
-            ],
-        )
         before = self.snapshot()
-        self.migrate(target)
+        # One migration per plan: the later additive revision column and empty history table first.
+        for target, unapplied in (
+            (
+                ("taxonomy", "0017_institutionspeciespreviousname"),
+                ("taxonomy", "0018_strain_revision"),
+            ),
+            (
+                ("taxonomy", "0016_provenance_locations"),
+                ("taxonomy", "0017_institutionspeciespreviousname"),
+            ),
+            (
+                ("taxonomy", "0015_provenance_country_acquisition_types"),
+                ("taxonomy", "0016_provenance_locations"),
+            ),
+        ):
+            plan = MigrationExecutor(connection).migration_plan([target])
+            self.assertEqual(
+                [
+                    (migration.app_label, migration.name, backwards)
+                    for migration, backwards in plan
+                ],
+                [(*unapplied, True)],
+            )
+            self.migrate(target)
         self.assertNotIn(
             ("taxonomy", "0016_provenance_locations"),
             MigrationExecutor(connection).loader.applied_migrations,

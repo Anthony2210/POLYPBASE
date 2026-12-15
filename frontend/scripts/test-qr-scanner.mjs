@@ -23,6 +23,27 @@ const boxes = [
   { id: 29, global_code: 'PEL 29', local_code: 'LOCAL-29' },
 ];
 
+test('recognizes permanent scan and box-page URLs without a cached box', () => {
+  const globalId = 'c0ffee00-1234-4567-89ab-0123456789ab';
+  assert.equal(
+    exports.getGlobalBoxIdFromQrValue(
+      `https://polypbase.test/bac/${globalId}/`,
+    ),
+    globalId,
+  );
+  assert.equal(
+    exports.getGlobalBoxIdFromQrValue(
+      `/boxes/global/${globalId.toUpperCase()}`,
+    ),
+    globalId,
+  );
+  assert.equal(exports.getGlobalBoxIdFromQrValue('/bac/17/'), null);
+  assert.equal(
+    exports.getGlobalBoxIdFromQrValue(`/bac/${globalId}/extra`),
+    null,
+  );
+});
+
 test('resolves stable numeric scan routes', () => {
   assert.equal(
     exports.getBoxIdFromQrValue('https://polypbase.test/bac/17/', boxes),

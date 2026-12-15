@@ -2336,6 +2336,33 @@
       }
     },
     {
+      "id": "probe-location-assignment",
+      "domain": "measurements",
+      "fr": "Affectation de sonde",
+      "en": "Probe assignment",
+      "ja": "プローブの割り当て",
+      "context": "The interval during which a probe serves a laboratory location; separate from its physical placement.",
+      "usage": "Use for a probe's service at one location, including shared probes. Do not use for the probe's physical location.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "76e9207d7ee8d1f9b7c8b23d555a411e8a71bdbe0c7eb1fbe629433a797f2fa0",
+          "text_sha256": "76e9207d7ee8d1f9b7c8b23d555a411e8a71bdbe0c7eb1fbe629433a797f2fa0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "76e9207d7ee8d1f9b7c8b23d555a411e8a71bdbe0c7eb1fbe629433a797f2fa0",
+          "text_sha256": "db4d0c00d90e85d04747b01e7f93191c7abb1e93956cd53db5d8495978e397cf"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "db4d0c00d90e85d04747b01e7f93191c7abb1e93956cd53db5d8495978e397cf",
+          "text_sha256": "efb544157c976e3d6a0ed12e54cd32df014788317911e2f2f80261a01c0b59d9"
+        }
+      }
+    },
+    {
       "id": "species-code",
       "domain": "taxonomy",
       "fr": "Code d’espèce",
@@ -2359,6 +2386,114 @@
           "status": "ai",
           "source_sha256": "e1fef161250fc84f9eafb10a04a26ea5beef7adc5271020ac34aeacc8ea0444b",
           "text_sha256": "e398e739aa6e8fd72be0403ed3ef20f5eda042447dc3d3342b1c4c2c846b3be6"
+        }
+      }
+    },
+    {
+      "id": "account-session",
+      "domain": "accounts",
+      "fr": "Session",
+      "en": "Session",
+      "ja": "セッション",
+      "context": "A signed-in session for an account on a particular device or browser.",
+      "usage": "Close a session to sign out that device; distinguish it from signing out of the current device.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "fbb0bd6e70e2c8466a99176d78ce1a70b015edc5cd9eb80ef89832634adb59cc"
+        }
+      }
+    },
+    {
+      "id": "password-change-link",
+      "domain": "accounts",
+      "fr": "Lien de changement de mot de passe",
+      "en": "Password change link",
+      "ja": "パスワード変更リンク",
+      "context": "A link an authenticated account holder requests to change their own password.",
+      "usage": "Describe it as one-time and short-lived; distinguish it from an invitation link.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece",
+          "text_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece",
+          "text_sha256": "3ace8bae18fe868161b677ae6955455803fdd6d07aa683d00f5b40546213c1c9"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "3ace8bae18fe868161b677ae6955455803fdd6d07aa683d00f5b40546213c1c9",
+          "text_sha256": "79c4c1d74e2b0b82b4d8bc9e02386030b048f420b5e80cd15ea33add5d5fb0d2"
+        }
+      }
+    },
+    {
+      "id": "accepted-name",
+      "domain": "taxonomy",
+      "fr": "Nom accepté",
+      "en": "Accepted name",
+      "ja": "採用名",
+      "context": "The scientific name WoRMS currently accepts for a taxon, which may differ from a synonym recorded locally.",
+      "usage": "Use for the WoRMS accepted name shown next to the recorded name. Do not use for the institution’s own recorded name.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2",
+          "text_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2",
+          "text_sha256": "18c5e7afefb49cacc188a6e6a630c8f13d458f9312b9c87450e7cbb6bb38ce65"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "18c5e7afefb49cacc188a6e6a630c8f13d458f9312b9c87450e7cbb6bb38ce65",
+          "text_sha256": "d935e0f3ab6b672741144c6e64ac94bbaafbe35c3c382bebdf7e563a4cf25682"
+        }
+      }
+    },
+    {
+      "id": "previous-name",
+      "domain": "taxonomy",
+      "fr": "Ancien nom",
+      "en": "Previous name",
+      "ja": "以前の学名",
+      "context": "A scientific name an institution species carried before a confirmed WoRMS update; kept in its history and searchable.",
+      "usage": "Use for names replaced by a WoRMS update. Do not imply the previous name is invalid or deleted.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb",
+          "text_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb",
+          "text_sha256": "02061f49d59540ca225eb1c0d77b5217c676d8bc354bb1294fc918d226c7892d"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "02061f49d59540ca225eb1c0d77b5217c676d8bc354bb1294fc918d226c7892d",
+          "text_sha256": "bafb70504ff5cd35bd712c3e6dd25e465b064dabce56b0e8794b65ee78890f23"
         }
       }
     }

@@ -280,6 +280,7 @@ type RouteState = {
   boxCode: string | null;
   boxId: number | null;
   scanBoxId?: number;
+  scanGlobalBoxId?: string;
   // Permanent Box Global ID (UUID), resolved in the active institution only.
   globalBoxId?: string;
   zoneId?: number | null;
@@ -1302,8 +1303,12 @@ export default function App() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A scan handoff runs once per scanned box; stale results are discarded via the generation refs inside.
   useEffect(() => {
-    if (!isScanReady || route.scanBoxId == null) return;
-    const scanBoxId = route.scanBoxId;
+    if (!isScanReady || (route.scanBoxId == null && !route.scanGlobalBoxId))
+      return;
+    const scanGlobalBoxId = route.scanGlobalBoxId;
+    const scanTarget = scanGlobalBoxId
+      ? `global/${scanGlobalBoxId}`
+      : route.scanBoxId;
 
     let isActive = true;
     const organizationGeneration = organizationRequestGenerationRef.current;
@@ -1323,14 +1328,32 @@ export default function App() {
       setIsBoxLoading(true);
       try {
         const result = await apiPost<{ id: number; global_code: string }>(
-          `/api/boxes/${scanBoxId}/scan/`,
+          `/api/boxes/${scanTarget}/scan/`,
           {},
         );
         if (!isCurrentRequest()) return;
-        replaceRoute(
-          { tab: 'pilotage', boxCode: result.global_code, boxId: result.id },
-          `/boxes/${encodeURIComponent(result.global_code)}`,
-        );
+        if (scanGlobalBoxId) {
+          setResolvedBoxCode({
+            organizationId: activeOrganizationId,
+            code: null,
+            globalId: scanGlobalBoxId,
+            boxId: result.id,
+          });
+          replaceRoute(
+            {
+              tab: 'pilotage',
+              boxCode: null,
+              boxId: null,
+              globalBoxId: scanGlobalBoxId,
+            },
+            `/boxes/global/${scanGlobalBoxId}`,
+          );
+        } else {
+          replaceRoute(
+            { tab: 'pilotage', boxCode: result.global_code, boxId: result.id },
+            `/boxes/${encodeURIComponent(result.global_code)}`,
+          );
+        }
       } catch (requestError) {
         if (!isCurrentRequest()) return;
         const applicationError = await getApplicationError(requestError);
@@ -1349,7 +1372,12 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [activeOrganizationId, isScanReady, route.scanBoxId]);
+  }, [
+    activeOrganizationId,
+    isScanReady,
+    route.scanBoxId,
+    route.scanGlobalBoxId,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The overview loader is bound to the organization lifetime and operation generation; the box id is an argument.
   const loadOverviewHistory = useCallback(
@@ -1623,7 +1651,20 @@ export default function App() {
       try {
         const box = await apiGet<BoxDetail>(
           `/api/boxes/by-code/${encodeURIComponent(code)}/`,
-        );
+        ).catch((requestError: unknown) => {
+          // Older numeric page links still work, without taking precedence over a Local ID.
+          if (
+            isCurrentRequest() &&
+            requestError instanceof ApiError &&
+            requestError.status === 404 &&
+            /^\d+$/.test(code) &&
+            Number.isSafeInteger(Number(code)) &&
+            Number(code) > 0
+          ) {
+            return apiGet<BoxDetail>(`/api/boxes/${code}/`);
+          }
+          throw requestError;
+        });
         if (!isCurrentRequest()) return;
         setData((current) => mergeBoxDetail(current, box));
         setResolvedBoxCode({ organizationId, code, boxId: box.id });
@@ -1740,6 +1781,33 @@ export default function App() {
   // The detail request starts after the first render of a box reached by id or code.
   const isBoxDetailPending =
     selectedBoxId != null && !selectedBoxDetail && !selectedBox;
+
+  const selectedGlobalId = selectedBoxDetail?.global_id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Promote the current page in place once its scoped detail is available.
+  useEffect(() => {
+    if (!selectedGlobalId || selectedBoxId == null || route.globalBoxId != null)
+      return;
+    setResolvedBoxCode({
+      organizationId: activeOrganizationId,
+      code: null,
+      globalId: selectedGlobalId,
+      boxId: selectedBoxId,
+    });
+    replaceRoute(
+      {
+        tab: 'pilotage',
+        boxCode: null,
+        boxId: null,
+        globalBoxId: selectedGlobalId,
+      },
+      `/boxes/global/${selectedGlobalId}`,
+    );
+  }, [
+    activeOrganizationId,
+    route.globalBoxId,
+    selectedBoxId,
+    selectedGlobalId,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The detail load keys on the selected box; the presence flag avoids refetching an already loaded detail.
   useEffect(() => {
@@ -4482,7 +4550,7 @@ function isRecognizedAppPath(
     if (pathname === '/exports') return isDesktopApp;
     if (isBoxPath) return true;
     if (
-      /^\/boxes\/global\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(
+      /^\/(?:boxes\/global|bac)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(
         pathname,
       )
     )
@@ -4525,6 +4593,25 @@ function getCurrentRoute(): RouteState {
     if (Number.isSafeInteger(scanBoxId) && scanBoxId > 0) {
       return { tab: 'pilotage', boxCode: null, boxId: null, scanBoxId };
     }
+  }
+
+  const scanGlobalValue =
+    path.match(/^\/bac\/([^/]+)\/?$/)?.[1] ??
+    (path === '/'
+      ? new URLSearchParams(window.location.search).get('scan_global_box')
+      : null);
+  if (
+    scanGlobalValue &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      scanGlobalValue,
+    )
+  ) {
+    return {
+      tab: 'pilotage',
+      boxCode: null,
+      boxId: null,
+      scanGlobalBoxId: scanGlobalValue.toLowerCase(),
+    };
   }
 
   // Two segments, so never an encoded Local ID (a code is one opaque segment).

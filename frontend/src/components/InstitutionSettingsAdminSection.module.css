@@ -16,7 +16,7 @@
   .fields {
     display: flex;
     flex: none;
-    gap: var(--space-1-5);
+    gap: var(--space-6);
     margin: 0;
     padding: 0;
     border: 0;
@@ -29,7 +29,7 @@
     grid-template-columns: auto max-content;
     align-content: start;
     align-items: center;
-    column-gap: var(--space-half);
+    column-gap: var(--space-2);
   }
 
   .levelNormal {
@@ -47,13 +47,9 @@
   .rule {
     display: flex;
     align-items: center;
-    gap: var(--space-half);
+    gap: var(--space-1-5);
     min-block-size: 34px;
     white-space: nowrap;
-  }
-
-  .rule strong {
-    margin-inline-end: var(--space-half);
   }
 
   .input {
@@ -102,5 +98,21 @@
   .feedback:not(:empty) {
     justify-self: start;
     margin: 0;
+  }
+}
+
+@layer responsive {
+  @media (max-width: 1180px) {
+    .fields {
+      gap: var(--space-1-5);
+    }
+
+    .level {
+      column-gap: var(--space-half);
+    }
+
+    .rule {
+      gap: var(--space-half);
+    }
   }
 }

@@ -131,6 +131,52 @@ class InstitutionSpecies(models.Model):
         return self.scientific_name
 
 
+class InstitutionSpeciesPreviousName(models.Model):
+    """A scientific name an institution profile carried before a rename.
+
+    Append-only history: written once by the confirmed WoRMS accepted-name
+    update or by a manual rename of the profile, in the same transaction as
+    the profile change and its audit, and never edited. It keeps the old name
+    findable by species search.
+    """
+
+    institution_species = models.ForeignKey(
+        InstitutionSpecies,
+        on_delete=models.PROTECT,
+        related_name="previous_names",
+    )
+    scientific_name = models.CharField(max_length=150)
+    worms_aphia_id = models.PositiveIntegerField(null=True, blank=True)
+    # Profile revision during which this name was current.
+    revision = models.PositiveBigIntegerField()
+    replaced_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-replaced_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Exact(
+                    ScientificNameKey("scientific_name"), models.Value("")
+                ),
+                name="institution_species_previous_name_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(worms_aphia_id__isnull=True)
+                    | models.Q(worms_aphia_id__gte=1, worms_aphia_id__lte=2147483647)
+                ),
+                name="institution_species_previous_aphia_positive",
+            ),
+            models.UniqueConstraint(
+                fields=["institution_species", "revision"],
+                name="unique_institution_species_previous_revision",
+            ),
+        ]
+
+    def __str__(self):
+        return self.scientific_name
+
+
 class OrganizationSpeciesCode(models.Model):
     organization = models.ForeignKey(
         "organizations.Organization",

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("organizations", "0003_organization_temperature_thresholds"),
-        ("taxonomy", "0016_provenance_locations"),
+        ("taxonomy", "0017_institutionspeciespreviousname"),
     ]
 
     operations = [

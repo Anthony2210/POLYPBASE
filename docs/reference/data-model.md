@@ -6,14 +6,14 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 
 | Application | Models |
 |---|---|
-| `accounts` | `AccountInvitation`, `AuthenticationThrottle`, `OrganizationMembership`, `UserPreference` |
+| `accounts` | `AccountInvitation`, `AccountSession`, `AccountSessionInventory`, `AuthenticationThrottle`, `OrganizationMembership`, `UserPreference` |
 | `audit` | `Alert`, `AuditJournalProjection`, `AuditLog` |
 | `cultures` | `AutomaticBoxCreationRequest`, `Box`, `BoxCodeNamespace`, `BoxDnaValidation`, `BoxDonationProposal`, `BoxGlobalIdentity`, `BoxHistoryEventIdentity`, `BoxHistoryRevision`, `BoxHistoryStream`, `BoxInventoryInitialization`, `BoxLineage`, `BoxLocalIdAlias`, `BoxLocation`, `BoxMovement`, `BoxOwnershipEpisode`, `BoxPlannedWeekdayChange`, `BoxTransfer`, `BoxTransferImport`, `GlobalBoxIdentity`, `HistoricalBoxMovement`, `IdentificationTag`, `PortableLineageEdge`, `PortableLineageNode`, `SubcultureAllocation`, `SubcultureEvent`, `ThermalZone`, `TransferEnvelope`, `TransferItem` |
 | `exports` | `DataExport`, `ExcelImport`, `ExcelImportRow` |
 | `measurements` | `BiologicalMeasurement`, `DailyTemperature`, `HistoricalTemperatureEvidence`, `HistoricalTemperatureImportReceipt`, `HistoricalTemperatureReading`, `MeasurementImportReceipt`, `Observation`, `Probe`, `ProbeLocationAssignment`, `ProbeTemperatureBucket`, `SalinityMeasurement`, `TemperatureMeasurement`, `ThermalAnomaly` |
 | `organizations` | `Organization`, `PartnerInstitution`, `SharingAgreement` |
 | `sharing` | `BoxReaderShare`, `BoxReaderShareCapture` |
-| `taxonomy` | `BiologicalProvenance`, `GlobalStrainIdentity`, `InstitutionSpecies`, `InstitutionStrainCreationRequest`, `LocalStrainIdentity`, `LocalStrainNumberCounter`, `OrganizationProvenanceCode`, `OrganizationSpeciesCode`, `Origin`, `Species`, `SpeciesCodeChangeRequest`, `SpeciesTranslation`, `Strain`, `StrainTranslation`, `Taxon` |
+| `taxonomy` | `BiologicalProvenance`, `GlobalStrainIdentity`, `InstitutionSpecies`, `InstitutionSpeciesPreviousName`, `InstitutionStrainCreationRequest`, `LocalStrainIdentity`, `LocalStrainNumberCounter`, `OrganizationProvenanceCode`, `OrganizationSpeciesCode`, `Origin`, `Species`, `SpeciesCodeChangeRequest`, `SpeciesTranslation`, `Strain`, `StrainTranslation`, `Taxon` |
 
 ## Reading relationships and constraints
 
@@ -21,6 +21,7 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 |---|---|
 | Core domain | `Strain` → `Box` → `BiologicalMeasurement`. The canonical weekly slot does not erase duplicate evidence. `BoxLineage` and `SubcultureAllocation` are neither transfers nor records. See [boxes](boxes-lifecycle.md) and [measurements](measurements-temperatures-probes.md). |
 | Environment | `ThermalZone`, `Probe`, `ProbeLocationAssignment`, `TemperatureMeasurement`, `ProbeTemperatureBucket`, `DailyTemperature`, and `SalinityMeasurement` distinguish setpoints, readings, and aggregates. `Organization` holds the institution's two temperature deviation thresholds ([levels](measurements-temperatures-probes.md#institution-temperature-deviation-levels-product-decision-december-14-2026)). `BoxLocation` stores a period; `BoxMovement` stores an event. |
+| Account security | `AccountSession` stores coarse display metadata for a live session; `AccountSessionInventory` records whether that user's pre-metadata live sessions have been imported once. Neither stores an IP address, user-agent string, or authentication credential. The inventory migration is additive and supports gradual rollout with older workers. |
 | Administration | `OrganizationMembership` stores roles; `AuditLog` records tracked changes. `AuditJournalProjection` stores one append-only, privacy-filtered catalogue projection per journaled audit row; it is filled lazily inside an authorized institution scope, snapshots resolved location names without adding a `ThermalZone` relation, and is not a rewrite of `AuditLog`. Its additive migration has no data backfill. External sharing, donation proposals, and portable ownership have separate models and permissions. See [permissions](organizations-permissions-sharing.md), [audit journals](audit-journal-api.md), and [transfers](imports-exports-transfers.md). |
 | Extensions | `InstitutionSpecies`, strain identities, DNA evidence, Local ID aliases, history, and receipts document separate contracts, not an implicit migration of old data. See [taxonomy](taxonomy-species.md), [history](history-revisions.md), and [imports](imports-exports-transfers.md). |
 

@@ -14,7 +14,8 @@ class ProvenanceLocationMigrationTests(SpeciesReviewTransactionTestCase):
 
     def setUp(self):
         super().setUp()
-        self.addCleanup(self.migrate, self.current)
+        leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(leaves))
         self.old = self.migrate(self.previous)
         self.organization = self.old.get_model(
             "organizations", "Organization"

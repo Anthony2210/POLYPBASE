@@ -1,15 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, StrictMode } from 'react';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { apiGet, apiPost } from '../api/client';
 import { createTranslator, getLanguageLocale, type Translator } from '../i18n';
@@ -21,8 +13,12 @@ import {
 } from '../utils/auditJournal';
 import actionStyles from './PilotageActions.module.css';
 import PilotageToday from './PilotageToday';
-import todayStyles from './TodayLocationCard.module.css';
-import type { TodayBox } from './TodayLocationCard';
+import {
+  formatServerRoundedDeviation,
+  type TodayBox,
+  type ZoneThermalMonitoringSummary,
+} from './TodayLocationRow';
+import rowStyles from './TodayLocationRow.module.css';
 
 vi.mock('../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/client')>()),
@@ -33,16 +29,21 @@ vi.mock('../hooks/useIsTabletLayout', () => ({
   useIsTabletLayout: () => false,
 }));
 
-const todayPath = '/api/overview/active-boxes/?today_only=1';
+const todayPath =
+  '/api/overview/active-boxes/?today_only=1&include_thermal_monitoring=1';
 const actionsPath = `/api/profile/journal/?${new URLSearchParams({
   period: 'all',
   limit: '50',
   timezone: getBrowserTimeZone(),
 }).toString()}`;
 const referenceDate = '2026-04-15';
+const windowStart = '2026-04-15T06:00:00Z';
+const windowEnd = '2026-04-15T10:00:00Z';
 const atlas = { id: 8, name: 'Atlas' };
 const boreal = { id: 2, name: 'Boreal' };
+const coral = { id: 9, name: 'Coral' };
 const en = createTranslator('en');
+const fr = createTranslator('fr');
 const get = vi.mocked(apiGet);
 const post = vi.mocked(apiPost);
 
@@ -58,6 +59,24 @@ function box(
     global_code: `DEMO-BOX-${id}`,
     thermal_zone: atlas,
     status: 'due_today',
+    ...overrides,
+  };
+}
+
+function monitoringSummary(
+  zoneId: number,
+  overrides: Partial<ZoneThermalMonitoringSummary> = {},
+): ZoneThermalMonitoringSummary {
+  return {
+    zone_id: zoneId,
+    mean_temperature_c: 25.2,
+    target_temperature_c: '25.0',
+    rounded_deviation_c: '0.2',
+    deviation_level: 'normal',
+    series: [
+      [Date.parse('2026-04-15T06:30:00Z'), 25.1],
+      [Date.parse('2026-04-15T09:30:00Z'), 25.3],
+    ],
     ...overrides,
   };
 }
@@ -92,6 +111,7 @@ function mockReads(
   actions: JournalEntry[] = [],
   failOnce?: string,
   nextPlannedDay: { date: string; count: number } | null = null,
+  monitoringZones: Record<string, ZoneThermalMonitoringSummary> = {},
 ) {
   get.mockImplementation(async (path) => {
     if (failOnce && (path === failOnce || path.startsWith(failOnce))) {
@@ -103,6 +123,11 @@ function mockReads(
         reference_date: referenceDate,
         results: boxes,
         next_planned_day: nextPlannedDay,
+        thermal_monitoring: {
+          start: windowStart,
+          end: windowEnd,
+          zones: monitoringZones,
+        },
       };
     if (path === actionsPath) {
       return {
@@ -147,40 +172,12 @@ function today(
 const requestedPaths = () => get.mock.calls.map(([path]) => path);
 const actionsPanel = () =>
   within(screen.getByRole('region', { name: en('pilotageActionsHeading') }));
-const linkLabels = (container: HTMLElement) =>
-  within(container)
-    .getAllByRole('link')
-    .map((link) => link.textContent);
 
 beforeEach(() => {
   get.mockReset();
   post.mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
-
-// JSDOM does not open or focus a native modal; ReadDialog still restores focus.
-const dialogPrototype = HTMLDialogElement.prototype;
-const dialogMethods = {
-  showModal(this: HTMLDialogElement) {
-    this.open = true;
-    this.querySelector('button')?.focus();
-  },
-  close(this: HTMLDialogElement) {
-    this.open = false;
-  },
-};
-const installedMethods: string[] = [];
-beforeAll(() => {
-  for (const [name, value] of Object.entries(dialogMethods)) {
-    if (name in dialogPrototype) continue;
-    Object.defineProperty(dialogPrototype, name, { configurable: true, value });
-    installedMethods.push(name);
-  }
-});
-afterAll(() => {
-  for (const name of installedMethods)
-    Reflect.deleteProperty(dialogPrototype, name);
-});
 
 it.each(['fr', 'en', 'ja'] as const)(
   'shows the reference date and empty day state in %s',
@@ -198,9 +195,9 @@ it.each(['fr', 'en', 'ja'] as const)(
     expect(date.textContent).toBe(
       { fr: '15 avr. 2026', en: '15 Apr 2026', ja: '2026/04/15' }[language],
     );
-    expect(records.queryByRole('article')).toBeNull();
+    expect(records.queryByRole('list')).toBeNull();
     expect(
-      records.queryByRole('link', {
+      records.queryByRole('button', {
         name: /Next record|Prochain relevé|次の測定予定/,
       }),
     ).toBeNull();
@@ -212,7 +209,7 @@ it.each([
   { language: 'en', count: 14, key: 'pilotageNextPlannedDayMany' },
   { language: 'ja', count: 14, key: 'pilotageNextPlannedDayMany' },
 ] as const)(
-  'links the empty-day state to the next scheduled day in $language with the correct plural',
+  'exposes the next scheduled day action in $language with the correct plural',
   async ({ language, count, key }) => {
     const user = userEvent.setup();
     const onOpenOverview = vi.fn();
@@ -233,71 +230,62 @@ it.each([
     const expected = t(key)
       .replace('{date}', date)
       .replace('{count}', String(count));
-    const link = await records.findByRole('link', { name: expected });
-    expect(link.getAttribute('href')).toBe('/overview');
+    const button = await records.findByRole('button', { name: expected });
     expect(records.getByText(t('pilotageTodayEmpty'))).toBeTruthy();
-    await user.click(link);
+    await user.click(button);
     expect(onOpenOverview).toHaveBeenCalledExactlyOnceWith();
     expect(requestedPaths()).toEqual([todayPath, actionsPath]);
   },
 );
 
-it('orders locations and remaining boxes, and exposes progress and real entity links', async () => {
+it('renders one compact link row per location with no box list and keeps finished locations', async () => {
   const user = userEvent.setup();
-  const onOpenBox = vi.fn();
   const onOpenZone = vi.fn();
-  const globalOnly = box(5, { global_code: 'DEMO/BOX 5' });
-  mockReads([
-    box(6, { thermal_zone: null, status: 'recorded' }),
-    box(4, { thermal_zone: boreal }),
-    recorded,
-    due,
-    globalOnly,
-    anotherDue,
-  ]);
-  renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenZone }));
+  mockReads(
+    [
+      box(6, { thermal_zone: null, status: 'recorded' }),
+      box(4, { thermal_zone: boreal, status: 'recorded' }),
+      recorded,
+      due,
+      anotherDue,
+    ],
+    [],
+    undefined,
+    null,
+    {
+      [String(atlas.id)]: monitoringSummary(atlas.id),
+      [String(boreal.id)]: monitoringSummary(boreal.id, {
+        mean_temperature_c: 15.0,
+        target_temperature_c: '15.0',
+        rounded_deviation_c: '0.0',
+        deviation_level: 'normal',
+      }),
+    },
+  );
+  renderWithLocale('en', (t) => today(t, { onOpenZone }));
 
-  const cards = await screen.findAllByRole('article');
-  expect(
-    cards.map((card) => within(card).getByRole('heading').textContent),
-  ).toEqual(['Atlas', 'Boreal', en('noZone')]);
-  const location = within(cards[0]);
-  const meter = location.getByRole('meter', {
+  const records = within(
+    screen.getByRole('region', { name: en('pilotageRecordsHeading') }),
+  );
+  const items = await records.findAllByRole('listitem');
+  expect(items).toHaveLength(3);
+
+  // No box codes or box links appear in the home daily readings block.
+  expect(records.queryByText(due.global_code)).toBeNull();
+  expect(records.queryByText(anotherDue.global_code)).toBeNull();
+
+  // First row: Atlas (1 / 3), whole row is a link to /zones/8.
+  const atlasLink = within(items[0]).getByRole('link');
+  expect(atlasLink.getAttribute('href')).toBe('/zones/8');
+  expect(atlasLink.getAttribute('data-complete')).toBe('false');
+  const atlasMeter = within(atlasLink).getByRole('meter', {
     name: 'Boxes recorded at Atlas',
   });
-  expect(meter.getAttribute('aria-valuemin')).toBe('0');
-  expect(meter.getAttribute('aria-valuemax')).toBe('4');
-  expect(meter.getAttribute('aria-valuenow')).toBe('1');
-  const count = location.getByText('1 / 4');
-  expect(meter.parentElement).toBe(count.closest('header'));
-  expect(meter.parentElement?.lastElementChild).toBe(meter);
-  expect(linkLabels(location.getByRole('list'))).toEqual([
-    'DEMO-BOX-2',
-    'DEMO-BOX-3',
-    'DEMO/BOX 5',
-  ]);
-  expect(cards[0].getAttribute('data-complete')).toBe('false');
-  expect(meter.firstElementChild?.getAttribute('style')).toContain('25%');
-  expect(cards[1].getAttribute('data-complete')).toBe('false');
-  expect(within(cards[1]).getByRole('meter').firstElementChild).toBeNull();
-  expect(cards[2].getAttribute('data-complete')).toBe('true');
-  expect(
-    within(cards[2])
-      .getByRole('meter')
-      .firstElementChild?.getAttribute('style'),
-  ).toContain('100%');
-  const done = within(cards[2]).getByText(en('pilotageLocationDone'));
-  expect(done.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  expect(atlasMeter.getAttribute('aria-valuenow')).toBe('1');
+  expect(atlasMeter.getAttribute('aria-valuemax')).toBe('3');
+  expect(within(atlasLink).getByText('1 / 3')).toBeTruthy();
 
-  const zoneLink = location.getByRole('link', { name: atlas.name });
-  expect(zoneLink.getAttribute('href')).toBe('/zones/8');
-  await user.click(zoneLink);
-  expect(onOpenZone).toHaveBeenCalledExactlyOnceWith(atlas.id);
-  expect(within(cards[2]).queryByRole('link')).toBeNull();
-
-  const boxLink = location.getByRole('link', { name: globalOnly.global_code });
-  expect(boxLink.getAttribute('href')).toBe('/boxes/DEMO%2FBOX%205');
-  // Check whether React intercepted the modified click without navigating JSDOM.
+  // Modified click does not hijack navigation.
   const nativeClick = vi.fn((event: Event) => {
     const prevented = event.defaultPrevented;
     event.preventDefault();
@@ -305,17 +293,29 @@ it('orders locations and remaining boxes, and exposes progress and real entity l
   });
   window.addEventListener('click', nativeClick, { once: true });
   try {
-    fireEvent.click(boxLink, { ctrlKey: true });
+    fireEvent.click(atlasLink, { ctrlKey: true });
   } finally {
     window.removeEventListener('click', nativeClick);
   }
   expect(nativeClick).toHaveReturnedWith(false);
-  expect(onOpenBox).not.toHaveBeenCalled();
-  await user.click(boxLink);
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(globalOnly.id);
+  expect(onOpenZone).not.toHaveBeenCalled();
+
+  await user.click(atlasLink);
+  expect(onOpenZone).toHaveBeenCalledExactlyOnceWith(atlas.id);
+
+  // Second row: finished location Boreal stays in list (1 / 1).
+  const borealLink = within(items[1]).getByRole('link');
+  expect(borealLink.getAttribute('href')).toBe('/zones/2');
+  expect(borealLink.getAttribute('data-complete')).toBe('true');
+  expect(within(borealLink).getByText('1 / 1')).toBeTruthy();
+
+  // Third row: unlocated boxes appear last without a link.
+  expect(within(items[2]).queryByRole('link')).toBeNull();
+  expect(within(items[2]).getByText(en('noZone'))).toBeTruthy();
+  expect(within(items[2]).getByText('1 / 1')).toBeTruthy();
 });
 
-it('orders location blocks by the Locations page temperature order', async () => {
+it('orders location rows by the Locations page temperature order', async () => {
   const locations = [
     {
       id: 30,
@@ -341,151 +341,206 @@ it('orders location blocks by the Locations page temperature order', async () =>
   );
   renderWithLocale('en', (t) => today(t, { zones: locations }));
 
-  const cards = await screen.findAllByRole('article');
+  const records = within(
+    screen.getByRole('region', { name: en('pilotageRecordsHeading') }),
+  );
+  const links = await records.findAllByRole('link');
   expect(
-    cards.map((card) => within(card).getByRole('heading').textContent),
+    links.map((link) => link.querySelector(`.${rowStyles.name}`)?.textContent),
   ).toEqual(['Zone 5.0°C', 'Zone 10.0°C', 'Zone 30.0°C']);
 });
 
-it('opens +N with only remaining boxes and restores focus on close and cancel', async () => {
-  const user = userEvent.setup();
-  const onOpenBox = vi.fn();
-  mockReads([recorded, due, anotherDue, box(4), box(5), box(6)]);
-  renderWithLocale('en', (t) => today(t, { onOpenBox }));
-
-  const card = within(await screen.findByRole('article', { name: atlas.name }));
-  const more = card.getByRole('button', {
-    name: 'View 2 more boxes to record at Atlas',
-  });
-  expect(more.textContent).toBe('+2');
-  expect(more.getAttribute('aria-haspopup')).toBe('dialog');
-  expect(linkLabels(card.getByRole('list'))).toEqual([
-    'DEMO-BOX-2',
-    'DEMO-BOX-3',
-    'DEMO-BOX-4',
-  ]);
-  expect(screen.queryByRole('dialog')).toBeNull();
-
-  await user.click(more);
-  const dialog = screen.getByRole('dialog', { name: atlas.name });
-  const close = within(dialog).getByRole('button', { name: en('close') });
-  expect(document.activeElement).toBe(close);
-  expect(linkLabels(dialog)).toEqual([
-    'DEMO-BOX-2',
-    'DEMO-BOX-3',
-    'DEMO-BOX-4',
-    'DEMO-BOX-5',
-    'DEMO-BOX-6',
-  ]);
-
-  await user.click(close);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.activeElement).toBe(more);
-
-  await user.keyboard('{Enter}');
-  // Escape's native dialog cancel event is not generated by JSDOM.
-  fireEvent(
-    screen.getByRole('dialog', { name: atlas.name }),
-    new Event('cancel', { cancelable: true }),
-  );
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.activeElement).toBe(more);
-
-  await user.keyboard('{Enter}');
-  const overflowBox = within(screen.getByRole('dialog')).getByRole('link', {
-    name: 'DEMO-BOX-6',
-  });
-  expect(overflowBox.getAttribute('href')).toBe('/boxes/DEMO-BOX-6');
-  await user.click(overflowBox);
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(6);
-  expect(screen.queryByRole('dialog')).toBeNull();
-});
-
-it.each(['location block', '+N dialog'] as const)(
-  'uses exact stored global codes for labels and links in the %s',
-  async (surface) => {
-    const user = userEvent.setup();
-    mockReads([
-      box(2, { global_code: 'TUB-NOR-1.001', local_code: 'BOX-1' }),
-      box(3, { global_code: 'CSO-JKA-4.010', local_code: 'BOX-2' }),
-      box(4, { global_code: 'AAL-FGU-12.100', local_code: 'BOX-3' }),
-      box(5, { global_code: 'ZZZ-DEMO-1.001', local_code: 'BOX-4' }),
-    ]);
-    renderWithLocale('en', (t) => today(t));
-
-    const card = within(
-      await screen.findByRole('article', { name: atlas.name }),
-    );
-    const expected = [
-      ['AAL-FGU-12.100', '/boxes/AAL-FGU-12.100'],
-      ['CSO-JKA-4.010', '/boxes/CSO-JKA-4.010'],
-      ['TUB-NOR-1.001', '/boxes/TUB-NOR-1.001'],
-    ];
-    let list = card.getByRole('list');
-    if (surface === '+N dialog') {
-      await user.click(card.getByRole('button'));
-      list = within(screen.getByRole('dialog', { name: atlas.name })).getByRole(
-        'list',
-      );
-      expected.push(['ZZZ-DEMO-1.001', '/boxes/ZZZ-DEMO-1.001']);
-    }
-    expect(
-      within(list)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
-    ).toEqual(expected);
-  },
-);
-
-it('fits complete box codes on one line before the adjacent overflow control', async () => {
-  const longCodes = [
-    'AAL-FGU-12.100',
-    'CSO-JKA-4.010',
-    'TUB-NOR-1.001',
-    'ZZZ-DEMO-1.001',
-  ];
+it('applies fixed level colors to deviation and curve, and exposes level names to screen readers only', async () => {
   mockReads(
-    longCodes.map((global_code, index) => box(index + 1, { global_code })),
-  );
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
-    function (this: HTMLElement) {
-      return this.classList.contains(todayStyles.remaining) ? 180 : 0;
+    [
+      box(1, { thermal_zone: atlas }),
+      box(2, { thermal_zone: boreal }),
+      box(3, { thermal_zone: coral }),
+    ],
+    [],
+    undefined,
+    null,
+    {
+      [String(atlas.id)]: monitoringSummary(atlas.id, {
+        mean_temperature_c: 25.3,
+        target_temperature_c: '25.0',
+        rounded_deviation_c: '0.3',
+        deviation_level: 'normal',
+      }),
+      [String(boreal.id)]: monitoringSummary(boreal.id, {
+        mean_temperature_c: 24.4,
+        target_temperature_c: '25.0',
+        rounded_deviation_c: '-0.6',
+        deviation_level: 'watch',
+      }),
+      [String(coral.id)]: monitoringSummary(coral.id, {
+        mean_temperature_c: 27.1,
+        target_temperature_c: '25.0',
+        rounded_deviation_c: '2.1',
+        deviation_level: 'out',
+      }),
     },
   );
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: Element) {
-      if (this.hasAttribute('data-overflow-count'))
-        return new DOMRect(0, 0, 40, 20);
-      if (this.parentElement?.classList.contains(todayStyles.measurement))
-        return new DOMRect(0, 0, 100, 20);
-      return new DOMRect();
-    },
-  );
-  renderWithLocale('en', (t) => today(t));
+  renderWithLocale('fr', (t) => today(t));
 
-  const card = within(await screen.findByRole('article', { name: atlas.name }));
-  const list = card.getByRole('list');
-  expect(list.classList.contains(todayStyles.singleLine)).toBe(true);
-  expect(linkLabels(list)).toEqual([longCodes[0]]);
-  const more = within(list).getByRole('button', { name: /View 3 more/ });
-  expect(more.textContent).toBe('+3');
-  expect(more.parentElement).toBe(list.lastElementChild);
+  const records = within(
+    screen.getByRole('region', { name: fr('pilotageRecordsHeading') }),
+  );
+  const links = await records.findAllByRole('link');
+
+  const expected = [
+    {
+      link: links[0],
+      level: 'normal',
+      levelClass: rowStyles.levelNormal,
+      levelLabel: fr('temperatureLevelNormal'),
+      deviation: '+0,3 °C',
+    },
+    {
+      link: links[1],
+      level: 'watch',
+      levelClass: rowStyles.levelWatch,
+      levelLabel: fr('temperatureLevelWatch'),
+      deviation: '−0,6 °C',
+    },
+    {
+      link: links[2],
+      level: 'out',
+      levelClass: rowStyles.levelOut,
+      levelLabel: fr('temperatureLevelOut'),
+      deviation: '+2,1 °C',
+    },
+  ];
+
+  for (const { link, level, levelClass, levelLabel, deviation } of expected) {
+    expect(link.getAttribute('data-level')).toBe(level);
+    const deviationEl = link.querySelector(`.${rowStyles.deviation}`);
+    expect(deviationEl?.classList.contains(levelClass)).toBe(true);
+    expect(deviationEl?.textContent).toContain(deviation);
+    const srOnly = deviationEl?.querySelector('.sr-only');
+    expect(srOnly?.textContent).toContain(levelLabel);
+
+    const curveSlot = link.querySelector(`.${rowStyles.curveSlot}`);
+    expect(curveSlot?.classList.contains(levelClass)).toBe(true);
+    expect(curveSlot?.querySelector('svg')).toBeTruthy();
+    expect(curveSlot?.querySelector(`line.${rowStyles.setpoint}`)).toBeTruthy();
+    expect(
+      curveSlot?.querySelector(`path.${rowStyles.curveLine}`),
+    ).toBeTruthy();
+  }
 });
 
-it('keeps three compact actions available on desktop and opens the full-screen personal journal', async () => {
+it('displays server rounded_deviation_c verbatim without client rounding', async () => {
+  expect(formatServerRoundedDeviation('0.54', 'en-GB')).toBe('+0.54 °C');
+  expect(formatServerRoundedDeviation('-0.55', 'fr-FR')).toBe('−0,55 °C');
+  expect(formatServerRoundedDeviation('0.0', 'fr-FR')).toBe('0,0 °C');
+
+  mockReads([box(1, { thermal_zone: atlas })], [], undefined, null, {
+    [String(atlas.id)]: monitoringSummary(atlas.id, {
+      mean_temperature_c: 25.54,
+      target_temperature_c: '25.0',
+      rounded_deviation_c: '0.5',
+      deviation_level: 'normal',
+    }),
+  });
+  renderWithLocale('fr', (t) => today(t));
+
+  const records = within(
+    screen.getByRole('region', { name: fr('pilotageRecordsHeading') }),
+  );
+  const link = await records.findByRole('link');
+  expect(link.textContent).toContain('25,5 °C');
+  expect(link.textContent).toContain('Consigne 25 °C');
+  expect(link.textContent).toContain('+0,5 °C');
+});
+
+it('handles unavailable 4-hour temperature, missing setpoint, and 0 °C as a real value', async () => {
+  mockReads(
+    [
+      box(1, { thermal_zone: atlas }),
+      box(2, { thermal_zone: boreal }),
+      box(3, { thermal_zone: coral }),
+    ],
+    [],
+    undefined,
+    null,
+    {
+      // Unavailable (no readings in 4h)
+      [String(atlas.id)]: monitoringSummary(atlas.id, {
+        mean_temperature_c: null,
+        target_temperature_c: '20.0',
+        rounded_deviation_c: null,
+        deviation_level: null,
+        series: [],
+      }),
+      // No setpoint
+      [String(boreal.id)]: monitoringSummary(boreal.id, {
+        mean_temperature_c: 18.4,
+        target_temperature_c: null,
+        rounded_deviation_c: null,
+        deviation_level: null,
+        series: [[Date.parse('2026-04-15T09:00:00Z'), 18.4]],
+      }),
+      // 0 °C mean and 0 °C target
+      [String(coral.id)]: monitoringSummary(coral.id, {
+        mean_temperature_c: 0,
+        target_temperature_c: '0.0',
+        rounded_deviation_c: '0.0',
+        deviation_level: 'normal',
+        series: [[Date.parse('2026-04-15T09:00:00Z'), 0]],
+      }),
+    },
+  );
+  renderWithLocale('fr', (t) => today(t));
+
+  const records = within(
+    screen.getByRole('region', { name: fr('pilotageRecordsHeading') }),
+  );
+  const [unavailableLink, noSetpointLink, zeroLink] =
+    await records.findAllByRole('link');
+
+  // Unavailable: "Indisponible" + "Aucune mesure depuis 4 heures", no level, no SVG curve.
+  expect(unavailableLink.getAttribute('data-level')).toBeNull();
+  expect(
+    within(unavailableLink).getByText(fr('pilotageTempUnavailable')),
+  ).toBeTruthy();
+  expect(
+    within(unavailableLink).getByText(fr('pilotageTempNoReadings4h')),
+  ).toBeTruthy();
+  expect(unavailableLink.querySelector(`.${rowStyles.deviation}`)).toBeNull();
+  expect(unavailableLink.querySelector(`.${rowStyles.curve}`)).toBeNull();
+
+  // No setpoint: mean shown, no setpoint, no deviation, no dashed line, neutral single dot.
+  expect(noSetpointLink.getAttribute('data-level')).toBeNull();
+  expect(noSetpointLink.textContent).toContain('18,4 °C');
+  expect(noSetpointLink.textContent).not.toContain(fr('targetTemperature'));
+  expect(noSetpointLink.querySelector(`.${rowStyles.deviation}`)).toBeNull();
+  expect(noSetpointLink.querySelector(`line.${rowStyles.setpoint}`)).toBeNull();
+  expect(
+    noSetpointLink.querySelector(`circle.${rowStyles.curveDot}`),
+  ).toBeTruthy();
+
+  // 0 °C: real value, never treated as missing.
+  expect(zeroLink.getAttribute('data-level')).toBe('normal');
+  expect(zeroLink.textContent).toContain('0,0 °C');
+  expect(zeroLink.textContent).toContain('Consigne 0 °C');
+  expect(zeroLink.querySelector(`line.${rowStyles.setpoint}`)).toBeTruthy();
+  expect(zeroLink.querySelector(`circle.${rowStyles.curveDot}`)).toBeTruthy();
+});
+
+it('shows the recent actions panel with clickable box codes and personal journal trigger', async () => {
   const user = userEvent.setup();
   const onOpenBoxByCode = vi.fn();
   const onOpenPersonalJournal = vi.fn();
   mockReads(
     [],
     [
-      action(4, 'TUB-NOR-1.001'),
-      action(3, 'CSO-JKA-4.010'),
-      action(2, 'AAL-FGU-12.100'),
-      action(1, 'DEMO-ACTION-BOX-1'),
+      action(1, 'TUB-NOR-1.001'),
+      action(2, 'CSO-JKA-4.010'),
+      action(3, 'AAL-FGU-12.100'),
+      action(4, 'AUR-LAB-2.004'),
     ],
   );
-  // Simulate room for only two rows; the panel must make room for a third.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
       if (this.classList.contains(actionStyles.slot))
@@ -511,7 +566,6 @@ it('keeps three compact actions available on desktop and opens the full-screen p
       .parentElement?.classList.contains('section-title'),
   ).toBe(true);
   await panel.findByRole('list');
-  // The Vitest config does not apply the CSS Module's visibility rule.
   const visibleRows = panel
     .getAllByRole('listitem')
     .filter((row) => !row.classList.contains(actionStyles.hidden));
@@ -567,10 +621,14 @@ it.each([
   },
 );
 
-it('reads each endpoint once per desktop mount and shows all done after recording zero', async () => {
-  mockReads([due]);
+it('reads each endpoint once per desktop mount and keeps finished location in list after recording zero', async () => {
+  mockReads([due], [], undefined, null, {
+    [String(atlas.id)]: monitoringSummary(atlas.id),
+  });
   post.mockImplementation(async () => {
-    mockReads([{ ...due, status: 'recorded' }]);
+    mockReads([{ ...due, status: 'recorded' }], [], undefined, null, {
+      [String(atlas.id)]: monitoringSummary(atlas.id),
+    });
     return { id: 42, polyp_count: 0 };
   });
 
@@ -579,8 +637,11 @@ it('reads each endpoint once per desktop mount and shows all done after recordin
   }
 
   const home = renderHome();
-  await screen.findByRole('link', { name: due.global_code });
-  expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('0');
+  const records = within(
+    screen.getByRole('region', { name: en('pilotageRecordsHeading') }),
+  );
+  await records.findByRole('link');
+  expect(records.getByRole('meter').getAttribute('aria-valuenow')).toBe('0');
   await actionsPanel().findByText(en('profileActionsEmpty'));
   expect(requestedPaths()).toEqual([todayPath, actionsPath]);
   home.unmount();
@@ -592,13 +653,15 @@ it('reads each endpoint once per desktop mount and shows all done after recordin
   });
   renderHome();
 
-  const card = within(await screen.findByRole('article', { name: atlas.name }));
-  expect(card.getByText(en('pilotageLocationDone'))).toBeTruthy();
-  const meter = card.getByRole('meter');
+  const recordsAfter = within(
+    screen.getByRole('region', { name: en('pilotageRecordsHeading') }),
+  );
+  const link = await recordsAfter.findByRole('link');
+  expect(link.getAttribute('data-complete')).toBe('true');
+  expect(within(link).getByText('1 / 1')).toBeTruthy();
+  const meter = within(link).getByRole('meter');
   expect(meter.getAttribute('aria-valuenow')).toBe('1');
   expect(meter.getAttribute('aria-valuemax')).toBe('1');
-  expect(card.queryByRole('list')).toBeNull();
-  expect(card.queryByRole('button')).toBeNull();
   await actionsPanel().findByText(en('profileActionsEmpty'));
   expect(requestedPaths()).toEqual([
     todayPath,

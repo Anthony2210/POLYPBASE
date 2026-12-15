@@ -4,11 +4,15 @@
 
 The frontend is a React/TypeScript application built with Vite. `frontend/src/App.tsx` orchestrates global state, internal routing, and shared data loading for the institutional workspace. Specialized views and components live in `frontend/src/components/`, reusable calls in `frontend/src/api/`, and shared types in `frontend/src/types.ts`. Styles are brought together in `frontend/src/styles/index.css`.
 
-Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. Routes that need the full list (zone views other than history, labels, and typed search) request it via `requestBoxCollection` in `App.tsx` and display their own loading or error state; `needsFullBoxCollection` in `utils/boxCollection.ts` lists those routes. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction. A detail page reached by URL or QR is resolved through `/api/boxes/?q=` and then `/api/boxes/<id>/`, without the list.
+Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. Routes that need the full list (zone views other than history, labels, and typed search) request it via `requestBoxCollection` in `App.tsx` and display their own loading or error state; `needsFullBoxCollection` in `utils/boxCollection.ts` lists those routes. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction.
 
 The M8/M9 extractions are integrated: `PilotageView`, `CreateBoxPanel`, their leaf components, `QrSearchModal` (eager import), and `BoxPage` are in `components/`. `BoxPage` owns local detail state and interactions, and `MovementCorrectionEditor` owns the editor opened from movement history; `App` retains mutations, caches, navigation, institution context, and recovery. The detail page's mount key combines institution and box. Source/AST tests must follow the actual owner after extraction without weakening assertions. The current architectural recommendation is not to split modules further solely because of line count; it is not a permanent ban on extraction.
 
 There is no React Router. The browser path is mapped to route state and managed through the History API. Before changing navigation, locate the relevant path parsers, navigation helpers, `popstate` handling, and internal links.
+
+Box pages with a Global ID settle on `/boxes/global/<uuid>` so copying the address yields the same page link in every holder's institution. Direct links use the scoped Global ID resolver, then fetch `/api/boxes/<id>/` without loading the inventory. Older `/boxes/<code>` links still use the exact by-code lookup, with a numeric detail fallback for old `/boxes/<numeric id>` links. A legacy Box without a Global ID keeps its Local ID page address.
+
+New QR codes point to `/bac/<uuid>/`; existing `/bac/<numeric id>/` labels still work. Browser scans preserve the target through login and institution selection, then call the scoped scan endpoint before opening the detail. The in-app camera resolves UUIDs with the scoped read endpoint, without requiring the box in the loaded collection. Unknown or invisible Global IDs do not expose another institution's records. Labels and both print formats still fetch the protected Box QR SVG by local row ID; the server chooses its encoded target.
 
 `frontend/src/api/client.ts` handles shared requests, the organization header, and CSRF tokens. Do not create a second implementation of these mechanisms in a component.
 
@@ -61,8 +65,8 @@ release or deployment date.
   to three boxes on desktop and tablet), then Today's records and My actions.
   Use one three-column grid on desktop and tablet. Recent accesses occupy
   individual columns; Today's records spans the first two columns and My actions
-  occupies the third, at a matching height. Today's records uses two columns of
-  location blocks.
+  occupies the third, at a matching height. Today's records lists one compact
+  row per location, with no summary line, column headers, or box list.
   On phone, omit both cards and make neither the compact records GET nor the
   personal actions preview GET from Home.
 - **Planning scope:** Include only active, unmerged boxes in the active
@@ -83,25 +87,32 @@ release or deployment date.
   next ISO week when needed. It counts only boxes in the active institution.
   This aggregate runs only for the empty-day response, so the existing 8-query
   budget for a populated day is unchanged and the frontend makes no extra request.
-  The read is chart-free.
-- **Date and location gauges:** In the Today's records header, show the server's
-  `reference_date`, not the device's date. For each location, the gauge shows boxes
-  recorded in the reference ISO week out of all boxes returned for that
-  location, not all boxes in the location or all weekly obligations. Use the same
-  ascending reference-temperature order as the Locations page: target temperature,
-  otherwise latest measured temperature, with unknown values last and stable input
-  order for ties. Keep the no-location group last. Link visible location names to
-  their detail pages. Show complete remaining box identifiers,
-  sorted by the full stored `global_code`, on one line: fit as many codes as the
-  available width permits, then place `+N` immediately after the last visible code.
-  Use that identifier verbatim throughout Home, never the legacy `local_code`.
-  `+N` opens the full remaining list. The header ends with a thin, straight
-  separator that doubles as the gauge: neutral at zero and accent-filled in
-  proportion to progress. When none remain, show a green border, a full green line,
-  and a check icon with **All recorded**. If the response is empty, show the
-  no-boxes-planned state and, when supplied, a link to the next planned day and
-  its active-box count. If no active box has a planned weekday, show only the
-  no-boxes-planned sentence.
+  Home passes `include_thermal_monitoring=1` on the same request (`Cache-Control:
+  no-store`) to receive batched four-hour thermal monitoring (`thermal_monitoring`:
+  window `start`/`end` and per-zone `mean_temperature_c`, `target_temperature_c`,
+  server-rounded `rounded_deviation_c`, `deviation_level`, and 5-minute
+  equal-weight `series`) in a constant number of queries for all visible
+  locations, without per-location requests.
+- **Date and location rows:** In the Today's records header, show the server's
+  `reference_date`, not the device's date. Render one compact row per location,
+  with the entire row acting as a link to `/zones/<id>` and ending with a
+  chevron (the no-location group stays last without a link or chevron). Order
+  locations using the same ascending reference-temperature order as the
+  Locations page: target temperature, otherwise latest measured temperature,
+  with unknown values last and stable input order for ties. Each row shows:
+  location name; recording progress (`x / y` with a thin bar, green when
+  complete, keeping finished locations in the list); large four-hour mean with
+  the setpoint (`Consigne 25 °C`) and the server's `rounded_deviation_c` below
+  (never rounded on the client); and a small four-hour curve with the setpoint
+  as a dashed line. The deviation value and curve use the fixed institution
+  deviation level color (`normal`, `watch`, `out`), while the level name is
+  provided to screen readers only. When there is no four-hour mean, show
+  unavailable copy (`Indisponible` / `Aucune mesure depuis 4 heures`) with no
+  level, color, or curve; without a setpoint, omit the setpoint, deviation,
+  level, and dashed line. `0 °C` is treated as a real value. Loading, empty,
+  error, and stale-refresh states use the shared state components; when the
+  day is empty and `next_planned_day` is supplied, the empty state offers an
+  action to open Overview.
 - **My actions:** Preview the signed-in user's recent actions in the active
   institution via `/api/profile/actions/`, not the administrative audit. Planned
   weekday changes use the same headline and localized weekdays as History; a

@@ -51,11 +51,13 @@ from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     SalinityMeasurement,
 )
 from apps.measurements.probe_linking import create_initial_probe_assignment
 from apps.measurements.probe_readings import zone_probe_monitoring
 from apps.measurements.thermal_control import with_latest_probe_observations
+from apps.measurements.thermal_monitoring import zones_thermal_monitoring_batch
 from apps.measurements.services import (
     MeasurementNotFound,
     MeasurementWeekConflict,
@@ -72,6 +74,7 @@ from apps.measurements.services import (
     correct_biological_measurement,
     create_biological_measurement,
 )
+from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 
 from .location_deletion import (
@@ -134,6 +137,7 @@ from .serializers import (
 )
 from .identity_resolution import (
     box_local_id_search_ids,
+    resolve_box_global_id,
     resolve_box_identity,
     resolve_box_local_id,
 )
@@ -447,6 +451,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
 def thermal_zone_summary_queryset(queryset):
     """Attach only the latest readings needed by the zone summary serializer."""
 
+    now = timezone.now()
     # Explicit lookups avoid Django re-traversing the original reverse one-to-one
     # after the nested prefetch has already stored it under a different attribute.
     state_prefetches = [
@@ -481,11 +486,27 @@ def thermal_zone_summary_queryset(queryset):
         ),
         Prefetch(
             "probes",
-            queryset=with_latest_probe_observations(
-                Probe.objects.filter(
-                    organization_id=F("thermal_zone__organization_id")
-                ),
+            queryset=Probe.objects.filter(
+                organization_id=F("thermal_zone__organization_id")
             ),
+        ),
+        Prefetch(
+            "probe_assignments",
+            queryset=ProbeLocationAssignment.objects.filter(
+                probe__organization_id=F("thermal_zone__organization_id"),
+                probe__is_active=True,
+                valid_from__lte=now,
+            )
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+            .prefetch_related(
+                Prefetch(
+                    "probe",
+                    queryset=with_latest_probe_observations(
+                        Probe.objects.filter(is_active=True)
+                    ),
+                )
+            ),
+            to_attr="active_probe_assignments",
         ),
     )
 
@@ -759,21 +780,32 @@ def _overview_next_planned_day(*, today, organization_ids):
     }
 
 
-def _overview_today_payload(*, today, active_boxes, organization_ids):
+def _overview_today_payload(
+    *,
+    today,
+    active_boxes,
+    organization_ids,
+    organization=None,
+    include_thermal_monitoring=False,
+):
+    only_fields = [
+        "local_code",
+        "global_code",
+        "organization_id",
+        "thermal_zone__name",
+        "thermal_zone__organization_id",
+    ]
+    if include_thermal_monitoring:
+        only_fields.append("thermal_zone__target_temperature_c")
     boxes = (
-        active_boxes.select_related("thermal_zone")
-        .only(
-            "local_code",
-            "global_code",
-            "organization_id",
-            "thermal_zone__name",
-            "thermal_zone__organization_id",
-        )
-        .order_by("pk")
+        active_boxes.select_related("thermal_zone").only(*only_fields).order_by("pk")
     )
     results = []
+    visible_zones = []
     for box in boxes:
         zone = visible_zone(box.thermal_zone, box.organization_id)
+        if zone is not None:
+            visible_zones.append(zone)
         results.append(
             {
                 "id": box.pk,
@@ -788,11 +820,18 @@ def _overview_today_payload(*, today, active_boxes, organization_ids):
         if not results
         else None
     )
-    return {
+    payload = {
         "reference_date": today.isoformat(),
         "results": results,
         "next_planned_day": next_planned_day,
     }
+    if include_thermal_monitoring:
+        payload["thermal_monitoring"] = (
+            zones_thermal_monitoring_batch(visible_zones, organization)
+            if organization is not None
+            else None
+        )
+    return payload
 
 
 class OverviewActiveBoxesAPIView(APIView):
@@ -837,13 +876,31 @@ class OverviewActiveBoxesAPIView(APIView):
                 organization_ids, reference_date, server_tz, today_only=today_only
             )
         if today_only:
-            return Response(
-                _overview_today_payload(
-                    today=reference_date,
-                    active_boxes=active_boxes,
-                    organization_ids=organization_ids,
-                )
+            include_thermal_monitoring = (
+                request.query_params.get("include_thermal_monitoring") == "1"
             )
+            organization = (
+                Organization.objects.only(
+                    "id",
+                    "temperature_watch_threshold_c",
+                    "temperature_out_threshold_c",
+                )
+                .filter(pk=organization_ids[0])
+                .first()
+                if include_thermal_monitoring and organization_ids
+                else None
+            )
+            payload = _overview_today_payload(
+                today=reference_date,
+                active_boxes=active_boxes,
+                organization_ids=organization_ids,
+                organization=organization,
+                include_thermal_monitoring=include_thermal_monitoring,
+            )
+            headers = (
+                {"Cache-Control": "no-store"} if include_thermal_monitoring else None
+            )
+            return Response(payload, headers=headers)
         if request.query_params.get("planning_only") == "1":
             include_page_metadata = request.query_params.get("projection") == "page"
             planning_payload = _overview_planning_payload(
@@ -2070,11 +2127,15 @@ class BoxScanAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request, box_id):
+    def post(self, request, box_id=None, global_id=None):
         organization = get_required_active_organization_from_request(request)
-        box = resolve_box_identity(
-            Box.objects.filter(organization=organization), box_id
-        )
+        boxes = Box.objects.filter(organization=organization)
+        if global_id is None:
+            box = resolve_box_identity(boxes, box_id)
+            requested = {"requested_box_id": box_id}
+        else:
+            box = resolve_box_global_id(boxes, global_id)
+            requested = {"requested_global_id": str(global_id)}
         AuditLog.objects.create(
             organization=box.organization,
             user=request.user,
@@ -2084,7 +2145,7 @@ class BoxScanAPIView(APIView):
             description=f"QR scan of {box.global_code}",
             metadata={
                 "box_id": box.id,
-                "requested_box_id": box_id,
+                **requested,
                 "source": "qr_link",
             },
         )
@@ -2105,16 +2166,18 @@ class BoxGlobalIdResolveAPIView(APIView):
 
     def get(self, request, global_id):
         organization = get_required_active_organization_from_request(request)
-        box = get_object_or_404(
-            Box.objects.only("id", "global_code", "global_identity"),
-            organization=organization,
-            global_identity_id=global_id,
-            merged_into__isnull=True,
+        box = resolve_box_global_id(
+            Box.objects.filter(organization=organization).only(
+                "id", "global_code", "global_identity"
+            ),
+            global_id,
         )
         return Response(
             {
                 "id": box.id,
-                "global_id": str(box.global_identity_id),
+                "global_id": (
+                    str(box.global_identity_id) if box.global_identity_id else None
+                ),
                 "global_code": box.global_code,
             }
         )

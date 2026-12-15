@@ -31,16 +31,6 @@ export const labResearch = {
     en: 'Boxes recorded at {location}',
     ja: '{location}の記録済み容器',
   },
-  pilotageLocationDone: {
-    fr: 'Tout est relevé',
-    en: 'All recorded',
-    ja: 'すべて記録済み',
-  },
-  pilotageMoreMany: {
-    fr: 'Voir les {count} autres boîtes à relever à {location}',
-    en: 'View {count} more boxes to record at {location}',
-    ja: '{location}の未記録の容器をあと{count}件表示',
-  },
   pilotageNextPlannedDayMany: {
     fr: 'Prochain relevé : {date}, {count} boîtes',
     en: 'Next record: {date}, {count} boxes',
@@ -60,6 +50,16 @@ export const labResearch = {
     fr: 'Code, numéro, espèce, souche ou emplacement',
     en: 'Code, number, species, strain, or location',
     ja: 'コード、番号、種、系統、または設置場所',
+  },
+  pilotageTempNoReadings4h: {
+    fr: 'Aucune mesure depuis 4 heures',
+    en: 'No readings in the last 4 hours',
+    ja: '過去4時間の測定値なし',
+  },
+  pilotageTempUnavailable: {
+    fr: 'Indisponible',
+    en: 'Unavailable',
+    ja: '取得不可',
   },
   pilotageTitle: { fr: 'Suivi labo', en: 'Lab tracking', ja: '飼育管理' },
 

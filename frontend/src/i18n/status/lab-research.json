@@ -106,34 +106,6 @@
       "source_sha256": "47979d067cc181bd1a5c3002420bc908ffe8af950385d590ff9c7fff9b5eb214"
     }
   },
-  "pilotageLocationDone": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "c213c79537f5b70c074c700be3e91cef659f4bc828b5aa00c87a754c50de27cd"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "c213c79537f5b70c074c700be3e91cef659f4bc828b5aa00c87a754c50de27cd"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "b8b403f50abada4e21139710edd985c35103b2ba2daf02d1a60699d6b42e6c32"
-    }
-  },
-  "pilotageMoreMany": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "54dbaefd82e0245887f3974511c34097d02533f0252cc673b1e824382505bd5f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "54dbaefd82e0245887f3974511c34097d02533f0252cc673b1e824382505bd5f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "2ca487d8bb7dfc7a0f50e7e543e5b6d1f01db8250ddbab4d256a49d364135e3f"
-    }
-  },
   "pilotageNextPlannedDayMany": {
     "fr": {
       "status": "ai",
@@ -191,6 +163,34 @@
       "status": "validated",
       "source_sha256": "e63e7b894e285203bc1336a83cac89223bc552962a7a299054f51dc5b7afebc3",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "pilotageTempNoReadings4h": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8f0263655fbc9d701ede8bb66d944ba3eb463b7e9cabba34dade2152b2a7b93f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8f0263655fbc9d701ede8bb66d944ba3eb463b7e9cabba34dade2152b2a7b93f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "69373963682e7653564d38c34902a4313fb1afeb55435c7236dfd2a422eb1ab8"
+    }
+  },
+  "pilotageTempUnavailable": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "dae75cff3b98f53d37c26f899f387d55dc3d2b7cf530a107612c1afe17ee72f4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "dae75cff3b98f53d37c26f899f387d55dc3d2b7cf530a107612c1afe17ee72f4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ca184496974204a0bd3fd4925e0540bc4b0df6fcc232994d29754272b7183812"
     }
   },
   "pilotageTitle": {

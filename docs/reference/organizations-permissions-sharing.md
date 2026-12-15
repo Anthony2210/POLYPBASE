@@ -120,6 +120,44 @@ The institution temperature thresholds follow the same rule: every active member
 
 For other compound writes, determine whether the data and its `AuditLog` must share a transaction. Do not generalize a convention from another view without inspecting the service in question.
 
+## Profile security
+
+Profile security is scoped to the signed-in **account**, not an institution.
+A browser session with CSRF protection is required for password-link requests
+and revocations. The API does not take a target account or email from the
+client. The public forgot-password flow still admits known and unknown addresses
+identically; both flows use the same per-client and per-address limits and the
+same bounded delivery queue. Queue saturation returns `503` with `Retry-After`.
+A successful Profile response confirms queue admission, not SMTP delivery.
+
+The link uses Django's single-use reset token (one hour by default) and the
+existing reset page. A successful reset invalidates all other database sessions,
+including sessions from before the metadata rollout. If the browser consuming the
+link is still signed in as the same account, Django rotates its session key and
+updates the auth hash. Following the link alone does not sign a browser in.
+
+`GET /api/profile/sessions/` returns only the account's live sessions. Device type,
+browser and operating system are best-effort classifications, with no raw user
+agent or IP address stored for display. Activity updates at most every five
+minutes and does not change Django's existing sliding expiry. Active sessions
+from before rollout can appear with unknown device or sign-in details, since the
+application cannot reconstruct them. List and revocation also check live sessions
+without metadata so those sessions remain manageable during rollout. Session IDs
+in the API are not usable as credentials.
+
+`POST /api/profile/sessions/<id>/close/` and
+`POST /api/profile/sessions/close-others/` always recheck the account password with
+the sign-in throttle. They never close the request's own session; a stale,
+foreign, or current target on the single-session endpoint returns `404` after
+password verification. Revoked browsers must sign in again. Account security
+audit rows have no institution or device facts. A revocation and its audit row
+commit together; a bulk request with nothing to revoke leaves no audit row.
+
+The `accounts.0012_account_session` migration is ordinary (broker path): it
+creates a metadata table without rewriting or requiring a backfill of Django
+sessions. Older workers can still remove sessions. Current workers cascade
+metadata on deletion and prune stale metadata in batches.
+
 ## Expected tests
 
 Any change that depends on organization context must include at least two institutions and verify:

@@ -36,6 +36,7 @@ import {
   coordinateProblems,
   type CoordinateProblem,
   filterSpeciesEntries,
+  matchedPreviousName,
   type FormReference,
   getServiceFailure,
   getWormsQueryProblem,
@@ -76,6 +77,7 @@ import { RowActionMenu } from './RowActionMenu';
 import PolypbaseIcon from './PolypbaseIcon';
 
 import SpeciesPageView from './SpeciesPageView';
+import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import StrainEditDialog from './StrainEditDialog';
 import provenanceStyles from './StrainProvenanceFields.module.css';
 
@@ -426,6 +428,7 @@ export default function SpeciesStrainsAdminSection({
                   <SpeciesRow
                     key={`${entry.target.kind}-${entry.target.id}`}
                     entry={entry}
+                    previousNameMatch={matchedPreviousName(entry, search)}
                     summary={
                       boxSummaries
                         ? (boxSummaries.get(entry.speciesId) ??
@@ -473,6 +476,7 @@ export default function SpeciesStrainsAdminSection({
 
 function SpeciesRow({
   entry,
+  previousNameMatch,
   summary,
   isBoxCountLoading,
   onOpen,
@@ -480,6 +484,8 @@ function SpeciesRow({
 }: {
   key?: string;
   entry: SpeciesListEntry;
+  // The previous name the search matched, when the current name did not.
+  previousNameMatch: string | null;
   // Null until the complete institutional collection is available.
   summary: SpeciesBoxSummary | null;
   isBoxCountLoading: boolean;
@@ -507,6 +513,11 @@ function SpeciesRow({
         >
           <em>{`${entry.scientificName}${entry.code ? ` (${entry.code})` : ''}`}</em>
         </a>
+        {previousNameMatch ? (
+          <small>
+            {t('speciesPreviousNames')} <em>{previousNameMatch}</em>
+          </small>
+        ) : null}
       </div>
       <span className="species-list-count">
         {entry.strainCount}
@@ -589,6 +600,7 @@ function SpeciesDetail({
   const [editingStrain, setEditingStrain] = useState<SpeciesStrain | null>(
     null,
   );
+  const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
 
   const { confirmAction, confirmActionModal } = useConfirmAction();
   // A Strain just created here, waiting for its detail reread before "create a box?".
@@ -777,6 +789,9 @@ function SpeciesDetail({
         activeBoxCount={activeBoxCount}
         wormsAphiaId={wormsId ?? null}
         wormsUrl={detail.data.worms_url ?? null}
+        previousNames={(profile?.previous_names ?? []).map(
+          (previous) => previous.scientific_name,
+        )}
         capabilities={{
           can_add_box: onCreateBox != null,
           can_add_strain: true,
@@ -805,6 +820,14 @@ function SpeciesDetail({
         onEditSpecies={() => {
           openSpeciesAction('edit');
         }}
+        onCheckWorms={
+          profile?.worms_aphia_id != null
+            ? () => {
+                setIsUpdated(false);
+                setIsWormsCheckOpen(true);
+              }
+            : undefined
+        }
         t={t}
       />
       {createdCode !== undefined && !isUpdated ? (
@@ -896,6 +919,22 @@ function SpeciesDetail({
           }}
           onReload={() => {
             setIsEditOpen(false);
+            setVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
+      {isWormsCheckOpen && profile ? (
+        <SpeciesWormsCheckDialog
+          profileId={profile.id}
+          t={t}
+          onClose={() => setIsWormsCheckOpen(false)}
+          onApplied={() => {
+            setIsWormsCheckOpen(false);
+            // Reread the server truth: new name, previous names and code.
+            setVersion((value) => value + 1);
+          }}
+          onReload={() => {
+            setIsWormsCheckOpen(false);
             setVersion((value) => value + 1);
           }}
         />

@@ -150,7 +150,7 @@ def _parse_admins(raw):
 ADMINS = [] if DEMO_MODE else _parse_admins(os.getenv("DJANGO_ADMINS", ""))
 
 # Public base URL embedded in QR codes (no trailing slash). A scanned QR code
-# points to {PUBLIC_BASE_URL}/bac/<id>/, so this must be the address the
+# points to {PUBLIC_BASE_URL}/bac/<global-or-numeric-id>/, so this must be the address the
 # biologist's phone can reach: the address of the *app* (production domain, or
 # the Vite dev server), not of the Django server. Pointing it at Django used to
 # make a scanned code land on a bare server-rendered page instead of the app.
@@ -238,7 +238,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "config.middleware.BrowserSecurityHeadersMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.accounts.middleware.AccountSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",

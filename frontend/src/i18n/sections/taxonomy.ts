@@ -359,6 +359,11 @@ export const taxonomy = {
     en: 'of which {count} active',
     ja: '（有効{count}件）',
   },
+  speciesPreviousNames: {
+    fr: 'Anciens noms :',
+    en: 'Previous names:',
+    ja: '以前の学名：',
+  },
   speciesSearchChange: {
     fr: 'Changer la recherche',
     en: 'Change search',
@@ -399,10 +404,90 @@ export const taxonomy = {
     en: 'Strains without boxes',
     ja: '箱のない系統',
   },
+  speciesWormsAcceptedName: {
+    fr: 'Nom accepté par WoRMS',
+    en: 'Name accepted by WoRMS',
+    ja: 'WoRMSの採用名',
+  },
+  speciesWormsApply: {
+    fr: 'Mettre à jour le nom',
+    en: 'Update name',
+    ja: '学名を更新',
+  },
+  speciesWormsCheckAction: {
+    fr: 'Vérifier sur WoRMS',
+    en: 'Check on WoRMS',
+    ja: 'WoRMSで学名を確認',
+  },
+  speciesWormsChecking: {
+    fr: 'Vérification sur WoRMS…',
+    en: 'Checking on WoRMS…',
+    ja: 'WoRMSで確認しています…',
+  },
+  speciesWormsCodeSuggestion: {
+    fr: 'Le code d’espèce reste {code}. Le code {proposed} correspondrait au nouveau nom : ce changement est recommandé, mais pas obligatoire, et n’est pas appliqué ici.',
+    en: 'The species code stays {code}. Code {proposed} would match the new name: this change is recommended but not required, and is not applied here.',
+    ja: '種コードは{code}のままです。新しい学名には{proposed}が対応します。この変更は推奨されますが必須ではなく、ここでは適用されません。',
+  },
+  speciesWormsCodeSuggestionBlocked: {
+    fr: 'Le code d’espèce reste {code}. Le code {proposed} correspondrait au nouveau nom, mais ce changement est bloqué pour le moment.',
+    en: 'The species code stays {code}. Code {proposed} would match the new name, but this change is currently blocked.',
+    ja: '種コードは{code}のままです。新しい学名には{proposed}が対応しますが、現在この変更はできません。',
+  },
+  speciesWormsNewAcceptedName: {
+    fr: 'WoRMS indique un autre nom accepté. Comparez les deux noms, puis confirmez la mise à jour.',
+    en: 'WoRMS gives another accepted name. Compare both names, then confirm the update.',
+    ja: 'WoRMSでは別の採用名が示されています。両方の学名を比べてから、更新を確定してください。',
+  },
+  speciesWormsNoAcceptedName: {
+    fr: 'WoRMS n’indique pas de nom accepté pour cette référence. Le nom enregistré n’a pas été modifié.',
+    en: 'WoRMS gives no accepted name for this reference. The recorded name was not changed.',
+    ja: 'WoRMSはこの参照に採用名を示していません。登録されている学名は変更されていません。',
+  },
+  speciesWormsNotFound: {
+    fr: 'WoRMS ne trouve pas la référence {aphiaId}. Le nom enregistré n’a pas été modifié.',
+    en: 'WoRMS cannot find reference {aphiaId}. The recorded name was not changed.',
+    ja: 'WoRMSで参照{aphiaId}が見つかりません。登録されている学名は変更されていません。',
+  },
+  speciesWormsOutdated: {
+    fr: 'La réponse de WoRMS a changé depuis la vérification. Rien n’a été modifié : vérifiez à nouveau.',
+    en: 'The WoRMS answer changed since the check. Nothing was changed: check again.',
+    ja: '確認後にWoRMSの回答が変わりました。変更はありません。もう一度確認してください。',
+  },
+  speciesWormsRecordedName: {
+    fr: 'Nom enregistré',
+    en: 'Recorded name',
+    ja: '登録されている学名',
+  },
   speciesWormsReferenceMismatch: {
     fr: 'La référence WoRMS ne correspond plus à ce nom. Retirez-la ou choisissez un résultat.',
     en: 'The WoRMS reference no longer matches this name. Remove it or choose a result.',
     ja: 'WoRMS参照がこの学名と一致しなくなりました。参照を解除するか、検索結果から選択してください。',
+  },
+  speciesWormsRejected: {
+    fr: 'WoRMS ne confirme pas ce nom accepté au rang d’espèce. Rien n’a été modifié.',
+    en: 'WoRMS does not confirm this accepted name at species level. Nothing was changed.',
+    ja: 'WoRMSでは、この採用名を種レベルとして確認できません。変更はありません。',
+  },
+  speciesWormsUnavailable: {
+    fr: 'WoRMS ne répond pas pour le moment. Rien n’a été modifié.',
+    en: 'WoRMS is not responding right now. Nothing was changed.',
+    ja: 'WoRMSが現在応答していません。変更はありません。',
+  },
+  speciesWormsUnchanged: {
+    fr: 'Le nom enregistré est toujours le nom accepté par WoRMS. Rien n’a été modifié.',
+    en: 'The recorded name is still the name accepted by WoRMS. Nothing was changed.',
+    ja: '登録されている学名は、現在もWoRMSの採用名です。変更はありません。',
+  },
+  speciesWormsUpdateEffects: {
+    fr: 'L’ancien nom reste dans l’historique de l’espèce et reste trouvable par la recherche. Le code d’espèce, les souches, les boîtes et les relevés ne changent pas.',
+    en: 'The previous name stays in the species history and remains searchable. The species code, strains, boxes, and records do not change.',
+    ja: '以前の学名は種の履歴に残り、検索でも見つけられます。種コード、系統、容器、測定記録は変更されません。',
+  },
+  speciesWormsUpdated: {
+    fr: 'Nom mis à jour. L’ancien nom {name} reste dans l’historique de l’espèce.',
+    en: 'Name updated. The previous name {name} stays in the species history.',
+    ja: '学名を更新しました。以前の学名{name}は種の履歴に残ります。',
   },
   taxonomyDescriptionByLanguage: {
     fr: 'Description',

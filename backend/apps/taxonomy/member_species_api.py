@@ -45,7 +45,7 @@ from .institution_species import (
     resolve_institution_species_codes,
     strain_creation_issue,
 )
-from .institution_species_api import _strains
+from .institution_species_api import _strains, previous_name_payload
 from .institution_species_services import _has_history
 from .models import InstitutionSpecies, Species
 from .scoping import eligible_strains
@@ -149,6 +149,11 @@ def _detail_payload(request, organization, species_id):
         "worms_url": worms.record_url(aphia_id) if aphia_id else None,
         "species_code": codes.get(species_id),
         "requires_historical_adoption": profile is None,
+        "previous_names": [
+            previous_name_payload(previous) for previous in profile.previous_names.all()
+        ]
+        if profile
+        else [],
         "strain_count": len(strains),
         "box_count": box_count,
         "active_box_count": active_box_count,

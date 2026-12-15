@@ -20,6 +20,7 @@ import {
 import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
 import SpeciesPageView from './SpeciesPageView';
+import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import {
   SpeciesFormDialog,
   StrainCreateDialog,
@@ -89,6 +90,7 @@ export default function SpeciesPage({
     null,
   );
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
   const [editProfile, setEditProfile] =
     useState<InstitutionSpeciesDetail | null>(null);
   const [editExisting, setEditExisting] =
@@ -173,6 +175,13 @@ export default function SpeciesPage({
   const data = detail.data;
   const name = data.scientific_name || data.shared_scientific_name;
   const capabilities = data.capabilities;
+  // Admin-only, on institutional information with a WoRMS reference.
+  const wormsCheckProfileId =
+    capabilities.can_use_worms === true &&
+    data.institution_species_id != null &&
+    data.worms_aphia_id != null
+      ? data.institution_species_id
+      : null;
   const boxCollectionStatus: BoxCollectionStatus =
     boxes.status === 'ready'
       ? 'ready'
@@ -234,6 +243,9 @@ export default function SpeciesPage({
         activeBoxCount={data.active_box_count}
         wormsAphiaId={data.worms_aphia_id}
         wormsUrl={data.worms_url}
+        previousNames={(data.previous_names ?? []).map(
+          (previous) => previous.scientific_name,
+        )}
         capabilities={capabilities}
         canCreateStrain={data.can_create_strain === true}
         strainCreationIssue={data.strain_creation_issue ?? null}
@@ -254,8 +266,29 @@ export default function SpeciesPage({
         onEditSpecies={() => {
           void openEditSpecies();
         }}
+        onCheckWorms={
+          wormsCheckProfileId != null
+            ? () => setIsWormsCheckOpen(true)
+            : undefined
+        }
         t={t}
       />
+
+      {isWormsCheckOpen && wormsCheckProfileId != null ? (
+        <SpeciesWormsCheckDialog
+          profileId={wormsCheckProfileId}
+          t={t}
+          onClose={() => setIsWormsCheckOpen(false)}
+          onApplied={() => {
+            setIsWormsCheckOpen(false);
+            setVersion((value) => value + 1);
+          }}
+          onReload={() => {
+            setIsWormsCheckOpen(false);
+            setVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
 
       {isStrainCreateOpen && isUsableSpeciesCode(data.species_code) ? (
         <StrainCreateDialog

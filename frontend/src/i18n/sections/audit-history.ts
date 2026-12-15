@@ -37,6 +37,11 @@ export const auditHistory = {
     ja: '役職：{role}',
   },
   auditAccountStatus: { fr: 'Compte', en: 'Account', ja: 'アカウント' },
+  auditActionAccountSessionClosedText: {
+    fr: 'Session fermée',
+    en: 'Session closed',
+    ja: 'セッションを終了しました',
+  },
   auditActionArchive: {
     fr: 'Archivage enregistré',
     en: 'Archiving saved',
@@ -307,6 +312,16 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionInstitutionSpeciesWormsNameUpdatedFallbackText: {
+    fr: 'Nom scientifique d’une espèce mis à jour depuis WoRMS',
+    en: 'Species scientific name updated from WoRMS',
+    ja: 'WoRMSに基づき種の学名を更新しました',
+  },
+  auditActionInstitutionSpeciesWormsNameUpdatedText: {
+    fr: 'Nom scientifique de {species} mis à jour depuis WoRMS',
+    en: 'Scientific name of {species} updated from WoRMS',
+    ja: 'WoRMSに基づき{species}の学名を更新しました',
+  },
   auditActionInstitutionTemperatureThresholdsUpdatedText: {
     fr: 'Seuils de température de la structure modifiés',
     en: 'Institution temperature thresholds updated',
@@ -484,6 +499,16 @@ export const auditHistory = {
     en: 'Team visibility updated for {person}',
     ja: 'チーム一覧での{person}の表示設定を変更しました',
   },
+  auditActionOtherAccountSessionsClosedText: {
+    fr: 'Autres sessions fermées',
+    en: 'Other sessions closed',
+    ja: '他のセッションを終了しました',
+  },
+  auditActionPasswordLinkRequestedText: {
+    fr: 'Lien de changement de mot de passe demandé',
+    en: 'Password change link requested',
+    ja: 'パスワード変更リンクをリクエストしました',
+  },
   auditActionPasswordResetText: {
     fr: 'Mot de passe réinitialisé',
     en: 'Password reset',
@@ -510,6 +535,16 @@ export const auditHistory = {
     ja: 'プローブ{probe}の関連付けを変更しました',
   },
 
+  auditActionProbeLocationAssignmentCreatedText: {
+    fr: 'Sonde {probe} affectée à {location}',
+    en: 'Probe {probe} assigned to {location}',
+    ja: 'プローブ{probe}を{location}に割り当てました',
+  },
+  auditActionProbeLocationAssignmentEndedText: {
+    fr: 'Affectation de la sonde {probe} à {location} terminée',
+    en: 'Assignment of probe {probe} to {location} ended',
+    ja: 'プローブ{probe}の{location}への割り当てを終えました',
+  },
   auditActionProbeReplacedText: {
     fr: 'Sonde {probe} remplacée',
     en: 'Probe {probe} replaced',

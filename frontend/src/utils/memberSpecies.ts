@@ -4,7 +4,7 @@
 // every permission check.
 
 import type { BoxItem } from '../types';
-import type { SpeciesStrain } from './speciesCatalog';
+import type { PreviousSpeciesName, SpeciesStrain } from './speciesCatalog';
 
 // Server-computed capabilities of the member-facing species page, by role:
 // viewer has none, technician only can_add_box, admin has all of them.
@@ -25,6 +25,7 @@ export type MemberSpeciesDetail = {
   worms_url: string | null;
   species_code: string | null;
   requires_historical_adoption: boolean;
+  previous_names?: PreviousSpeciesName[];
   strain_count: number;
   box_count: number;
   active_box_count: number;

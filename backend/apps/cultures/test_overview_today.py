@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone as utc_timezone
+from datetime import date, datetime, timedelta, timezone as utc_timezone
 from unittest.mock import patch
 
 from django.urls import reverse
@@ -135,6 +135,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.configure(self.box, weekday=None)
         self.planned_box(2, 4)
+        # Initialize session activity using the same clock as the measured requests.
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(9):
             response = self.get_today()
         self.assertEqual(response.status_code, 200, response.content)
@@ -241,6 +243,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.change_weekday(self.box, 3)
         expected = [self.row(self.box, "due_today", zone=self.zone)]
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(8):
             self.assert_today(*expected)
 
@@ -250,3 +253,90 @@ class OverviewTodayTests(OverviewPlanningTestBase):
             expected.append(self.row(box, "due_today", zone=self.zone))
         with self.assertNumQueries(8):
             self.assert_today(*expected)
+
+    def test_include_thermal_monitoring_batches_in_constant_queries_and_scopes_org(
+        self,
+    ):
+        from decimal import Decimal
+
+        from apps.measurements.models import (
+            Probe,
+            ProbeLocationAssignment,
+            TemperatureMeasurement,
+        )
+
+        UserPreference.objects.create(user=self.viewer)
+        self.zone.target_temperature_c = Decimal("20.0")
+        self.zone.save(update_fields=["target_temperature_c"])
+        probe1 = Probe.objects.create(
+            organization=self.org, thermal_zone=self.zone, code="today-p1"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=probe1,
+            thermal_zone=self.zone,
+            valid_from=self.now - timedelta(days=1),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=probe1,
+            temperature_c=Decimal("20.4"),
+            measured_at=self.now - timedelta(minutes=10),
+        )
+        self.configure(self.box, weekday=3)
+
+        def fetch_with_monitoring():
+            with (
+                patch.object(timezone, "now", return_value=self.now),
+                patch(
+                    "apps.measurements.thermal_monitoring.timezone.now",
+                    return_value=self.now,
+                ),
+            ):
+                return self.client.get(
+                    reverse("api_overview_active_boxes"),
+                    {"today_only": "1", "include_thermal_monitoring": "1"},
+                    HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+                )
+
+        # Initialize session activity outside the route query budget.
+        self.assertEqual(fetch_with_monitoring().status_code, 200)
+        with self.assertNumQueries(11):
+            first = fetch_with_monitoring()
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first["Cache-Control"], "no-store")
+        monitoring = first.json()["thermal_monitoring"]
+        zone_data = monitoring["zones"][str(self.zone.pk)]
+        self.assertEqual(zone_data["mean_temperature_c"], 20.4)
+        self.assertEqual(zone_data["target_temperature_c"], "20.0")
+        self.assertEqual(zone_data["rounded_deviation_c"], "0.4")
+        self.assertEqual(zone_data["deviation_level"], "normal")
+        self.assertEqual(len(zone_data["series"]), 1)
+
+        # Add more zones and boxes: query count must remain constant (11).
+        for idx in range(2, 6):
+            extra_zone = ThermalZone.objects.create(
+                organization=self.org,
+                name=f"Zone {idx}",
+                target_temperature_c=Decimal("0.0"),
+            )
+            extra_probe = Probe.objects.create(
+                organization=self.org,
+                thermal_zone=extra_zone,
+                code=f"today-p{idx}",
+            )
+            ProbeLocationAssignment.objects.create(
+                probe=extra_probe,
+                thermal_zone=extra_zone,
+                valid_from=self.now - timedelta(days=1),
+            )
+            TemperatureMeasurement.objects.create(
+                probe=extra_probe,
+                temperature_c=Decimal("0.0"),
+                measured_at=self.now - timedelta(minutes=5),
+            )
+            extra_box = self.planned_box(idx, 3)
+            Box.objects.filter(pk=extra_box.pk).update(thermal_zone=extra_zone)
+
+        with self.assertNumQueries(11):
+            second = fetch_with_monitoring()
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(second.json()["thermal_monitoring"]["zones"]), 5)

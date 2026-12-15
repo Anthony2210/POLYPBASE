@@ -130,6 +130,60 @@ test('list entries combine own profiles and historical references, sorted, nothi
   );
 });
 
+test('search finds a species by a name replaced by a WoRMS update', () => {
+  const entries = helpers.buildSpeciesEntries({
+    institution_species: [
+      {
+        id: 4,
+        species_id: 9,
+        scientific_name: 'Chrysaora hysoscella',
+        worms_aphia_id: 1000301,
+        worms_url: null,
+        species_code: 'CIS',
+        revision: 2,
+        strain_count: 1,
+        previous_names: [
+          {
+            scientific_name: 'Chrysaora isosceles',
+            worms_aphia_id: 1000300,
+            replaced_at: '2026-12-15T10:00:00Z',
+          },
+        ],
+      },
+    ],
+    historical_species: [
+      {
+        species_id: 8,
+        shared_scientific_name: 'Rhizostoma pulmo',
+        species_code: 'RPU',
+        strain_count: 0,
+        requires_historical_adoption: true,
+      },
+    ],
+  });
+  assert.deepEqual(plain(entries.map((entry) => entry.previousNames)), [
+    ['Chrysaora isosceles'],
+    [],
+  ]);
+  const names = (query) =>
+    plain(
+      helpers
+        .filterSpeciesEntries(entries, query)
+        .map((entry) => entry.scientificName),
+    );
+  assert.deepEqual(names('isosceles'), ['Chrysaora hysoscella']);
+  assert.deepEqual(names('isosceles cis'), ['Chrysaora hysoscella']);
+  // Terms are not mixed across the current and a previous name.
+  assert.deepEqual(names('isosceles hysoscella'), []);
+  // The row explains an old-name match, and only that.
+  assert.equal(
+    helpers.matchedPreviousName(entries[0], 'isosceles'),
+    'Chrysaora isosceles',
+  );
+  assert.equal(helpers.matchedPreviousName(entries[0], 'chrysaora'), null);
+  assert.equal(helpers.matchedPreviousName(entries[0], '  '), null);
+});
+
 test('search covers scientific name, code and WoRMS identifier, accent- and case-insensitively', () => {
   const entries = helpers.buildSpeciesEntries(listResponse);
   const names = (query) =>
@@ -3960,7 +4014,8 @@ test('the header keeps counts but never promotes shared strain provenance to the
     'Rade de Brest',
     'Rade de Brest',
   ]);
-  // Header actions on the right, both in the existing secondary-button style.
+  // Header actions on the right, all in the existing secondary-button style.
+  // The WoRMS check is offered because this profile has a WoRMS reference.
   const actions = h.view
     .byClass('species-page-actions')
     .querySelectorAll('*')
@@ -3968,10 +4023,11 @@ test('the header keeps counts but never promotes shared strain provenance to the
   assert.deepEqual(actions.map(nodeText), [
     'speciesStrainNew',
     'speciesDetailIdentification',
+    'speciesWormsCheckAction',
   ]);
   assert.deepEqual(
     actions.map((node) => node.props.className.split(' ')[0]),
-    ['secondary-button', 'secondary-button'],
+    ['secondary-button', 'secondary-button', 'secondary-button'],
   );
 });
 

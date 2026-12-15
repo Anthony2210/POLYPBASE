@@ -49,6 +49,7 @@ REVERSE_GUARDS = {
         "0015_provenance_country_acquisition_types",
     ): "refuse_populated_rollback",
     ("taxonomy", "0016_provenance_locations"): "refuse_location_loss",
+    ("taxonomy", "0017_institutionspeciespreviousname"): "refuse_history_loss",
 }
 # Same key as apps.cultures.box_codes.lock_local_id_registry.
 REGISTRY_LOCK = (192837, 19)
