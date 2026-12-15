@@ -31,7 +31,13 @@ from apps.cultures.models import Box
 
 from . import worms
 from .institution_species_services import historical_species_ids
-from .models import InstitutionSpecies, Species, SpeciesTranslation, StrainTranslation
+from .models import (
+    InstitutionSpecies,
+    InstitutionSpeciesPreviousName,
+    Species,
+    SpeciesTranslation,
+    StrainTranslation,
+)
 from .scoping import eligible_strains
 from .serializers import available_content_languages
 
@@ -183,8 +189,9 @@ class AdminSpeciesCodeAPIView(_ClosedMutationAPIView):
 def _local_matches(organization, records):
     """Index the active institution's own Species by AphiaID and lower-cased name.
 
-    Only this institution's profiles (local name and AphiaID) and the historical
-    references it already uses without a profile are considered. Other
+    Only this institution's profiles (local name and AphiaID), the historical
+    references it already uses without a profile, and names its profiles had
+    before a WoRMS update are considered, in that precedence. Other
     institutions' information, and shared references unused here, never match.
     """
     aphia_ids = set()
@@ -236,6 +243,26 @@ def _local_matches(organization, records):
         if species.worms_aphia_id is not None:
             by_aphia.setdefault(species.worms_aphia_id, reference)
         by_name.setdefault(species.name_key, reference)
+    previous_names = (
+        InstitutionSpeciesPreviousName.objects.filter(
+            institution_species__organization=organization
+        )
+        .annotate(name_key=Lower("scientific_name"))
+        .filter(Q(worms_aphia_id__in=aphia_ids) | Q(name_key__in=names))
+        .select_related("institution_species")
+        .order_by("-replaced_at", "-pk")
+    )
+    for previous in previous_names:
+        profile = previous.institution_species
+        reference = {
+            "institution_species_id": profile.pk,
+            "species_id": profile.species_id,
+            "scientific_name": profile.scientific_name,
+            "requires_historical_adoption": False,
+        }
+        if previous.worms_aphia_id is not None:
+            by_aphia.setdefault(previous.worms_aphia_id, reference)
+        by_name.setdefault(previous.name_key, reference)
     return by_aphia, by_name
 
 

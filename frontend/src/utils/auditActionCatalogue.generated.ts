@@ -1388,6 +1388,27 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "institution_species_worms_name_updated",
+      "group": "references",
+      "order": 14,
+      "sentence_key": "auditActionInstitutionSpeciesWormsNameUpdatedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionInstitutionSpeciesWormsNameUpdatedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "box_reader_share_created",
       "group": "sharing",
       "order": 1,

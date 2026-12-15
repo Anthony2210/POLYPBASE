@@ -109,6 +109,7 @@ class InstitutionSpeciesRegistrationTests(InstitutionSpeciesApiBase):
         self.assertEqual(body, {
             "id": profile.pk, "species_id": species.pk, "scientific_name": "Chrysaora hysoscella",
             "worms_aphia_id": None, "worms_url": None, "species_code": "CHY", "revision": 1, "strain_count": 0,
+            "previous_names": [],
         })
         self.assertEqual((species.worms_aphia_id, species.common_name), (None, ""))
         self.assertFalse(species.translations.exists())
@@ -682,6 +683,7 @@ class InstitutionSpeciesReadTests(InstitutionSpeciesApiBase):
             "id": self.profile.pk, "species_id": self.shared.pk, "scientific_name": "Aurelia coerulea",
             "worms_aphia_id": 287206, "worms_url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=287206",
             "species_code": "AAU", "revision": 1, "strain_count": 2,
+            "previous_names": [],
         }])
         self.assertEqual(body["historical_species"], [{
             "species_id": self.historical.pk, "shared_scientific_name": "Cassiopea andromeda",

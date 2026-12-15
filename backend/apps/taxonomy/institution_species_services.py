@@ -531,6 +531,37 @@ def _stale(profile_revision, **details):
     return InstitutionSpeciesConflict("stale_revision", current_revision=profile_revision, **details)
 
 
+def check_profile_identity_free(organization, profile, name, aphia_id):
+    """Refuse a final name or AphiaID that another Species of this institution uses.
+
+    Run under the organization lock. Covers other profiles and historical
+    references still shown here under their shared name.
+    """
+    profiles = InstitutionSpecies.objects.for_organization(organization)
+    others = profiles.exclude(pk=profile.pk)
+    clash = _name_matches(others, name).first()
+    if clash is not None:
+        raise InstitutionSpeciesConflict(
+            "institution_species_name_exists",
+            institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+        )
+    if aphia_id is not None:
+        clash = others.filter(worms_aphia_id=aphia_id).first()
+        if clash is not None:
+            raise InstitutionSpeciesConflict(
+                "institution_aphia_id_exists",
+                institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+            )
+    # A historical reference still shown here under its shared name keeps it.
+    profiled = profiles.values("species_id")
+    for shared in _name_matches(Species.objects.exclude(pk=profile.species_id), name).exclude(pk__in=profiled):
+        if _has_history(organization, shared):
+            raise InstitutionSpeciesConflict(
+                "historical_name_collision", species_id=shared.pk,
+                species_code=_own_code(organization, shared.pk),
+            )
+
+
 def update_institution_species(*, user, organization, pk, data):
     """Apply an explicit final local name and AphiaID; return (profile, changed).
 
@@ -560,27 +591,7 @@ def update_institution_species(*, user, organization, pk, data):
             raise InstitutionSpeciesNotFound()
         if before.revision != expected_revision:
             raise _stale(before.revision)
-        clash = _name_matches(profiles.exclude(pk=pk), name).first()
-        if clash is not None:
-            raise InstitutionSpeciesConflict(
-                "institution_species_name_exists",
-                institution_species_id=clash.pk, scientific_name=clash.scientific_name,
-            )
-        if aphia_id is not None:
-            clash = profiles.exclude(pk=pk).filter(worms_aphia_id=aphia_id).first()
-            if clash is not None:
-                raise InstitutionSpeciesConflict(
-                    "institution_aphia_id_exists",
-                    institution_species_id=clash.pk, scientific_name=clash.scientific_name,
-                )
-        # A historical reference still shown here under its shared name keeps it.
-        profiled = profiles.values("species_id")
-        for shared in _name_matches(Species.objects.exclude(pk=before.species_id), name).exclude(pk__in=profiled):
-            if _has_history(locked_organization, shared):
-                raise InstitutionSpeciesConflict(
-                    "historical_name_collision", species_id=shared.pk,
-                    species_code=_own_code(locked_organization, shared.pk),
-                )
+        check_profile_identity_free(locked_organization, before, name, aphia_id)
         try:
             with transaction.atomic():
                 updated = InstitutionSpecies.objects.compare_and_swap(
