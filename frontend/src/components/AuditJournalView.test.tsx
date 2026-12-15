@@ -40,6 +40,7 @@ function PersonalJournalModalHarness() {
       </button>
       <PersonalJournalModal
         activeOrganizationId={4}
+        organizationName="Aquarium de Paris"
         isOpen={open}
         onClose={() => setOpen(false)}
         onOpenBoxByCode={vi.fn()}
@@ -560,6 +561,7 @@ describe('AuditJournalView', () => {
     render(
       <PersonalJournalModal
         activeOrganizationId={4}
+        organizationName="Aquarium de Paris"
         isOpen
         onClose={onClose}
         onOpenBoxByCode={onOpenBoxByCode}
@@ -574,7 +576,10 @@ describe('AuditJournalView', () => {
       );
     });
     expect(screen.queryByLabelText('Personne')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Journal' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Mon journal' })).toBeTruthy();
+    expect(
+      screen.getByText('Toutes vos actions, Aquarium de Paris'),
+    ).toBeTruthy();
 
     const boxLink = await screen.findByRole('link', { name: 'JRN-AAA-1.001' });
     fireEvent.click(boxLink);
@@ -650,7 +655,7 @@ describe('AuditJournalView', () => {
 
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Journal' });
+    const dialog = screen.getByRole('dialog', { name: 'Mon journal' });
     const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
     expect(document.activeElement).toBe(closeButton);
 
@@ -669,7 +674,7 @@ describe('AuditJournalView', () => {
 
     // Escape closes the modal and restores focus to the Journal trigger
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Journal' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Mon journal' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -724,5 +729,67 @@ describe('AuditJournalView', () => {
     const panel = comparisonHeading.parentElement as HTMLElement;
     expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
     expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+  });
+
+  it('renders relative day headings, summary line, and omits repeated field label for planned weekday changes', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-14T15:00:00+01:00'));
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        makeResponse({
+          total_count: 3,
+          results: [
+            makeEntry({
+              created_at: '2026-12-14T13:15:00+01:00',
+              action_code: 'box_planned_weekday_updated',
+              group: 'boxes',
+              sentence_key: 'auditActionBoxPlannedWeekdayUpdatedText',
+              details: { planned_weekday: { before: null, after: 4 } },
+              location: null,
+            }),
+            makeEntry({
+              created_at: '2026-12-13T10:00:00+01:00',
+            }),
+            makeEntry({
+              created_at: '2026-12-11T09:00:00+01:00',
+            }),
+          ],
+        }),
+      );
+
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(
+        screen.getByText('3 actions du 11 décembre au 14 décembre'),
+      ).toBeTruthy();
+
+      const headings = screen.getAllByRole('heading', { level: 3 });
+      expect(headings).toHaveLength(3);
+      expect(headings[0].textContent).toContain(
+        'Aujourd’hui, lundi 14 décembre',
+      );
+      expect(headings[1].textContent).toContain('Hier, dimanche 13 décembre');
+      expect(headings[2].textContent).toContain('Vendredi 11 décembre');
+
+      const firstRow = screen.getAllByRole('listitem')[0];
+      expect(firstRow.textContent).toContain('aucun jour');
+      expect(firstRow.textContent).toContain('jeudi');
+      expect(firstRow.textContent).not.toContain('Jour de relevé:');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

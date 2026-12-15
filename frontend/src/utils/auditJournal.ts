@@ -184,6 +184,16 @@ const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+const IMPLICIT_DETAIL_FIELDS_BY_ACTION: Record<string, ReadonlySet<string>> = {
+  box_planned_weekday_updated: new Set(['planned_weekday']),
+  manual_salinity_corrected: new Set(['salinite_psu']),
+  manual_salinity_recorded: new Set(['salinite_psu']),
+  manual_temperature_recorded: new Set(['temperature_c']),
+};
+
+const ACTION_CONNECTOR_PATTERN =
+  /^(.*?)(\s+(?:pour|for|de|à|of|to|from)\s+|\s*:\s*)$/i;
+
 export function getBrowserTimeZone(): string {
   try {
     const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -330,25 +340,177 @@ export function getJournalDayKey(isoDate: string, timeZone: string): string {
   }
 }
 
+function getPreviousDayKey(dayKey: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const previous = new Date(Date.UTC(year, month - 1, day - 1));
+  return previous.toISOString().slice(0, 10);
+}
+
+function capitalizeFirst(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
 export function formatJournalDayHeading(
   isoDate: string,
   timeZone: string,
   locale: string,
+  t?: Translator,
+  now: Date = new Date(),
 ): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
+  const todayKey = getJournalDayKey(now.toISOString(), timeZone);
+  const yesterdayKey = getPreviousDayKey(todayKey);
+  const entryKey = getJournalDayKey(isoDate, timeZone);
+  const includeYear =
+    todayKey !== 'unknown' &&
+    entryKey !== 'unknown' &&
+    entryKey.slice(0, 4) !== todayKey.slice(0, 4);
   try {
     const formatted = new Intl.DateTimeFormat(locale, {
       timeZone,
       weekday: 'long',
       day: 'numeric',
       month: 'long',
-      year: 'numeric',
+      ...(includeYear ? { year: 'numeric' } : {}),
     }).format(parsed);
-    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    if (t && entryKey === todayKey) {
+      return t('auditJournalDayToday').replace('{date}', formatted);
+    }
+    if (t && entryKey === yesterdayKey) {
+      return t('auditJournalDayYesterday').replace('{date}', formatted);
+    }
+    return capitalizeFirst(formatted);
   } catch {
     return isoDate.slice(0, 10);
   }
+}
+
+export function formatJournalCompactTime(
+  isoDate: string,
+  timeZone: string,
+  locale: string,
+  now: Date = new Date(),
+): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return '--:--';
+  const todayKey = getJournalDayKey(now.toISOString(), timeZone);
+  const entryKey = getJournalDayKey(isoDate, timeZone);
+  if (entryKey === todayKey) {
+    return formatJournalTime(isoDate, timeZone, locale);
+  }
+  try {
+    const weekday = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      weekday: 'short',
+    }).format(parsed);
+    return capitalizeFirst(weekday);
+  } catch {
+    return formatJournalTime(isoDate, timeZone, locale);
+  }
+}
+
+function formatJournalSummaryDate(
+  dayKey: string,
+  locale: string,
+  includeYear: boolean,
+): string {
+  if (!ISO_DATE_PATTERN.test(dayKey)) return dayKey;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'long',
+      ...(includeYear ? { year: 'numeric' } : {}),
+      timeZone: 'UTC',
+    }).format(new Date(`${dayKey}T00:00:00Z`));
+  } catch {
+    return dayKey;
+  }
+}
+
+export function formatJournalSummary({
+  totalCount,
+  entries,
+  filters,
+  timeZone,
+  locale,
+  t,
+  now = new Date(),
+}: {
+  totalCount: number;
+  entries: JournalEntry[];
+  filters: Pick<JournalFilters, 'period' | 'from' | 'to'>;
+  timeZone: string;
+  locale: string;
+  t: Translator;
+  now?: Date;
+}): string | null {
+  if (!entries.length || totalCount <= 0) return null;
+
+  let fromKey = '';
+  let toKey = '';
+  if (
+    filters.period === 'custom' &&
+    isCustomPeriodValid(filters.from, filters.to)
+  ) {
+    fromKey = filters.from;
+    toKey = filters.to;
+  } else {
+    for (const entry of entries) {
+      const key = getJournalDayKey(entry.created_at, timeZone);
+      if (key === 'unknown') continue;
+      if (!fromKey || key < fromKey) fromKey = key;
+      if (!toKey || key > toKey) toKey = key;
+    }
+  }
+  if (!fromKey || !toKey) return null;
+
+  const currentYear = getJournalDayKey(now.toISOString(), timeZone).slice(0, 4);
+  const includeYear =
+    fromKey.slice(0, 4) !== currentYear ||
+    toKey.slice(0, 4) !== currentYear ||
+    fromKey.slice(0, 4) !== toKey.slice(0, 4);
+
+  if (fromKey === toKey) {
+    const key =
+      totalCount === 1
+        ? 'auditJournalSummarySingleDayOne'
+        : 'auditJournalSummarySingleDayMany';
+    return t(key)
+      .replace('{count}', String(totalCount))
+      .replace(
+        '{date}',
+        formatJournalSummaryDate(fromKey, locale, includeYear),
+      );
+  }
+
+  const key =
+    totalCount === 1
+      ? 'auditJournalSummaryRangeOne'
+      : 'auditJournalSummaryRangeMany';
+  return t(key)
+    .replace('{count}', String(totalCount))
+    .replace('{from}', formatJournalSummaryDate(fromKey, locale, includeYear))
+    .replace('{to}', formatJournalSummaryDate(toKey, locale, includeYear));
+}
+
+export function splitActionConnector(text: string): {
+  action: string;
+  connector: string;
+} {
+  const match = ACTION_CONNECTOR_PATTERN.exec(text);
+  if (match && match[1].trim().length > 0) {
+    return { action: match[1], connector: match[2] };
+  }
+  return { action: text, connector: '' };
+}
+
+export function shouldOmitJournalFieldLabel(
+  actionCode: string,
+  field: string,
+): boolean {
+  return IMPLICIT_DETAIL_FIELDS_BY_ACTION[actionCode]?.has(field) ?? false;
 }
 
 export function formatJournalTime(
@@ -391,6 +553,8 @@ export function groupJournalEntriesByDay(
   entries: JournalEntry[],
   timeZone: string,
   locale: string,
+  t?: Translator,
+  now?: Date,
 ): JournalDayGroup[] {
   const groups = new Map<string, JournalDayGroup>();
   for (const entry of entries) {
@@ -402,7 +566,13 @@ export function groupJournalEntriesByDay(
     } else {
       groups.set(key, {
         key,
-        label: formatJournalDayHeading(entry.created_at, timeZone, locale),
+        label: formatJournalDayHeading(
+          entry.created_at,
+          timeZone,
+          locale,
+          t,
+          now,
+        ),
         count: 1,
         entries: [entry],
       });

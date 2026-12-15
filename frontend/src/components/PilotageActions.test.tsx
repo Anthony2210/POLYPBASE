@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it('renders projected personal journal sentences, box link, formerly code, italic species, and opens Journal modal', async () => {
+it('renders projected personal journal sentences, box link, formerly code, omits species, and opens Journal modal via Voir tout', async () => {
   vi.mocked(apiGet).mockResolvedValueOnce(makePersonalJournalResponse(1));
   const onOpenBoxByCode = vi.fn();
   const onOpenPersonalJournal = vi.fn();
@@ -68,15 +68,50 @@ it('renders projected personal journal sentences, box link, formerly code, itali
   const row = await screen.findByRole('listitem');
   expect(row.textContent).toContain(`Relevé saisi pour ${code}-1`);
   expect(row.textContent).toContain('(anciennement OLD-AAU-001)');
-  expect(row.querySelector('em')?.textContent).toBe('Aurelia aurita');
+  expect(row.querySelector('em')).toBeNull();
 
   const boxLink = within(row).getByRole('link', { name: `${code}-1` });
   expect(boxLink.getAttribute('href')).toBe(`/boxes/${code}-1`);
   fireEvent.click(boxLink);
   expect(onOpenBoxByCode).toHaveBeenCalledWith(`${code}-1`);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Voir tout' }));
   expect(onOpenPersonalJournal).toHaveBeenCalledTimes(1);
+});
+
+it('shows the time for today and a short weekday for older days', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-14T15:00:00+01:00'));
+    const response = makePersonalJournalResponse(2);
+    response.results[0].created_at = '2026-12-14T13:20:00+01:00';
+    response.results[1].created_at = '2026-12-11T09:10:00+01:00';
+    vi.mocked(apiGet).mockResolvedValueOnce(response);
+
+    render(
+      <PilotageActions
+        activeOrganizationId={7}
+        isTablet={false}
+        onOpenBoxByCode={vi.fn()}
+        onOpenPersonalJournal={vi.fn()}
+        t={createTranslator('fr')}
+      />,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const times = screen.getAllByRole('listitem').map((item) => {
+      const time = item.querySelector('time');
+      return time?.lastChild?.textContent?.trim();
+    });
+    expect(times[0]).toBe('13:20');
+    expect(times[1]).toMatch(/^Ven\.?$/);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('fills the available height on tablet width without capping at 5 rows', async () => {

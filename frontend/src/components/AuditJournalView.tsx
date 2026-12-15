@@ -19,6 +19,7 @@ import {
   DEFAULT_JOURNAL_FILTERS,
   formatJournalDateTime,
   formatJournalScalar,
+  formatJournalSummary,
   formatJournalTime,
   getBrowserTimeZone,
   getJournalEntryKey,
@@ -41,6 +42,8 @@ import {
   type JournalShortcut,
   type JournalTypeOption,
   resolveJournalPerson,
+  shouldOmitJournalFieldLabel,
+  splitActionConnector,
   splitJournalSentence,
   translateSafe,
 } from '../utils/auditJournal';
@@ -150,17 +153,29 @@ export function JournalSentence({
 
   return (
     <>
-      {tokens.map((token) =>
-        token.kind === 'box' ? (
-          <span key={token.key}>{renderBoxInline()}</span>
-        ) : (
-          <span key={token.key}>{token.text}</span>
-        ),
-      )}
+      {tokens.map((token, index) => {
+        if (token.kind === 'box') {
+          return <span key={token.key}>{renderBoxInline()}</span>;
+        }
+        const precedesBox =
+          tokens[index + 1]?.kind === 'box' ||
+          (Boolean(box) && !hasBoxToken && index === tokens.length - 1);
+        if (precedesBox) {
+          const { action, connector } = splitActionConnector(token.text);
+          return (
+            <span key={token.key}>
+              <span className={styles.actionLabel}>{action}</span>
+              {connector}
+            </span>
+          );
+        }
+        return (
+          <span className={styles.actionLabel} key={token.key}>
+            {token.text}
+          </span>
+        );
+      })}
       {box && !hasBoxToken ? <> {renderBoxInline()}</> : null}
-      {box?.species && compact ? (
-        <em className={styles.species}>{box.species}</em>
-      ) : null}
     </>
   );
 }
@@ -287,26 +302,34 @@ function JournalRow({
                   <span className={styles.factValue}>{entry.location}</span>
                 </span>
               ) : null}
-              {detailEntries.map(([field, value]) => (
-                <span className={styles.factItem} key={field}>
-                  <span className={styles.factLabel}>
-                    {getJournalFieldLabel(field, t)}:
+              {detailEntries.map(([field, value]) => {
+                const omitLabel = shouldOmitJournalFieldLabel(
+                  entry.action_code,
+                  field,
+                );
+                return (
+                  <span className={styles.factItem} key={field}>
+                    {!omitLabel ? (
+                      <span className={styles.factLabel}>
+                        {getJournalFieldLabel(field, t)}:
+                      </span>
+                    ) : null}
+                    {isJournalChangePair(value) ? (
+                      <ChangePair
+                        field={field}
+                        before={value.before}
+                        after={value.after}
+                        locale={locale}
+                        t={t}
+                      />
+                    ) : (
+                      <span className={styles.factValue}>
+                        {formatJournalScalar(field, value, locale, t)}
+                      </span>
+                    )}
                   </span>
-                  {isJournalChangePair(value) ? (
-                    <ChangePair
-                      field={field}
-                      before={value.before}
-                      after={value.after}
-                      locale={locale}
-                      t={t}
-                    />
-                  ) : (
-                    <span className={styles.factValue}>
-                      {formatJournalScalar(field, value, locale, t)}
-                    </span>
-                  )}
-                </span>
-              ))}
+                );
+              })}
             </div>
           ) : null}
         </div>
@@ -553,6 +576,7 @@ export default function AuditJournalView({
   );
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [entries, setEntries] = useState<JournalEntry[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [typeOptions, setTypeOptions] = useState<JournalTypeOption[]>([]);
   const [peopleOptions, setPeopleOptions] = useState<JournalPersonOption[]>([]);
   const [shortcuts, setShortcuts] =
@@ -581,6 +605,7 @@ export default function AuditJournalView({
       previousOrganizationId.current = activeOrganizationId;
       requestGeneration.current += 1;
       setEntries([]);
+      setTotalCount(0);
       setTypeOptions([]);
       setPeopleOptions([]);
       setHasMore(false);
@@ -651,6 +676,7 @@ export default function AuditJournalView({
     if (activeOrganizationId == null) {
       setIsLoading(false);
       setEntries([]);
+      setTotalCount(0);
       setHasLoadedOnce(true);
       return;
     }
@@ -677,6 +703,7 @@ export default function AuditJournalView({
           return;
         }
         setEntries(response.results);
+        setTotalCount(response.total_count ?? response.results.length);
         setTypeOptions(response.types ?? []);
         setShortcuts(
           response.shortcuts?.length ? response.shortcuts : SHORTCUT_ORDER,
@@ -746,6 +773,9 @@ export default function AuditJournalView({
       });
       if (requestGeneration.current !== generation) return;
       setEntries((current) => [...current, ...response.results]);
+      if (typeof response.total_count === 'number') {
+        setTotalCount(response.total_count);
+      }
       setHasMore(Boolean(response.has_more));
       setNextCursor(response.next_cursor ?? null);
     } catch (requestError) {
@@ -778,8 +808,20 @@ export default function AuditJournalView({
   }
 
   const dayGroups = useMemo(
-    () => groupJournalEntriesByDay(entries, responseTimeZone, locale),
-    [entries, responseTimeZone, locale],
+    () => groupJournalEntriesByDay(entries, responseTimeZone, locale, t),
+    [entries, responseTimeZone, locale, t],
+  );
+  const summaryLine = useMemo(
+    () =>
+      formatJournalSummary({
+        totalCount,
+        entries,
+        filters: effectiveFilters,
+        timeZone: responseTimeZone,
+        locale,
+        t,
+      }),
+    [effectiveFilters, entries, locale, responseTimeZone, t, totalCount],
   );
   const filtersActive = hasActiveJournalFilters(filters, mode);
   const isInitialLoading = isLoading && !hasLoadedOnce;
@@ -897,7 +939,7 @@ export default function AuditJournalView({
         {filtersActive ? (
           <button
             type="button"
-            className={styles.resetButton}
+            className={`secondary-button ${styles.resetButton}`}
             onClick={handleResetFilters}
           >
             {t('overviewResetFilters')}
@@ -947,6 +989,13 @@ export default function AuditJournalView({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {hasLoadedOnce &&
+      !isInitialLoading &&
+      !(error && !hasLoadedOnce) &&
+      summaryLine ? (
+        <p className={styles.summaryLine}>{summaryLine}</p>
       ) : null}
 
       {error && hasLoadedOnce && lastLoadedAt ? (
@@ -1021,7 +1070,7 @@ export default function AuditJournalView({
               ) : null}
               <button
                 type="button"
-                className={styles.loadMoreButton}
+                className="secondary-button"
                 disabled={isLoadingMore}
                 onClick={() => void handleLoadMore()}
               >
