@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ChevronDown, ChevronRight, Printer } from 'lucide-react';
 
+import { apiPost } from '../api/client';
 import type { Language, Translator } from '../i18n';
 import type { LabelBoxItem, UserProfile } from '../types';
 import {
@@ -14,6 +15,7 @@ import {
   type QrLabelPreparationResult,
 } from '../utils/qrLabels';
 import BoxTrackingPreview from './BoxTrackingPreview';
+import LabelPrintConfirmationDialog from './LabelPrintConfirmationDialog';
 
 import ExpandCollapseAll from './ExpandCollapseAll';
 
@@ -31,6 +33,22 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   qrLabelNoEligibleBoxes: string;
   qrLabelNoMatches: string;
   qrLabelNoResultsToAdd: string;
+  qrLabelToPrintFilter: (count: number) => string;
+  qrLabelReasonCodeChanged: string;
+  qrLabelReasonNewBox: string;
+  qrLabelReasonSpeciesChanged: string;
+  qrLabelReasonStrainNameChanged: string;
+  labelPrintConfirmation: () => {
+    question: string;
+    listTitle: string;
+    confirmAll: string;
+    confirmExceptions: string;
+    no: string;
+    search: string;
+    confirmSelected: string;
+    noMatches: string;
+    saveError: string;
+  };
 
   qrLabelPrintCount: (count: number) => string;
 
@@ -61,6 +79,7 @@ export default function LabelsView({
   onClearQrLabelSelection,
   onRemoveQrLabel,
   onOpenBox,
+  onRefreshLabels,
   profile,
   qrLabelSelection,
   t,
@@ -73,6 +92,7 @@ export default function LabelsView({
   onClearQrLabelSelection: () => void;
   onRemoveQrLabel: (labelId: number) => void;
   onOpenBox: (boxId: number, code: string) => void;
+  onRefreshLabels: () => void;
   profile: UserProfile | null;
   qrLabelSelection: QrLabelItem[];
   t: Translator;
@@ -85,8 +105,22 @@ export default function LabelsView({
       })
     | null
   >(null);
+  const [pendingPrintLabels, setPendingPrintLabels] = useState<
+    QrLabelItem[] | null
+  >(null);
+  const [isConfirmingPrinted, setIsConfirmingPrinted] = useState(false);
+  const [printConfirmationError, setPrintConfirmationError] = useState(false);
+  const [locallyPrintedBoxIds, setLocallyPrintedBoxIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const printRequestRef = useRef<{
+    signature: string;
+    requestId: string;
+  } | null>(null);
+  const previousBoxesRef = useRef(boxes);
   const [labelSearch, setLabelSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
+  const [toPrintOnly, setToPrintOnly] = useState(false);
   const [expandedSpecies, setExpandedSpecies] = useState<Set<number>>(
     () => new Set(),
   );
@@ -117,6 +151,13 @@ export default function LabelsView({
     () => authorizedBoxes.filter((box) => box.status === 'active'),
     [authorizedBoxes],
   );
+  const toPrintCount = useMemo(
+    () =>
+      eligibleLabelBoxes.filter(
+        (box) => box.to_print && !locallyPrintedBoxIds.has(box.id),
+      ).length,
+    [eligibleLabelBoxes, locallyPrintedBoxIds],
+  );
   const zoneOptions = useMemo(
     () => getLabelZoneOptions(eligibleLabelBoxes, labels.noZone),
     [eligibleLabelBoxes, labels.noZone],
@@ -138,8 +179,22 @@ export default function LabelsView({
   );
   const labelBoxes = useMemo(
     () =>
-      filterLabelBoxes(eligibleLabelBoxes, zoneFilter, normalizedLabelSearch),
-    [eligibleLabelBoxes, normalizedLabelSearch, zoneFilter],
+      filterLabelBoxes(
+        toPrintOnly
+          ? eligibleLabelBoxes.filter(
+              (box) => box.to_print && !locallyPrintedBoxIds.has(box.id),
+            )
+          : eligibleLabelBoxes,
+        zoneFilter,
+        normalizedLabelSearch,
+      ),
+    [
+      eligibleLabelBoxes,
+      locallyPrintedBoxIds,
+      normalizedLabelSearch,
+      toPrintOnly,
+      zoneFilter,
+    ],
   );
   const labelGroups = useMemo(() => groupLabelBoxes(labelBoxes), [labelBoxes]);
 
@@ -153,6 +208,12 @@ export default function LabelsView({
     ? labels.qrLabelAddResults(labelBoxesToAdd.length)
     : labels.qrLabelNoResultsToAdd;
 
+  useEffect(() => {
+    if (previousBoxesRef.current === boxes) return;
+    previousBoxesRef.current = boxes;
+    setLocallyPrintedBoxIds(new Set());
+  }, [boxes]);
+
   if (isLoading)
     return <PageLoader variant="labels" label={labels.pageTitle} />;
   if (!profile || !canManageQrLabels) return null;
@@ -162,14 +223,64 @@ export default function LabelsView({
     preparingRef.current = true;
     setIsPreparing(true);
     setPrintFailure(null);
-    const result = await printQrLabels(selectedLabels, printSettings);
-    setPrintFailure(
-      result.status === 'failed'
-        ? { ...result, batch: selectedLabels.length > 1 }
-        : null,
-    );
-    preparingRef.current = false;
-    setIsPreparing(false);
+    setPendingPrintLabels(null);
+    try {
+      const result = await printQrLabels(selectedLabels, printSettings);
+      setPrintFailure(
+        result.status === 'failed'
+          ? { ...result, batch: selectedLabels.length > 1 }
+          : null,
+      );
+      if (result.status === 'prepared')
+        setPendingPrintLabels([...selectedLabels]);
+    } catch {
+      setPrintFailure({
+        status: 'failed',
+        reason: 'preparation',
+        batch: selectedLabels.length > 1,
+      });
+    } finally {
+      preparingRef.current = false;
+      setIsPreparing(false);
+    }
+  }
+
+  async function confirmPrintedLabels(boxIds: number[]) {
+    const uniqueBoxIds = [...new Set(boxIds)];
+    const signature = JSON.stringify([...uniqueBoxIds].sort((a, b) => a - b));
+    if (printRequestRef.current?.signature !== signature) {
+      printRequestRef.current = {
+        signature,
+        requestId: window.crypto.randomUUID(),
+      };
+    }
+    setIsConfirmingPrinted(true);
+    setPrintConfirmationError(false);
+    try {
+      await apiPost<{ count: number; idempotent: boolean }>(
+        '/api/boxes/labels/printed/',
+        {
+          request_id: printRequestRef.current.requestId,
+          box_ids: uniqueBoxIds,
+        },
+      );
+      setLocallyPrintedBoxIds(
+        (current) => new Set([...current, ...uniqueBoxIds]),
+      );
+      onRefreshLabels();
+      return true;
+    } catch {
+      setPrintConfirmationError(true);
+      return false;
+    } finally {
+      setIsConfirmingPrinted(false);
+    }
+  }
+
+  function closePrintConfirmation() {
+    setPendingPrintLabels(null);
+    setPrintConfirmationError(false);
+    printRequestRef.current = null;
   }
 
   function toggleQrLabel(box: LabelBoxItem) {
@@ -205,6 +316,14 @@ export default function LabelsView({
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="label-filter-panel label-to-print-filter">
+                <input
+                  type="checkbox"
+                  checked={toPrintOnly}
+                  onChange={(event) => setToPrintOnly(event.target.checked)}
+                />
+                <span>{labels.qrLabelToPrintFilter(toPrintCount)}</span>
               </label>
             </div>
 
@@ -459,6 +578,13 @@ export default function LabelsView({
                           <small>
                             {box.thermal_zone?.name ?? labels.noZone}
                           </small>
+                          {box.to_print &&
+                          box.to_print_reason &&
+                          !locallyPrintedBoxIds.has(box.id) ? (
+                            <small className="label-box-print-reason">
+                              {getLabelPrintReason(box.to_print_reason, labels)}
+                            </small>
+                          ) : null}
                         </span>
                       </div>
                     ))}
@@ -476,8 +602,40 @@ export default function LabelsView({
           </div>
         </section>
       </section>
+      {pendingPrintLabels ? (
+        <LabelPrintConfirmationDialog
+          labels={pendingPrintLabels}
+          copy={labels.labelPrintConfirmation()}
+          error={
+            printConfirmationError
+              ? labels.labelPrintConfirmation().saveError
+              : null
+          }
+          isSaving={isConfirmingPrinted}
+          onClose={closePrintConfirmation}
+          onConfirm={confirmPrintedLabels}
+        />
+      ) : null}
     </section>
   );
+}
+
+function getLabelPrintReason(
+  reason: LabelBoxItem['to_print_reason'],
+  labels: LabelsViewLabels,
+) {
+  switch (reason) {
+    case 'new_box':
+      return labels.qrLabelReasonNewBox;
+    case 'code_changed':
+      return labels.qrLabelReasonCodeChanged;
+    case 'species_changed':
+      return labels.qrLabelReasonSpeciesChanged;
+    case 'strain_name_changed':
+      return labels.qrLabelReasonStrainNameChanged;
+    default:
+      return '';
+  }
 }
 
 function userCanManageQrLabels(profile: UserProfile) {

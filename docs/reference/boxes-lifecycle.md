@@ -17,9 +17,13 @@ Despite its technical name, `Box.global_code` is the institution's **Local ID** 
 
 ## Label box collection
 
-`GET /api/boxes/?view=labels` uses the ordinary collection's active-organization read scope, filters, ordering, and pagination. It returns only box IDs, codes and status, organization ID, species ID and scientific name, strain code and localized display name, and the visible current location's ID and name. Foreign strain names and foreign locations remain masked. The default `/api/boxes/` response is unchanged.
+`GET /api/boxes/?view=labels` uses the ordinary collection's active-institution read scope, filters, ordering, and pagination. It returns only box IDs, codes and status, institution ID, species ID and scientific name, strain code and localized display name, and the visible current location's ID and name. Foreign strain names and foreign locations remain masked. The default `/api/boxes/` response is unchanged.
 
 Fetch all pages without a status filter: only active boxes can be added from the Labels view, but a previously selected inactive box remains printable if it is still within scope. The Labels view, PDF print, and SVG export use the same QR image from the existing protected route. Only the encoded scan URL changes; label geometry and text are unchanged.
+
+Each box in the label collection also exposes `to_print` and `to_print_reason`. A box needs a new print when it has no confirmed print, or when the text printed since its last confirmation changed: Local ID, species name, or localized strain name. The QR destination is deliberately excluded, so initializing or changing the permanent QR identity alone does not request a reprint. The reason is prioritized as `new_box`, `code_changed`, `species_changed`, then `strain_name_changed`.
+
+The UI cannot verify the printer's output. After print preparation succeeds and the browser print dialog closes, the user confirms all labels, chooses the labels that printed, or declines. `POST /api/boxes/labels/printed/` accepts a request UUID and a distinct set of box IDs; the server rechecks write permission and active-institution scope, stores the last confirmation time, user, and per-field text fingerprint, and writes one catalogue-backed audit row with the confirmed count. Repeating the same request UUID and payload is idempotent. An empty confirmed set records a zero-count confirmation but changes no box state. Failed or cancelled print preparation never submits a confirmation.
 
 ## Boxes and statuses
 

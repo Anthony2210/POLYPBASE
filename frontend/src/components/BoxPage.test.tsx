@@ -226,6 +226,7 @@ async function renderBoxPageView({
         onAddQrLabel={vi.fn()}
         onBack={vi.fn()}
         onOpenQrLabelSelection={vi.fn()}
+        onConfirmPrintedLabels={vi.fn(async () => true)}
         confirmAction={vi.fn(async () => true)}
         t={createTranslator('fr')}
       />

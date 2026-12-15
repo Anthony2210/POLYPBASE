@@ -725,6 +725,89 @@
   text-align: center;
 }
 
+.label-to-print-filter {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+.profile-label-toolbar .label-to-print-filter input[type="checkbox"] {
+  width: var(--control-height-base);
+  min-height: var(--control-height-base);
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.labels-page .profile-label-selector .label-box-copy .label-box-print-reason {
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-semibold);
+}
+
+.label-print-confirmation-actions {
+  flex-wrap: wrap;
+}
+
+.label-print-confirmation-search {
+  margin: 0;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.label-print-confirmation-list {
+  display: grid;
+  max-block-size: 45dvh;
+  margin: var(--space-3) var(--space-5) 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.label-print-confirmation-row {
+  display: grid;
+  min-width: 0;
+  min-height: var(--touch-target);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line-soft);
+  cursor: pointer;
+}
+
+.label-print-confirmation-row:last-of-type {
+  border-bottom: 0;
+}
+
+.label-print-confirmation-row input {
+  width: var(--control-height-base);
+  height: var(--control-height-base);
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.label-print-confirmation-list .label-print-confirmation-row > span {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-half);
+  overflow-wrap: anywhere;
+}
+
+.label-print-confirmation-row > span > :is(span, small) {
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-076);
+}
+
+.label-print-confirmation-list > p {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-muted);
+}
+
+.label-print-confirmation-error {
+  margin: var(--space-4) var(--space-5) 0;
+}
+
 /* Single-label modal */
 
 .qr-label-modal-status:empty {

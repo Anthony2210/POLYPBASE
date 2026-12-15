@@ -235,6 +235,13 @@ export type LabelBoxItem = Pick<
   species: Pick<Species, 'id' | 'scientific_name'>;
   strain: Pick<Strain, 'code' | 'name'>;
   thermal_zone: Pick<ThermalZoneSummary, 'id' | 'name'> | null;
+  to_print: boolean;
+  to_print_reason:
+    | 'new_box'
+    | 'code_changed'
+    | 'species_changed'
+    | 'strain_name_changed'
+    | null;
 };
 
 export type PlannedWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;

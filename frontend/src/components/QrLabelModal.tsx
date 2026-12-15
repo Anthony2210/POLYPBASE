@@ -27,6 +27,9 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 
 import QrLabel from './QrLabel';
+import LabelPrintConfirmationDialog, {
+  type LabelPrintConfirmationCopy,
+} from './LabelPrintConfirmationDialog';
 
 import './box-utility-dialogs.css';
 
@@ -36,6 +39,7 @@ type QrLabelModalLabels = QrLabelPreparationLabels & {
   close: string;
   physicalPreview: string;
   print: string;
+  printConfirmation: LabelPrintConfirmationCopy;
   qrCode: string;
   selectionCount: (count: number) => string;
   title: string;
@@ -51,6 +55,7 @@ export default function QrLabelModal({
   onAddToSelection,
   onClose,
   onViewSelection,
+  onConfirmPrintedLabels,
   qrImageUrl,
   selectedLabels,
 }: {
@@ -59,6 +64,10 @@ export default function QrLabelModal({
   onAddToSelection: (label: QrLabelItem) => void;
   onClose: () => void;
   onViewSelection: () => void;
+  onConfirmPrintedLabels: (
+    boxIds: number[],
+    requestId: string,
+  ) => Promise<boolean>;
   qrImageUrl: string;
   selectedLabels: QrLabelItem[];
 }) {
@@ -70,6 +79,10 @@ export default function QrLabelModal({
     QrLabelPreparationResult,
     { status: 'failed' }
   > | null>(null);
+  const [isPrintConfirmationOpen, setIsPrintConfirmationOpen] = useState(false);
+  const [isConfirmingPrinted, setIsConfirmingPrinted] = useState(false);
+  const [printConfirmationError, setPrintConfirmationError] = useState(false);
+  const printRequestIdRef = useRef<string | null>(null);
   const titleId = useId();
 
   const label = buildQrLabelItem(box, qrImageUrl);
@@ -142,10 +155,47 @@ export default function QrLabelModal({
     preparingRef.current = true;
     setIsPreparing(true);
     setFailure(null);
-    const result = await printQrLabels([label]);
-    setFailure(result.status === 'failed' ? result : null);
-    preparingRef.current = false;
-    setIsPreparing(false);
+    try {
+      const result = await printQrLabels([label]);
+      setFailure(result.status === 'failed' ? result : null);
+      if (result.status === 'prepared') {
+        setIsPrintConfirmationOpen(true);
+        setPrintConfirmationError(false);
+        printRequestIdRef.current = null;
+      }
+    } catch {
+      setFailure({ status: 'failed', reason: 'preparation' });
+    } finally {
+      preparingRef.current = false;
+      setIsPreparing(false);
+    }
+  }
+
+  async function confirmPrintedLabels(boxIds: number[]) {
+    const requestId =
+      printRequestIdRef.current ?? window.crypto.randomUUID();
+    printRequestIdRef.current = requestId;
+    setIsConfirmingPrinted(true);
+    setPrintConfirmationError(false);
+    try {
+      const confirmed = await onConfirmPrintedLabels(boxIds, requestId);
+      if (confirmed) {
+        printRequestIdRef.current = null;
+        return true;
+      }
+    } catch {
+      // Keep the confirmation open so the user can retry the same request.
+    } finally {
+      setIsConfirmingPrinted(false);
+    }
+    setPrintConfirmationError(true);
+    return false;
+  }
+
+  function closePrintConfirmation() {
+    setIsPrintConfirmationOpen(false);
+    setPrintConfirmationError(false);
+    printRequestIdRef.current = null;
   }
 
   return (
@@ -315,6 +365,18 @@ export default function QrLabelModal({
           </footer>
         </section>
       </div>
+      {isPrintConfirmationOpen ? (
+        <LabelPrintConfirmationDialog
+          labels={[label]}
+          copy={labels.printConfirmation}
+          error={
+            printConfirmationError ? labels.printConfirmation.saveError : null
+          }
+          isSaving={isConfirmingPrinted}
+          onClose={closePrintConfirmation}
+          onConfirm={confirmPrintedLabels}
+        />
+      ) : null}
     </ModalPortal>
   );
 }

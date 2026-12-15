@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,7 +14,7 @@ vi.mock('../api/client', () => {
     apiGetResource: vi.fn(async () => {
       throw new Error('not fetched in this test');
     }),
-    apiPost: vi.fn(),
+    apiPost: vi.fn(async () => ({ count: 0, idempotent: false })),
     getOrganizationResourceSignal: () => contextSignal,
   };
 });
@@ -29,6 +29,7 @@ vi.mock('../utils/qrLabels', async (importOriginal) => {
   };
 });
 
+import { apiPost } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { LabelBoxItem } from '../types';
 import {
@@ -58,6 +59,8 @@ function makeBox(
       name: `Demo strain ${index}`,
     },
     thermal_zone: null,
+    to_print: false,
+    to_print_reason: null,
     ...overrides,
   };
 }
@@ -65,6 +68,7 @@ function makeBox(
 function renderLabelsView({
   boxes = [makeBox(1), makeBox(2), makeBox(3)],
   qrLabelSelection = [] as QrLabelItem[],
+  onRefreshLabels = vi.fn(),
 } = {}) {
   const t = createTranslator('fr');
   const onAddQrLabel = vi.fn<(label: QrLabelItem) => void>();
@@ -78,6 +82,7 @@ function renderLabelsView({
       onClearQrLabelSelection={() => {}}
       onRemoveQrLabel={() => {}}
       onOpenBox={() => {}}
+      onRefreshLabels={onRefreshLabels}
       profile={{
         id: 1,
         email: 'labels@example.test',
@@ -97,6 +102,7 @@ function renderLabelsView({
   return {
     view,
     onAddQrLabel,
+    onRefreshLabels,
     toolbar: view.container.querySelector('.profile-label-toolbar'),
   };
 }
@@ -220,5 +226,166 @@ describe('LabelsView toolbar', () => {
         'Aucune boîte ne correspond à la recherche et à la zone choisies.',
       ),
     ).toBeInstanceOf(HTMLElement);
+  });
+
+  it('filters boxes awaiting print with a count and localized reasons', async () => {
+    renderLabelsView({
+      boxes: [
+        makeBox(1, { to_print: true, to_print_reason: 'new_box' }),
+        makeBox(2, { to_print: true, to_print_reason: 'code_changed' }),
+        makeBox(3),
+      ],
+    });
+
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'À imprimer (2)' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /Aurelia aurita/ }),
+    );
+
+    expect(screen.getByText('Nouvelle boîte')).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText('Code changé')).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByText('Demo strain 3')).toBeNull();
+  });
+});
+
+describe('LabelsView print confirmation', () => {
+  it('asks after preparation and confirms every label with a UUID request', async () => {
+    vi.mocked(apiPost).mockClear();
+    const boxes = [
+      makeBox(1, { to_print: true, to_print_reason: 'new_box' }),
+      makeBox(2, { to_print: true, to_print_reason: 'code_changed' }),
+    ];
+    const { onRefreshLabels } = renderLabelsView({
+      boxes,
+      qrLabelSelection: boxes.map((box) => buildQrLabelItem(box)),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Oui' }));
+
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith('/api/boxes/labels/printed/', {
+        request_id: expect.stringMatching(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+        ),
+        box_ids: [1, 2],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onRefreshLabels).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
+    ).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it('searches the exception list and confirms only the checked labels', async () => {
+    vi.mocked(apiPost).mockClear();
+    renderLabelsView({
+      qrLabelSelection: [
+        buildQrLabelItem(makeBox(1)),
+        buildQrLabelItem(makeBox(2)),
+        buildQrLabelItem(makeBox(3)),
+      ],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    await userEvent.click(
+      within(question).getByRole('button', { name: 'Oui, sauf…' }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Sélectionnez les étiquettes imprimées',
+    });
+    const checkboxes = within(dialog).getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(3);
+    expect(
+      checkboxes.every((checkbox) => (checkbox as HTMLInputElement).checked),
+    ).toBe(true);
+
+    await userEvent.type(
+      within(dialog).getByRole('searchbox', {
+        name: 'Rechercher une étiquette',
+      }),
+      'Demo strain 2',
+    );
+    expect(within(dialog).getByText('ATL-AAU-1.002')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(within(dialog).queryByText('ATL-AAU-1.001')).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('checkbox', { name: /ATL-AAU-1\.002/ }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirmer la sélection' }),
+    );
+
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith('/api/boxes/labels/printed/', {
+        request_id: expect.any(String),
+        box_ids: [1, 3],
+      }),
+    );
+  });
+
+  it('does not send a request when the user answers no', async () => {
+    vi.mocked(apiPost).mockClear();
+    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Non' }));
+
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['a preparation error', { status: 'failed', reason: 'preparation' }],
+    ['a cancelled preparation', { status: 'cancelled' }],
+  ] as const)('does not ask after %s', async (_description, result) => {
+    vi.mocked(apiPost).mockClear();
+    vi.mocked(printQrLabels).mockResolvedValueOnce(result);
+    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('shows an API error and reuses its request ID when retrying', async () => {
+    vi.mocked(apiPost)
+      .mockRejectedValueOnce(new Error('request failed'))
+      .mockResolvedValueOnce({ count: 1, idempotent: false });
+    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    const yes = within(dialog).getByRole('button', { name: 'Oui' });
+    await userEvent.click(yes);
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'L’impression n’a pas pu être enregistrée. Réessayez.',
+    );
+    await userEvent.click(yes);
+
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
+    const firstPayload = vi.mocked(apiPost).mock.calls[0][1] as {
+      request_id: string;
+    };
+    const retryPayload = vi.mocked(apiPost).mock.calls[1][1] as {
+      request_id: string;
+    };
+    expect(retryPayload.request_id).toBe(firstPayload.request_id);
   });
 });

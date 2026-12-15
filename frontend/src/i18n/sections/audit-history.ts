@@ -1502,4 +1502,9 @@ export const auditHistory = {
     en: 'My actions',
     ja: '自分の操作',
   },
+  auditActionBoxLabelsPrintedText: {
+    fr: 'Impression des étiquettes confirmée par l’utilisateur',
+    en: 'Label printing confirmed by the user',
+    ja: 'ユーザーがラベルの印刷を確認しました',
+  },
 };

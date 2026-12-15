@@ -97,6 +97,7 @@ const common = {
   'react/jsx-runtime': jsxRuntime,
   './ModalPortal': { default: ({ children }) => children },
   './PolypbaseIcon': { default: PolypbaseIcon },
+  './LabelPrintConfirmationDialog': { default: () => null },
   '../hooks/useMutationDialog': {
     default: (isBusy, onClose) => ({
       dialogRef: { current: null },

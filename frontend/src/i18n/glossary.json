@@ -2388,6 +2388,60 @@
           "text_sha256": "e398e739aa6e8fd72be0403ed3ef20f5eda042447dc3d3342b1c4c2c846b3be6"
         }
       }
+    },
+    {
+      "id": "label-awaiting-print",
+      "domain": "labels",
+      "fr": "À imprimer",
+      "en": "To print",
+      "ja": "印刷対象",
+      "context": "The label-list filter for boxes whose current label should be printed or reprinted.",
+      "usage": "Use for the label-print queue state, not as a general print action.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0",
+          "text_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0",
+          "text_sha256": "62e1d41b875469aa260077dd56764df65da8c6a6088104520445d91f0f79372c"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "62e1d41b875469aa260077dd56764df65da8c6a6088104520445d91f0f79372c",
+          "text_sha256": "dcaa6edb1d49771e153c35c86d85fb7fa80a7b47b0fe4232d28dae47450492e0"
+        }
+      }
+    },
+    {
+      "id": "box-label",
+      "domain": "labels",
+      "fr": "Étiquette QR code",
+      "en": "QR code label",
+      "ja": "QRコードラベル",
+      "context": "The physical QR label printed for a tracked box.",
+      "usage": "Use for the printed box label, distinct from the queue state for labels needing print or reprint.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24",
+          "text_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24",
+          "text_sha256": "832b533a4c721b6b23e8d9a16bb2b6afe770bcda7a354a6690bc470a26d7143f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "832b533a4c721b6b23e8d9a16bb2b6afe770bcda7a354a6690bc470a26d7143f",
+          "text_sha256": "92f00b332bd612009983d7313ea833d9777d68aa44d601533a267cda72d7a28f"
+        }
+      }
     }
   ]
 }

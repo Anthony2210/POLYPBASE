@@ -35,6 +35,22 @@ const feedback = {
     '{code}: The strain name is too long for this label format.',
   qrLabelStrainNameTooLongBatch: '{code}: batch too long',
   retryLabels: 'Retry',
+  qrLabelToPrintFilter: () => 'To print (0)',
+  qrLabelReasonCodeChanged: 'Code changed',
+  qrLabelReasonNewBox: 'New box',
+  qrLabelReasonSpeciesChanged: 'Species changed',
+  qrLabelReasonStrainNameChanged: 'Strain name changed',
+  labelPrintConfirmation: () => ({
+    question: 'Were the labels printed?',
+    listTitle: 'Select printed labels',
+    confirmAll: 'Yes',
+    confirmExceptions: 'Yes, except…',
+    no: 'No',
+    search: 'Search labels',
+    confirmSelected: 'Confirm selection',
+    noMatches: 'No matches',
+    saveError: 'Try again',
+  }),
 };
 
 function resourceImage({ complete = true, valid = true } = {}) {
@@ -794,6 +810,8 @@ function componentHarness(file, api) {
     react: hooks,
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../utils/qrLabels': api,
+    '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
+    './LabelPrintConfirmationDialog': () => null,
     './ModalPortal': () => null,
     './PolypbaseIcon': () => null,
     './QrLabel': () => null,

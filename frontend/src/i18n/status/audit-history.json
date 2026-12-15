@@ -5504,5 +5504,10 @@
     "fr": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
     "en": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
     "ja": { "status": "ai", "source_sha256": "bc5e0abb0c94706c911e0a675454315d4847c4e735c105868d829220f688aa1f" }
+  },
+  "auditActionBoxLabelsPrintedText": {
+    "fr": { "status": "ai", "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b" },
+    "en": { "status": "ai", "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b" },
+    "ja": { "status": "ai", "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1" }
   }
 }

@@ -2135,6 +2135,22 @@ export default function App() {
     goBack(ADMIN_SECTION_PATHS.species);
   }
 
+  async function confirmQrLabelsPrinted(
+    boxIds: number[],
+    requestId: string,
+  ) {
+    try {
+      await apiPost('/api/boxes/labels/printed/', {
+        request_id: requestId,
+        box_ids: boxIds,
+      });
+      setRouteCollectionAttempt((attempt) => attempt + 1);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function addQrLabelToSelection(label: QrLabelItem) {
     setQrLabelSelection((current) =>
       current.some((item) => item.id === label.id)
@@ -3852,6 +3868,7 @@ export default function App() {
                     onOpenZone={openZone}
                     onOpenSpecies={openSpecies}
                     onAddQrLabel={addQrLabelToSelection}
+                    onConfirmPrintedLabels={confirmQrLabelsPrinted}
                     onBack={closeBoxPage}
                     onOpenQrLabelSelection={openQrLabelSelection}
                     confirmAction={confirmAction}
@@ -4142,6 +4159,9 @@ export default function App() {
                       qrLabelSelection={qrLabelSelection}
                       t={t}
                       onOpenBox={openBox}
+                      onRefreshLabels={() =>
+                        setRouteCollectionAttempt((attempt) => attempt + 1)
+                      }
                       onAddQrLabel={addQrLabelToSelection}
                       onClearQrLabelSelection={clearQrLabelSelection}
                       onRemoveQrLabel={removeQrLabelFromSelection}

@@ -57,6 +57,7 @@ const QrLabelModal = loadModule('components/QrLabelModal.tsx', {
   './QrLabel': { default: QrLabel },
   './ModalPortal': { default: ({ children }) => children },
   './PolypbaseIcon': { default: () => null },
+  './LabelPrintConfirmationDialog': { default: () => null },
   './box-utility-dialogs.css': {},
 }).default;
 
@@ -100,6 +101,7 @@ function renderModal(labelOverrides = {}, selectedLabels = []) {
       onAddToSelection() {},
       onClose() {},
       onViewSelection() {},
+      onConfirmPrintedLabels: async () => true,
     }),
   );
 }

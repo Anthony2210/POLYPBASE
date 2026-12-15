@@ -100,6 +100,7 @@ const client = {
   apiGetResource() {
     throw new Error('Render tests must not request API resources');
   },
+  apiPost: async () => ({ count: 0, idempotent: false }),
 };
 const qrLabels = evaluate(
   read('utils/qrLabels.ts'),
@@ -145,6 +146,8 @@ const labelsImports = (hooks, api) => ({
     Printer: EmptyIcon,
   },
   '../utils/qrLabels': api,
+  '../api/client': client,
+  './LabelPrintConfirmationDialog': { default: () => null },
   './BoxTrackingPreview': {
     default: ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
@@ -199,6 +202,7 @@ function labelsProps(language, selectedCount) {
     onRemoveQrLabel() {},
     onClearQrLabelSelection() {},
     onOpenBox() {},
+    onRefreshLabels() {},
   };
 }
 
@@ -228,6 +232,7 @@ function labelsHarness(api = qrLabels) {
     useMemo(factory) {
       return factory();
     },
+    useEffect() {},
   };
   const View = evaluate(labelsSource, labelsImports(hooks, api)).default;
   return {

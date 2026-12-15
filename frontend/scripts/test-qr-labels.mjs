@@ -170,6 +170,8 @@ function renderLabelsSelection(selected, total) {
         ),
       ),
     './ModalPortal': ({ children }) => children,
+    './LabelPrintConfirmationDialog': () => null,
+    '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
     './PageLoader': () => null,
   };
   vm.runInNewContext(outputText, {
@@ -196,6 +198,22 @@ function renderLabelsSelection(selected, total) {
     qrLabelNoEligibleBoxes: 'Aucune boîte',
     qrLabelNoMatches: 'Aucun résultat',
     qrLabelNoResultsToAdd: 'Aucun résultat à ajouter',
+    qrLabelToPrintFilter: (count) => `À imprimer (${count})`,
+    qrLabelReasonCodeChanged: 'Code changé',
+    qrLabelReasonNewBox: 'Nouvelle boîte',
+    qrLabelReasonSpeciesChanged: 'Espèce changée',
+    qrLabelReasonStrainNameChanged: 'Nom de souche changé',
+    labelPrintConfirmation: () => ({
+      question: 'Les étiquettes sont-elles bien imprimées ?',
+      listTitle: 'Sélectionnez les étiquettes imprimées',
+      confirmAll: 'Oui',
+      confirmExceptions: 'Oui, sauf…',
+      no: 'Non',
+      search: 'Rechercher une étiquette',
+      confirmSelected: 'Confirmer la sélection',
+      noMatches: 'Aucune correspondance',
+      saveError: 'Réessayez',
+    }),
     qrLabelRemove: 'Retirer',
     qrLabelPrintCount: (count) => `Imprimer ${count}`,
     qrLabelRemoveBox: (code) => `Retirer ${code}`,
@@ -1022,7 +1040,7 @@ test('search and zone filters limit results and bulk add without clearing select
   assert.match(labelsViewSource, /groupLabelBoxes\(labelBoxes\)/);
   assert.match(
     labelsViewSource,
-    /filterLabelBoxes\(eligibleLabelBoxes, zoneFilter, normalizedLabelSearch\)/,
+    /filterLabelBoxes\(\s*toPrintOnly[\s\S]*?: eligibleLabelBoxes,\s*zoneFilter,\s*normalizedLabelSearch,\s*\)/,
   );
   assert.match(
     labelsViewSource,

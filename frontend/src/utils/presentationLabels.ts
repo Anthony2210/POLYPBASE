@@ -76,6 +76,20 @@ export function getProfileLabels(t: Translator) {
   };
 }
 
+export function getLabelPrintConfirmationCopy(t: Translator) {
+  return {
+    question: t('qrLabelPrintConfirmationQuestion'),
+    listTitle: t('qrLabelPrintConfirmationListTitle'),
+    confirmAll: t('creationContinueYes'),
+    confirmExceptions: t('qrLabelPrintConfirmationExcept'),
+    no: t('creationContinueNo'),
+    search: t('qrLabelPrintConfirmationSearch'),
+    confirmSelected: t('qrLabelPrintConfirmationConfirmSelected'),
+    noMatches: t('qrLabelPrintConfirmationNoMatches'),
+    saveError: t('qrLabelPrintConfirmationError'),
+  };
+}
+
 export function getLabelsViewLabels(t: Translator) {
   const { language } = t;
   return {
@@ -103,6 +117,13 @@ export function getLabelsViewLabels(t: Translator) {
     qrLabelNoEligibleBoxes: t('qrLabelNoEligibleBoxes'),
     qrLabelNoMatches: t('qrLabelNoMatches'),
     qrLabelNoResultsToAdd: t('qrLabelNoResultsToAdd'),
+    qrLabelToPrintFilter: (count: number) =>
+      t('qrLabelToPrintFilter').replace('{count}', String(count)),
+    qrLabelReasonCodeChanged: t('qrLabelReasonCodeChanged'),
+    qrLabelReasonNewBox: t('createBoxNew'),
+    qrLabelReasonSpeciesChanged: t('qrLabelReasonSpeciesChanged'),
+    qrLabelReasonStrainNameChanged: t('qrLabelReasonStrainNameChanged'),
+    labelPrintConfirmation: () => getLabelPrintConfirmationCopy(t),
     qrLabelPrintCount: (count: number) =>
       t('qrLabelPrintCount').replace('{count}', String(count)),
     qrLabelSearchTitle: t('qrLabelSearchTitle'),
