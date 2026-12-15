@@ -914,4 +914,65 @@ describe('AuditJournalView', () => {
       expect(document.querySelector('[aria-busy="true"]')).toBeNull();
     });
   });
+
+  it('uses the 3-column personal row layout without author or white card wrapper, and formats French decimals with commas', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'institution_temperature_thresholds_updated',
+            group: 'environment',
+            sentence_key:
+              'auditActionInstitutionTemperatureThresholdsUpdatedText',
+            facts: {},
+            box: null,
+            location: null,
+            details: {
+              temperature_watch_threshold_c: { before: '1.5', after: '1.9' },
+              temperature_out_threshold_c: 0.5,
+            },
+          }),
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="personal"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = await screen.findByRole('listitem');
+    expect(container.querySelector('.admin-audit-page-body')).toBeNull();
+    expect(
+      row.querySelector('article.admin-audit-row.is-personal'),
+    ).toBeTruthy();
+    expect(row.querySelector('.admin-audit-author')).toBeNull();
+    expect(row.textContent).toContain('1,5');
+    expect(row.textContent).toContain('1,9');
+    expect(row.textContent).toContain('0,5 °C');
+  });
+
+  it('wraps Administration > History rows inside the white .admin-audit-page-body card', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
+
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByRole('listitem');
+    const card = container.querySelector('.admin-audit-page-body');
+    expect(card).toBeTruthy();
+    expect(card?.querySelector('.admin-audit-stream')).toBeTruthy();
+  });
 });

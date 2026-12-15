@@ -1,6 +1,7 @@
 import type { TranslationKey, Translator } from '../i18n';
 import type { MeasurementCorrectionHandle, PlannedWeekday } from '../types';
 import { auditActionCatalogue } from './auditActionCatalogue.generated';
+import { getDecimalSeparator } from './temperatureThresholds';
 import { formatWeekdayName } from './weekday';
 
 export type JournalScalar = string | number | boolean | null;
@@ -183,6 +184,7 @@ const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {
 };
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DECIMAL_NUMBER_PATTERN = /^-?\d+\.\d+$/;
 
 const IMPLICIT_DETAIL_FIELDS_BY_ACTION: Record<string, ReadonlySet<string>> = {
   box_planned_weekday_updated: new Set(['planned_weekday']),
@@ -589,8 +591,14 @@ export function formatJournalScalar(
     }
   }
   if (typeof value === 'number') {
-    const text = String(value);
-    if (field === 'temperature_c' || field === 'temperature_consigne') {
+    const separator = getDecimalSeparator(locale);
+    const text = String(value).replace('.', separator);
+    if (
+      field === 'temperature_c' ||
+      field === 'temperature_consigne' ||
+      field === 'temperature_watch_threshold_c' ||
+      field === 'temperature_out_threshold_c'
+    ) {
       return `${text} °C`;
     }
     if (field === 'salinite_psu') {
@@ -602,6 +610,10 @@ export function formatJournalScalar(
     return text;
   }
   const normalized = value.trim();
+  if (DECIMAL_NUMBER_PATTERN.test(normalized)) {
+    const separator = getDecimalSeparator(locale);
+    return normalized.replace('.', separator);
+  }
   const statusKey = STATUS_VALUE_KEYS[normalized.toLowerCase()];
   if (
     statusKey &&

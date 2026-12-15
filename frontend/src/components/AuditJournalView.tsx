@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -291,9 +291,7 @@ function JournalRow({
     >
       <article
         className={
-          mode === 'admin'
-            ? 'admin-audit-row'
-            : `admin-audit-row ${styles.rowPersonal}`
+          mode === 'admin' ? 'admin-audit-row' : 'admin-audit-row is-personal'
         }
       >
         <time
@@ -526,10 +524,8 @@ function TypeFilterDropdown({
         : getJournalShortcutLabel(selectedShortcut, t);
 
   return (
-    <div className={styles.filterGroup}>
-      <span className={styles.filterLabel} id={labelId}>
-        {t('auditMetaType')}
-      </span>
+    <div className={styles.typeField}>
+      <span id={labelId}>{t('auditMetaType')}</span>
       <button
         ref={anchorRef}
         type="button"
@@ -913,12 +909,105 @@ export default function AuditJournalView({
     all: t('auditJournalPeriodAll'),
     custom: t('auditJournalPeriodCustom'),
   };
-  const selectedPersonLabel = filters.person || t('auditJournalAllPeople');
-  const selectedPeriodLabel = periodLabels[filters.period];
   const filtersActive = hasActiveJournalFilters(filters, mode);
   const isInitialLoading = isLoading && !hasLoadedOnce;
   const isRefreshing = isLoading && hasLoadedOnce;
   const dayListClass = `admin-audit-list ${styles.dayList}`;
+
+  const bodyContent = isInitialLoading ? (
+    <LoadingState label={t('loading')} shape="row" count={6} />
+  ) : error && !hasLoadedOnce ? (
+    <InlineError
+      title={t('auditJournalErrorTitle')}
+      message={error}
+      onRetry={() => setRetryToken((value) => value + 1)}
+      retryLabel={t('commonRetry')}
+      isRetrying={isLoading}
+    />
+  ) : dayGroups.length > 0 ? (
+    <ListRefreshIndicator
+      isRefreshing={isRefreshing}
+      label={t('auditJournalRefreshing')}
+    >
+      <div className="admin-audit-stream">
+        {dayGroups.map((group) => (
+          <section className="admin-audit-day-group" key={group.key}>
+            <h3 className={styles.dayHeading}>
+              <span>{group.label}</span>
+              <span className={styles.dayCount}>
+                {group.count === 1
+                  ? t('auditJournalDayCountOne')
+                  : t('auditJournalDayCountMany').replace(
+                      '{count}',
+                      String(group.count),
+                    )}
+              </span>
+            </h3>
+            {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
+            <ul className={dayListClass} role="list">
+              {group.entries.map((entry, index) => (
+                <JournalRow
+                  key={getJournalEntryKey(entry, index)}
+                  entry={entry}
+                  locale={locale}
+                  mode={mode}
+                  onEditMeasurement={onEditMeasurement}
+                  onOpenBoxByCode={onOpenBoxByCode}
+                  t={t}
+                  timeZone={responseTimeZone}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {hasMore && nextCursor ? (
+        <div className={styles.pagination}>
+          {loadMoreError ? (
+            <InlineError
+              compact
+              title={t('auditJournalErrorTitle')}
+              message={loadMoreError}
+              onRetry={() => void handleLoadMore()}
+              retryLabel={t('commonRetry')}
+              isRetrying={isLoadingMore}
+            />
+          ) : null}
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={isLoadingMore}
+            onClick={() => void handleLoadMore()}
+          >
+            {isLoadingMore ? t('loading') : t('auditJournalLoadOlder')}
+          </button>
+        </div>
+      ) : null}
+    </ListRefreshIndicator>
+  ) : (
+    <ListRefreshIndicator
+      isRefreshing={isRefreshing}
+      label={t('auditJournalRefreshing')}
+    >
+      <EmptyState
+        variant={filtersActive ? 'filtered' : 'empty'}
+        title={
+          filtersActive
+            ? t('auditJournalFilteredEmptyTitle')
+            : t('adminAuditEmpty')
+        }
+        action={
+          filtersActive
+            ? {
+                label: t('overviewResetFilters'),
+                onClick: handleResetFilters,
+              }
+            : null
+        }
+      />
+    </ListRefreshIndicator>
+  );
 
   return (
     <div className={styles.root}>
@@ -987,47 +1076,26 @@ export default function AuditJournalView({
           ) : undefined
         }
       >
-        <div className={`${styles.filterGroup} ${styles.searchSlot}`}>
-          <label className={styles.filterLabel} htmlFor={searchInputId}>
-            {t('auditJournalSearchLabel')}
-          </label>
-          <div className={styles.searchField}>
-            <span className={styles.searchIcon} aria-hidden="true">
-              <Search size={16} />
-            </span>
-            <input
-              id={searchInputId}
-              className={styles.searchInput}
-              type="search"
-              maxLength={200}
-              value={filters.search}
-              placeholder={
-                mode === 'admin'
-                  ? t('auditJournalSearchPlaceholder')
-                  : t('auditJournalPersonalSearchPlaceholder')
-              }
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  search: event.target.value,
-                }))
-              }
-            />
-            {filters.search ? (
-              <button
-                type="button"
-                className={styles.searchClear}
-                aria-label={t('searchClear')}
-                onClick={() => {
-                  setFilters((current) => ({ ...current, search: '' }));
-                  setDebouncedSearch('');
-                }}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <label htmlFor={searchInputId}>
+          <span>{t('auditJournalSearchLabel')}</span>
+          <input
+            id={searchInputId}
+            type="search"
+            maxLength={200}
+            value={filters.search}
+            placeholder={
+              mode === 'admin'
+                ? t('auditJournalSearchPlaceholder')
+                : t('auditJournalPersonalSearchPlaceholder')
+            }
+            onChange={(event) =>
+              setFilters((current) => ({
+                ...current,
+                search: event.target.value,
+              }))
+            }
+          />
+        </label>
 
         <TypeFilterDropdown
           selectedShortcut={filters.shortcut}
@@ -1040,70 +1108,50 @@ export default function AuditJournalView({
         />
 
         {mode === 'admin' ? (
-          <div className={styles.filterGroup}>
-            <label className={styles.filterLabel} htmlFor={personSelectId}>
-              {t('auditJournalFilterPerson')}
-            </label>
-            <span className={styles.selectShell}>
-              <span className={styles.selectDisplay} aria-hidden="true">
-                <span className={styles.selectValue}>
-                  {selectedPersonLabel}
-                </span>
-                <PolypbaseIcon name="chevron-down" size={14} />
-              </span>
-              <select
-                id={personSelectId}
-                className={styles.nativeSelectOverlay}
-                value={filters.person}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    person: event.target.value,
-                  }))
-                }
-              >
-                <option value="">{t('auditJournalAllPeople')}</option>
-                {peopleOptions.map((person) => (
-                  <option key={person.name} value={person.name}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </div>
-        ) : null}
-
-        <div className={styles.filterGroup}>
-          <label className={styles.filterLabel} htmlFor={periodSelectId}>
-            {t('auditJournalFilterPeriod')}
-          </label>
-          <span className={styles.selectShell}>
-            <span className={styles.selectDisplay} aria-hidden="true">
-              <span className={styles.selectValue}>{selectedPeriodLabel}</span>
-              <PolypbaseIcon name="chevron-down" size={14} />
-            </span>
+          <label htmlFor={personSelectId}>
+            <span>{t('auditJournalFilterPerson')}</span>
             <select
-              id={periodSelectId}
-              className={styles.nativeSelectOverlay}
-              value={filters.period}
-              onChange={(event) => {
-                const nextPeriod = event.target.value as JournalPeriod;
+              id={personSelectId}
+              value={filters.person}
+              onChange={(event) =>
                 setFilters((current) => ({
                   ...current,
-                  period: nextPeriod,
-                  from: nextPeriod === 'custom' ? current.from : '',
-                  to: nextPeriod === 'custom' ? current.to : '',
-                }));
-              }}
+                  person: event.target.value,
+                }))
+              }
             >
-              <option value="7d">{periodLabels['7d']}</option>
-              <option value="30d">{periodLabels['30d']}</option>
-              <option value="this_month">{periodLabels.this_month}</option>
-              <option value="all">{periodLabels.all}</option>
-              <option value="custom">{periodLabels.custom}</option>
+              <option value="">{t('auditJournalAllPeople')}</option>
+              {peopleOptions.map((person) => (
+                <option key={person.name} value={person.name}>
+                  {person.name}
+                </option>
+              ))}
             </select>
-          </span>
-        </div>
+          </label>
+        ) : null}
+
+        <label htmlFor={periodSelectId}>
+          <span>{t('auditJournalFilterPeriod')}</span>
+          <select
+            id={periodSelectId}
+            value={filters.period}
+            onChange={(event) => {
+              const nextPeriod = event.target.value as JournalPeriod;
+              setFilters((current) => ({
+                ...current,
+                period: nextPeriod,
+                from: nextPeriod === 'custom' ? current.from : '',
+                to: nextPeriod === 'custom' ? current.to : '',
+              }));
+            }}
+          >
+            <option value="7d">{periodLabels['7d']}</option>
+            <option value="30d">{periodLabels['30d']}</option>
+            <option value="this_month">{periodLabels.this_month}</option>
+            <option value="all">{periodLabels.all}</option>
+            <option value="custom">{periodLabels.custom}</option>
+          </select>
+        </label>
       </FilterBar>
 
       {error && hasLoadedOnce && lastLoadedAt ? (
@@ -1116,99 +1164,10 @@ export default function AuditJournalView({
         />
       ) : null}
 
-      {isInitialLoading ? (
-        <LoadingState label={t('loading')} shape="row" count={6} />
-      ) : error && !hasLoadedOnce ? (
-        <InlineError
-          title={t('auditJournalErrorTitle')}
-          message={error}
-          onRetry={() => setRetryToken((value) => value + 1)}
-          retryLabel={t('commonRetry')}
-          isRetrying={isLoading}
-        />
-      ) : dayGroups.length > 0 ? (
-        <ListRefreshIndicator
-          isRefreshing={isRefreshing}
-          label={t('auditJournalRefreshing')}
-        >
-          <div className="admin-audit-stream">
-            {dayGroups.map((group) => (
-              <section className="admin-audit-day-group" key={group.key}>
-                <h3 className={styles.dayHeading}>
-                  <span>{group.label}</span>
-                  <span className={styles.dayCount}>
-                    {group.count === 1
-                      ? t('auditJournalDayCountOne')
-                      : t('auditJournalDayCountMany').replace(
-                          '{count}',
-                          String(group.count),
-                        )}
-                  </span>
-                </h3>
-                {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
-                <ul className={dayListClass} role="list">
-                  {group.entries.map((entry, index) => (
-                    <JournalRow
-                      key={getJournalEntryKey(entry, index)}
-                      entry={entry}
-                      locale={locale}
-                      mode={mode}
-                      onEditMeasurement={onEditMeasurement}
-                      onOpenBoxByCode={onOpenBoxByCode}
-                      t={t}
-                      timeZone={responseTimeZone}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-
-          {hasMore && nextCursor ? (
-            <div className={styles.pagination}>
-              {loadMoreError ? (
-                <InlineError
-                  compact
-                  title={t('auditJournalErrorTitle')}
-                  message={loadMoreError}
-                  onRetry={() => void handleLoadMore()}
-                  retryLabel={t('commonRetry')}
-                  isRetrying={isLoadingMore}
-                />
-              ) : null}
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={isLoadingMore}
-                onClick={() => void handleLoadMore()}
-              >
-                {isLoadingMore ? t('loading') : t('auditJournalLoadOlder')}
-              </button>
-            </div>
-          ) : null}
-        </ListRefreshIndicator>
+      {mode === 'admin' ? (
+        <div className="admin-audit-page-body">{bodyContent}</div>
       ) : (
-        <ListRefreshIndicator
-          isRefreshing={isRefreshing}
-          label={t('auditJournalRefreshing')}
-        >
-          <EmptyState
-            variant={filtersActive ? 'filtered' : 'empty'}
-            title={
-              filtersActive
-                ? t('auditJournalFilteredEmptyTitle')
-                : t('adminAuditEmpty')
-            }
-            action={
-              filtersActive
-                ? {
-                    label: t('overviewResetFilters'),
-                    onClick: handleResetFilters,
-                  }
-                : null
-            }
-          />
-        </ListRefreshIndicator>
+        bodyContent
       )}
     </div>
   );

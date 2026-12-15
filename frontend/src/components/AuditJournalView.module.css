@@ -28,104 +28,13 @@
       ) minmax(150px, 0.75fr);
   }
 
-  .searchSlot {
+  .typeField {
+    display: grid;
     min-inline-size: 0;
-  }
-
-  .searchField {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .searchIcon {
-    position: absolute;
-    inset-inline-start: var(--space-3);
-    display: inline-flex;
-    color: var(--color-muted);
-    pointer-events: none;
-  }
-
-  .searchInput {
-    padding-inline: var(--space-8);
-    font-size: var(--font-size-ui-090);
-  }
-
-  .searchInput::-webkit-search-cancel-button {
-    appearance: none;
-  }
-
-  .searchClear {
-    position: absolute;
-    inset-inline-end: var(--space-1);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: var(--control-height-base);
-    min-block-size: var(--control-height-base);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-muted);
-    cursor: pointer;
-  }
-
-  .searchClear:hover,
-  .searchClear:focus-visible {
-    color: var(--color-ink);
-    background: var(--color-surface-subtle);
-  }
-
-  .filterGroup {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
-    min-inline-size: 0;
-  }
-
-  .filterLabel {
     color: var(--color-muted);
     font-size: var(--font-size-ui-076);
     font-weight: var(--font-weight-bold-strong);
-  }
-
-  .selectShell {
-    position: relative;
-    display: flex;
-    align-items: center;
-    inline-size: 100%;
-    min-block-size: var(--control-height);
-    padding-inline: var(--space-3);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    color: var(--color-ink);
-  }
-
-  .selectShell:hover {
-    border-color: var(--color-line-strong);
-  }
-
-  .selectShell:has(.nativeSelectOverlay:focus-visible) {
-    border-color: var(--color-primary);
-    box-shadow: var(--shadow-focus);
-  }
-
-  .selectDisplay {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    inline-size: 100%;
-    min-inline-size: 0;
-    font-family: var(--font-body);
-    font-size: var(--font-size-ui-088);
-    color: var(--color-ink);
-  }
-
-  .selectDisplay svg {
-    flex: none;
-    color: var(--color-muted);
   }
 
   .selectValue {
@@ -133,28 +42,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .nativeSelectOverlay {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: var(--control-height-base);
-    padding: 0;
-    font-family: var(--font-body);
-    font-size: var(--font-size-ui-088);
-    color: inherit;
-    background: transparent;
-    border: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .nativeSelectOverlay option {
-    font-family: var(--font-body);
-    font-size: var(--font-size-ui-084);
-    font-weight: var(--font-weight-regular);
   }
 
   .typeTrigger {
@@ -165,13 +52,12 @@
     inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--control-height);
-    padding-inline: var(--space-3);
+    padding: 0 var(--space-3);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--color-ink);
-    font-family: var(--font-body);
-    font-size: var(--font-size-ui-088);
+    font: inherit;
     text-align: start;
     cursor: pointer;
   }
@@ -379,10 +265,6 @@
     list-style: none;
   }
 
-  .rowPersonal {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
-  }
-
   .actionLabel {
     font-weight: var(--font-weight-semibold);
   }
@@ -557,20 +439,12 @@
     .typeOption {
       min-block-size: var(--control-height-base);
     }
-
-    .nativeSelectOverlay {
-      font-size: var(--font-size-mobile-input);
-    }
   }
 
   @media (max-width: 759px) {
     .filterFields,
     .filterFieldsAdmin {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .rowPersonal {
-      grid-template-columns: 48px minmax(0, 1fr) auto;
     }
   }
 }
