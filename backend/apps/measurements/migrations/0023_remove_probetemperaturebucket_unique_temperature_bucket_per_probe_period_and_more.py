@@ -83,6 +83,61 @@ def noop(apps, schema_editor):
     pass
 
 
+def add_assignment_foreign_key(apps, schema_editor):
+    bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(
+            'ALTER TABLE "measurements_probetemperaturebucket" '
+            'ADD CONSTRAINT "probe_bucket_assignment_fk" '
+            'FOREIGN KEY ("location_assignment_id") '
+            'REFERENCES "measurements_probelocationassignment" ("id") '
+            "NOT VALID"
+        )
+        return
+    field = models.ForeignKey(
+        blank=True,
+        null=True,
+        on_delete=django.db.models.deletion.PROTECT,
+        related_name="temperature_buckets",
+        to=apps.get_model("measurements", "ProbeLocationAssignment"),
+    )
+    field.set_attributes_from_name("location_assignment")
+    field.model = bucket
+    schema_editor.add_field(bucket, field)
+
+
+def remove_assignment_foreign_key(apps, schema_editor):
+    bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(
+            'ALTER TABLE "measurements_probetemperaturebucket" '
+            'DROP CONSTRAINT "probe_bucket_assignment_fk"'
+        )
+        schema_editor.execute(
+            'ALTER TABLE "measurements_probetemperaturebucket" '
+            'DROP COLUMN "location_assignment_id"'
+        )
+        return
+    field = models.ForeignKey(
+        blank=True,
+        null=True,
+        on_delete=django.db.models.deletion.PROTECT,
+        related_name="temperature_buckets",
+        to=apps.get_model("measurements", "ProbeLocationAssignment"),
+    )
+    field.set_attributes_from_name("location_assignment")
+    bucket.add_to_class("location_assignment", field)
+    schema_editor.remove_field(bucket, field)
+
+
+def validate_assignment_foreign_key(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(
+            'ALTER TABLE "measurements_probetemperaturebucket" '
+            'VALIDATE CONSTRAINT "probe_bucket_assignment_fk"'
+        )
+
+
 class Migration(migrations.Migration):
     atomic = False
 
@@ -91,16 +146,27 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
-            model_name="probetemperaturebucket",
-            name="location_assignment",
-            field=models.ForeignKey(
-                blank=True,
-                null=True,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="temperature_buckets",
-                to="measurements.probelocationassignment",
-            ),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(
+                    add_assignment_foreign_key,
+                    remove_assignment_foreign_key,
+                ),
+                migrations.RunPython(validate_assignment_foreign_key, noop),
+            ],
+            state_operations=[
+                migrations.AddField(
+                    model_name="probetemperaturebucket",
+                    name="location_assignment",
+                    field=models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="temperature_buckets",
+                        to="measurements.probelocationassignment",
+                    ),
+                ),
+            ],
         ),
         migrations.SeparateDatabaseAndState(
             database_operations=[
