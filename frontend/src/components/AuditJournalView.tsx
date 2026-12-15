@@ -45,7 +45,7 @@ import {
   translateSafe,
 } from '../utils/auditJournal';
 import { followEntityLink } from '../utils/entityLink';
-import { fillTemplate } from '../utils/auditPresentation';
+import { fillTemplate } from '../utils/template';
 import { getErrorMessage } from '../utils/errors';
 import { RowActionMenu } from './RowActionMenu';
 import styles from './AuditJournalView.module.css';
