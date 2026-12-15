@@ -334,6 +334,11 @@ urlpatterns = [
     ),
     path("boxes/<int:box_id>/scan/", BoxScanAPIView.as_view(), name="api_box_scan"),
     path(
+        "boxes/global/<uuid:global_id>/scan/",
+        BoxScanAPIView.as_view(),
+        name="api_box_global_scan",
+    ),
+    path(
         "boxes/<int:box_id>/access/",
         BoxAccessAPIView.as_view(),
         name="api_box_access",

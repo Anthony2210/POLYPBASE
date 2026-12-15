@@ -51,7 +51,10 @@ class LegacyMovementSeverityTests(DataHealthTestCase):
         self.assertEqual(code, 0)
         self.assertEqual(report["summary"]["status"], "OK")
         self.assertEqual(report["summary"]["failing"], 0)
-        self.assertEqual(report["summary"]["warnings"], 2)
+        self.assertEqual(report["summary"]["warnings"], 3)
+        missing_id = self.check(report, "box_without_global_id")
+        self.assertEqual(missing_id["severity"], "warning")
+        self.assertEqual(missing_id["examples"], [self.box.pk])
         for name in ("unclassified_movements", "legacy_movement_without_audit"):
             result = self.check(report, name)
             self.assertEqual(result["severity"], "warning")
@@ -64,7 +67,8 @@ class LegacyMovementSeverityTests(DataHealthTestCase):
         self.assertIn("WARN legacy_movement_without_audit: count=1", out)
         self.assertNotIn("FAIL ", out)
         self.assertIn("check_data_health: OK (", out)
-        self.assertIn("2 warning(s)", out)
+        self.assertIn("WARN box_without_global_id: count=1", out)
+        self.assertIn("3 warning(s)", out)
 
     def test_classified_movement_without_audit_still_fails(self):
         movement = self._consistent_move(BoxMovement.Kind.ORDINARY)

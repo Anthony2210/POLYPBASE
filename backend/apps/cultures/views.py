@@ -31,7 +31,7 @@ def _qr_scan_url(request, box):
         and not parsed_url.username
         and not parsed_url.password
     ):
-        return f"{public_base_url.rstrip('/')}/bac/{box.id}/"
+        return qr.box_scan_url(box, public_base_url=public_base_url)
 
     return qr.box_scan_url(box)
 
@@ -41,6 +41,13 @@ def _qr_scan_url(request, box):
 def scan_box(request, box_id):
     """Hand off the numeric ID; React supplies context to the authorized scan API."""
     return redirect(f"/?scan_box={box_id}")
+
+
+@never_cache
+@login_required
+def scan_global_box(request, global_id):
+    """Defer resolution until the SPA can send its active institution."""
+    return redirect(f"/?scan_global_box={global_id}")
 
 
 @never_cache

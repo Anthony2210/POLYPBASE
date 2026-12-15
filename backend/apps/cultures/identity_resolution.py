@@ -64,6 +64,21 @@ def resolve_box_identity(queryset, pk):
     return get_object_or_404(queryset, pk=targets[pk])
 
 
+def resolve_box_global_id(queryset, global_id):
+    """Resolve a Global ID through explicit merges in the authorized queryset."""
+    representations = queryset.filter(global_identity_id=global_id)
+    live = representations.filter(merged_into__isnull=True).first()
+    if live is not None:
+        return live
+
+    sources = set(representations.values_list("pk", flat=True))
+    resolved = canonical_box_ids(queryset, sources)
+    targets = set(resolved.values())
+    if len(targets) != 1 or len(resolved) != len(sources):
+        raise Http404("No Box matches the given query.")
+    return get_object_or_404(queryset, pk=targets.pop())
+
+
 def _resolve_box_local_id_targets(queryset, codes):
     """Map exact current/previous/registered Local IDs to authorized terminal IDs.
 

@@ -372,6 +372,30 @@ def check_unlinked_box_identity(*, organization_id, example_limit):
     )
 
 
+def check_ownership_identity_mismatch(*, organization_id, example_limit):
+    """SQL equivalent of the identity comparison in verify_ownership_chain."""
+    episodes = BoxOwnershipEpisode.objects.all()
+    if organization_id is not None:
+        episodes = episodes.filter(organization_id=organization_id)
+    chain_missing = Q(identity__box_identity__isnull=True)
+    box_missing = Q(local_box__global_identity__isnull=True)
+    matching = Q(local_box__global_identity_id=F("identity__box_identity_id"))
+    mismatches = episodes.filter(
+        (chain_missing & ~box_missing)
+        | (box_missing & ~chain_missing)
+        | (~chain_missing & ~box_missing & ~matching)
+    )
+    return _ids("identity_mismatch", mismatches, example_limit, severity=WARNING)
+
+
+def check_box_without_global_id(*, organization_id, example_limit):
+    """Report unmerged boxes that still use numeric QR links, without assigning IDs."""
+    legacy_boxes = _boxes(organization_id).filter(
+        merged_into__isnull=True, global_identity__isnull=True
+    )
+    return _ids("box_without_global_id", legacy_boxes, example_limit, severity=WARNING)
+
+
 ENGINE_CHECKS = (
     check_active_box_without_location,
     check_box_location_pointer_inconsistency,
@@ -381,6 +405,8 @@ ENGINE_CHECKS = (
     check_lineage_cycle,
     check_merge_cycle,
     check_unlinked_box_identity,
+    check_ownership_identity_mismatch,
+    check_box_without_global_id,
 )
 
 

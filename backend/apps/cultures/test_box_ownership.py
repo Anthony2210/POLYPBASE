@@ -51,19 +51,20 @@ class BoxOwnershipTestCase(TestCase):
         )
         cls.zone_a = ThermalZone.objects.create(organization=cls.org_a, name="Tank A")
         cls.a1 = cls.box(cls.org_a, "OWN-A.001", zone=cls.zone_a)
-        cls.b1 = cls.box(cls.org_b, "OWN-B.001")
-        cls.c1 = cls.box(cls.org_c, "OWN-C.001")
+        cls.b1 = cls.box(cls.org_b, "OWN-B.001", global_identity=cls.a1.global_identity)
+        cls.c1 = cls.box(cls.org_c, "OWN-C.001", global_identity=cls.a1.global_identity)
         cls.a2 = cls.box(cls.org_a, "OWN-A.002")
 
     @classmethod
-    def box(cls, organization, code, zone=None):
+    def box(cls, organization, code, zone=None, global_identity=None):
         return Box.objects.create(
             organization=organization,
             strain=cls.strain,
             global_code=code,
             box_number=code.rsplit(".", 1)[-1],
             thermal_zone=zone,
-            global_identity=new_box_global_identity(
+            global_identity=global_identity
+            or new_box_global_identity(
                 BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
             ),
         )
@@ -156,13 +157,28 @@ class ChainTests(BoxOwnershipTestCase):
     def test_return_to_a_appends_new_representation_without_overwriting_a1(self):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         b1 = self.succeed(a1, self.org_b, self.b1)
-        a2 = self.succeed(b1, self.org_a, self.a2)
+        returned_box = Box.objects.create(
+            organization=self.org_a,
+            strain=self.strain,
+            global_code="OWN-A.003",
+            box_number="003",
+        )
+        # One unmerged row per institution can hold the Global ID. Keep the
+        # first episode on its historical row and retire that row in this fixture.
+        Box.objects.filter(pk=self.a1.pk).update(
+            merged_into=returned_box, status=Box.Status.INACTIVE, thermal_zone=None
+        )
+        Box.objects.filter(pk=returned_box.pk).update(
+            global_identity_id=self.a1.global_identity_id
+        )
+        returned_box.refresh_from_db()
+        a2 = self.succeed(b1, self.org_a, returned_box)
         a1 = self.refresh(a1)
         self.assertEqual((a1.local_box_id, a1.sequence), (self.a1.pk, 1))
         self.assertIsNotNone(a1.ended_at)
         self.assertEqual(
             (a2.local_box_id, a2.sequence, a2.organization_id),
-            (self.a2.pk, 3, self.org_a.pk),
+            (returned_box.pk, 3, self.org_a.pk),
         )
         self.assertEqual(verify_ownership_chain(a1.identity), [])
         self.assertEqual(self.a1.ownership_episode.pk, a1.pk)
@@ -417,7 +433,8 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
         self.assertEqual(verify_ownership_chain(identity), ["identity_without_episode"])
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         # A technical SQL writer bypassing Box.save is detected, never repaired.
-        Box.objects.filter(pk=self.a1.pk).update(organization=self.org_b)
+        other = Organization.objects.create(name="Institution D", slug="own-d")
+        Box.objects.filter(pk=self.a1.pk).update(organization=other)
         self.assertIn(
             "representation_institution_mismatch", verify_ownership_chain(a1.identity)
         )

@@ -150,7 +150,7 @@
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [
         {"scope": "BoxAccessAPIView.post", "operation": "create", "fingerprint": "78cffc9c402b036b1b3908a8ca477f081b6c5df644082de27cb240fbd291335d", "count": 1},
-        {"scope": "BoxScanAPIView.post", "operation": "create", "fingerprint": "e1d548bf24ee45a81c0d408f7f999e7ca57c884f90b0ac0629aa03bf97fbdcd6", "count": 1},
+        {"scope": "BoxScanAPIView.post", "operation": "create", "fingerprint": "959c3d4eae6f42d7c0cc24e5948424eb7cf0d8a731717a03c881d47b79d8116d", "count": 1},
         {"scope": "ProbeCreateAPIView.perform_create", "operation": "create", "fingerprint": "2441894385fbbdd00624ce4b254feff8d588c32dfd4e68e6429721a2cc39924c", "count": 1},
         {"scope": "ThermalZoneDetailAPIView.perform_update", "operation": "create", "fingerprint": "5569f9cbd51322eb8de20183fcc67f1feb7399adff35105887e9f253b53b3231", "count": 1},
         {"scope": "ThermalZoneListCreateAPIView.perform_create", "operation": "create", "fingerprint": "550d61ef12dcbdc5be12492f467c8aa44d29be74f68a2b6a64f44470e663b009", "count": 1},

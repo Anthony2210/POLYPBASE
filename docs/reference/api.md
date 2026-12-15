@@ -95,6 +95,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/automatic/strains/` | `GET` | `apps.cultures.api_views.AutomaticBoxStrainOptionsAPIView` |
 | `/api/boxes/by-code/<path:code>/` | `GET` | `apps.cultures.api_views.BoxDetailByCodeAPIView` |
 | `/api/boxes/global/<uuid:global_id>/` | `GET` | `apps.cultures.api_views.BoxGlobalIdResolveAPIView` |
+| `/api/boxes/global/<uuid:global_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |
 | `/api/boxes/planned-weekday/bulk/` | `POST` | `apps.cultures.api_views.BoxBulkPlannedWeekdayAPIView` |
 | `/api/dashboard/` | `GET` | `apps.cultures.api_views.DashboardAPIView` |
 | `/api/exports/boxes/<int:box_id>/trend/` | `GET` | `apps.exports.views.BoxMeasurementTrendAPIView` |
