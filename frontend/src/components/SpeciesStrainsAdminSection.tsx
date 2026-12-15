@@ -15,7 +15,7 @@ import useMutationDialog from '../hooks/useMutationDialog';
 import type { Language, TranslationKey, Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import type { BoxCollectionStatus } from '../utils/boxCollection';
-import { fillTemplate } from '../utils/auditPresentation';
+import { fillTemplate } from '../utils/template';
 import { formatDisplayDate } from '../utils/dateFormat';
 import { memberSpeciesPath } from '../utils/memberSpecies';
 import type { SpeciesTableBox } from '../utils/memberSpecies';

@@ -3,11 +3,13 @@ import { posix, resolve } from 'node:path';
 import ts from 'typescript';
 import { readRetirements } from './i18n-key-retirements.mjs';
 import { frontendDirectory, readSections } from './i18n-sections.mjs';
+import { retainedAuditPresentationCopy } from './audit-presentation-retained-copy.mjs';
 import { retainedPr2Copy } from './pr2-retained-copy.mjs';
 import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
 
 // Exact keys only. These are retention decisions, not evidence of source use.
 export const usageExceptions = Object.freeze({
+  ...retainedAuditPresentationCopy,
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
   adminTransferText:

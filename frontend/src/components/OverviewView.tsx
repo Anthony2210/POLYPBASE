@@ -78,6 +78,7 @@ export default function OverviewView({
   institutionName = '',
   onOpenSpecies,
   awaitingPlanningRefresh = false,
+  defaultGrouping = 'weekday',
   t,
 }: {
   loadHistory: (boxId: number) => Promise<BoxDetail>;
@@ -96,10 +97,14 @@ export default function OverviewView({
   institutionName?: string;
   onOpenSpecies: (speciesId: number) => void;
   awaitingPlanningRefresh?: boolean;
+  defaultGrouping?: OverviewGrouping;
   t: Translator;
 }) {
   const [speciesFilter, setSpeciesFilter] = useState('');
-  const [grouping, setGrouping] = useState<OverviewGrouping>('weekday');
+  const [manualGrouping, setManualGrouping] = useState<OverviewGrouping | null>(
+    null,
+  );
+  const grouping = manualGrouping ?? defaultGrouping;
   const [sortOrder, setSortOrder] = useState<OverviewSortOrder>('oldest');
   const [focusFilter, setFocusFilter] = useState<OverviewFocusFilter>('all');
   const [query, setQuery] = useState('');
@@ -219,14 +224,14 @@ export default function OverviewView({
   const hasCustomizedOverview = Boolean(
     focusFilter !== 'all' ||
       speciesFilter ||
-      grouping !== 'weekday' ||
+      grouping !== defaultGrouping ||
       normalizedQuery ||
       sortOrder !== 'oldest',
   );
   const resetOverview = () => {
     setFocusFilter('all');
     setSpeciesFilter('');
-    setGrouping('weekday');
+    setManualGrouping(null);
     setQuery('');
     setSortOrder('oldest');
   };
@@ -524,6 +529,7 @@ export default function OverviewView({
             boxes={overview.results}
             save={onQuickSavePlanning}
             awaitingRefresh={awaitingPlanningRefresh}
+            defaultGrouping={defaultGrouping}
             onOpen={onSelectBox}
             speciesLabel={renderSpecies}
             t={t}
@@ -578,7 +584,7 @@ export default function OverviewView({
               </label>
               <OverviewGroupField
                 grouping={grouping}
-                onChange={setGrouping}
+                onChange={setManualGrouping}
                 t={t}
               />
               <OverviewSortField
