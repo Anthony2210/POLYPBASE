@@ -85,9 +85,9 @@ export const profilePreferences = {
     ja: 'リンクをメールで受け取る',
   },
   profilePasswordLinkEmailText: {
-    fr: 'Le lien sera envoyé à {email}.',
-    en: 'The link will be sent to {email}.',
-    ja: 'リンクは {email} に送信されます。',
+    fr: 'Pour le changer, nous vous envoyons un lien à {email}.',
+    en: 'To change it, we’ll send a link to {email}.',
+    ja: 'パスワードを変更するためのリンクを {email} に送信します。',
   },
   profilePasswordLinkError: {
     fr: 'Impossible d’envoyer le lien pour le moment. Réessayez plus tard.',
@@ -95,7 +95,7 @@ export const profilePreferences = {
     ja: 'リンクを送信できませんでした。時間をおいてもう一度お試しください。',
   },
   profilePasswordLinkHelp: {
-    fr: 'Le lien est à usage unique et expire rapidement. Les autres sessions seront fermées après le changement de mot de passe.',
+    fr: "Le lien ne sert qu'une fois et expire vite. Une fois le mot de passe changé, vos autres sessions sont fermées.",
     en: 'The link can only be used once and expires soon. Changing your password closes your other sessions.',
     ja: 'リンクは一度だけ使用でき、有効期限は短時間です。パスワードを変更すると、他のセッションは終了します。',
   },
@@ -109,11 +109,7 @@ export const profilePreferences = {
     en: 'This account has no email address.',
     ja: 'このアカウントにはメールアドレスが登録されていません。',
   },
-  profilePasswordTitle: {
-    fr: 'Changer le mot de passe',
-    en: 'Change password',
-    ja: 'パスワードの変更',
-  },
+
   profilePreferences: {
     fr: 'Préférences',
     en: 'Preferences',
@@ -134,6 +130,16 @@ export const profilePreferences = {
     en: 'Too many attempts. Try again later.',
     ja: '試行回数が上限に達しました。時間をおいてもう一度お試しください。',
   },
+  profileSessionAbsoluteDateText: {
+    fr: 'le {date}',
+    en: 'on {date}',
+    ja: '{date}',
+  },
+  profileSessionBrowserText: {
+    fr: '{browser} sur {os}',
+    en: '{browser} on {os}',
+    ja: '{os} の {browser}',
+  },
   profileSessionCloseAction: {
     fr: 'Fermer la session',
     en: 'Close session',
@@ -149,10 +155,25 @@ export const profilePreferences = {
     en: 'This device',
     ja: 'この端末',
   },
+  profileSessionDatesText: {
+    fr: 'Connexion {signIn}, dernière activité {activity}',
+    en: 'Signed in {signIn}, last active {activity}',
+    ja: 'ログイン：{signIn}、最終利用：{activity}',
+  },
+  profileSessionDeviceText: {
+    fr: '{device}, {details}',
+    en: '{device}, {details}',
+    ja: '{device}、{details}',
+  },
   profileSessionLastActivity: {
-    fr: 'Dernière activité',
-    en: 'Last activity',
-    ja: '最終利用日時',
+    fr: 'Dernière activité {activity}',
+    en: 'Last active {activity}',
+    ja: '最終利用：{activity}',
+  },
+  profileSessionLegacy: {
+    fr: 'Session ouverte avant la mise à jour',
+    en: 'Session opened before the update',
+    ja: '更新前に開始されたセッション',
   },
   profileSessionPasswordError: {
     fr: 'Mot de passe incorrect.',
@@ -164,10 +185,15 @@ export const profilePreferences = {
     en: 'Enter your password.',
     ja: 'パスワードを入力してください。',
   },
+  profileSessionRelativeDateText: {
+    fr: '{day} à {time}',
+    en: '{day} at {time}',
+    ja: '{day}の{time}',
+  },
   profileSessionSignedIn: {
-    fr: 'Connecté depuis',
-    en: 'Signed in since',
-    ja: 'ログイン日時',
+    fr: 'Connexion {signIn}',
+    en: 'Signed in {signIn}',
+    ja: 'ログイン：{signIn}',
   },
   profileSessionStaleError: {
     fr: 'Cette session ne peut plus être fermée.',
@@ -179,6 +205,11 @@ export const profilePreferences = {
     en: 'Session list updated.',
     ja: 'セッション一覧を更新しました。',
   },
+  profileSessionsCloseHelp: {
+    fr: 'Fermer une session demande toujours votre mot de passe. La session fermée devra se reconnecter.',
+    en: 'Closing a session always requires your password. You’ll need to sign in again on that device.',
+    ja: 'セッションを終了するにはパスワードが必要です。終了した端末では再ログインが必要になります。',
+  },
   profileSessionsCloseOthersAction: {
     fr: 'Fermer toutes les autres',
     en: 'Close all other sessions',
@@ -188,6 +219,11 @@ export const profilePreferences = {
     fr: 'Fermer toutes les autres sessions ?',
     en: 'Close all other sessions?',
     ja: '他のセッションをすべて終了しますか？',
+  },
+  profileSessionsDescription: {
+    fr: 'Les appareils où votre compte est connecté.',
+    en: 'The devices where your account is signed in.',
+    ja: 'このアカウントでログインしている端末です。',
   },
   profileSessionsEmpty: {
     fr: 'Aucune session à afficher.',
@@ -200,9 +236,9 @@ export const profilePreferences = {
     ja: 'セッションを読み込めませんでした。',
   },
   profileSessionsTitle: {
-    fr: 'Sessions actives',
-    en: 'Active sessions',
-    ja: '有効なセッション',
+    fr: 'Mes sessions',
+    en: 'My sessions',
+    ja: 'マイセッション',
   },
   profileTitle: {
     fr: 'Mon profil',

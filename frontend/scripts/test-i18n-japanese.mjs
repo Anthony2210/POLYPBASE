@@ -43,6 +43,16 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
   for (const { key, values } of readSections().entries.values()) {
     if (values.ja === undefined) continue;
     const value = ja[key];
+    if (key === 'profileSessionAbsoluteDateText') {
+      // Intl supplies the complete Japanese timestamp without a preposition.
+      assert.equal(value, '{date}');
+      continue;
+    }
+    if (key === 'profileSessionDeviceText') {
+      // Both inserted labels are localized separately; the separator is Japanese punctuation.
+      assert.equal(value, '{device}、{details}');
+      continue;
+    }
     if (NEUTRAL_VALUES.has(key)) continue;
     // These reviewed Japanese units can match a source while still containing Japanese text.
     if (

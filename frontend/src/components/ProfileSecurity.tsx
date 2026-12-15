@@ -10,13 +10,11 @@ import {
 import { ApiError, apiGet, apiPost } from '../api/client';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
-import {
-  getLanguageLocale,
-  type TranslationKey,
-  type Translator,
-} from '../i18n';
+import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
+import type { TranslationKey, Translator } from '../i18n';
 import ModalPortal from './ModalPortal';
 import styles from './ProfileSecurity.module.css';
+import ProfileSessionDates from './ProfileSessionDates';
 import { LoadingState } from './states';
 
 type Session = {
@@ -43,8 +41,25 @@ const deviceKeys: Record<Session['device'], TranslationKey> = {
   unknown: 'profileDeviceUnknown',
 };
 
-function sessionDetails(session: Session) {
-  return [session.browser, session.os].filter(Boolean).join(' / ');
+function sessionLabel(
+  { device, browser, os, signed_in_at }: Session,
+  t: Translator,
+) {
+  if (device === 'unknown' && signed_in_at === null)
+    return t('profileSessionLegacy');
+
+  const details =
+    browser && os
+      ? t('profileSessionBrowserText')
+          .replace('{browser}', () => browser)
+          .replace('{os}', () => os)
+      : browser || os;
+  const deviceLabel = t(deviceKeys[device]);
+  return details
+    ? t('profileSessionDeviceText')
+        .replace('{device}', () => deviceLabel)
+        .replace('{details}', () => details)
+    : deviceLabel;
 }
 
 export default function ProfileSecurity({
@@ -54,15 +69,24 @@ export default function ProfileSecurity({
   email: string;
   t: Translator;
 }) {
+  const isPhone = useIsPhoneLayout();
   return (
     <>
-      <PasswordLink email={email} t={t} />
-      <Sessions t={t} />
+      <PasswordLink email={email} isPhone={isPhone} t={t} />
+      <Sessions isPhone={isPhone} t={t} />
     </>
   );
 }
 
-function PasswordLink({ email, t }: { email: string; t: Translator }) {
+function PasswordLink({
+  email,
+  isPhone,
+  t,
+}: {
+  email: string;
+  isPhone: boolean;
+  t: Translator;
+}) {
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -93,28 +117,38 @@ function PasswordLink({ email, t }: { email: string; t: Translator }) {
   }
 
   return (
-    <section className={`profile-block profile-security-card ${styles.card}`}>
+    <section
+      className={`profile-block profile-security-card ${styles.card}`}
+      data-phone={isPhone}
+    >
       <div className="section-title">
-        <h2>{t('profilePasswordTitle')}</h2>
+        <h2>{t('password')}</h2>
       </div>
-      {email ? (
-        <>
-          <p>
-            {t('profilePasswordLinkEmailText').replace('{email}', () => email)}
-          </p>
-          <p className="muted">{t('profilePasswordLinkHelp')}</p>
-        </>
-      ) : (
-        <p className="muted">{t('profilePasswordNoEmailText')}</p>
-      )}
-      <button
-        type="button"
-        className={`secondary-button ${styles.control}`}
-        disabled={!email || isSending}
-        onClick={sendLink}
-      >
-        {isSending ? t('loading') : t('profilePasswordLinkAction')}
-      </button>
+      <div className={styles.actionRow}>
+        <div className={styles.copy}>
+          {email ? (
+            <>
+              <p>
+                {t('profilePasswordLinkEmailText').replace(
+                  '{email}',
+                  () => email,
+                )}
+              </p>
+              <p className="muted">{t('profilePasswordLinkHelp')}</p>
+            </>
+          ) : (
+            <p className="muted">{t('profilePasswordNoEmailText')}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`secondary-button ${styles.control}`}
+          disabled={!email || isSending}
+          onClick={sendLink}
+        >
+          {isSending ? t('loading') : t('profilePasswordLinkAction')}
+        </button>
+      </div>
       <div role="status">{sent ? t('profilePasswordLinkSentMessage') : ''}</div>
       {error && (
         <p className="inline-error" role="alert">
@@ -125,17 +159,13 @@ function PasswordLink({ email, t }: { email: string; t: Translator }) {
   );
 }
 
-function Sessions({ t }: { t: Translator }) {
+function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
   const [list, setList] = useState<SessionList>({ status: 'loading' });
 
   const [target, setTarget] = useState<CloseTarget | null>(null);
   const [notice, setNotice] = useState<'closed' | 'stale' | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useRef(false);
-  const dateFormat = new Intl.DateTimeFormat(getLanguageLocale(t.language), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   useEffect(() => {
     if (list.status !== 'loading') return;
@@ -195,21 +225,29 @@ function Sessions({ t }: { t: Translator }) {
     setTarget(next);
   }
 
-  function renderDate(value: string | null) {
-    return value && Number.isFinite(Date.parse(value)) ? (
-      <time dateTime={value}>{dateFormat.format(new Date(value))}</time>
-    ) : (
-      '—'
-    );
-  }
-
   const sessions = list.status === 'ready' ? list.sessions : [];
+  const now = new Date();
   return (
-    <section className={`profile-block profile-security-card ${styles.card}`}>
-      <div className="section-title">
-        <h2 ref={titleRef} tabIndex={-1}>
-          {t('profileSessionsTitle')}
-        </h2>
+    <section
+      className={`profile-block profile-security-card ${styles.card}`}
+      data-phone={isPhone}
+    >
+      <div className={`section-title ${styles.actionRow}`}>
+        <div>
+          <h2 ref={titleRef} tabIndex={-1}>
+            {t('profileSessionsTitle')}
+          </h2>
+          <p>{t('profileSessionsDescription')}</p>
+        </div>
+        {sessions.some((session) => !session.current) && (
+          <button
+            type="button"
+            className={`secondary-button ${styles.control}`}
+            onClick={() => openDialog('others')}
+          >
+            {t('profileSessionsCloseOthersAction')}
+          </button>
+        )}
       </div>
       <div role="status">
         {notice === 'closed' ? t('profileSessionsClosedMessage') : ''}
@@ -244,26 +282,29 @@ function Sessions({ t }: { t: Translator }) {
           // biome-ignore lint/a11y/noRedundantRoles: Preserve the list role in Safari.
           <ul className={styles.sessions} role="list">
             {sessions.map((session) => (
-              <li className={styles.session} key={session.id}>
-                <div id={`profile-session-${session.id}`}>
-                  <strong>{t(deviceKeys[session.device])}</strong>
-                  {sessionDetails(session) && (
-                    <p className="muted">{sessionDetails(session)}</p>
-                  )}
+              <li
+                className={`${styles.session} ${styles.actionRow}`}
+                key={session.id}
+              >
+                <div className={styles.copy}>
+                  <p className={styles.sessionIdentity}>
+                    <strong id={`profile-session-${session.id}`}>
+                      {sessionLabel(session, t)}
+                    </strong>
+                    {session.current && (
+                      <span className="muted">
+                        {t('profileSessionCurrent')}
+                      </span>
+                    )}
+                  </p>
+                  <ProfileSessionDates
+                    signedIn={session.signed_in_at}
+                    lastActivity={session.last_activity_at}
+                    now={now}
+                    t={t}
+                  />
                 </div>
-                <dl className={styles.dates}>
-                  <div>
-                    <dt>{t('profileSessionSignedIn')}</dt>
-                    <dd>{renderDate(session.signed_in_at)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('profileSessionLastActivity')}</dt>
-                    <dd>{renderDate(session.last_activity_at)}</dd>
-                  </div>
-                </dl>
-                {session.current ? (
-                  <span className="muted">{t('profileSessionCurrent')}</span>
-                ) : (
+                {!session.current && (
                   <button
                     type="button"
                     className={`secondary-button ${styles.control}`}
@@ -277,14 +318,8 @@ function Sessions({ t }: { t: Translator }) {
             ))}
           </ul>
         ))}
-      {sessions.some((session) => !session.current) && (
-        <button
-          type="button"
-          className={`secondary-button ${styles.control}`}
-          onClick={() => openDialog('others')}
-        >
-          {t('profileSessionsCloseOthersAction')}
-        </button>
+      {sessions.length > 0 && (
+        <p className="muted">{t('profileSessionsCloseHelp')}</p>
       )}
       {target && (
         <CloseSessionDialog
@@ -384,9 +419,7 @@ function CloseSessionDialog({
     target === 'others'
       ? t('profileSessionsCloseOthersTitle')
       : t('profileSessionCloseTitle').replace('{device}', () =>
-          [t(deviceKeys[target.session.device]), sessionDetails(target.session)]
-            .filter(Boolean)
-            .join(' / '),
+          sessionLabel(target.session, t),
         );
 
   return (

@@ -105,6 +105,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   window.localStorage.removeItem('polypbase.activeOrganizationId');
 });
 
@@ -115,7 +116,9 @@ it('requests a password link without a body and announces the exact French confi
     .mockReturnValueOnce(pending.promise);
   const user = renderSecurity('fr');
   expect(
-    screen.getByText('Le lien sera envoyé à ada@example.test.'),
+    screen.getByText(
+      'Pour le changer, nous vous envoyons un lien à ada@example.test.',
+    ),
   ).toBeTruthy();
   const send = screen.getByRole<HTMLButtonElement>('button', {
     name: 'Recevoir le lien par e-mail',
@@ -202,15 +205,48 @@ it('renders session details while keeping the current device out of close action
   renderSecurity();
   const currentLabel = await screen.findByText('This device');
   const currentRow = within(currentLabel.closest('li') as HTMLElement);
-  expect(currentRow.getByText('Firefox / Linux')).toBeTruthy();
-  expect(currentRow.getByText('Signed in since')).toBeTruthy();
-  expect(currentRow.getByText('Last activity')).toBeTruthy();
+  expect(currentRow.getByText('Computer, Firefox on Linux')).toBeTruthy();
   expect(currentLabel.closest('li')?.querySelector('time')?.dateTime).toBe(
     current.signed_in_at,
   );
   expect(currentRow.queryByRole('button')).toBeNull();
-  expect(screen.getByText('Unknown device')).toBeTruthy();
+  expect(screen.getByText('Session opened before the update')).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+});
+
+it('uses local calendar dates for activity and omits unavailable session timestamps', async () => {
+  vi.setSystemTime(new Date(2026, 11, 15, 20, 15));
+  const signedIn = new Date(2026, 11, 14, 8, 41).toISOString();
+  const today = new Date(2026, 11, 15, 20, 4).toISOString();
+  const yesterday = new Date(2026, 11, 14, 23, 58).toISOString();
+  fetchMock.mockResolvedValueOnce(
+    Response.json([
+      {
+        ...current,
+        os: 'Windows',
+        signed_in_at: signedIn,
+        last_activity_at: today,
+      },
+      { ...phone, signed_in_at: 'invalid' },
+      { ...unknown, last_activity_at: yesterday },
+    ]),
+  );
+  renderSecurity('fr');
+
+  const [currentRow, phoneRow, legacyRow] =
+    await screen.findAllByRole('listitem');
+  expect(currentRow.textContent).toContain('Ordinateur, Firefox sur Windows');
+  expect(currentRow.textContent).toContain(
+    'Connexion le 14 décembre à 08:41, dernière activité aujourd’hui à 20:04',
+  );
+  expect(legacyRow.textContent).toContain(
+    'Session ouverte avant la mise à jour',
+  );
+  expect(legacyRow.textContent).toContain('Dernière activité hier à 23:58');
+  expect(legacyRow.textContent).not.toMatch(/Connexion|Appareil inconnu|—/);
+  expect(legacyRow.querySelector('time')?.dateTime).toBe(yesterday);
+  expect(phoneRow.querySelector('time')).toBeNull();
+  expect(phoneRow.textContent).not.toMatch(/Connexion|Dernière activité|—/);
 });
 
 it('traps focus, cancels without writing, then closes the selected session after password confirmation', async () => {
@@ -221,7 +257,7 @@ it('traps focus, cancels without writing, then closes the selected session after
   const opener = (await screen.findAllByRole('button', { name: 'Close' }))[0];
   await user.click(opener);
   const dialog = screen.getByRole('dialog', {
-    name: 'Close the session on “Phone / Safari / iOS”?',
+    name: 'Close the session on “Phone, Safari on iOS”?',
   });
   const input = within(dialog).getByLabelText('Password');
   expect(document.activeElement).toBe(input);
@@ -253,10 +289,10 @@ it('traps focus, cancels without writing, then closes the selected session after
       body: JSON.stringify({ password: ' synthetic password ' }),
     }),
   );
-  expect(screen.queryByText('Safari / iOS')).toBeNull();
+  expect(screen.queryByText('Phone, Safari on iOS')).toBeNull();
   expect(screen.getByText('This device')).toBeTruthy();
   expect(document.activeElement).toBe(
-    screen.getByRole('heading', { name: 'Active sessions' }),
+    screen.getByRole('heading', { name: 'My sessions' }),
   );
 });
 
@@ -280,7 +316,7 @@ it.each([
     expect(password.value).toBe('');
     expect(password.getAttribute('aria-invalid')).toBe(invalid ? 'true' : null);
     expect(document.activeElement).toBe(password);
-    expect(screen.getByText('Safari / iOS')).toBeTruthy();
+    expect(screen.getByText('Phone, Safari on iOS')).toBeTruthy();
   },
 );
 
@@ -299,7 +335,7 @@ it('dismisses the stale target and refreshes the list on 404 without replaying t
   );
   await screen.findByText('This device');
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByText('Safari / iOS')).toBeNull();
+  expect(screen.queryByText('Phone, Safari on iOS')).toBeNull();
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     sessionUrl,
     closeUrl,
@@ -342,5 +378,5 @@ it('closes all other sessions with a single confirmed request and preserves the 
   expect(
     screen.queryByRole('button', { name: 'Close all other sessions' }),
   ).toBeNull();
-  expect(screen.queryByText('Unknown device')).toBeNull();
+  expect(screen.queryByText('Session opened before the update')).toBeNull();
 });
