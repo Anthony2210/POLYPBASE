@@ -77,6 +77,11 @@ export default function InstitutionSettingsAdminSection({
     };
   }, []);
 
+  const locale = getLanguageLocale(language);
+  // A ref so a language switch does not reload; the next draft uses it.
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: loadVersion is the retry trigger.
   useEffect(() => {
     let active = true;
@@ -85,7 +90,7 @@ export default function InstitutionSettingsAdminSection({
       (loaded) => {
         if (!active) return;
         setSettings(loaded);
-        setDraft(buildThresholdDraft(loaded));
+        setDraft(buildThresholdDraft(loaded, localeRef.current));
       },
       () => {
         if (active) setLoadFailed(true);
@@ -96,7 +101,7 @@ export default function InstitutionSettingsAdminSection({
     };
   }, [loadVersion]);
 
-  const formatter = createOneDecimalFormatter(getLanguageLocale(language));
+  const formatter = createOneDecimalFormatter(locale);
   const parsed = draft ? parseThresholdDraft(draft) : null;
   const clientErrors: ThresholdErrors =
     parsed && !parsed.ok ? parsed.errors : {};
@@ -134,7 +139,7 @@ export default function InstitutionSettingsAdminSection({
       );
       if (!isMountedRef.current) return;
       setSettings(saved);
-      setDraft(buildThresholdDraft(saved));
+      setDraft(buildThresholdDraft(saved, localeRef.current));
       setTouched(new Set());
       setServerErrors({});
       setSavedVisible(true);

@@ -49,11 +49,11 @@ describe('InstitutionSettingsAdminSection', () => {
     renderSection();
     expect(await screen.findByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
       'value',
-      '0.5',
+      '0,5',
     );
     expect(screen.getByLabelText('À surveiller jusqu’à (°C)')).toHaveProperty(
       'value',
-      '1.5',
+      '1,5',
     );
     expect(apiGet).toHaveBeenCalledWith('/api/institution/settings/');
     expect(previewRows()).toEqual([
@@ -126,7 +126,7 @@ describe('InstitutionSettingsAdminSection', () => {
     expect(await screen.findByText('Seuils enregistrés.')).toBeTruthy();
     expect(screen.getByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
       'value',
-      '0.8',
+      '0,8',
     );
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
       'disabled',
@@ -188,6 +188,14 @@ describe('InstitutionSettingsAdminSection', () => {
         'Seul un administrateur de la structure peut modifier ces seuils. Merci de contacter un administrateur.',
       ),
     ).toBeTruthy();
+  });
+
+  it('shows English decimals with a dot', async () => {
+    renderSection('en');
+    expect(await screen.findByLabelText('Normal up to (°C)')).toHaveProperty(
+      'value',
+      '0.5',
+    );
   });
 
   it('is read-only when the server does not grant editing', async () => {

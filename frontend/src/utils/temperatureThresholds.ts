@@ -49,23 +49,41 @@ export const THRESHOLD_ERROR_KEYS: Record<ThresholdErrorCode, TranslationKey> =
     not_above_watch: 'institutionSettingsErrorNotAboveWatch',
   };
 
-/** "1.50" -> "1.5": the field shows the value, not the storage format. */
+/** The decimal separator of a locale: "," in French, "." in English. */
+export function getDecimalSeparator(locale: string) {
+  return (
+    new Intl.NumberFormat(locale)
+      .formatToParts(1.5)
+      .find((part) => part.type === 'decimal')?.value ?? '.'
+  );
+}
+
+/**
+ * "1.50" -> "1.5" (or "1,5" in French): the field shows the value in the
+ * interface language, not the storage format. Parsing accepts both.
+ */
 export function buildThresholdDraft(
   settings: Pick<InstitutionSettings, ThresholdField>,
+  locale: string,
 ): ThresholdDraft {
+  const separator = getDecimalSeparator(locale);
   return {
     temperature_watch_threshold_c: trimDecimal(
       settings.temperature_watch_threshold_c,
+      separator,
     ),
     temperature_out_threshold_c: trimDecimal(
       settings.temperature_out_threshold_c,
+      separator,
     ),
   };
 }
 
-function trimDecimal(value: string) {
+function trimDecimal(value: string, separator: string) {
   const numeric = Number(value);
-  return Number.isFinite(numeric) ? String(numeric) : value;
+  return Number.isFinite(numeric)
+    ? String(numeric).replace('.', separator)
+    : value;
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildThresholdDraft,
+  getDecimalSeparator,
   getThresholdApiErrors,
   parseThresholdDraft,
 } from './temperatureThresholds';
@@ -98,14 +99,40 @@ describe('parseThresholdDraft', () => {
 describe('server contract helpers', () => {
   it('shows stored values without their storage format', () => {
     expect(
-      buildThresholdDraft({
-        temperature_watch_threshold_c: '0.5',
-        temperature_out_threshold_c: '2.0',
-      }),
+      buildThresholdDraft(
+        {
+          temperature_watch_threshold_c: '0.5',
+          temperature_out_threshold_c: '2.0',
+        },
+        'en-GB',
+      ),
     ).toEqual({
       temperature_watch_threshold_c: '0.5',
       temperature_out_threshold_c: '2',
     });
+  });
+
+  it('shows the decimal separator of the interface language', () => {
+    const stored = {
+      temperature_watch_threshold_c: '0.5',
+      temperature_out_threshold_c: '1.5',
+    };
+    expect(buildThresholdDraft(stored, 'fr-FR')).toEqual({
+      temperature_watch_threshold_c: '0,5',
+      temperature_out_threshold_c: '1,5',
+    });
+    expect(buildThresholdDraft(stored, 'en-GB')).toEqual(stored);
+    expect(buildThresholdDraft(stored, 'ja-JP')).toEqual(stored);
+    expect(getDecimalSeparator('fr-FR')).toBe(',');
+    // The French draft round-trips to the API format, and a dot still works.
+    expect(parseThresholdDraft(buildThresholdDraft(stored, 'fr-FR'))).toEqual({
+      ok: true,
+      values: {
+        temperature_watch_threshold_c: '0.5',
+        temperature_out_threshold_c: '1.5',
+      },
+    });
+    expect(parse('0.5', '1,5').ok).toBe(true);
   });
 
   it('reads only known field codes from a validation response', () => {
