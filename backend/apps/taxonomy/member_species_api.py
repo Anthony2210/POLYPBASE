@@ -82,6 +82,7 @@ def member_capabilities(user, organization):
         "can_add_box": can_add_box,
         # Admin only: species, strains, rename and WoRMS stay in Administration.
         "can_add_strain": can_administer,
+        "can_edit_strain": can_administer,
         "can_edit_species": can_administer,
         "can_use_worms": can_administer,
     }

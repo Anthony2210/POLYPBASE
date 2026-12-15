@@ -401,6 +401,7 @@ class Strain(models.Model):
     origin_code = models.CharField(max_length=12, blank=True)
     origin = models.ForeignKey(Origin, on_delete=models.SET_NULL, null=True, blank=True)
     notes = models.TextField(blank=True)
+    revision = models.PositiveBigIntegerField(default=1, db_default=1, editable=False)
 
     class Meta:
         constraints = [
@@ -415,6 +416,10 @@ class Strain(models.Model):
                     global_identity__isnull=False,
                 ),
                 name="unique_owned_strain_per_global_identity",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1),
+                name="strain_revision_positive",
             ),
         ]
 

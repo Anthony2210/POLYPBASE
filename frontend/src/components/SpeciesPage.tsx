@@ -14,6 +14,7 @@ import {
 import {
   type HistoricalSpeciesDetail,
   type InstitutionSpeciesDetail,
+  type SpeciesStrain,
   isUsableSpeciesCode,
 } from '../utils/speciesCatalog';
 import DetailBackButton from './DetailBackButton';
@@ -24,6 +25,7 @@ import {
   SpeciesFormDialog,
   StrainCreateDialog,
 } from './SpeciesStrainsAdminSection';
+import StrainEditDialog from './StrainEditDialog';
 
 type LoadState<T> =
   | { status: 'loading' }
@@ -84,6 +86,9 @@ export default function SpeciesPage({
   });
   const [version, setVersion] = useState(0);
   const [isStrainCreateOpen, setIsStrainCreateOpen] = useState(false);
+  const [editingStrain, setEditingStrain] = useState<SpeciesStrain | null>(
+    null,
+  );
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
   const [editProfile, setEditProfile] =
@@ -254,6 +259,10 @@ export default function SpeciesPage({
         onOpenZone={onOpenZone}
         onCreateBox={onCreateBox}
         onAddStrain={openAddStrain}
+        onEditStrain={(strain) => {
+          if (!capabilities.can_edit_strain || !strain.is_owned) return;
+          setEditingStrain(strain);
+        }}
         onEditSpecies={() => {
           void openEditSpecies();
         }}
@@ -296,6 +305,24 @@ export default function SpeciesPage({
           onCreated={() => {
             setIsStrainCreateOpen(false);
             // Creation returns a compact projection; reread the full page.
+            setVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
+
+      {editingStrain ? (
+        <StrainEditDialog
+          speciesName={name}
+          strain={editingStrain}
+          language={language}
+          t={t}
+          onClose={() => setEditingStrain(null)}
+          onSaved={() => {
+            setEditingStrain(null);
+            setVersion((value) => value + 1);
+          }}
+          onReload={() => {
+            setEditingStrain(null);
             setVersion((value) => value + 1);
           }}
         />

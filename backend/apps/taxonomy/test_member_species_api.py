@@ -284,18 +284,21 @@ class MemberSpeciesReadTests(MemberSpeciesApiBase):
             "ms_admin": {
                 "can_add_box": True,
                 "can_add_strain": True,
+                "can_edit_strain": True,
                 "can_edit_species": True,
                 "can_use_worms": True,
             },
             "ms_tech": {
                 "can_add_box": True,
                 "can_add_strain": False,
+                "can_edit_strain": False,
                 "can_edit_species": False,
                 "can_use_worms": False,
             },
             "ms_viewer": {
                 "can_add_box": False,
                 "can_add_strain": False,
+                "can_edit_strain": False,
                 "can_edit_species": False,
                 "can_use_worms": False,
             },
@@ -392,6 +395,7 @@ class MemberSpeciesReadTests(MemberSpeciesApiBase):
             {
                 "can_add_box": False,
                 "can_add_strain": False,
+                "can_edit_strain": False,
                 "can_edit_species": False,
                 "can_use_worms": False,
             },
@@ -698,6 +702,7 @@ class MemberSpeciesMembershipEdgeCaseTests(MemberSpeciesApiBase):
             {
                 "can_add_box": False,
                 "can_add_strain": True,
+                "can_edit_strain": True,
                 "can_edit_species": True,
                 "can_use_worms": True,
             },

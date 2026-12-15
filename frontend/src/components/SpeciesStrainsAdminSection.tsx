@@ -78,6 +78,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 
 import SpeciesPageView from './SpeciesPageView';
 import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
+import StrainEditDialog from './StrainEditDialog';
 import provenanceStyles from './StrainProvenanceFields.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
@@ -596,6 +597,9 @@ function SpeciesDetail({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isUpdated, setIsUpdated] = useState(false);
   const [isStrainCreateOpen, setIsStrainCreateOpen] = useState(false);
+  const [editingStrain, setEditingStrain] = useState<SpeciesStrain | null>(
+    null,
+  );
   const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
 
   const { confirmAction, confirmActionModal } = useConfirmAction();
@@ -791,6 +795,7 @@ function SpeciesDetail({
         capabilities={{
           can_add_box: onCreateBox != null,
           can_add_strain: true,
+          can_edit_strain: true,
           can_edit_species: true,
           can_use_worms: true,
         }}
@@ -807,6 +812,10 @@ function SpeciesDetail({
         onCreateBox={onCreateBox}
         onAddStrain={() => {
           openSpeciesAction('strain');
+        }}
+        onEditStrain={(strain) => {
+          if (!strain.is_owned) return;
+          setEditingStrain(strain);
         }}
         onEditSpecies={() => {
           openSpeciesAction('edit');
@@ -849,6 +858,24 @@ function SpeciesDetail({
             setBoxOffer(created.strain);
 
             // Creation returns a compact projection; reread the full recorded metadata.
+            setVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
+
+      {editingStrain ? (
+        <StrainEditDialog
+          speciesName={name}
+          strain={editingStrain}
+          language={language}
+          t={t}
+          onClose={() => setEditingStrain(null)}
+          onSaved={() => {
+            setEditingStrain(null);
+            setVersion((value) => value + 1);
+          }}
+          onReload={() => {
+            setEditingStrain(null);
             setVersion((value) => value + 1);
           }}
         />

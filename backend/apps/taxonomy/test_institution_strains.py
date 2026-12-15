@@ -197,6 +197,7 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
                 "recorded_country_unknown": False,
                 "recorded_location_unknown": False,
                 "is_owned": True,
+                "revision": 1,
             },
         )
         self.assertEqual([item["code"] for item in body["strains"]], ["AAU-FRA-1"])
@@ -1366,7 +1367,7 @@ class InstitutionStrainReceiptMigrationTests(SpeciesReviewTransactionTestCase):
         self.assertNotIn(
             self.new, MigrationExecutor(connection).loader.applied_migrations
         )
-        self.strain.refresh_from_db()
+        self.strain.refresh_from_db(fields=["code", "species_id"])
         MigrationExecutor(connection).migrate(leaves)
         self.assertIn(table, connection.introspection.table_names())
 

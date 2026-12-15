@@ -50,6 +50,8 @@ export type SpeciesStrain = {
   is_box_usable: boolean;
   // False for a legacy Strain without owning institution, used here.
   is_owned: boolean;
+  revision?: number;
+  notes?: string;
   // The active institution's verified recorded biological provenance; null when
   // none is recorded or verifiable, never a provider, place or inferred value.
   recorded_provenance_name: string | null;
@@ -243,6 +245,47 @@ export function buildStrainPayload(form: StrainForm, language: string) {
     payload.name_language = language;
   }
   return payload;
+}
+
+export type StrainEditForm = {
+  name: string;
+  description: string;
+  acquisitionType: string;
+  donor: string;
+  acquisitionDate: string;
+  latitude: string;
+  longitude: string;
+  notes: string;
+};
+
+export function adminStrainPath(strainId: number) {
+  return `/api/admin/strains/${strainId}/`;
+}
+
+// Request body of PATCH /api/admin/strains/<id>/. Empty inputs become null so
+// fields can be cleared explicitly while 0 coordinates stay "0" / numeric.
+export function buildStrainEditPayload(
+  form: StrainEditForm,
+  language: string,
+  expectedRevision: number,
+) {
+  const lat = form.latitude.trim().replace(',', '.');
+  const lon = form.longitude.trim().replace(',', '.');
+  const acquisitionType = form.acquisitionType || null;
+  const donor =
+    acquisitionType === 'donation' ? collapse(form.donor) || null : null;
+  return {
+    expected_revision: expectedRevision,
+    language,
+    name: collapse(form.name) || null,
+    description: form.description.trim() || null,
+    acquisition_type: acquisitionType,
+    donor_institution: donor,
+    acquisition_date: form.acquisitionDate.trim() || null,
+    latitude: lat !== '' ? lat : null,
+    longitude: lon !== '' ? lon : null,
+    notes: form.notes.trim() || null,
+  };
 }
 export type HistoricalSpeciesDetail = Omit<
   HistoricalSpecies,

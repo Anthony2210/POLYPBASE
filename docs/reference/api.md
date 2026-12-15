@@ -54,6 +54,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/species-catalog/species/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCreateAPIView` |
 | `/api/admin/species-catalog/species/<int:pk>/code/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCodeAPIView` |
 | `/api/admin/species-catalog/worms-search/` | `GET` | `apps.taxonomy.admin_api.WormsSearchAPIView` |
+| `/api/admin/strains/<int:strain_id>/` | `PATCH` | `apps.taxonomy.institution_species_api.InstitutionStrainDetailAPIView` |
 | `/api/auth/logout/` | `POST` | `apps.accounts.api_views.SessionLogoutAPIView` |
 | `/api/auth/password-reset/` | `GET`, `POST` | `apps.accounts.api_views.PasswordResetRequestAPIView` |
 | `/api/auth/password-reset/confirm/` | `GET`, `POST` | `apps.accounts.api_views.PasswordResetConfirmAPIView` |

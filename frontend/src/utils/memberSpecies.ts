@@ -11,6 +11,7 @@ import type { PreviousSpeciesName, SpeciesStrain } from './speciesCatalog';
 export type MemberSpeciesCapabilities = {
   can_add_box: boolean;
   can_add_strain: boolean;
+  can_edit_strain?: boolean;
   can_edit_species: boolean;
   can_use_worms: boolean;
 };

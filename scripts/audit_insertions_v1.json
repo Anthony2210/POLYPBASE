@@ -548,6 +548,12 @@
         {"scope": "_audit", "operation": "create", "fingerprint": "5918b353f9037c4c63af99e2ae5973edd61ae09c442db54858a93b5cc868c4a5", "count": 1}
       ]
     },
+    "backend/apps/taxonomy/institution_strain_edit.py": {
+      "reason": "Write the catalogue-validated strain_updated audit row in the same locked transaction as the strain edit.",
+      "sites": [
+        {"scope": "update_institution_strain", "operation": "create", "fingerprint": "6de5fd7cb43fe04fbe3f658fef3bcff0e427ef6b09dc096bb8c2fa50d77096d0", "count": 1}
+      ]
+    },
     "backend/apps/taxonomy/institution_strains.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

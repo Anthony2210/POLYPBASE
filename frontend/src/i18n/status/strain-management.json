@@ -163,6 +163,76 @@
       "source_sha256": "4e01792589d40cf7e736d6111786cd778ead3044db04d27760b60078b5e87dd6"
     }
   },
+  "speciesStrainEdit": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "93dfb0d4c5767830bd5285ff8e81a3a5c7d4bb4378a6e6ff6de2cd9da8574b65"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "93dfb0d4c5767830bd5285ff8e81a3a5c7d4bb4378a6e6ff6de2cd9da8574b65"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c1fc1faa3029fa15c6e1fada18e5068b188f6fc5cd2db8585b0750ff347c908e"
+    }
+  },
+  "speciesStrainEditError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "06e26c5a770d745f8ebd2f7bd562751011aae3c8fa47649e1ebfca5b0b1f66da"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "06e26c5a770d745f8ebd2f7bd562751011aae3c8fa47649e1ebfca5b0b1f66da"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac8bf169807be75291314e0ae449f7ad300d4dd40e85753af3f7655eb1b48bac"
+    }
+  },
+  "speciesStrainEditInvalidDate": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "61a02fdc18a1cb8d80783906888495ebe83462a74eb75fed90928da8a8f21f58"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "61a02fdc18a1cb8d80783906888495ebe83462a74eb75fed90928da8a8f21f58"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2102f47f88cd1261dd3e241b122f6c10ead63f172ed8410ca9a4b82ced0ad27b"
+    }
+  },
+  "speciesStrainEditNotFound": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "acc28a0f176eef39f6c0363602cb452123b488c94ac13f68055355c0b1a7a730"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "acc28a0f176eef39f6c0363602cb452123b488c94ac13f68055355c0b1a7a730"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b2f6efb49dd4a020d9612edd146ff8c66ee9f01dd9a2de024970e8733d75889"
+    }
+  },
+  "speciesStrainEditStale": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e41a2d4baf081b3b57a1839f9d54385639f76753fcee5f0667089413f23d19b9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e41a2d4baf081b3b57a1839f9d54385639f76753fcee5f0667089413f23d19b9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9b4734e8d4ba236e13cc748ee4ee45549460ac7b9cfeeb6e01abfd33c3c43e84"
+    }
+  },
   "speciesStrainLatitude": {
     "fr": {
       "status": "validated",

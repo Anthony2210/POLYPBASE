@@ -1199,7 +1199,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
     old = ("taxonomy", "0013_institutionstraincreationrequest")
     new = ("taxonomy", "0014_speciescodechangerequest")
     # Later additive migrations are unapplied with 0014 and must be reapplied.
-    latest = ("taxonomy", "0017_institutionspeciespreviousname")
+    latest = ("taxonomy", "0018_strain_revision")
 
     def setUp(self):
         super().setUp()
@@ -1216,7 +1216,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
             self.new, MigrationExecutor(connection).loader.applied_migrations
         )
         self.active.refresh_from_db()
-        self.strain.refresh_from_db()
+        self.strain.refresh_from_db(fields=["code", "species_id"])
         self.assertEqual(
             (self.active.global_code, self.strain.code), ("AAU-BRE-1.001", "AAU-BRE-1")
         )
@@ -1238,7 +1238,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
         self.assertEqual(_snapshot(), before_refusal)
         receipt.refresh_from_db()
         self.active.refresh_from_db()
-        self.strain.refresh_from_db()
+        self.strain.refresh_from_db(fields=["code", "species_id"])
         self.aaa.refresh_from_db()
         self.assertEqual(
             (self.active.global_code, self.strain.code, self.aaa.code),

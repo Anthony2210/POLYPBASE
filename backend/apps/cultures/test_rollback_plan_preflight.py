@@ -211,6 +211,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(TAXONOMY_0012),
             [
+                "taxonomy.0018_strain_revision",
                 "taxonomy.0017_institutionspeciespreviousname",
                 "taxonomy.0016_provenance_locations",
                 "taxonomy.0015_provenance_country_acquisition_types",
@@ -497,8 +498,12 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
     def test_single_guarded_rollback_is_still_allowed_without_its_evidence(self):
         box, identity = self.assigned_global_id()
         before = self.snapshot()
-        # One guarded migration per plan: the later empty history table first.
+        # One migration per plan: the later additive revision column and empty history table first.
         for target, unapplied in (
+            (
+                ("taxonomy", "0017_institutionspeciespreviousname"),
+                ("taxonomy", "0018_strain_revision"),
+            ),
             (
                 ("taxonomy", "0016_provenance_locations"),
                 ("taxonomy", "0017_institutionspeciespreviousname"),
