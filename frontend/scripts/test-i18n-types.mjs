@@ -30,7 +30,7 @@ import AccountInvitationsPanel from './components/AccountInvitationsPanel';
 import AdminView from './components/AdminView';
 import OverviewView from './components/OverviewView';
 import { ZonesView, ZoneDetailPage, ZoneBoxesPage } from './components/ZonesView';
-import { getAuditMetadataKeyLabel, AUDIT_FAMILY_PRESENTATION } from './utils/auditPresentation';
+import { getJournalFieldLabel } from './utils/auditJournal';
 import { getBiologicalTimelineLabels } from './utils/biologicalTimeline';
 `;
 const translators = [
@@ -40,7 +40,7 @@ const translators = [
   ['zones', "Parameters<typeof ZonesView>[0]['t']"],
   ['zoneDetail', "Parameters<typeof ZoneDetailPage>[0]['t']"],
   ['zoneBoxes', "Parameters<typeof ZoneBoxesPage>[0]['t']"],
-  ['audit', 'Parameters<typeof getAuditMetadataKeyLabel>[1]'],
+  ['audit', 'Parameters<typeof getJournalFieldLabel>[1]'],
   ['biology', 'Parameters<typeof getBiologicalTimelineLabels>[0]'],
 ];
 
@@ -53,8 +53,7 @@ const keys = { temperature: 'temperatureShort', salinity: 'salinityFull' } satis
 declare const variant: keyof typeof keys;
 t(keys[variant]);
 t(variant === 'temperature' ? 'temperatureShort' : 'salinityFull');
-t(AUDIT_FAMILY_PRESENTATION.measurements.labelKey);
-getAuditMetadataKeyLabel('unknown_backend_field', t);
+getJournalFieldLabel('unknown_backend_field', t);
 getBiologicalTimelineLabels(t);
 ${translators.map(([name, type]) => `const ${name}: ${type} = t; ${name}(keys[variant]);`).join('\n')}
 `;
@@ -99,13 +98,13 @@ test('real translator paths accept literal/mapped variants and reject invalid or
 });
 
 test('invalid key hidden inside the actual audit literal map fails TypeScript', () => {
-  const path = resolve(root, 'src/utils/auditPresentation.ts');
+  const path = resolve(root, 'src/utils/auditJournal.ts');
   const source = readFileSync(path, 'utf8');
   const mutated = source.replace(
-    "entry: 'auditActionEntry'",
-    "entry: '__invalid_translation_key__'",
+    "acces_actif: 'auditMetaAccessActive'",
+    "acces_actif: '__invalid_translation_key__'",
   );
-  assert.notEqual(mutated, source, 'The real action map must be exercised.');
+  assert.notEqual(mutated, source, 'The real field map must be exercised.');
   const actual = diagnostics(positive, new Map([[path, mutated]]));
   assert.equal(
     actual.length,

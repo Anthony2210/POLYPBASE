@@ -22,14 +22,16 @@ function loadModuleWithRequire(relativePath, requireMap) {
   return exports;
 }
 
-const dateFormat = loadModuleWithRequire('../src/utils/dateFormat.ts', {});
+const catalogue = loadModuleWithRequire(
+  '../src/utils/auditActionCatalogue.generated.ts',
+  {},
+);
 const weekday = loadModuleWithRequire('../src/utils/weekday.ts', {});
-const audit = loadModuleWithRequire('../src/utils/auditPresentation.ts', {
-  './dateFormat': dateFormat,
+const auditJournal = loadModuleWithRequire('../src/utils/auditJournal.ts', {
+  './auditActionCatalogue.generated': catalogue,
   './weekday': weekday,
-  './userIdentity': loadModuleWithRequire('../src/utils/userIdentity.ts', {}),
 });
-const t = (key) => key;
+const t = Object.assign((key) => key, { language: 'en' });
 
 test('the API type admits null strobilae, distinct from a measured zero', () => {
   const types = readFileSync(
@@ -40,13 +42,18 @@ test('the API type admits null strobilae, distinct from a measured zero', () => 
 });
 
 test('audit values show an unmeasured strobila count differently from zero', () => {
-  assert.equal(audit.formatAuditMetadataValue(null, t), '-');
-  assert.equal(audit.formatAuditMetadataValue(0, t), '0');
-  assert.notEqual(
-    audit.formatAuditMetadataValue(null, t),
-    audit.formatAuditMetadataValue(0, t),
+  assert.equal(
+    auditJournal.formatJournalScalar('strobila_count', null, 'en-GB', t),
+    'auditValueNotSpecified',
   );
-  assert.equal(audit.formatAuditChange({ avant: null, apres: 0 }, t), '- -> 0');
+  assert.equal(
+    auditJournal.formatJournalScalar('strobila_count', 0, 'en-GB', t),
+    '0',
+  );
+  assert.notEqual(
+    auditJournal.formatJournalScalar('strobila_count', null, 'en-GB', t),
+    auditJournal.formatJournalScalar('strobila_count', 0, 'en-GB', t),
+  );
 });
 
 function hasStrobilaReference(path, source) {
@@ -83,7 +90,7 @@ const count = ${expression};`,
   }
 });
 
-test('no unreviewed numerical strobila references exist outside the typed API and audit presentation', () => {
+test('no unreviewed numerical strobila references exist outside the typed API', () => {
   const root = new URL('../src/', import.meta.url);
   const offenders = [];
   const walk = (directory) => {
@@ -106,8 +113,5 @@ test('no unreviewed numerical strobila references exist outside the typed API an
   };
   walk(root);
   // Sharing metadata labels name the field without coercing its scientific value.
-  assert.deepEqual(offenders.sort(), [
-    'types.ts',
-    'utils/auditPresentation.ts',
-  ]);
+  assert.deepEqual(offenders.sort(), ['types.ts']);
 });

@@ -547,7 +547,7 @@ class UserProfileAPIView(APIView):
         user = request.user
         organizations = get_authorized_organizations(user).order_by("name")
         active_organization = get_active_organization_from_request(request)
-        memberships = (
+        memberships = list(
             OrganizationMembership.objects.filter(
                 user=user,
                 is_active=True,
@@ -555,6 +555,14 @@ class UserProfileAPIView(APIView):
             )
             .select_related("organization")
             .order_by("organization__name")
+        )
+        active_membership_org_ids = {
+            membership.organization_id for membership in memberships
+        }
+        default_organization_id = (
+            preference.default_organization_id
+            if preference.default_organization_id in active_membership_org_ids
+            else None
         )
         serializer = UserProfileSerializer(
             {
@@ -564,6 +572,11 @@ class UserProfileAPIView(APIView):
                 "last_name": user.last_name,
                 "is_superuser": user.is_superuser,
                 "interface_language": preference.interface_language,
+                "overview_grouping": preference.overview_grouping,
+                "box_search_filter_desktop": preference.box_search_filter_desktop,
+                "box_search_filter_tablet": preference.box_search_filter_tablet,
+                "box_search_filter_phone": preference.box_search_filter_phone,
+                "default_organization_id": default_organization_id,
                 "organizations": organizations,
                 "admin_organization_ids": get_admin_organizations(user)
                 .order_by("id")

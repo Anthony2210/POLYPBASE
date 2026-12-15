@@ -876,21 +876,18 @@ test('a successful deletion refreshes the list, announces it and keeps focus in 
   );
 });
 
-test('deletion is audited as a deletion in the history presentation', () => {
-  const presentation = read('../src/utils/auditPresentation.ts');
-  assert.match(presentation, /deletion: 'auditActionDeletion',/);
-  assert.match(
-    presentation,
-    /\['Thermal zone deleted: ', 'auditSummaryLocationDeleted'\]/,
+test('deletion is audited as a deletion in the history catalogue', () => {
+  const catalogue = read('../src/utils/auditActionCatalogue.generated.ts');
+  assert.match(catalogue, /"code": "location_deleted"/);
+  assert.match(catalogue, /"sentence_key": "auditActionLocationDeletedText"/);
+  assert.equal(
+    fr.auditActionLocationDeletedText,
+    'Emplacement {location} supprimé',
   );
-  assert.match(
-    presentation,
-    /prefix: 'Thermal zone deleted: ',\s*render: \(rest, t\) =>\s*fillTemplate\(t\('auditDescriptionZoneDeleted'\)/,
+  assert.equal(
+    en.auditActionLocationDeletedText,
+    'Location {location} deleted',
   );
-  assert.equal(fr.auditActionDeletion, 'Suppression enregistrée');
-  assert.equal(en.auditActionDeletion, 'Deletion saved');
-  assert.equal(fr.auditDescriptionZoneDeleted, 'Emplacement supprimé : {zone}');
-  assert.equal(en.auditSummaryLocationDeleted, 'Location deleted');
 });
 
 // -- Submission ----------------------------------------------------------------------

@@ -465,24 +465,12 @@ test('all screen shell rules reject viewport-width workarounds', () => {
   );
 });
 
-test('Profile shows the institution selector only when there is a real choice', () => {
-  assert.match(
-    profileViewSource,
-    /const organizations = getSelectableOrganizations\(profile\);/,
-  );
-  assert.match(
-    profileViewSource,
-    /\{organizations\.length > 1 \? \(\s*<section className="profile-block profile-organization-context">/s,
-  );
-  assert.doesNotMatch(profileViewSource, /organizations\.length > 0/);
-
-  // Selecting an institution keeps its existing behaviour.
-  assert.match(
-    profileViewSource,
-    /onClick=\{\(\) => onSelectOrganization\(organization\.id\)\}/,
-  );
-  assert.match(profileViewSource, /aria-pressed=\{isActive\}/);
-  assert.match(profileViewSource, /className=\{isActive \? 'is-active' : ''\}/);
+test('Profile uses Preferences and Security tabs without recent actions', () => {
+  assert.match(profileViewSource, /<Tabs<ProfileTabId>/);
+  assert.match(profileViewSource, /value: 'preferences'/);
+  assert.match(profileViewSource, /value: 'security'/);
+  assert.doesNotMatch(profileViewSource, /ProfileActionsSection/);
+  assert.match(profileViewSource, /className="profile-memberships-list"/);
 });
 
 test('Profile keeps logout outside the account card', () => {
@@ -500,29 +488,25 @@ test('Profile keeps logout outside the account card', () => {
   assert.doesNotMatch(profileCssSource, /profile-session-actions/);
 });
 
-test('Profile orders sections and places logout last', () => {
+test('Profile places preferences before logout in the security tab', () => {
   const preferencesIndex = profileViewSource.indexOf(
-    '{labels.profilePreferences}',
+    'id="profile-panel-preferences"',
   );
-  const actionsIndex = profileViewSource.indexOf('<ProfileActionsSection');
+  const securityIndex = profileViewSource.indexOf(
+    'id="profile-panel-security"',
+  );
   const logoutIndex = profileViewSource.indexOf(
     'className="profile-logout-row"',
   );
 
   assert.notEqual(preferencesIndex, -1);
-  assert.notEqual(actionsIndex, -1);
+  assert.notEqual(securityIndex, -1);
   assert.notEqual(logoutIndex, -1);
-  // Preferences comes before Mes actions.
   assert.ok(
-    preferencesIndex < actionsIndex,
-    'Préférences must precede Mes actions',
+    preferencesIndex < securityIndex,
+    'Preferences panel must precede Security panel',
   );
-  // Logout is the final Profile action.
-  assert.ok(logoutIndex > actionsIndex, 'logout must come after Mes actions');
-  assert.ok(
-    logoutIndex > preferencesIndex,
-    'logout must come after Préférences',
-  );
+  assert.ok(logoutIndex > securityIndex, 'logout must live in Security panel');
 
   assert.match(
     profileViewSource,
