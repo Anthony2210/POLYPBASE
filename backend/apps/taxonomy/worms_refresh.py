@@ -13,6 +13,8 @@ through the advisory, read-only code-change preview.
 Network calls to WoRMS happen before any transaction or row lock is opened.
 """
 
+import logging
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -51,6 +53,8 @@ UNCHANGED = "unchanged"
 NEW_ACCEPTED_NAME = "new_accepted_name"
 NOT_FOUND = "not_found"
 NO_ACCEPTED_NAME = "no_accepted_name"
+
+logger = logging.getLogger(__name__)
 
 
 def _scoped_profile(organization, pk):
@@ -246,6 +250,26 @@ def apply_worms_name(*, user, organization, pk, data):
 
 def code_change_suggestion(*, user, organization, profile):
     """Advisory AAA suggestion after a name change; reads only, never applies.
+
+    Called after the name change has committed, so it must never turn that
+    success into an error: any failure is logged and yields no suggestion.
+    """
+    try:
+        return _code_change_suggestion(
+            user=user, organization=organization, profile=profile
+        )
+    except Exception:
+        logger.exception(
+            "Species code-change suggestion failed for institution species %s "
+            "in organization %s",
+            profile.pk,
+            organization.pk,
+        )
+        return None
+
+
+def _code_change_suggestion(*, user, organization, profile):
+    """The suggestion itself; see ``code_change_suggestion``.
 
     None when there is no current code, when it already derives from the new
     name, or when the new name yields no safe candidate. Otherwise the first

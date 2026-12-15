@@ -23,6 +23,7 @@ from apps.cultures.models import Box
 from apps.organizations.models import Organization
 from config.migration_test_utils import MigrationExecutor
 
+from .institution_species_services import InstitutionSpeciesConflict
 from .models import (
     InstitutionSpecies,
     InstitutionSpeciesPreviousName,
@@ -350,6 +351,44 @@ class WormsApplyTests(WormsRefreshBase):
         self.code.save()
         urlopen.side_effect = worms_router({OLD_ID: SYNONYM, NEW_ID: ACCEPTED})
         self.assertIsNone(self.apply().json()["code_change_suggestion"])
+
+    def test_failing_suggestion_never_turns_the_applied_name_into_an_error(
+        self, urlopen
+    ):
+        for error in (
+            InstitutionSpeciesConflict("species_code_change_unavailable"),
+            RuntimeError("unexpected"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                urlopen.side_effect = worms_router({OLD_ID: SYNONYM, NEW_ID: ACCEPTED})
+                InstitutionSpecies.objects.filter(pk=self.profile.pk).update(
+                    scientific_name=OLD_NAME, worms_aphia_id=OLD_ID
+                )
+                revision = InstitutionSpecies.objects.get(pk=self.profile.pk).revision
+                with (
+                    patch(
+                        "apps.taxonomy.worms_refresh.plan_species_code_change",
+                        side_effect=error,
+                    ),
+                    self.assertLogs("apps.taxonomy.worms_refresh", "ERROR") as logs,
+                ):
+                    response = self.apply(
+                        {
+                            "expected_revision": revision,
+                            "scientific_name": NEW_NAME,
+                            "worms_aphia_id": NEW_ID,
+                        }
+                    )
+                self.assertEqual(response.status_code, 200, response.content)
+                body = response.json()
+                self.assertEqual(body["scientific_name"], NEW_NAME)
+                self.assertIsNone(body["code_change_suggestion"])
+                self.assertIn(str(self.profile.pk), logs.output[0])
+                self.profile.refresh_from_db()
+                self.assertEqual(self.profile.scientific_name, NEW_NAME)
+                self.assertEqual(
+                    OrganizationSpeciesCode.objects.get(pk=self.code.pk).code, "CIS"
+                )
 
     def test_stale_revision_writes_nothing(self, urlopen):
         urlopen.side_effect = worms_router({OLD_ID: SYNONYM, NEW_ID: ACCEPTED})
