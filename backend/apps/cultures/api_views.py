@@ -73,6 +73,7 @@ from apps.measurements.services import (
     correct_biological_measurement,
     create_biological_measurement,
 )
+from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 
 from .location_deletion import (
@@ -842,8 +843,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 raw_reference_date or "", reference_date
             )
         history_start_date = _subtract_calendar_months(reference_date, months)
-        organization = get_active_organization_from_request(request)
-        organization_ids = [organization.id] if organization else []
+        organization_ids = get_active_organization_ids(request)
         if chart_batch:
             requested_box_ids = self._get_chart_batch_box_ids(request)
             active_boxes = Box.objects.filter(
@@ -859,6 +859,17 @@ class OverviewActiveBoxesAPIView(APIView):
         if today_only:
             include_thermal_monitoring = (
                 request.query_params.get("include_thermal_monitoring") == "1"
+            )
+            organization = (
+                Organization.objects.only(
+                    "id",
+                    "temperature_watch_threshold_c",
+                    "temperature_out_threshold_c",
+                )
+                .filter(pk=organization_ids[0])
+                .first()
+                if include_thermal_monitoring and organization_ids
+                else None
             )
             payload = _overview_today_payload(
                 today=reference_date,

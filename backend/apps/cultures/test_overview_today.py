@@ -285,7 +285,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
                     HTTP_X_ORGANIZATION_ID=str(self.org.pk),
                 )
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             first = fetch_with_monitoring()
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first["Cache-Control"], "no-store")
@@ -297,7 +297,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         self.assertEqual(zone_data["deviation_level"], "normal")
         self.assertEqual(len(zone_data["series"]), 1)
 
-        # Add more zones and boxes: query count must remain constant (10).
+        # Add more zones and boxes: query count must remain constant (11).
         for idx in range(2, 6):
             extra_zone = ThermalZone.objects.create(
                 organization=self.org,
@@ -317,7 +317,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
             extra_box = self.planned_box(idx, 3)
             Box.objects.filter(pk=extra_box.pk).update(thermal_zone=extra_zone)
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             second = fetch_with_monitoring()
         self.assertEqual(second.status_code, 200)
         self.assertEqual(len(second.json()["thermal_monitoring"]["zones"]), 5)
