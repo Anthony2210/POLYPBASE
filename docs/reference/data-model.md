@@ -13,7 +13,7 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 | `measurements` | `BiologicalMeasurement`, `DailyTemperature`, `HistoricalTemperatureEvidence`, `HistoricalTemperatureImportReceipt`, `HistoricalTemperatureReading`, `MeasurementImportReceipt`, `Observation`, `Probe`, `ProbeLocationAssignment`, `ProbeTemperatureBucket`, `SalinityMeasurement`, `TemperatureMeasurement`, `ThermalAnomaly` |
 | `organizations` | `Organization`, `PartnerInstitution`, `SharingAgreement` |
 | `sharing` | `BoxReaderShare`, `BoxReaderShareCapture` |
-| `taxonomy` | `BiologicalProvenance`, `GlobalStrainIdentity`, `InstitutionSpecies`, `InstitutionStrainCreationRequest`, `LocalStrainIdentity`, `LocalStrainNumberCounter`, `OrganizationProvenanceCode`, `OrganizationSpeciesCode`, `Origin`, `Species`, `SpeciesCodeChangeRequest`, `SpeciesTranslation`, `Strain`, `StrainTranslation`, `Taxon` |
+| `taxonomy` | `BiologicalProvenance`, `GlobalStrainIdentity`, `InstitutionSpecies`, `InstitutionSpeciesPreviousName`, `InstitutionStrainCreationRequest`, `LocalStrainIdentity`, `LocalStrainNumberCounter`, `OrganizationProvenanceCode`, `OrganizationSpeciesCode`, `Origin`, `Species`, `SpeciesCodeChangeRequest`, `SpeciesTranslation`, `Strain`, `StrainTranslation`, `Taxon` |
 
 ## Reading relationships and constraints
 

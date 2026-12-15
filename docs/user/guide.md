@@ -148,6 +148,13 @@ On an existing profile, edit the name and reference under **Scientific name and 
 A historical species record without a profile does not offer these actions:
 opening the record does not create a profile.
 
+On a profile with a WoRMS reference, **Check on WoRMS** asks WoRMS whether the
+recorded name is still its accepted name. If WoRMS gives another accepted name,
+both names are shown side by side and nothing changes until you select
+**Update name**. The previous name stays in the species history and in search.
+The species code, strains, boxes, and records do not change; a code change may
+be suggested but is never applied.
+
 **Add a strain** requires a country and its institutional code if needed.
 Acquisition details, coordinates, and a descriptive name are optional. Django
 assigns the strain number and final code. If the AAA code is missing or
