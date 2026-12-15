@@ -116,12 +116,10 @@ it('requests a password link without a body and announces the exact French confi
     .mockReturnValueOnce(pending.promise);
   const user = renderSecurity('fr');
   expect(
-    screen.getByText(
-      'Pour le changer, nous vous envoyons un lien à ada@example.test.',
-    ),
+    screen.getByText('Le lien sera envoyé à ada@example.test.'),
   ).toBeTruthy();
   const send = screen.getByRole<HTMLButtonElement>('button', {
-    name: 'Recevoir le lien par e-mail',
+    name: 'Recevoir le lien',
   });
   await user.click(send);
   expect(send.disabled).toBe(true);
@@ -154,7 +152,7 @@ it.each([
       .mockResolvedValueOnce(jsonError(status));
     const user = renderSecurity();
     const send = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Send me the link by email',
+      name: 'Email me the link',
     });
     await user.click(send);
     expect((await screen.findByRole('alert')).textContent).toBe(message);
@@ -167,7 +165,7 @@ it('keeps session management available when the account has no email', async () 
   renderSecurity('en', '');
   expect(
     screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Send me the link by email',
+      name: 'Email me the link',
     }).disabled,
   ).toBe(true);
   await screen.findByText('No sessions to display.');

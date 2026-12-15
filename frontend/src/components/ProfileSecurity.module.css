@@ -24,6 +24,8 @@
 
   .card .control {
     min-inline-size: var(--control-height-base);
+    min-height: var(--control-height-base);
+    padding-inline: var(--space-3);
   }
 
   .dialog .control,

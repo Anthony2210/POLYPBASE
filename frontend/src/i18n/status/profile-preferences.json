@@ -249,29 +249,29 @@
   "profilePasswordLinkAction": {
     "fr": {
       "status": "ai",
-      "source_sha256": "d05ca01e68aaec81c1bc1e250842421690961d4d60d2b374c6df44bc7260f772"
+      "source_sha256": "db513c1e92837b07f7581184219b9016ab2a234cd8eff16fcd37beab58fa6ba0"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "d05ca01e68aaec81c1bc1e250842421690961d4d60d2b374c6df44bc7260f772"
+      "source_sha256": "db513c1e92837b07f7581184219b9016ab2a234cd8eff16fcd37beab58fa6ba0"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "1263931de4f20041a9fd9ba93fee4a4ce2860611f92ae654d168a2d8d7096592"
+      "source_sha256": "c4d0474cd55e06d920d3c02190836d0bc99a01b0dd96b6ae88503765151b3e36"
     }
   },
   "profilePasswordLinkEmailText": {
     "fr": {
       "status": "ai",
-      "source_sha256": "f54ade9dd05eb002829d0240a3efc0577b0d0890934b6de90be7dd55cf4bf61f"
+      "source_sha256": "53e202500c85011a59d457eceae622519d825beee1a4db0cb56b9946fed7fe6e"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "f54ade9dd05eb002829d0240a3efc0577b0d0890934b6de90be7dd55cf4bf61f"
+      "source_sha256": "53e202500c85011a59d457eceae622519d825beee1a4db0cb56b9946fed7fe6e"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "9bc1ed4b839668923b847cfb126a455169ec2197bb78857880efd5a6a6a915b8"
+      "source_sha256": "d55d02dfb108d8220ebfcb2e1359e08a8cfad496cdb4b42ee868eb4097a35524"
     }
   },
   "profilePasswordLinkError": {
@@ -291,15 +291,15 @@
   "profilePasswordLinkHelp": {
     "fr": {
       "status": "ai",
-      "source_sha256": "78aba9b9917057502ed63aae63a63529da74f494d8206526d932da723a1d3fea"
+      "source_sha256": "b74ee206d1aad5d12fddd60c78b274f76d5d88bce3a3d060693ecf22a21e865c"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "78aba9b9917057502ed63aae63a63529da74f494d8206526d932da723a1d3fea"
+      "source_sha256": "b74ee206d1aad5d12fddd60c78b274f76d5d88bce3a3d060693ecf22a21e865c"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "1120d71e7566359ec203cd421607eb062b1918835fb7fd157074337ee940d94a"
+      "source_sha256": "9bd35d68fc7860f4242f069535d75af412381a5905f8dfcfd9f88805d6e44c7c"
     }
   },
   "profilePasswordLinkSentMessage": {
@@ -588,15 +588,15 @@
   "profileSessionsCloseHelp": {
     "fr": {
       "status": "ai",
-      "source_sha256": "b2674e226a602ee90f56f9cc932e70dc59abc95f8bf3fd4532ff22133d8671bf"
+      "source_sha256": "7e82b6a265e18c0ae2747237c497535167c3efb0a6e5a8a0b3ca8d13096b792f"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "b2674e226a602ee90f56f9cc932e70dc59abc95f8bf3fd4532ff22133d8671bf"
+      "source_sha256": "7e82b6a265e18c0ae2747237c497535167c3efb0a6e5a8a0b3ca8d13096b792f"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "a5ed5eed440ed1b0a02be17cec7a7d5b89b2745e7ae1aef17e8d2e681ad16abf"
+      "source_sha256": "4177ccd9b4a81d8a16de0485dd492fd820ea8700bba6134ab8f2eaf8a28b3647"
     }
   },
   "profileSessionsCloseOthersAction": {
@@ -644,15 +644,15 @@
   "profileSessionsDescription": {
     "fr": {
       "status": "ai",
-      "source_sha256": "32deabffab2a35a818ab73509413df13f7fc94edfbc530c62d8ccbd5da751ba7"
+      "source_sha256": "7494aec80f95d0b26b30dc7988c98a779a506856dd9ca585379ebbec5fc66a37"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "32deabffab2a35a818ab73509413df13f7fc94edfbc530c62d8ccbd5da751ba7"
+      "source_sha256": "7494aec80f95d0b26b30dc7988c98a779a506856dd9ca585379ebbec5fc66a37"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "0bb0fe3683aed8e3bbdff217b656528c041eccd09b77d345e1e4c8cac4fd785a"
+      "source_sha256": "2db25d6920bcedec373fd87eebe45f9a40b69a386b200f90eebdf5f9f1ae381e"
     }
   },
   "profileSessionsEmpty": {

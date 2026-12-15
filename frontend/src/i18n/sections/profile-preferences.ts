@@ -80,14 +80,14 @@ export const profilePreferences = {
     ja: '一覧の既定のグループ分け',
   },
   profilePasswordLinkAction: {
-    fr: 'Recevoir le lien par e-mail',
-    en: 'Send me the link by email',
-    ja: 'リンクをメールで受け取る',
+    fr: 'Recevoir le lien',
+    en: 'Email me the link',
+    ja: 'リンクを受け取る',
   },
   profilePasswordLinkEmailText: {
-    fr: 'Pour le changer, nous vous envoyons un lien à {email}.',
-    en: 'To change it, we’ll send a link to {email}.',
-    ja: 'パスワードを変更するためのリンクを {email} に送信します。',
+    fr: 'Le lien sera envoyé à {email}.',
+    en: 'We’ll send the link to {email}.',
+    ja: 'リンクは {email} に送信されます。',
   },
   profilePasswordLinkError: {
     fr: 'Impossible d’envoyer le lien pour le moment. Réessayez plus tard.',
@@ -95,9 +95,9 @@ export const profilePreferences = {
     ja: 'リンクを送信できませんでした。時間をおいてもう一度お試しください。',
   },
   profilePasswordLinkHelp: {
-    fr: "Le lien ne sert qu'une fois et expire vite. Une fois le mot de passe changé, vos autres sessions sont fermées.",
-    en: 'The link can only be used once and expires soon. Changing your password closes your other sessions.',
-    ja: 'リンクは一度だけ使用でき、有効期限は短時間です。パスワードを変更すると、他のセッションは終了します。',
+    fr: 'Lien à usage unique, valable peu de temps. Changer votre mot de passe ferme vos autres sessions.',
+    en: 'The link expires soon and works once. Changing your password closes your other sessions.',
+    ja: 'リンクは一度だけ使え、すぐに期限が切れます。パスワードを変更すると他のセッションが終了します。',
   },
   profilePasswordLinkSentMessage: {
     fr: 'Lien envoyé. Pensez à vérifier vos courriers indésirables.',
@@ -206,9 +206,9 @@ export const profilePreferences = {
     ja: 'セッション一覧を更新しました。',
   },
   profileSessionsCloseHelp: {
-    fr: 'Fermer une session demande toujours votre mot de passe. La session fermée devra se reconnecter.',
-    en: 'Closing a session always requires your password. You’ll need to sign in again on that device.',
-    ja: 'セッションを終了するにはパスワードが必要です。終了した端末では再ログインが必要になります。',
+    fr: 'Mot de passe requis. Il faudra se reconnecter sur l’appareil déconnecté.',
+    en: 'Your password is required. Sign in again on any device you disconnect.',
+    ja: 'セッションの終了にはパスワードが必要です。終了した端末では再ログインが必要です。',
   },
   profileSessionsCloseOthersAction: {
     fr: 'Fermer toutes les autres',
@@ -221,9 +221,9 @@ export const profilePreferences = {
     ja: '他のセッションをすべて終了しますか？',
   },
   profileSessionsDescription: {
-    fr: 'Les appareils où votre compte est connecté.',
-    en: 'The devices where your account is signed in.',
-    ja: 'このアカウントでログインしている端末です。',
+    fr: 'Appareils connectés à votre compte.',
+    en: 'Devices signed in to your account.',
+    ja: 'このアカウントにログイン中の端末。',
   },
   profileSessionsEmpty: {
     fr: 'Aucune session à afficher.',
