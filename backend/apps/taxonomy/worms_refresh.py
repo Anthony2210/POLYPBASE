@@ -16,7 +16,6 @@ Network calls to WoRMS happen before any transaction or row lock is opened.
 import logging
 
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.writer import prepare_audit_action, resolve_species_fact
@@ -34,13 +33,10 @@ from .institution_species_services import (
     _clean_name,
     _stale,
     check_profile_identity_free,
+    record_previous_name,
     require_institution_admin,
 )
-from .models import (
-    InstitutionSpecies,
-    InstitutionSpeciesPreviousName,
-    OrganizationSpeciesCode,
-)
+from .models import InstitutionSpecies, OrganizationSpeciesCode
 from .species_code_change import plan_species_code_change
 from .species_codes import SpeciesCodeError, _is_safe, candidate_codes
 from .species_names import normalize_scientific_name
@@ -207,13 +203,7 @@ def apply_worms_name(*, user, organization, pk, data):
                 profiles.filter(pk=pk).values_list("revision", flat=True).first()
             )
         after = profiles.get(pk=pk)
-        previous = InstitutionSpeciesPreviousName.objects.create(
-            institution_species=after,
-            scientific_name=before.scientific_name,
-            worms_aphia_id=before.worms_aphia_id,
-            revision=before.revision,
-            replaced_at=timezone.now(),
-        )
+        previous = record_previous_name(before)
         species_fact = resolve_species_fact(after)
         envelope = prepare_audit_action(
             AUDIT_ACTION_CODE,

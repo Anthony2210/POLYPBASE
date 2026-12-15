@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 from django.db import IntegrityError, transaction
 from django.db.models import Value
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.permissions import user_can_administer_organization
@@ -25,7 +26,13 @@ from apps.organizations.models import Organization
 
 from . import worms
 from .institution_species import resolve_institution_species_codes
-from .models import InstitutionSpecies, OrganizationSpeciesCode, Species, Strain
+from .models import (
+    InstitutionSpecies,
+    InstitutionSpeciesPreviousName,
+    OrganizationSpeciesCode,
+    Species,
+    Strain,
+)
 from .species_codes import allocate_species_code, lock_species_code_allocation
 from .species_names import (
     SCIENTIFIC_NAME_PATTERN,
@@ -706,13 +713,29 @@ def check_profile_identity_free(organization, profile, name, aphia_id):
             )
 
 
+def record_previous_name(before):
+    """Append the name a profile carried at ``before`` to its history.
+
+    Call inside the transaction that has just replaced that name, under the
+    profile lock, so the history row commits or rolls back with the rename.
+    """
+    return InstitutionSpeciesPreviousName.objects.create(
+        institution_species_id=before.pk,
+        scientific_name=before.scientific_name,
+        worms_aphia_id=before.worms_aphia_id,
+        revision=before.revision,
+        replaced_at=timezone.now(),
+    )
+
+
 def update_institution_species(*, user, organization, pk, data):
     """Apply an explicit final local name and AphiaID; return (profile, changed).
 
     ``expected_revision`` protects against lost updates. A kept or new AphiaID
     is re-verified against the final name; a mismatch is refused, never
     replaced by WoRMS's accepted name. Sending ``worms_aphia_id: null`` is the
-    explicit manual path and needs no network.
+    explicit manual path and needs no network. A renamed profile keeps its
+    replaced name in its previous names, as a WoRMS update does.
     """
     require_institution_admin(user, organization)
     expected_revision, name, aphia_id = clean_edit(data)
@@ -759,6 +782,8 @@ def update_institution_species(*, user, organization, pk, data):
                 raise InstitutionSpeciesNotFound()
             raise _stale(latest)
         after = profiles.get(pk=pk)
+        if after.scientific_name != before.scientific_name:
+            record_previous_name(before)
         changes = {
             field: {"before": getattr(before, field), "after": getattr(after, field)}
             for field in ("scientific_name", "worms_aphia_id")

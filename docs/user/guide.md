@@ -145,6 +145,7 @@ Probes do not generate automatic alerts.
 In **Administration > Species**, select the institution's profile. For a new
 species, search WoRMS and explicitly select the result, or use **Enter manually without WoRMS**.
 On an existing profile, edit the name and reference under **Scientific name and WoRMS**.
+A renamed species keeps its previous name in its history and in search.
 A historical species record without a profile does not offer these actions:
 opening the record does not create a profile.
 

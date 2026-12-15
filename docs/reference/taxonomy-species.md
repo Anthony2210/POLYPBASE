@@ -16,7 +16,7 @@ The Admin compares the recorded and accepted names and confirms. `POST …/worms
 
 The AAA code, Strains, Boxes, records, the shared `Species`, and every identifier are unchanged. When the current AAA is not derived from the new name, the response carries an advisory `code_change_suggestion`: the first candidate a new registration could use and the feasibility from the read-only code-change preview. It is recommended, not required, and nothing applies it.
 
-Previous names are append-only and are returned, newest first, as `previous_names` on profile payloads and the member species page. The Administration catalogue search matches them, and the WoRMS search assistant maps a record with a previous name or AphiaID to the local species, after current profiles and historical references. Migration `taxonomy.0017` only adds this table; its reverse refuses while any previous name exists.
+Previous names are append-only and are returned, newest first, as `previous_names` on profile payloads and the member species page. A manual rename through the profile edit (`PATCH`) also appends the replaced name, AphiaID, and revision, in the same transaction as the rename; its audit stays the ordinary profile update, and a reference-only change or an unchanged submission appends nothing. The Administration catalogue search matches them, and the WoRMS search assistant maps a record with a previous name or AphiaID to the local species, after current profiles and historical references. Migration `taxonomy.0017` only adds this table; its reverse refuses while any previous name exists.
 
 ## Strains
 

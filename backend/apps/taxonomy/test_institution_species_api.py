@@ -26,6 +26,7 @@ from .models import (
     BiologicalProvenance,
     GlobalStrainIdentity,
     InstitutionSpecies,
+    InstitutionSpeciesPreviousName,
     LocalStrainIdentity,
     LocalStrainNumberCounter,
     OrganizationProvenanceCode,
@@ -883,6 +884,73 @@ class InstitutionSpeciesEditTests(InstitutionSpeciesApiBase):
         )
         self.assertEqual((response.status_code, response.json()["revision"]), (200, 1))
         self.assertFalse(AuditLog.objects.exists())
+        self.assertFalse(InstitutionSpeciesPreviousName.objects.exists())
+        self.assertEqual(response.json()["previous_names"], [])
+
+    def test_manual_rename_keeps_the_old_name_findable(self):
+        before = _snapshot()
+        response = self.edit(self.a, self.profile.pk, self.payload("Aurelia coerulea"))
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(
+            [
+                (item["scientific_name"], item["worms_aphia_id"])
+                for item in body["previous_names"]
+            ],
+            [("Aurelia aurita", 135306)],
+        )
+        previous = InstitutionSpeciesPreviousName.objects.get()
+        self.assertEqual(
+            (
+                previous.institution_species_id,
+                previous.scientific_name,
+                previous.worms_aphia_id,
+                previous.revision,
+            ),
+            (self.profile.pk, "Aurelia aurita", 135306, 1),
+        )
+        # Codes, Strains, Boxes and identities stay; the audit is unchanged.
+        self.assertEqual(_snapshot(), before)
+        audit = AuditLog.objects.get()
+        self.assertEqual(set(audit.metadata), {"species_id", "revision", "changes"})
+        self.assertEqual(
+            audit.description,
+            "Institution species information updated: Aurelia coerulea",
+        )
+        # Not in B, which kept the name on its own profile.
+        self.assertFalse(
+            InstitutionSpeciesPreviousName.objects.filter(
+                institution_species=self.b_profile
+            ).exists()
+        )
+        # The WoRMS search assistant maps the old name to the renamed profile.
+        with patch("apps.taxonomy.worms.urlopen") as urlopen:
+            urlopen.return_value = FakeResponse(
+                [worms_record(999_001, "Aurelia aurita", status="accepted")]
+            )
+            search = self.client.get(
+                reverse("api_admin_worms_search"),
+                {"q": "Aurelia aurita"},
+                HTTP_X_ORGANIZATION_ID=str(self.a.pk),
+            )
+        self.assertEqual(search.status_code, 200, search.content)
+        (result,) = search.json()["results"]
+        self.assertEqual(
+            (
+                result["local_species"]["institution_species_id"],
+                result["local_species"]["scientific_name"],
+            ),
+            (self.profile.pk, "Aurelia coerulea"),
+        )
+
+    @patch("apps.taxonomy.worms.urlopen")
+    def test_reference_only_change_adds_no_previous_name(self, urlopen):
+        response = self.edit(
+            self.a, self.profile.pk, self.payload("Aurelia aurita", None)
+        )
+        self.assertEqual((response.status_code, response.json()["revision"]), (200, 2))
+        urlopen.assert_not_called()
+        self.assertFalse(InstitutionSpeciesPreviousName.objects.exists())
 
     def test_cross_institution_and_unauthorized_edits_are_refused(self):
         response = self.edit(
@@ -991,6 +1059,7 @@ class InstitutionSpeciesEditTests(InstitutionSpeciesApiBase):
         self.assertEqual(
             (self.profile.scientific_name, self.profile.revision), ("Aurelia aurita", 1)
         )
+        self.assertFalse(InstitutionSpeciesPreviousName.objects.exists())
 
     @patch("apps.taxonomy.worms.urlopen")
     def test_selected_verified_proposal_is_saved(self, urlopen):

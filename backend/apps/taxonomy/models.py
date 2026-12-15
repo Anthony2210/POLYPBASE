@@ -132,11 +132,12 @@ class InstitutionSpecies(models.Model):
 
 
 class InstitutionSpeciesPreviousName(models.Model):
-    """A scientific name an institution profile carried before a WoRMS update.
+    """A scientific name an institution profile carried before a rename.
 
     Append-only history: written once by the confirmed WoRMS accepted-name
-    update, in the same transaction as the profile change and its audit, and
-    never edited. It keeps the old name findable by species search.
+    update or by a manual rename of the profile, in the same transaction as
+    the profile change and its audit, and never edited. It keeps the old name
+    findable by species search.
     """
 
     institution_species = models.ForeignKey(
