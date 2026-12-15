@@ -312,6 +312,16 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionInstitutionSpeciesWormsNameUpdatedFallbackText: {
+    fr: 'Nom scientifique d’une espèce mis à jour depuis WoRMS',
+    en: 'Species scientific name updated from WoRMS',
+    ja: 'WoRMSに基づき種の学名を更新しました',
+  },
+  auditActionInstitutionSpeciesWormsNameUpdatedText: {
+    fr: 'Nom scientifique de {species} mis à jour depuis WoRMS',
+    en: 'Scientific name of {species} updated from WoRMS',
+    ja: 'WoRMSに基づき{species}の学名を更新しました',
+  },
   auditActionInstitutionTemperatureThresholdsUpdatedText: {
     fr: 'Seuils de température de la structure modifiés',
     en: 'Institution temperature thresholds updated',

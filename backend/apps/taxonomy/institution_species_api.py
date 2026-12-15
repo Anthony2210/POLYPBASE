@@ -49,6 +49,7 @@ from .scoping import eligible_strains
 from .species_box_table import species_box_table
 from .species_code_change import plan_species_code_change
 from .species_codes import SpeciesCodeError
+from .worms_refresh import apply_worms_name, check_worms_name, code_change_suggestion
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,14 @@ def _strain_counts(organization, species_ids):
     )
 
 
+def previous_name_payload(previous):
+    return {
+        "scientific_name": previous.scientific_name,
+        "worms_aphia_id": previous.worms_aphia_id,
+        "replaced_at": previous.replaced_at,
+    }
+
+
 def profile_payload(profile, *, species_code, strain_count, species_code_issue=None):
     return {
         "id": profile.pk,
@@ -81,6 +90,10 @@ def profile_payload(profile, *, species_code, strain_count, species_code_issue=N
         "species_code": species_code,
         "revision": profile.revision,
         "strain_count": strain_count,
+        # Names replaced by a confirmed WoRMS update, newest first; searchable.
+        "previous_names": [
+            previous_name_payload(previous) for previous in profile.previous_names.all()
+        ],
         **({"species_code_issue": species_code_issue} if species_code_issue else {}),
     }
 
@@ -198,7 +211,11 @@ class InstitutionSpeciesListCreateAPIView(APIView):
 
     def get(self, request):
         organization, profiles = _authorized(request)
-        profiles = list(profiles.order_by("scientific_name", "pk"))
+        profiles = list(
+            profiles.order_by("scientific_name", "pk").prefetch_related(
+                "previous_names"
+            )
+        )
         profiled = {profile.species_id for profile in profiles}
         historical = sorted(historical_species_ids(organization) - profiled)
         species_ids = list(profiled) + historical
@@ -536,3 +553,56 @@ class HistoricalSpeciesStrainsAPIView(APIView):
                 ),
             )
         )
+
+
+class InstitutionSpeciesWormsCheckAPIView(APIView):
+    """Compare this profile's name with WoRMS's accepted name. Writes nothing.
+
+    ``status`` is ``unchanged``, ``new_accepted_name`` (with ``accepted``),
+    ``not_found`` or ``no_accepted_name``. WoRMS errors and timeouts are 503.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        organization, _profiles = _authorized(request)
+        return _service_errors(
+            lambda: Response(
+                check_worms_name(user=request.user, organization=organization, pk=pk)
+            )
+        )
+
+
+class InstitutionSpeciesWormsApplyAPIView(APIView):
+    """Apply the accepted name the Admin confirmed, re-verified with WoRMS.
+
+    Body: ``expected_revision``, ``scientific_name``, ``worms_aphia_id``. The
+    replaced name is kept and audited. The AAA code never changes here;
+    ``code_change_suggestion`` is advisory only.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        organization, _profiles = _authorized(request)
+
+        def apply():
+            profile, previous = apply_worms_name(
+                user=request.user,
+                organization=organization,
+                pk=pk,
+                data=request.data,
+            )
+            return Response(
+                {
+                    **_profile_response(organization, profile),
+                    "previous_name": previous_name_payload(previous),
+                    "code_change_suggestion": code_change_suggestion(
+                        user=request.user,
+                        organization=organization,
+                        profile=profile,
+                    ),
+                }
+            )
+
+        return _service_errors(apply)

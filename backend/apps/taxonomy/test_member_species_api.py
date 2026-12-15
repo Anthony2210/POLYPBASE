@@ -239,7 +239,8 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
                 defaults={"scientific_name": "Aurelia aurita"},
             )
             with self.subTest(endpoint="admin profile", size=size):
-                with self.assertNumQueries(21):
+                # +1 constant read: previous names kept by a WoRMS update.
+                with self.assertNumQueries(22):
                     response = self.client.get(
                         reverse(
                             "api_admin_institution_species_detail", args=[profile.pk]

@@ -225,6 +225,7 @@ class IdentificationSaveTests(ExistingSpeciesBase):
                 "species_code": "AFL",
                 "revision": 1,
                 "strain_count": 1,
+                "previous_names": [],
             },
         )
         after = _state()
