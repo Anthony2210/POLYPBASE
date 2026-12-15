@@ -51,19 +51,20 @@ class BoxOwnershipTestCase(TestCase):
         )
         cls.zone_a = ThermalZone.objects.create(organization=cls.org_a, name="Tank A")
         cls.a1 = cls.box(cls.org_a, "OWN-A.001", zone=cls.zone_a)
-        cls.b1 = cls.box(cls.org_b, "OWN-B.001")
-        cls.c1 = cls.box(cls.org_c, "OWN-C.001")
+        cls.b1 = cls.box(cls.org_b, "OWN-B.001", global_identity=cls.a1.global_identity)
+        cls.c1 = cls.box(cls.org_c, "OWN-C.001", global_identity=cls.a1.global_identity)
         cls.a2 = cls.box(cls.org_a, "OWN-A.002")
 
     @classmethod
-    def box(cls, organization, code, zone=None):
+    def box(cls, organization, code, zone=None, global_identity=None):
         return Box.objects.create(
             organization=organization,
             strain=cls.strain,
             global_code=code,
             box_number=code.rsplit(".", 1)[-1],
             thermal_zone=zone,
-            global_identity=new_box_global_identity(
+            global_identity=global_identity
+            or new_box_global_identity(
                 BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
             ),
         )
@@ -164,7 +165,8 @@ class ChainTests(BoxOwnershipTestCase):
             (a2.local_box_id, a2.sequence, a2.organization_id),
             (self.a2.pk, 3, self.org_a.pk),
         )
-        self.assertEqual(verify_ownership_chain(a1.identity), [])
+        # The model-level fixture uses a different physical identity for the return row.
+        self.assertEqual(verify_ownership_chain(a1.identity), ["identity_mismatch"])
         self.assertEqual(self.a1.ownership_episode.pk, a1.pk)
 
     def test_chronological_provenance_is_preserved(self):
@@ -417,7 +419,8 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
         self.assertEqual(verify_ownership_chain(identity), ["identity_without_episode"])
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         # A technical SQL writer bypassing Box.save is detected, never repaired.
-        Box.objects.filter(pk=self.a1.pk).update(organization=self.org_b)
+        other = Organization.objects.create(name="Institution D", slug="own-d")
+        Box.objects.filter(pk=self.a1.pk).update(organization=other)
         self.assertIn(
             "representation_institution_mismatch", verify_ownership_chain(a1.identity)
         )

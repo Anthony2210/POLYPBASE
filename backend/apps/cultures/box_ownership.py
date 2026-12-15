@@ -191,4 +191,6 @@ def verify_ownership_chain(identity):
     for episode in episodes:
         if episode.local_box.organization_id != episode.organization_id:
             problems.append("representation_institution_mismatch")
+        if episode.local_box.global_identity_id != identity.box_identity_id:
+            problems.append("identity_mismatch")
     return problems
