@@ -43,6 +43,7 @@ export default function PilotageView({
   isCreateBoxOpen,
   isPhoneLayout,
   isOptionsLoading,
+  defaultSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
   profile,
   recentBoxes,
   pendingRecentBoxCount = 0,
@@ -71,6 +72,7 @@ export default function PilotageView({
   isCreateBoxOpen: boolean;
   isPhoneLayout: boolean;
   isOptionsLoading: boolean;
+  defaultSearchFilter?: BoxSearchFilter;
   profile: UserProfile | null;
   recentBoxes: BoxItem[];
   pendingRecentBoxCount?: number;
@@ -91,9 +93,9 @@ export default function PilotageView({
 }) {
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
-  const [statusFilter, setStatusFilter] = useState<BoxSearchFilter>(
-    DEFAULT_BOX_SEARCH_FILTER,
-  );
+  const [manualStatusFilter, setManualStatusFilter] =
+    useState<BoxSearchFilter | null>(null);
+  const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   // A partial collection cannot answer typed search or validate its status filter.
   const filteredResults = useMemo(
     () =>
@@ -124,7 +126,7 @@ export default function PilotageView({
   }
 
   function handleStatusChange(value: BoxSearchFilter) {
-    setStatusFilter(value);
+    setManualStatusFilter(value);
     setHighlightedSuggestionIndex(0);
   }
 

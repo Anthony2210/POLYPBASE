@@ -91,6 +91,17 @@ class UserPreference(models.Model):
         ENGLISH = "en", _("Anglais")
         JAPANESE = "ja", "日本語"
 
+    class OverviewGrouping(models.TextChoices):
+        WEEKDAY = "weekday", "Weekday"
+        LOCATION = "location", "Location"
+        SPECIES = "species", "Species"
+        NONE = "none", "None"
+
+    class BoxSearchFilter(models.TextChoices):
+        ACTIVE = "active", "Active"
+        INACTIVE = "inactive", "Inactive"
+        ALL = "all", "All"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -100,6 +111,38 @@ class UserPreference(models.Model):
         max_length=5,
         choices=InterfaceLanguage.choices,
         default=InterfaceLanguage.FRENCH,
+    )
+    # db_default keeps older workers' INSERTs valid between migrate and deploy.
+    overview_grouping = models.CharField(
+        max_length=16,
+        choices=OverviewGrouping.choices,
+        default=OverviewGrouping.WEEKDAY,
+        db_default=OverviewGrouping.WEEKDAY,
+    )
+    box_search_filter_desktop = models.CharField(
+        max_length=16,
+        choices=BoxSearchFilter.choices,
+        default=BoxSearchFilter.ACTIVE,
+        db_default=BoxSearchFilter.ACTIVE,
+    )
+    box_search_filter_tablet = models.CharField(
+        max_length=16,
+        choices=BoxSearchFilter.choices,
+        default=BoxSearchFilter.ACTIVE,
+        db_default=BoxSearchFilter.ACTIVE,
+    )
+    box_search_filter_phone = models.CharField(
+        max_length=16,
+        choices=BoxSearchFilter.choices,
+        default=BoxSearchFilter.ACTIVE,
+        db_default=BoxSearchFilter.ACTIVE,
+    )
+    default_organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="default_for_preferences",
     )
     updated_at = models.DateTimeField(auto_now=True)
 

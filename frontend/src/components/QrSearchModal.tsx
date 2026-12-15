@@ -30,6 +30,7 @@ export default function QrSearchModal({
   onRequestBoxCollection,
   onRetryBoxCollection,
   onResolveBoxCode,
+  defaultSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
   t,
   onClose,
   onSelectBox,
@@ -39,6 +40,7 @@ export default function QrSearchModal({
   onRequestBoxCollection: () => void;
   onRetryBoxCollection: () => void;
   onResolveBoxCode: (code: string) => Promise<number | null>;
+  defaultSearchFilter?: BoxSearchFilter;
   t: Translator;
   onClose: () => void;
   onSelectBox: (boxId: number) => void;
@@ -48,9 +50,9 @@ export default function QrSearchModal({
   const focusGenerationRef = useRef(0);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const [statusFilter, setStatusFilter] = useState<BoxSearchFilter>(
-    DEFAULT_BOX_SEARCH_FILTER,
-  );
+  const [manualStatusFilter, setManualStatusFilter] =
+    useState<BoxSearchFilter | null>(null);
+  const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const hasQuery = query.trim() !== '';
   const results = useMemo(
@@ -222,7 +224,7 @@ export default function QrSearchModal({
                 <BoxSearchFilterControl
                   value={statusFilter}
                   onChange={(value) => {
-                    setStatusFilter(value);
+                    setManualStatusFilter(value);
                     setHighlightedIndex(0);
                   }}
                   t={t}

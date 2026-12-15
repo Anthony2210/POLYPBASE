@@ -16,7 +16,6 @@
 @import "./components/qr-search.css" layer(components);
 @import "./components/biological-trend-chart.css" layer(components);
 @import "./components/probe-charts.css" layer(components);
-@import "./components/audit-timeline.css" layer(components);
 @import "./components/popovers.css" layer(components);
 @import "./pages/login.css" layer(pages);
 @import "./pages/box-detail.css" layer(pages);

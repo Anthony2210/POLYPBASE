@@ -2,7 +2,6 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiGet, apiPut } from '../api/client';
 import { getLanguageLocale, type Language, type Translator } from '../i18n';
-import { fillTemplate } from '../utils/auditPresentation';
 import { createOneDecimalFormatter } from '../utils/environmentFormat';
 import {
   buildThresholdDraft,
@@ -21,6 +20,7 @@ import {
   type ThresholdErrors,
   type ThresholdField,
 } from '../utils/temperatureThresholds';
+import { fillTemplate } from '../utils/template';
 import styles from './InstitutionSettingsAdminSection.module.css';
 import { InlineError, LoadingState } from './states';
 
