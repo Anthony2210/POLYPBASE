@@ -246,7 +246,7 @@ export const adminInventory = {
   },
   boxInventoryReviewMarker: {
     fr: 'À vérifier',
-    en: 'To review',
+    en: 'Needs review',
     ja: '確認対象',
   },
   boxInventorySearchPlaceholder: {
