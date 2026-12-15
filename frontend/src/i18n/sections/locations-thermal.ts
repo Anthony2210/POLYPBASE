@@ -35,8 +35,8 @@ export const locationsThermal = {
     ja: 'ラック',
   },
   latestReadingDate: {
-    fr: 'Dernière mesure',
-    en: 'Latest record',
+    fr: 'Date du dernier relevé',
+    en: 'Latest record date',
     ja: '最新の測定記録',
   },
   manualSalinitySave: {
@@ -300,27 +300,27 @@ export const locationsThermal = {
     ja: '塩分',
   },
   zoneSalinityCreateAction: {
-    fr: 'Ajouter un relevé de salinité',
+    fr: 'Ajouter une mesure de salinité',
     en: 'Add a salinity measurement',
     ja: '塩分の測定値を追加',
   },
   zoneSalinityCreateTitle: {
-    fr: 'Nouveau relevé de salinité',
+    fr: 'Nouvelle mesure de salinité',
     en: 'New salinity measurement',
     ja: '塩分の測定値を新規入力',
   },
   zoneSalinityEditExpired: {
-    fr: 'La période de correction est terminée. Ajoutez un nouveau relevé.',
+    fr: 'La période de correction est terminée. Ajoutez une nouvelle mesure.',
     en: 'The correction window has closed. Add a new measurement.',
     ja: '修正期限を過ぎました。塩分の測定値を新たに追加してください。',
   },
   zoneSalinityLatestTitle: {
-    fr: 'Dernier relevé de salinité',
+    fr: 'Dernière mesure de salinité',
     en: 'Latest salinity measurement',
     ja: '最新の塩分の測定値',
   },
   zoneSalinityNoReading: {
-    fr: 'Aucun relevé',
+    fr: 'Aucune mesure',
     en: 'No measurements',
     ja: '未記録',
   },

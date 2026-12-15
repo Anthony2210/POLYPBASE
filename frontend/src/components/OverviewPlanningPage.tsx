@@ -91,6 +91,7 @@ export default function OverviewPlanningPage({
   boxes,
   save,
   awaitingRefresh,
+  defaultGrouping = 'weekday',
   onOpen,
   speciesLabel,
   t,
@@ -98,12 +99,16 @@ export default function OverviewPlanningPage({
   boxes: readonly OverviewBox[];
   save: SaveOverviewWeekday;
   awaitingRefresh: boolean;
+  defaultGrouping?: OverviewGrouping;
   onOpen: (id: number) => void;
   speciesLabel: (box: OverviewBox) => ReactNode;
   t: Translator;
 }) {
   const [query, setQuery] = useState('');
-  const [grouping, setGrouping] = useState<OverviewGrouping>('weekday');
+  const [manualGrouping, setManualGrouping] = useState<OverviewGrouping | null>(
+    null,
+  );
+  const grouping = manualGrouping ?? defaultGrouping;
   const [sort, setSort] = useState<OverviewSortOrder>('oldest');
   const [species, setSpecies] = useState('');
   const [locations, setLocations] = useState('');
@@ -167,12 +172,12 @@ export default function OverviewPlanningPage({
           species ||
           locations ||
           sort !== 'oldest' ||
-          grouping !== 'weekday'
+          grouping !== defaultGrouping
             ? () => {
                 setQuery('');
                 setSpecies('');
                 setLocations('');
-                setGrouping('weekday');
+                setManualGrouping(null);
                 setSort('oldest');
               }
             : undefined
@@ -193,7 +198,11 @@ export default function OverviewPlanningPage({
           selected={locations}
           onChange={setLocations}
         />
-        <OverviewGroupField grouping={grouping} onChange={setGrouping} t={t} />
+        <OverviewGroupField
+          grouping={grouping}
+          onChange={setManualGrouping}
+          t={t}
+        />
         <OverviewSortField sort={sort} onChange={setSort} t={t} />
       </OverviewFilterBar>
       {groups.map(({ id, heading, entries }) => (

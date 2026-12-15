@@ -11,9 +11,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "b97d7b34a0446b2ea9d2d974c0b4103b48d3d9dfe8026409e690e2b92979bec2",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "b97d7b34a0446b2ea9d2d974c0b4103b48d3d9dfe8026409e690e2b92979bec2"
     }
   },
   "adminTabTransfers": {
@@ -61,9 +60,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "2a53fc11c12da195261562525ac3f208f9f9cf617c60023e80b1dca86fb11001",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "2a53fc11c12da195261562525ac3f208f9f9cf617c60023e80b1dca86fb11001"
     }
   },
   "adminTransferBoxSearchEmpty": {
@@ -112,9 +110,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "2f7b9b58a7e62f922cf7b066aa17490260d4d3d10e4aba03cd1ebc081193d724",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "2f7b9b58a7e62f922cf7b066aa17490260d4d3d10e4aba03cd1ebc081193d724"
     }
   },
   "adminTransferCsvTemplate": {
@@ -281,9 +278,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "cc7e6fdca074a5826542431a1afe6f4671ce15a15bc66e31cfe7eb9de19c78c9",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "cc7e6fdca074a5826542431a1afe6f4671ce15a15bc66e31cfe7eb9de19c78c9"
     }
   },
   "adminTransferImportExample": {
@@ -399,9 +395,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "c8659cb9d4e7f92b2a1d38450cfac5984ff055b688fe907d379116ae8412b03b",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "c8659cb9d4e7f92b2a1d38450cfac5984ff055b688fe907d379116ae8412b03b"
     }
   },
   "adminTransferImportTitle": {
@@ -416,9 +411,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "82a408394c11e419caa4c1329a9c8e33b24ee3c7baa25ac765b68b7ca7bdc2c3",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "82a408394c11e419caa4c1329a9c8e33b24ee3c7baa25ac765b68b7ca7bdc2c3"
     }
   },
   "adminTransferImportUseSuggestion": {
@@ -467,9 +461,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "9d6db9f38ad52ed7a84c3c089008e7b930f87aaaec122586dde6f606e90dc921",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "9d6db9f38ad52ed7a84c3c089008e7b930f87aaaec122586dde6f606e90dc921"
     }
   },
   "adminTransferKnownInstitutions": {
@@ -515,9 +508,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "8e77338e619d192db1849a0b684fa2f16fb4f4896a1dcf8e8f88cdc446b149a5",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "8e77338e619d192db1849a0b684fa2f16fb4f4896a1dcf8e8f88cdc446b149a5"
     }
   },
   "adminTransferPackageTitle": {
@@ -549,9 +541,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "66e0685754f92270cd4da78b2bcfcf834a5a57054acae3e9a3023c07c39a7423",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "66e0685754f92270cd4da78b2bcfcf834a5a57054acae3e9a3023c07c39a7423"
     }
   },
   "adminTransferPrintLabel": {
@@ -630,9 +621,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "91d75f682249fed75d1f4bab17a7771cc36514db49377e5b398858e53a202397",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "d46306894334238e9ec06b6e482bdfa53942cae966e9a2b16191612bdb63739d"
     }
   }
 }

@@ -56,17 +56,17 @@ export const adminAccounts = {
   },
   manageDeactivate: {
     fr: 'Désactiver',
-    en: 'Disable',
+    en: 'Deactivate',
     ja: '無効化',
   },
   manageDeactivateConfirmMessage: {
     fr: 'L’accès de cette personne à la structure active sera désactivé.',
-    en: 'This person’s access to the active institution will be disabled.',
+    en: 'This person’s access to the active institution will be deactivated.',
     ja: 'このユーザーの、現在の機関へのアクセス権が無効になります。',
   },
   manageDeactivateConfirmTitle: {
     fr: 'Désactiver cet accès ?',
-    en: 'Disable this access?',
+    en: 'Deactivate this access?',
     ja: 'このアクセス権を無効化しますか？',
   },
   manageDemoteToTechnician: {
@@ -191,7 +191,7 @@ export const adminAccounts = {
   },
   manageMemberDeactivated: {
     fr: 'Accès désactivé.',
-    en: 'Access disabled.',
+    en: 'Access deactivated.',
     ja: 'アクセス権を無効化しました。',
   },
   manageMemberDemoted: {
@@ -271,7 +271,7 @@ export const adminAccounts = {
   },
   manageStatusInactive: {
     fr: 'Désactivé',
-    en: 'Disabled',
+    en: 'Deactivated',
     ja: '無効',
   },
   manageTechnicianAccounts: {
@@ -291,7 +291,7 @@ export const adminAccounts = {
   },
   manageViewerAccounts: {
     fr: 'Lecteurs',
-    en: 'Viewers',
-    ja: '閲覧者',
+    en: 'Read-only mode',
+    ja: '閲覧専用',
   },
 };

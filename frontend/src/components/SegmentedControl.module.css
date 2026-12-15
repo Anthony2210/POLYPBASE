@@ -2,10 +2,9 @@
   /* Tray height follows the search input of the bar it sits in: contexts
      override --segmented-control-height (default: the .search-field input). */
   .control {
-    --segmented-control-height: 42px;
     display: flex;
     min-inline-size: 0;
-    min-block-size: var(--segmented-control-height);
+    min-block-size: var(--segmented-control-height, 42px);
     margin: 0;
     padding: 0;
     border: 1px solid var(--color-line);
@@ -15,7 +14,7 @@
 
   .control button {
     flex: 1 0 auto;
-    min-block-size: calc(var(--segmented-control-height) - 2px);
+    min-block-size: calc(var(--segmented-control-height, 42px) - 2px);
     padding-inline: var(--space-3);
     border: 0;
     border-radius: calc(var(--radius-sm) - 1px);

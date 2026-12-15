@@ -110,7 +110,7 @@ export const common = {
     ja: '表示期間',
   },
   commonEditSalinityMeasurement: {
-    fr: 'Modifier le relevé de salinité',
+    fr: 'Modifier la mesure de salinité',
     en: 'Edit salinity measurement',
     ja: '塩分の測定値を編集',
   },

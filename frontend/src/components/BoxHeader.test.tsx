@@ -392,7 +392,7 @@ describe('BoxHeader QR and actions', () => {
         screen.getAllByRole('menuitem').map((item) => item.textContent),
       ).toEqual(
         active
-          ? ['QR code label', 'Move', 'Transplanting', 'Disable tracking']
+          ? ['QR code label', 'Move', 'Transplanting', 'Deactivate tracking']
           : ['Move', 'Enable tracking'],
       );
     });
@@ -532,7 +532,7 @@ describe('BoxHeader permission and busy variants', () => {
       fireEvent.click(container.querySelector('button') as HTMLButtonElement);
       expect(
         screen.getAllByRole('menuitem').map((item) => item.textContent),
-      ).toEqual(['Disable tracking']);
+      ).toEqual(['Deactivate tracking']);
     });
 
     it(`no QR on ${layout} keeps move and subculture without a QR control`, () => {

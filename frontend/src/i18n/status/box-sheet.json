@@ -567,14 +567,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "82ec80b1b70c234d0526fb237230ce095ea01bf81e52fb26c7c7f93bcab2ea92"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "c9db3fb8848b8a7f17dc26043cbbd793c7ab4b8ce324d92812f58ca28f2b21e2",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "27fef2475093c5ad7394f2bc92cf653db9cdfeb75acb8c15f12f824a793ea77e"
     }
   },
   "lineageEmptyGraph": {
@@ -700,14 +698,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "702d99774addd380f4c0fb317be97642076b9875d24c7d9cb0a1cfd233762c3e",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "702d99774addd380f4c0fb317be97642076b9875d24c7d9cb0a1cfd233762c3e"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "85c9c63e298ab84124b64fc7871b14aee244293f1519a7713a5afa5f0d601c92",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "8b504f673533f86ae0d41c296b4268ef7eaae400356a6045429c3428805c3a62"
     }
   },
   "modifyWeeklyMeasurement": {
@@ -734,14 +730,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "2d53fe6a1abb051eecba160cc9572f19c96aa4a5a3ef2472a04be6c6890587e3",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "2d53fe6a1abb051eecba160cc9572f19c96aa4a5a3ef2472a04be6c6890587e3"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "b541b5b74127b1c3db492b97a6d308e3326df059a3437ca0f0609b816a51dfa9",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "3a426a3a697ebdf284deb6e78e025f154caa513046c5f7f5594075cde9db590f"
     }
   },
   "noDate": {
