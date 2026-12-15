@@ -27,6 +27,7 @@ from .institution_species import (
     resolve_institution_species_codes,
     strain_creation_issue,
 )
+from .institution_strain_edit import update_institution_strain
 from .institution_strains import (
     collection_locations,
     create_institution_strain,
@@ -129,8 +130,12 @@ def _strains(organization, species_id, *, include_metadata=True):
         {
             **_strain_payload(strain, organization, codes, include_provenance=True),
             "is_owned": strain.organization_id == organization.pk,
+            "revision": strain.revision,
             **(
                 {
+                    "notes": strain.notes
+                    if strain.organization_id == organization.pk
+                    else "",
                     "translations": {
                         item.language_code: {
                             "name": item.name,
@@ -511,6 +516,30 @@ class HistoricalSpeciesDetailAPIView(APIView):
                 "strains": strains,
             }
         )
+
+
+class InstitutionStrainDetailAPIView(APIView):
+    """PATCH editable metadata of an owned Strain of the active institution."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, strain_id):
+        organization, _profiles = _authorized(request)
+
+        def update():
+            strain, _changed = update_institution_strain(
+                user=request.user,
+                organization=organization,
+                strain_id=strain_id,
+                data=request.data,
+            )
+            strains = _strains(organization, strain.species_id)
+            payload = next((item for item in strains if item["id"] == strain.pk), None)
+            if payload is None:
+                return Response({"code": "not_found"}, status=status.HTTP_404_NOT_FOUND)
+            return Response(payload)
+
+        return _service_errors(update)
 
 
 class HistoricalSpeciesStrainsAPIView(APIView):

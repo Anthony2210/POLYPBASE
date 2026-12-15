@@ -126,6 +126,7 @@ from apps.taxonomy.institution_species_api import (
     InstitutionSpeciesListCreateAPIView,
     InstitutionSpeciesResolveAPIView,
     InstitutionSpeciesStrainsAPIView,
+    InstitutionStrainDetailAPIView,
     CollectionLocationListAPIView,
 )
 from apps.taxonomy.api_views import (
@@ -568,6 +569,11 @@ urlpatterns = [
         "admin/institution-species/<int:pk>/strains/",
         InstitutionSpeciesStrainsAPIView.as_view(),
         name="api_admin_institution_species_strains",
+    ),
+    path(
+        "admin/strains/<int:strain_id>/",
+        InstitutionStrainDetailAPIView.as_view(),
+        name="api_admin_strain_detail",
     ),
     path(
         "admin/collection-locations/",
