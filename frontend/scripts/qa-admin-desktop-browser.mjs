@@ -1,4 +1,5 @@
 // From frontend/: node --test scripts/qa-admin-desktop-browser.mjs
+// Set POLYPBASE_ADMIN_SCREENSHOTS=1 to keep synthetic settings screenshots.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -61,10 +62,14 @@ const sections = [
 const href = (section) => `/administration/${section.path}`;
 const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
 const exact = { exact: true };
-let vite, server, cacheDir, browser, origin;
+let vite, server, cacheDir, browser, origin, evidenceDir;
 
 before(async () => {
   cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-admin-qa-'));
+  if (process.env.POLYPBASE_ADMIN_SCREENSHOTS === '1') {
+    evidenceDir = await mkdtemp(join(tmpdir(), 'polypbase-admin-evidence-'));
+    console.log(`Administration screenshots: ${evidenceDir}`);
+  }
   server = createHttpServer();
   // Use the real app and styles without reading env files or enabling Vite's API proxy.
   vite = await createServer({
@@ -111,11 +116,12 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function openPage(t, width, count) {
+async function openPage(t, width, count, { hasTouch = false } = {}) {
   const fixtures = adminFixtures(count);
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     locale: 'fr-FR',
+    hasTouch,
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
   });
@@ -421,6 +427,117 @@ async function checkInventoryCount(panel, count) {
   }
 }
 
+async function checkInstitutionSettings(page, width) {
+  const section = sections.find(({ path }) => path === 'settings');
+  const panel = await readyPanel(page, section, 0);
+  const form = panel.getByRole('form', { name: 'Écart à la consigne' });
+  const normal = form.getByRole('textbox', { name: 'Normal jusqu’à °C' });
+  const watch = form.getByRole('textbox', { name: 'À surveiller jusqu’à °C' });
+  const cancel = form.getByRole('button', { name: 'Annuler', ...exact });
+  const save = form.getByRole('button', { name: 'Enregistrer', ...exact });
+  const out = form.getByText('au-delà de 1,5 °C', exact);
+  await cancel.waitFor();
+  assert.equal(await normal.inputValue(), '0,5');
+  assert.equal(await watch.inputValue(), '1,5');
+  assert.ok(await save.isDisabled());
+  assert.ok(await cancel.isDisabled());
+  assert.ok((await form.boundingBox()).width <= 560);
+  const [normalBox, watchBox] = await Promise.all([
+    normal.boundingBox(),
+    watch.boundingBox(),
+  ]);
+  assert.equal(normalBox.x, watchBox.x, 'Threshold inputs align');
+  assert.ok(normalBox.width >= 64 && normalBox.width <= 80);
+  assert.equal(await form.locator('svg[aria-hidden="true"] line').count(), 3);
+  for (const [index, control] of [normal, watch, out].entries()) {
+    const curve = form.locator('svg[aria-hidden="true"]').nth(index);
+    await assertSameLine(
+      control,
+      curve,
+      'Example curve stays alongside its control',
+    );
+    const [curveBox, controlBox] = await Promise.all([
+      curve.boundingBox(),
+      control.boundingBox(),
+    ]);
+    assert.ok(curveBox.x - controlBox.x - controlBox.width < 80);
+  }
+  await assertSameLine(cancel, save, 'Actions share a footer row');
+  const [saveBox, outBox, formBox] = await Promise.all([
+    save.boundingBox(),
+    out.boundingBox(),
+    form.boundingBox(),
+  ]);
+  assert.ok(saveBox.y > outBox.y + outBox.height);
+  assert.ok(
+    Math.abs(saveBox.x + saveBox.width - formBox.x - formBox.width) <= 1,
+  );
+  assert.equal(
+    await save.evaluate((button) => getComputedStyle(button).minHeight),
+    await cancel.evaluate((button) => getComputedStyle(button).minHeight),
+  );
+  if (evidenceDir && width === 1440)
+    await page.screenshot({ path: join(evidenceDir, 'settings-1440.png') });
+
+  await watch.fill('2,5');
+  await form.getByText('au-delà de 2,5 °C', exact).waitFor();
+  assert.ok(await save.isEnabled());
+  await normal.fill('0');
+  await normal.press('Tab');
+  await form.getByText('Saisir une valeur supérieure à 0.', exact).waitFor();
+  assert.equal(await normal.getAttribute('aria-invalid'), 'true');
+  assert.ok(await save.isDisabled());
+  await cancel.click();
+  assert.equal(await normal.inputValue(), '0,5');
+  assert.equal(await watch.inputValue(), '1,5');
+  assert.ok(await save.isDisabled());
+  assert.ok(await cancel.isDisabled());
+
+  const settingsUrl = `${origin}/api/institution/settings/`;
+  await page.route(settingsUrl, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    return route.fulfill({
+      json: {
+        temperature_watch_threshold_c: '0.5',
+        temperature_out_threshold_c: '2.5',
+        can_edit: true,
+      },
+    });
+  });
+  await watch.fill('2,5');
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (req) => req.url() === settingsUrl && req.method() === 'PUT',
+    ),
+    watch.press('Enter'),
+  ]);
+  assert.equal(request.headers()['x-organization-id'], String(organization.id));
+  assert.deepEqual(request.postDataJSON(), {
+    temperature_watch_threshold_c: '0.5',
+    temperature_out_threshold_c: '2.5',
+  });
+  await form.getByRole('status').getByText('Enregistré', exact).waitFor();
+  assert.ok(await save.isDisabled());
+  assert.ok(await cancel.isDisabled());
+  if (evidenceDir && width === 1024)
+    await page.screenshot({ path: join(evidenceDir, 'settings-1024.png') });
+}
+
+test('Institution settings redirects on a landscape touch tablet', async (t) => {
+  const page = await openPage(t, 960, 0, { hasTouch: true });
+  const settings = sections.find(({ path }) => path === 'settings');
+  const settingsRequests = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/institution/settings/')
+      settingsRequests.push(request.url());
+  });
+  await page.goto(`${origin}${href(settings)}`);
+  await page.waitForURL(`${origin}/`);
+  assert.equal(await adminNav(page).count(), 0);
+  assert.equal(await page.locator(`#${settings.id}`).count(), 0);
+  assert.deepEqual(settingsRequests, []);
+});
+
 for (const width of [1440, 1024]) {
   test(`Administration header and section controls at ${width} px`, {
     timeout: 90_000,
@@ -488,6 +605,9 @@ for (const width of [1440, 1024]) {
         }
       },
     );
+    await t.test('compact threshold editor and keyboard save', async (t) => {
+      await checkInstitutionSettings(await openPage(t, width, 0), width);
+    });
     const emptyPage = await openPage(t, width, 0);
     for (const [section, checkCount] of [
       [sections[0], checkTeamCount],
