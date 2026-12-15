@@ -26,23 +26,6 @@ def create_initial_probe_assignment(probe, *, created_by=None, effective_at=None
     )
 
 
-def _ensure_current_assignment(probe, effective_at):
-    assignment = ProbeLocationAssignment.objects.filter(
-        probe=probe,
-        thermal_zone_id=probe.thermal_zone_id,
-        valid_to__isnull=True,
-    ).first()
-    if assignment is None:
-        create_initial_probe_assignment(probe, effective_at=effective_at)
-
-
-def _close_open_assignments(probe, effective_at, *, thermal_zone_id=None):
-    assignments = probe.location_assignments.filter(valid_to__isnull=True)
-    if thermal_zone_id is not None:
-        assignments = assignments.filter(thermal_zone_id=thermal_zone_id)
-    assignments.update(valid_to=effective_at)
-
-
 def _snapshot(probe):
     return {
         "code": probe.code,
