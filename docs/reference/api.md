@@ -45,6 +45,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/institution-species/<int:pk>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.InstitutionSpeciesDetailAPIView` |
 | `/api/admin/institution-species/<int:pk>/code-change-preview/` | `GET` | `apps.taxonomy.institution_species_api.InstitutionSpeciesCodeChangePreviewAPIView` |
 | `/api/admin/institution-species/<int:pk>/strains/` | `GET`, `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesStrainsAPIView` |
+| `/api/admin/institution-species/<int:pk>/worms-check/` | `GET` | `apps.taxonomy.institution_species_api.InstitutionSpeciesWormsCheckAPIView` |
+| `/api/admin/institution-species/<int:pk>/worms-name/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesWormsApplyAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.HistoricalSpeciesDetailAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/strains/` | `POST` | `apps.taxonomy.institution_species_api.HistoricalSpeciesStrainsAPIView` |
 | `/api/admin/institution-species/resolve/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesResolveAPIView` |

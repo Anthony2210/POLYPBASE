@@ -136,6 +136,8 @@ from apps.taxonomy.institution_species_api import (
     InstitutionSpeciesListCreateAPIView,
     InstitutionSpeciesResolveAPIView,
     InstitutionSpeciesStrainsAPIView,
+    InstitutionSpeciesWormsApplyAPIView,
+    InstitutionSpeciesWormsCheckAPIView,
     CollectionLocationListAPIView,
 )
 from apps.taxonomy.api_views import (
@@ -613,6 +615,16 @@ urlpatterns = [
         "admin/institution-species/<int:pk>/code-change-preview/",
         InstitutionSpeciesCodeChangePreviewAPIView.as_view(),
         name="api_admin_institution_species_code_change_preview",
+    ),
+    path(
+        "admin/institution-species/<int:pk>/worms-check/",
+        InstitutionSpeciesWormsCheckAPIView.as_view(),
+        name="api_admin_institution_species_worms_check",
+    ),
+    path(
+        "admin/institution-species/<int:pk>/worms-name/",
+        InstitutionSpeciesWormsApplyAPIView.as_view(),
+        name="api_admin_institution_species_worms_name",
     ),
     path(
         "admin/institution-species/<int:pk>/strains/",

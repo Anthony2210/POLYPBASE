@@ -28,6 +28,7 @@ export default function SpeciesPageView({
   activeBoxCount,
   wormsAphiaId,
   wormsUrl,
+  previousNames = [],
   capabilities,
   // Read-only strain-creation readiness, identical on both entries.
   canCreateStrain,
@@ -43,6 +44,7 @@ export default function SpeciesPageView({
   onCreateBox,
   onAddStrain,
   onEditSpecies,
+  onCheckWorms,
   t,
 }: {
   back: ReactNode;
@@ -53,6 +55,8 @@ export default function SpeciesPageView({
   activeBoxCount: number | null;
   wormsAphiaId: number | null;
   wormsUrl: string | null;
+  // Names replaced by a WoRMS update, newest first.
+  previousNames?: readonly string[];
   capabilities: MemberSpeciesCapabilities;
   canCreateStrain: boolean;
   strainCreationIssue:
@@ -71,6 +75,8 @@ export default function SpeciesPageView({
   onCreateBox?: (strainId: number) => void;
   onAddStrain?: () => void;
   onEditSpecies?: () => void;
+  // Present only for an Admin, on a profile with a WoRMS reference.
+  onCheckWorms?: () => void;
   t: Translator;
 }) {
   const canAddBox = capabilities.can_add_box === true;
@@ -85,6 +91,9 @@ export default function SpeciesPageView({
       : strainCreationIssue === 'species_code_unusable'
         ? 'speciesStrainSpeciesCodeUnusable'
         : 'speciesCodeDataIssue';
+
+  // A name can come back after several updates; show each one once.
+  const shownPreviousNames = [...new Set(previousNames)];
 
   const summaryParts = [
     `${strainCount} ${t(strainCount === 1 ? 'speciesCatalogStrain' : 'speciesCatalogStrains')}`,
@@ -127,8 +136,19 @@ export default function SpeciesPageView({
               <ExternalLink aria-hidden="true" size={12} />
             </a>
           ) : null}
+          {shownPreviousNames.length > 0 ? (
+            <p className={`species-page-summary ${styles.summary}`}>
+              {t('speciesPreviousNames')}{' '}
+              {shownPreviousNames.map((previous, index) => (
+                <span key={previous}>
+                  {index > 0 ? ', ' : null}
+                  <em>{previous}</em>
+                </span>
+              ))}
+            </p>
+          ) : null}
         </div>
-        {canAddStrain || canEditSpecies ? (
+        {canAddStrain || canEditSpecies || onCheckWorms ? (
           <div className={`species-page-actions ${styles.actions}`}>
             {canAddStrain ? (
               <button
@@ -150,6 +170,15 @@ export default function SpeciesPageView({
                 onClick={onEditSpecies}
               >
                 {t('speciesDetailIdentification')}
+              </button>
+            ) : null}
+            {onCheckWorms ? (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={onCheckWorms}
+              >
+                {t('speciesWormsCheckAction')}
               </button>
             ) : null}
           </div>

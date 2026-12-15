@@ -131,6 +131,9 @@ def _classification(log):
         "institution_temperature_thresholds_updated": (
             "institution_temperature_thresholds_updated"
         ),
+        "institution_species_worms_name_updated": (
+            "institution_species_worms_name_updated"
+        ),
     }
     event = metadata.get("event")
     if isinstance(event, str) and event in event_codes:

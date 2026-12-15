@@ -1081,6 +1081,34 @@
       "source_sha256": "5d5bc45034a21580a0375628303269f4112ab4f74a7c48c5fe255b2ee8cb7d96"
     }
   },
+  "auditActionInstitutionSpeciesWormsNameUpdatedFallbackText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c6ee1a60cdbb401cd889512dba14579884119583f943c7c500743827593b1c42"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c6ee1a60cdbb401cd889512dba14579884119583f943c7c500743827593b1c42"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "18407e6987898d072dbff5e47ddeed45bf05c3305cfd9907b644016fd65d72e4"
+    }
+  },
+  "auditActionInstitutionSpeciesWormsNameUpdatedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "08e570a0751250d230d593245c38e6f6689fbf4c28b3317e54ec12975cc1dccc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "08e570a0751250d230d593245c38e6f6689fbf4c28b3317e54ec12975cc1dccc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fd51300c5ef4b7076fc63594dc76fbe597acee490c65e4c069ed6e3e599a25c4"
+    }
+  },
   "auditActionInstitutionTemperatureThresholdsUpdatedText": {
     "fr": {
       "status": "ai",
