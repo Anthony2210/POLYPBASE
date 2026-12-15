@@ -9,9 +9,13 @@ reported to the admins by ``manage.py check_probe_freshness``.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Q, Subquery
 
-from .models import ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_collection import collected_probes
 
 
@@ -38,11 +42,25 @@ def stale_collected_probes(*, now, threshold_minutes):
     reported.
     """
     threshold = timedelta(minutes=threshold_minutes)
+    current_assignments = (
+        ProbeLocationAssignment.objects.filter(
+            probe_id=OuterRef("pk"),
+            valid_from__lte=now,
+        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+        .order_by("valid_from", "pk")
+    )
     probes = (
         collected_probes()
-        .filter(is_active=True)
-        .select_related("organization", "thermal_zone")
+        .filter(is_active=True, pk__in=current_assignments.values("probe_id"))
+        .select_related("organization")
         .annotate(
+            assignment_valid_from=Subquery(
+                current_assignments.values("valid_from")[:1]
+            ),
+            assigned_zone_name=Subquery(
+                current_assignments.values("thermal_zone__name")[:1]
+            ),
             latest_minute=Subquery(
                 TemperatureMeasurement.objects.filter(probe_id=OuterRef("pk"))
                 .order_by("-measured_at")
@@ -64,12 +82,14 @@ def stale_collected_probes(*, now, threshold_minutes):
             if instant is not None
         ]
         last = max(candidates) if candidates else None
+        if last is not None and last < probe.assignment_valid_from:
+            last = None
         if last is None or now - last > threshold:
             stale.append(
                 StaleProbe(
                     code=probe.code,
                     organization_name=probe.organization.name,
-                    zone_name=probe.thermal_zone.name,
+                    zone_name=probe.assigned_zone_name,
                     location=probe.location,
                     last_reading_at=last,
                     minutes_since_last=(

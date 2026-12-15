@@ -25,6 +25,7 @@ from apps.measurements.models import (
     DailyTemperature,
     Observation,
     Probe,
+    ProbeLocationAssignment,
     SalinityMeasurement,
     TemperatureMeasurement,
 )
@@ -93,6 +94,8 @@ class Command(BaseCommand):
         self._create_locations(boxes, zones)
         self._create_measurements(boxes, lab_user)
         self._create_environment_data(zones, probes, lab_user)
+        for probe in probes.values():
+            self._ensure_probe_assignment(probe)
         self._create_observations(boxes, lab_user)
         self._create_lineage(boxes, lab_user)
         self._create_transfer(boxes, paris, partner, admin_user)
@@ -401,6 +404,31 @@ class Command(BaseCommand):
 
         return probes
 
+    def _ensure_probe_assignment(self, probe):
+        current_assignment = ProbeLocationAssignment.objects.filter(
+            probe=probe,
+            thermal_zone_id=probe.thermal_zone_id,
+            valid_to__isnull=True,
+        ).exists()
+        if current_assignment:
+            return
+
+        has_assignment_history = ProbeLocationAssignment.objects.filter(
+            probe=probe
+        ).exists()
+        first_reading = probe.temperature_measurements.order_by(
+            "measured_at"
+        ).values_list("measured_at", flat=True).first()
+        valid_from = timezone.now()
+        if not has_assignment_history and first_reading is not None:
+            valid_from = first_reading
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone_id=probe.thermal_zone_id,
+            valid_from=valid_from,
+            inferred=False,
+        )
+
     def _create_boxes(self, paris, partner, strains, zones):
         box_specs = [
             ("aau_001", paris, "AAU-1.001-ATL", "001", strains["aurelia_atl"], zones["paris_15"], Box.Status.ACTIVE),
@@ -696,6 +724,9 @@ class Command(BaseCommand):
                             source="demo_seed", user=user,
                         ))
             TemperatureMeasurement.objects.bulk_create(rows)
+
+        for probe in probes:
+            self._ensure_probe_assignment(probe)
 
         for offset in range(VOLUME_DAYS):
             day = VOLUME_FIRST_DAY + timedelta(days=offset)

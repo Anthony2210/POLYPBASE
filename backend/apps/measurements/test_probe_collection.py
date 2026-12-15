@@ -30,6 +30,7 @@ from .iminilide import (
 from .models import (
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,
 )
@@ -328,6 +329,13 @@ class ProbeFixtureMixin:
             external_serial="1162040825",
             external_channel=11,
         )
+        assignment_start = datetime(2026, 1, 1, tzinfo=UTC)
+        for probe in (self.left, self.right):
+            ProbeLocationAssignment.objects.create(
+                probe=probe,
+                thermal_zone=self.zone,
+                valid_from=assignment_start,
+            )
 
 
 NOW = datetime(2026, 10, 29, 1, 0, tzinfo=UTC)  # 02:00 in Paris
@@ -378,6 +386,33 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
         self.assertEqual(daily.average_temperature_c, Decimal("18.50"))
         self.assertEqual(daily.min_temperature_c, Decimal("0.00"))
         self.assertEqual(daily.max_temperature_c, Decimal("26.00"))
+
+    def test_daily_mean_weights_each_probe_equally_with_uneven_reading_counts(self):
+        TemperatureMeasurement.objects.create(
+            probe=self.left,
+            measured_at=paris(2026, 10, 28, 10, 0),
+            temperature_c=Decimal("10.00"),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=self.left,
+            measured_at=paris(2026, 10, 28, 10, 1),
+            temperature_c=Decimal("10.00"),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=self.right,
+            measured_at=paris(2026, 10, 28, 10, 0),
+            temperature_c=Decimal("20.00"),
+        )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+
+        self.assertEqual(daily.average_temperature_c, Decimal("15.00"))
+        self.assertEqual(daily.measurement_count, 3)
 
     def test_running_twice_does_not_duplicate_readings(self):
         collect_iminilide(client=FakeClient(self.payloads()), now=NOW)
@@ -666,6 +701,21 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
         )
         self.assertEqual(response.status_code, 409)
         self.assertFalse(AuditLog.objects.filter(object_type="thermal_zone").exists())
+
+    def test_shared_probe_blocks_manual_entry_at_each_assigned_location(self):
+        now = datetime.now(tz=UTC)
+        other_zone = ThermalZone.objects.create(
+            organization=self.organization, name="Shared sensor location"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=self.left,
+            thermal_zone=other_zone,
+            valid_from=now - timedelta(days=1),
+        )
+        self.add_minutes(self.left, now - timedelta(minutes=5), [Decimal("25.0")])
+
+        self.assertFalse(zone_probe_monitoring(self.zone)["manual_entry_available"])
+        self.assertFalse(zone_probe_monitoring(other_zone)["manual_entry_available"])
 
     def test_stale_probes_offer_manual_entry_again(self):
         now = datetime.now(tz=UTC)

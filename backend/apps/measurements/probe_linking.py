@@ -11,14 +11,31 @@ from apps.organizations.models import Organization
 from .models import Probe, ProbeLocationAssignment
 
 
-def create_initial_probe_assignment(probe, *, created_by=None):
+def create_initial_probe_assignment(probe, *, created_by=None, effective_at=None):
     return ProbeLocationAssignment.objects.create(
         probe=probe,
         thermal_zone=probe.thermal_zone,
-        valid_from=timezone.now(),
+        valid_from=effective_at or timezone.now(),
         created_by=created_by,
         inferred=False,
     )
+
+
+def _ensure_current_assignment(probe, effective_at):
+    assignment = ProbeLocationAssignment.objects.filter(
+        probe=probe,
+        thermal_zone_id=probe.thermal_zone_id,
+        valid_to__isnull=True,
+    ).first()
+    if assignment is None:
+        create_initial_probe_assignment(probe, effective_at=effective_at)
+
+
+def _close_open_assignments(probe, effective_at, *, thermal_zone_id=None):
+    assignments = probe.location_assignments.filter(valid_to__isnull=True)
+    if thermal_zone_id is not None:
+        assignments = assignments.filter(thermal_zone_id=thermal_zone_id)
+    assignments.update(valid_to=effective_at)
 
 
 def _snapshot(probe):
@@ -98,16 +115,23 @@ def link_probe(
         )
     before = None if created else _snapshot(probe)
     previous_before = _snapshot(previous) if replace else None
+    effective_at = timezone.now()
+    previous_zone_id = probe.thermal_zone_id
     if replace:
+        _close_open_assignments(previous, effective_at)
         previous.is_active = False
         previous.save(update_fields=["is_active"])
+    elif previous_zone_id != zone.pk:
+        _close_open_assignments(probe, effective_at, thermal_zone_id=previous_zone_id)
     probe.thermal_zone = zone
     probe.code = code
     probe.location = location
     probe.is_active = True
     probe.save()
     if created:
-        create_initial_probe_assignment(probe)
+        create_initial_probe_assignment(probe, effective_at=effective_at)
+    else:
+        _ensure_current_assignment(probe, effective_at)
     if replace:
         _audit(
             previous,

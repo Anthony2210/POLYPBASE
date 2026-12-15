@@ -19,6 +19,7 @@ from django.db.models import (
     Max,
     Min,
     OuterRef,
+    Q,
     Subquery,
     Sum,
     Value,
@@ -29,7 +30,12 @@ from django.utils import timezone
 
 from apps.cultures.models import ThermalZone
 
-from .models import ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    Probe,
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_collection import collected_probes
 
 RAW_MAX_SPAN = timedelta(days=2)
@@ -153,20 +159,25 @@ def sql_average_available():
 
 
 def zone_probe_monitoring(zone, *, now=None):
-    """Return the server-authoritative probe status of one thermal zone.
-
-    ``manual_entry_available`` is False only while the zone has an active
-    collected probe whose latest reading is recent enough.
-    """
-    has_collected_probes = any(
-        probe.is_active
-        and probe.is_collected
-        and probe.probe_type == probe.ProbeType.IMINILIDE
-        and probe.organization_id == zone.organization_id
-        for probe in zone.probes.all()
+    """Return assigned-probe freshness for manual-entry eligibility."""
+    now = now or timezone.now()
+    assignments = list(
+        ProbeLocationAssignment.objects.filter(
+            thermal_zone_id=zone.pk,
+            probe__organization_id=zone.organization_id,
+            probe__is_active=True,
+            probe__probe_type=Probe.ProbeType.IMINILIDE,
+            probe__external_channel__isnull=False,
+            valid_from__lte=now,
+        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+        .values_list("probe_id", "valid_from")
     )
+    has_collected_probes = bool(assignments)
     last_reading_at = (
-        latest_zone_reading_at(zone.id, organization_id=zone.organization_id)
+        latest_zone_reading_at(
+            zone.id, organization_id=zone.organization_id, assignments=assignments
+        )
         if has_collected_probes
         else None
     )
@@ -211,19 +222,36 @@ def with_latest_collected_reading_times(probes):
     )
 
 
-def latest_zone_reading_at(zone_id, *, organization_id):
-    # Both storage tiers are observed in one SQL statement snapshot.
+def latest_zone_reading_at(zone_id, *, organization_id, assignments=None):
+    now = timezone.now()
+    if assignments is None:
+        assignments = list(
+            ProbeLocationAssignment.objects.filter(
+                thermal_zone_id=zone_id,
+                probe__organization_id=organization_id,
+                probe__is_active=True,
+                probe__probe_type=Probe.ProbeType.IMINILIDE,
+                probe__external_channel__isnull=False,
+                valid_from__lte=now,
+            )
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+            .values_list("probe_id", "valid_from")
+        )
+    starts = dict(assignments)
+    if not starts:
+        return None
     readings = with_latest_collected_reading_times(
         collected_probes().filter(
-            thermal_zone_id=zone_id,
-            organization_id=organization_id,
-            is_active=True,
+            pk__in=starts, organization_id=organization_id, is_active=True
         )
-    ).values_list("latest_minute", "latest_bucket")
-    return max(
-        (instant for pair in readings for instant in pair if instant is not None),
-        default=None,
-    )
+    ).values_list("id", "latest_minute", "latest_bucket")
+    candidates = [
+        instant
+        for probe_id, raw, bucket in readings
+        for instant in (raw, bucket)
+        if instant is not None and instant >= starts[probe_id]
+    ]
+    return max(candidates, default=None)
 
 
 def series_resolution_minutes(start, end, *, now=None):

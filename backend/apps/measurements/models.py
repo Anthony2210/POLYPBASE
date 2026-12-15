@@ -708,6 +708,13 @@ class ProbeTemperatureBucket(models.Model):
     probe = models.ForeignKey(
         Probe, on_delete=models.CASCADE, related_name="temperature_buckets"
     )
+    location_assignment = models.ForeignKey(
+        ProbeLocationAssignment,
+        on_delete=models.PROTECT,
+        related_name="temperature_buckets",
+        null=True,
+        blank=True,
+    )
     period_start = models.DateTimeField()
     period_minutes = models.PositiveSmallIntegerField()
     last_measured_at = models.DateTimeField()
@@ -734,7 +741,13 @@ class ProbeTemperatureBucket(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["probe", "period_start"],
-                name="unique_temperature_bucket_per_probe_period",
+                condition=models.Q(location_assignment__isnull=True),
+                name="unique_bucket_unassigned_period",
+            ),
+            models.UniqueConstraint(
+                fields=["probe", "period_start", "location_assignment"],
+                condition=models.Q(location_assignment__isnull=False),
+                name="unique_bucket_assignment_period",
             ),
             models.CheckConstraint(
                 condition=models.Q(measurement_count__gt=0)

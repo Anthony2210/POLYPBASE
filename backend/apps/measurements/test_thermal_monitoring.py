@@ -44,7 +44,13 @@ class ThermalMonitoringTests(TestCase):
             "code": f"probe-{Probe.objects.count()}",
         }
         values.update(kwargs)
-        return Probe.objects.create(**values)
+        probe = Probe.objects.create(**values)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=probe.thermal_zone,
+            valid_from=NOW - timedelta(days=30),
+        )
+        return probe
 
     def raw(self, probe, value, age=0):
         return TemperatureMeasurement.objects.create(
