@@ -91,5 +91,10 @@ export function adminFixtures(count) {
       total_count: 0,
       family_options: [],
     },
+    '/api/institution/settings/': {
+      temperature_watch_threshold_c: '0.5',
+      temperature_out_threshold_c: '1.5',
+      can_edit: true,
+    },
   };
 }

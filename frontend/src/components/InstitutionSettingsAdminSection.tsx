@@ -219,16 +219,20 @@ export default function InstitutionSettingsAdminSection({
   return (
     <section
       className={`admin-section ${styles.section}`}
-      aria-labelledby="institution-settings-title"
+      id="admin-institution-settings"
+      aria-labelledby="admin-institution-settings-title"
     >
-      <h2
+      <h2 className="sr-only" id="admin-institution-settings-title">
+        {t('adminTabInstitutionSettings')}
+      </h2>
+      <h3
         className={styles.title}
         id="institution-settings-title"
         ref={headingRef}
         tabIndex={-1}
       >
         {t('institutionSettingsThresholdsTitle')}
-      </h2>
+      </h3>
       <p className={styles.help} id="institution-settings-help">
         {t('institutionSettingsThresholdsHelp')}
       </p>
@@ -287,12 +291,12 @@ export default function InstitutionSettingsAdminSection({
             className={styles.preview}
             aria-labelledby="institution-settings-preview-title"
           >
-            <h3
+            <h4
               className={styles.previewTitle}
               id="institution-settings-preview-title"
             >
               {t('institutionSettingsPreviewTitle')}
-            </h3>
+            </h4>
             {renderPreview()}
           </section>
 

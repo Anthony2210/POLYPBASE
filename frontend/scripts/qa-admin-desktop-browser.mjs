@@ -51,6 +51,12 @@ const sections = [
     id: 'admin-history',
     heading: "Actions de l'institution",
   },
+  {
+    path: 'settings',
+    label: 'Paramètres de la structure',
+    id: 'admin-institution-settings',
+    heading: 'Paramètres de la structure',
+  },
 ];
 const href = (section) => `/administration/${section.path}`;
 const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
@@ -294,6 +300,7 @@ async function readyPanel(page, section, count) {
     'box-inventory': count ? 'QA-BOX-10' : 'Aucune boîte dans l’inventaire',
     transfers: 'Aucune proposition de don',
     history: 'Aucune action enregistrée.',
+    settings: 'Seuils d’écart de température',
   }[section.path];
   if (readyText) await panel.getByText(readyText, exact).waitFor();
   else
