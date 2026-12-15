@@ -20,28 +20,41 @@ def attribute_existing_buckets(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('measurements', '0022_probe_location_assignment_backfill'),
+        ("measurements", "0022_probe_location_assignment_backfill"),
     ]
 
     operations = [
         migrations.RemoveConstraint(
-            model_name='probetemperaturebucket',
-            name='unique_temperature_bucket_per_probe_period',
+            model_name="probetemperaturebucket",
+            name="unique_temperature_bucket_per_probe_period",
         ),
         migrations.AddField(
-            model_name='probetemperaturebucket',
-            name='location_assignment',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='temperature_buckets', to='measurements.probelocationassignment'),
+            model_name="probetemperaturebucket",
+            name="location_assignment",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="temperature_buckets",
+                to="measurements.probelocationassignment",
+            ),
         ),
         migrations.RunPython(attribute_existing_buckets, migrations.RunPython.noop),
         migrations.AddConstraint(
-            model_name='probetemperaturebucket',
-            constraint=models.UniqueConstraint(condition=models.Q(('location_assignment__isnull', True)), fields=('probe', 'period_start'), name='unique_bucket_unassigned_period'),
+            model_name="probetemperaturebucket",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("location_assignment__isnull", True)),
+                fields=("probe", "period_start"),
+                name="unique_bucket_unassigned_period",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='probetemperaturebucket',
-            constraint=models.UniqueConstraint(condition=models.Q(('location_assignment__isnull', False)), fields=('probe', 'period_start', 'location_assignment'), name='unique_bucket_assignment_period'),
+            model_name="probetemperaturebucket",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("location_assignment__isnull", False)),
+                fields=("probe", "period_start", "location_assignment"),
+                name="unique_bucket_assignment_period",
+            ),
         ),
     ]

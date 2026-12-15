@@ -66,13 +66,18 @@ class Command(BaseCommand):
             help="Allow seeding a disposable demo database with DEBUG disabled.",
         )
         parser.add_argument(
-            "--volume", type=int, default=0, metavar="N",
+            "--volume",
+            type=int,
+            default=0,
+            metavar="N",
             help=f"Ensure N additional demo boxes (0–{MAX_VOLUME}) and their histories; never delete fixtures.",
         )
 
     def handle(self, *args, **options):
         if not settings.DEBUG and not options["allow_non_debug"]:
-            raise CommandError("Demo seeding requires DEBUG or --allow-non-debug on a disposable database.")
+            raise CommandError(
+                "Demo seeding requires DEBUG or --allow-non-debug on a disposable database."
+            )
         volume = options["volume"]
         if type(volume) is not int or not 0 <= volume <= MAX_VOLUME:
             raise CommandError(f"--volume must be an integer from 0 to {MAX_VOLUME}.")
@@ -156,7 +161,9 @@ class Command(BaseCommand):
             user.save(update_fields=["password"])
             UserPreference.objects.update_or_create(
                 user=user,
-                defaults={"interface_language": UserPreference.InterfaceLanguage.FRENCH},
+                defaults={
+                    "interface_language": UserPreference.InterfaceLanguage.FRENCH
+                },
             )
             users.append(user)
 
@@ -319,20 +326,59 @@ class Command(BaseCommand):
 
         strain_specs = {
             "aurelia_atl": (paris, species["aurelia"], "1-ATL", 1, "ATL", field_origin),
-            "aurelia_med": (partner, species["aurelia"], "3-MED", 3, "MED", donation_origin),
-            "chrysaora_pac": (paris, species["chrysaora"], "2-PAC", 2, "PAC", donation_origin),
-            "cassiopea_lab": (paris, species["cassiopea"], "1-LAB", 1, "LAB", reproduction_origin),
+            "aurelia_med": (
+                partner,
+                species["aurelia"],
+                "3-MED",
+                3,
+                "MED",
+                donation_origin,
+            ),
+            "chrysaora_pac": (
+                paris,
+                species["chrysaora"],
+                "2-PAC",
+                2,
+                "PAC",
+                donation_origin,
+            ),
+            "cassiopea_lab": (
+                paris,
+                species["cassiopea"],
+                "1-LAB",
+                1,
+                "LAB",
+                reproduction_origin,
+            ),
             # Synthetic AAA-BBB-X strain so ordinary creation can be exercised on a fresh
             # demo. "DMO" is a placeholder origin code, not a recorded biological provenance.
-            "aurelia_demo": (paris, species["aurelia"], DEMO_CREATION_STRAIN_CODE, 1, "DMO", None),
+            "aurelia_demo": (
+                paris,
+                species["aurelia"],
+                DEMO_CREATION_STRAIN_CODE,
+                1,
+                "DMO",
+                None,
+            ),
         }
 
         strains = {}
-        for key, (organization, strain_species, code, number, origin_code, origin) in strain_specs.items():
-            if Strain.objects.filter(species=strain_species, code=code).exclude(
-                organization=organization
-            ).exists():
-                raise CommandError(f"Demo strain {strain_species} / {code} conflicts with another owner.")
+        for key, (
+            organization,
+            strain_species,
+            code,
+            number,
+            origin_code,
+            origin,
+        ) in strain_specs.items():
+            if (
+                Strain.objects.filter(species=strain_species, code=code)
+                .exclude(organization=organization)
+                .exists()
+            ):
+                raise CommandError(
+                    f"Demo strain {strain_species} / {code} conflicts with another owner."
+                )
             strain, _created = Strain.objects.update_or_create(
                 organization=organization,
                 species=strain_species,
@@ -341,25 +387,59 @@ class Command(BaseCommand):
                     "number": number,
                     "origin_code": origin_code,
                     "origin": origin,
-                    "notes": DEMO_CREATION_STRAIN_NOTES if code == DEMO_CREATION_STRAIN_CODE else "Demo strain.",
+                    "notes": DEMO_CREATION_STRAIN_NOTES
+                    if code == DEMO_CREATION_STRAIN_CODE
+                    else "Demo strain.",
                 },
             )
             strains[key] = strain
             if code == DEMO_CREATION_STRAIN_CODE:
                 for language_code, name in DEMO_CREATION_STRAIN_NAMES.items():
                     StrainTranslation.objects.update_or_create(
-                        strain=strain, language_code=language_code, defaults={"name": name},
+                        strain=strain,
+                        language_code=language_code,
+                        defaults={"name": name},
                     )
 
         return strains
 
     def _create_thermal_zones(self, paris, partner):
         zone_specs = [
-            ("paris_10", paris, "Cabinet 10 C", ThermalZone.ZoneType.CABINET, Decimal("10.0")),
-            ("paris_15", paris, "Cabinet 15 C", ThermalZone.ZoneType.CABINET, Decimal("15.0")),
-            ("paris_20", paris, "Cabinet 20 C", ThermalZone.ZoneType.CABINET, Decimal("20.0")),
-            ("paris_incubator", paris, "Incubator 25 C", ThermalZone.ZoneType.INCUBATOR, Decimal("25.0")),
-            ("partner_15", partner, "Partner Cabinet 15 C", ThermalZone.ZoneType.CABINET, Decimal("15.0")),
+            (
+                "paris_10",
+                paris,
+                "Cabinet 10 C",
+                ThermalZone.ZoneType.CABINET,
+                Decimal("10.0"),
+            ),
+            (
+                "paris_15",
+                paris,
+                "Cabinet 15 C",
+                ThermalZone.ZoneType.CABINET,
+                Decimal("15.0"),
+            ),
+            (
+                "paris_20",
+                paris,
+                "Cabinet 20 C",
+                ThermalZone.ZoneType.CABINET,
+                Decimal("20.0"),
+            ),
+            (
+                "paris_incubator",
+                paris,
+                "Incubator 25 C",
+                ThermalZone.ZoneType.INCUBATOR,
+                Decimal("25.0"),
+            ),
+            (
+                "partner_15",
+                partner,
+                "Partner Cabinet 15 C",
+                ThermalZone.ZoneType.CABINET,
+                Decimal("15.0"),
+            ),
         ]
 
         zones = {}
@@ -380,11 +460,46 @@ class Command(BaseCommand):
 
     def _create_probes(self, paris, partner, zones):
         probe_specs = [
-            ("paris_10_a", paris, zones["paris_10"], "P10-A", Probe.ProbeType.MANUAL, "Top shelf"),
-            ("paris_15_a", paris, zones["paris_15"], "P15-A", Probe.ProbeType.LORAWAN, "Top shelf"),
-            ("paris_15_b", paris, zones["paris_15"], "P15-B", Probe.ProbeType.LORAWAN, "Bottom shelf"),
-            ("paris_20_a", paris, zones["paris_20"], "P20-A", Probe.ProbeType.MANUAL, "Main shelf"),
-            ("partner_15_a", partner, zones["partner_15"], "PT15-A", Probe.ProbeType.MANUAL, "Partner shelf"),
+            (
+                "paris_10_a",
+                paris,
+                zones["paris_10"],
+                "P10-A",
+                Probe.ProbeType.MANUAL,
+                "Top shelf",
+            ),
+            (
+                "paris_15_a",
+                paris,
+                zones["paris_15"],
+                "P15-A",
+                Probe.ProbeType.LORAWAN,
+                "Top shelf",
+            ),
+            (
+                "paris_15_b",
+                paris,
+                zones["paris_15"],
+                "P15-B",
+                Probe.ProbeType.LORAWAN,
+                "Bottom shelf",
+            ),
+            (
+                "paris_20_a",
+                paris,
+                zones["paris_20"],
+                "P20-A",
+                Probe.ProbeType.MANUAL,
+                "Main shelf",
+            ),
+            (
+                "partner_15_a",
+                partner,
+                zones["partner_15"],
+                "PT15-A",
+                Probe.ProbeType.MANUAL,
+                "Partner shelf",
+            ),
         ]
 
         probes = {}
@@ -416,9 +531,11 @@ class Command(BaseCommand):
         has_assignment_history = ProbeLocationAssignment.objects.filter(
             probe=probe
         ).exists()
-        first_reading = probe.temperature_measurements.order_by(
-            "measured_at"
-        ).values_list("measured_at", flat=True).first()
+        first_reading = (
+            probe.temperature_measurements.order_by("measured_at")
+            .values_list("measured_at", flat=True)
+            .first()
+        )
         valid_from = timezone.now()
         if not has_assignment_history and first_reading is not None:
             valid_from = first_reading
@@ -431,18 +548,72 @@ class Command(BaseCommand):
 
     def _create_boxes(self, paris, partner, strains, zones):
         box_specs = [
-            ("aau_001", paris, "AAU-1.001-ATL", "001", strains["aurelia_atl"], zones["paris_15"], Box.Status.ACTIVE),
-            ("aau_002", paris, "AAU-1.002-ATL", "002", strains["aurelia_atl"], zones["paris_15"], Box.Status.ACTIVE),
-            ("aau_003", paris, "AAU-1.003-ATL", "003", strains["aurelia_atl"], zones["paris_20"], Box.Status.ACTIVE),
-            ("cco_001", paris, "CCO-2.001-PAC", "001", strains["chrysaora_pac"], zones["paris_10"], Box.Status.ACTIVE),
-            ("can_001", paris, "CAN-1.001-LAB", "001", strains["cassiopea_lab"], zones["paris_incubator"], Box.Status.INACTIVE),
-            ("partner_aau", partner, "AAU-3.001-MED", "001", strains["aurelia_med"], zones["partner_15"], Box.Status.ACTIVE),
+            (
+                "aau_001",
+                paris,
+                "AAU-1.001-ATL",
+                "001",
+                strains["aurelia_atl"],
+                zones["paris_15"],
+                Box.Status.ACTIVE,
+            ),
+            (
+                "aau_002",
+                paris,
+                "AAU-1.002-ATL",
+                "002",
+                strains["aurelia_atl"],
+                zones["paris_15"],
+                Box.Status.ACTIVE,
+            ),
+            (
+                "aau_003",
+                paris,
+                "AAU-1.003-ATL",
+                "003",
+                strains["aurelia_atl"],
+                zones["paris_20"],
+                Box.Status.ACTIVE,
+            ),
+            (
+                "cco_001",
+                paris,
+                "CCO-2.001-PAC",
+                "001",
+                strains["chrysaora_pac"],
+                zones["paris_10"],
+                Box.Status.ACTIVE,
+            ),
+            (
+                "can_001",
+                paris,
+                "CAN-1.001-LAB",
+                "001",
+                strains["cassiopea_lab"],
+                zones["paris_incubator"],
+                Box.Status.INACTIVE,
+            ),
+            (
+                "partner_aau",
+                partner,
+                "AAU-3.001-MED",
+                "001",
+                strains["aurelia_med"],
+                zones["partner_15"],
+                Box.Status.ACTIVE,
+            ),
         ]
 
         boxes = {}
         for key, organization, global_code, number, strain, zone, status in box_specs:
-            if Box.objects.filter(global_code=global_code).exclude(organization=organization).exists():
-                raise CommandError(f"Demo box {global_code} conflicts with another owner.")
+            if (
+                Box.objects.filter(global_code=global_code)
+                .exclude(organization=organization)
+                .exists()
+            ):
+                raise CommandError(
+                    f"Demo box {global_code} conflicts with another owner."
+                )
             box, _created = Box.objects.update_or_create(
                 organization=organization,
                 global_code=global_code,
@@ -455,7 +626,9 @@ class Command(BaseCommand):
                     "status": status,
                     "entered_on": date(2026, 4, 1),
                     "volume_liters": Decimal("0.30"),
-                    "stop_reason": "Demo inactive culture." if status == Box.Status.INACTIVE else "",
+                    "stop_reason": "Demo inactive culture."
+                    if status == Box.Status.INACTIVE
+                    else "",
                     "notes": "Demo box used for local development.",
                 },
             )
@@ -512,7 +685,9 @@ class Command(BaseCommand):
         }
 
         for box_key, weekly_values in measurement_specs.items():
-            for index, (polyp_count, ephyrae_count, strobila_count) in enumerate(weekly_values):
+            for index, (polyp_count, ephyrae_count, strobila_count) in enumerate(
+                weekly_values
+            ):
                 measured_on = base_date + timedelta(days=index * 7)
                 status = BiologicalMeasurement.CultureStatus.GOOD
                 needs_attention = False
@@ -568,7 +743,8 @@ class Command(BaseCommand):
                     thermal_zone=zone,
                     measured_on=current_date,
                     defaults={
-                        "salinity_psu": Decimal("35.0") + Decimal(offset) / Decimal("10"),
+                        "salinity_psu": Decimal("35.0")
+                        + Decimal(offset) / Decimal("10"),
                         "user": lab_user,
                         "notes": "Demo salinity measurement.",
                     },
@@ -576,12 +752,15 @@ class Command(BaseCommand):
 
         for probe in probes.values():
             for offset in range(3):
-                measured_at = self._aware_datetime(base_date + timedelta(days=offset), time(9, 15))
+                measured_at = self._aware_datetime(
+                    base_date + timedelta(days=offset), time(9, 15)
+                )
                 TemperatureMeasurement.objects.update_or_create(
                     probe=probe,
                     measured_at=measured_at,
                     defaults={
-                        "temperature_c": probe.thermal_zone.target_temperature_c + Decimal(offset) / Decimal("10"),
+                        "temperature_c": probe.thermal_zone.target_temperature_c
+                        + Decimal(offset) / Decimal("10"),
                         "source": "demo_seed",
                         "raw_data": {"source": "seed_demo_data"},
                         "user": lab_user,
@@ -609,15 +788,25 @@ class Command(BaseCommand):
         )
 
     def _create_volume_data(self, volume, organization, strain, user):
-        zone_specs = (("Demo Volume 15 C", Decimal("15.0")), ("Demo Volume 20 C", Decimal("20.0")))
+        zone_specs = (
+            ("Demo Volume 15 C", Decimal("15.0")),
+            ("Demo Volume 20 C", Decimal("20.0")),
+        )
         zones = []
         for name, target in zone_specs:
             zone, _ = ThermalZone.objects.get_or_create(
-                organization=organization, name=name,
+                organization=organization,
+                name=name,
                 defaults={"target_temperature_c": target, "notes": VOLUME_NOTE},
             )
-            if zone.notes != VOLUME_NOTE or zone.target_temperature_c != target or not zone.is_active:
-                raise CommandError(f"Demo volume zone {name} conflicts with an existing zone.")
+            if (
+                zone.notes != VOLUME_NOTE
+                or zone.target_temperature_c != target
+                or not zone.is_active
+            ):
+                raise CommandError(
+                    f"Demo volume zone {name} conflicts with an existing zone."
+                )
             zones.append(zone)
 
         sample_boxes = []
@@ -634,12 +823,18 @@ class Command(BaseCommand):
             f"{len(zones) * VOLUME_DAYS} daily temperatures and as many salinity readings; "
             f"{sum(map(len, probe_groups)) * VOLUME_DAYS * VOLUME_SAMPLES_PER_DAY} raw probe temperatures."
         )
-        self.stdout.write(f"  organization_id={organization.pk} slug={organization.slug}")
+        self.stdout.write(
+            f"  organization_id={organization.pk} slug={organization.slug}"
+        )
         for box in sample_boxes:
-            self.stdout.write(f"  box_id={box.pk} code={box.global_code} zone_id={box.thermal_zone_id}")
+            self.stdout.write(
+                f"  box_id={box.pk} code={box.global_code} zone_id={box.thermal_zone_id}"
+            )
         for zone, probes in zip(zones, probe_groups):
             probe_ids = ",".join(str(probe.pk) for probe in probes)
-            self.stdout.write(f"  zone_id={zone.pk} name={zone.name} probe_ids={probe_ids}")
+            self.stdout.write(
+                f"  zone_id={zone.pk} name={zone.name} probe_ids={probe_ids}"
+            )
 
     def _create_volume_box(self, number, organization, strain, zone, user):
         code = f"DEMO-VOL-{number:04d}"
@@ -647,20 +842,34 @@ class Command(BaseCommand):
         box, created = Box.objects.get_or_create(
             global_code=code,
             defaults={
-                "organization": organization, "strain": strain, "thermal_zone": zone,
-                "local_code": code, "box_number": f"{number:04d}", "entered_on": VOLUME_FIRST_WEEK,
+                "organization": organization,
+                "strain": strain,
+                "thermal_zone": zone,
+                "local_code": code,
+                "box_number": f"{number:04d}",
+                "entered_on": VOLUME_FIRST_WEEK,
                 "notes": VOLUME_NOTE,
             },
         )
-        if (box.organization_id != organization.pk or box.strain_id != strain.pk
-                or box.thermal_zone_id != zone.pk or box.notes != VOLUME_NOTE
-                or box.status != Box.Status.ACTIVE or box.merged_into_id is not None):
-            raise CommandError(f"Demo volume box {code} conflicts with an existing box.")
+        if (
+            box.organization_id != organization.pk
+            or box.strain_id != strain.pk
+            or box.thermal_zone_id != zone.pk
+            or box.notes != VOLUME_NOTE
+            or box.status != Box.Status.ACTIVE
+            or box.merged_into_id is not None
+        ):
+            raise CommandError(
+                f"Demo volume box {code} conflicts with an existing box."
+            )
         if created:
             self._create_tags({code: box})
             BoxLocation.objects.create(
-                box=box, thermal_zone=zone,
-                starts_at=datetime.combine(VOLUME_FIRST_WEEK, time(8), datetime_timezone.utc),
+                box=box,
+                thermal_zone=zone,
+                starts_at=datetime.combine(
+                    VOLUME_FIRST_WEEK, time(8), datetime_timezone.utc
+                ),
                 notes=VOLUME_NOTE,
             )
 
@@ -668,21 +877,28 @@ class Command(BaseCommand):
             monday = VOLUME_FIRST_WEEK + timedelta(weeks=week)
             # Use the model's save path for the weekly key and polyp-state sequence.
             BiologicalMeasurement.objects.canonical().get_or_create(
-                box=box, week_start=monday,
+                box=box,
+                week_start=monday,
                 defaults={
-                    "measured_on": monday, "temporal_precision": BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
+                    "measured_on": monday,
+                    "temporal_precision": BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
                     "polyp_count": 20 + (number * 13 + week * 7) % 160,
                     "ephyrae_count": (number + week) % 12 if week % 4 else 0,
                     "strobila_count": (number + week) % 4,
-                    "salinity_psu": Decimal("34.50") + Decimal((number + week) % 15) / 10,
+                    "salinity_psu": Decimal("34.50")
+                    + Decimal((number + week) % 15) / 10,
                     "culture_status": BiologicalMeasurement.CultureStatus.GOOD,
-                    "notes": VOLUME_NOTE, "user": user, "original_observer": user,
+                    "notes": VOLUME_NOTE,
+                    "user": user,
+                    "original_observer": user,
                     "observer_status": BiologicalMeasurement.ObserverStatus.KNOWN,
                 },
             )
             if week % 4 == 0:
                 Observation.objects.get_or_create(
-                    box=box, observed_on=monday, observation_type=Observation.ObservationType.GENERAL,
+                    box=box,
+                    observed_on=monday,
+                    observation_type=Observation.ObservationType.GENERAL,
                     defaults={"notes": VOLUME_NOTE, "user": user},
                 )
         return box
@@ -694,35 +910,59 @@ class Command(BaseCommand):
         serial = f"DEMO-VOLUME-{zone.target_temperature_c:.0f}C"
         for channel in (1, 2):
             probe, _ = Probe.objects.get_or_create(
-                organization=zone.organization, code=f"{serial}-{channel}",
+                organization=zone.organization,
+                code=f"{serial}-{channel}",
                 defaults={
-                    "thermal_zone": zone, "probe_type": Probe.ProbeType.IMINILIDE,
-                    "external_serial": serial, "external_channel": channel,
-                    "sampling_interval_seconds": int(VOLUME_PROBE_INTERVAL.total_seconds()), "notes": VOLUME_NOTE,
+                    "thermal_zone": zone,
+                    "probe_type": Probe.ProbeType.IMINILIDE,
+                    "external_serial": serial,
+                    "external_channel": channel,
+                    "sampling_interval_seconds": int(
+                        VOLUME_PROBE_INTERVAL.total_seconds()
+                    ),
+                    "notes": VOLUME_NOTE,
                 },
             )
-            if (probe.thermal_zone_id != zone.pk or probe.probe_type != Probe.ProbeType.IMINILIDE
-                    or probe.external_serial != serial or probe.external_channel != channel
-                    or probe.notes != VOLUME_NOTE or not probe.is_active):
-                raise CommandError(f"Demo volume probe {probe.code} conflicts with an existing probe.")
+            if (
+                probe.thermal_zone_id != zone.pk
+                or probe.probe_type != Probe.ProbeType.IMINILIDE
+                or probe.external_serial != serial
+                or probe.external_channel != channel
+                or probe.notes != VOLUME_NOTE
+                or not probe.is_active
+            ):
+                raise CommandError(
+                    f"Demo volume probe {probe.code} conflicts with an existing probe."
+                )
             probes.append(probe)
 
         start = datetime.combine(VOLUME_FIRST_DAY, time.min, datetime_timezone.utc)
         end = start + timedelta(days=VOLUME_DAYS)
         for probe in probes:
-            existing = set(probe.temperature_measurements.filter(
-                measured_at__gte=start, measured_at__lt=end,
-            ).values_list("measured_at", flat=True))
+            existing = set(
+                probe.temperature_measurements.filter(
+                    measured_at__gte=start,
+                    measured_at__lt=end,
+                ).values_list("measured_at", flat=True)
+            )
             rows = []
             for offset in range(VOLUME_DAYS):
                 for slot in range(VOLUME_SAMPLES_PER_DAY):
-                    measured_at = start + VOLUME_PROBE_INTERVAL * (offset * VOLUME_SAMPLES_PER_DAY + slot)
+                    measured_at = start + VOLUME_PROBE_INTERVAL * (
+                        offset * VOLUME_SAMPLES_PER_DAY + slot
+                    )
                     if measured_at not in existing:
-                        rows.append(TemperatureMeasurement(
-                            probe=probe, measured_at=measured_at,
-                            temperature_c=self._volume_probe_temperature(zone, offset, slot, probe.external_channel),
-                            source="demo_seed", user=user,
-                        ))
+                        rows.append(
+                            TemperatureMeasurement(
+                                probe=probe,
+                                measured_at=measured_at,
+                                temperature_c=self._volume_probe_temperature(
+                                    zone, offset, slot, probe.external_channel
+                                ),
+                                source="demo_seed",
+                                user=user,
+                            )
+                        )
             TemperatureMeasurement.objects.bulk_create(rows)
 
         for probe in probes:
@@ -731,26 +971,41 @@ class Command(BaseCommand):
         for offset in range(VOLUME_DAYS):
             day = VOLUME_FIRST_DAY + timedelta(days=offset)
             readings = [
-                self._volume_probe_temperature(zone, offset, slot, probe.external_channel)
-                for probe in probes for slot in range(VOLUME_SAMPLES_PER_DAY)
+                self._volume_probe_temperature(
+                    zone, offset, slot, probe.external_channel
+                )
+                for probe in probes
+                for slot in range(VOLUME_SAMPLES_PER_DAY)
             ]
             DailyTemperature.objects.get_or_create(
-                thermal_zone=zone, date=day,
+                thermal_zone=zone,
+                date=day,
                 defaults={
-                    "min_temperature_c": min(readings), "max_temperature_c": max(readings),
-                    "average_temperature_c": (sum(readings) / len(readings)).quantize(Decimal("0.01")),
-                    "measurement_count": len(readings), "computed_from_probes": True,
+                    "min_temperature_c": min(readings),
+                    "max_temperature_c": max(readings),
+                    "average_temperature_c": (sum(readings) / len(readings)).quantize(
+                        Decimal("0.01")
+                    ),
+                    "measurement_count": len(readings),
+                    "computed_from_probes": True,
                 },
             )
             SalinityMeasurement.objects.get_or_create(
-                thermal_zone=zone, measured_on=day,
-                defaults={"salinity_psu": Decimal("34.50") + Decimal(offset % 11) / 10,
-                          "user": user, "notes": VOLUME_NOTE},
+                thermal_zone=zone,
+                measured_on=day,
+                defaults={
+                    "salinity_psu": Decimal("34.50") + Decimal(offset % 11) / 10,
+                    "user": user,
+                    "notes": VOLUME_NOTE,
+                },
             )
         return probes
 
     def _volume_probe_temperature(self, zone, offset, slot, channel):
-        return zone.target_temperature_c + Decimal(2 * (offset % 7 - 3) + slot % 16 - 8 + 5 * channel) / 20
+        return (
+            zone.target_temperature_c
+            + Decimal(2 * (offset % 7 - 3) + slot % 16 - 8 + 5 * channel) / 20
+        )
 
     def _create_lineage(self, boxes, lab_user):
         event, _created = SubcultureEvent.objects.update_or_create(
