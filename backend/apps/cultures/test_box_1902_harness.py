@@ -101,7 +101,10 @@ class Box1902HarnessTests(SimpleTestCase):
 
     def test_real_disk_graph_stops_before_capability_but_keeps_cultures_branches(self):
         loader = MigrationLoader(None)
-        later = ("measurements", "0022_probe_location_assignment_backfill")
+        later = (
+            "measurements",
+            "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+        )
         global_identity_link = ("cultures", "0029_link_global_box_identities")
         self.assertIn(later, loader.graph.leaf_nodes())
         self.assertIn(global_identity_link, loader.graph.leaf_nodes())
@@ -159,6 +162,10 @@ class Box1902HarnessTests(SimpleTestCase):
                 ("measurements", "0020_bonus_record_week_slot"),
                 ("measurements", "0021_probe_location_assignment_schema"),
                 ("measurements", "0022_probe_location_assignment_backfill"),
+                (
+                    "measurements",
+                    "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+                ),
             },
         )
         self.assertNotIn(("cultures", "0028_global_box_identity_link"), unapplied)
