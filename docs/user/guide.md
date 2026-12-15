@@ -71,8 +71,10 @@ an Administration link takes you straight to the home page without a message.
 
 **Institution settings** holds the two temperature deviation thresholds of the
 active institution. A location is **Normal** while the difference between its
-mean over the last 4 hours and its target is at most the first threshold,
-**Watch** up to the second threshold, and **Out of range** beyond. The preview
+mean over the last 4 hours and its target, rounded to one decimal as shown on
+screen, is at most the first threshold, **Watch** up to the second threshold,
+and **Out of range** beyond. With a 0.5 °C threshold, a difference of 0.54 °C
+shows 0.5 °C and stays Normal, while 0.55 °C shows 0.6 °C and is Watch. The preview
 shows the three levels with their fixed colors while you type. Only
 administrators of the institution can save, and every change appears in
 **History** with the old and new values.
