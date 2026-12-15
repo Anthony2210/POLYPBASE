@@ -14,6 +14,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     first_name: 'Ada',
     last_name: 'Lovelace',
     is_superuser: false,
+    password_reset_timeout_seconds: 9000,
     interface_language: 'en',
     overview_grouping: 'weekday',
     box_search_filter_desktop: 'active',
@@ -170,6 +171,9 @@ describe('ProfileView', () => {
       expect.anything(),
     );
     const security = screen.getByRole('tabpanel', { name: 'Security' });
+    expect(
+      within(security).getByText(/valid for 2 hrs 30 mins\./),
+    ).toBeTruthy();
     const signOut = within(security).getByRole('button', { name: 'Sign out' });
     expect(signOut.closest('section')).toBe(security.parentElement);
     expect(security.lastElementChild?.contains(signOut)).toBe(true);

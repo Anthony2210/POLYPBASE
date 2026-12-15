@@ -13,6 +13,7 @@ import { formatReadableUserIdentity } from '../utils/userIdentity';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
 import ProfileSecurity from './ProfileSecurity';
+import { ProfileSettingRow, ProfileSettingsCard } from './ProfileSettings';
 import styles from './ProfileView.module.css';
 import SegmentedControl from './SegmentedControl';
 import Tabs from './Tabs';
@@ -167,11 +168,7 @@ export default function ProfileView({
           role="tabpanel"
           aria-labelledby="profile-tab-preferences"
         >
-          <section className="profile-block profile-preferences-card">
-            <div className="section-title">
-              <h2>{labels.profilePreferences}</h2>
-            </div>
-
+          <ProfileSettingsCard title={labels.profilePreferences}>
             <div className="profile-preferences-grid">
               <label className="profile-preference-field">
                 <span>{labels.profileLanguage}</span>
@@ -246,10 +243,14 @@ export default function ProfileView({
               </p>
               <div className="profile-search-device-list">
                 {deviceSearchFilters.map((device) => (
-                  <div key={device.key} className="profile-search-device-row">
-                    <span className="profile-search-device-label">
-                      {device.label}
-                    </span>
+                  <ProfileSettingRow
+                    key={device.key}
+                    label={
+                      <span className="profile-search-device-label">
+                        {device.label}
+                      </span>
+                    }
+                  >
                     <SegmentedControl<BoxSearchFilterPreference>
                       label={`${t('profileBoxSearchDefault')} ${device.label}`}
                       options={searchFilterOptions}
@@ -261,7 +262,7 @@ export default function ProfileView({
                         })
                       }
                     />
-                  </div>
+                  </ProfileSettingRow>
                 ))}
               </div>
             </div>
@@ -271,7 +272,7 @@ export default function ProfileView({
                 {saveError}
               </p>
             ) : null}
-          </section>
+          </ProfileSettingsCard>
 
           <section className="profile-block profile-memberships-card">
             <div className="section-title">
@@ -310,7 +311,12 @@ export default function ProfileView({
           role="tabpanel"
           aria-labelledby="profile-tab-security"
         >
-          <ProfileSecurity key={profile.id} email={profile.email} t={t} />
+          <ProfileSecurity
+            key={profile.id}
+            email={profile.email}
+            passwordResetTimeoutSeconds={profile.password_reset_timeout_seconds}
+            t={t}
+          />
           <div className={styles.logout}>
             <button
               className="danger-button"

@@ -291,15 +291,15 @@
   "profilePasswordLinkHelp": {
     "fr": {
       "status": "ai",
-      "source_sha256": "b74ee206d1aad5d12fddd60c78b274f76d5d88bce3a3d060693ecf22a21e865c"
+      "source_sha256": "fe47eed12790b4c1dfe2db4d520f505aa66d14a1a49279afa8bf359b8ab1f8c0"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "b74ee206d1aad5d12fddd60c78b274f76d5d88bce3a3d060693ecf22a21e865c"
+      "source_sha256": "fe47eed12790b4c1dfe2db4d520f505aa66d14a1a49279afa8bf359b8ab1f8c0"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "9bd35d68fc7860f4242f069535d75af412381a5905f8dfcfd9f88805d6e44c7c"
+      "source_sha256": "53a3aa3e772823dc525ad64ccccae55b3bb05766b365863d50cf7508be5d2d17"
     }
   },
   "profilePasswordLinkSentMessage": {
@@ -314,6 +314,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "40b80c350f40367b0c05be3211b3b272485c3455de820c099990449789246b33"
+    }
+  },
+  "profilePasswordLinkSingleUseHelp": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "db38578dcfe1f0aeaab65d2783c6bdec3c5224e779d61a8c0b4e1416b7bdd073"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "db38578dcfe1f0aeaab65d2783c6bdec3c5224e779d61a8c0b4e1416b7bdd073"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8eaaa1667e20b2a7e7ebcffb9e31c3cd6ed6f166f1095eee38b0f3e5c1ebee49"
+    }
+  },
+  "profilePasswordLinkValidityHelp": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "320bc908ce25e0d2f26c86cee8577f946ac07715f33ad644943e188a1ff1bb3e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "320bc908ce25e0d2f26c86cee8577f946ac07715f33ad644943e188a1ff1bb3e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bfd2a70db9b828d10f66a3e062ec8f2d638ea99e753ff18de18aafa43593e9d5"
     }
   },
   "profilePasswordNoEmailText": {
@@ -583,20 +611,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "2845e2b06635816a634fadd08841b778b3ffd5b156d2f3ebf8d4c2c26258056f"
-    }
-  },
-  "profileSessionsCloseHelp": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "7e82b6a265e18c0ae2747237c497535167c3efb0a6e5a8a0b3ca8d13096b792f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "7e82b6a265e18c0ae2747237c497535167c3efb0a6e5a8a0b3ca8d13096b792f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "4177ccd9b4a81d8a16de0485dd492fd820ea8700bba6134ab8f2eaf8a28b3647"
     }
   },
   "profileSessionsCloseOthersAction": {

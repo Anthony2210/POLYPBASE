@@ -1,28 +1,28 @@
 @layer components {
-  .card,
-  .session,
+  .copy,
   .dialog {
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 
-  .card p,
+  .copy p,
   .dialog h2,
   .dialog p {
     margin: 0;
   }
 
-  .card [role="status"]:empty {
+  .feedback:empty {
     position: absolute;
   }
 
-  .control {
+  .control,
+  .rowControl {
     justify-self: start;
     max-inline-size: 100%;
     white-space: normal;
   }
 
-  .card .control {
+  .rowControl {
     min-inline-size: var(--control-height-base);
     min-height: var(--control-height-base);
     padding-inline: var(--space-3);
@@ -34,32 +34,10 @@
     min-block-size: var(--control-height-base);
   }
 
-  .sessions {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border-block-start: 1px solid var(--color-line-soft);
-  }
-
-  .actionRow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  .actionRow > .control {
-    grid-column: 2;
-  }
-
   .copy {
+    flex: 1;
     display: grid;
     gap: var(--space-1);
-  }
-
-  .session {
-    padding-block: var(--space-2);
-    border-block-end: 1px solid var(--color-line-soft);
   }
 
   .sessionIdentity {
@@ -67,10 +45,6 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-1) var(--space-2);
-  }
-
-  .dates {
-    font-size: var(--font-size-ui-086);
   }
 
   .dialog {
@@ -128,15 +102,6 @@
 }
 
 @layer responsive {
-  .card[data-phone="true"] .actionRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .card[data-phone="true"] .actionRow > .control {
-    grid-column: auto;
-  }
-
   .dialog[data-full-width="true"] {
     --profile-dialog-width: 100%;
   }

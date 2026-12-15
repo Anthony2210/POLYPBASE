@@ -1,6 +1,5 @@
 import { getLanguageLocale, type Translator } from '../i18n';
 import { calendarDayNumber } from '../utils/dateFormat';
-import styles from './ProfileSecurity.module.css';
 
 export default function ProfileSessionDates({
   signedIn,
@@ -25,7 +24,7 @@ export default function ProfileSessionDates({
         ? t('profileSessionSignedIn')
         : t('profileSessionLastActivity');
   return (
-    <p className={`muted ${styles.dates}`}>
+    <p className="profile-membership-role">
       {text.split(/(\{signIn\}|\{activity\})/).map((part) => {
         if (part === '{signIn}') return signInTime;
         if (part === '{activity}') return activityTime;

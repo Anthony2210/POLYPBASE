@@ -95,14 +95,24 @@ export const profilePreferences = {
     ja: 'リンクを送信できませんでした。時間をおいてもう一度お試しください。',
   },
   profilePasswordLinkHelp: {
-    fr: 'Lien à usage unique, valable peu de temps. Changer votre mot de passe ferme vos autres sessions.',
-    en: 'The link expires soon and works once. Changing your password closes your other sessions.',
-    ja: 'リンクは一度だけ使え、すぐに期限が切れます。パスワードを変更すると他のセッションが終了します。',
+    fr: 'Changer votre mot de passe ferme vos autres sessions.',
+    en: 'Changing your password closes your other sessions.',
+    ja: 'パスワードを変更すると他のセッションが終了します。',
   },
   profilePasswordLinkSentMessage: {
     fr: 'Lien envoyé. Pensez à vérifier vos courriers indésirables.',
     en: 'Link sent. Remember to check your spam folder.',
     ja: 'リンクを送信しました。迷惑メールフォルダーもご確認ください。',
+  },
+  profilePasswordLinkSingleUseHelp: {
+    fr: 'Lien à usage unique.',
+    en: 'The link can only be used once.',
+    ja: 'リンクは一度だけ使えます。',
+  },
+  profilePasswordLinkValidityHelp: {
+    fr: 'Lien à usage unique, valable {duration}.',
+    en: 'The single-use link is valid for {duration}.',
+    ja: 'リンクは一度だけ使え、有効期限は{duration}です。',
   },
   profilePasswordNoEmailText: {
     fr: 'Aucune adresse e-mail n’est renseignée pour ce compte.',
@@ -205,11 +215,7 @@ export const profilePreferences = {
     en: 'Session list updated.',
     ja: 'セッション一覧を更新しました。',
   },
-  profileSessionsCloseHelp: {
-    fr: 'Mot de passe requis. Il faudra se reconnecter sur l’appareil déconnecté.',
-    en: 'Your password is required. Sign in again on any device you disconnect.',
-    ja: 'セッションの終了にはパスワードが必要です。終了した端末では再ログインが必要です。',
-  },
+
   profileSessionsCloseOthersAction: {
     fr: 'Fermer toutes les autres',
     en: 'Close all other sessions',

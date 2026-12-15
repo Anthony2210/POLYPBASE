@@ -45,10 +45,17 @@ const fetchMock = vi.fn<typeof fetch>();
 const initialSessions = [current, phone, unknown];
 
 function renderSecurity(
-  language: 'en' | 'fr' = 'en',
+  language: 'en' | 'fr' | 'ja' = 'en',
   email = 'ada@example.test',
+  passwordResetTimeoutSeconds?: number,
 ) {
-  renderWithLocale(language, (t) => <ProfileSecurity email={email} t={t} />);
+  renderWithLocale(language, (t) => (
+    <ProfileSecurity
+      email={email}
+      passwordResetTimeoutSeconds={passwordResetTimeoutSeconds}
+      t={t}
+    />
+  ));
   return userEvent.setup();
 }
 
@@ -159,6 +166,41 @@ it.each([
     expect(send.disabled).toBe(false);
   },
 );
+
+it.each([
+  ['fr', 3600, 'Lien à usage unique, valable 1 h.'],
+  ['fr', 1800, 'Lien à usage unique, valable 30 min.'],
+  ['fr', 9000, 'Lien à usage unique, valable 2 h 30.'],
+  ['fr', 86400, 'Lien à usage unique, valable 1 jour.'],
+  ['fr', 3661, 'Lien à usage unique, valable 1 h 1 min 1 s.'],
+  ['en', 9000, 'The single-use link is valid for 2 hrs 30 mins.'],
+  ['en', 172800, 'The single-use link is valid for 2 days.'],
+  ['ja', 9000, 'リンクは一度だけ使え、有効期限は2時間30分です。'],
+  ['ja', 86400, 'リンクは一度だけ使え、有効期限は1日です。'],
+] as const)(
+  'shows configured validity in %s for %i seconds',
+  async (language, seconds, validity) => {
+    fetchMock.mockResolvedValueOnce(Response.json([]));
+    renderSecurity(language, 'ada@example.test', seconds);
+    expect(screen.getByText((text) => text.startsWith(validity))).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { busy: true })).toBeNull(),
+    );
+  },
+);
+
+it('does not assume a validity when the profile does not include one', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json([]));
+  renderSecurity('fr');
+  expect(
+    screen.getByText(
+      'Lien à usage unique. Changer votre mot de passe ferme vos autres sessions.',
+    ),
+  ).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByRole('status', { busy: true })).toBeNull(),
+  );
+});
 
 it('keeps session management available when the account has no email', async () => {
   fetchMock.mockResolvedValueOnce(Response.json([]));
@@ -277,7 +319,10 @@ it('traps focus, cancels without writing, then closes the selected session after
     'Enter your password.',
   );
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  await user.type(screen.getByLabelText('Password'), ' synthetic password ');
+  await user.type(
+    within(screen.getByRole('dialog')).getByLabelText('Password'),
+    ' synthetic password ',
+  );
   await user.click(confirm);
   await screen.findByText('Session list updated.');
   expect(fetchMock).toHaveBeenLastCalledWith(
@@ -307,7 +352,9 @@ it.each([
     await user.click(
       (await screen.findAllByRole('button', { name: 'Close' }))[0],
     );
-    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    const password = within(
+      screen.getByRole('dialog'),
+    ).getByLabelText<HTMLInputElement>('Password');
     await user.type(password, 'test password');
     await user.click(screen.getByRole('button', { name: 'Close session' }));
     expect((await screen.findByRole('alert')).textContent).toBe(message);
@@ -327,7 +374,10 @@ it('dismisses the stale target and refreshes the list on 404 without replaying t
   await user.click(
     (await screen.findAllByRole('button', { name: 'Close' }))[0],
   );
-  await user.type(screen.getByLabelText('Password'), 'test password{Enter}');
+  await user.type(
+    within(screen.getByRole('dialog')).getByLabelText('Password'),
+    'test password{Enter}',
+  );
   expect((await screen.findByRole('alert')).textContent).toBe(
     'This session can no longer be closed.',
   );

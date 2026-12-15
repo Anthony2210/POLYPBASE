@@ -10,11 +10,12 @@ import {
 import { ApiError, apiGet, apiPost } from '../api/client';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
-import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type { TranslationKey, Translator } from '../i18n';
+import { formatProfileLinkValidity } from './formatProfileLinkValidity';
 import ModalPortal from './ModalPortal';
 import styles from './ProfileSecurity.module.css';
 import ProfileSessionDates from './ProfileSessionDates';
+import { ProfileSettingRow, ProfileSettingsCard } from './ProfileSettings';
 import { LoadingState } from './states';
 
 type Session = {
@@ -64,27 +65,32 @@ function sessionLabel(
 
 export default function ProfileSecurity({
   email,
+  passwordResetTimeoutSeconds,
   t,
 }: {
   email: string;
+  passwordResetTimeoutSeconds?: number;
   t: Translator;
 }) {
-  const isPhone = useIsPhoneLayout();
+  const duration = formatProfileLinkValidity(
+    passwordResetTimeoutSeconds,
+    t.language,
+  );
   return (
     <>
-      <PasswordLink email={email} isPhone={isPhone} t={t} />
-      <Sessions isPhone={isPhone} t={t} />
+      <PasswordLink email={email} duration={duration} t={t} />
+      <Sessions t={t} />
     </>
   );
 }
 
 function PasswordLink({
   email,
-  isPhone,
+  duration,
   t,
 }: {
   email: string;
-  isPhone: boolean;
+  duration: string | null;
   t: Translator;
 }) {
   const [isSending, setIsSending] = useState(false);
@@ -117,49 +123,58 @@ function PasswordLink({
   }
 
   return (
-    <section
-      className={`profile-block profile-security-card ${styles.card}`}
-      data-phone={isPhone}
-    >
-      <div className="section-title">
-        <h2>{t('password')}</h2>
-      </div>
-      <div className={styles.actionRow}>
-        <div className={styles.copy}>
-          {email ? (
-            <>
-              <p>
-                {t('profilePasswordLinkEmailText').replace(
-                  '{email}',
-                  () => email,
-                )}
-              </p>
-              <p className="muted">{t('profilePasswordLinkHelp')}</p>
-            </>
-          ) : (
-            <p className="muted">{t('profilePasswordNoEmailText')}</p>
-          )}
-        </div>
-        <button
-          type="button"
-          className={`secondary-button ${styles.control}`}
-          disabled={!email || isSending}
-          onClick={sendLink}
+    <ProfileSettingsCard title={t('password')}>
+      <div className="profile-search-defaults">
+        <ProfileSettingRow
+          label={
+            email ? (
+              <div className={styles.copy}>
+                <p className="profile-search-device-label">
+                  {t('profilePasswordLinkEmailText').replace(
+                    '{email}',
+                    () => email,
+                  )}
+                </p>
+                <p className="profile-membership-role">
+                  {duration
+                    ? t('profilePasswordLinkValidityHelp').replace(
+                        '{duration}',
+                        () => duration,
+                      )
+                    : t('profilePasswordLinkSingleUseHelp')}{' '}
+                  {t('profilePasswordLinkHelp')}
+                </p>
+              </div>
+            ) : (
+              <span className="profile-membership-role">
+                {t('profilePasswordNoEmailText')}
+              </span>
+            )
+          }
         >
-          {isSending ? t('loading') : t('profilePasswordLinkAction')}
-        </button>
+          <button
+            type="button"
+            className={`secondary-button ${styles.rowControl}`}
+            disabled={!email || isSending}
+            onClick={sendLink}
+          >
+            {isSending ? t('loading') : t('profilePasswordLinkAction')}
+          </button>
+        </ProfileSettingRow>
       </div>
-      <div role="status">{sent ? t('profilePasswordLinkSentMessage') : ''}</div>
+      <div className={styles.feedback} role="status">
+        {sent ? t('profilePasswordLinkSentMessage') : ''}
+      </div>
       {error && (
         <p className="inline-error" role="alert">
           {t(error)}
         </p>
       )}
-    </section>
+    </ProfileSettingsCard>
   );
 }
 
-function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
+function Sessions({ t }: { t: Translator }) {
   const [list, setList] = useState<SessionList>({ status: 'loading' });
 
   const [target, setTarget] = useState<CloseTarget | null>(null);
@@ -228,28 +243,25 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
   const sessions = list.status === 'ready' ? list.sessions : [];
   const now = new Date();
   return (
-    <section
-      className={`profile-block profile-security-card ${styles.card}`}
-      data-phone={isPhone}
-    >
-      <div className={`section-title ${styles.actionRow}`}>
-        <div>
-          <h2 ref={titleRef} tabIndex={-1}>
-            {t('profileSessionsTitle')}
-          </h2>
-          <p>{t('profileSessionsDescription')}</p>
-        </div>
+    <ProfileSettingsCard title={t('profileSessionsTitle')} titleRef={titleRef}>
+      <ProfileSettingRow
+        label={
+          <span className="profile-membership-role">
+            {t('profileSessionsDescription')}
+          </span>
+        }
+      >
         {sessions.some((session) => !session.current) && (
           <button
             type="button"
-            className={`secondary-button ${styles.control}`}
+            className={`secondary-button ${styles.rowControl}`}
             onClick={() => openDialog('others')}
           >
             {t('profileSessionsCloseOthersAction')}
           </button>
         )}
-      </div>
-      <div role="status">
+      </ProfileSettingRow>
+      <div className={styles.feedback} role="status">
         {notice === 'closed' ? t('profileSessionsClosedMessage') : ''}
       </div>
       {notice === 'stale' && (
@@ -267,7 +279,7 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
           </p>
           <button
             type="button"
-            className={`secondary-button ${styles.control}`}
+            className={`secondary-button ${styles.rowControl}`}
             onClick={refresh}
           >
             {t('commonRetry')}
@@ -276,23 +288,25 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
       )}
       {list.status === 'ready' &&
         (sessions.length === 0 ? (
-          <p className="muted">{t('profileSessionsEmpty')}</p>
+          <p className="profile-memberships-empty">
+            {t('profileSessionsEmpty')}
+          </p>
         ) : (
           // Safari drops list semantics when the markers are hidden with CSS.
           // biome-ignore lint/a11y/noRedundantRoles: Preserve the list role in Safari.
-          <ul className={styles.sessions} role="list">
+          <ul className="profile-memberships-list" role="list">
             {sessions.map((session) => (
-              <li
-                className={`${styles.session} ${styles.actionRow}`}
-                key={session.id}
-              >
+              <li className="profile-membership-item" key={session.id}>
                 <div className={styles.copy}>
                   <p className={styles.sessionIdentity}>
-                    <strong id={`profile-session-${session.id}`}>
+                    <span
+                      className="profile-search-device-label"
+                      id={`profile-session-${session.id}`}
+                    >
                       {sessionLabel(session, t)}
-                    </strong>
+                    </span>
                     {session.current && (
-                      <span className="muted">
+                      <span className="profile-membership-role">
                         {t('profileSessionCurrent')}
                       </span>
                     )}
@@ -307,7 +321,7 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
                 {!session.current && (
                   <button
                     type="button"
-                    className={`secondary-button ${styles.control}`}
+                    className={`secondary-button ${styles.rowControl}`}
                     aria-describedby={`profile-session-${session.id}`}
                     onClick={() => openDialog({ session })}
                   >
@@ -318,9 +332,7 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
             ))}
           </ul>
         ))}
-      {sessions.length > 0 && (
-        <p className="muted">{t('profileSessionsCloseHelp')}</p>
-      )}
+
       {target && (
         <CloseSessionDialog
           target={target}
@@ -329,7 +341,7 @@ function Sessions({ isPhone, t }: { isPhone: boolean; t: Translator }) {
           t={t}
         />
       )}
-    </section>
+    </ProfileSettingsCard>
   );
 }
 

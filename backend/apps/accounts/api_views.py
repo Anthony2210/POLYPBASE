@@ -500,6 +500,7 @@ class UserProfileAPIView(APIView):
                 "first_name": user.first_name,
                 "last_name": user.last_name,
                 "is_superuser": user.is_superuser,
+                "password_reset_timeout_seconds": settings.PASSWORD_RESET_TIMEOUT,
                 "interface_language": preference.interface_language,
                 "overview_grouping": preference.overview_grouping,
                 "box_search_filter_desktop": preference.box_search_filter_desktop,
