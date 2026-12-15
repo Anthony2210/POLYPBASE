@@ -6,7 +6,7 @@ This is an inventory of the Django code, not the deployed schema. It excludes ab
 
 | Application | Models |
 |---|---|
-| `accounts` | `AccountInvitation`, `AuthenticationThrottle`, `OrganizationMembership`, `UserPreference` |
+| `accounts` | `AccountInvitation`, `AccountSession`, `AuthenticationThrottle`, `OrganizationMembership`, `UserPreference` |
 | `audit` | `Alert`, `AuditJournalProjection`, `AuditLog` |
 | `cultures` | `AutomaticBoxCreationRequest`, `Box`, `BoxCodeNamespace`, `BoxDnaValidation`, `BoxDonationProposal`, `BoxGlobalIdentity`, `BoxHistoryEventIdentity`, `BoxHistoryRevision`, `BoxHistoryStream`, `BoxInventoryInitialization`, `BoxLineage`, `BoxLocalIdAlias`, `BoxLocation`, `BoxMovement`, `BoxOwnershipEpisode`, `BoxPlannedWeekdayChange`, `BoxTransfer`, `BoxTransferImport`, `GlobalBoxIdentity`, `HistoricalBoxMovement`, `IdentificationTag`, `PortableLineageEdge`, `PortableLineageNode`, `SubcultureAllocation`, `SubcultureEvent`, `ThermalZone`, `TransferEnvelope`, `TransferItem` |
 | `exports` | `DataExport`, `ExcelImport`, `ExcelImportRow` |
