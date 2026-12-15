@@ -2114,9 +2114,10 @@ class BoxScanAPIView(APIView):
         boxes = Box.objects.filter(organization=organization)
         if global_id is None:
             box = resolve_box_identity(boxes, box_id)
+            requested = {"requested_box_id": box_id}
         else:
             box = resolve_box_global_id(boxes, global_id)
-            box_id = box.pk
+            requested = {"requested_global_id": str(global_id)}
         AuditLog.objects.create(
             organization=box.organization,
             user=request.user,
@@ -2126,7 +2127,7 @@ class BoxScanAPIView(APIView):
             description=f"QR scan of {box.global_code}",
             metadata={
                 "box_id": box.id,
-                "requested_box_id": box_id,
+                **requested,
                 "source": "qr_link",
             },
         )
@@ -2156,7 +2157,9 @@ class BoxGlobalIdResolveAPIView(APIView):
         return Response(
             {
                 "id": box.id,
-                "global_id": str(box.global_identity_id),
+                "global_id": (
+                    str(box.global_identity_id) if box.global_identity_id else None
+                ),
                 "global_code": box.global_code,
             }
         )

@@ -157,16 +157,30 @@ class ChainTests(BoxOwnershipTestCase):
     def test_return_to_a_appends_new_representation_without_overwriting_a1(self):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         b1 = self.succeed(a1, self.org_b, self.b1)
-        a2 = self.succeed(b1, self.org_a, self.a2)
+        returned_box = Box.objects.create(
+            organization=self.org_a,
+            strain=self.strain,
+            global_code="OWN-A.003",
+            box_number="003",
+        )
+        # One unmerged row per institution can hold the Global ID. Keep the
+        # first episode on its historical row and retire that row in this fixture.
+        Box.objects.filter(pk=self.a1.pk).update(
+            merged_into=returned_box, status=Box.Status.INACTIVE, thermal_zone=None
+        )
+        Box.objects.filter(pk=returned_box.pk).update(
+            global_identity_id=self.a1.global_identity_id
+        )
+        returned_box.refresh_from_db()
+        a2 = self.succeed(b1, self.org_a, returned_box)
         a1 = self.refresh(a1)
         self.assertEqual((a1.local_box_id, a1.sequence), (self.a1.pk, 1))
         self.assertIsNotNone(a1.ended_at)
         self.assertEqual(
             (a2.local_box_id, a2.sequence, a2.organization_id),
-            (self.a2.pk, 3, self.org_a.pk),
+            (returned_box.pk, 3, self.org_a.pk),
         )
-        # The model-level fixture uses a different physical identity for the return row.
-        self.assertEqual(verify_ownership_chain(a1.identity), ["identity_mismatch"])
+        self.assertEqual(verify_ownership_chain(a1.identity), [])
         self.assertEqual(self.a1.ownership_episode.pk, a1.pk)
 
     def test_chronological_provenance_is_preserved(self):

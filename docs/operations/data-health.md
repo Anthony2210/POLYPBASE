@@ -32,8 +32,9 @@ Each check has a severity:
 
 - `error`: a broken invariant. A non-zero count fails the run (exit code `1`).
 - `warning`: printed and included in `--json`, but never changes the exit
-  code. Warnings cover the documented legacy movement set and plausibility
-  signals that are not invariants.
+  code. Warnings cover the documented legacy movement set, plausibility
+  signals, and box identity findings such as `identity_mismatch` and
+  `box_without_global_id`.
 
 **Legacy movements.** Migration `cultures.0013` stamped every movement written
 before kinds existed as `kind=unclassified`, and the movement service always

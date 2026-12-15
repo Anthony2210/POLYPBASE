@@ -359,6 +359,96 @@ class BoxGlobalIdentityTests(TestCase):
         )
         self.assertEqual(self.resolve(identity.global_id).json()["id"], canonical.pk)
 
+    def test_premerge_global_link_resolves_and_audits_the_scoped_survivor(self):
+        OrganizationMembership.objects.create(
+            organization=self.other_org, user=self.user, role="lab_technician"
+        )
+        old_identity = BoxGlobalIdentity.objects.create(
+            allocation_reason=Reason.AUTOMATIC_CREATION
+        )
+        new_identity = BoxGlobalIdentity.objects.create(
+            allocation_reason=Reason.AUTOMATIC_CREATION
+        )
+        source = self.plain_box(
+            "GID-LAB-1.042", identity=old_identity, status=Box.Status.INACTIVE
+        )
+        middle = self.plain_box("GID-LAB-1.043", status=Box.Status.INACTIVE)
+        survivor = self.plain_box("GID-LAB-1.044", identity=new_identity)
+        original_scan_url = box_scan_url(source)
+        Box.objects.filter(pk=source.pk).update(merged_into=middle)
+        Box.objects.filter(pk=middle.pk).update(merged_into=survivor)
+
+        global_id = old_identity.global_id
+        handoff = self.client.get(
+            original_scan_url.removeprefix(settings.PUBLIC_BASE_URL)
+        )
+        self.assertRedirects(
+            handoff, f"/?scan_global_box={global_id}", fetch_redirect_response=False
+        )
+        result = self.resolve(global_id)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(
+            result.json(),
+            {
+                "id": survivor.pk,
+                "global_id": str(new_identity.global_id),
+                "global_code": survivor.global_code,
+            },
+        )
+
+        scan = reverse("api_box_global_scan", args=[global_id])
+        denied = self.client.post(scan, **self.headers(self.other_org))
+        unknown = self.client.post(
+            reverse("api_box_global_scan", args=[uuid.uuid4()]),
+            **self.headers(self.other_org),
+        )
+        self.assertEqual((denied.status_code, denied.json()), (404, unknown.json()))
+        self.assertEqual(self.resolve(global_id, self.other_org).status_code, 404)
+        self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.SCAN).exists())
+
+        response = self.client.post(scan, **self.headers())
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.json(), {"id": survivor.pk, "global_code": survivor.global_code}
+        )
+        audit = AuditLog.objects.get(action=AuditLog.Action.SCAN)
+        self.assertEqual(audit.organization_id, self.org.pk)
+        self.assertEqual(
+            audit.metadata,
+            {
+                "box_id": survivor.pk,
+                "requested_global_id": str(global_id),
+                "source": "qr_link",
+            },
+        )
+
+    def test_retired_global_id_only_resolves_when_all_local_aliases_agree(self):
+        identity = BoxGlobalIdentity.objects.create(
+            allocation_reason=Reason.AUTOMATIC_CREATION
+        )
+        survivor = self.plain_box("GID-LAB-1.045")
+        rival = self.plain_box("GID-LAB-1.046")
+        for code in ("GID-LAB-1.047", "GID-LAB-1.048"):
+            alias = self.plain_box(
+                code,
+                status=Box.Status.INACTIVE,
+                merged_into=survivor,
+                identity=identity,
+            )
+
+        resolved = self.resolve(identity.global_id)
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(resolved.json()["id"], survivor.pk)
+        self.assertIsNone(resolved.json()["global_id"])
+
+        Box.objects.filter(pk=alias.pk).update(merged_into=rival)
+        self.assertEqual(self.resolve(identity.global_id).status_code, 404)
+        scan = self.client.post(
+            reverse("api_box_global_scan", args=[identity.global_id]), **self.headers()
+        )
+        self.assertEqual(scan.status_code, 404)
+        self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.SCAN).exists())
+
     def test_uuid_route_rejects_non_uuid_values(self):
         for value in ("42", "GID-LAB-1.001", "not-a-uuid"):
             with self.subTest(value=value):
