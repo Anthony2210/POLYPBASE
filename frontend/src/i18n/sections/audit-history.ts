@@ -64,7 +64,7 @@ export const auditHistory = {
   },
   auditActionBoxDeactivatedText: {
     fr: 'Suivi désactivé pour {boxCode}',
-    en: 'Tracking disabled for {boxCode}',
+    en: 'Tracking deactivated for {boxCode}',
     ja: '{boxCode}の追跡を停止しました',
   },
   auditActionBoxDnaValidationAddedText: {
@@ -184,12 +184,12 @@ export const auditHistory = {
   },
   auditActionBoxReaderShareCreatedFallbackText: {
     fr: 'Partage de boîte en lecture seule créé',
-    en: 'Read-only box share created',
+    en: 'Box share created in read-only mode',
     ja: '容器の閲覧専用共有を作成しました',
   },
   auditActionBoxReaderShareCreatedText: {
     fr: 'Partage en lecture seule créé pour {boxCode}',
-    en: 'Read-only share created for {boxCode}',
+    en: 'Share for {boxCode} created in read-only mode',
     ja: '{boxCode}の閲覧専用共有を作成しました',
   },
   auditActionBoxReaderShareInvitationAcceptedFallbackText: {
@@ -604,7 +604,7 @@ export const auditHistory = {
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました。',
+    ja: '移管の準備が完了しました。',
   },
   auditActionTransferSourcePackageCreatedText: {
     fr: 'Dossier de transfert créé par la structure d’origine',
@@ -806,12 +806,12 @@ export const auditHistory = {
   auditDescriptionTransferImported: {
     fr: 'Transfert importé depuis {source}',
     en: 'Transfer imported from {source}',
-    ja: '{source}から移動データをインポート',
+    ja: '{source}から移管データをインポート',
   },
   auditDescriptionTransferPrepared: {
     fr: 'Transfert préparé : {code}',
     en: 'Transfer prepared: {code}',
-    ja: '移動の準備が完了：{code}',
+    ja: '移管の準備が完了：{code}',
   },
   auditDescriptionWeeklyExport: {
     fr: 'Export CSV hebdomadaire des relevés biologiques',
@@ -866,7 +866,7 @@ export const auditHistory = {
     en: 'Technical events',
     ja: '技術イベント',
   },
-  auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移動' },
+  auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移管' },
   auditInlineBoxActivated: {
     fr: '{box} activée',
     en: '{box} activated',
@@ -915,12 +915,12 @@ export const auditHistory = {
   auditInlineTransferImport: {
     fr: 'Transfert de {box} importé',
     en: 'Transfer of {box} imported',
-    ja: '{box}の移動データをインポート',
+    ja: '{box}の移管データをインポート',
   },
   auditInlineTransferOut: {
     fr: 'Transfert de {box} préparé',
     en: 'Transfer of {box} prepared',
-    ja: '{box}の移動準備完了',
+    ja: '{box}の移管準備完了',
   },
   auditJournalAllPeople: {
     fr: 'Toutes les personnes',
@@ -1210,7 +1210,7 @@ export const auditHistory = {
   auditMetaTransferId: {
     fr: 'Identifiant transfert',
     en: 'Transfer id',
-    ja: '移動記録ID',
+    ja: '移管記録ID',
   },
   auditMetaType: { fr: 'Type', en: 'Type', ja: '種類' },
   auditMetaUserId: {
@@ -1302,7 +1302,7 @@ export const auditHistory = {
   },
   auditShortcutAllExceptRecordedMeasurements: {
     fr: 'Tout sauf les relevés enregistrés',
-    en: 'All except recorded measurements',
+    en: 'All except saved records',
     ja: '生物測定記録の登録を除くすべて',
   },
   auditShortcutCorrections: {
@@ -1428,12 +1428,12 @@ export const auditHistory = {
   auditSummaryTransferImported: {
     fr: 'Transfert importé',
     en: 'Transfer imported',
-    ja: '移動データをインポート',
+    ja: '移管データをインポート',
   },
   auditSummaryTransferPrepared: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました',
+    ja: '移管の準備が完了しました',
   },
   auditValueActive: { fr: 'Active', en: 'Active', ja: '有効' },
   auditValueAdmin: { fr: 'Administrateur', en: 'Administrator', ja: '管理者' },

@@ -114,7 +114,7 @@ test('allows separate meanings, full word boundaries and exact mixed phrases', (
     ['recorded', 'Mesure de température', 'Measurement recorded'],
     ['movementOrigin', 'Origine', 'Origin', '移動元'],
     ['speciesStrainOrigin', 'Origine', 'Origin', '由来'],
-    ['boxInventoryStatusPending', 'À vérifier', 'Needs review', '要確認'],
+    ['boxInventoryStatusPending', 'À vérifier', 'Needs review', '確認待ち'],
     ['destination', 'Structure destinataire', 'Destination institution'],
     ['subcultureHelp', 'En repiquant', 'By transplanting'],
     ['placeholder', 'Structure {organization}', 'Institution {organization}'],
@@ -357,6 +357,35 @@ test('does not exempt changed wording, other keys or other variants', () => {
     check(inventory(['otherKey', exact[1], exact[2]])).errors.length,
     2,
   );
+});
+
+test('keeps contextual wording exceptions exact to their keys and values', () => {
+  const rows = [
+    [
+      'weeklyMeasurementReadOnly',
+      'Ce relevé est disponible en lecture seule.',
+      'This record is read-only.',
+    ],
+    [
+      'speciesDetailActionsUnavailable',
+      'Ces actions nécessitent une fiche d’espèce dans cette structure. Cette référence historique est disponible en lecture seule.',
+      'These actions require a species record in this institution. This historical reference is available as read-only.',
+    ],
+    [
+      'shareErrorDelivery',
+      'L’envoi des invitations est désactivé côté serveur. Contactez un administrateur avant de créer ou régénérer une invitation.',
+      'Invitation delivery is disabled on the server. Contact an administrator before creating or regenerating an invitation.',
+    ],
+  ];
+  const original = inventory(...rows);
+  assert.deepEqual(check(original, original).legacy, []);
+  const changedRows = rows.map((row) =>
+    row[0] === 'weeklyMeasurementReadOnly'
+      ? [row[0], row[1], 'This record remains read-only.', row[3]]
+      : row,
+  );
+  const changed = inventory(...changedRows);
+  assert.deepEqual(ids(check(changed, original).errors), ['read-only-role']);
 });
 
 test('only blocks a changed offending value or a newly incompatible context', () => {

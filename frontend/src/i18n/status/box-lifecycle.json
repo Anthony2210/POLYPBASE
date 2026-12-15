@@ -38,14 +38,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "9119e57dd20926b72bed69a9a88371e8aaed22e8cac7a3dcd007a75b26c86695",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "9119e57dd20926b72bed69a9a88371e8aaed22e8cac7a3dcd007a75b26c86695"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "52fa1e0d1e842187281f2a60141aca030de3ea9532894987f3efb1956fa44a59",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "b4f7b56b7461bb33b3720ccd626e20ff277722d00544170f8b547d09c37c3140"
     }
   },
   "boxArchiveForbidden": {
@@ -55,14 +53,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "860fdd593db2205c3e7b6b435e95b16d1447d50f1fcacebba68221d38f6b38f2",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "860fdd593db2205c3e7b6b435e95b16d1447d50f1fcacebba68221d38f6b38f2"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "cf901332d79ca173ac50e5cd3c96473d7003337341954e72d3f39fcbe78ff8cb",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "59d9eb6630e0a1600f6df55ef39e0e4161cdefedba5265c99c9c9f020d1a3b99"
     }
   },
   "boxLifecycleActiveWithoutLocationWarning": {
