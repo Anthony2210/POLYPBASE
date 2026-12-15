@@ -1,112 +1,74 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { apiGet } from '../api/client';
-import type { Translator } from '../i18n';
-import type { PersonalAction, PersonalActionsResponse } from '../types';
+import { getLanguageLocale, type Translator } from '../i18n';
 import {
-  formatAuditDateTime,
-  formatAuditDayLabel,
-  formatAuditTime,
-  getAuditBoxSummaryParts,
-  getAuditBusinessSummary,
-  getDnaAuditSummary,
-} from '../utils/auditPresentation';
-import { followEntityLink } from '../utils/entityLink';
-import { PROFILE_ACTIONS_PATH } from '../utils/personalActions';
-import { AuditPlannedWeekdayChange } from './AuditTimeline';
+  formatJournalDateTime,
+  formatJournalDayHeading,
+  formatJournalTime,
+  getBrowserTimeZone,
+  getJournalEntryKey,
+  type JournalEntry,
+  type JournalResponse,
+} from '../utils/auditJournal';
+import { JournalSentence } from './AuditJournalView';
 import styles from './PilotageActions.module.css';
-import SkeletonRows from './SkeletonRows';
+import { EmptyState } from './states/EmptyState';
+import { InlineError } from './states/InlineError';
+import { LoadingState } from './states/LoadingBlock';
 
-// The feed's maximum page keeps tall dashboards filled without a second read.
-const PAGE_LIMIT = 100;
-const MIN_DESKTOP_ROWS = 3;
-const TABLET_ROWS = 5;
+// Fetch enough rows so tall dashboards (both desktop and tablet) stay filled.
+const PAGE_LIMIT = 50;
+const MIN_ROWS = 3;
 
 type PilotageActionsProps = {
   activeOrganizationId: number | null;
   isTablet: boolean;
-  onOpenBox: (boxId: number) => void;
-  onOpenProfileActions: () => void;
+  onOpenBoxByCode: (code: string) => void;
+  onOpenPersonalJournal: () => void;
   t: Translator;
 };
 
 type ActionsRead =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; results: PersonalAction[] };
-
-function ActionSummary({
-  entry,
-  onOpenBox,
-  t,
-}: {
-  entry: PersonalAction;
-} & Pick<PilotageActionsProps, 'onOpenBox' | 't'>) {
-  const box = entry.box_reference;
-  if (!box) return getAuditBusinessSummary(entry, t);
-
-  const code = box.global_code;
-  const boxLink = (
-    <a
-      className={`${styles.boxCode} entity-link`}
-      href={`/boxes/${encodeURIComponent(code)}`}
-      onClick={(event) => followEntityLink(event, () => onOpenBox(box.id))}
-    >
-      {code}
-    </a>
-  );
-  const dnaSummary = getDnaAuditSummary(entry, t);
-  const parts = !dnaSummary && getAuditBoxSummaryParts(entry, t);
-  if (parts)
-    return (
-      <>
-        {parts[0]}
-        {boxLink}
-        {parts[1]}
-      </>
-    );
-
-  // Some shared sentences (notably transplants) already name the box.
-  const summary = dnaSummary ?? getAuditBusinessSummary(entry, t);
-  const codeIndex = summary.lastIndexOf(code);
-  return codeIndex < 0 ? (
-    <>
-      {summary} {boxLink}
-    </>
-  ) : (
-    <>
-      {summary.slice(0, codeIndex)}
-      {boxLink}
-      {summary.slice(codeIndex + code.length)}
-    </>
-  );
-}
+  | { kind: 'ready'; results: JournalEntry[]; timeZone: string };
 
 function ActionRows({
   entries,
-  isTablet,
-  onOpenBox,
+  locale,
+  onOpenBoxByCode,
   t,
-}: { entries: PersonalAction[] } & Pick<
-  PilotageActionsProps,
-  'isTablet' | 'onOpenBox' | 't'
->) {
+  timeZone,
+}: {
+  entries: JournalEntry[];
+  locale: string;
+  timeZone: string;
+} & Pick<PilotageActionsProps, 'onOpenBoxByCode' | 't'>) {
   const slot = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  const [fit, setFit] = useState({ count: MIN_DESKTOP_ROWS, minHeight: 0 });
+  const [fit, setFit] = useState({ count: MIN_ROWS, minHeight: 0 });
 
   useLayoutEffect(() => {
     const area = slot.current;
     const rows = list.current;
-    if (isTablet || !area || !rows) return;
+    if (!area || !rows || !entries.length) return;
 
-    const requiredRows = Math.min(MIN_DESKTOP_ROWS, entries.length);
-    function measure(area: HTMLElement, rows: HTMLOListElement) {
-      const available = area.getBoundingClientRect();
+    const requiredRows = Math.min(MIN_ROWS, entries.length);
+    function measure(areaEl: HTMLElement, rowsEl: HTMLOListElement) {
+      const available = areaEl.getBoundingClientRect();
       const bottoms = Array.from(
-        rows.children,
+        rowsEl.children,
         (row) => row.getBoundingClientRect().bottom,
       );
+      if (!bottoms.length) return;
       // Only the minimum can affect grid height. Additional rows use the space
       // supplied by the neighboring card, including after text wraps or zooms.
       const minHeight = Math.ceil(bottoms[requiredRows - 1] - available.top);
@@ -126,41 +88,45 @@ function ActionRows({
     observer.observe(area);
     for (const row of rows.children) observer.observe(row);
     return () => observer.disconnect();
-  }, [entries, isTablet]);
+  }, [entries]);
 
   return (
     <div
       className={styles.slot}
       ref={slot}
-      style={isTablet ? undefined : { minBlockSize: fit.minHeight }}
+      style={{ minBlockSize: fit.minHeight }}
     >
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
       <ol className={styles.list} ref={list} role="list">
-        {(isTablet ? entries.slice(0, TABLET_ROWS) : entries).map(
-          (entry, index) => (
-            <li
-              className={
-                !isTablet && index >= fit.count ? styles.hidden : undefined
-              }
-              key={entry.id}
+        {entries.map((entry, index) => (
+          <li
+            className={index >= fit.count ? styles.hidden : undefined}
+            key={getJournalEntryKey(entry, index)}
+          >
+            <time
+              className={styles.time}
+              dateTime={entry.created_at}
+              title={formatJournalDateTime(entry.created_at, timeZone, locale)}
             >
-              <time
-                className={styles.time}
-                dateTime={entry.created_at}
-                title={formatAuditDateTime(entry.created_at)}
-              >
-                <span className="sr-only">
-                  {formatAuditDayLabel(entry.created_at)}{' '}
-                </span>
-                {formatAuditTime(entry.created_at)}
-              </time>
-              <span className={styles.summary}>
-                <ActionSummary entry={entry} onOpenBox={onOpenBox} t={t} />
-                <AuditPlannedWeekdayChange entry={entry} inline t={t} />
+              <span className="sr-only">
+                {formatJournalDayHeading(
+                  entry.created_at,
+                  timeZone,
+                  locale,
+                )}{' '}
               </span>
-            </li>
-          ),
-        )}
+              {formatJournalTime(entry.created_at, timeZone, locale)}
+            </time>
+            <span className={styles.summary}>
+              <JournalSentence
+                entry={entry}
+                onOpenBoxByCode={onOpenBoxByCode}
+                t={t}
+                compact
+              />
+            </span>
+          </li>
+        ))}
       </ol>
     </div>
   );
@@ -168,17 +134,18 @@ function ActionRows({
 
 function ScopedActions({
   activeOrganizationId,
-  isTablet,
-  onOpenBox,
+  onOpenBoxByCode,
   t,
-}: Omit<PilotageActionsProps, 'onOpenProfileActions'>) {
+}: Omit<PilotageActionsProps, 'isTablet' | 'onOpenPersonalJournal'>) {
+  const displayTimeZone = useMemo(() => getBrowserTimeZone(), []);
+  const locale = getLanguageLocale(t.language);
   const [read, setRead] = useState<ActionsRead>(() =>
     activeOrganizationId == null
-      ? { kind: 'ready', results: [] }
+      ? { kind: 'ready', results: [], timeZone: displayTimeZone }
       : { kind: 'loading' },
   );
-
   const [attempt, setAttempt] = useState(0);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: A retry uses the same URL.
   useEffect(() => {
     if (activeOrganizationId == null) return;
@@ -189,62 +156,64 @@ function ScopedActions({
     void Promise.resolve().then(async () => {
       if (signal.aborted) return;
       try {
-        const { results } = await apiGet<PersonalActionsResponse>(
-          `/api/profile/actions/?limit=${PAGE_LIMIT}&offset=0`,
+        const params = new URLSearchParams({
+          period: 'all',
+          limit: String(PAGE_LIMIT),
+          timezone: displayTimeZone,
+        });
+        const response = await apiGet<JournalResponse>(
+          `/api/profile/journal/?${params.toString()}`,
           { cache: 'no-store', signal },
         );
-        if (!signal.aborted) setRead({ kind: 'ready', results });
+        if (!signal.aborted) {
+          setRead({
+            kind: 'ready',
+            results: response.results,
+            timeZone: response.timezone || displayTimeZone,
+          });
+        }
       } catch {
         if (!signal.aborted) setRead({ kind: 'error' });
       }
     });
     return () => controller.abort();
-  }, [activeOrganizationId, attempt]);
+  }, [activeOrganizationId, attempt, displayTimeZone]);
 
   if (read.kind === 'loading') {
-    return (
-      <div role="status">
-        <span className="sr-only">{t('loading')}</span>
-        <SkeletonRows count={MIN_DESKTOP_ROWS} />
-      </div>
-    );
+    return <LoadingState label={t('loading')} shape="row" count={MIN_ROWS} />;
   }
   if (read.kind === 'error') {
     return (
-      <div>
-        <p className="inline-error" role="alert">
-          {t('pilotageActionsError')}
-        </p>
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={() => {
-            setRead({ kind: 'loading' });
-            setAttempt((value) => value + 1);
-          }}
-        >
-          {t('commonRetry')}
-        </button>
-      </div>
+      <InlineError
+        compact
+        title={t('pilotageActionsHeading')}
+        message={t('pilotageActionsError')}
+        retryLabel={t('commonRetry')}
+        onRetry={() => {
+          setRead({ kind: 'loading' });
+          setAttempt((value) => value + 1);
+        }}
+      />
     );
   }
   return read.results.length ? (
     <ActionRows
       entries={read.results}
-      isTablet={isTablet}
-      onOpenBox={onOpenBox}
+      locale={locale}
+      onOpenBoxByCode={onOpenBoxByCode}
       t={t}
+      timeZone={read.timeZone}
     />
   ) : (
-    <p className="muted compact-text">{t('profileActionsEmpty')}</p>
+    <EmptyState compact title={t('profileActionsEmpty')} />
   );
 }
 
 export default function PilotageActions({
   activeOrganizationId,
   isTablet,
-  onOpenBox,
-  onOpenProfileActions,
+  onOpenBoxByCode,
+  onOpenPersonalJournal,
   t,
 }: PilotageActionsProps) {
   const headingId = useId();
@@ -256,19 +225,18 @@ export default function PilotageActions({
     >
       <header className={`${styles.header} section-title`}>
         <h2 id={headingId}>{t('pilotageActionsHeading')}</h2>
-        <a
-          className="entity-link"
-          href={PROFILE_ACTIONS_PATH}
-          onClick={(event) => followEntityLink(event, onOpenProfileActions)}
+        <button
+          type="button"
+          className={styles.journalButton}
+          onClick={() => onOpenPersonalJournal()}
         >
-          {t('pilotageActionsSeeAll')}
-        </a>
+          {t('auditJournalTitle')}
+        </button>
       </header>
       <ScopedActions
         key={activeOrganizationId ?? 'none'}
         activeOrganizationId={activeOrganizationId}
-        isTablet={isTablet}
-        onOpenBox={onOpenBox}
+        onOpenBoxByCode={onOpenBoxByCode}
         t={t}
       />
     </section>

@@ -14,7 +14,11 @@ import {
 import { apiGet, apiPost } from '../api/client';
 import { createTranslator, getLanguageLocale, type Translator } from '../i18n';
 import { renderWithLocale } from '../test/renderWithLocale';
-import type { PersonalAction, PersonalActionsResponse } from '../types';
+import {
+  getBrowserTimeZone,
+  type JournalEntry,
+  type JournalResponse,
+} from '../utils/auditJournal';
 import actionStyles from './PilotageActions.module.css';
 import PilotageToday from './PilotageToday';
 import todayStyles from './TodayLocationCard.module.css';
@@ -30,7 +34,11 @@ vi.mock('../hooks/useIsTabletLayout', () => ({
 }));
 
 const todayPath = '/api/overview/active-boxes/?today_only=1';
-const actionsPath = '/api/profile/actions/?limit=100&offset=0';
+const actionsPath = `/api/profile/journal/?${new URLSearchParams({
+  period: 'all',
+  limit: '50',
+  timezone: getBrowserTimeZone(),
+}).toString()}`;
 const referenceDate = '2026-04-15';
 const atlas = { id: 8, name: 'Atlas' };
 const boreal = { id: 2, name: 'Boreal' };
@@ -58,41 +66,35 @@ const recorded = box(1, { status: 'recorded' });
 const due = box(2);
 const anotherDue = box(3);
 
-function action(id: number, globalCode: string): PersonalAction {
+function action(id: number, globalCode: string): JournalEntry {
   return {
-    id,
-    user_identity: null,
-    edited_by_identity: null,
     created_at: `${referenceDate}T10:0${id}:00Z`,
-    action: 'create',
-    action_label: 'Created',
-    family: 'measurements',
-    resource: {
-      type: 'measurement',
-      account_identity: null,
-      identifier: null,
-      label: null,
-    },
-    description: 'Measurement recorded',
+    person: { name: 'Mina Member' },
+    action_code: 'biological_measurement_recorded',
+    group: 'measurements',
+    sentence_key: 'auditActionBiologicalMeasurementRecordedText',
+    facts: { boxCode: globalCode },
     details: {},
-    business_details: { type: 'measurement' },
-    box_reference: {
-      id,
-      global_code: globalCode,
-      species_scientific_name: 'Demo species',
+    box: {
+      code: globalCode,
+      href: `/boxes/${globalCode}`,
+      formerly: null,
+      species: 'Demo species',
     },
-    context: {},
+    location: null,
+    comparison: null,
+    proof_link: null,
   };
 }
 
 function mockReads(
   boxes: TodayBox[],
-  actions: PersonalAction[] = [],
+  actions: JournalEntry[] = [],
   failOnce?: string,
   nextPlannedDay: { date: string; count: number } | null = null,
 ) {
   get.mockImplementation(async (path) => {
-    if (path === failOnce) {
+    if (failOnce && (path === failOnce || path.startsWith(failOnce))) {
       failOnce = undefined;
       throw new Error(`Synthetic read failure: ${path}`);
     }
@@ -105,9 +107,19 @@ function mockReads(
     if (path === actionsPath) {
       return {
         results: actions,
+        limit: 50,
+        total_count: actions.length,
         has_more: false,
-        next_offset: null,
-      } satisfies PersonalActionsResponse;
+        next_cursor: null,
+        period: 'all',
+        timezone: 'UTC',
+        types: [],
+        shortcuts: [
+          'all',
+          'all_except_recorded_measurements',
+          'corrections_only',
+        ],
+      } satisfies JournalResponse;
     }
     throw new Error(`Unexpected read: ${path}`);
   });
@@ -121,8 +133,9 @@ function today(
     <PilotageToday
       activeOrganizationId={7}
       onOpenBox={vi.fn()}
+      onOpenBoxByCode={vi.fn()}
       onOpenZone={vi.fn()}
-      onOpenProfileActions={vi.fn()}
+      onOpenPersonalJournal={vi.fn()}
       onOpenOverview={vi.fn()}
       zones={[]}
       t={t}
@@ -459,10 +472,10 @@ it('fits complete box codes on one line before the adjacent overflow control', a
   expect(more.parentElement).toBe(list.lastElementChild);
 });
 
-it('keeps three compact actions available on desktop and links to the full profile actions', async () => {
+it('keeps three compact actions available on desktop and opens the full-screen personal journal', async () => {
   const user = userEvent.setup();
-  const onOpenBox = vi.fn();
-  const onOpenProfileActions = vi.fn();
+  const onOpenBoxByCode = vi.fn();
+  const onOpenPersonalJournal = vi.fn();
   mockReads(
     [],
     [
@@ -487,7 +500,9 @@ it('keeps three compact actions available on desktop and links to the full profi
       return new DOMRect();
     },
   );
-  renderWithLocale('en', (t) => today(t, { onOpenBox, onOpenProfileActions }));
+  renderWithLocale('en', (t) =>
+    today(t, { onOpenBoxByCode, onOpenPersonalJournal }),
+  );
 
   const panel = actionsPanel();
   expect(
@@ -510,14 +525,13 @@ it('keeps three compact actions available on desktop and links to the full profi
   ]);
   const [actionLink] = actionLinks;
   await user.click(actionLink);
-  expect(onOpenBox).toHaveBeenCalledExactlyOnceWith(4);
+  expect(onOpenBoxByCode).toHaveBeenCalledExactlyOnceWith('TUB-NOR-1.001');
 
-  const viewAll = panel.getByRole('link', {
-    name: en('pilotageActionsSeeAll'),
+  const journalButton = panel.getByRole('button', {
+    name: en('auditJournalTitle'),
   });
-  expect(viewAll.getAttribute('href')).toBe('/profile#profile-actions');
-  await user.click(viewAll);
-  expect(onOpenProfileActions).toHaveBeenCalledExactlyOnceWith();
+  await user.click(journalButton);
+  expect(onOpenPersonalJournal).toHaveBeenCalledExactlyOnceWith();
   expect(requestedPaths()).toEqual([todayPath, actionsPath]);
 });
 
@@ -543,7 +557,7 @@ it.each([
     mockReads([], [], path);
     renderWithLocale('en', (t) => <StrictMode>{today(t)}</StrictMode>);
 
-    expect((await screen.findByRole('alert')).textContent).toBe(en(error));
+    expect((await screen.findByRole('alert')).textContent).toContain(en(error));
     await screen.findByText(en(unaffected));
     expect(requestedPaths()).toEqual([todayPath, actionsPath]);
     await user.click(screen.getByRole('button', { name: en('commonRetry') }));
