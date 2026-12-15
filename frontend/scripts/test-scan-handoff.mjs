@@ -32,6 +32,28 @@ function functionNode(name) {
     (node) => ts.isFunctionDeclaration(node) && node.name?.text === name,
   );
 }
+const profilePreferencesSource = readFileSync(
+  new URL('../src/utils/profilePreferences.ts', import.meta.url),
+  'utf8',
+);
+const profilePreferencesAst = ts.createSourceFile(
+  'profilePreferences.ts',
+  profilePreferencesSource,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TS,
+);
+function profilePreferencesFunction(name) {
+  let found;
+  function visit(node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === name)
+      found = node;
+    ts.forEachChild(node, visit);
+  }
+  visit(profilePreferencesAst);
+  assert.ok(found, `Missing profilePreferences function ${name}`);
+  return found.getText(profilePreferencesAst).replace(/^export\s+/, '');
+}
 const scanEffect = functionNode('handoffScan').parent.parent.parent;
 assert.equal(scanEffect.expression.getText(ast), 'useEffect');
 const readiness = findNode(
@@ -207,6 +229,12 @@ function harness(path = '/?scan_box=42') {
   installAppRouting(context, evaluate, context.activeOrganizationId);
   // Initial history ownership is metadata setup, not a scan navigation.
   navigations.length = 0;
+  for (const name of [
+    'getLinkOrganizationId',
+    'resolveStartupOrganizationId',
+  ]) {
+    evaluate(profilePreferencesFunction(name));
+  }
   for (const name of [
     'handleAuthenticated',
     'openBox',

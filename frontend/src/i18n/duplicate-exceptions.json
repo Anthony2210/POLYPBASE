@@ -239,6 +239,14 @@
     {
       "keys": ["subcultureAction", "subcultureTitle"],
       "reason": "Different Japanese (移植する verb vs 移植 title noun); pending product owner review."
+    },
+    {
+      "keys": [
+        "auditValuePendingReview",
+        "boxInventoryReviewMarker",
+        "boxInventoryStatusPending"
+      ],
+      "reason": "Box status, its inventory marker, and the shared audit value use the same approved label in distinct contexts."
     }
   ]
 }

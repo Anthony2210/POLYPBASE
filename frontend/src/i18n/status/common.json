@@ -366,13 +366,12 @@
   },
   "commonEditSalinityMeasurement": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "0054dcc22f52336f9b9d0b13e97657702e2183a3b89f6d0202460f4bc8b7ffb0",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "af6b532ff03d43867e7c3ef18f5937ba6b2b3d43bfabdff19ec7f7db3f6375ca"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "0054dcc22f52336f9b9d0b13e97657702e2183a3b89f6d0202460f4bc8b7ffb0"
+      "source_sha256": "af6b532ff03d43867e7c3ef18f5937ba6b2b3d43bfabdff19ec7f7db3f6375ca"
     },
     "ja": {
       "status": "ai",

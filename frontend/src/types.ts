@@ -867,6 +867,23 @@ export type Dashboard = {
   }>;
 };
 
+export type OverviewGroupingPreference =
+  | 'weekday'
+  | 'location'
+  | 'species'
+  | 'none';
+
+export type BoxSearchFilterPreference = 'active' | 'inactive' | 'all';
+
+export type UserPreferencePatch = Partial<{
+  interface_language: string;
+  overview_grouping: OverviewGroupingPreference;
+  box_search_filter_desktop: BoxSearchFilterPreference;
+  box_search_filter_tablet: BoxSearchFilterPreference;
+  box_search_filter_phone: BoxSearchFilterPreference;
+  default_organization_id: number | null;
+}>;
+
 export type UserProfile = {
   id: number;
   email: string;
@@ -875,6 +892,11 @@ export type UserProfile = {
   is_superuser: boolean;
   admin_organization_ids?: number[];
   interface_language: string;
+  overview_grouping?: OverviewGroupingPreference;
+  box_search_filter_desktop?: BoxSearchFilterPreference;
+  box_search_filter_tablet?: BoxSearchFilterPreference;
+  box_search_filter_phone?: BoxSearchFilterPreference;
+  default_organization_id?: number | null;
   organizations: Organization[];
   active_organization: Organization | null;
   memberships: Array<{
@@ -1077,15 +1099,10 @@ export type AuditContext = {
   };
 };
 
-export type EditableMeasurement = {
+export type MeasurementCorrectionHandle = {
   id: number;
   box_id: number;
   box_code: string;
-  measured_on: string;
-  polyp_count: number;
-  ephyrae_count: number;
-  salinity_psu: string;
-  notes: string;
 };
 
 export type PersonalActionResource = {

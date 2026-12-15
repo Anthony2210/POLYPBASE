@@ -1,14 +1,21 @@
 import { useState } from 'react';
 
-import type { Language, Translator } from '../i18n';
-import type { UserProfile } from '../types';
+import type { Translator } from '../i18n';
+import type {
+  BoxSearchFilterPreference,
+  OverviewGroupingPreference,
+  UserPreferencePatch,
+  UserProfile,
+} from '../types';
 import { getAccountMemberRoleLabel } from '../utils/accountMembers';
 import { getErrorMessage } from '../utils/errors';
-
 import { formatReadableUserIdentity } from '../utils/userIdentity';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
-import ProfileActionsSection from './ProfileActionsSection';
+import SegmentedControl from './SegmentedControl';
+import Tabs from './Tabs';
+
+type ProfileTabId = 'preferences' | 'security';
 
 type ProfileLabels = {
   account: string;
@@ -34,36 +41,29 @@ type ProfileLabels = {
 export default function ProfileView({
   isLoading,
   labels,
-  language,
-  onOpenBox,
-  onSelectOrganization,
   onLogout,
-  onUpdateLanguage,
-  activeOrganizationId,
+  onUpdatePreferences,
   profile,
   t,
 }: {
   isLoading: boolean;
-  activeOrganizationId: number | null;
   labels: ProfileLabels;
-  language: Language;
-  onOpenBox: (boxId: number, code: string) => void;
-  onSelectOrganization: (organizationId: number) => void;
   onLogout: () => Promise<void>;
-  onUpdateLanguage: (language: string) => Promise<void>;
+  onUpdatePreferences: (patch: UserPreferencePatch) => Promise<void>;
   profile: UserProfile | null;
   t: Translator;
 }) {
+  const [activeTab, setActiveTab] = useState<ProfileTabId>('preferences');
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
-  async function handleLanguage(language: string) {
+  async function handlePreferenceChange(patch: UserPreferencePatch) {
     setIsSaving(true);
     setSaveError(null);
     try {
-      await onUpdateLanguage(language);
+      await onUpdatePreferences(patch);
     } catch (requestError) {
       setSaveError(getErrorMessage(requestError));
     } finally {
@@ -91,7 +91,52 @@ export default function ProfileView({
   if (!profile) return null;
 
   const fullName = formatProfileName(profile);
-  const organizations = getSelectableOrganizations(profile);
+  const overviewGrouping: OverviewGroupingPreference =
+    profile.overview_grouping ?? 'weekday';
+  const searchFilterDesktop: BoxSearchFilterPreference =
+    profile.box_search_filter_desktop ?? 'active';
+  const searchFilterTablet: BoxSearchFilterPreference =
+    profile.box_search_filter_tablet ?? 'active';
+  const searchFilterPhone: BoxSearchFilterPreference =
+    profile.box_search_filter_phone ?? 'active';
+  const defaultOrganizationValue =
+    profile.default_organization_id != null
+      ? String(profile.default_organization_id)
+      : '';
+
+  const searchFilterOptions: readonly {
+    value: BoxSearchFilterPreference;
+    label: string;
+  }[] = [
+    { value: 'active', label: t('commonActiveBoxFilter') },
+    { value: 'all', label: t('commonAllBoxStatuses') },
+    { value: 'inactive', label: t('commonInactiveBoxFilter') },
+  ];
+
+  const deviceSearchFilters: readonly {
+    key:
+      | 'box_search_filter_desktop'
+      | 'box_search_filter_tablet'
+      | 'box_search_filter_phone';
+    label: string;
+    value: BoxSearchFilterPreference;
+  }[] = [
+    {
+      key: 'box_search_filter_desktop',
+      label: t('profileDeviceDesktop'),
+      value: searchFilterDesktop,
+    },
+    {
+      key: 'box_search_filter_tablet',
+      label: t('profileDeviceTablet'),
+      value: searchFilterTablet,
+    },
+    {
+      key: 'box_search_filter_phone',
+      label: t('profileDevicePhone'),
+      value: searchFilterPhone,
+    },
+  ];
 
   return (
     <section className="profile-page">
@@ -108,109 +153,195 @@ export default function ProfileView({
         </div>
       </header>
 
-      {organizations.length > 1 ? (
-        <section className="profile-block profile-organization-context">
-          <div className="section-title">
-            <div>
-              <h2>{labels.workingInstitution}</h2>
-            </div>
-          </div>
-          <div className="profile-organization-options">
-            {organizations.map((organization) => {
-              const membership = profile.memberships.find(
-                (item) => item.organization.id === organization.id,
-              );
-              const isActive = organization.id === activeOrganizationId;
-              return (
-                <button
-                  key={organization.id}
-                  className={isActive ? 'is-active' : ''}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => onSelectOrganization(organization.id)}
-                >
-                  <span className="profile-organization-identity">
-                    <strong>{organization.name}</strong>
-                    <small>
-                      {membership
-                        ? getAccountMemberRoleLabel(
-                            membership,
-                            labels.roleResponsable,
-                          )
-                        : labels.profileFullAccess}
-                    </small>
-                  </span>
-                  {isActive ? (
-                    <span className="profile-organization-state">
-                      {labels.profileDefaultOrganization}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="profile-block">
-        <div className="section-title">
-          <h2>{labels.profilePreferences}</h2>
-        </div>
-        <label className="profile-language-select">
-          <span>{labels.profileLanguage}</span>
-          <select
-            value={profile.interface_language}
-            disabled={isSaving}
-            onChange={(event) => void handleLanguage(event.target.value)}
-          >
-            {profile.available_languages.map((language) => (
-              <option key={language.code} value={language.code}>
-                {language.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {saveError ? <p className="inline-error">{saveError}</p> : null}
-      </section>
-
-      <ProfileActionsSection
-        activeOrganizationId={activeOrganizationId}
-        key={activeOrganizationId ?? 'none'}
-        language={language}
-        onOpenBox={onOpenBox}
-        t={t}
+      <Tabs<ProfileTabId>
+        idPrefix="profile"
+        label={t('profileSections')}
+        options={[
+          { value: 'preferences', label: labels.profilePreferences },
+          { value: 'security', label: t('profileSecurity') },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
       />
 
-      <div className="profile-logout-row">
-        <button
-          className="profile-sign-out"
-          type="button"
-          disabled={isLoggingOut}
-          onClick={handleLogout}
+      {activeTab === 'preferences' ? (
+        <div
+          id="profile-panel-preferences"
+          className="profile-tab-panel"
+          role="tabpanel"
+          aria-labelledby="profile-tab-preferences"
         >
-          <span className="button-icon-label">
-            {!isLoggingOut ? <PolypbaseIcon name="logout" size={17} /> : null}
-            {isLoggingOut ? labels.saving : labels.logoutAction}
-          </span>
-        </button>
-        {logoutError ? <p className="inline-error">{logoutError}</p> : null}
-      </div>
+          <section className="profile-block profile-preferences-card">
+            <div className="section-title">
+              <h2>{labels.profilePreferences}</h2>
+            </div>
+
+            <div className="profile-preferences-grid">
+              <label className="profile-preference-field">
+                <span>{labels.profileLanguage}</span>
+                <select
+                  value={profile.interface_language}
+                  disabled={isSaving}
+                  onChange={(event) =>
+                    void handlePreferenceChange({
+                      interface_language: event.target.value,
+                    })
+                  }
+                >
+                  {profile.available_languages.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="profile-preference-field">
+                <span>{t('profileOverviewGrouping')}</span>
+                <select
+                  value={overviewGrouping}
+                  disabled={isSaving}
+                  onChange={(event) =>
+                    void handlePreferenceChange({
+                      overview_grouping: event.target
+                        .value as OverviewGroupingPreference,
+                    })
+                  }
+                >
+                  <option value="weekday">{t('overviewByWeekday')}</option>
+                  <option value="location">{t('overviewByZone')}</option>
+                  <option value="species">{t('overviewBySpecies')}</option>
+                  <option value="none">{t('overviewNoGrouping')}</option>
+                </select>
+              </label>
+
+              {profile.memberships.length > 0 ? (
+                <label className="profile-preference-field">
+                  <span>{t('profileDefaultInstitution')}</span>
+                  <select
+                    value={defaultOrganizationValue}
+                    disabled={isSaving}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      void handlePreferenceChange({
+                        default_organization_id: raw ? Number(raw) : null,
+                      });
+                    }}
+                  >
+                    <option value="">
+                      {t('profileDefaultInstitutionAsk')}
+                    </option>
+                    {profile.memberships.map((membership) => (
+                      <option
+                        key={membership.organization.id}
+                        value={String(membership.organization.id)}
+                      >
+                        {membership.organization.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+
+            <div className="profile-search-defaults">
+              <p className="profile-preference-group-label">
+                {t('profileBoxSearchDefault')}
+              </p>
+              <div className="profile-search-device-list">
+                {deviceSearchFilters.map((device) => (
+                  <div key={device.key} className="profile-search-device-row">
+                    <span className="profile-search-device-label">
+                      {device.label}
+                    </span>
+                    <SegmentedControl<BoxSearchFilterPreference>
+                      label={`${t('profileBoxSearchDefault')} ${device.label}`}
+                      options={searchFilterOptions}
+                      value={device.value}
+                      disabled={isSaving}
+                      onChange={(nextValue) =>
+                        void handlePreferenceChange({
+                          [device.key]: nextValue,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {saveError ? (
+              <p className="inline-error" role="alert">
+                {saveError}
+              </p>
+            ) : null}
+          </section>
+
+          <section className="profile-block profile-memberships-card">
+            <div className="section-title">
+              <h2>{labels.profileMemberships}</h2>
+            </div>
+            {profile.memberships.length > 0 ? (
+              <ul className="profile-memberships-list">
+                {profile.memberships.map((membership) => (
+                  <li
+                    key={membership.organization.id}
+                    className="profile-membership-item"
+                  >
+                    <strong>{membership.organization.name}</strong>
+                    <span className="profile-membership-role">
+                      {getAccountMemberRoleLabel(
+                        membership,
+                        labels.roleResponsable,
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="profile-memberships-empty">
+                {profile.is_superuser
+                  ? labels.profileAllOrganizationsAccess
+                  : labels.profileNoMembership}
+              </p>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div
+          id="profile-panel-security"
+          className="profile-tab-panel"
+          role="tabpanel"
+          aria-labelledby="profile-tab-security"
+        >
+          <section className="profile-block profile-security-card">
+            <div className="profile-logout-row">
+              <button
+                className="profile-sign-out"
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+              >
+                <span className="button-icon-label">
+                  {!isLoggingOut ? (
+                    <PolypbaseIcon name="logout" size={17} />
+                  ) : null}
+                  {isLoggingOut ? labels.saving : labels.logoutAction}
+                </span>
+              </button>
+              {logoutError ? (
+                <p className="inline-error" role="alert">
+                  {logoutError}
+                </p>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }
 
 function formatProfileName(profile: UserProfile): string {
   return formatReadableUserIdentity(profile) || '—';
-}
-
-function getSelectableOrganizations(profile: UserProfile) {
-  const organizations = profile.memberships.length
-    ? profile.memberships.map((membership) => membership.organization)
-    : profile.organizations;
-
-  return organizations.filter(
-    (organization, index) =>
-      organizations.findIndex((item) => item.id === organization.id) === index,
-  );
 }

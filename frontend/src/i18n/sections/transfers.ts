@@ -2,7 +2,7 @@ export const transfers = {
   adminPrepareTransfer: {
     fr: 'Préparer le transfert',
     en: 'Prepare transfer',
-    ja: '移動を準備',
+    ja: '移管を準備',
   },
   adminTabTransfers: {
     fr: 'Envois et réceptions',
@@ -17,7 +17,7 @@ export const transfers = {
   adminTransferBox: {
     fr: 'Boîte à transférer',
     en: 'Box to transfer',
-    ja: '移動する容器',
+    ja: '移管する容器',
   },
   adminTransferBoxSearchEmpty: {
     fr: 'Aucune boîte trouvée avec cette recherche.',
@@ -32,7 +32,7 @@ export const transfers = {
   adminTransferBoxesAvailable: {
     fr: 'Boîtes transférables',
     en: 'Transferable boxes',
-    ja: '移動可能な容器',
+    ja: '移管可能な容器',
   },
   adminTransferCsvTemplate: {
     fr: 'Exemple / template CSV',
@@ -82,7 +82,7 @@ export const transfers = {
   adminTransferImportConfirmTitle: {
     fr: 'Importer ce transfert ?',
     en: 'Import this transfer?',
-    ja: 'この移動データをインポートしますか？',
+    ja: 'この移管データをインポートしますか？',
   },
   adminTransferImportExample: {
     fr: 'Télécharger un exemple de CSV',
@@ -117,12 +117,12 @@ export const transfers = {
   adminTransferImportPreview: {
     fr: 'Aperçu du transfert',
     en: 'Transfer preview',
-    ja: '移動データのプレビュー',
+    ja: '移管データのプレビュー',
   },
   adminTransferImportTitle: {
     fr: 'Importer un transfert CSV',
     en: 'Import a transfer CSV',
-    ja: '移動データのCSVをインポート',
+    ja: '移管データのCSVをインポート',
   },
   adminTransferImportUseSuggestion: {
     fr: 'Utiliser la suggestion',
@@ -137,7 +137,7 @@ export const transfers = {
   adminTransferIncomingTitle: {
     fr: 'Recevoir un transfert',
     en: 'Receive a transfer',
-    ja: '移動を受け入れる',
+    ja: '移管を受け入れる',
   },
   adminTransferKnownInstitutions: {
     fr: 'Structures connues',
@@ -152,7 +152,7 @@ export const transfers = {
   adminTransferOutgoingTitle: {
     fr: 'Préparer un départ',
     en: 'Prepare outgoing transfer',
-    ja: '移動の準備',
+    ja: '移管の準備',
   },
   adminTransferPackageTitle: {
     fr: 'Documents de transfert prêts',
@@ -162,7 +162,7 @@ export const transfers = {
   adminTransferPolyps: {
     fr: 'Nombre de polypes transmis',
     en: 'Transferred polyps',
-    ja: '移動するポリプ数',
+    ja: '移管するポリプ数',
   },
   adminTransferPrintLabel: {
     fr: 'Imprimer l’étiquette QR',
@@ -187,6 +187,6 @@ export const transfers = {
   adminTransferTitle: {
     fr: 'Transfert entre structures',
     en: 'Transfer between institutions',
-    ja: '機関間の移動',
+    ja: '機関間の移管',
   },
 };

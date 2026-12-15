@@ -1,0 +1,131 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { renderWithLocale } from '../test/renderWithLocale';
+import type { UserProfile } from '../types';
+import { getProfileLabels } from '../utils/presentationLabels';
+import ProfileView from './ProfileView';
+
+function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
+  return {
+    id: 42,
+    email: 'ada@example.test',
+    first_name: 'Ada',
+    last_name: 'Lovelace',
+    is_superuser: false,
+    interface_language: 'en',
+    overview_grouping: 'weekday',
+    box_search_filter_desktop: 'active',
+    box_search_filter_tablet: 'all',
+    box_search_filter_phone: 'inactive',
+    default_organization_id: null,
+    organizations: [
+      { id: 1, name: 'Lab Alpha', slug: 'lab-alpha' },
+      { id: 2, name: 'Lab Beta', slug: 'lab-beta' },
+    ],
+    active_organization: null,
+    memberships: [
+      {
+        organization: { id: 1, name: 'Lab Alpha', slug: 'lab-alpha' },
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: true,
+      },
+      {
+        organization: { id: 2, name: 'Lab Beta', slug: 'lab-beta' },
+        role: 'viewer',
+        role_label: 'Lecture seule',
+        is_responsable: false,
+      },
+    ],
+    available_languages: [
+      { code: 'fr', label: 'Français' },
+      { code: 'en', label: 'English' },
+      { code: 'ja', label: '日本語' },
+    ],
+    ...overrides,
+  };
+}
+
+describe('ProfileView', () => {
+  it('renders Preferences and Security tabs without active institution and without recent actions', async () => {
+    const user = userEvent.setup();
+    const onUpdatePreferences = vi.fn().mockResolvedValue(undefined);
+    const onLogout = vi.fn().mockResolvedValue(undefined);
+
+    renderWithLocale('en', (t) => (
+      <ProfileView
+        isLoading={false}
+        labels={getProfileLabels(t)}
+        profile={makeProfile()}
+        onLogout={onLogout}
+        onUpdatePreferences={onUpdatePreferences}
+        t={t}
+      />
+    ));
+
+    // Identity header and two tabs.
+    expect(screen.getByText('ada@example.test')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('tab', { name: 'Preferences' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(
+      screen
+        .getByRole('tab', { name: 'Security' })
+        .getAttribute('aria-selected'),
+    ).toBe('false');
+
+    // No "My recent actions" section in Profile.
+    expect(screen.queryByText(/recent actions/i)).toBeNull();
+
+    // Overview grouping preference.
+    const groupingSelect = screen.getByLabelText('Default overview grouping');
+    await user.selectOptions(groupingSelect, 'location');
+    expect(onUpdatePreferences).toHaveBeenCalledWith({
+      overview_grouping: 'location',
+    });
+
+    // Default working institution preference.
+    const defaultOrgSelect = screen.getByLabelText(
+      'Default working institution',
+    );
+    await user.selectOptions(defaultOrgSelect, '2');
+    expect(onUpdatePreferences).toHaveBeenCalledWith({
+      default_organization_id: 2,
+    });
+
+    // Per-device box search defaults.
+    const desktopGroup = screen.getByRole('group', {
+      name: 'Default box search filter Computer',
+    });
+    await user.click(within(desktopGroup).getByRole('button', { name: 'All' }));
+    expect(onUpdatePreferences).toHaveBeenCalledWith({
+      box_search_filter_desktop: 'all',
+    });
+
+    const phoneGroup = screen.getByRole('group', {
+      name: 'Default box search filter Phone',
+    });
+    await user.click(
+      within(phoneGroup).getByRole('button', { name: 'Active' }),
+    );
+    expect(onUpdatePreferences).toHaveBeenCalledWith({
+      box_search_filter_phone: 'active',
+    });
+
+    // Read-only institutions and roles list.
+    const membershipsList = screen.getByRole('list');
+    expect(within(membershipsList).getByText('Lab Alpha')).toBeTruthy();
+    expect(within(membershipsList).getByText('Lab Beta')).toBeTruthy();
+    expect(within(membershipsList).queryByRole('button')).toBeNull();
+
+    // Switch to Security tab: sign-out works, no password/sessions UI.
+    await user.click(screen.getByRole('tab', { name: 'Security' }));
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    await user.click(signOut);
+    expect(onLogout).toHaveBeenCalledOnce();
+  });
+});

@@ -32,6 +32,48 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "profileBoxSearchDefault": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ede6a8ec2a780ef9a148ab4bd3a9a1d9ac95a3668ef00223ab40012fc2de2f3e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ede6a8ec2a780ef9a148ab4bd3a9a1d9ac95a3668ef00223ab40012fc2de2f3e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0746668eb68929e33b81984df8f9091539a3542a4d9d450dee05e258df4d5637"
+    }
+  },
+  "profileDefaultInstitution": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7cd1c98dccf7403a460cf67c406db318c538b2b8e0dbef80ea9f5751e036696b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "7cd1c98dccf7403a460cf67c406db318c538b2b8e0dbef80ea9f5751e036696b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0a7f2f2ce72192ff089e8520c8656e457645caa66f9864bb1472ab9a6153caf3"
+    }
+  },
+  "profileDefaultInstitutionAsk": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f912d505b3985e95e6f69ea6efea150b7607f0c31ff4f0ba14886ac37d2089dd"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f912d505b3985e95e6f69ea6efea150b7607f0c31ff4f0ba14886ac37d2089dd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ea7a2840a03aaf659f5125aa0bd05101f2fb8379df0c646c9fc40fde49fbaf04"
+    }
+  },
   "profileDefaultOrganization": {
     "fr": {
       "status": "validated",
@@ -47,6 +89,48 @@
       "status": "validated",
       "source_sha256": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "profileDeviceDesktop": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6874c58b391f6d4dccdef0b0f7549a3771bdfa6a439fef0bfc9c788a8b8b8d01"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6874c58b391f6d4dccdef0b0f7549a3771bdfa6a439fef0bfc9c788a8b8b8d01"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0"
+    }
+  },
+  "profileDevicePhone": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cc4c424b571fc3544531b9b278483b56d8bdf23dfae3d7d86994f682f366e871"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cc4c424b571fc3544531b9b278483b56d8bdf23dfae3d7d86994f682f366e871"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5"
+    }
+  },
+  "profileDeviceTablet": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "64657693425bc82c089f700017cbe0bdf6a506031fb5926ec624dc6f5a07deae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "64657693425bc82c089f700017cbe0bdf6a506031fb5926ec624dc6f5a07deae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e34a879c8b8b67effd9e14878e1443829419cf2aba09a03252d2a4f137e49941"
     }
   },
   "profileFullAccess": {
@@ -134,6 +218,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "profileOverviewGrouping": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "95b1bb0b5ecd98953570b77a04bffb9969b95b21379323c105867bf28ea317d6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "95b1bb0b5ecd98953570b77a04bffb9969b95b21379323c105867bf28ea317d6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0845f7007643848356cd31689717574d797f897046ad5395a84a2a926a16dfd0"
+    }
+  },
   "profilePreferences": {
     "fr": {
       "status": "validated",
@@ -149,6 +247,34 @@
       "status": "validated",
       "source_sha256": "66962f72a08883733c35df6f82a049b929f9579f19c4bc083ac99bead602eab3",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "profileSections": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0667293beadb0e3f5f42b913d70002821d446a9218080b315e7edef8c5089656"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0667293beadb0e3f5f42b913d70002821d446a9218080b315e7edef8c5089656"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b8bbb7dbca51a003ac0e53884b290f0e371ed8ad2db81289b7e5494d605f8c8b"
+    }
+  },
+  "profileSecurity": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e20a865a1fd31714c7c4895b51a8543027dfbca0f313293c70890534854c81cb"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e20a865a1fd31714c7c4895b51a8543027dfbca0f313293c70890534854c81cb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8f6fb4eb7f42c0e245e29e63f5b82cc3ba19852681d1ed9aed291f59cf75ec0e"
     }
   },
   "profileTitle": {

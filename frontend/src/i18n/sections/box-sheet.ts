@@ -171,7 +171,7 @@ export const boxSheet = {
   },
   lastMeasurement: {
     fr: 'Dernier relevé',
-    en: 'Last measurement',
+    en: 'Last record',
     ja: '前回の測定日',
   },
   lineageEmptyGraph: {
@@ -211,7 +211,7 @@ export const boxSheet = {
   },
   measurementWeekConflict: {
     fr: 'Un relevé existe déjà pour cette boîte cette semaine. Les données affichées ont été actualisées.',
-    en: 'A measurement already exists for this box this week. The displayed data has been refreshed.',
+    en: 'A record already exists for this box this week. The displayed data has been refreshed.',
     ja: 'この容器の今週の測定記録はすでに存在します。表示データを更新しました。',
   },
   modifyWeeklyMeasurement: {
@@ -221,7 +221,7 @@ export const boxSheet = {
   },
   newMeasurement: {
     fr: 'Nouveau relevé',
-    en: 'New measurement',
+    en: 'New record',
     ja: '新しい測定記録',
   },
   noDate: {
