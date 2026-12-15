@@ -3,7 +3,13 @@ import re
 import uuid
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import (
+    HASH_SESSION_KEY,
+    authenticate,
+    get_user_model,
+    login,
+    logout,
+)
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -54,10 +60,13 @@ from apps.audit.services import (
     serialize_business_details,
     serialize_personal_audit_log,
 )
+from apps.audit.writer import write_account_security_action
 from apps.audit.zone_projection import project_audit_zone_visibility
 from apps.organizations.models import Organization
 
 from . import invitations
+from .auth_failures import record_failed_login as _record_failed_login
+from .auth_responses import canonical_email, normalize_email, too_many_attempts
 from .identity import serialize_user_identity
 from .invitations import (
     INVITATION_STATUS_EXPIRED,
@@ -74,21 +83,16 @@ from .serializers import (
     UserProfileSerializer,
     available_interface_languages,
 )
+from .session_control import has_live_session, owns_session, revoke_other_sessions
 from .throttling import (
-    LOGIN_CLIENT_ACCOUNT_SCOPE,
-    LOGIN_IP_SCOPE,
     PASSWORD_RESET_ACCOUNT_SCOPE,
     PASSWORD_RESET_IP_SCOPE,
     admit_event,
-    commit_event,
+    finish_password_attempt,
     get_client_ip,
-    login_client_policy,
-    login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
-    release_and_clear_events,
-    release_event,
-    reserve_event,
+    reserve_password_attempt,
 )
 from .tokens import (
     INVITATION_TOKEN_PREFIX,
@@ -99,54 +103,9 @@ from .tokens import (
 logger = logging.getLogger(__name__)
 
 
-EMAIL_LOCAL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$")
-EMAIL_DOMAIN_PATTERN = re.compile(
-    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
-)
-
-
-def _ascii_lower(value):
-    return str(value or "").translate(
-        str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
-    )
-
-
-def _canonical_email(value):
-    candidate = str(value or "").strip()
-    if candidate.count("@") != 1:
-        return None
-    local, domain = candidate.split("@")
-    local = _ascii_lower(local)
-    if (
-        not local
-        or local.startswith(".")
-        or local.endswith(".")
-        or ".." in local
-        or not local.isascii()
-        or not EMAIL_LOCAL_PATTERN.fullmatch(local)
-    ):
-        return None
-    try:
-        ascii_domain = domain.encode("idna").decode("ascii").lower()
-    except UnicodeError:
-        return None
-    if not EMAIL_DOMAIN_PATTERN.fullmatch(ascii_domain):
-        return None
-    canonical = f"{local}@{ascii_domain}"
-    return canonical if len(canonical) <= 254 else None
-
-
-def normalize_email(value):
-    """Normalize an email identity, preserving invalid input for safe lookup."""
-    candidate = str(value or "").strip()
-    canonical = _canonical_email(candidate)
-    return canonical if canonical is not None else _ascii_lower(candidate)
-
-
 def validate_email_identity(value):
     """Validate and canonicalize the Polypbase email identity domain."""
-    email = _canonical_email(value)
+    email = canonical_email(value)
     if email is None:
         raise ValidationError("Enter a valid email address.")
     return email
@@ -177,15 +136,6 @@ class InvitationConflict(APIException):
         super().__init__({"detail": detail, "code": error_code})
 
 
-def _too_many_attempts(retry_seconds):
-    response = Response(
-        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
-        status=status.HTTP_429_TOO_MANY_REQUESTS,
-    )
-    response["Retry-After"] = str(max(1, retry_seconds))
-    return response
-
-
 def _service_unavailable():
     """Uniform temporary-unavailability answer (reset queue saturated or
     submission failed). Reuses the localized retry-later message and carries
@@ -197,38 +147,6 @@ def _service_unavailable():
     )
     response["Retry-After"] = "60"
     return response
-
-
-def _client_account_identifier(client_ip, email):
-    """Throttle key of one (client, submitted address) pair.
-
-    SECURITY: the key uses the submitted identifier for known and unknown
-    addresses alike, so both get an identical response sequence, and guessing
-    is bounded per source. The account alone is never a throttle key, so
-    failures from one client cannot lock the account for the real user on
-    another client.
-    """
-    return f"{client_ip}|{email}"
-
-
-def _record_failed_login(*, account, email, client_ip):
-    """Audit and log every failed sign-in; the password is never recorded."""
-    logger.warning(
-        "Failed login attempt",
-        extra={
-            "email": email,
-            "client_ip": client_ip,
-            "account_id": account.pk if account is not None else None,
-        },
-    )
-    AuditLog.objects.create(
-        user=account,
-        action=AuditLog.Action.LOGIN,
-        object_type="account",
-        object_id=account.get_username() if account is not None else "",
-        description="Failed login attempt",
-        metadata={"client_ip": client_ip},
-    )
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -254,27 +172,9 @@ class SessionLoginAPIView(APIView):
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
 
-        # Atomic admission with a temporary reservation: a blocked key, or a
-        # key whose budget (committed failures + in-flight reservations) is
-        # exhausted, is refused before any password work and never reaches
-        # the per-identifier scope, so a blocked IP cannot create identifier
-        # rows. An admitted request holds one in-flight reservation that only
-        # a failed password converts into a committed failure — a successful
-        # login releases it, so successes never consume the shared-IP budget
-        # and never reset other users' accumulated failures.
-        retry_seconds = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+        retry_seconds = reserve_password_attempt(client_ip, email)
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
-        client_account = _client_account_identifier(client_ip, email) if email else None
-        if client_account is not None:
-            retry_seconds = reserve_event(
-                LOGIN_CLIENT_ACCOUNT_SCOPE,
-                client_account,
-                login_client_policy(),
-            )
-            if retry_seconds:
-                release_event(LOGIN_IP_SCOPE, client_ip)
-                return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
 
         user_model = get_user_model()
         matching_accounts = (
@@ -294,30 +194,15 @@ class SessionLoginAPIView(APIView):
 
         if user is None or not user.is_active:
             _record_failed_login(account=account, email=email, client_ip=client_ip)
-            retry_seconds = commit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-            if client_account is not None:
-                retry_seconds = max(
-                    retry_seconds,
-                    commit_event(
-                        LOGIN_CLIENT_ACCOUNT_SCOPE,
-                        client_account,
-                        login_client_policy(),
-                    ),
-                )
+            retry_seconds = finish_password_attempt(client_ip, email, success=False)
             if retry_seconds:
-                return _too_many_attempts(retry_seconds)
+                return too_many_attempts(retry_seconds)
             return Response(
                 {"detail": "Invalid credentials."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Success: release the shared-IP reservation and, for this client's
-        # own (client, identifier) key, release only this request's
-        # reservation while resetting the key's committed failures; other
-        # in-flight reservations on the same key are never touched.
-        release_event(LOGIN_IP_SCOPE, client_ip)
-        if client_account is not None:
-            release_and_clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
+        finish_password_attempt(client_ip, email, success=True)
         login(request, user)
         preference, _created = UserPreference.objects.get_or_create(user=user)
         request.session["interface_language"] = preference.interface_language
@@ -354,7 +239,10 @@ class PasswordResetRequestAPIView(APIView):
         return Response({"detail": "CSRF cookie set."})
 
     def post(self, request):
-        email = normalize_email(request.data.get("email"))
+        return self._request_link(request, normalize_email(request.data.get("email")))
+
+    @staticmethod
+    def _request_link(request, email, *, account_id=None):
         client_ip = get_client_ip(request)
 
         # Atomic admission and counter update, honoured before the email
@@ -366,7 +254,7 @@ class PasswordResetRequestAPIView(APIView):
             password_reset_ip_policy(),
         )
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
         if email:
             # Same throttle work for known and unknown addresses: the account
             # scope is keyed by the submitted address itself.
@@ -376,7 +264,7 @@ class PasswordResetRequestAPIView(APIView):
                 password_reset_account_policy(),
             )
             if retry_seconds:
-                return _too_many_attempts(retry_seconds)
+                return too_many_attempts(retry_seconds)
 
         if email and settings.EMAIL_DELIVERY_ENABLED:
             # Queue admission happens before any account-dependent work and the
@@ -384,10 +272,38 @@ class PasswordResetRequestAPIView(APIView):
             # status, headers, timing — is identical for known and unknown
             # addresses. A saturated queue or a failed submission answers 503
             # uniformly; it never silently drops a request behind a normal 204.
-            if not queue_password_reset_email(email):
+            accepted = (
+                queue_password_reset_email(email)
+                if account_id is None
+                else queue_password_reset_email(email, account_id=account_id)
+            )
+            if not accepted:
                 return _service_unavailable()
+        elif account_id is not None:
+            # The signed-in user already knows their account email. Don't claim
+            # to have queued a link when delivery is disabled or it is missing.
+            return _service_unavailable()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProfilePasswordLinkAPIView(APIView):
+    """Request a reset link for the authenticated account's own address."""
+
+    def post(self, request):
+        response = PasswordResetRequestAPIView._request_link(
+            request, normalize_email(request.user.email), account_id=request.user.pk
+        )
+        if response.status_code == status.HTTP_204_NO_CONTENT:
+            # Queue admission already returned success; a later audit failure
+            # cannot safely turn this into an error that encourages resending.
+            try:
+                write_account_security_action(
+                    "password_link_requested", actor=request.user
+                )
+            except Exception:
+                logger.exception("Accepted password-link audit write failed")
+        return response
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -403,6 +319,7 @@ class PasswordResetConfirmAPIView(APIView):
     def get(self, request):
         return Response({"detail": "CSRF cookie set."})
 
+    @sensitive_variables()
     def post(self, request):
         uid = str(request.data.get("uid", ""))
         token = str(request.data.get("token", ""))
@@ -426,18 +343,30 @@ class PasswordResetConfirmAPIView(APIView):
             if user is None:
                 # Superseded by a resend, accepted or reset meanwhile.
                 return self._invalid_link()
+            if not token.startswith(INVITATION_TOKEN_PREFIX):
+                current = request.session
+                keep_current = owns_session(current, user) and has_live_session(
+                    user, current.session_key
+                )
+                revoke_other_sessions(
+                    user, current.session_key if keep_current else None
+                )
+                if not keep_current and owns_session(current, user):
+                    current.flush()
+            else:
+                keep_current = False
+
             user.set_password(password)
             user.save(update_fields=["password"])
+            if keep_current:
+                # Preserve only an already-authenticated session for this account.
+                # Consuming an emailed link alone never signs a browser in.
+                current.cycle_key()
+                current[HASH_SESSION_KEY] = user.get_session_auth_hash()
 
             # Saving the new password changes the hash the token is derived from, so
             # the link stops working here: it can only be used once.
-            AuditLog.objects.create(
-                user=user,
-                action=AuditLog.Action.UPDATE,
-                object_type="account",
-                object_id=user.get_username(),
-                description="Password reset from the login page",
-            )
+            write_account_security_action("password_reset", actor=user)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

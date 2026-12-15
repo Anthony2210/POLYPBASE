@@ -22,13 +22,20 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, F, Max, Min, Sum
+from django.db.models import Count, F, Max, Min, Q, Sum
 from django.utils import timezone
 
 from apps.cultures.models import ThermalZone
+from apps.organizations.models import Organization
 
 from .iminilide import IminilideClient, IminilideError, collection_window_start
-from .models import DailyTemperature, Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    DailyTemperature,
+    Probe,
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,14 +58,34 @@ def lock_probe_zone(probe, *, require_active=False):
     reads take no lock: they read both storage tiers in one statement. Restrict
     the probe lock to its own table, not joined organizations.
     """
-    zone = ThermalZone.objects.select_for_update().get(
-        pk=probe.thermal_zone_id, organization_id=probe.organization_id,
+    Organization.objects.select_for_update().get(pk=probe.organization_id)
+    zone = ThermalZone.objects.get(
+        pk=probe.thermal_zone_id,
+        organization_id=probe.organization_id,
     )
-    locked = collected_probes().select_for_update(of=("self",)).get(
-        pk=probe.pk, thermal_zone=zone, organization_id=zone.organization_id,
+    zone_ids = set(probe.location_assignments.values_list("thermal_zone_id", flat=True))
+    zone_ids.add(zone.pk)
+    list(
+        ThermalZone.objects.select_for_update()
+        .filter(
+            pk__in=zone_ids,
+            organization_id=probe.organization_id,
+        )
+        .order_by("pk")
+    )
+    locked = (
+        collected_probes()
+        .select_for_update(of=("self",))
+        .get(
+            pk=probe.pk,
+            thermal_zone=zone,
+            organization_id=zone.organization_id,
+        )
     )
     if require_active and not locked.is_active:
-        raise IminilideError("This probe was deactivated or replaced during collection; no readings were stored.")
+        raise IminilideError(
+            "This probe was deactivated or replaced during collection; no readings were stored."
+        )
     return zone
 
 
@@ -107,8 +134,10 @@ class CollectionResult:
 def channel_last_reading(probe, *, predecessors_only=False):
     """Use the exact latest instant across both tiers of a channel's history."""
     peers = collected_probes().filter(
-        organization_id=probe.organization_id, probe_type=probe.probe_type,
-        external_serial=probe.external_serial, external_channel=probe.external_channel,
+        organization_id=probe.organization_id,
+        probe_type=probe.probe_type,
+        external_serial=probe.external_serial,
+        external_channel=probe.external_channel,
     )
     if predecessors_only:
         peers = peers.exclude(pk=probe.pk)
@@ -141,7 +170,11 @@ def store_readings(probe, readings):
     zone = lock_probe_zone(probe, require_active=True)
     boundary = channel_last_reading(probe, predecessors_only=True)
     if boundary is not None:
-        readings = [reading for reading in readings if reading.measured_at.astimezone(datetime_timezone.utc) > boundary]
+        readings = [
+            reading
+            for reading in readings
+            if reading.measured_at.astimezone(datetime_timezone.utc) > boundary
+        ]
     if not readings:
         return 0, 0, {}
     # Periods already condensed must not receive minutes again (double counting).
@@ -153,13 +186,17 @@ def store_readings(probe, readings):
     )
     if latest_bucket is not None:
         condensed_until = latest_bucket[0] + timedelta(minutes=latest_bucket[1])
-        readings = [reading for reading in readings if reading.measured_at >= condensed_until]
+        readings = [
+            reading for reading in readings if reading.measured_at >= condensed_until
+        ]
         if not readings:
             return 0, 0, {}
     by_instant = {}
     for reading in readings:
         # A duplicated instant in one answer keeps its first value.
-        by_instant.setdefault(reading.measured_at.astimezone(datetime_timezone.utc), reading)
+        by_instant.setdefault(
+            reading.measured_at.astimezone(datetime_timezone.utc), reading
+        )
     instants = sorted(by_instant)
     existing = set(
         TemperatureMeasurement.objects.filter(
@@ -182,47 +219,119 @@ def store_readings(probe, readings):
     TemperatureMeasurement.objects.bulk_create(new_rows, batch_size=1000)
     # Replays also repair any pre-existing incomplete daily aggregate.
     days = {instant.astimezone(_local_zone()).date() for instant in instants}
-    outcomes = {
-        day: recompute_daily_temperature(zone.pk, day, organization_id=zone.organization_id)
-        for day in sorted(days)
-    }
+    outcomes = {}
+    for day in sorted(days):
+        day_start, day_end = local_day_bounds(day)
+        zone_ids = (
+            ProbeLocationAssignment.objects.filter(
+                probe=probe,
+                valid_from__lt=day_end,
+            )
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=day_start))
+            .values_list("thermal_zone_id", flat=True)
+            .distinct()
+        )
+        for assigned_zone_id in zone_ids:
+            outcomes[(assigned_zone_id, day)] = recompute_daily_temperature(
+                assigned_zone_id, day, organization_id=zone.organization_id
+            )
     return len(new_rows), len(instants) - len(new_rows), outcomes
 
 
 def _zone_day_statistics(zone, day):
+    """Aggregate each assigned probe's daily mean with equal probe weight."""
     start, end = local_day_bounds(day)
-    probe_ids = list(collected_probes().filter(
-        thermal_zone=zone, organization_id=zone.organization_id,
-    ).values_list("id", flat=True))
-    if not probe_ids:
-        return None
-    minutes = TemperatureMeasurement.objects.filter(
-        probe_id__in=probe_ids, measured_at__gte=start, measured_at__lt=end
-    ).aggregate(
-        minimum=Min("temperature_c"),
-        maximum=Max("temperature_c"),
-        total=Sum("temperature_c"),
-        count=Count("id"),
+    assignments = list(
+        ProbeLocationAssignment.objects.filter(
+            thermal_zone_id=zone.pk,
+            probe__organization_id=zone.organization_id,
+            valid_from__lt=end,
+        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start))
+        .values("probe_id", "id", "valid_from", "valid_to")
     )
-    minimum = minutes["minimum"]
-    maximum = minutes["maximum"]
-    total = Decimal(minutes["total"] or 0)
-    count = minutes["count"] or 0
-    buckets = ProbeTemperatureBucket.objects.filter(
-        probe_id__in=probe_ids, period_start__gte=start, period_start__lt=end
-    ).values_list("min_temperature_c", "temperature_sum_c", "max_temperature_c", "measurement_count")
-    for bucket_min, bucket_sum, bucket_max, bucket_count in buckets:
-        minimum = bucket_min if minimum is None else min(minimum, bucket_min)
-        maximum = bucket_max if maximum is None else max(maximum, bucket_max)
-        total += Decimal(bucket_sum)
-        count += bucket_count
-    if count == 0:
+    probe_totals = defaultdict(lambda: [Decimal(0), 0])
+    minimum = maximum = None
+    measurement_count = 0
+    for item in assignments:
+        interval_start = max(start, item["valid_from"])
+        interval_end = min(end, item["valid_to"] or end)
+        if interval_start >= interval_end:
+            continue
+        minutes = TemperatureMeasurement.objects.filter(
+            probe_id=item["probe_id"],
+            measured_at__gte=interval_start,
+            measured_at__lt=interval_end,
+        ).aggregate(
+            minimum=Min("temperature_c"),
+            maximum=Max("temperature_c"),
+            total=Sum("temperature_c"),
+            count=Count("id"),
+        )
+        total = Decimal(minutes["total"] or 0)
+        count = minutes["count"] or 0
+        low, high = minutes["minimum"], minutes["maximum"]
+        from .probe_readings import overlapping_probe_buckets
+
+        assigned_buckets = overlapping_probe_buckets(start, end).filter(
+            probe_id=item["probe_id"],
+            location_assignment_id=item["id"],
+        )
+        bucket_rows = list(
+            assigned_buckets.values_list(
+                "period_start",
+                "min_temperature_c",
+                "temperature_sum_c",
+                "max_temperature_c",
+                "measurement_count",
+            )
+        )
+        source_locations = set(
+            ProbeLocationAssignment.objects.filter(probe_id=item["probe_id"])
+            .values_list("thermal_zone_id", flat=True)
+            .distinct()
+        )
+        if source_locations == {zone.pk}:
+            existing_periods = {row[0] for row in bucket_rows}
+            legacy_buckets = (
+                overlapping_probe_buckets(start, end)
+                .filter(
+                    probe_id=item["probe_id"],
+                    location_assignment__isnull=True,
+                )
+                .exclude(period_start__in=existing_periods)
+            )
+            bucket_rows.extend(
+                legacy_buckets.values_list(
+                    "period_start",
+                    "min_temperature_c",
+                    "temperature_sum_c",
+                    "max_temperature_c",
+                    "measurement_count",
+                )
+            )
+        buckets = (row[1:] for row in bucket_rows)
+        for bucket_min, bucket_sum, bucket_max, bucket_count in buckets:
+            low = bucket_min if low is None else min(low, bucket_min)
+            high = bucket_max if high is None else max(high, bucket_max)
+            total += Decimal(bucket_sum)
+            count += bucket_count
+        if count:
+            probe_totals[item["probe_id"]][0] += total
+            probe_totals[item["probe_id"]][1] += count
+            minimum = low if minimum is None else min(minimum, low)
+            maximum = high if maximum is None else max(maximum, high)
+            measurement_count += count
+    if not probe_totals:
         return None
+    probe_means = [total / Decimal(count) for total, count in probe_totals.values()]
     return {
         "min_temperature_c": _round(Decimal(minimum)),
-        "average_temperature_c": _round(total / Decimal(count)),
+        "average_temperature_c": _round(
+            sum(probe_means, Decimal(0)) / Decimal(len(probe_means))
+        ),
         "max_temperature_c": _round(Decimal(maximum)),
-        "measurement_count": count,
+        "measurement_count": measurement_count,
     }
 
 
@@ -230,8 +339,14 @@ def recompute_daily_temperature(zone_id, day, *, organization_id):
     """Recompute one zone day from probes. Return 'updated', 'kept_manual' or 'empty'."""
     with transaction.atomic():
         # Same lock order as manual temperature entry: zone first, then the day.
-        zone = ThermalZone.objects.select_for_update().get(pk=zone_id, organization_id=organization_id)
-        daily = DailyTemperature.objects.select_for_update().filter(thermal_zone_id=zone_id, date=day).first()
+        zone = ThermalZone.objects.select_for_update().get(
+            pk=zone_id, organization_id=organization_id
+        )
+        daily = (
+            DailyTemperature.objects.select_for_update()
+            .filter(thermal_zone_id=zone_id, date=day)
+            .first()
+        )
         if daily is not None and not daily.computed_from_probes:
             return "kept_manual"
         values = _zone_day_statistics(zone, day)
@@ -250,8 +365,11 @@ def recompute_daily_temperature(zone_id, day, *, organization_id):
 
 def collect_iminilide(*, client=None, serial=None, now=None, stdout=None):
     """Collect every active iMinilide probe and refresh affected daily temperatures."""
-    probes = collected_probes().filter(is_active=True).select_related("thermal_zone").order_by(
-        "external_serial", "external_channel"
+    probes = (
+        collected_probes()
+        .filter(is_active=True)
+        .select_related("thermal_zone")
+        .order_by("external_serial", "external_channel")
     )
     if serial:
         probes = probes.filter(external_serial=serial)
@@ -275,14 +393,16 @@ def collect_iminilide(*, client=None, serial=None, now=None, stdout=None):
         except IminilideError as error:
             # One failing channel must not stop the others.
             probe_result.error = str(error)
-            logger.warning("iMinilide collection failed for probe %s: %s", probe.pk, error)
+            logger.warning(
+                "iMinilide collection failed for probe %s: %s", probe.pk, error
+            )
             continue
         probe_result.missing_values = parsed.missing_values
         probe_result.out_of_range_values = parsed.out_of_range_values
         probe_result.invalid_rows = parsed.invalid_rows
         probe_result.created = created
         probe_result.skipped_existing = existing
-        outcomes.update(((probe.thermal_zone_id, day), outcome) for day, outcome in days.items())
+        outcomes.update(days)
 
     for outcome in outcomes.values():
         if outcome == "updated":
@@ -305,10 +425,16 @@ def _bucket_start(moment, minutes):
     return datetime.fromtimestamp(epoch - epoch % size, tz=datetime_timezone.utc)
 
 
-def condense_probe_readings(*, now=None, retention_days=None, bucket_minutes=None, batch_days=1):
+def condense_probe_readings(
+    *, now=None, retention_days=None, bucket_minutes=None, batch_days=1
+):
     """Condense per-minute readings older than the retention into buckets."""
     now = now or timezone.now()
-    retention_days = settings.PROBE_READING_RETENTION_DAYS if retention_days is None else retention_days
+    retention_days = (
+        settings.PROBE_READING_RETENTION_DAYS
+        if retention_days is None
+        else retention_days
+    )
     bucket_minutes = bucket_minutes or settings.PROBE_BUCKET_MINUTES
     # Only whole buckets are condensed, so a bucket never receives late minutes.
     cutoff = _bucket_start(now - timedelta(days=retention_days), bucket_minutes)
@@ -317,13 +443,15 @@ def condense_probe_readings(*, now=None, retention_days=None, bucket_minutes=Non
     for probe in collected_probes().order_by("pk"):
         probe_id = probe.pk
         while True:
-            oldest = (
-                TemperatureMeasurement.objects.filter(probe_id=probe_id, measured_at__lt=cutoff)
-                .aggregate(oldest=Min("measured_at"))["oldest"]
-            )
+            oldest = TemperatureMeasurement.objects.filter(
+                probe_id=probe_id, measured_at__lt=cutoff
+            ).aggregate(oldest=Min("measured_at"))["oldest"]
             if oldest is None:
                 break
-            batch_end = min(cutoff, _bucket_start(oldest, bucket_minutes) + timedelta(days=batch_days))
+            batch_end = min(
+                cutoff,
+                _bucket_start(oldest, bucket_minutes) + timedelta(days=batch_days),
+            )
             _condense_batch(probe, oldest, batch_end, bucket_minutes, result)
     return result
 
@@ -339,30 +467,53 @@ def _condense_batch(probe, start, end, bucket_minutes, result):
         )
         if not rows:
             return
+        assignments = list(
+            probe.location_assignments.filter(valid_from__lt=end)
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start))
+            .order_by("valid_from", "pk")
+        )
         groups = defaultdict(list)
         last_readings = {}
         for _, measured_at, value in rows:
             period = _bucket_start(measured_at, bucket_minutes)
-            groups[period].append(Decimal(value))
-            if period not in last_readings or measured_at > last_readings[period][0]:
-                last_readings[period] = (measured_at, Decimal(value))
-            elif measured_at == last_readings[period][0] and Decimal(value) != last_readings[period][1]:
-                last_readings[period] = (measured_at, None)
+            active = [
+                assignment
+                for assignment in assignments
+                if assignment.valid_from <= measured_at
+                and (assignment.valid_to is None or measured_at < assignment.valid_to)
+            ] or [None]
+            for assignment in active:
+                key = (period, assignment.pk if assignment is not None else None)
+                groups[key].append(Decimal(value))
+                if key not in last_readings or measured_at > last_readings[key][0]:
+                    last_readings[key] = (measured_at, Decimal(value))
+                elif (
+                    measured_at == last_readings[key][0]
+                    and Decimal(value) != last_readings[key][1]
+                ):
+                    last_readings[key] = (measured_at, None)
         existing = {
-            bucket.period_start.astimezone(datetime_timezone.utc): bucket
+            (
+                bucket.period_start.astimezone(datetime_timezone.utc),
+                bucket.location_assignment_id,
+            ): bucket
             for bucket in ProbeTemperatureBucket.objects.select_for_update().filter(
-                probe_id=probe_id, period_start__in=list(groups)
+                probe_id=probe_id,
+                period_start__in={period for period, _ in groups},
             )
         }
         new_buckets = []
-        for period_start, values in groups.items():
+        for (period_start, assignment_id), values in groups.items():
             total = sum(values, Decimal(0))
-            last_measured_at, last_temperature_c = last_readings[period_start]
-            bucket = existing.get(period_start)
+            last_measured_at, last_temperature_c = last_readings[
+                (period_start, assignment_id)
+            ]
+            bucket = existing.get((period_start, assignment_id))
             if bucket is None:
                 new_buckets.append(
                     ProbeTemperatureBucket(
                         probe_id=probe_id,
+                        location_assignment_id=assignment_id,
                         period_start=period_start,
                         period_minutes=bucket_minutes,
                         last_measured_at=last_measured_at,
@@ -386,7 +537,10 @@ def _condense_batch(probe, start, end, bucket_minutes, result):
             if last_measured_at > bucket.last_measured_at:
                 bucket.last_measured_at = last_measured_at
                 bucket.last_temperature_c = last_temperature_c
-            elif last_measured_at == bucket.last_measured_at and last_temperature_c != bucket.last_temperature_c:
+            elif (
+                last_measured_at == bucket.last_measured_at
+                and last_temperature_c != bucket.last_temperature_c
+            ):
                 # Conflicting or incomplete evidence at the same instant is unknown.
                 bucket.last_temperature_c = None
             bucket.save(

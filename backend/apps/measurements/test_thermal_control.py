@@ -17,6 +17,7 @@ from apps.organizations.models import Organization
 from .models import (
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,
 )
@@ -38,12 +39,18 @@ class ThermalControlTests(TestCase):
         )
 
     def probe(self, **kwargs):
-        return Probe.objects.create(
+        probe = Probe.objects.create(
             organization=self.organization,
             thermal_zone=self.zone,
             code=f"probe-{Probe.objects.count()}",
             **kwargs,
         )
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone,
+            valid_from=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        )
+        return probe
 
     def raw(self, probe, value="0", age=0):
         return TemperatureMeasurement.objects.create(

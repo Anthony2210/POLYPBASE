@@ -194,6 +194,11 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
                 thermal_zone=self.zone,
             )
 
+    def warm_session(self, user):
+        self.login(user)
+        # force_login resets the activity marker, even for the same user.
+        self.assertEqual(self.client.get(reverse("api_profile")).status_code, 200)
+
     def test_species_reads_have_fixed_query_budgets(self):
         for user in (self.viewer, self.admin):
             UserPreference.objects.get_or_create(user=user)
@@ -217,7 +222,7 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
             if size > 1:
                 self.grow_species()
             for endpoint, pk, user, params, budget, key in endpoints:
-                self.login(user)
+                self.warm_session(user)
                 with self.subTest(endpoint=endpoint, params=params, size=size):
                     with self.assertNumQueries(budget):
                         response = self.client.get(
@@ -249,7 +254,7 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
 
     def test_strain_box_creation_has_a_fixed_query_budget(self):
         UserPreference.objects.get_or_create(user=self.tech)
-        self.login(self.tech)
+        self.warm_session(self.tech)
         path = reverse(CREATE_BOX_URL, args=[self.species.pk, self.a_strain.pk])
         for size in (1, 16):
             if size > 1:

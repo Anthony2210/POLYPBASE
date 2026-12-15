@@ -12,6 +12,7 @@ import { getErrorMessage } from '../utils/errors';
 import { formatReadableUserIdentity } from '../utils/userIdentity';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
+import ProfileSecurity from './ProfileSecurity';
 import SegmentedControl from './SegmentedControl';
 import Tabs from './Tabs';
 
@@ -314,6 +315,7 @@ export default function ProfileView({
           role="tabpanel"
           aria-labelledby="profile-tab-security"
         >
+          <ProfileSecurity key={profile.id} email={profile.email} t={t} />
           <section className="profile-block profile-security-card">
             <div className="profile-logout-row">
               <button

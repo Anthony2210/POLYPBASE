@@ -12,9 +12,14 @@ from apps.accounts.api_views import (
     PersonalAuditLogListAPIView,
     PasswordResetConfirmAPIView,
     PasswordResetRequestAPIView,
+    ProfilePasswordLinkAPIView,
     SessionLoginAPIView,
     SessionLogoutAPIView,
     UserProfileAPIView,
+)
+from apps.accounts.session_api import (
+    ProfileSessionCloseAPIView,
+    ProfileSessionListAPIView,
 )
 from apps.cultures.box_donation_api import (
     BoxDonationCancelAPIView,
@@ -30,6 +35,11 @@ from apps.cultures.dna_validation_api import (
     BoxDnaValidationRevokeAPIView,
 )
 from apps.cultures.history_preview_api import BoxHistoryPreviewAPIView
+from apps.measurements.probe_assignment_api import (
+    ProbeLocationAssignmentEndAPIView,
+    ThermalZoneProbeAssignmentsAPIView,
+    ThermalZoneProbeCandidatesAPIView,
+)
 from apps.measurements.probe_views import (
     ThermalZoneProbeReadingsAPIView,
     ThermalZoneThermalControlAPIView,
@@ -185,6 +195,26 @@ urlpatterns = [
     ),
     path("auth/session/", SessionLoginAPIView.as_view(), name="api_session_login"),
     path("auth/logout/", SessionLogoutAPIView.as_view(), name="api_session_logout"),
+    path(
+        "profile/password-link/",
+        ProfilePasswordLinkAPIView.as_view(),
+        name="api_profile_password_link",
+    ),
+    path(
+        "profile/sessions/",
+        ProfileSessionListAPIView.as_view(),
+        name="api_profile_sessions",
+    ),
+    path(
+        "profile/sessions/<uuid:session_id>/close/",
+        ProfileSessionCloseAPIView.as_view(),
+        name="api_profile_session_close",
+    ),
+    path(
+        "profile/sessions/close-others/",
+        ProfileSessionCloseAPIView.as_view(),
+        name="api_profile_sessions_close_others",
+    ),
     path(
         "auth/password-reset/",
         PasswordResetRequestAPIView.as_view(),
@@ -454,6 +484,21 @@ urlpatterns = [
         "thermal-zones/<int:pk>/probe-readings/",
         ThermalZoneProbeReadingsAPIView.as_view(),
         name="api_thermal_zone_probe_readings",
+    ),
+    path(
+        "thermal-zones/<int:pk>/probe-assignments/",
+        ThermalZoneProbeAssignmentsAPIView.as_view(),
+        name="api_thermal_zone_probe_assignments",
+    ),
+    path(
+        "thermal-zones/<int:pk>/probe-candidates/",
+        ThermalZoneProbeCandidatesAPIView.as_view(),
+        name="api_thermal_zone_probe_candidates",
+    ),
+    path(
+        "probe-assignments/<int:assignment_id>/end/",
+        ProbeLocationAssignmentEndAPIView.as_view(),
+        name="api_probe_assignment_end",
     ),
     path(
         "thermal-zones/<int:pk>/salinity/",

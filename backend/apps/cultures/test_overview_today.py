@@ -135,6 +135,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.configure(self.box, weekday=None)
         self.planned_box(2, 4)
+        # Initialize session activity using the same clock as the measured requests.
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(9):
             response = self.get_today()
         self.assertEqual(response.status_code, 200, response.content)
@@ -241,6 +243,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.change_weekday(self.box, 3)
         expected = [self.row(self.box, "due_today", zone=self.zone)]
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(8):
             self.assert_today(*expected)
 
@@ -256,13 +259,22 @@ class OverviewTodayTests(OverviewPlanningTestBase):
     ):
         from decimal import Decimal
 
-        from apps.measurements.models import Probe, TemperatureMeasurement
+        from apps.measurements.models import (
+            Probe,
+            ProbeLocationAssignment,
+            TemperatureMeasurement,
+        )
 
         UserPreference.objects.create(user=self.viewer)
         self.zone.target_temperature_c = Decimal("20.0")
         self.zone.save(update_fields=["target_temperature_c"])
         probe1 = Probe.objects.create(
             organization=self.org, thermal_zone=self.zone, code="today-p1"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=probe1,
+            thermal_zone=self.zone,
+            valid_from=self.now - timedelta(days=1),
         )
         TemperatureMeasurement.objects.create(
             probe=probe1,
@@ -285,6 +297,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
                     HTTP_X_ORGANIZATION_ID=str(self.org.pk),
                 )
 
+        # Initialize session activity outside the route query budget.
+        self.assertEqual(fetch_with_monitoring().status_code, 200)
         with self.assertNumQueries(11):
             first = fetch_with_monitoring()
         self.assertEqual(first.status_code, 200)
@@ -308,6 +322,11 @@ class OverviewTodayTests(OverviewPlanningTestBase):
                 organization=self.org,
                 thermal_zone=extra_zone,
                 code=f"today-p{idx}",
+            )
+            ProbeLocationAssignment.objects.create(
+                probe=extra_probe,
+                thermal_zone=extra_zone,
+                valid_from=self.now - timedelta(days=1),
             )
             TemperatureMeasurement.objects.create(
                 probe=extra_probe,

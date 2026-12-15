@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.db import connection
 from django.urls import reverse
 
-from apps.accounts.models import OrganizationMembership
+from apps.accounts.models import AccountSession, OrganizationMembership
 from apps.measurements.models import (
     BiologicalMeasurement,
     HistoricalTemperatureEvidence,
@@ -181,6 +181,12 @@ class BoxHistoricalTemperatureAPITests(TestCase):
             {"start": "2026-01-01", "end": "2027-01-02"},
         ):
             self.assertEqual(self.get(**params).status_code, 400)
+        # Rejected requests do not initialize session activity.
+        self.assertEqual(self.get().status_code, 200)
+        account_session = AccountSession.objects.get(
+            session_id=self.client.session.session_key
+        )
+        last_activity = account_session.last_activity_at
         for index in range(5):
             self.reading(
                 self.box, date(2026, 1, 5) + timedelta(weeks=index), str(index)
@@ -195,6 +201,8 @@ class BoxHistoricalTemperatureAPITests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             self.assertEqual(self.get().json()["count"], 9)
         self.assertEqual(len(queries), small)
+        account_session.refresh_from_db()
+        self.assertEqual(account_session.last_activity_at, last_activity)
 
     def test_foreign_measurement_day_is_filtered_before_pagination(self):
         local = ThermalZone.objects.create(organization=self.organization, name="Local")

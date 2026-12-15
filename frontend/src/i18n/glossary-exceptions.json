@@ -38,5 +38,13 @@
     "form": "disabled",
     "text_sha256": "2f9f31f2ad238536edfef32bb4999d13cfda941e401e20001233fb56a66828f9",
     "reason": "This describes server-side invitation delivery availability, not access deactivation or box tracking."
+  },
+  {
+    "key": "profilePasswordLinkSentMessage",
+    "language": "fr",
+    "term": "box-needs-review",
+    "form": "À vérifier",
+    "text_sha256": "869c37314371fba5fdf9f7204247eb935c1ae8bfcbe1e3b695eb682562144a9c",
+    "reason": "The exact product-approved confirmation asks users to check their spam folder; it is not a box status."
   }
 ]

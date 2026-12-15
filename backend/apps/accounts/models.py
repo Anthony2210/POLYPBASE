@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -148,6 +150,29 @@ class UserPreference(models.Model):
 
     def __str__(self):
         return f"{self.user} preferences"
+
+
+class AccountSession(models.Model):
+    """Display metadata for a server-side session, not an authentication credential."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # Older workers can still delete sessions during a rolling deploy or rollback.
+    session = models.OneToOneField(
+        "sessions.Session", on_delete=models.CASCADE, db_constraint=False
+    )
+    device = models.CharField(max_length=8)
+    browser = models.CharField(max_length=16, null=True)
+    os = models.CharField(max_length=16, null=True)
+    signed_in_at = models.DateTimeField(null=True)
+    last_activity_at = models.DateTimeField()
+
+
+class AccountSessionInventory(models.Model):
+    """One-time marker for importing live sessions predating metadata tracking."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    legacy_sessions_scanned_at = models.DateTimeField(null=True, blank=True)
 
 
 class AuthenticationThrottle(models.Model):

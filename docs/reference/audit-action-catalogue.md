@@ -32,8 +32,13 @@ groups, translations, and journal visibility.
    staged output directory). No screen loads the asset in this phase.
 4. Use `apps.audit.writer.prepare_audit_action` to validate the code, coarse
    pair, and facts inside the caller's existing transaction. It prepares an
-   envelope, not a database write. This phase deliberately provides no new
-   insertion path. Keep audit metadata and its existing consumers intact.
+   envelope, not a database write. Keep audit metadata and its existing
+   consumers intact. Profile security uses the narrow
+   `write_account_security_action` boundary: the approved code and empty fact
+   envelope are stored on an account-only row. Link requests attest to queue
+   admission; password changes and session revocations are recorded in the
+   same transaction as the change. These actions are excluded from both
+   institution journals.
 
 “All” means all actions allowed in that journal and institution. “Corrections
 only” reads the correction flag, not the coarse action or group. “All except
