@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiGet } from '../api/client';
@@ -29,6 +30,24 @@ globalThis.ResizeObserver =
   (MockResizeObserver as unknown as typeof ResizeObserver);
 
 const tFr = createTranslator('fr');
+
+function PersonalJournalModalHarness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        {tFr('auditJournalTitle')}
+      </button>
+      <PersonalJournalModal
+        activeOrganizationId={4}
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+      />
+    </div>
+  );
+}
 
 function makeEntry(overrides: Partial<JournalEntry> = {}): JournalEntry {
   return {
@@ -480,5 +499,38 @@ describe('AuditJournalView', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('traps Tab and Shift+Tab inside PersonalJournalModal and restores focus to the Journal trigger on Escape', async () => {
+    vi.mocked(apiGet).mockResolvedValue(makeResponse({ people: undefined }));
+
+    render(<PersonalJournalModalHarness />);
+    const trigger = screen.getByRole('button', { name: 'Journal' });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Journal' });
+    const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
+    expect(document.activeElement).toBe(closeButton);
+
+    // Wait for journal row box link to render inside the dialog
+    const lastFocusable = await within(dialog).findByRole('link', {
+      name: 'JRN-AAA-1.001',
+    });
+
+    // Reverse Tab from first focusable element wraps to last focusable element
+    fireEvent.keyDown(closeButton, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(lastFocusable);
+
+    // Forward Tab from last focusable element wraps back to first focusable element
+    fireEvent.keyDown(lastFocusable, { key: 'Tab', shiftKey: false });
+    expect(document.activeElement).toBe(closeButton);
+
+    // Escape closes the modal and restores focus to the Journal trigger
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Journal' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import type { Translator } from '../i18n';
 import AuditJournalView from './AuditJournalView';
 import ModalPortal from './ModalPortal';
@@ -21,28 +22,11 @@ export default function PersonalJournalModal({
 }) {
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    closeButtonRef.current?.focus({ preventScroll: true });
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        event.preventDefault();
-        onClose();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      previouslyFocused?.focus({ preventScroll: true });
-    };
-  }, [isOpen, onClose]);
+  const { dialogRef } = useDialogFocusTrap({
+    isOpen,
+    onClose,
+    initialFocusRef: closeButtonRef,
+  });
 
   if (!isOpen) return null;
 
@@ -55,6 +39,8 @@ export default function PersonalJournalModal({
     <ModalPortal>
       <div className={`${styles.backdrop} modal-backdrop`}>
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           className={styles.dialog}
           role="dialog"
           aria-modal="true"
