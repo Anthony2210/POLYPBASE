@@ -38,9 +38,8 @@ export function SettingRow({
 }) {
   const id = useId();
   return (
-    <div
+    <section
       className={styles.row}
-      role="group"
       aria-labelledby={id}
       aria-describedby={description ? `${id}-description` : undefined}
     >
@@ -51,6 +50,6 @@ export function SettingRow({
         ) : null}
       </div>
       {children}
-    </div>
+    </section>
   );
 }

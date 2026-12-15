@@ -432,7 +432,7 @@ async function checkInstitutionSettings(page, width) {
   const panel = await readyPanel(page, section, 0);
   const form = panel.getByRole('form', { name: section.label });
   const card = form.getByRole('region', { name: 'Températures' });
-  const setting = card.getByRole('group', { name: 'Écart à la consigne' });
+  const setting = card.getByRole('region', { name: 'Écart à la consigne' });
   const normal = form.getByRole('textbox', { name: 'Normal jusqu’à °C' });
   const watch = form.getByRole('textbox', { name: 'À surveiller jusqu’à °C' });
   const cancel = form.getByRole('button', { name: 'Annuler', ...exact });

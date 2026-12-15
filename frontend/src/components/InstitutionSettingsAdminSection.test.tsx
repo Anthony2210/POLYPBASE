@@ -63,7 +63,7 @@ describe('InstitutionSettingsAdminSection', () => {
     expect(screen.getByLabelText(WATCH_FR)).toHaveProperty('value', '1,5');
     expect(apiGet).toHaveBeenCalledWith('/api/institution/settings/');
     const temperatures = screen.getByRole('region', { name: 'Températures' });
-    const row = within(temperatures).getByRole('group', {
+    const row = within(temperatures).getByRole('region', {
       name: 'Écart à la consigne',
       description: 'Affiché sur l’accueil',
     });
@@ -81,7 +81,7 @@ describe('InstitutionSettingsAdminSection', () => {
   it('draws one decorative example curve per level', async () => {
     renderSection();
     await screen.findByLabelText(NORMAL_FR);
-    const group = screen.getByRole('group', { name: 'Écart à la consigne' });
+    const group = screen.getByRole('region', { name: 'Écart à la consigne' });
     const curves = group.querySelectorAll('svg[aria-hidden="true"]');
     expect(curves).toHaveLength(3);
     for (const curve of curves) {
