@@ -977,6 +977,16 @@ export const auditHistory = {
     en: 'The end date must be on or after the start date.',
     ja: '終了日は開始日以降にしてください。',
   },
+  auditJournalDateFrom: {
+    fr: 'Date de début',
+    en: 'Start date',
+    ja: '開始日',
+  },
+  auditJournalDateTo: {
+    fr: 'Date de fin',
+    en: 'End date',
+    ja: '終了日',
+  },
   auditJournalDayCountMany: {
     fr: '{count} actions',
     en: '{count} actions',
@@ -1047,20 +1057,15 @@ export const auditHistory = {
     en: 'Box, former code, species, location, or note',
     ja: '容器、旧コード、種、設置場所、メモ',
   },
-  auditJournalPersonalSubtitle: {
-    fr: 'Toutes vos actions, {organization}',
-    en: 'All your actions, {organization}',
-    ja: '{organization}でのすべての操作',
-  },
-  auditJournalPersonalSubtitleFallback: {
-    fr: 'Toutes vos actions',
-    en: 'All your actions',
-    ja: 'すべての操作',
-  },
   auditJournalPersonalTitle: {
-    fr: 'Mon journal',
-    en: 'My journal',
-    ja: 'マイ履歴',
+    fr: 'Mon journal d’activité',
+    en: 'My activity log',
+    ja: '操作履歴',
+  },
+  auditJournalPersonalTitleAtOrganization: {
+    fr: 'Mon journal d’activité à {organization}',
+    en: 'My activity log at {organization}',
+    ja: '{organization}の操作履歴',
   },
   auditJournalRefreshing: {
     fr: 'Actualisation du journal',
@@ -1082,6 +1087,36 @@ export const auditHistory = {
     en: 'Shortcuts',
     ja: 'クイック選択',
   },
+  auditJournalSummary30dMany: {
+    fr: '{count} actions sur les 30 derniers jours',
+    en: '{count} actions in the last 30 days',
+    ja: '過去30日間の操作：{count}件',
+  },
+  auditJournalSummary30dOne: {
+    fr: '1 action sur les 30 derniers jours',
+    en: '1 action in the last 30 days',
+    ja: '過去30日間の操作：1件',
+  },
+  auditJournalSummary7dMany: {
+    fr: '{count} actions sur les 7 derniers jours',
+    en: '{count} actions in the last 7 days',
+    ja: '過去7日間の操作：{count}件',
+  },
+  auditJournalSummary7dOne: {
+    fr: '1 action sur les 7 derniers jours',
+    en: '1 action in the last 7 days',
+    ja: '過去7日間の操作：1件',
+  },
+  auditJournalSummaryAllMany: {
+    fr: '{count} actions au total',
+    en: '{count} actions in total',
+    ja: '全期間の操作：{count}件',
+  },
+  auditJournalSummaryAllOne: {
+    fr: '1 action au total',
+    en: '1 action in total',
+    ja: '全期間の操作：1件',
+  },
   auditJournalSummaryRangeMany: {
     fr: '{count} actions du {from} au {to}',
     en: '{count} actions from {from} to {to}',
@@ -1101,6 +1136,16 @@ export const auditHistory = {
     fr: '1 action le {date}',
     en: '1 action on {date}',
     ja: '{date}の操作：1件',
+  },
+  auditJournalSummaryThisMonthMany: {
+    fr: '{count} actions ce mois-ci',
+    en: '{count} actions this month',
+    ja: '今月の操作：{count}件',
+  },
+  auditJournalSummaryThisMonthOne: {
+    fr: '1 action ce mois-ci',
+    en: '1 action this month',
+    ja: '今月の操作：1件',
   },
   auditJournalTitle: {
     fr: 'Journal',
