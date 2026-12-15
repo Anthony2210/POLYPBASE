@@ -38,7 +38,9 @@ class OrganizationPortableIdentityTests(TestCase):
     def test_portable_id_is_unique_at_database_level(self):
         organization = Organization.objects.create(name="First institution")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Organization.objects.create(name="Duplicate identity", portable_id=organization.portable_id)
+            Organization.objects.create(
+                name="Duplicate identity", portable_id=organization.portable_id
+            )
 
     def test_portable_id_cannot_be_null(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -74,7 +76,10 @@ class OrganizationPortableIdentityTests(TestCase):
     def test_existing_serializers_do_not_expose_or_write_portable_id(self):
         organization = Organization.objects.create(name="Institution")
         portable_id = organization.portable_id
-        for serializer_class in (OrganizationCreateSerializer, OrganizationSummarySerializer):
+        for serializer_class in (
+            OrganizationCreateSerializer,
+            OrganizationSummarySerializer,
+        ):
             with self.subTest(serializer=serializer_class.__name__):
                 serializer = serializer_class(
                     organization, data={"portable_id": str(uuid.uuid4())}, partial=True
@@ -99,7 +104,8 @@ class OrganizationPortableIdentityApiTests(TestCase):
             username="member", email="member@example.test"
         )
         OrganizationMembership.objects.create(
-            user=self.member, organization=self.organization,
+            user=self.member,
+            organization=self.organization,
             role=OrganizationMembership.Role.ADMIN,
         )
 
@@ -112,32 +118,58 @@ class OrganizationPortableIdentityApiTests(TestCase):
         url = reverse("api_organization_detail", args=[self.organization.pk])
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(set(response.data), {
-            "id", "name", "city", "country", "contact_email", "notes",
-        })
+        self.assertEqual(
+            set(response.data),
+            {
+                "id",
+                "name",
+                "city",
+                "country",
+                "contact_email",
+                "notes",
+            },
+        )
         self.assertEqual(response.data["id"], self.organization.pk)
         portable_id = self.organization.portable_id
-        for method in (self.client.post, self.client.patch, self.client.put, self.client.delete):
+        for method in (
+            self.client.post,
+            self.client.patch,
+            self.client.put,
+            self.client.delete,
+        ):
             with self.subTest(method=method.__name__):
                 response = method(url, {"name": "Renamed institution"}, format="json")
                 self.assertEqual(response.status_code, 405)
         self.organization.refresh_from_db()
-        self.assertEqual((self.organization.name, self.organization.portable_id), ("Institution", portable_id))
+        self.assertEqual(
+            (self.organization.name, self.organization.portable_id),
+            ("Institution", portable_id),
+        )
 
     def test_membership_admin_cannot_read_organization_detail(self):
         self.client.force_authenticate(self.member)
         for organization in (self.organization, self.other):
             with self.subTest(organization=organization.pk):
-                response = self.client.get(reverse("api_organization_detail", args=[organization.pk]))
+                response = self.client.get(
+                    reverse("api_organization_detail", args=[organization.pk])
+                )
                 self.assertEqual(response.status_code, 403)
 
     def test_active_context_remains_integer_and_membership_scoped(self):
-        self.assertEqual(get_authorized_organization_ids(self.member), [self.organization.pk])
+        self.assertEqual(
+            get_authorized_organization_ids(self.member), [self.organization.pk]
+        )
         factory = APIRequestFactory()
         request = factory.get("/", HTTP_X_ORGANIZATION_ID=str(self.organization.pk))
         request.user = self.member
-        self.assertEqual(get_active_organization_from_request(request), self.organization)
-        for identity in (self.other.pk, self.organization.portable_id, self.other.portable_id):
+        self.assertEqual(
+            get_active_organization_from_request(request), self.organization
+        )
+        for identity in (
+            self.other.pk,
+            self.organization.portable_id,
+            self.other.portable_id,
+        ):
             with self.subTest(identity=identity):
                 request = factory.get("/", HTTP_X_ORGANIZATION_ID=str(identity))
                 request.user = self.member
@@ -156,29 +188,42 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
         latest = graph.leaf_nodes()
         historical_apps = {"organizations", "cultures", "measurements"}
         historical = [
-            before, ("cultures", "0014_box_movement_week_matches_moved_at"),
+            before,
+            ("cultures", "0014_box_movement_week_matches_moved_at"),
             ("measurements", "0013_historical_temperature_receipt"),
         ]
-        before_targets = historical_targets(executor.loader, historical_apps, historical)
-        allowed = {node for target in historical for node in graph.forwards_plan(target)}
+        before_targets = historical_targets(
+            executor.loader, historical_apps, historical
+        )
+        allowed = {
+            node for target in historical for node in graph.forwards_plan(target)
+        }
         for leaf in latest:
             if leaf[0] in historical_apps or leaf in before_targets:
                 continue
             # Keep dependent apps at their last compatible schema rather than
             # dropping their tables or pulling newer pinned apps back in.
             compatible = [
-                node for node in graph.forwards_plan(leaf)
-                if node[0] == leaf[0] and {
-                    dependency for dependency in graph.forwards_plan(node)
+                node
+                for node in graph.forwards_plan(leaf)
+                if node[0] == leaf[0]
+                and {
+                    dependency
+                    for dependency in graph.forwards_plan(node)
                     if dependency[0] in historical_apps
-                } <= allowed
+                }
+                <= allowed
             ]
             if compatible:
                 before_targets.append(compatible[-1])
-        projected = {node for target in before_targets for node in graph.forwards_plan(target)}
+        projected = {
+            node for target in before_targets for node in graph.forwards_plan(target)
+        }
         self.assertNotIn(portable, projected)
-        self.assertEqual({node for node in projected if node[0] in historical_apps},
-                         {node for node in allowed if node[0] in historical_apps})
+        self.assertEqual(
+            {node for node in projected if node[0] in historical_apps},
+            {node for node in allowed if node[0] in historical_apps},
+        )
         try:
             executor.migrate(before_targets)
             old_apps = executor.loader.project_state(before_targets).apps
@@ -188,9 +233,13 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
             user = get_user_model().objects.create_user(
                 username="legacy-member", email="legacy-member@example.test"
             )
-            first = OldOrganization.objects.create(name="Historical institution", slug="historical")
+            first = OldOrganization.objects.create(
+                name="Historical institution", slug="historical"
+            )
             second = OldOrganization.objects.create(name="Other historical institution")
-            membership = OldMembership.objects.create(user_id=user.pk, organization_id=first.pk)
+            membership = OldMembership.objects.create(
+                user_id=user.pk, organization_id=first.pk
+            )
             agreement = OldAgreement.objects.create(
                 owner_organization_id=first.pk, partner_organization_id=second.pk
             )
@@ -204,15 +253,28 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
             identities = [row.pop("portable_id") for row in rows]
             # Later additive columns arrive with their defaults on existing rows.
             thresholds = {
-                (row.pop("temperature_watch_threshold_c"), row.pop("temperature_out_threshold_c"))
+                (
+                    row.pop("temperature_watch_threshold_c"),
+                    row.pop("temperature_out_threshold_c"),
+                )
                 for row in rows
             }
             self.assertEqual(thresholds, {(Decimal("0.5"), Decimal("1.5"))})
             self.assertEqual(rows, original_values)
             self.assertEqual(len(set(identities)), 2)
-            self.assertTrue(all(isinstance(value, uuid.UUID) and value.version == 4 for value in identities))
-            self.assertFalse(NewOrganization.objects.filter(portable_id__isnull=True).exists())
-            self.assertEqual(OrganizationMembership.objects.get(pk=membership.pk).organization_id, first.pk)
+            self.assertTrue(
+                all(
+                    isinstance(value, uuid.UUID) and value.version == 4
+                    for value in identities
+                )
+            )
+            self.assertFalse(
+                NewOrganization.objects.filter(portable_id__isnull=True).exists()
+            )
+            self.assertEqual(
+                OrganizationMembership.objects.get(pk=membership.pk).organization_id,
+                first.pk,
+            )
             restored_agreement = SharingAgreement.objects.get(pk=agreement.pk)
             self.assertEqual(restored_agreement.owner_organization_id, first.pk)
             self.assertEqual(restored_agreement.partner_organization_id, second.pk)
@@ -223,7 +285,11 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
             with connection.schema_editor() as schema_editor:
                 migration.populate_portable_ids(new_apps, schema_editor)
             self.assertEqual(
-                list(NewOrganization.objects.order_by("pk").values_list("portable_id", flat=True)),
+                list(
+                    NewOrganization.objects.order_by("pk").values_list(
+                        "portable_id", flat=True
+                    )
+                ),
                 identities,
             )
 

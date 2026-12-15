@@ -29,7 +29,9 @@ def _exact(value, name):
     # Binary floats would move boundaries (20.6 - 20.1 > 0.5), so only exact
     # numbers are accepted; bool is rejected although it subclasses int.
     if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
-        raise TypeError(f"{name} must be a Decimal or an int, not {type(value).__name__}")
+        raise TypeError(
+            f"{name} must be a Decimal or an int, not {type(value).__name__}"
+        )
     if isinstance(value, Decimal) and not value.is_finite():
         raise ValueError(f"{name} must be finite")
     return value

@@ -53,7 +53,9 @@ class InstitutionSettingsAPIView(APIView):
     def put(self, request):
         organization = get_required_active_organization_from_request(request)
         if not user_can_administer_organization(request.user, organization):
-            raise PermissionDenied("This account cannot change the institution settings.")
+            raise PermissionDenied(
+                "This account cannot change the institution settings."
+            )
         try:
             values = validate_temperature_thresholds(request.data)
         except TemperatureThresholdsInvalid as error:

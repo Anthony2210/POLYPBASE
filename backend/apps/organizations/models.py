@@ -79,7 +79,9 @@ class SharingAgreement(models.Model):
         on_delete=models.CASCADE,
         related_name="incoming_sharing_agreements",
     )
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.DRAFT
+    )
     can_view_inventory = models.BooleanField(default=True)
     can_view_measurements = models.BooleanField(default=False)
     can_export_data = models.BooleanField(default=False)
@@ -94,7 +96,9 @@ class SharingAgreement(models.Model):
                 name="unique_sharing_agreement_between_organizations",
             ),
             models.CheckConstraint(
-                condition=~models.Q(owner_organization=models.F("partner_organization")),
+                condition=~models.Q(
+                    owner_organization=models.F("partner_organization")
+                ),
                 name="sharing_agreement_uses_two_organizations",
             ),
         ]

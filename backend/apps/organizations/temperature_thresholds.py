@@ -57,7 +57,9 @@ def validate_temperature_thresholds(data):
     and the watch threshold must be strictly below the out-of-range threshold.
     """
     if not isinstance(data, dict):
-        raise TemperatureThresholdsInvalid({field: "required" for field in THRESHOLD_FIELDS})
+        raise TemperatureThresholdsInvalid(
+            {field: "required" for field in THRESHOLD_FIELDS}
+        )
     values, errors = {}, {}
     for field in THRESHOLD_FIELDS:
         value, error = _parse_threshold(data.get(field))
@@ -95,12 +97,12 @@ def update_temperature_thresholds(*, organization_id, actor, values):
     from apps.audit.writer import prepare_audit_action
 
     with transaction.atomic():
-        organization = Organization.objects.select_for_update().get(
-            pk=organization_id
-        )
+        organization = Organization.objects.select_for_update().get(pk=organization_id)
         # SECURITY: Recheck under the lock; the role may have changed meanwhile.
         if not user_can_administer_organization(actor, organization):
-            raise PermissionDenied("This account cannot change the institution settings.")
+            raise PermissionDenied(
+                "This account cannot change the institution settings."
+            )
         changes = {
             field: {
                 "avant": format(getattr(organization, field), "f"),

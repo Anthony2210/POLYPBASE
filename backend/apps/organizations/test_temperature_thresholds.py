@@ -107,19 +107,24 @@ class InstitutionSettingsAPITests(TestCase):
         )
         self.viewer = self._member("viewer", OrganizationMembership.Role.VIEWER)
         self.other_admin = user_model.objects.create_user(
-            username="other-admin", email="other-admin@example.test",
-            first_name="Other", last_name="Admin",
+            username="other-admin",
+            email="other-admin@example.test",
+            first_name="Other",
+            last_name="Admin",
         )
         OrganizationMembership.objects.create(
-            user=self.other_admin, organization=self.other,
+            user=self.other_admin,
+            organization=self.other,
             role=OrganizationMembership.Role.ADMIN,
         )
         self.client = APIClient()
 
     def _member(self, username, role, organization=None):
         user = get_user_model().objects.create_user(
-            username=username, email=f"{username}@example.test",
-            first_name=username.title(), last_name="Member",
+            username=username,
+            email=f"{username}@example.test",
+            first_name=username.title(),
+            last_name="Member",
         )
         OrganizationMembership.objects.create(
             user=user, organization=organization or self.organization, role=role
@@ -135,7 +140,9 @@ class InstitutionSettingsAPITests(TestCase):
 
     def test_every_member_reads_the_active_institution_thresholds(self):
         for user, can_edit in (
-            (self.admin, True), (self.technician, False), (self.viewer, False),
+            (self.admin, True),
+            (self.technician, False),
+            (self.viewer, False),
         ):
             with self.subTest(user=user.username):
                 response = self._request("get", user)
@@ -181,14 +188,21 @@ class InstitutionSettingsAPITests(TestCase):
         OrganizationMembership.objects.filter(user=self.admin).update(is_active=False)
         for method in ("get", "put"):
             with self.subTest(method=method):
-                response = self._request(method, self.admin, data={WATCH: "0.8", OUT: "2.0"})
+                response = self._request(
+                    method, self.admin, data={WATCH: "0.8", OUT: "2.0"}
+                )
                 self.assertEqual(response.status_code, 403)
 
     def test_payload_cannot_target_another_institution(self):
         response = self._request(
-            "put", self.admin,
-            data={WATCH: "0.8", OUT: "2.0", "organization": self.other.pk,
-                  "organization_id": self.other.pk},
+            "put",
+            self.admin,
+            data={
+                WATCH: "0.8",
+                OUT: "2.0",
+                "organization": self.other.pk,
+                "organization_id": self.other.pk,
+            },
         )
         self.assertEqual(response.status_code, 200, response.data)
         self.organization.refresh_from_db()
@@ -202,25 +216,42 @@ class InstitutionSettingsAPITests(TestCase):
         self.assertEqual(response.data, {WATCH: "0.8", OUT: "2.0", "can_edit": True})
         self.organization.refresh_from_db()
         self.assertEqual(
-            (self.organization.temperature_watch_threshold_c,
-             self.organization.temperature_out_threshold_c),
+            (
+                self.organization.temperature_watch_threshold_c,
+                self.organization.temperature_out_threshold_c,
+            ),
             (D("0.8"), D("2.0")),
         )
         log = AuditLog.objects.get()
         self.assertEqual(
-            (log.organization_id, log.user_id, log.action, log.object_type,
-             log.object_id, log.description),
-            (self.organization.pk, self.admin.pk, "update", "temperature_thresholds",
-             "", "Institution temperature thresholds updated"),
+            (
+                log.organization_id,
+                log.user_id,
+                log.action,
+                log.object_type,
+                log.object_id,
+                log.description,
+            ),
+            (
+                self.organization.pk,
+                self.admin.pk,
+                "update",
+                "temperature_thresholds",
+                "",
+                "Institution temperature thresholds updated",
+            ),
         )
-        self.assertEqual(log.metadata, {
-            "event": "institution_temperature_thresholds_updated",
-            "valeurs": {WATCH: "0.8", OUT: "2.0"},
-            "modifications": {
-                WATCH: {"avant": "0.5", "apres": "0.8"},
-                OUT: {"avant": "1.5", "apres": "2.0"},
+        self.assertEqual(
+            log.metadata,
+            {
+                "event": "institution_temperature_thresholds_updated",
+                "valeurs": {WATCH: "0.8", OUT: "2.0"},
+                "modifications": {
+                    WATCH: {"avant": "0.5", "apres": "0.8"},
+                    OUT: {"avant": "1.5", "apres": "2.0"},
+                },
             },
-        })
+        )
 
     def test_only_changed_thresholds_are_listed_as_modifications(self):
         self._request("put", self.admin, data={WATCH: "0.5", OUT: "3.0"})
@@ -237,10 +268,13 @@ class InstitutionSettingsAPITests(TestCase):
     def test_invalid_submission_returns_codes_and_writes_nothing(self):
         response = self._request("put", self.admin, data={WATCH: "1.5", OUT: "0.5"})
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data, {
-            "code": "invalid_temperature_thresholds",
-            "errors": {OUT: "not_above_watch"},
-        })
+        self.assertEqual(
+            response.data,
+            {
+                "code": "invalid_temperature_thresholds",
+                "errors": {OUT: "not_above_watch"},
+            },
+        )
         self.organization.refresh_from_db()
         self.assertEqual(self.organization.temperature_out_threshold_c, D("1.5"))
         self.assertFalse(AuditLog.objects.exists())
@@ -248,34 +282,56 @@ class InstitutionSettingsAPITests(TestCase):
     def test_patch_and_delete_are_not_allowed(self):
         self.client.force_authenticate(self.admin)
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
-        self.assertEqual(self.client.patch(URL, {WATCH: "0.8"}, format="json", **headers).status_code, 405)
+        self.assertEqual(
+            self.client.patch(
+                URL, {WATCH: "0.8"}, format="json", **headers
+            ).status_code,
+            405,
+        )
         self.assertEqual(self.client.delete(URL, **headers).status_code, 405)
 
     def test_audit_row_is_classified_for_both_journals(self):
         self._request("put", self.admin, data={WATCH: "0.8", OUT: "2.0"})
         log = impactful_audit_logs(organization_id=self.organization.pk).get()
         self.assertEqual(log.business_family, "environment")
-        self.assertEqual(serialize_business_details(log), {
-            "type": "environment",
-            "values": {WATCH: "0.8", OUT: "2.0"},
-            "changes": {
-                WATCH: {"before": "0.5", "after": "0.8"},
-                OUT: {"before": "1.5", "after": "2.0"},
+        self.assertEqual(
+            serialize_business_details(log),
+            {
+                "type": "environment",
+                "values": {WATCH: "0.8", OUT: "2.0"},
+                "changes": {
+                    WATCH: {"before": "0.5", "after": "0.8"},
+                    OUT: {"before": "1.5", "after": "2.0"},
+                },
             },
-        })
+        )
         ensure_journal_projections(organization_id=self.organization.pk)
         projection = AuditJournalProjection.objects.get(audit=log)
         self.assertEqual(
-            (projection.action_code, projection.group_code, projection.facts,
-             projection.admin_visible, projection.personal_visible,
-             projection.is_correction),
-            ("institution_temperature_thresholds_updated", "environment", {},
-             True, True, False),
+            (
+                projection.action_code,
+                projection.group_code,
+                projection.facts,
+                projection.admin_visible,
+                projection.personal_visible,
+                projection.is_correction,
+            ),
+            (
+                "institution_temperature_thresholds_updated",
+                "environment",
+                {},
+                True,
+                True,
+                False,
+            ),
         )
-        self.assertEqual(projection.detail_facts, {
-            WATCH: {"before": "0.5", "after": "0.8"},
-            OUT: {"before": "1.5", "after": "2.0"},
-        })
+        self.assertEqual(
+            projection.detail_facts,
+            {
+                WATCH: {"before": "0.5", "after": "0.8"},
+                OUT: {"before": "1.5", "after": "2.0"},
+            },
+        )
 
 
 class TemperatureThresholdMigrationTests(TransactionTestCase):
