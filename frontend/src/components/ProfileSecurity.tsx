@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react';
 import {
   type FormEvent,
   useEffect,
@@ -13,6 +14,7 @@ import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import type { TranslationKey, Translator } from '../i18n';
 import { formatProfileLinkValidity } from './formatProfileLinkValidity';
 import ModalPortal from './ModalPortal';
+import PolypbaseIcon from './PolypbaseIcon';
 import styles from './ProfileSecurity.module.css';
 import ProfileSessionDates from './ProfileSessionDates';
 import { ProfileSettingRow, ProfileSettingsCard } from './ProfileSettings';
@@ -154,11 +156,14 @@ function PasswordLink({
         >
           <button
             type="button"
-            className={`secondary-button ${styles.rowControl}`}
+            className={`secondary-button button-icon-label ${styles.rowControl}`}
             disabled={!email || isSending}
             onClick={sendLink}
           >
-            {isSending ? t('loading') : t('profilePasswordLinkAction')}
+            <Mail className="polypbase-icon" size={17} aria-hidden="true" />
+            <span>
+              {isSending ? t('loading') : t('profilePasswordLinkAction')}
+            </span>
           </button>
         </ProfileSettingRow>
       </div>
@@ -254,10 +259,11 @@ function Sessions({ t }: { t: Translator }) {
         {sessions.some((session) => !session.current) && (
           <button
             type="button"
-            className={`secondary-button ${styles.rowControl}`}
+            className={`secondary-button button-icon-label ${styles.rowControl}`}
             onClick={() => openDialog('others')}
           >
-            {t('profileSessionsCloseOthersAction')}
+            <PolypbaseIcon name="logout" size={17} />
+            <span>{t('profileSessionsDisconnectOthersAction')}</span>
           </button>
         )}
       </ProfileSettingRow>
@@ -321,11 +327,12 @@ function Sessions({ t }: { t: Translator }) {
                 {!session.current && (
                   <button
                     type="button"
-                    className={`secondary-button ${styles.rowControl}`}
+                    className={`secondary-button button-icon-label ${styles.rowControl}`}
                     aria-describedby={`profile-session-${session.id}`}
                     onClick={() => openDialog({ session })}
                   >
-                    {t('close')}
+                    <PolypbaseIcon name="logout" size={17} />
+                    <span>{t('profileSessionDisconnectAction')}</span>
                   </button>
                 )}
               </li>

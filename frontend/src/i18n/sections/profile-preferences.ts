@@ -175,6 +175,11 @@ export const profilePreferences = {
     en: '{device}, {details}',
     ja: '{device}、{details}',
   },
+  profileSessionDisconnectAction: {
+    fr: 'Déconnecter',
+    en: 'Sign out device',
+    ja: '端末からログアウト',
+  },
   profileSessionLastActivity: {
     fr: 'Dernière activité {activity}',
     en: 'Last active {activity}',
@@ -230,6 +235,11 @@ export const profilePreferences = {
     fr: 'Appareils connectés à votre compte.',
     en: 'Devices signed in to your account.',
     ja: 'このアカウントにログイン中の端末。',
+  },
+  profileSessionsDisconnectOthersAction: {
+    fr: 'Déconnecter les autres appareils',
+    en: 'Sign out other devices',
+    ja: '他の端末からログアウト',
   },
   profileSessionsEmpty: {
     fr: 'Aucune session à afficher.',

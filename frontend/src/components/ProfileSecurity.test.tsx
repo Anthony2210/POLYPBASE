@@ -236,7 +236,7 @@ it('distinguishes a loading list, a read failure, and an empty retry', async () 
     sessionUrl,
   ]);
   expect(
-    screen.queryByRole('button', { name: 'Close all other sessions' }),
+    screen.queryByRole('button', { name: 'Sign out other devices' }),
   ).toBeNull();
 });
 
@@ -251,7 +251,28 @@ it('renders session details while keeping the current device out of close action
   );
   expect(currentRow.queryByRole('button')).toBeNull();
   expect(screen.getByText('Session opened before the update')).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+  expect(
+    screen.getAllByRole('button', { name: 'Sign out device' }),
+  ).toHaveLength(2);
+});
+
+it('shows French sign-out actions without renaming password confirmation', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(initialSessions));
+  const user = renderSecurity('fr');
+  const devices = await screen.findAllByRole('button', { name: 'Déconnecter' });
+  expect(devices).toHaveLength(2);
+
+  await user.click(
+    screen.getByRole('button', { name: 'Déconnecter les autres appareils' }),
+  );
+  const dialog = screen.getByRole('dialog', {
+    name: 'Fermer toutes les autres sessions ?',
+  });
+  expect(within(dialog).getByLabelText('Mot de passe')).toBeTruthy();
+  expect(
+    within(dialog).getByRole('button', { name: 'Fermer toutes les autres' }),
+  ).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 it('uses local calendar dates for activity and omits unavailable session timestamps', async () => {
@@ -294,7 +315,9 @@ it('traps focus, cancels without writing, then closes the selected session after
     .mockResolvedValueOnce(Response.json(initialSessions))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   const user = renderSecurity();
-  const opener = (await screen.findAllByRole('button', { name: 'Close' }))[0];
+  const opener = (
+    await screen.findAllByRole('button', { name: 'Sign out device' })
+  )[0];
   await user.click(opener);
   const dialog = screen.getByRole('dialog', {
     name: 'Close the session on “Phone, Safari on iOS”?',
@@ -350,7 +373,7 @@ it.each([
       .mockResolvedValueOnce(jsonError(status));
     const user = renderSecurity();
     await user.click(
-      (await screen.findAllByRole('button', { name: 'Close' }))[0],
+      (await screen.findAllByRole('button', { name: 'Sign out device' }))[0],
     );
     const password = within(
       screen.getByRole('dialog'),
@@ -372,7 +395,7 @@ it('dismisses the stale target and refreshes the list on 404 without replaying t
     .mockResolvedValueOnce(Response.json([current]));
   const user = renderSecurity();
   await user.click(
-    (await screen.findAllByRole('button', { name: 'Close' }))[0],
+    (await screen.findAllByRole('button', { name: 'Sign out device' }))[0],
   );
   await user.type(
     within(screen.getByRole('dialog')).getByLabelText('Password'),
@@ -398,7 +421,7 @@ it('closes all other sessions with a single confirmed request and preserves the 
     .mockReturnValueOnce(pending.promise);
   const user = renderSecurity();
   await user.click(
-    await screen.findByRole('button', { name: 'Close all other sessions' }),
+    await screen.findByRole('button', { name: 'Sign out other devices' }),
   );
   const dialog = screen.getByRole('dialog', {
     name: 'Close all other sessions?',
@@ -424,7 +447,7 @@ it('closes all other sessions with a single confirmed request and preserves the 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText('This device')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Close all other sessions' }),
+    screen.queryByRole('button', { name: 'Sign out other devices' }),
   ).toBeNull();
   expect(screen.queryByText('Session opened before the update')).toBeNull();
 });

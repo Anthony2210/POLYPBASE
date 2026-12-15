@@ -65,8 +65,8 @@ used once and expires after the duration shown on the Security tab. Changing the
 password signs out the other devices using your account.
 
 Under **My sessions**, look for **This device** to identify the session you
-are using. To sign out another device, select **Close** next to it, or use
-**Close all other sessions**. Enter your account password to confirm. The
+are using. To sign out another device, select **Sign out device** next to it,
+or use **Sign out other devices**. Enter your account password to confirm. The
 closed devices will have to sign in again. Device names are approximate; older
 sessions may not show every detail.
 

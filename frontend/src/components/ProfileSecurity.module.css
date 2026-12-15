@@ -26,6 +26,7 @@
     min-inline-size: var(--control-height-base);
     min-height: var(--control-height-base);
     padding-inline: var(--space-3);
+    overflow-wrap: anywhere;
   }
 
   .dialog .control,
@@ -37,14 +38,14 @@
   .copy {
     flex: 1;
     display: grid;
-    gap: var(--space-1);
+    gap: var(--space-half);
   }
 
   .sessionIdentity {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-1) var(--space-2);
+    gap: var(--space-half) var(--space-2);
   }
 
   .dialog {
@@ -102,6 +103,12 @@
 }
 
 @layer responsive {
+  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+    .rowControl {
+      min-height: calc(var(--control-height-base) - var(--space-1));
+    }
+  }
+
   .dialog[data-full-width="true"] {
     --profile-dialog-width: 100%;
   }

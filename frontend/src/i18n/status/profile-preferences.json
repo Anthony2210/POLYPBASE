@@ -515,6 +515,20 @@
       "source_sha256": "f64bf09a164e3dde1b58f485d9d92dd01ca159c2c4c60edf9fae2d56a4125f2a"
     }
   },
+  "profileSessionDisconnectAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d6e3ceee3b83e8017635fee26dc6c5f6f20c269d1bd2ff15c9b43c30911fcf7a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d6e3ceee3b83e8017635fee26dc6c5f6f20c269d1bd2ff15c9b43c30911fcf7a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a8ad849fa6226885d2fce45c76f52d5d0499e4e92fea23762f8dac5eb1713ff9"
+    }
+  },
   "profileSessionLastActivity": {
     "fr": {
       "status": "ai",
@@ -667,6 +681,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "2db25d6920bcedec373fd87eebe45f9a40b69a386b200f90eebdf5f9f1ae381e"
+    }
+  },
+  "profileSessionsDisconnectOthersAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "28b7c7256e622f9b8b2ba972739d931ccd2b757cbeae8efdfbb9777be0a413ca"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "28b7c7256e622f9b8b2ba972739d931ccd2b757cbeae8efdfbb9777be0a413ca"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2e75111bfa435de018488018629773de1f8eac4e393b479979c45ce06af1944b"
     }
   },
   "profileSessionsEmpty": {
