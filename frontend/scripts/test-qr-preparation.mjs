@@ -7,6 +7,10 @@ import { loadI18n } from './i18n-runtime-test-helper.mjs';
 import { resourceClient } from './resource-test-harness.mjs';
 
 const origin = 'https://polypbase.test';
+const mockEmptyState = ({ title, className }) => ({
+  type: 'p',
+  props: { title, className },
+});
 const label = {
   id: 17,
   globalCode: 'ATL-AAU-1.001',
@@ -823,12 +827,7 @@ function componentHarness(file, api) {
     './BoxTrackingPreview': () => null,
     './ExpandCollapseAll': () => null,
     './PageLoader': () => null,
-    './states/EmptyState': {
-      EmptyState: ({ title, className }) => ({
-        type: 'p',
-        props: { title, className },
-      }),
-    },
+    './states/EmptyState': { EmptyState: mockEmptyState },
   };
   const exports = {};
   vm.runInNewContext(code, {

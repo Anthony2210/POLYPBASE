@@ -137,6 +137,8 @@ const getSpeciesSelectionState = evaluate(
   `${selectionHelper.getText(labelsAst)}\nexports.result = getSpeciesSelectionState;`,
 ).result;
 const EmptyIcon = () => null;
+const MockLabelsEmptyState = ({ title, className }) =>
+  React.createElement('p', { className }, title);
 const labelsImports = (hooks, api) => ({
   react: hooks,
   'react/jsx-runtime': jsxRuntime,
@@ -148,10 +150,7 @@ const labelsImports = (hooks, api) => ({
   '../utils/qrLabels': api,
   '../api/client': client,
   './LabelPrintConfirmationDialog': { default: () => null },
-  './states/EmptyState': {
-    EmptyState: ({ title, className }) =>
-      React.createElement('p', { className }, title),
-  },
+  './states/EmptyState': { EmptyState: MockLabelsEmptyState },
 
   './BoxTrackingPreview': {
     default: ({ code }) =>

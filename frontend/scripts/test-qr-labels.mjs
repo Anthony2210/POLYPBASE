@@ -99,6 +99,8 @@ const labelsViewSource = readFileSync(
 );
 
 const EmptyIcon = () => null;
+const MockLabelsEmptyState = ({ title, className }) =>
+  React.createElement('p', { className }, title);
 
 function renderLabelsSelection(selected, total) {
   const { outputText } = ts.transpileModule(labelsViewSource, {
@@ -148,10 +150,7 @@ function renderLabelsSelection(selected, total) {
     './BoxTrackingPreview': ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
 
-    './states/EmptyState': {
-      EmptyState: ({ title, className }) =>
-        React.createElement('p', { className }, title),
-    },
+    './states/EmptyState': { EmptyState: MockLabelsEmptyState },
     './ExpandCollapseAll': ({
       label,
       expandLabel,
