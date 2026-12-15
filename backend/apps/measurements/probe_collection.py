@@ -279,17 +279,46 @@ def _zone_day_statistics(zone, day):
         total = Decimal(minutes["total"] or 0)
         count = minutes["count"] or 0
         low, high = minutes["minimum"], minutes["maximum"]
-        buckets = ProbeTemperatureBucket.objects.filter(
+        from .probe_readings import overlapping_probe_buckets
+
+        assigned_buckets = overlapping_probe_buckets(start, end).filter(
             probe_id=item["id"],
             location_assignment_id=item["location_assignments__id"],
-            period_start__gte=start,
-            period_start__lt=end,
-        ).values_list(
-            "min_temperature_c",
-            "temperature_sum_c",
-            "max_temperature_c",
-            "measurement_count",
         )
+        bucket_rows = list(
+            assigned_buckets.values_list(
+                "period_start",
+                "min_temperature_c",
+                "temperature_sum_c",
+                "max_temperature_c",
+                "measurement_count",
+            )
+        )
+        source_locations = set(
+            ProbeLocationAssignment.objects.filter(probe_id=item["id"])
+            .values_list("thermal_zone_id", flat=True)
+            .distinct()
+        )
+        if source_locations == {zone.pk}:
+            existing_periods = {row[0] for row in bucket_rows}
+            legacy_buckets = (
+                overlapping_probe_buckets(start, end)
+                .filter(
+                    probe_id=item["id"],
+                    location_assignment__isnull=True,
+                )
+                .exclude(period_start__in=existing_periods)
+            )
+            bucket_rows.extend(
+                legacy_buckets.values_list(
+                    "period_start",
+                    "min_temperature_c",
+                    "temperature_sum_c",
+                    "max_temperature_c",
+                    "measurement_count",
+                )
+            )
+        buckets = (row[1:] for row in bucket_rows)
         for bucket_min, bucket_sum, bucket_max, bucket_count in buckets:
             low = bucket_min if low is None else min(low, bucket_min)
             high = bucket_max if high is None else max(high, bucket_max)

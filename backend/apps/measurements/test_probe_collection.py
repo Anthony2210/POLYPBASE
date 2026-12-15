@@ -365,6 +365,36 @@ class ProbeConstraintTests(ProbeFixtureMixin, TestCase):
 
 
 class CollectionTests(ProbeFixtureMixin, TestCase):
+    def test_daily_recompute_includes_legacy_buckets_once(self):
+        period = paris(2026, 10, 28, 10)
+        for probe, assignment, total in (
+            (self.left, None, Decimal("40.00")),
+            (self.left, self.left.location_assignments.get(), Decimal("40.00")),
+            (self.right, self.right.location_assignments.get(), Decimal("80.00")),
+        ):
+            ProbeTemperatureBucket.objects.create(
+                probe=probe,
+                location_assignment=assignment,
+                period_start=period,
+                period_minutes=15,
+                last_measured_at=period + timedelta(minutes=14),
+                last_temperature_c=Decimal("20.00"),
+                min_temperature_c=Decimal("5.00"),
+                average_temperature_c=total / Decimal("4"),
+                max_temperature_c=Decimal("25.00"),
+                measurement_count=4,
+                temperature_sum_c=total,
+            )
+        result = recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(result, "updated")
+        self.assertEqual(daily.measurement_count, 8)
+        self.assertEqual(daily.average_temperature_c, Decimal("15.00"))
+
     def payloads(self):
         return {
             12: [["2026/10/28 10:00:00", 25.0], ["2026/10/28 10:01:00", 26.0]],
