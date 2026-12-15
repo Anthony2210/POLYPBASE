@@ -210,6 +210,37 @@ class ProbeLocationAssignmentTests(TestCase):
 class ProbeLocationAssignmentMigrationTests(TransactionTestCase):
     reset_sequences = True
 
+    def test_assignment_bucket_index_is_added_and_reversed(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        before = [("measurements", "0022_probe_location_assignment_backfill")]
+        after = [
+            (
+                "measurements",
+                "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+            )
+        ]
+        executor.migrate(before)
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        bucket_table = "measurements_probetemperaturebucket"
+        with connection.cursor() as cursor:
+            indexes = connection.introspection.get_constraints(cursor, bucket_table)
+        self.assertIn("probe_bucket_assignment_idx", indexes)
+
+        MigrationExecutor(connection).migrate(before)
+        with connection.cursor() as cursor:
+            indexes = connection.introspection.get_constraints(cursor, bucket_table)
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor, bucket_table
+                )
+            }
+        self.assertNotIn("probe_bucket_assignment_idx", indexes)
+        self.assertNotIn("location_assignment_id", columns)
+
     def test_backfill_evidence_and_reversible_schema(self):
         previous = [("measurements", "0020_bonus_record_week_slot")]
         target = [("measurements", "0022_probe_location_assignment_backfill")]
@@ -283,6 +314,7 @@ class ProbeLocationAssignmentMigrationTests(TransactionTestCase):
             self.assertEqual(starts["both"], origin + timedelta(days=1))
             self.assertGreaterEqual(starts["none"], origin + timedelta(days=30))
             self.assertTrue(Assignment.objects.get(probe__code="inactive").inferred)
+
             executor = MigrationExecutor(connection)
             executor.migrate(previous)
             self.assertNotIn(

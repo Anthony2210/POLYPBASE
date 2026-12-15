@@ -17,6 +17,7 @@ from apps.cultures.models import ThermalZone
 from apps.measurements.management.commands import check_probe_freshness, send_ops_alert
 from apps.measurements.models import (
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,
 )
@@ -74,7 +75,7 @@ class CheckProbeFreshnessCommandTests(TestCase):
         organization = organization or self.organization
         zone = zone or self.zone
         collected = probe_type == Probe.ProbeType.IMINILIDE
-        return Probe.objects.create(
+        probe = Probe.objects.create(
             organization=organization,
             thermal_zone=zone,
             code=code,
@@ -84,6 +85,10 @@ class CheckProbeFreshnessCommandTests(TestCase):
             is_active=active,
             location=location,
         )
+        ProbeLocationAssignment.objects.create(
+            probe=probe, thermal_zone=zone, valid_from=NOW - timedelta(days=30)
+        )
+        return probe
 
     def add_reading(self, probe, measured_at):
         TemperatureMeasurement.objects.create(
@@ -180,6 +185,27 @@ class CheckProbeFreshnessCommandTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("DEMO PROBE BEYOND", mail.outbox[0].body)
         self.assertNotIn("DEMO PROBE BOUNDARY", mail.outbox[0].body)
+
+    def test_shared_probe_is_reported_once_and_pre_assignment_reading_is_ignored(self):
+        shared = self.make_probe("DEMO SHARED STALE", channel=1)
+        other_zone = ThermalZone.objects.create(
+            organization=self.organization, name="Second assigned zone"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=shared, thermal_zone=other_zone, valid_from=NOW - timedelta(days=1)
+        )
+        not_yet_read = self.make_probe("DEMO PREASSIGNMENT READING", channel=2)
+        ProbeLocationAssignment.objects.filter(probe=not_yet_read).update(
+            valid_from=NOW - timedelta(minutes=30)
+        )
+        self.add_reading(not_yet_read, minutes_ago(90))
+
+        stale = stale_collected_probes(now=NOW, threshold_minutes=60)
+
+        self.assertEqual(
+            [probe.code for probe in stale],
+            ["DEMO PREASSIGNMENT READING", "DEMO SHARED STALE"],
+        )
 
     def test_inactive_probe_is_never_reported(self):
         inactive = self.make_probe("DEMO PROBE INACTIVE", channel=1, active=False)

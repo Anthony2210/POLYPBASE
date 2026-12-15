@@ -4,10 +4,16 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, localcontext
 
+from django.db.models import Q
 from django.utils import timezone
 
-from .models import Probe, TemperatureMeasurement
-from .probe_readings import _build_series, _number, _period_start, python_zone_average
+from .models import ProbeLocationAssignment, TemperatureMeasurement
+from .probe_readings import (
+    _build_series,
+    _number,
+    _period_start,
+    python_zone_average,
+)
 from .temperature_deviation import (
     TemperatureThresholds,
     deviation_level,
@@ -17,24 +23,32 @@ from .temperature_deviation import (
 SPARKLINE_BUCKET_MINUTES = 5
 
 
-def _zone_probes(zone_ids, organization_id):
+def _zone_assignments(zone_ids, organization_id, end):
     if not zone_ids:
         return []
     return list(
-        Probe.objects.filter(
+        ProbeLocationAssignment.objects.filter(
             thermal_zone_id__in=zone_ids,
-            organization_id=organization_id,
-        ).order_by("external_serial", "external_channel", "code")
+            probe__organization_id=organization_id,
+            valid_from__lte=end,
+        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=end))
+        .select_related("probe")
+        .order_by(
+            "thermal_zone_id",
+            "probe__external_serial",
+            "probe__external_channel",
+            "probe__code",
+        )
     )
 
 
-def _zone_raw_measurements(probe_ids, zone_ids, organization_id, start, end):
+def _raw_measurements(probe_ids, organization_id, start, end):
     if not probe_ids:
         return []
     return list(
         TemperatureMeasurement.objects.filter(
             probe_id__in=probe_ids,
-            probe__thermal_zone_id__in=zone_ids,
             probe__organization_id=organization_id,
             measured_at__gte=start,
             measured_at__lte=end,
@@ -89,20 +103,26 @@ def _zone_sparkline_series(tiers, resolution_minutes=SPARKLINE_BUCKET_MINUTES):
 
 
 def zone_thermal_monitoring(zone):
-    """Build chart and summary from one inclusive raw measurement snapshot.
+    """Build chart and summary from assignment-scoped raw readings.
 
     The window mean is the equal-weight mean of each contributing probe's
-    arithmetic mean over all its readings, with no time weighting. Deviation
-    subtracts the target from that unrounded mean. Decimal calculations use
-    60-digit precision; only output numbers round to two places (half up),
-    consistently with the historical chart. Min/max are real observations.
+    arithmetic mean over readings inside its active assignment interval, with
+    no time weighting. Deviation subtracts the target from that unrounded mean.
     """
     end = timezone.now()
     start = end - timedelta(hours=4)
-    probes = _zone_probes([zone.pk], zone.organization_id)
+    assignments = _zone_assignments([zone.pk], zone.organization_id, end)
+    probes = [assignment.probe for assignment in assignments]
+    valid_from_by_probe = {
+        assignment.probe_id: assignment.valid_from for assignment in assignments
+    }
     tiers = {probe.pk: ([], [], []) for probe in probes}
     # Materialize once: chart, sources, averages and metrics share these rows.
-    rows = _zone_raw_measurements(tiers, [zone.pk], zone.organization_id, start, end)
+    rows = [
+        row
+        for row in _raw_measurements(list(tiers), zone.organization_id, start, end)
+        if row[1] >= valid_from_by_probe.get(row[0], end)
+    ]
     for probe_id, measured_at, value in rows:
         tiers[probe_id][0].append((measured_at, value))
 
@@ -151,11 +171,10 @@ def zone_thermal_monitoring(zone):
 
 
 def zones_thermal_monitoring_batch(zones, organization):
-    """Build 4-hour summaries and sparklines for a batch of authorized zones.
+    """Build assignment-scoped 4-hour summaries and sparklines for zones.
 
-    Uses the same probe selection and equal-weight raw-reading rules as
-    ``zone_thermal_monitoring()``, in at most two queries for the entire batch.
-    Zones outside ``organization`` are ignored.
+    Reads assignments and raw measurements in two queries for the entire batch.
+    Shared probes contribute their readings independently to each assigned zone.
     """
     end = timezone.now()
     start = end - timedelta(hours=4)
@@ -176,24 +195,34 @@ def zones_thermal_monitoring_batch(zones, organization):
 
     thresholds = TemperatureThresholds.for_organization(organization)
     zone_ids = [zone.pk for zone in scoped_zones]
-    probes = _zone_probes(zone_ids, organization.pk)
-    probes_by_zone = defaultdict(list)
-    probe_ids = []
-    for probe in probes:
-        probes_by_zone[probe.thermal_zone_id].append(probe)
-        probe_ids.append(probe.pk)
+    assignments = _zone_assignments(zone_ids, organization.pk, end)
+    assignments_by_zone = defaultdict(list)
+    assignments_by_probe = defaultdict(list)
+    for assignment in assignments:
+        assignments_by_zone[assignment.thermal_zone_id].append(assignment)
+        assignments_by_probe[assignment.probe_id].append(
+            (assignment.thermal_zone_id, assignment.valid_from)
+        )
 
-    rows_by_probe = defaultdict(list)
-    for probe_id, measured_at, value in _zone_raw_measurements(
-        probe_ids, zone_ids, organization.pk, start, end
+    probe_ids = list(assignments_by_probe)
+    rows_by_zone_probe = defaultdict(list)
+    for probe_id, measured_at, value in _raw_measurements(
+        probe_ids, organization.pk, start, end
     ):
-        rows_by_probe[probe_id].append((measured_at, value))
+        for zone_id, valid_from in assignments_by_probe[probe_id]:
+            if measured_at >= valid_from:
+                rows_by_zone_probe[(zone_id, probe_id)].append((measured_at, value))
 
     zones_payload = {}
     for zone in scoped_zones:
+        zone_assignments = assignments_by_zone[zone.pk]
         tiers = {
-            probe.pk: (rows_by_probe[probe.pk], [], [])
-            for probe in probes_by_zone[zone.pk]
+            assignment.probe_id: (
+                rows_by_zone_probe[(zone.pk, assignment.probe_id)],
+                [],
+                [],
+            )
+            for assignment in zone_assignments
         }
         mean, _ = _window_mean(tiers)
         target = zone.target_temperature_c

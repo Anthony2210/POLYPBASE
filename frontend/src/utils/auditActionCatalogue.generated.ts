@@ -926,6 +926,54 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "probe_location_assignment_created",
+      "group": "environment",
+      "order": 15,
+      "sentence_key": "auditActionProbeLocationAssignmentCreatedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": true
+        }
+      },
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "probe_location_assignment_ended",
+      "group": "environment",
+      "order": 16,
+      "sentence_key": "auditActionProbeLocationAssignmentEndedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "probe": {
+          "type": "probe_code",
+          "required": true
+        },
+        "location": {
+          "type": "location",
+          "required": true
+        }
+      },
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "alert_resolved",
       "group": "environment",
       "order": 13,

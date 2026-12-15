@@ -35,6 +35,11 @@ from apps.cultures.dna_validation_api import (
     BoxDnaValidationRevokeAPIView,
 )
 from apps.cultures.history_preview_api import BoxHistoryPreviewAPIView
+from apps.measurements.probe_assignment_api import (
+    ProbeLocationAssignmentEndAPIView,
+    ThermalZoneProbeAssignmentsAPIView,
+    ThermalZoneProbeCandidatesAPIView,
+)
 from apps.measurements.probe_views import (
     ThermalZoneProbeReadingsAPIView,
     ThermalZoneThermalControlAPIView,
@@ -477,6 +482,21 @@ urlpatterns = [
         "thermal-zones/<int:pk>/probe-readings/",
         ThermalZoneProbeReadingsAPIView.as_view(),
         name="api_thermal_zone_probe_readings",
+    ),
+    path(
+        "thermal-zones/<int:pk>/probe-assignments/",
+        ThermalZoneProbeAssignmentsAPIView.as_view(),
+        name="api_thermal_zone_probe_assignments",
+    ),
+    path(
+        "thermal-zones/<int:pk>/probe-candidates/",
+        ThermalZoneProbeCandidatesAPIView.as_view(),
+        name="api_thermal_zone_probe_candidates",
+    ),
+    path(
+        "probe-assignments/<int:assignment_id>/end/",
+        ProbeLocationAssignmentEndAPIView.as_view(),
+        name="api_probe_assignment_end",
     ),
     path(
         "thermal-zones/<int:pk>/salinity/",

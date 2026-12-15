@@ -13,6 +13,7 @@ from apps.measurements.models import (
     DailyTemperature,
     Observation,
     Probe,
+    ProbeLocationAssignment,
     SalinityMeasurement,
     TemperatureMeasurement,
 )
@@ -49,6 +50,40 @@ class DemoSeedVolumeTests(TestCase):
     def test_zero_only_seeds_the_existing_small_demo(self):
         self.assertNotIn("Volume", self.seed("--volume", "0"))
         self.assertEqual(self.counts(), (6, 6, 6, 24, 2, 5, 5, 25, 25, 15))
+
+    def test_demo_probe_assignments_cover_synthetic_history_and_replay_idempotently(
+        self,
+    ):
+        self.seed("--volume", "1")
+
+        self.assertEqual(
+            ProbeLocationAssignment.objects.filter(valid_to__isnull=True).count(),
+            Probe.objects.count(),
+        )
+        assignment_state = []
+        for probe in Probe.objects.order_by("pk"):
+            assignment = ProbeLocationAssignment.objects.get(
+                probe=probe,
+                thermal_zone_id=probe.thermal_zone_id,
+                valid_to__isnull=True,
+            )
+            first_reading = (
+                probe.temperature_measurements.order_by("measured_at")
+                .values_list("measured_at", flat=True)
+                .first()
+            )
+            self.assertEqual(assignment.valid_from, first_reading)
+            assignment_state.append((assignment.pk, assignment.valid_from))
+
+        self.seed("--volume", "1")
+        self.assertEqual(
+            list(
+                ProbeLocationAssignment.objects.filter(valid_to__isnull=True)
+                .order_by("probe_id")
+                .values_list("pk", "valid_from")
+            ),
+            assignment_state,
+        )
 
     def test_invalid_volume_fails_before_writes(self):
         for value in ("-1", "501", "1.5"):
