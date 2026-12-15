@@ -115,14 +115,17 @@ export default function QrLabelModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      const dialog = dialogRef.current;
+      const dialogs = document.querySelectorAll(
+        '[role="dialog"][aria-modal="true"]',
+      );
+      if (!dialog || dialogs[dialogs.length - 1] !== dialog) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!preparingRef.current) onClose();
         return;
       }
       if (event.key !== 'Tab') return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
       const controls = Array.from(
         dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
       );

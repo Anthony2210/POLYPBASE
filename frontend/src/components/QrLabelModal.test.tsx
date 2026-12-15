@@ -161,6 +161,40 @@ describe('QrLabelModal', () => {
     );
   });
 
+  it('keeps Escape and Tab ownership in the nested print confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(printQrLabels).mockResolvedValueOnce({ status: 'prepared' });
+    const onClose = vi.fn();
+    const t = createTranslator('fr');
+    render(
+      <QrLabelModal
+        box={makeBox()}
+        labels={modalLabels(t)}
+        onAddToSelection={() => {}}
+        onClose={onClose}
+        onViewSelection={() => {}}
+        onConfirmPrintedLabels={vi.fn(async () => true)}
+        qrImageUrl="/boites/17/qr.svg"
+        selectedLabels={[]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Imprimer' }));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    const buttons = within(confirmation).getAllByRole('button');
+    buttons[buttons.length - 1].focus();
+    await user.tab();
+    expect(document.activeElement).toBe(buttons[0]);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Étiquette QR code' })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['cancelled', { status: 'cancelled' }],
     ['failed', { status: 'failed', reason: 'preparation' }],
