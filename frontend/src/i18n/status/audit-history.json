@@ -1772,9 +1772,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44"
     }
   },
   "auditActionTransferSourcePackageCreatedText": {
@@ -2474,9 +2473,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "178edf6a5869843ab7e9a7d89eee6a5fa490f3eb765fed7f477f07b97fdf3fb6",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "178edf6a5869843ab7e9a7d89eee6a5fa490f3eb765fed7f477f07b97fdf3fb6"
     }
   },
   "auditDescriptionTransferPrepared": {
@@ -2491,9 +2489,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "4aadb927c306100c5225f8fbc3d482a87076b276faa0339e9f3144b65b473fc5",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "4aadb927c306100c5225f8fbc3d482a87076b276faa0339e9f3144b65b473fc5"
     }
   },
   "auditDescriptionWeeklyExport": {
@@ -2719,9 +2716,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "c417cb88e3fdd02c335b9b4a6b8a34268d5636e897f5436d5394ed79378a2fd1",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "c417cb88e3fdd02c335b9b4a6b8a34268d5636e897f5436d5394ed79378a2fd1"
     }
   },
   "auditInlineBoxActivated": {
@@ -2889,9 +2885,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "b89bdb8a1460e25f296aaba532fc7f05b33eea0d6237a9017b2c22e8a01e4288",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "b89bdb8a1460e25f296aaba532fc7f05b33eea0d6237a9017b2c22e8a01e4288"
     }
   },
   "auditInlineTransferOut": {
@@ -2906,9 +2901,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "9610891ac80060106c46b9d9554817569e649b9fef13c705f497de650c7e3554",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "9610891ac80060106c46b9d9554817569e649b9fef13c705f497de650c7e3554"
     }
   },
   "auditJournalAllPeople": {
@@ -4151,9 +4145,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "5c76eff98235334ed02619487ddf86c54ca02910138a95a6f8ec99ec056c48f9",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "5c76eff98235334ed02619487ddf86c54ca02910138a95a6f8ec99ec056c48f9"
     }
   },
   "auditMetaType": {
@@ -5045,9 +5038,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "052971bfe727dd0679b6c8d7f47046f8625e2ed868713ddbb5b83a1429d61611",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "052971bfe727dd0679b6c8d7f47046f8625e2ed868713ddbb5b83a1429d61611"
     }
   },
   "auditSummaryTransferPrepared": {
@@ -5062,9 +5054,8 @@
       "reviewer": "english-reviewer"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "fb7460506d69c2de9b1691ce867fadc81d0d8eadcd4fdf1d9aab3ff8d2b4af44"
     }
   },
   "auditValueActive": {

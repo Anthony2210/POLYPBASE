@@ -599,7 +599,7 @@ export const auditHistory = {
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました。',
+    ja: '移管の準備が完了しました。',
   },
   auditActionTransferSourcePackageCreatedText: {
     fr: 'Dossier de transfert créé par la structure d’origine',
@@ -801,12 +801,12 @@ export const auditHistory = {
   auditDescriptionTransferImported: {
     fr: 'Transfert importé depuis {source}',
     en: 'Transfer imported from {source}',
-    ja: '{source}から移動データをインポート',
+    ja: '{source}から移管データをインポート',
   },
   auditDescriptionTransferPrepared: {
     fr: 'Transfert préparé : {code}',
     en: 'Transfer prepared: {code}',
-    ja: '移動の準備が完了：{code}',
+    ja: '移管の準備が完了：{code}',
   },
   auditDescriptionWeeklyExport: {
     fr: 'Export CSV hebdomadaire des relevés biologiques',
@@ -861,7 +861,7 @@ export const auditHistory = {
     en: 'Technical events',
     ja: '技術イベント',
   },
-  auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移動' },
+  auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移管' },
   auditInlineBoxActivated: {
     fr: '{box} activée',
     en: '{box} activated',
@@ -910,12 +910,12 @@ export const auditHistory = {
   auditInlineTransferImport: {
     fr: 'Transfert de {box} importé',
     en: 'Transfer of {box} imported',
-    ja: '{box}の移動データをインポート',
+    ja: '{box}の移管データをインポート',
   },
   auditInlineTransferOut: {
     fr: 'Transfert de {box} préparé',
     en: 'Transfer of {box} prepared',
-    ja: '{box}の移動準備完了',
+    ja: '{box}の移管準備完了',
   },
   auditJournalAllPeople: {
     fr: 'Toutes les personnes',
@@ -1205,7 +1205,7 @@ export const auditHistory = {
   auditMetaTransferId: {
     fr: 'Identifiant transfert',
     en: 'Transfer id',
-    ja: '移動記録ID',
+    ja: '移管記録ID',
   },
   auditMetaType: { fr: 'Type', en: 'Type', ja: '種類' },
   auditMetaUserId: {
@@ -1423,12 +1423,12 @@ export const auditHistory = {
   auditSummaryTransferImported: {
     fr: 'Transfert importé',
     en: 'Transfer imported',
-    ja: '移動データをインポート',
+    ja: '移管データをインポート',
   },
   auditSummaryTransferPrepared: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました',
+    ja: '移管の準備が完了しました',
   },
   auditValueActive: { fr: 'Active', en: 'Active', ja: '有効' },
   auditValueAdmin: { fr: 'Administrateur', en: 'Administrator', ja: '管理者' },
