@@ -292,7 +292,7 @@ test('reads the repository runtime Django PO inventory from HEAD and the worktre
     const pending = snapshot.get(key('À vérifier'));
     assert.ok(pending);
     assert.equal(pending.values.fr, undefined);
-    assert.equal(pending.values.en, 'Pending');
+    assert.equal(pending.values.en, 'Needs review');
     assert.equal(pending.path, catalogPath('en'));
     assert.equal(pending.line, pending.locations.en.line);
   }

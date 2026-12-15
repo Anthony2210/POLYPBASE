@@ -148,7 +148,7 @@ export const strainManagement = {
   },
   speciesStrainNoMeasurement: {
     fr: 'Aucun relevé',
-    en: 'No measurement',
+    en: 'No record',
     ja: '記録なし',
   },
   speciesStrainNoProvenance: {

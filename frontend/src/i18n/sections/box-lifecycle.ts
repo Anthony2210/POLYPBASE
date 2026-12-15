@@ -11,12 +11,12 @@ export const boxLifecycle = {
   },
   boxArchiveAction: {
     fr: 'Désactiver le suivi',
-    en: 'Disable tracking',
+    en: 'Deactivate tracking',
     ja: '管理を無効化',
   },
   boxArchiveForbidden: {
     fr: 'Seul un administrateur peut désactiver le suivi de cette boîte. Merci de contacter un administrateur.',
-    en: 'Only an administrator can disable tracking for this box. Please contact your administrator.',
+    en: 'Only an administrator can deactivate tracking for this box. Please contact your administrator.',
     ja: 'この容器の管理を無効化できるのは管理者のみです。管理者にお問い合わせください。',
   },
   boxLifecycleActiveWithoutLocationWarning: {
