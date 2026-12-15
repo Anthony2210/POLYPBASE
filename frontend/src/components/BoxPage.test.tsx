@@ -18,6 +18,7 @@ import type {
   BiologicalMeasurement,
   BoxDetail,
   BoxItem,
+  EditableMeasurement,
   ThermalZone,
   UserProfile,
 } from '../types';
@@ -174,6 +175,7 @@ async function renderBoxPageView({
   zones = [makeZone()],
   profile = makeProfile(),
   onCreateMeasurement = vi.fn(),
+  measurementPrefill = null,
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
   onOpenSpecies = vi.fn(),
@@ -183,6 +185,7 @@ async function renderBoxPageView({
   zones?: ThermalZone[];
   profile?: UserProfile;
   onCreateMeasurement?: ComponentProps<typeof BoxPage>['onCreateMeasurement'];
+  measurementPrefill?: EditableMeasurement | null;
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
   onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
@@ -215,7 +218,7 @@ async function renderBoxPageView({
         onDeactivateBox={onDeactivateBox}
         onReactivateBox={onReactivateBox}
         onLoadLineageGraph={vi.fn()}
-        measurementPrefill={null}
+        measurementPrefill={measurementPrefill}
         onMeasurementPrefillConsumed={vi.fn()}
         onOpenBox={vi.fn()}
         onOpenZone={vi.fn()}
@@ -337,6 +340,50 @@ it('keeps recorded movements hidden when the same box receives new chart data', 
     vi.unstubAllGlobals();
     history.mockRestore();
   }
+});
+
+it('opens the history correction editor with zero counts and empty optional values intact', async () => {
+  const t = createTranslator('fr');
+  const measurement = {
+    ...makeMeasurement(),
+    measured_on: '2026-12-14',
+  };
+  const prefill: EditableMeasurement = {
+    id: measurement.id,
+    box_id: 17,
+    box_code: 'ATL-AAU-1.001',
+    measured_on: measurement.measured_on,
+    polyp_count: 0,
+    ephyrae_count: 0,
+    salinity_psu: '',
+    notes: '',
+  };
+  await renderBoxPageView({
+    box: {
+      ...makeBoxDetail(),
+      latest_measurement: measurement,
+      biological_measurements: [measurement],
+    } as BoxDetail,
+    measurementPrefill: prefill,
+  });
+
+  await waitFor(() => {
+    expect(
+      (screen.getByLabelText(t('polypCountLabel')) as HTMLInputElement).value,
+    ).toBe('0');
+  });
+  expect(
+    (screen.getByLabelText(t('ephyraeCountLabel')) as HTMLInputElement).value,
+  ).toBe('0');
+  expect(
+    (screen.getByLabelText(t('salinityFull')) as HTMLInputElement).value,
+  ).toBe('');
+  expect(
+    (screen.getByLabelText(t('observation')) as HTMLTextAreaElement).value,
+  ).toBe('');
+  expect(
+    (screen.getByLabelText(t('measurementDate')) as HTMLInputElement).value,
+  ).toBe('2026-12-14');
 });
 
 describe('BoxPage header', () => {

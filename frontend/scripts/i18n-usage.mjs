@@ -54,7 +54,6 @@ export const usageExceptions = Object.freeze({
       'adminAuditAllFamilies',
       'adminAuditFilterDate',
       'adminAuditFilterFamily',
-      'auditCorrectMeasurement',
       'auditLinkedActionAuthor',
       'auditLinkedActionsEmpty',
       'auditLinkedActionsTitle',

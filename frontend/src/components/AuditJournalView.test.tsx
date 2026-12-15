@@ -179,6 +179,125 @@ describe('AuditJournalView', () => {
     expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
   });
 
+  it('offers correction only for rows carrying the scoped measurement handle', async () => {
+    const editableMeasurement = {
+      id: 12,
+      box_id: 9,
+      box_code: 'JRN-AAA-1.001',
+      measured_on: '2026-12-14',
+      polyp_count: 0,
+      ephyrae_count: 3,
+      salinity_psu: '',
+      notes: '',
+    };
+    const onEditMeasurement = vi.fn();
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ editable_measurement: editableMeasurement }),
+          makeEntry({
+            created_at: '2026-12-14T09:00:00+00:00',
+            action_code: 'biological_measurement_recorded',
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onEditMeasurement={onEditMeasurement}
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const actionTrigger = await screen.findByRole('button', {
+      name: 'Actions pour JRN-AAA-1.001',
+    });
+    expect(
+      screen.getAllByRole('button', { name: /Actions pour/ }),
+    ).toHaveLength(1);
+    fireEvent.click(actionTrigger);
+    fireEvent.click(
+      screen.getByRole('menuitem', {
+        name: tFr('auditCorrectMeasurement'),
+      }),
+    );
+
+    expect(onEditMeasurement).toHaveBeenCalledWith(editableMeasurement);
+    expect(editableMeasurement.polyp_count).toBe(0);
+    expect(editableMeasurement.salinity_psu).toBe('');
+    expect(editableMeasurement.notes).toBe('');
+  });
+
+  it('loads the updated journal when returning after a correction', async () => {
+    const editableMeasurement = {
+      id: 12,
+      box_id: 9,
+      box_code: 'JRN-AAA-1.001',
+      measured_on: '2026-12-14',
+      polyp_count: 3,
+      ephyrae_count: 0,
+      salinity_psu: '',
+      notes: '',
+    };
+    const onEditMeasurement = vi.fn();
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(
+        makeResponse({
+          results: [makeEntry({ editable_measurement: editableMeasurement })],
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeResponse({
+          results: [
+            makeEntry({
+              action_code: 'biological_measurement_corrected',
+              sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+              comparison: {
+                available: true,
+                before: { polypes: 3 },
+                after: { polypes: 0 },
+              },
+            }),
+          ],
+        }),
+      );
+    const viewProps = {
+      activeOrganizationId: 4,
+      mode: 'admin' as const,
+      onEditMeasurement,
+      onOpenBoxByCode: vi.fn(),
+      t: tFr,
+      timeZone: 'Europe/Paris',
+    };
+    const history = render(<AuditJournalView {...viewProps} />);
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Actions pour JRN-AAA-1.001',
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', {
+        name: tFr('auditCorrectMeasurement'),
+      }),
+    );
+    expect(onEditMeasurement).toHaveBeenCalledWith(editableMeasurement);
+
+    history.unmount();
+    render(<AuditJournalView {...viewProps} />);
+    expect(
+      await screen.findByRole('button', {
+        name: tFr('auditJournalComparisonToggle'),
+      }),
+    ).toBeTruthy();
+    expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
+  });
+
   it('groups rows by day in the display time zone', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({

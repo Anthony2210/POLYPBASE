@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { apiGet } from '../api/client';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import { getLanguageLocale, type Translator } from '../i18n';
+import type { EditableMeasurement } from '../types';
 import { auditActionCatalogue } from '../utils/auditActionCatalogue.generated';
 import {
   buildJournalQuery,
@@ -44,7 +45,9 @@ import {
   translateSafe,
 } from '../utils/auditJournal';
 import { followEntityLink } from '../utils/entityLink';
+import { fillTemplate } from '../utils/auditPresentation';
 import { getErrorMessage } from '../utils/errors';
+import { RowActionMenu } from './RowActionMenu';
 import styles from './AuditJournalView.module.css';
 import { EmptyState } from './states/EmptyState';
 import { InlineError } from './states/InlineError';
@@ -68,6 +71,7 @@ const SHORTCUT_ORDER: readonly JournalShortcut[] = [
 export type AuditJournalViewProps = {
   activeOrganizationId: number | null;
   mode: JournalMode;
+  onEditMeasurement?: (measurement: EditableMeasurement) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
   timeZone?: string;
@@ -218,6 +222,7 @@ function JournalRow({
   entry,
   locale,
   mode,
+  onEditMeasurement,
   onOpenBoxByCode,
   t,
   timeZone,
@@ -225,6 +230,7 @@ function JournalRow({
   entry: JournalEntry;
   locale: string;
   mode: JournalMode;
+  onEditMeasurement?: (measurement: EditableMeasurement) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
   timeZone: string;
@@ -232,6 +238,8 @@ function JournalRow({
   const [isExpanded, setIsExpanded] = useState(false);
   const panelId = useId();
   const isCorrection = entry.comparison !== null;
+  const editableMeasurement =
+    mode === 'admin' ? entry.editable_measurement : null;
   const detailEntries = Object.entries(entry.details);
   const hasFactsLine = Boolean(entry.location) || detailEntries.length > 0;
 
@@ -303,17 +311,39 @@ function JournalRow({
           ) : null}
         </div>
 
-        {isCorrection ? (
-          <button
-            type="button"
-            className={styles.expandButton}
-            aria-expanded={isExpanded}
-            aria-controls={panelId}
-            aria-label={t('auditJournalComparisonToggle')}
-            onClick={() => setIsExpanded((open) => !open)}
-          >
-            {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </button>
+        {editableMeasurement || isCorrection ? (
+          <div className={styles.rowActions}>
+            {editableMeasurement ? (
+              <RowActionMenu
+                actions={[
+                  {
+                    action: 'correct-measurement',
+                    label: t('auditCorrectMeasurement'),
+                  },
+                ]}
+                ariaLabel={fillTemplate(t('auditRowActions'), {
+                  target: editableMeasurement.box_code,
+                })}
+                onAction={() => onEditMeasurement?.(editableMeasurement)}
+              />
+            ) : null}
+            {isCorrection ? (
+              <button
+                type="button"
+                className={styles.expandButton}
+                aria-expanded={isExpanded}
+                aria-controls={panelId}
+                aria-label={t('auditJournalComparisonToggle')}
+                onClick={() => setIsExpanded((open) => !open)}
+              >
+                {isExpanded ? (
+                  <ChevronUp size={18} />
+                ) : (
+                  <ChevronDown size={18} />
+                )}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </article>
 
@@ -505,6 +535,7 @@ function TypeFilterDropdown({
 export default function AuditJournalView({
   activeOrganizationId,
   mode,
+  onEditMeasurement,
   onOpenBoxByCode,
   t,
   timeZone: explicitTimeZone,
@@ -965,6 +996,7 @@ export default function AuditJournalView({
                       entry={entry}
                       locale={locale}
                       mode={mode}
+                      onEditMeasurement={onEditMeasurement}
                       onOpenBoxByCode={onOpenBoxByCode}
                       t={t}
                       timeZone={responseTimeZone}

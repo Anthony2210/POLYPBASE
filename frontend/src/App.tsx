@@ -1792,6 +1792,11 @@ export default function App() {
     recentBoxLimit,
   ]);
 
+  function editMeasurementFromHistory(measurement: HistoryMeasurementPrefill) {
+    setMeasurementPrefill(measurement);
+    openBox(measurement.box_id, measurement.box_code);
+  }
+
   function openBoxByCode(code: string) {
     const knownBox = data.boxes.find((box) => box.global_code === code);
     if (knownBox) {
@@ -3739,6 +3744,7 @@ export default function App() {
                     onDeactivateBox={deactivateBox}
                     onQualifyBox={qualifyBox}
                     onReactivateBox={reactivateBox}
+                    onEditMeasurement={editMeasurementFromHistory}
                     onOpenBoxByCode={openBoxByCode}
                     onCreateBoxForStrain={
                       canCreateBox ? setAdminBoxStrainId : undefined

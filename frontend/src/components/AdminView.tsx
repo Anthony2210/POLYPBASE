@@ -21,6 +21,7 @@ import type {
   BoxInventoryBatchResult,
   BoxItem,
   BoxQualifyPayload,
+  EditableMeasurement,
   MembershipRole,
   NewMemberPayload,
   ResponsableRelinquishResponse,
@@ -937,6 +938,7 @@ export default function AdminView({
   onDeactivateBox,
   onQualifyBox,
   onReactivateBox,
+  onEditMeasurement,
   speciesTarget,
   speciesBoxTableVersion,
   onOpenSpecies,
@@ -994,6 +996,7 @@ export default function AdminView({
     boxId: number,
     payload: BoxActivatePayload,
   ) => Promise<void>;
+  onEditMeasurement: (measurement: EditableMeasurement) => void;
   t: Translator;
   zones: ThermalZone[];
 }) {
@@ -1099,6 +1102,7 @@ export default function AdminView({
             <AdminAuditSection
               activeOrganizationId={activeOrganizationId}
               key={activeOrganizationId}
+              onEditMeasurement={onEditMeasurement}
               onOpenBoxByCode={onOpenBoxByCode}
               t={t}
             />

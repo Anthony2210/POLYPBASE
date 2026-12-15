@@ -464,11 +464,12 @@ export default function BoxPage({
   // Only an untouched field is filled, so this never overwrites a reading the
   // technician typed, nor the value loaded when correcting a past measurement.
   useEffect(() => {
-    if (editingMeasurementId != null || !defaultSalinity) return;
+    if (measurementPrefill || editingMeasurementId != null || !defaultSalinity)
+      return;
     setForm((current) =>
       current.salinity ? current : { ...current, salinity: defaultSalinity },
     );
-  }, [defaultSalinity, editingMeasurementId]);
+  }, [defaultSalinity, editingMeasurementId, measurementPrefill]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Opening the tab drives lineage loading, not the loader's identity.
   useEffect(() => {
