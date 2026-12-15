@@ -315,13 +315,12 @@
   },
   "donationNotFound": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "aa375a66fd6c781662d86f6e7266a28c400bd6f72f6de666082283409e6d3759",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "a2339ce978971d7fc287f0e6c2c98eccb56664c562fcf611e0177f0cb7d2b2b6"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "aa375a66fd6c781662d86f6e7266a28c400bd6f72f6de666082283409e6d3759"
+      "source_sha256": "a2339ce978971d7fc287f0e6c2c98eccb56664c562fcf611e0177f0cb7d2b2b6"
     },
     "ja": {
       "status": "ai",
@@ -435,13 +434,12 @@
   },
   "donationSearch": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "8de9c8fe74d8feafe494c68f468238f502e3a1704f5976e62c1c041c961a88ef",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "bf0b908f29d6a0bdcc86e19dcb2d55c9a88e90f28c6d37e7f3066b5b1f550333"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "8de9c8fe74d8feafe494c68f468238f502e3a1704f5976e62c1c041c961a88ef"
+      "source_sha256": "bf0b908f29d6a0bdcc86e19dcb2d55c9a88e90f28c6d37e7f3066b5b1f550333"
     },
     "ja": {
       "status": "ai",
@@ -495,13 +493,12 @@
   },
   "donationSource": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "5b7e01d17b0f76906e6ddcc44e77f4b9e183654bf8484bcc0f26ffb2a3fd79bf",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "a83f72fd4056ba4372d4a270a518dc86f4b816c77921df2b2a02f374a2c3d56a"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "5b7e01d17b0f76906e6ddcc44e77f4b9e183654bf8484bcc0f26ffb2a3fd79bf"
+      "source_sha256": "a83f72fd4056ba4372d4a270a518dc86f4b816c77921df2b2a02f374a2c3d56a"
     },
     "ja": {
       "status": "ai",

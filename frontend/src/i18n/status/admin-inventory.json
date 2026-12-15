@@ -675,11 +675,11 @@
   "boxInventoryNoBoxesText": {
     "fr": {
       "status": "ai",
-      "source_sha256": "08a81736ca8485ae97b704f6046a07230092e9ece2cc7b19e62cdc0ae278c064"
+      "source_sha256": "a4c4a4a387daf998b76f20a04a5d838d67d306f600d09eb99e74c1bcd03fdac6"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "08a81736ca8485ae97b704f6046a07230092e9ece2cc7b19e62cdc0ae278c064"
+      "source_sha256": "a4c4a4a387daf998b76f20a04a5d838d67d306f600d09eb99e74c1bcd03fdac6"
     },
     "ja": {
       "status": "ai",
@@ -973,13 +973,12 @@
   },
   "boxInventorySummary": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "1283e52e82c9e25caacf6d7d85ee44801469e7d2499171ceb5d42aa5de67bfa8",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "2eb48aaf19d243e385f1020bdcecfea3eb5caff98865769b01ee7f357104f529"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "1283e52e82c9e25caacf6d7d85ee44801469e7d2499171ceb5d42aa5de67bfa8"
+      "source_sha256": "2eb48aaf19d243e385f1020bdcecfea3eb5caff98865769b01ee7f357104f529"
     },
     "ja": {
       "status": "ai",
