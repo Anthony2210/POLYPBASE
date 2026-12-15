@@ -632,15 +632,15 @@ class HistoryPreviewAPITests(TestCase):
             (preview_engine, "MAX_EVENT_COMPARISONS", "history_work_limit_exceeded"),
             (preview_engine, "MAX_ATTRIBUTION_WORK", "thermal_attribution_work_limit_exceeded"),
         )
+        probe = self.probe("overlapping-buckets", zone=self.b)
+        self.bucket(probe, at=self.moved_at)
+        self.bucket(probe, at=self.moved_at + timedelta(minutes=1))
         before = self.snapshot()
         for module, name, code in cases:
             for method in ("get", "post"):
                 with self.subTest(limit=name, method=method), patch.object(module, name, 0):
                     self.assertEqual(self.rejected(self.request(method), code),
                                      {"code": code, "rejected_operations": []})
-        probe = self.probe("overlapping-buckets", zone=self.b)
-        self.bucket(probe, at=self.moved_at)
-        self.bucket(probe, at=self.moved_at + timedelta(minutes=1))
         with patch.object(preview_engine, "MAX_STORAGE_OVERLAP_REFERENCES", 0):
             self.rejected(self.request(), "thermal_overlap_limit_exceeded")
         # Only the deliberately added fixture rows can have changed.
