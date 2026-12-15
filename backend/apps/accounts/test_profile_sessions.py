@@ -1,13 +1,21 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+
+from . import session_api
+from .models import AccountSession, AccountSessionInventory
+from .session_control import list_sessions
 
 
 class ProfileSessionsTests(TestCase):
@@ -35,6 +43,47 @@ class ProfileSessionsTests(TestCase):
         return self.client.post(
             reverse("api_profile_session_close", args=[session_id]),
             {"password": password},
+        )
+
+    def test_tracked_session_listing_uses_an_account_scoped_query(self):
+        self.client.get(reverse("api_profile"))
+        self.other_session.get(reverse("api_profile"))
+        foreign = Client()
+        foreign.force_login(self.foreign)
+        foreign.get(reverse("api_profile"))
+
+        AccountSessionInventory.objects.create(
+            user=self.user, legacy_sessions_scanned_at=timezone.now()
+        )
+        with CaptureQueriesContext(connection) as queries:
+            rows = list_sessions(self.user, self.client.session.session_key)
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(queries), 5)
+        session_query = queries[-1]["sql"]
+        self.assertIn("accounts_accountsession", session_query)
+        self.assertIn('accounts_accountsession"."user_id', session_query)
+        self.assertNotIn("IS NULL", session_query)
+        self.assertEqual(sum("django_session" in query["sql"] for query in queries), 1)
+
+    def test_first_inventory_scan_imports_legacy_alongside_tracked_sessions(self):
+        self.client.get(reverse("api_profile"))
+        self.other_session.get(reverse("api_profile"))
+        legacy = Client()
+        legacy.force_login(self.user)
+        legacy_key = legacy.session.session_key
+        # Simulate a live session from a pre-deployment worker with no metadata.
+        AccountSession.objects.filter(session_id=legacy_key).delete()
+
+        rows = list_sessions(self.user, self.client.session.session_key)
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(
+            AccountSession.objects.filter(
+                session_id=legacy_key, user=self.user
+            ).exists()
+        )
+        self.assertEqual(
+            len(list_sessions(self.user, self.client.session.session_key)), 3
         )
 
     def test_scoped_list_returns_only_safe_active_session_details(self):
@@ -127,6 +176,56 @@ class ProfileSessionsTests(TestCase):
             with self.assertRaisesMessage(RuntimeError, "audit unavailable"):
                 self.close(target["id"])
         self.assertTrue(Session.objects.filter(pk=key).exists())
+
+    def test_current_session_revoked_before_locked_recheck_returns_404_without_writes(
+        self,
+    ):
+        target = self.list()[1]
+        target_key = self.other_session.session.session_key
+        current_key = self.client.session.session_key
+        original_reserve = session_api.reserve_password_attempt
+
+        def revoke_current_during_request(client_ip, email):
+            retry = original_reserve(client_ip, email)
+            Session.objects.filter(pk=current_key).delete()
+            return retry
+
+        with patch(
+            "apps.accounts.session_api.reserve_password_attempt",
+            side_effect=revoke_current_during_request,
+        ):
+            response = self.close(target["id"])
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Session.objects.filter(pk=target_key).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(user=self.user, object_type="account").exists()
+        )
+        self.assertFalse(Session.objects.filter(pk=current_key).exists())
+
+    def test_password_changed_before_locked_recheck_returns_404_without_writes(self):
+        target = self.list()[1]
+        target_key = self.other_session.session.session_key
+        original_reserve = session_api.reserve_password_attempt
+
+        def change_password_during_request(client_ip, email):
+            retry = original_reserve(client_ip, email)
+            get_user_model().objects.filter(pk=self.user.pk).update(
+                password=make_password("changed-externally")
+            )
+            return retry
+
+        with patch(
+            "apps.accounts.session_api.reserve_password_attempt",
+            side_effect=change_password_during_request,
+        ):
+            response = self.close(target["id"])
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Session.objects.filter(pk=target_key).exists())
+        self.assertFalse(
+            AuditLog.objects.filter(user=self.user, object_type="account").exists()
+        )
 
     @override_settings(AUTH_LOGIN_CLIENT_MAX_FAILURES=2, AUTH_LOGIN_IP_MAX_FAILURES=10)
     def test_failed_confirmation_and_login_share_the_failure_budget(self):

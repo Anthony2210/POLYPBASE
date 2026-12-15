@@ -50,6 +50,28 @@ class ProfilePasswordTests(TestCase):
         client.force_login(self.user)
         self.assertEqual(client.post(self.link_url).status_code, 403)
 
+    def test_audit_failure_does_not_turn_accepted_link_request_into_error(self):
+        with (
+            patch(
+                "apps.accounts.api_views.queue_password_reset_email", return_value=True
+            ) as queue,
+            patch(
+                "apps.audit.writer.AuditLog.objects.create",
+                side_effect=RuntimeError("audit unavailable"),
+            ),
+            self.assertLogs("apps.accounts.api_views", level="ERROR") as logs,
+        ):
+            response = self.client.post(self.link_url)
+
+        self.assertEqual(response.status_code, 204)
+        queue.assert_called_once_with(self.user.email, account_id=self.user.pk)
+        self.assertTrue(
+            any(
+                "Accepted password-link audit write failed" in line
+                for line in logs.output
+            )
+        )
+
     def test_unavailable_link_requests_do_not_claim_success(self):
         with patch(
             "apps.accounts.api_views.queue_password_reset_email", return_value=False

@@ -4,10 +4,11 @@ from uuid import UUID
 
 from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.sessions.models import Session
-from django.db.models import Q
+from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from .models import AccountSession, AccountSessionInventory
 from .session_metadata import ACTIVITY, SIGN_IN, session_time
 
 
@@ -30,13 +31,47 @@ def has_live_session(user, key):
     return row is not None and valid_session(row.get_decoded(), user)
 
 
+def _enroll_legacy_sessions(user):
+    """Import pre-metadata sessions once, without retaining credentials or UA."""
+    with transaction.atomic():
+        inventory, _created = AccountSessionInventory.objects.get_or_create(user=user)
+        inventory = AccountSessionInventory.objects.select_for_update().get(
+            pk=inventory.pk
+        )
+        if inventory.legacy_sessions_scanned_at is not None:
+            return
+
+        now = timezone.now()
+        imported = []
+        untracked = Session.objects.filter(
+            accountsession__isnull=True, expire_date__gt=now
+        ).iterator(chunk_size=100)
+        for session in untracked:
+            data = session.get_decoded()
+            if not owns_session(data, user):
+                continue
+            imported.append(
+                AccountSession(
+                    user=user,
+                    session_id=session.pk,
+                    device="unknown",
+                    browser=None,
+                    os=None,
+                    signed_in_at=session_time(data.get(SIGN_IN)),
+                    last_activity_at=session_time(data.get(ACTIVITY)) or now,
+                )
+            )
+        AccountSession.objects.bulk_create(imported, ignore_conflicts=True)
+        inventory.legacy_sessions_scanned_at = now
+        inventory.save(update_fields=["legacy_sessions_scanned_at"])
+
+
 def account_sessions(user):
-    """Yield the account's live session rows, including untracked pre-deploy sessions."""
-    candidates = (
-        Session.objects.filter(expire_date__gt=timezone.now())
-        .filter(Q(accountsession__user=user) | Q(accountsession__isnull=True))
-        .select_related("accountsession")
-    )
+    """Yield this user's tracked live sessions after one-time legacy enrollment."""
+    _enroll_legacy_sessions(user)
+    candidates = Session.objects.filter(
+        accountsession__user=user, expire_date__gt=timezone.now()
+    ).select_related("accountsession")
     for session in candidates.iterator(chunk_size=100):
         data = session.get_decoded()
         if owns_session(data, user):

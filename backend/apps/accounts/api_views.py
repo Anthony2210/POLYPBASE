@@ -65,6 +65,7 @@ from apps.audit.zone_projection import project_audit_zone_visibility
 from apps.organizations.models import Organization
 
 from . import invitations
+from .auth_responses import canonical_email, normalize_email, too_many_attempts
 from .identity import serialize_user_identity
 from .invitations import (
     INVITATION_STATUS_EXPIRED,
@@ -101,54 +102,9 @@ from .tokens import (
 logger = logging.getLogger(__name__)
 
 
-EMAIL_LOCAL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$")
-EMAIL_DOMAIN_PATTERN = re.compile(
-    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
-)
-
-
-def _ascii_lower(value):
-    return str(value or "").translate(
-        str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
-    )
-
-
-def _canonical_email(value):
-    candidate = str(value or "").strip()
-    if candidate.count("@") != 1:
-        return None
-    local, domain = candidate.split("@")
-    local = _ascii_lower(local)
-    if (
-        not local
-        or local.startswith(".")
-        or local.endswith(".")
-        or ".." in local
-        or not local.isascii()
-        or not EMAIL_LOCAL_PATTERN.fullmatch(local)
-    ):
-        return None
-    try:
-        ascii_domain = domain.encode("idna").decode("ascii").lower()
-    except UnicodeError:
-        return None
-    if not EMAIL_DOMAIN_PATTERN.fullmatch(ascii_domain):
-        return None
-    canonical = f"{local}@{ascii_domain}"
-    return canonical if len(canonical) <= 254 else None
-
-
-def normalize_email(value):
-    """Normalize an email identity, preserving invalid input for safe lookup."""
-    candidate = str(value or "").strip()
-    canonical = _canonical_email(candidate)
-    return canonical if canonical is not None else _ascii_lower(candidate)
-
-
 def validate_email_identity(value):
     """Validate and canonicalize the Polypbase email identity domain."""
-    email = _canonical_email(value)
+    email = canonical_email(value)
     if email is None:
         raise ValidationError("Enter a valid email address.")
     return email
@@ -177,15 +133,6 @@ class InvitationConflict(APIException):
 
     def __init__(self, detail, *, error_code):
         super().__init__({"detail": detail, "code": error_code})
-
-
-def _too_many_attempts(retry_seconds):
-    response = Response(
-        {"detail": _("Trop de tentatives. Réessayez plus tard.")},
-        status=status.HTTP_429_TOO_MANY_REQUESTS,
-    )
-    response["Retry-After"] = str(max(1, retry_seconds))
-    return response
 
 
 def _service_unavailable():
@@ -246,7 +193,7 @@ class SessionLoginAPIView(APIView):
 
         retry_seconds = reserve_password_attempt(client_ip, email)
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
 
         user_model = get_user_model()
         matching_accounts = (
@@ -268,7 +215,7 @@ class SessionLoginAPIView(APIView):
             _record_failed_login(account=account, email=email, client_ip=client_ip)
             retry_seconds = finish_password_attempt(client_ip, email, success=False)
             if retry_seconds:
-                return _too_many_attempts(retry_seconds)
+                return too_many_attempts(retry_seconds)
             return Response(
                 {"detail": "Invalid credentials."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -326,7 +273,7 @@ class PasswordResetRequestAPIView(APIView):
             password_reset_ip_policy(),
         )
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
         if email:
             # Same throttle work for known and unknown addresses: the account
             # scope is keyed by the submitted address itself.
@@ -336,7 +283,7 @@ class PasswordResetRequestAPIView(APIView):
                 password_reset_account_policy(),
             )
             if retry_seconds:
-                return _too_many_attempts(retry_seconds)
+                return too_many_attempts(retry_seconds)
 
         if email and settings.EMAIL_DELIVERY_ENABLED:
             # Queue admission happens before any account-dependent work and the
@@ -367,7 +314,14 @@ class ProfilePasswordLinkAPIView(APIView):
             request, normalize_email(request.user.email), account_id=request.user.pk
         )
         if response.status_code == status.HTTP_204_NO_CONTENT:
-            write_account_security_action("password_link_requested", actor=request.user)
+            # Queue admission already returned success; a later audit failure
+            # cannot safely turn this into an error that encourages resending.
+            try:
+                write_account_security_action(
+                    "password_link_requested", actor=request.user
+                )
+            except Exception:
+                logger.exception("Accepted password-link audit write failed")
         return response
 
 

@@ -168,6 +168,13 @@ class AccountSession(models.Model):
     last_activity_at = models.DateTimeField()
 
 
+class AccountSessionInventory(models.Model):
+    """One-time marker for importing live sessions predating metadata tracking."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    legacy_sessions_scanned_at = models.DateTimeField(null=True, blank=True)
+
+
 class AuthenticationThrottle(models.Model):
     """Shared authentication counters used by every application worker."""
 

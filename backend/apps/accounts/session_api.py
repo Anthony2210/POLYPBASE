@@ -5,7 +5,6 @@ from django.contrib.auth.hashers import check_password
 
 from django.db import transaction
 from django.http import Http404
-
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -15,7 +14,7 @@ from rest_framework.views import APIView
 
 from apps.audit.writer import write_account_security_action
 
-from .api_views import _too_many_attempts, normalize_email
+from .auth_responses import normalize_email, too_many_attempts
 from .session_control import (
     has_live_session,
     list_sessions,
@@ -49,7 +48,7 @@ class ProfileSessionCloseAPIView(APIView):
         email = normalize_email(user.email)
         retry_seconds = reserve_password_attempt(client_ip, email)
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
 
         # No setter: password verification must not change the stored hash.
         verified = check_password(
@@ -57,7 +56,7 @@ class ProfileSessionCloseAPIView(APIView):
         )
         retry_seconds = finish_password_attempt(client_ip, email, success=verified)
         if retry_seconds:
-            return _too_many_attempts(retry_seconds)
+            return too_many_attempts(retry_seconds)
         if not verified:
             return Response(status=status.HTTP_400_BAD_REQUEST)
 
@@ -77,6 +76,9 @@ class ProfileSessionCloseAPIView(APIView):
                 or locked.password != user.password
                 or not has_live_session(locked, current_key)
             ):
+                # SessionMiddleware must not recreate or refresh a credential
+                # that another request revoked while this request was running.
+                request.session.modified = False
                 raise Http404
 
             if session_id is None:
