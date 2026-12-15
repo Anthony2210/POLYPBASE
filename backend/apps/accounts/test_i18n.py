@@ -34,6 +34,10 @@ PRIVACY_IDENTITIES = (
     "Ces données servent à exécuter le service de suivi de collection, sécuriser l'accès aux informations, produire des exports scientifiques ou réglementaires et conserver l'historique nécessaire à l'exploitation du laboratoire.",
     "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de son organisation. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection.",
 )
+PRIVACY_FR_TRANSLATIONS = {
+    "Identité de compte : nom complet, adresse email, rôle et organisation.": "Identité de compte : nom complet, adresse email, rôle et structure.",
+    "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de son organisation. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection.": "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de sa structure. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection.",
+}
 DATE_MESSAGES = (
     "Use YYYY-MM-DD format.",
     "End must be on or after start.",
@@ -65,7 +69,9 @@ class BackendI18nTests(SimpleTestCase):
                     with self.subTest(language=language, msgid=msgid):
                         value = translation.gettext(msgid)
                         if language == "fr":
-                            self.assertEqual(value, msgid)
+                            self.assertEqual(
+                                value, PRIVACY_FR_TRANSLATIONS.get(msgid, msgid)
+                            )
                         else:
                             self.assertNotEqual(value, msgid)
                             self.assertTrue(value.strip())

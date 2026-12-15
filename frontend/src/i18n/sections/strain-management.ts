@@ -229,7 +229,7 @@ export const strainManagement = {
     ja: 'この採集地を使用',
   },
   strainAcquisitionDonation: {
-    fr: 'Don d’une autre institution',
+    fr: 'Don d’une autre structure',
     en: 'Donation from another institution',
     ja: '他機関からの提供',
   },
@@ -319,7 +319,7 @@ export const strainManagement = {
     ja: '国を選択してください。',
   },
   strainDonorInstitution: {
-    fr: 'Institution donatrice',
+    fr: 'Structure donatrice',
     en: 'Donor institution',
     ja: '提供元の機関',
   },

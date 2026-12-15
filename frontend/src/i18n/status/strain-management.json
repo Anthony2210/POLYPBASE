@@ -433,7 +433,6 @@
       "source_sha256": "dd1265cbfd451b668dd991bb3723f2ff447069ce44ae130ee249514ad5be3732"
     }
   },
-
   "speciesStrainNoLocations": {
     "fr": {
       "status": "validated",
@@ -568,7 +567,6 @@
       "source_sha256": "1188f4614da7c1704c512d2f37d73146125f327bf1dd12be2edc55b6fbabb050"
     }
   },
-
   "speciesStrainOriginReproduction": {
     "fr": {
       "status": "validated",
@@ -705,13 +703,12 @@
   },
   "strainAcquisitionDonation": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "12061aee6ecbbdaf69f5d9296a57bad0cb2ba752a8b0957ab3e7488723ca2673",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "cc6f8cb212ef8f6eccf92a525ca8e8fd17d6af13fb3af06c21924ca939bba661"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "12061aee6ecbbdaf69f5d9296a57bad0cb2ba752a8b0957ab3e7488723ca2673"
+      "source_sha256": "cc6f8cb212ef8f6eccf92a525ca8e8fd17d6af13fb3af06c21924ca939bba661"
     },
     "ja": {
       "status": "ai",
@@ -975,13 +972,12 @@
   },
   "strainDonorInstitution": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "5245ac7157995664fbd0dccf676bf858cb746527fdb4f186bd6e5cad3b8ff2e2",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "01f3b3c4bbae25c8929bdeeb26ebef1dd63fb4a52aefc84c0b19033c020f3436"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "5245ac7157995664fbd0dccf676bf858cb746527fdb4f186bd6e5cad3b8ff2e2"
+      "source_sha256": "01f3b3c4bbae25c8929bdeeb26ebef1dd63fb4a52aefc84c0b19033c020f3436"
     },
     "ja": {
       "status": "ai",

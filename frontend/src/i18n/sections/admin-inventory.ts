@@ -200,7 +200,7 @@ export const adminInventory = {
     ja: 'ヶ月',
   },
   boxInventoryNoBoxesText: {
-    fr: 'Aucune boîte n’est encore enregistrée dans cette institution.',
+    fr: 'Aucune boîte n’est encore enregistrée dans cette structure.',
     en: 'No box is recorded in this institution yet.',
     ja: 'この機関にはまだ容器が登録されていません。',
   },
@@ -290,7 +290,7 @@ export const adminInventory = {
     ja: 'この提案の理由',
   },
   boxInventorySummary: {
-    fr: 'Inventaire de l’aquarium',
+    fr: 'Inventaire de la structure',
     en: 'Institution inventory',
     ja: '機関の容器一覧',
   },

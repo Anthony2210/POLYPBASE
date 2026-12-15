@@ -49,7 +49,7 @@ const sections = [
     path: 'history',
     label: 'Historique',
     id: 'admin-history',
-    heading: "Actions de l'institution",
+    heading: 'Actions de la structure',
   },
 ];
 const href = (section) => `/administration/${section.path}`;
