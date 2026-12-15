@@ -19,7 +19,6 @@ import {
   DEFAULT_JOURNAL_FILTERS,
   formatJournalDateTime,
   formatJournalScalar,
-  formatJournalSummary,
   formatJournalTime,
   getBrowserTimeZone,
   getJournalEntryKey,
@@ -133,7 +132,7 @@ export function JournalSentence({
     return (
       <>
         <a
-          className={`${styles.boxLink} entity-link`}
+          className={compact ? `${styles.boxLink} entity-link` : styles.boxLink}
           href={box.href}
           onClick={(event) =>
             followEntityLink(event, () => onOpenBoxByCode(box.code))
@@ -257,29 +256,62 @@ function JournalRow({
   const isCorrection = entry.comparison !== null;
   const editableMeasurement =
     mode === 'admin' ? entry.editable_measurement : null;
+  const author = mode === 'admin' ? resolveJournalPerson(entry.person, t) : '';
   const detailEntries = Object.entries(entry.details);
-  const hasFactsLine = Boolean(entry.location) || detailEntries.length > 0;
+  const inlineFacts: Array<
+    | { key: string; kind: 'location'; text: string }
+    | {
+        key: string;
+        kind: 'detail';
+        field: string;
+        value: JournalEntry['details'][string];
+      }
+  > = [
+    ...(entry.location
+      ? [
+          {
+            key: '__location__',
+            kind: 'location' as const,
+            text: entry.location,
+          },
+        ]
+      : []),
+    ...detailEntries.map(([field, value]) => ({
+      key: field,
+      kind: 'detail' as const,
+      field,
+      value,
+    })),
+  ];
 
   return (
-    <li className={styles.rowItem}>
-      <article className={styles.row}>
-        <div className={styles.rowMeta}>
-          <time
-            className={styles.time}
-            dateTime={entry.created_at}
-            title={formatJournalDateTime(entry.created_at, timeZone, locale)}
-          >
-            {formatJournalTime(entry.created_at, timeZone, locale)}
-          </time>
-          {mode === 'admin' ? (
-            <span className={styles.author}>
-              {resolveJournalPerson(entry.person, t)}
-            </span>
-          ) : null}
-        </div>
+    <li
+      className={`admin-audit-entry${isExpanded ? ' is-expanded' : ''}`}
+      data-family={entry.group}
+    >
+      <article
+        className={
+          mode === 'admin'
+            ? 'admin-audit-row'
+            : `admin-audit-row ${styles.rowPersonal}`
+        }
+      >
+        <time
+          className="admin-audit-time"
+          dateTime={entry.created_at}
+          title={formatJournalDateTime(entry.created_at, timeZone, locale)}
+        >
+          {formatJournalTime(entry.created_at, timeZone, locale)}
+        </time>
 
-        <div className={styles.rowMain}>
-          <p className={styles.sentence}>
+        {mode === 'admin' ? (
+          <strong className="admin-audit-author" title={author}>
+            {author}
+          </strong>
+        ) : null}
+
+        <div className="admin-audit-main">
+          <p className="admin-audit-summary">
             <JournalSentence
               entry={entry}
               onOpenBoxByCode={onOpenBoxByCode}
@@ -297,84 +329,91 @@ function JournalRow({
             ) : null}
           </p>
 
-          {hasFactsLine ? (
-            <div className={styles.factsLine}>
-              {entry.location ? (
-                <span className={styles.factItem}>
-                  <span className={styles.factValue}>{entry.location}</span>
-                </span>
-              ) : null}
-              {detailEntries.map(([field, value]) => {
+          {inlineFacts.length > 0 ? (
+            <p className={styles.inlineSummary}>
+              {inlineFacts.map((fact, index) => {
+                if (fact.kind === 'location') {
+                  return (
+                    <span className={styles.inlineItem} key={fact.key}>
+                      {index > 0 ? (
+                        <span
+                          className={styles.inlineSeparator}
+                          aria-hidden="true"
+                        >
+                          /
+                        </span>
+                      ) : null}
+                      <span className={styles.inlineLabel}>{fact.text}</span>
+                    </span>
+                  );
+                }
                 const omitLabel = shouldOmitJournalFieldLabel(
                   entry.action_code,
-                  field,
+                  fact.field,
                 );
                 return (
-                  <span className={styles.factItem} key={field}>
-                    {!omitLabel ? (
-                      <span className={styles.factLabel}>
-                        {getJournalFieldLabel(field, t)}
-                        {t.language === 'fr'
-                          ? '\u00a0:'
-                          : t.language === 'ja'
-                            ? '：'
-                            : ':'}
+                  <span className={styles.inlineItem} key={fact.key}>
+                    {index > 0 ? (
+                      <span
+                        className={styles.inlineSeparator}
+                        aria-hidden="true"
+                      >
+                        /
                       </span>
                     ) : null}
-                    {isJournalChangePair(value) ? (
+                    {!omitLabel ? (
+                      <span className={styles.inlineLabel}>
+                        {getJournalFieldLabel(fact.field, t)}{' '}
+                      </span>
+                    ) : null}
+                    {isJournalChangePair(fact.value) ? (
                       <ChangePair
-                        field={field}
-                        before={value.before}
-                        after={value.after}
+                        field={fact.field}
+                        before={fact.value.before}
+                        after={fact.value.after}
                         locale={locale}
                         t={t}
                       />
                     ) : (
-                      <span className={styles.factValue}>
-                        {formatJournalScalar(field, value, locale, t)}
+                      <span className={styles.inlineValue}>
+                        {formatJournalScalar(fact.field, fact.value, locale, t)}
                       </span>
                     )}
                   </span>
                 );
               })}
-            </div>
+            </p>
           ) : null}
         </div>
 
-        {(editableMeasurement && onEditMeasurement) || isCorrection ? (
-          <div className={styles.rowActions}>
-            {editableMeasurement && onEditMeasurement ? (
-              <RowActionMenu
-                actions={[
-                  {
-                    action: 'correct-measurement',
-                    label: t('auditCorrectMeasurement'),
-                  },
-                ]}
-                ariaLabel={fillTemplate(t('auditRowActions'), {
-                  target: editableMeasurement.box_code,
-                })}
-                onAction={() => onEditMeasurement(editableMeasurement)}
-              />
-            ) : null}
-            {isCorrection ? (
-              <button
-                type="button"
-                className={styles.expandButton}
-                aria-expanded={isExpanded}
-                aria-controls={panelId}
-                aria-label={t('auditJournalComparisonToggle')}
-                onClick={() => setIsExpanded((open) => !open)}
-              >
-                {isExpanded ? (
-                  <ChevronUp size={18} />
-                ) : (
-                  <ChevronDown size={18} />
-                )}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="admin-audit-row-actions">
+          {editableMeasurement && onEditMeasurement ? (
+            <RowActionMenu
+              actions={[
+                {
+                  action: 'correct-measurement',
+                  label: t('auditCorrectMeasurement'),
+                },
+              ]}
+              ariaLabel={fillTemplate(t('auditRowActions'), {
+                target: editableMeasurement.box_code,
+              })}
+              onAction={() => onEditMeasurement(editableMeasurement)}
+            />
+          ) : null}
+          {isCorrection ? (
+            <button
+              type="button"
+              className={styles.expandButton}
+              aria-expanded={isExpanded}
+              aria-controls={panelId}
+              aria-label={t('auditJournalComparisonToggle')}
+              onClick={() => setIsExpanded((open) => !open)}
+            >
+              {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+          ) : null}
+        </div>
       </article>
 
       {isCorrection && isExpanded && entry.comparison ? (
@@ -415,6 +454,51 @@ function TypeFilterDropdown({
   }, []);
   const { anchorRef, panelRef, position, id } =
     useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'start');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    function getFocusableElements(): HTMLElement[] {
+      if (!panel) return [];
+      return Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+    }
+
+    const focusables = getFocusableElements();
+    (focusables[0] ?? panel).focus({ preventScroll: true });
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Tab') return;
+      const items = getFocusableElements();
+      if (items.length === 0) {
+        event.preventDefault();
+        panel?.focus({ preventScroll: true });
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !panel?.contains(active)) {
+          event.preventDefault();
+          last.focus({ preventScroll: true });
+        }
+      } else if (active === last || !panel?.contains(active)) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    }
+
+    panel.addEventListener('keydown', handleKeyDown);
+    return () => {
+      panel.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, panelRef]);
 
   const groupedTypes = useMemo(() => {
     const groups = new Map<string, JournalTypeOption[]>();
@@ -473,6 +557,7 @@ function TypeFilterDropdown({
               className={`${styles.typePopover} anchored-popover`}
               role="dialog"
               aria-label={t('auditMetaType')}
+              tabIndex={-1}
               style={{
                 top: position.top,
                 left: position.left,
@@ -585,13 +670,6 @@ export default function AuditJournalView({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [loadedPeriod, setLoadedPeriod] = useState<
-    Pick<JournalFilters, 'period' | 'from' | 'to'>
-  >({
-    period: DEFAULT_JOURNAL_FILTERS.period,
-    from: DEFAULT_JOURNAL_FILTERS.from,
-    to: DEFAULT_JOURNAL_FILTERS.to,
-  });
   const [typeOptions, setTypeOptions] = useState<JournalTypeOption[]>([]);
   const [peopleOptions, setPeopleOptions] = useState<JournalPersonOption[]>([]);
   const [shortcuts, setShortcuts] =
@@ -621,11 +699,6 @@ export default function AuditJournalView({
       requestGeneration.current += 1;
       setEntries([]);
       setTotalCount(0);
-      setLoadedPeriod({
-        period: DEFAULT_JOURNAL_FILTERS.period,
-        from: DEFAULT_JOURNAL_FILTERS.from,
-        to: DEFAULT_JOURNAL_FILTERS.to,
-      });
       setTypeOptions([]);
       setPeopleOptions([]);
       setHasMore(false);
@@ -701,6 +774,8 @@ export default function AuditJournalView({
       return;
     }
     if (customRangeIncomplete) {
+      requestGeneration.current += 1;
+      setIsLoading(false);
       return;
     }
 
@@ -724,11 +799,6 @@ export default function AuditJournalView({
         }
         setEntries(response.results);
         setTotalCount(response.total_count ?? response.results.length);
-        setLoadedPeriod({
-          period: effectiveFilters.period,
-          from: effectiveFilters.from,
-          to: effectiveFilters.to,
-        });
         setTypeOptions(response.types ?? []);
         setShortcuts(
           response.shortcuts?.length ? response.shortcuts : SHORTCUT_ORDER,
@@ -836,17 +906,6 @@ export default function AuditJournalView({
     () => groupJournalEntriesByDay(entries, responseTimeZone, locale, t),
     [entries, responseTimeZone, locale, t],
   );
-  const summaryLine = useMemo(
-    () =>
-      formatJournalSummary({
-        totalCount,
-        filters: loadedPeriod,
-        timeZone: responseTimeZone,
-        locale,
-        t,
-      }),
-    [loadedPeriod, locale, responseTimeZone, t, totalCount],
-  );
   const periodLabels: Record<JournalPeriod, string> = {
     '7d': t('probePeriodLast7Days'),
     '30d': t('probePeriod_30d'),
@@ -859,6 +918,7 @@ export default function AuditJournalView({
   const filtersActive = hasActiveJournalFilters(filters, mode);
   const isInitialLoading = isLoading && !hasLoadedOnce;
   const isRefreshing = isLoading && hasLoadedOnce;
+  const dayListClass = `admin-audit-list ${styles.dayList}`;
 
   return (
     <div className={styles.root}>
@@ -1046,10 +1106,6 @@ export default function AuditJournalView({
         </div>
       </FilterBar>
 
-      {hasLoadedOnce && !isInitialLoading && !(error && !hasLoadedOnce) ? (
-        <p className={styles.summaryLine}>{summaryLine}</p>
-      ) : null}
-
       {error && hasLoadedOnce && lastLoadedAt ? (
         <StaleDataBanner
           updatedAt={lastLoadedAt}
@@ -1075,9 +1131,9 @@ export default function AuditJournalView({
           isRefreshing={isRefreshing}
           label={t('auditJournalRefreshing')}
         >
-          <div className={styles.stream}>
+          <div className="admin-audit-stream">
             {dayGroups.map((group) => (
-              <section className={styles.dayGroup} key={group.key}>
+              <section className="admin-audit-day-group" key={group.key}>
                 <h3 className={styles.dayHeading}>
                   <span>{group.label}</span>
                   <span className={styles.dayCount}>
@@ -1090,7 +1146,7 @@ export default function AuditJournalView({
                   </span>
                 </h3>
                 {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
-                <ul className={styles.dayList} role="list">
+                <ul className={dayListClass} role="list">
                   {group.entries.map((entry, index) => (
                     <JournalRow
                       key={getJournalEntryKey(entry, index)}
