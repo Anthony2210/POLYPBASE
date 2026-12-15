@@ -2444,6 +2444,33 @@
       }
     },
     {
+      "id": "label-never-printed",
+      "domain": "labels",
+      "fr": "Jamais imprimée",
+      "en": "Never printed",
+      "ja": "未印刷",
+      "context": "The reason displayed when a box has no user-confirmed label print.",
+      "usage": "Use as the label-list reason for a box that has never been confirmed as printed.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456",
+          "text_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456",
+          "text_sha256": "42a4a9bc2569810098a4714abb1878689010b6b9f113d5bb9a685ab564ffd715"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "42a4a9bc2569810098a4714abb1878689010b6b9f113d5bb9a685ab564ffd715",
+          "text_sha256": "443c1b5cef091363db78c71bae00be90b7d09e9e6c8ba1332b2925c21088863f"
+        }
+      }
+    },
+    {
       "id": "box-label",
       "domain": "labels",
       "fr": "Étiquette QR code",

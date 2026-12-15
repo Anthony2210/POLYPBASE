@@ -35,7 +35,7 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   qrLabelNoResultsToAdd: string;
   qrLabelToPrintFilter: (count: number) => string;
   qrLabelReasonCodeChanged: string;
-  qrLabelReasonNewBox: string;
+  qrLabelReasonNeverPrinted: string;
   qrLabelReasonSpeciesChanged: string;
   qrLabelReasonStrainNameChanged: string;
   labelPrintConfirmation: () => {
@@ -626,7 +626,7 @@ function getLabelPrintReason(
 ) {
   switch (reason) {
     case 'new_box':
-      return labels.qrLabelReasonNewBox;
+      return labels.qrLabelReasonNeverPrinted;
     case 'code_changed':
       return labels.qrLabelReasonCodeChanged;
     case 'species_changed':

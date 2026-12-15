@@ -244,7 +244,7 @@ describe('LabelsView toolbar', () => {
       screen.getByRole('button', { name: /Aurelia aurita/ }),
     );
 
-    expect(screen.getByText('Nouvelle boîte')).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText('Jamais imprimée')).toBeInstanceOf(HTMLElement);
     expect(screen.getByText('Code changé')).toBeInstanceOf(HTMLElement);
     expect(screen.queryByText('Demo strain 3')).toBeNull();
   });

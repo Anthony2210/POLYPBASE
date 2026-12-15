@@ -135,7 +135,7 @@ def confirm_box_labels_printed(*, organization, actor, request_id, box_ids):
                 merged_into__isnull=True,
                 pk__in=ordered_ids,
             )
-            .select_for_update()
+            .select_for_update(of=("self",))
             .select_related("strain__species")
             .order_by("pk")
         )

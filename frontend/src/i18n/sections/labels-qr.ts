@@ -141,6 +141,11 @@ export const labelsQr = {
     en: 'The QR code could not be retrieved. Try again.',
     ja: 'QRコードを取得できませんでした。もう一度お試しください。',
   },
+  qrLabelReasonNeverPrinted: {
+    fr: 'Jamais imprimée',
+    en: 'Never printed',
+    ja: '未印刷',
+  },
   qrLabelReasonCodeChanged: {
     fr: 'Code changé',
     en: 'Code changed',

@@ -442,6 +442,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "qrLabelReasonNeverPrinted": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "42a4a9bc2569810098a4714abb1878689010b6b9f113d5bb9a685ab564ffd715"
+    }
+  },
   "qrLabelReasonCodeChanged": {
     "fr": {
       "status": "ai",

@@ -120,7 +120,7 @@ export function getLabelsViewLabels(t: Translator) {
     qrLabelToPrintFilter: (count: number) =>
       t('qrLabelToPrintFilter').replace('{count}', String(count)),
     qrLabelReasonCodeChanged: t('qrLabelReasonCodeChanged'),
-    qrLabelReasonNewBox: t('createBoxNew'),
+    qrLabelReasonNeverPrinted: t('qrLabelReasonNeverPrinted'),
     qrLabelReasonSpeciesChanged: t('qrLabelReasonSpeciesChanged'),
     qrLabelReasonStrainNameChanged: t('qrLabelReasonStrainNameChanged'),
     labelPrintConfirmation: () => getLabelPrintConfirmationCopy(t),

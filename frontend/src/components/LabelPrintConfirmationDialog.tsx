@@ -6,6 +6,8 @@ import useMutationDialog from '../hooks/useMutationDialog';
 import type { QrLabelItem } from '../utils/qrLabels';
 import ModalPortal from './ModalPortal';
 
+import styles from './LabelPrintConfirmationDialog.module.css';
+
 export type LabelPrintConfirmationCopy = {
   question: string;
   listTitle: string;
@@ -83,7 +85,7 @@ export default function LabelPrintConfirmationDialog({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className="confirm-action-modal label-print-confirmation"
+          className="confirm-action-modal"
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -104,13 +106,13 @@ export default function LabelPrintConfirmationDialog({
             <>
               {error ? (
                 <p
-                  className="inline-error label-print-confirmation-error"
+                  className={`inline-error ${styles.error}`}
                   role="alert"
                 >
                   {error}
                 </p>
               ) : null}
-              <footer className="confirm-action-footer label-print-confirmation-actions">
+              <footer className={`confirm-action-footer ${styles.actions}`}>
                 <button
                   ref={initialFocusRef}
                   className="confirm-action-submit"
@@ -140,7 +142,7 @@ export default function LabelPrintConfirmationDialog({
             </>
           ) : (
             <>
-              <label className="admin-label-search label-print-confirmation-search">
+              <label className={`admin-label-search ${styles.search}`}>
                 <span>{copy.search}</span>
                 <input
                   ref={searchRef}
@@ -150,10 +152,10 @@ export default function LabelPrintConfirmationDialog({
                   disabled={isBusy}
                 />
               </label>
-              <div className="label-print-confirmation-list">
+              <div className={styles.list}>
                 {visibleLabels.map((label) => (
                   <label
-                    className="label-print-confirmation-row"
+                    className={styles.row}
                     key={label.id}
                   >
                     <input
@@ -182,13 +184,13 @@ export default function LabelPrintConfirmationDialog({
               </div>
               {error ? (
                 <p
-                  className="inline-error label-print-confirmation-error"
+                  className={`inline-error ${styles.error}`}
                   role="alert"
                 >
                   {error}
                 </p>
               ) : null}
-              <footer className="confirm-action-footer label-print-confirmation-actions">
+              <footer className={`confirm-action-footer ${styles.actions}`}>
                 <button
                   className="confirm-action-cancel"
                   type="button"
