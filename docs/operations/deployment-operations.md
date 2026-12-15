@@ -701,6 +701,10 @@ never the web account:
   [migration broker](#ordinary-migrations-with-the-migration-broker), two
   operator commands from the owner's PC.
 
+The probe-assignment migration installs `btree_gist` in the trusted
+`polypbase_extensions` schema using the migration role. Institution deletion
+remains refused once probe assignment history exists.
+
 A plan is exceptional as soon as one of its migrations meets one criterion. A
 pull request that adds a migration states `Migration path: ordinary` or
 `Migration path: exceptional` (see the

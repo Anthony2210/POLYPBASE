@@ -796,8 +796,7 @@ function buildHistoryEntries(
     if (entry.kind === 'measurement') {
       const existing = entries.get(`measurement:${entry.id}`);
       const measurement =
-        entry.measurement ??
-        (existing?.kind === 'measurement' ? existing.measurement : undefined);
+        existing?.kind === 'measurement' ? existing.measurement : undefined;
       if (!measurement) return;
       // Keep the original reading payload; operation snapshots never replace its counts.
       entries.delete(`measurement:${entry.id}`);

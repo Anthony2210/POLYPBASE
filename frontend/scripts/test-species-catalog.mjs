@@ -3338,7 +3338,7 @@ test('strain creation keys exist in FR and EN; the country label stays simple', 
     'Souhaitez-vous ajouter une souche ?',
   );
   assert.equal(fr.strainOfferBoxTitle, 'Souhaitez-vous créer une boîte ?');
-  assert.equal(fr.strainAcquisitionDonation, 'Don d’une autre institution');
+  assert.equal(fr.strainAcquisitionDonation, 'Don d’une autre structure');
   assert.equal(
     fr.strainAcquisitionFieldCollection,
     'Prélèvement dans le milieu naturel',

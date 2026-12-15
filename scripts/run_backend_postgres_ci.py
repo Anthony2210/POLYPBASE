@@ -45,6 +45,7 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health_history",
     "apps.cultures.test_data_health_classification",
 )
+PROBE_ASSIGNMENT_LABELS = ("apps.measurements.test_probe_assignments",)
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
 ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
@@ -127,6 +128,19 @@ BONUS_RECORD_REQUIRED = {
         "apps.measurements.test_bonus_record_migrations."
         "BonusRecordRollbackPostgresTests.test_postgresql_forward_and_guarded_rollback"
     ),
+}
+# Migrations 0028/0029: donation identities linked to operational Global IDs;
+# backfill forward, rerun and reverse, and serialized sibling enrollment.
+IDENTITY_LINK_LABELS = ("apps.cultures.test_box_identity_link",)
+IDENTITY_LINK_REQUIRED = {
+    f"{IDENTITY_LINK_LABELS[0]}.{test}"
+    for test in (
+        "IdentityLinkMigrationTests."
+        "test_forward_links_only_unique_matches_and_reverse_only_unlinks",
+        "IdentityLinkConstraintTests.test_one_global_id_links_at_most_one_chain",
+        "EnrollmentLinkPostgresTests."
+        "test_concurrent_chains_for_one_physical_box_are_serialized",
+    )
 }
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],
@@ -439,9 +453,22 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
+                    IDENTITY_LINK_LABELS,
+                    template=template,
+                    suffix="identity_link",
+                    required=IDENTITY_LINK_REQUIRED,
+                )
+                test_suite(
+                    service,
                     DATA_HEALTH_LABELS,
                     template=template,
                     suffix="data_health",
+                )
+                test_suite(
+                    service,
+                    PROBE_ASSIGNMENT_LABELS,
+                    template=template,
+                    suffix="probe_assignments",
                 )
                 test_suite(
                     service,

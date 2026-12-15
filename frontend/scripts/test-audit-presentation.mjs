@@ -54,9 +54,6 @@ const personalActions = loadModuleWithRequire(
     './auditPresentation': audit,
   },
 );
-const adminAudit = loadModuleWithRequire('../src/utils/adminAudit.ts', {
-  './auditPresentation': audit,
-});
 const timeline = loadModuleWithRequire('../src/components/AuditTimeline.tsx', {
   'react/jsx-runtime': jsxRuntime,
   '../utils/auditPresentation': audit,
@@ -1034,12 +1031,9 @@ test('administration account targets use normalized business details, never the 
   };
   assert.equal(audit.getAuditTargetLabel(boxEntry), 'ATL-AAU-1.001');
 
-  const adminSource = readSource('../src/components/AdminAuditSection.tsx');
-  assert.match(
-    adminSource,
-    /formatReadableUserIdentity\(entry\.user_identity\) \|\|\s*t\('historicalUser'\)/,
-  );
-  assert.doesNotMatch(adminSource, /\{entry\.user\}/);
+  const journalSource = readSource('../src/components/AuditJournalView.tsx');
+  assert.match(journalSource, /resolveJournalPerson\(entry\.person, t\)/);
+  assert.doesNotMatch(journalSource, /\{entry\.user\}/);
 });
 
 test('personal resource labels never expose an internal identifier', () => {
@@ -1225,14 +1219,11 @@ test('raw audit object ids are never rendered as history targets', () => {
   );
 
   // No component renders a placeholder target, and the box preview stays in use.
-  const adminSource = readSource('../src/components/AdminAuditSection.tsx');
   const profileSource = readSource(
     '../src/components/ProfileActionsSection.tsx',
   );
-  for (const source of [adminSource, profileSource]) {
-    assert.doesNotMatch(source, /targetLabel \|\| '-'/);
-    assert.match(source, /<BoxTrackingPreview/);
-  }
+  assert.doesNotMatch(profileSource, /targetLabel \|\| '-'/);
+  assert.match(profileSource, /<BoxTrackingPreview/);
 });
 
 test('action and object type labels are translated', () => {
@@ -1360,10 +1351,6 @@ test('real normalized notes render without empty filler text', () => {
   assert.match(timelineSource, /\{label\} \{note\}/);
   assert.match(
     profileSource,
-    /<AuditBusinessNote details=\{entry\.business_details\} t=\{t\} \/>/,
-  );
-  assert.match(
-    adminSource,
     /<AuditBusinessNote details=\{entry\.business_details\} t=\{t\} \/>/,
   );
 });
@@ -1594,19 +1581,16 @@ test('salinity summaries and immutable values are readable in both timelines', (
     '0',
   );
 
-  const adminSource = readSource('../src/components/AdminAuditSection.tsx');
   const profileSource = readSource(
     '../src/components/ProfileActionsSection.tsx',
   );
   const timelineSource = readSource('../src/components/AuditTimeline.tsx');
-  for (const source of [adminSource, profileSource]) {
-    assert.match(source, /<AuditPrimarySummary\b/);
-    assert.match(source, /<AuditInlineBusinessSummary\b/);
-    assert.doesNotMatch(
-      source,
-      /<AuditDisclosureButton\b|<AuditBusinessDetail\b|aria-expanded|expandedEntryId|isExpanded/,
-    );
-  }
+  assert.match(profileSource, /<AuditPrimarySummary\b/);
+  assert.match(profileSource, /<AuditInlineBusinessSummary\b/);
+  assert.doesNotMatch(
+    profileSource,
+    /<AuditDisclosureButton\b|<AuditBusinessDetail\b|aria-expanded|expandedEntryId|isExpanded/,
+  );
   assert.match(timelineSource, /getAuditBusinessSummary\(entry, t\)/);
   assert.match(
     timelineSource,
@@ -1616,7 +1600,6 @@ test('salinity summaries and immutable values are readable in both timelines', (
     timelineSource,
     /<AuditDisclosureButton\b|<AuditBusinessDetail\b|aria-expanded/,
   );
-  assert.match(adminSource, /<AuditLinkedActionsPopover\b/);
 });
 
 test('manual environment rows keep the target in the title and use compact values', () => {
@@ -2204,17 +2187,14 @@ test('correction retains scientific zero without duplicating action provenance',
     ),
     ['0', '0', '33.00'],
   );
-  const adminSource = readSource('../src/components/AdminAuditSection.tsx');
   const profileSource = readSource(
     '../src/components/ProfileActionsSection.tsx',
   );
-  for (const source of [adminSource, profileSource]) {
-    assert.doesNotMatch(
-      source,
-      /getAuditEditedMark|auditEditedMark|Corrigé le/,
-    );
-    assert.match(source, /<AuditInlineBusinessSummary/);
-  }
+  assert.doesNotMatch(
+    profileSource,
+    /getAuditEditedMark|auditEditedMark|Corrigé le/,
+  );
+  assert.match(profileSource, /<AuditInlineBusinessSummary/);
 });
 
 test('movement summaries render the real transition inline without duplicate details', () => {
@@ -2463,7 +2443,7 @@ test('the empty personal actions state carries no error', () => {
 
 test('all eight audit families use the central FR/EN presentation registry', () => {
   const expected = [
-    ['measurements', 'Mesures', 'Measurements'],
+    ['measurements', 'Mesures', 'Records and measurements'],
     ['transfers', 'Transferts', 'Transfers'],
     ['subcultures', 'Repiquages', 'Transplants'],
     ['boxes', 'Boîtes', 'Boxes'],
@@ -2590,27 +2570,6 @@ test('business metadata formatting keeps scalars readable and hides unknown stru
   );
 });
 
-test('linked action popover displays the authorized actor supplied by the payload', () => {
-  const source = readSource('../src/components/AuditLinkedActionsPopover.tsx');
-  const popoverCss = readSource('../src/styles/components/popovers.css');
-  assert.match(
-    source,
-    /formatReadableUserIdentity\(linkedEntry\.user_identity\) \|\|\s*t\('historicalUser'\)/,
-  );
-  assert.match(source, /auditLinkedActionAuthor/);
-  assert.equal(tFr('auditLinkedActionAuthor'), 'par {name}');
-  assert.equal(tEn('auditLinkedActionAuthor'), 'by {name}');
-  // The author is secondary metadata, never louder than the action summary.
-  assert.match(
-    popoverCss,
-    /\.audit-linked-action-author \{[^}]*color: var\(--color-muted\);[^}]*\}/s,
-  );
-  assert.match(
-    resolveTypography(popoverCss),
-    /\.audit-linked-action-author \{[^}]*font-size: 0?\.7rem;[^}]*\}/s,
-  );
-});
-
 test('demo measurement actions are translated without mutating existing audit rows', () => {
   const source = readSource(
     '../../backend/apps/cultures/management/commands/seed_demo_data.py',
@@ -2671,186 +2630,6 @@ test('day grouping uses the caller-selected timestamp', () => {
   assert.equal(adminGroups.flatMap((group) => group.entries).length, 2);
   assert.equal(adminGroups[0].entries[0].id, 1);
   assert.equal(adminGroups[0].entries[0].effective_at, '2026-09-15T10:00:00Z');
-});
-
-test('administration family and date reloads invalidate pagination state', () => {
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const invalidationSource = sectionSource.slice(
-    sectionSource.indexOf('function invalidateAuditRequests'),
-    sectionSource.indexOf('useEffect(() =>'),
-  );
-
-  assert.match(invalidationSource, /requestGeneration\.current \+= 1/);
-  assert.match(invalidationSource, /setIsLoadingMore\(false\)/);
-  assert.match(
-    sectionSource,
-    /setState\(createAdminAuditState\(activeOrganizationId\)\)/,
-  );
-  assert.match(sectionSource, /offset: 0/);
-  // One declaration plus the family and date filter call sites.
-  assert.equal(
-    (sectionSource.match(/invalidateAuditRequests\(\)/g) ?? []).length,
-    3,
-  );
-  assert.match(
-    sectionSource,
-    /\[activeOrganizationId, dateFilter, familyFilter\]/,
-  );
-  assert.match(
-    sectionSource,
-    /if \(!isActive \|\| requestGeneration\.current !== generation\) return;/,
-  );
-  assert.match(
-    sectionSource,
-    /if \(requestGeneration\.current !== generation\) return;/,
-  );
-});
-
-test('administration pagination failure preserves entries, filters, total, and retry offset', () => {
-  const loaded = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(7),
-    {
-      kind: 'initial-page',
-      organizationId: 7,
-      page: {
-        results: [{ id: 3 }, { id: 2 }],
-        has_more: true,
-        next_offset: 40,
-        total_count: 47,
-      },
-    },
-  );
-  const failed = adminAudit.applyAdminAuditOutcome(loaded, {
-    kind: 'load-more-error',
-    organizationId: 7,
-    message: 'Network error',
-  });
-  assert.equal(
-    JSON.stringify(failed.entries.map((entry) => entry.id)),
-    JSON.stringify([3, 2]),
-  );
-  assert.equal(failed.nextOffset, 40);
-  assert.equal(failed.totalCount, 47);
-  assert.equal(failed.loadMoreError, 'Network error');
-  assert.equal(
-    adminAudit.buildAdminAuditQuery({
-      family: 'measurements',
-      date: '2026-09-15',
-      includeOptions: false,
-      limit: 40,
-      offset: failed.nextOffset,
-    }),
-    'limit=40&offset=40&family=measurements&date=2026-09-15',
-  );
-});
-
-test('administration retry merges safely while preserving the filtered total', () => {
-  const loaded = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(7),
-    {
-      kind: 'initial-page',
-      organizationId: 7,
-      page: {
-        results: [{ id: 3 }, { id: 2 }],
-        has_more: true,
-        next_offset: 40,
-        total_count: 47,
-      },
-    },
-  );
-  const failed = adminAudit.applyAdminAuditOutcome(loaded, {
-    kind: 'load-more-error',
-    organizationId: 7,
-    message: 'Network error',
-  });
-  const retried = adminAudit.applyAdminAuditOutcome(failed, {
-    kind: 'load-more-page',
-    organizationId: 7,
-    page: {
-      results: [{ id: 2 }, { id: 1 }],
-      has_more: false,
-      next_offset: null,
-    },
-  });
-  assert.equal(
-    JSON.stringify(retried.entries.map((entry) => entry.id)),
-    JSON.stringify([3, 2, 1]),
-  );
-  assert.equal(retried.loadMoreError, null);
-  assert.equal(retried.nextOffset, null);
-  assert.equal(retried.totalCount, 47);
-});
-
-test('administration queries preserve family, date, pagination, and empty-filter semantics', () => {
-  assert.equal(
-    adminAudit.buildAdminAuditQuery({
-      family: 'transfers',
-      date: '2026-09-15',
-      includeOptions: true,
-      includeTotal: true,
-      limit: 40,
-      offset: 80,
-    }),
-    'limit=40&offset=80&include_options=1&include_total=1&family=transfers&date=2026-09-15',
-  );
-  assert.equal(
-    adminAudit.buildAdminAuditQuery({
-      family: '',
-      date: '',
-      includeOptions: true,
-      limit: 40,
-      offset: 0,
-    }),
-    'limit=40&offset=0&include_options=1',
-  );
-
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  assert.match(sectionSource, /family: familyFilter,/);
-  assert.match(sectionSource, /date: dateFilter,/);
-  assert.match(sectionSource, /includeOptions: true,\s*includeTotal: true,/);
-  assert.match(sectionSource, /includeOptions: false,\s*includeTotal: false,/);
-  assert.match(sectionSource, /offset: requestedOffset,/);
-});
-
-test('administration count uses the exact filtered backend total', () => {
-  const unfiltered = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(7),
-    {
-      kind: 'initial-page',
-      organizationId: 7,
-      page: {
-        results: [{ id: 3 }, { id: 2 }],
-        has_more: true,
-        next_offset: 40,
-        total_count: 10,
-      },
-    },
-  );
-  const measurements = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(7),
-    {
-      kind: 'initial-page',
-      organizationId: 7,
-      page: {
-        results: [{ id: 3 }],
-        has_more: false,
-        next_offset: null,
-        total_count: 6,
-      },
-    },
-  );
-  const unavailable = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(7),
-    {
-      kind: 'initial-page',
-      organizationId: 7,
-      page: { results: [{ id: 3 }], has_more: true, next_offset: 40 },
-    },
-  );
-
-  assert.equal(unfiltered.totalCount, 10);
-  assert.equal(measurements.totalCount, 6);
-  assert.equal(unavailable.totalCount, null);
 });
 
 test('normalized business detail forms are rendered without raw metadata fallback', () => {
@@ -2968,145 +2747,6 @@ test('normalized business detail forms are rendered without raw metadata fallbac
   }
 });
 
-test('organization switches clear administration rows and ignore late responses', () => {
-  const organizationOne = adminAudit.applyAdminAuditOutcome(
-    adminAudit.createAdminAuditState(1),
-    {
-      kind: 'initial-page',
-      organizationId: 1,
-      page: { results: [{ id: 10 }], has_more: false, next_offset: null },
-    },
-  );
-  assert.equal(organizationOne.entries.length, 1);
-
-  const organizationTwo = adminAudit.createAdminAuditState(2);
-  assert.equal(organizationTwo.entries.length, 0);
-  const afterLateResponse = adminAudit.applyAdminAuditOutcome(organizationTwo, {
-    kind: 'initial-page',
-    organizationId: 1,
-    page: { results: [{ id: 11 }], has_more: false, next_offset: null },
-  });
-  assert.equal(afterLateResponse, organizationTwo);
-  assert.equal(afterLateResponse.organizationId, 2);
-  assert.equal(afterLateResponse.entries.length, 0);
-});
-
-test('family options render eight choices in laboratory-first presentation order', () => {
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const orderSource = sectionSource.slice(
-    sectionSource.indexOf('const ADMIN_AUDIT_FAMILY_ORDER'),
-    sectionSource.indexOf('export default function AdminAuditSection'),
-  );
-  const expectedOrder = [
-    'measurements',
-    'boxes',
-    'subcultures',
-    'transfers',
-    'environment',
-    'exports',
-    'accounts',
-  ];
-
-  // The references family keeps its backend key and its audit rows, but it has
-  // no filter pill until the product decision is taken again.
-
-  assert.match(sectionSource, /family_options\?: AdminAuditFamilyOption\[\]/);
-  assert.match(
-    sectionSource,
-    /setFamilyOptions\(response\.family_options \?\? \[\]\)/,
-  );
-  assert.match(
-    sectionSource,
-    /const counts = new Map\(\s*familyOptions\?\.map/,
-  );
-  assert.match(sectionSource, /const allCount = familyOptions\?\.reduce/);
-  assert.equal(
-    JSON.stringify(
-      [...orderSource.matchAll(/'([^']+)'/g)].map((match) => match[1]),
-    ),
-    JSON.stringify(expectedOrder),
-  );
-  assert.match(sectionSource, /onSelect=\{\(\) => selectFamily\(''\)\}/);
-  assert.match(
-    sectionSource,
-    /\{ADMIN_AUDIT_FAMILY_ORDER\.map\(\(family\) => \(/,
-  );
-  assert.match(sectionSource, /count=\{counts\.get\(family\)\}/);
-  assert.match(sectionSource, /label=\{getAuditFamilyLabel\(family, t\)\}/);
-  assert.match(sectionSource, /aria-pressed=\{isSelected\}/);
-});
-
-test('administration audit places the date filter after the family filters', () => {
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const administrationCss = readSource(
-    '../src/styles/pages/administration.css',
-  );
-
-  const filterBarStart = sectionSource.indexOf(
-    '<div className="admin-audit-filter-bar">',
-  );
-  const filterBarEnd = sectionSource.indexOf(
-    '<div className="admin-audit-page-body">',
-    filterBarStart,
-  );
-  const filterBarSource = sectionSource.slice(filterBarStart, filterBarEnd);
-  const familyFiltersStart = sectionSource.search(
-    /<div\s+className="admin-audit-family-filters"/,
-  );
-  const dateFilterStart = sectionSource.indexOf(
-    '<label className="admin-audit-date-filter">',
-  );
-
-  assert.doesNotMatch(
-    sectionSource,
-    /admin-audit-result-count|adminAuditCount|admin-audit-filter-meta/,
-  );
-  assert.ok(filterBarStart >= 0 && filterBarEnd > filterBarStart);
-  assert.equal(
-    familyFiltersStart > filterBarStart && familyFiltersStart < filterBarEnd,
-    true,
-  );
-  assert.equal(
-    dateFilterStart > familyFiltersStart && dateFilterStart < filterBarEnd,
-    true,
-  );
-  assert.match(
-    sectionSource,
-    /<span className="sr-only">\{t\('adminAuditFilterDate'\)\}<\/span>/,
-  );
-  assert.doesNotMatch(
-    filterBarSource,
-    /state\.totalCount|state\.entries\.length/,
-  );
-  assert.match(
-    administrationCss,
-    /\.admin-audit-date-filter input \{[^}]*min-height: 36px;/s,
-  );
-  assert.doesNotMatch(administrationCss, /\.admin-audit-filter-meta/);
-  assert.doesNotMatch(administrationCss, /\.admin-audit-result-count/);
-  assert.match(sectionSource, /onSelect=\{\(\) => selectFamily\(''\)\}/);
-  assert.match(sectionSource, /setDateFilter\(event\.target\.value\)/);
-  for (const source of [
-    sectionSource,
-    administrationCss,
-    ...[fr, en].map((catalog) => Object.keys(catalog).join('\n')),
-  ]) {
-    assert.equal(source.includes('adminAuditText'), false);
-    assert.equal(source.includes('adminAuditClearFilters'), false);
-    assert.equal(source.includes('admin-audit-clear'), false);
-    assert.equal(source.includes('admin-audit-controls'), false);
-  }
-});
-
-test('family filters expose an accessible group and selected state', () => {
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  assert.match(
-    sectionSource,
-    /role="group"\s+aria-label=\{t\('adminAuditFilterFamily'\)\}/,
-  );
-  assert.match(sectionSource, /aria-pressed=\{isSelected\}/);
-});
-
 test('history headings omit filler text and action counts while using the application body font', () => {
   const adminSource = readSource('../src/components/AdminAuditSection.tsx');
   const profileSource = readSource(
@@ -3143,12 +2783,6 @@ test('journal authors keep semantic emphasis and shared box links keep their ide
     ...timelineCss.matchAll(/:is\(\s*\.profile-action-summary/g),
   ].map((match) => match.index);
   const auditBoxLinkCss = timelineCss.slice(auditBoxLinkStart, auditBoxLinkEnd);
-
-  // The author is a real emphasis element, like the member name column.
-  assert.match(
-    sectionSource,
-    /<strong className="admin-audit-author" title=\{author\}>/,
-  );
 
   // The pinned Profile frame has no action rows.
   assert.match(auditBoxLinkCss, /color: var\(--color-primary-hover\);/);
@@ -3191,39 +2825,10 @@ test('profile action titles and shared inline values reuse the Polypbase display
   );
 });
 
-test('administration rows use distinct hour, author, action, and controls columns', () => {
-  const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
-  const cssSource = readSource('../src/styles/pages/administration.css');
-  const rowStart = sectionSource.indexOf('<div className="admin-audit-row">');
-  const rowEnd = sectionSource.indexOf('{hasDetails && isExpanded', rowStart);
-  const rowSource = sectionSource.slice(rowStart, rowEnd);
-
-  const timeStart = rowSource.indexOf('<time className="admin-audit-time"');
-  const authorStart = rowSource.indexOf(
-    '<strong className="admin-audit-author" title={author}>',
-  );
-  const actionStart = rowSource.indexOf('<div className="admin-audit-main">');
-  const controlsStart = rowSource.indexOf(
-    '<div className="admin-audit-row-actions">',
-  );
-  assert.equal(timeStart >= 0, true);
-  assert.equal(authorStart > timeStart, true);
-  assert.equal(actionStart > authorStart, true);
-  assert.equal(controlsStart > actionStart, true);
-  assert.doesNotMatch(rowSource, /admin-audit-anchor/);
-  assert.match(
-    cssSource,
-    /\.admin-audit-author \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/s,
-  );
-  assert.match(
-    cssSource,
-    /\.admin-audit-row \{[^}]*grid-template-columns: 56px minmax\(120px, 160px\) minmax\(0, 1fr\) auto;/s,
-  );
-});
-
 test('administration audit is extracted and remounts for each organization', () => {
   const adminViewSource = readSource('../src/components/AdminView.tsx');
   const sectionSource = readSource('../src/components/AdminAuditSection.tsx');
+  const journalSource = readSource('../src/components/AuditJournalView.tsx');
 
   assert.match(
     adminViewSource,
@@ -3238,12 +2843,8 @@ test('administration audit is extracted and remounts for each organization', () 
     adminViewSource,
     /<AdminAuditSection\s+activeOrganizationId=\{activeOrganizationId\}\s+key=\{activeOrganizationId\}/,
   );
-  assert.match(
-    sectionSource,
-    /setState\(createAdminAuditState\(activeOrganizationId\)\)/,
-  );
-  assert.match(sectionSource, /requestGeneration\.current = generation/);
-  assert.match(sectionSource, /setIsLoadingMore\(false\)/);
+  assert.match(sectionSource, /<AuditJournalView\b/);
+  assert.match(journalSource, /requestGeneration\.current = generation/);
 });
 
 test('timeline changes expose accessible before and after labels', () => {
@@ -3273,10 +2874,7 @@ test('Profile and Admin use typed box references with a plain safe fallback', ()
   );
   const adminSource = readSource('../src/components/AdminAuditSection.tsx');
 
-  for (const [source, label] of [
-    [profileSource, /\{targetLabel\}/],
-    [adminSource, /\{targetLabel\}/],
-  ]) {
+  for (const [source, label] of [[profileSource, /\{targetLabel\}/]]) {
     assert.match(source, /entry\.box_reference \? \(/);
     assert.match(source, /boxId=\{entry\.box_reference\.id\}/);
     assert.match(source, /code=\{entry\.box_reference\.global_code\}/);
@@ -3309,7 +2907,7 @@ test('Profile and Admin share inline summaries without duplicating resolved box 
   assert.match(timelineSource, /\?\.box_reference/);
   assert.match(timelineSource, /if \(hidePrimaryResource\) return null;/);
   assert.match(timelineSource, /export function AuditInlineBusinessSummary/);
-  for (const source of [profileSource, adminSource]) {
+  for (const source of [profileSource]) {
     assert.match(source, /<AuditPrimarySummary/);
     assert.match(
       source,
@@ -3572,8 +3170,8 @@ test('inline facts use normalized business data and never expose raw metadata', 
     readSource('../src/components/ProfileActionsSection.tsx'),
     readSource('../src/components/AdminAuditSection.tsx'),
     readSource('../src/components/AuditTimeline.tsx'),
-    readSource('../src/components/AuditLinkedActionsPopover.tsx'),
-    readSource('../src/utils/adminAudit.ts'),
+    readSource('../src/components/AuditJournalView.tsx'),
+    readSource('../src/utils/auditJournal.ts'),
     readSource('../src/utils/personalActions.ts'),
   ];
   const presentationSource = readSource('../src/utils/auditPresentation.ts');
@@ -3584,16 +3182,14 @@ test('inline facts use normalized business data and never expose raw metadata', 
     assert.equal(source.includes('AuditTechnicalDetails'), false);
     assert.equal(/metadata(?:\?\.|\.)box_id/.test(source), false);
   }
-  for (const source of sources.slice(0, 2)) {
-    assert.match(
-      source,
-      /<AuditInlineBusinessSummary\s+entry=\{entry\}\s+description=\{entry\.description\}\s+details=\{entry\.business_details\}/,
-    );
-    assert.doesNotMatch(
-      source,
-      /<AuditDisclosureButton\b|<AuditBusinessDetail\b|aria-expanded|isExpanded/,
-    );
-  }
+  assert.match(
+    sources[0],
+    /<AuditInlineBusinessSummary\s+entry=\{entry\}\s+description=\{entry\.description\}\s+details=\{entry\.business_details\}/,
+  );
+  assert.doesNotMatch(
+    sources[0],
+    /<AuditDisclosureButton\b|<AuditBusinessDetail\b|aria-expanded|isExpanded/,
+  );
   assert.doesNotMatch(
     sources[2],
     /<AuditDisclosureButton\b|<AuditBusinessDetail\b|chevron-down/,
@@ -3601,79 +3197,13 @@ test('inline facts use normalized business data and never expose raw metadata', 
   assert.doesNotMatch(presentationSource, /entry\.metadata\?\.valeurs/);
 });
 
-test('audit measurement actions reuse RowActionMenu and remain capability-driven', () => {
-  const adminSource = readSource('../src/components/AdminAuditSection.tsx');
-  const actionsSource = readSource(
-    '../src/components/AuditLinkedActionsPopover.tsx',
-  );
-  const rowMenuSource = readSource('../src/components/RowActionMenu.tsx');
-
-  assert.match(adminSource, /<AuditLinkedActionsPopover/);
-  assert.match(actionsSource, /<RowActionMenu/);
-  assert.match(actionsSource, /if \(entry\.editable_measurement\)/);
-  assert.match(
-    actionsSource,
-    /onEditMeasurement\(entry\.editable_measurement\)/,
-  );
-  assert.match(actionsSource, /if \(entry\.related_action_count > 0\)/);
-  assert.match(actionsSource, /action: 'view-linked-actions'/);
-  assert.match(actionsSource, /if \(!actions\.length\) return null/);
-  assert.match(actionsSource, /triggerRef=\{linkedAnchorRef\}/);
-  assert.match(rowMenuSource, /close\(true\);\s*onAction\(item\.action\)/);
-  assert.equal(actionsSource.includes('auditOpenBox'), false);
-  assert.equal(actionsSource.includes('Voir la boîte'), false);
-  assert.equal(adminSource.includes('admin-audit-correct-button'), false);
-  assert.equal(adminSource.includes('onDelete'), false);
-  assert.equal(adminSource.includes('apiDelete'), false);
-});
-
-test('linked measurement popup is lazy, anchored, retryable, and chronological', () => {
-  const source = readSource('../src/components/AuditLinkedActionsPopover.tsx');
-  const hookSource = readSource('../src/hooks/useAnchoredPopover.ts');
-
-  assert.match(
-    source,
-    /useAnchoredPopover<HTMLButtonElement>\(isLinkedOpen, closeLinked, 'end'\)/,
-  );
-  assert.match(source, /role="dialog"/);
-  assert.match(
-    source,
-    /apiGet<LinkedAuditResponse>\(\s*`\/api\/accounts\/audit-log\/\$\{entryId\}\/linked\/`/,
-  );
-  assert.match(
-    source,
-    /if \(!controller\.signal\.aborted\) setEntries\(response\.results\)/,
-  );
-  assert.match(source, /setRetry\(\(current\) => current \+ 1\)/);
-  assert.match(source, /<time dateTime=\{linkedEntry\.effective_at\}>/);
-  assert.match(
-    source,
-    /<AuditInlineBusinessSummary\s+entry=\{linkedEntry\}\s+description=\{linkedEntry\.description\}\s+details=\{linkedEntry\.business_details\}/,
-  );
-  assert.match(
-    source,
-    /<AuditBusinessNote details=\{linkedEntry\.business_details\}/,
-  );
-  assert.match(
-    source,
-    /linkedAnchorRef\.current\?\.focus\(\{ preventScroll: true \}\)/,
-  );
-  assert.match(hookSource, /event\.key !== 'Escape'/);
-  assert.match(
-    hookSource,
-    /document\.dispatchEvent\(new CustomEvent\(OPEN_EVENT/,
-  );
-});
-
 test('audit presentation avoids technical UI, rigid rails, and final family icons', () => {
   const profileSource = readSource(
     '../src/components/ProfileActionsSection.tsx',
   );
   const adminSource = readSource('../src/components/AdminAuditSection.tsx');
+  const journalSource = readSource('../src/components/AuditJournalView.tsx');
   const timelineSource = readSource('../src/components/AuditTimeline.tsx');
-  const linkedSource = readSource(
-    '../src/components/AuditLinkedActionsPopover.tsx',
-  );
   const presentationSource = readSource('../src/utils/auditPresentation.ts');
   const adminCss = readSource('../src/styles/pages/administration.css');
   const timelineCss = readSource('../src/styles/components/audit-timeline.css');
@@ -3682,8 +3212,8 @@ test('audit presentation avoids technical UI, rigid rails, and final family icon
   for (const source of [
     profileSource,
     adminSource,
+    journalSource,
     timelineSource,
-    linkedSource,
     presentationSource,
     ...[fr, en].map((catalog) => Object.entries(catalog).flat().join('\n')),
   ]) {

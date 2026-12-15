@@ -1,0 +1,2232 @@
+{
+  "entries": [
+    {
+      "id": "institution",
+      "domain": "institutions",
+      "fr": "Structure",
+      "en": "Institution",
+      "ja": "機関",
+      "context": "The institutional entity that owns data and grants access.",
+      "usage": "Use Structure or Structures in French and Institution or Institutions in English for the entity. Use the same forms in compound labels such as the working institution. Other senses require an exact-copy exception if the guard flags them.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": [
+            "organization",
+            "organizations",
+            "organisation",
+            "organisations",
+            "aquarium",
+            "aquariums",
+            "aquaria",
+            "structure",
+            "structures"
+          ],
+          "allowed": "Institution (plural: Institutions)"
+        },
+        {
+          "language": "fr",
+          "forms": [
+            "institution",
+            "institutions",
+            "organisation",
+            "organisations",
+            "aquarium",
+            "aquariums"
+          ],
+          "allowed": "Structure (plural: Structures)"
+        },
+        {
+          "language": "ja",
+          "forms": ["水族館"],
+          "allowed": "機関"
+        },
+        {
+          "language": "ja",
+          "forms": ["組織"],
+          "when": {
+            "fr": ["structure", "structures", "institution", "institutions"],
+            "keys": [
+              "auditMetaOrganization",
+              "auditObjectOrganization",
+              "manageConfirmOrganization"
+            ]
+          },
+          "allowed": "機関"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
+          "text_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
+          "evidence": "auditMetaOrganization"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "7203c2b3dad364dcf45ab87a8cf80f10619575cf04cb05881120058f4933dd1f",
+          "text_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
+          "evidence": "auditMetaOrganization"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "65a1553729e30faf7ed329a80f1f3d6999751d84f49a117d1d8be87f25175fb3",
+          "text_sha256": "ed1aeb2f2211575f62d7a013a4959bbabe029ced9577a9684338c56cd01bb72d",
+          "evidence": "auditMetaOrganization"
+        }
+      }
+    },
+    {
+      "id": "destination-institution",
+      "domain": "institutions",
+      "fr": "Structure destinataire",
+      "en": "Destination institution",
+      "ja": "移管先の機関",
+      "context": "Receiving institution in inter-institution transfers and donations.",
+      "usage": "Use Structure destinataire in French and Destination institution in English. Use Structures destinataires and Destination institutions for the plural. Use 移管先の機関 for the institution receiving a transfer.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": [
+            "target institution",
+            "receiving institution",
+            "recipient institution",
+            "receiving organization",
+            "destination organization",
+            "target organization",
+            "destination structure",
+            "target institutions",
+            "receiving institutions",
+            "recipient institutions",
+            "receiving organizations",
+            "destination organizations",
+            "target organizations",
+            "destination structures"
+          ],
+          "when": {
+            "fr": [
+              "structure destinataire",
+              "institution destinataire",
+              "structures destinataires",
+              "institutions destinataires"
+            ],
+            "keys": [
+              "adminTransferImportOrganization",
+              "adminTransferTarget",
+              "auditMetaTargetOrganization",
+              "commonDestinationInstitution"
+            ]
+          },
+          "allowed": "Destination institution (plural: Destination institutions)"
+        },
+        {
+          "language": "fr",
+          "forms": ["Institution destinataire", "institutions destinataires"],
+          "allowed": "Structure destinataire (plural: Structures destinataires)"
+        },
+        {
+          "language": "ja",
+          "forms": ["移動先の機関"],
+          "when": {
+            "fr": [
+              "structure destinataire",
+              "institution destinataire",
+              "structures destinataires",
+              "institutions destinataires"
+            ],
+            "keys": [
+              "adminTransferImportOrganization",
+              "adminTransferTarget",
+              "auditMetaTargetOrganization",
+              "commonDestinationInstitution"
+            ]
+          }
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
+          "text_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
+          "evidence": "adminTransferImportOrganization"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "9ec83c5ed22e589ad7c75c22cf8e860b07a63bbcf624fa4393c0b5c2f89de044",
+          "text_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2",
+          "evidence": "adminTransferImportOrganization"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "f92f6b9b98c44a6b7086cd1a3e5605dd1b5c203ecea8bdad6b3ff30f62ba1ad2",
+          "text_sha256": "ac77c8f36feeb24e8f8f91dfcdad24dab8deb6f944b4d61d94d652f4ec143f88"
+        }
+      }
+    },
+    {
+      "id": "source-institution",
+      "domain": "institutions",
+      "fr": "Structure source",
+      "en": "Source institution",
+      "ja": "元の機関",
+      "context": "Institution supplying a transferred package or shared data.",
+      "usage": "Do not use the movement origin label for an institution. A donation can identify the donor institution.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249",
+          "text_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249",
+          "text_sha256": "2bdd57d16d58a2eb909a470893c49c1052838f27c34cb3d565b99dd98f63634f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "2bdd57d16d58a2eb909a470893c49c1052838f27c34cb3d565b99dd98f63634f",
+          "text_sha256": "5814482067092515d32b6e89358b7d831a6e8ad81348467f856c737a983a17f6"
+        }
+      }
+    },
+    {
+      "id": "access",
+      "domain": "accounts",
+      "fr": "Accès",
+      "en": "Access",
+      "ja": "アクセス権",
+      "context": "The right to use an institution, distinct from institutional membership.",
+      "usage": "Use for permissions and access status. The Japanese spelling is attested for institutional access, not for every use of Accès.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "ad64b73f553b36503ec16f585762350a701d3e4516a583c9da6e6ea7b8358e23",
+          "text_sha256": "ad64b73f553b36503ec16f585762350a701d3e4516a583c9da6e6ea7b8358e23",
+          "evidence": "profileAllOrganizationsAccess"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ad64b73f553b36503ec16f585762350a701d3e4516a583c9da6e6ea7b8358e23",
+          "text_sha256": "ec5ba0abb717da87aab2655bd4b4a40f93f2a591a0ade63611c42925c49c17e9"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "ec5ba0abb717da87aab2655bd4b4a40f93f2a591a0ade63611c42925c49c17e9",
+          "text_sha256": "7d259dd46fea5d91bcd2cac96eb5369ebdbd57798aaccd17a2d6ca539f4af783",
+          "evidence": "profileAllOrganizationsAccess"
+        }
+      }
+    },
+    {
+      "id": "administrator",
+      "domain": "accounts",
+      "fr": "Administrateur",
+      "en": "Administrator",
+      "ja": "管理者",
+      "context": "The application administrator role, not the Django superuser.",
+      "usage": "The Manager privilege is separate from the role.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "e77033f983beb1125cfa83824358449761f254999fce652e3e740926b9539163",
+          "text_sha256": "e77033f983beb1125cfa83824358449761f254999fce652e3e740926b9539163",
+          "evidence": "auditValueAdmin"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "e77033f983beb1125cfa83824358449761f254999fce652e3e740926b9539163",
+          "text_sha256": "e7d3e769f3f593dadcb8634cc5b09fc90dd3a61c4a06a79cb0923662fe6fae6b",
+          "evidence": "auditValueAdmin"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "e7d3e769f3f593dadcb8634cc5b09fc90dd3a61c4a06a79cb0923662fe6fae6b",
+          "text_sha256": "c6be12134278a807741a5b1df6edc37bea9633622237541cccc91a6eebe0efd9",
+          "evidence": "auditValueAdmin"
+        }
+      }
+    },
+    {
+      "id": "technician",
+      "domain": "accounts",
+      "fr": "Technicien",
+      "en": "Technician",
+      "ja": "技術スタッフ",
+      "context": "The laboratory technician role.",
+      "usage": "Use for the product role; context may qualify it as a laboratory technician.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "c5a68bb791e47987a260f3c0dc36d7a067d30f26773125baefbfdbc54ea9a7d4",
+          "text_sha256": "c5a68bb791e47987a260f3c0dc36d7a067d30f26773125baefbfdbc54ea9a7d4",
+          "evidence": "auditValueLabTechnician"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "c5a68bb791e47987a260f3c0dc36d7a067d30f26773125baefbfdbc54ea9a7d4",
+          "text_sha256": "9041ccc41723dbc9d3870738237b03b7eb8f2dad563c73cb3a1371d575f64895",
+          "evidence": "auditValueLabTechnician"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "9041ccc41723dbc9d3870738237b03b7eb8f2dad563c73cb3a1371d575f64895",
+          "text_sha256": "32aa7530e7e27f32b1c13118bad57506faae6550dbc16e6b78c1659673d2dc37",
+          "evidence": "auditValueLabTechnician"
+        }
+      }
+    },
+    {
+      "id": "read-only-role",
+      "domain": "accounts",
+      "fr": "Lecteurs",
+      "en": "Read-only mode",
+      "ja": "閲覧専用",
+      "context": "The read-only account role, not a generic non-editable field.",
+      "usage": "French may use singular Lecteur for an individual. Do not apply the role label to generic viewers or ordinary read-only controls.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["viewer", "viewers", "read-only"],
+          "when": {
+            "keys": [
+              "auditValueViewer",
+              "manageViewerAccounts",
+              "manageDemoteToViewer",
+              "django:gettext:Lecture seule"
+            ],
+            "fr": ["lecture seule"]
+          },
+          "unless": ["Read-only mode"],
+          "allowed": "Read-only mode"
+        },
+        {
+          "language": "ja",
+          "forms": ["閲覧者"],
+          "when": {
+            "keys": [
+              "auditValueViewer",
+              "manageViewerAccounts",
+              "manageDemoteToViewer",
+              "django:gettext:Lecture seule"
+            ],
+            "fr": ["lecture seule"]
+          },
+          "allowed": "閲覧専用"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "13235f71888b7082bc7b28e5c1211888632f16415895f99158d5643fabc4e757",
+          "text_sha256": "13235f71888b7082bc7b28e5c1211888632f16415895f99158d5643fabc4e757",
+          "evidence": "manageViewerAccounts"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "13235f71888b7082bc7b28e5c1211888632f16415895f99158d5643fabc4e757",
+          "text_sha256": "d06de4d3927da7ccbc6a5fd82f3afd3d644b5f48536398d6fa09ea86735be344",
+          "evidence": "auditValueViewer"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "d06de4d3927da7ccbc6a5fd82f3afd3d644b5f48536398d6fa09ea86735be344",
+          "text_sha256": "a6141e59bfbe2612c1ac5a4f2c81f86721129f6170e8a5398000e03d4c28feb1",
+          "evidence": "auditValueViewer"
+        }
+      }
+    },
+    {
+      "id": "manager",
+      "domain": "accounts",
+      "fr": "Responsable",
+      "en": "Manager",
+      "ja": "責任者",
+      "context": "An extra privilege held by an administrator.",
+      "usage": "Stepping down as Manager leaves the administrator role intact.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "62c1aec4ffc86fa0d3a7b25e87dacf84ef65048ffe93588106c8a91b67d523bc",
+          "text_sha256": "62c1aec4ffc86fa0d3a7b25e87dacf84ef65048ffe93588106c8a91b67d523bc",
+          "evidence": "roleResponsable"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "62c1aec4ffc86fa0d3a7b25e87dacf84ef65048ffe93588106c8a91b67d523bc",
+          "text_sha256": "8b2085f74dfa9c78a23b7d573c23d27d6d0b0e50c82a9b13138b193325be3814",
+          "evidence": "roleResponsable"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "8b2085f74dfa9c78a23b7d573c23d27d6d0b0e50c82a9b13138b193325be3814",
+          "text_sha256": "757863f47ded4e5a1c6556464b6668c3ba58088b64f637c9699b511f6a74f656",
+          "evidence": "roleResponsable"
+        }
+      }
+    },
+    {
+      "id": "deactivate",
+      "domain": "lifecycle",
+      "fr": "Désactiver",
+      "en": "Deactivate",
+      "ja": "無効化",
+      "context": "Ending institutional access or stopping tracking on a box.",
+      "usage": "Inflect for the action, result or state. This rule does not apply to disabled controls or technical switches.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": [
+            "disable",
+            "disables",
+            "disabled",
+            "disabling",
+            "disablement"
+          ],
+          "when": {
+            "fr": [
+              "désactiver",
+              "désactive",
+              "désactivez",
+              "désactivé",
+              "désactivée",
+              "désactivés",
+              "désactivées",
+              "désactivation"
+            ],
+            "keys": [
+              "manageDeactivate",
+              "manageDeactivateConfirmMessage",
+              "manageDeactivateConfirmTitle",
+              "manageMemberDeactivated",
+              "manageStatusInactive",
+              "boxArchiveAction",
+              "boxLifecycleDeactivateTitle",
+              "boxLifecycleDeactivateSubmit"
+            ]
+          },
+          "allowed": "Deactivate"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "c07050ca89333056a231412b759fde8f954c43acbd377d9b98b546f123c8c60b",
+          "text_sha256": "c07050ca89333056a231412b759fde8f954c43acbd377d9b98b546f123c8c60b",
+          "evidence": "manageDeactivate"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "c07050ca89333056a231412b759fde8f954c43acbd377d9b98b546f123c8c60b",
+          "text_sha256": "fb1e6fa55327160ed84ef7986791adb62976e5ec010cf9b3fcd5009fef19f048",
+          "evidence": "boxLifecycleDeactivateTitle"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "fb1e6fa55327160ed84ef7986791adb62976e5ec010cf9b3fcd5009fef19f048",
+          "text_sha256": "7c6a6d4cefd224d9b581beddd1c8fc4d6d4ff7b490feef3beb22a194a8525d97",
+          "evidence": "manageDeactivate"
+        }
+      }
+    },
+    {
+      "id": "reactivate",
+      "domain": "lifecycle",
+      "fr": "Réactiver",
+      "en": "Reactivate",
+      "ja": "再有効化",
+      "context": "Resuming tracking of a box after deactivation.",
+      "usage": "Do not confuse with assigning a location or qualifying a historical box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "0efc2e864fe1820d7eda502ed43e4711b40bfa4c27fd91c09df3cd20ba027064",
+          "text_sha256": "0efc2e864fe1820d7eda502ed43e4711b40bfa4c27fd91c09df3cd20ba027064",
+          "evidence": "boxLifecycleReactivateTitle"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "0efc2e864fe1820d7eda502ed43e4711b40bfa4c27fd91c09df3cd20ba027064",
+          "text_sha256": "2dc7478fbd4239bcc8382f2bfb667904479a3a955ce3ddd975e6ae015abf8f80",
+          "evidence": "boxLifecycleReactivateTitle"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "2dc7478fbd4239bcc8382f2bfb667904479a3a955ce3ddd975e6ae015abf8f80",
+          "text_sha256": "94be5c50d1280da0061cd4a711641511140991c194d3d047abf2acee0045e208",
+          "evidence": "boxLifecycleReactivateTitle"
+        }
+      }
+    },
+    {
+      "id": "box-needs-review",
+      "domain": "lifecycle",
+      "fr": "À vérifier",
+      "en": "Needs review",
+      "ja": "確認待ち",
+      "context": "The box lifecycle status pending_review, not an instruction, flagged record, or temperature status.",
+      "usage": "Use only for box status. The shared audit value needs a key-specific exception; ordinary review actions and historical transitions are not this status.",
+      "forbidden": [
+        {
+          "language": "fr",
+          "forms": ["À vérifier"],
+          "when": {
+            "outsideKeys": [
+              "boxInventoryReviewMarker",
+              "boxInventoryStatusPending",
+              "django:gettext:À vérifier"
+            ]
+          },
+          "unless": ["transition historique à vérifier"],
+          "allowed": "À vérifier only for box status; describe the actual state or action here"
+        },
+        {
+          "language": "en",
+          "forms": ["Needs review"],
+          "when": {
+            "outsideKeys": [
+              "boxInventoryReviewMarker",
+              "boxInventoryStatusPending",
+              "django:gettext:À vérifier"
+            ]
+          },
+          "allowed": "Needs review only for box status; describe the actual state or action here"
+        },
+        {
+          "language": "en",
+          "forms": ["Pending", "To be checked", "To review"],
+          "when": {
+            "keys": [
+              "boxInventoryReviewMarker",
+              "boxInventoryStatusPending",
+              "django:gettext:À vérifier"
+            ]
+          },
+          "allowed": "Needs review"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9",
+          "text_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9",
+          "evidence": "boxInventoryStatusPending"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9",
+          "text_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4",
+          "text_sha256": "ae6611afebb1aa76eda2b0fc1fbd7b344410134b79f07a33fa610836d6d499bf",
+          "evidence": "boxInventoryStatusPending"
+        }
+      }
+    },
+    {
+      "id": "box",
+      "domain": "boxes",
+      "fr": "Boîte",
+      "en": "Box",
+      "ja": "容器",
+      "context": "The tracked container holding a culture.",
+      "usage": "Use for the physical tracked container, not a UI panel or the institution.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
+          "text_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
+          "evidence": "commonBox"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "7d588fa71e92a93d3812558a9de81792f500b301acf243a20f2d9706f20b03f4",
+          "text_sha256": "512fd3c6042cd1d9150d46fa59b5911a1f97b8275d73eb0a841daa31e93bd349",
+          "evidence": "commonBox"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "512fd3c6042cd1d9150d46fa59b5911a1f97b8275d73eb0a841daa31e93bd349",
+          "text_sha256": "6d23f04b26967d642071d388e6e6be47344a83722e308f510a7f73f263755901",
+          "evidence": "commonBox"
+        }
+      }
+    },
+    {
+      "id": "parent-box",
+      "domain": "boxes",
+      "fr": "Boîte parent",
+      "en": "Parent box",
+      "ja": "親容器",
+      "context": "The source box in a transplant lineage.",
+      "usage": "Do not use for the previous location of a moved box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "8e59315b89d3fb62830d4778d7d9c6d4886cc96079edb0296cb95637bb0d1e55",
+          "text_sha256": "8e59315b89d3fb62830d4778d7d9c6d4886cc96079edb0296cb95637bb0d1e55",
+          "evidence": "confirmDetailParentBox"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "8e59315b89d3fb62830d4778d7d9c6d4886cc96079edb0296cb95637bb0d1e55",
+          "text_sha256": "47d92a237336879d05f5129d0680630871ae03da5621cdc900abc2314791bb7a",
+          "evidence": "confirmDetailParentBox"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "47d92a237336879d05f5129d0680630871ae03da5621cdc900abc2314791bb7a",
+          "text_sha256": "70d98b6c64df5af75df1b2f2d410775ac19a95046d7026ec6596ec43b1615f1c",
+          "evidence": "confirmDetailParentBox"
+        }
+      }
+    },
+    {
+      "id": "child-boxes",
+      "domain": "boxes",
+      "fr": "Boîtes enfants",
+      "en": "Child boxes",
+      "ja": "子容器",
+      "context": "The boxes created from a parent box by transplanting.",
+      "usage": "Inflect for one or more children; preserve the lineage relationship.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "22604ce98f55aca388a89639d36c60a80c9fb06d4f3ea6923afcfa6bd6dae334",
+          "text_sha256": "22604ce98f55aca388a89639d36c60a80c9fb06d4f3ea6923afcfa6bd6dae334",
+          "evidence": "confirmDetailChildren"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "22604ce98f55aca388a89639d36c60a80c9fb06d4f3ea6923afcfa6bd6dae334",
+          "text_sha256": "0f8425f684fa6d8f3417b516dd41a82448b021c18b4e368bd5c29f3c93674ef0",
+          "evidence": "confirmDetailChildren"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "0f8425f684fa6d8f3417b516dd41a82448b021c18b4e368bd5c29f3c93674ef0",
+          "text_sha256": "1eb716c8d784b24b946d09a389169d1316eb54082d50310a7cd734457f70df38",
+          "evidence": "confirmDetailChildren"
+        }
+      }
+    },
+    {
+      "id": "lineage",
+      "domain": "boxes",
+      "fr": "Parenté",
+      "en": "Lineage",
+      "ja": "系譜",
+      "context": "Parent and descendant relationships between boxes.",
+      "usage": "Keep distinct from a biological strain. The current short Japanese tab is not evidence for the lineage term.",
+      "forbidden": [
+        {
+          "language": "ja",
+          "forms": ["系統"],
+          "when": {
+            "keys": ["analysisTabLineage", "lineageLoading"]
+          },
+          "allowed": "系譜"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "d398fa8b37748f0a31bdb553e20f7cc54d987aa4783b4f8c7e5e1530d7a44752",
+          "text_sha256": "d398fa8b37748f0a31bdb553e20f7cc54d987aa4783b4f8c7e5e1530d7a44752",
+          "evidence": "analysisTabLineage"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "d398fa8b37748f0a31bdb553e20f7cc54d987aa4783b4f8c7e5e1530d7a44752",
+          "text_sha256": "044baaecb29f0ce77d582f324df49dfd8f0e6cd196dff481024a864bda77b048",
+          "evidence": "analysisTabLineage"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "044baaecb29f0ce77d582f324df49dfd8f0e6cd196dff481024a864bda77b048",
+          "text_sha256": "bc475d31f61d1e143a5794690300f754e01488a427d10e3e4a528805c335a5f6",
+          "evidence": "lineageEmptyGraph"
+        }
+      }
+    },
+    {
+      "id": "biological-record",
+      "domain": "records",
+      "fr": "Relevé",
+      "en": "Record",
+      "ja": "測定記録",
+      "context": "A biological observation record for a box, including counts of polyps, ephyrae and strobilae.",
+      "usage": "Use Record for the observation, not Measurement or Reading. A temperature or salinity value may be shown beside a record without becoming a record.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["measurement", "measurements", "reading", "readings"],
+          "when": {
+            "fr": [
+              "relevé",
+              "relevés",
+              "mesure biologique",
+              "mesures biologiques"
+            ],
+            "keys": [
+              "analysisTabMeasurements",
+              "boxInventorySuggestionLatestZero",
+              "latestReadingDate",
+              "auditObjectMeasurement",
+              "auditMetaMeasurementId",
+              "auditShortcutAllExceptRecordedMeasurements",
+              "boxInventoryNoMeasurement",
+              "chartEmpty",
+              "commonLatestRecord",
+              "lastMeasurement",
+              "modifyWeeklyMeasurement",
+              "newMeasurement",
+              "overviewNoHistory",
+              "overviewNoHistoryEver",
+              "overviewSortNewest",
+              "overviewSortOldest",
+              "saveMeasurement",
+              "speciesStrainNoMeasurement",
+              "django:gettext:Ajouter un relevé",
+              "django:gettext:Ajouter un relevé pour",
+              "django:gettext:Enregistrer le relevé"
+            ],
+            "frUnless": [
+              "relevé de température",
+              "relevés de température",
+              "relevé de salinité",
+              "relevés de salinité"
+            ]
+          },
+          "unless": [
+            "salinity measurement",
+            "salinity measurements",
+            "salinity reading",
+            "salinity readings",
+            "temperature measurement",
+            "temperature measurements",
+            "temperature reading",
+            "temperature readings",
+            "probe measurement",
+            "probe measurements",
+            "probe reading",
+            "probe readings"
+          ],
+          "allowed": "Record"
+        },
+        {
+          "language": "ja",
+          "forms": ["測定値"],
+          "when": {
+            "fr": [
+              "relevé",
+              "relevés",
+              "mesure biologique",
+              "mesures biologiques"
+            ],
+            "keys": [
+              "analysisTabMeasurements",
+              "boxInventorySuggestionLatestZero",
+              "latestReadingDate",
+              "auditObjectMeasurement",
+              "auditMetaMeasurementId",
+              "auditShortcutAllExceptRecordedMeasurements",
+              "boxInventoryNoMeasurement",
+              "chartEmpty",
+              "commonLatestRecord",
+              "lastMeasurement",
+              "modifyWeeklyMeasurement",
+              "newMeasurement",
+              "overviewNoHistory",
+              "overviewNoHistoryEver",
+              "overviewSortNewest",
+              "overviewSortOldest",
+              "saveMeasurement",
+              "speciesStrainNoMeasurement",
+              "django:gettext:Ajouter un relevé",
+              "django:gettext:Ajouter un relevé pour",
+              "django:gettext:Enregistrer le relevé"
+            ],
+            "frUnless": [
+              "relevé de température",
+              "relevés de température",
+              "relevé de salinité",
+              "relevés de salinité"
+            ]
+          },
+          "unless": [
+            "水温の測定値",
+            "温度の測定値",
+            "塩分の測定値",
+            "センサーの測定値",
+            "水温測定値",
+            "塩分測定値"
+          ],
+          "allowed": "測定記録"
+        },
+        {
+          "language": "fr",
+          "forms": ["mesure", "mesures"],
+          "when": {
+            "keys": [
+              "analysisTabMeasurements",
+              "boxInventorySuggestionLatestZero",
+              "latestReadingDate"
+            ]
+          },
+          "unless": [
+            "mesure de température",
+            "mesures de température",
+            "mesure de salinité",
+            "mesures de salinité"
+          ],
+          "allowed": "Relevé"
+        },
+        {
+          "language": "fr",
+          "forms": ["mesure biologique", "mesures biologiques"],
+          "allowed": "Relevé"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "98d4551a796ac42ba2fe5a8095a238a2d8d540f756de4db314baa1a207d43e4c",
+          "text_sha256": "98d4551a796ac42ba2fe5a8095a238a2d8d540f756de4db314baa1a207d43e4c",
+          "evidence": "auditObjectMeasurement"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "98d4551a796ac42ba2fe5a8095a238a2d8d540f756de4db314baa1a207d43e4c",
+          "text_sha256": "bfdd510698ef3ccbf17f2c67fc47790e1ba72894fb74fe284bbc136b47ef73e6",
+          "evidence": "auditObjectMeasurement"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "bfdd510698ef3ccbf17f2c67fc47790e1ba72894fb74fe284bbc136b47ef73e6",
+          "text_sha256": "b020a1dc0ba15ce2beef6b99b59ab5876b3ebbeda73be3875fc4839a4e3e659e",
+          "evidence": "auditObjectMeasurement"
+        }
+      }
+    },
+    {
+      "id": "physical-measurement",
+      "domain": "measurements",
+      "fr": "Mesure",
+      "en": "Measurement",
+      "ja": "測定値",
+      "context": "A temperature or salinity measurement, entered manually or obtained from a probe.",
+      "usage": "Measurement names the value or measurement event; record can still be an English verb. The mixed audit family and biological records shown beside a value are distinct.",
+      "forbidden": [
+        {
+          "language": "fr",
+          "forms": ["relevé", "relevés"],
+          "allowed": "Mesure",
+          "when": {
+            "keys": ["zoneSalinityEditExpired", "zoneSalinityNoReading"]
+          }
+        },
+        {
+          "language": "fr",
+          "forms": [
+            "relevé de salinité",
+            "relevés de salinité",
+            "relevé de température",
+            "relevés de température"
+          ],
+          "allowed": "Mesure"
+        },
+        {
+          "language": "en",
+          "forms": [
+            "salinity record",
+            "salinity records",
+            "temperature record",
+            "temperature records",
+            "record of salinity",
+            "records of salinity",
+            "record of temperature",
+            "records of temperature",
+            "new record",
+            "new records",
+            "latest record",
+            "latest records",
+            "a record",
+            "the record",
+            "the records",
+            "no record",
+            "no records"
+          ],
+          "when": {
+            "fr": [
+              "mesure de température",
+              "mesures de température",
+              "mesure de salinité",
+              "mesures de salinité",
+              "mesures des sondes",
+              "Mesure",
+              "Mesure de température",
+              "Mesures de température",
+              "Mesure de salinité",
+              "Mesures de salinité"
+            ],
+            "keys": [
+              "probeReadingsTitle",
+              "zoneSalinityNoReading",
+              "probeLastReading",
+              "commonEditSalinityMeasurement",
+              "zoneSalinityCreateAction",
+              "zoneSalinityCreateTitle",
+              "zoneSalinityEditExpired",
+              "zoneSalinityLatestTitle"
+            ]
+          },
+          "allowed": "Measurement"
+        },
+        {
+          "language": "en",
+          "forms": ["record", "records", "probe record", "probe records"],
+          "when": {
+            "frExact": [
+              "Mesure",
+              "Mesure de température",
+              "Mesures de température",
+              "Mesure de salinité",
+              "Mesures de salinité"
+            ],
+            "keys": [
+              "probeReadingsTitle",
+              "zoneSalinityNoReading",
+              "probeLastReading",
+              "commonEditSalinityMeasurement",
+              "zoneSalinityCreateAction",
+              "zoneSalinityCreateTitle",
+              "zoneSalinityEditExpired",
+              "zoneSalinityLatestTitle"
+            ],
+            "fr": [
+              "mesure de température",
+              "mesures de température",
+              "mesure de salinité",
+              "mesures de salinité",
+              "mesures des sondes"
+            ]
+          },
+          "allowed": "Measurement",
+          "wholeValue": true
+        },
+        {
+          "language": "ja",
+          "forms": ["測定記録"],
+          "when": {
+            "frExact": ["Mesure"],
+            "fr": [
+              "mesure de température",
+              "mesures de température",
+              "mesure de salinité",
+              "mesures de salinité",
+              "mesures des sondes",
+              "relevé de salinité",
+              "relevés de salinité",
+              "relevé de température",
+              "relevés de température"
+            ],
+            "keys": [
+              "probeLastReading",
+              "probeNeverSentReading",
+              "probeNoReadings",
+              "zoneSalinityNoReading",
+              "zoneSalinityEditExpired"
+            ]
+          },
+          "unless": ["生物の測定記録", "測定記録の塩分", "前回の測定記録"],
+          "allowed": "測定値"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "af62b7421b5d22572476bb19a71c7822ddd7e1ac82f3b2822314e89956d9b45d",
+          "text_sha256": "af62b7421b5d22572476bb19a71c7822ddd7e1ac82f3b2822314e89956d9b45d",
+          "evidence": "probeLastReading"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "af62b7421b5d22572476bb19a71c7822ddd7e1ac82f3b2822314e89956d9b45d",
+          "text_sha256": "385165e2ff59804537e732dc51e2b6058a5a11016e0bb01febe8a738614ed728"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "385165e2ff59804537e732dc51e2b6058a5a11016e0bb01febe8a738614ed728",
+          "text_sha256": "8991ccc4a659045c0157d3c391ff2bcf7050ee2c57678412a7d799a766011d18"
+        }
+      }
+    },
+    {
+      "id": "records-and-measurements",
+      "domain": "audit",
+      "fr": "Mesures",
+      "en": "Records and measurements",
+      "ja": "測定記録と測定値",
+      "context": "The audit family that includes both biological records and physical measurements.",
+      "usage": "Use for the mixed audit family only. For a single domain, use the biological record or physical measurement entry.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "09c5892f89028433555b05596083c0d7a83e1a43f6971b2356bf95e55b94142a",
+          "text_sha256": "09c5892f89028433555b05596083c0d7a83e1a43f6971b2356bf95e55b94142a",
+          "evidence": "auditFamilyMeasurements"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "09c5892f89028433555b05596083c0d7a83e1a43f6971b2356bf95e55b94142a",
+          "text_sha256": "2f04afd43cc5193b9ddf4256f05c4521af598f1389c00e91653f12f8b6ebfa73"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "2f04afd43cc5193b9ddf4256f05c4521af598f1389c00e91653f12f8b6ebfa73",
+          "text_sha256": "bd256fc0e96c743e6a79114829e04e8bdb3cf7014d4e13fb384185bfbb23e752"
+        }
+      }
+    },
+    {
+      "id": "temperature-target",
+      "domain": "measurements",
+      "fr": "Consigne",
+      "en": "Target",
+      "ja": "設定値",
+      "context": "The requested temperature setpoint, not a measured value or an application setting.",
+      "usage": "Use Target in a short label and Target temperature when the subject must be explicit.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["setting", "settings"],
+          "when": {
+            "fr": ["consigne", "consignes"],
+            "keys": [
+              "targetTemperature",
+              "commonTargetTemperature",
+              "adminLabTargetTemperatureField"
+            ]
+          },
+          "unless": [
+            "application settings",
+            "sharing settings",
+            "notification settings",
+            "account settings",
+            "probe settings"
+          ],
+          "allowed": "Target"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "e1335ca9626a36d734600a2ea7ca6a46c75d28d6c8386cf92dc9f9253d5efc94",
+          "text_sha256": "e1335ca9626a36d734600a2ea7ca6a46c75d28d6c8386cf92dc9f9253d5efc94",
+          "evidence": "targetTemperature"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "e1335ca9626a36d734600a2ea7ca6a46c75d28d6c8386cf92dc9f9253d5efc94",
+          "text_sha256": "978354db0c00fc78c3a5524f462a73bc425df3fb2767e51a5f46352ae26ae6f9",
+          "evidence": "targetTemperature"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "978354db0c00fc78c3a5524f462a73bc425df3fb2767e51a5f46352ae26ae6f9",
+          "text_sha256": "53dcbe975f348c9bdfa7e1865c8dd34fa190899334669935617eaba694091d0a",
+          "evidence": "targetTemperature"
+        }
+      }
+    },
+    {
+      "id": "temperature",
+      "domain": "measurements",
+      "fr": "Température",
+      "en": "Temperature",
+      "ja": "水温",
+      "context": "Water temperature in the laboratory.",
+      "usage": "Distinguish a measured temperature from the target and from a missing measurement.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "a7d165e8b0d6f290c6b950060e9465c96431acdcd6c1e82aa6b9712583021f3e",
+          "text_sha256": "a7d165e8b0d6f290c6b950060e9465c96431acdcd6c1e82aa6b9712583021f3e",
+          "evidence": "temperature"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "a7d165e8b0d6f290c6b950060e9465c96431acdcd6c1e82aa6b9712583021f3e",
+          "text_sha256": "b958ce8b871ab36b3ceee0e0f012b6182962b2db7926be0a670149f9fbd00b84",
+          "evidence": "temperature"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "b958ce8b871ab36b3ceee0e0f012b6182962b2db7926be0a670149f9fbd00b84",
+          "text_sha256": "cd9faaee980ef3011586cd6805c132219476ec1e3b9e9f4ccfee256683b12fdf",
+          "evidence": "temperature"
+        }
+      }
+    },
+    {
+      "id": "salinity",
+      "domain": "measurements",
+      "fr": "Salinité",
+      "en": "Salinity",
+      "ja": "塩分",
+      "context": "Salinity measured in the laboratory.",
+      "usage": "Use the cataloged unit label when the field includes PSU.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "ab0e09e057c1d3ff5ba92d9d8f28a09425501d1d0a036fab9664f5edc7485f93",
+          "text_sha256": "ab0e09e057c1d3ff5ba92d9d8f28a09425501d1d0a036fab9664f5edc7485f93",
+          "evidence": "zoneSalinity"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "ab0e09e057c1d3ff5ba92d9d8f28a09425501d1d0a036fab9664f5edc7485f93",
+          "text_sha256": "b9517046d8b64220815eb7addafd01c73f2e0ce3821498cb8bef9c7feec70cb2",
+          "evidence": "zoneSalinity"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "b9517046d8b64220815eb7addafd01c73f2e0ce3821498cb8bef9c7feec70cb2",
+          "text_sha256": "c6a2bdb3a1b43a6d832ad21ff1e199116bd9e9a129cebe3dc29d7455c702f9b4",
+          "evidence": "zoneSalinity"
+        }
+      }
+    },
+    {
+      "id": "probe",
+      "domain": "measurements",
+      "fr": "Sonde",
+      "en": "Probe",
+      "ja": "センサー",
+      "context": "A sensor that supplies timestamped environmental values.",
+      "usage": "Keep the hardware and the measurement distinct.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1",
+          "text_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1",
+          "evidence": "auditObjectProbe"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "ae8665ed1216e348af4d0cb5a6022e82df27c79e4146a2323551cd55c2b0d2a1",
+          "text_sha256": "3bd51ab9c14f9514ea37fac91f5f245e93cf5733bd39ca1652e5525a1d67b5d1",
+          "evidence": "auditObjectProbe"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "3bd51ab9c14f9514ea37fac91f5f245e93cf5733bd39ca1652e5525a1d67b5d1",
+          "text_sha256": "4342522a8be4de92e6edfd61445e338b65f4f0e19c314d71b9199e081f1c6257",
+          "evidence": "auditObjectProbe"
+        }
+      }
+    },
+    {
+      "id": "polyps",
+      "domain": "records",
+      "fr": "Polypes",
+      "en": "Polyps",
+      "ja": "ポリプ",
+      "context": "The polyp count in a biological record.",
+      "usage": "Inflect the label for count where applicable; retain a measured zero.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "5aca946e913a38d6e589d693aee5a0ce210935a12bf8114a0c68d182918ea02b",
+          "text_sha256": "5aca946e913a38d6e589d693aee5a0ce210935a12bf8114a0c68d182918ea02b",
+          "evidence": "polyps"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "5aca946e913a38d6e589d693aee5a0ce210935a12bf8114a0c68d182918ea02b",
+          "text_sha256": "6bcdd10663d4c8cec3bad831f6c4cd702fef6ab85abf1b0d2a7f5e3e89762cf4",
+          "evidence": "polyps"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "6bcdd10663d4c8cec3bad831f6c4cd702fef6ab85abf1b0d2a7f5e3e89762cf4",
+          "text_sha256": "c365e3d81a80438a17c806124f0e8e65818d1e53b405ce7f3a8f561f79177a6f",
+          "evidence": "polyps"
+        }
+      }
+    },
+    {
+      "id": "ephyrae",
+      "domain": "records",
+      "fr": "Éphyrules",
+      "en": "Ephyrae",
+      "ja": "エフィラ",
+      "context": "The ephyra count in a biological record.",
+      "usage": "Use the full term unless space requires the existing abbreviated label.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "fee3bf92e238f13f1277e7eb6a0bfe12728eb482a0976b3c0f62a5fc38c6e465",
+          "text_sha256": "fee3bf92e238f13f1277e7eb6a0bfe12728eb482a0976b3c0f62a5fc38c6e465",
+          "evidence": "ephyraeFull"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "fee3bf92e238f13f1277e7eb6a0bfe12728eb482a0976b3c0f62a5fc38c6e465",
+          "text_sha256": "c9c0c93c4fc4e4aa045913a51b74b37d875785c0caf72f42dc068f0b326f0c38",
+          "evidence": "ephyraeFull"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "c9c0c93c4fc4e4aa045913a51b74b37d875785c0caf72f42dc068f0b326f0c38",
+          "text_sha256": "508843835d2a7a105bef0baed2ecdc1b4293f0102248d576bc0d4fd1b8bf5ee3",
+          "evidence": "ephyraeFull"
+        }
+      }
+    },
+    {
+      "id": "strobilae",
+      "domain": "records",
+      "fr": "Strobiles",
+      "en": "Strobilae",
+      "ja": "ストロビラ",
+      "context": "The strobila count in a biological record.",
+      "usage": "Keep distinct from the polyp and ephyra counts.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "c51f8d9406896baa366869e15b7c52a25b397d167099a2ae88f9b472f7db793f",
+          "text_sha256": "c51f8d9406896baa366869e15b7c52a25b397d167099a2ae88f9b472f7db793f",
+          "evidence": "auditMetaStrobilae"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "c51f8d9406896baa366869e15b7c52a25b397d167099a2ae88f9b472f7db793f",
+          "text_sha256": "8eca7ee8d22b57b313518d077f4d033baef0e74372e3e93ee6903de1850622b3",
+          "evidence": "auditMetaStrobilae"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "8eca7ee8d22b57b313518d077f4d033baef0e74372e3e93ee6903de1850622b3",
+          "text_sha256": "700fc25a824da5fe3db08bca499f899789f4b90530e5ced6a3b0961d417bd83a",
+          "evidence": "auditMetaStrobilae"
+        }
+      }
+    },
+    {
+      "id": "transplant",
+      "domain": "transplants",
+      "fr": "Repiquage",
+      "en": "Transplant",
+      "ja": "移植",
+      "context": "The biological operation or a completed transplant event.",
+      "usage": "Use the noun for a saved event. The action label is a separate entry; inflect ordinary sentences according to context.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["subculture", "subcultures", "subcultured", "subculturing"],
+          "when": {
+            "fr": [
+              "repiquage",
+              "repiquages",
+              "repiquer",
+              "repiqué",
+              "repiquée",
+              "repiqués",
+              "repiquées"
+            ],
+            "keys": [
+              "subcultureEvent",
+              "confirmSubcultureAction",
+              "confirmSubcultureTitle",
+              "subcultureAction",
+              "subcultureTitle"
+            ]
+          },
+          "allowed": "Transplant"
+        },
+        {
+          "language": "en",
+          "forms": ["transplanting"],
+          "when": {
+            "keys": [
+              "subcultureEvent",
+              "confirmSubcultureAction",
+              "confirmSubcultureTitle",
+              "subcultureNote",
+              "auditMetaSubcultureEventId",
+              "django:gettext:Repiquage"
+            ],
+            "frExact": ["repiquage", "repiquages"]
+          },
+          "allowed": "Transplant"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "5090bd240b47bc83d09c4e9df734fa159927c5b8545021ca59e0a7af28897a6d",
+          "text_sha256": "5090bd240b47bc83d09c4e9df734fa159927c5b8545021ca59e0a7af28897a6d",
+          "evidence": "subcultureEvent"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "5090bd240b47bc83d09c4e9df734fa159927c5b8545021ca59e0a7af28897a6d",
+          "text_sha256": "7d4b4184cd36418f72f4f3ad97354bb43ed522c93dcbb3a2e1ab0844309cc3ac",
+          "evidence": "subcultureEvent"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "7d4b4184cd36418f72f4f3ad97354bb43ed522c93dcbb3a2e1ab0844309cc3ac",
+          "text_sha256": "463145e8af4fb9f2eb554fea6fef111e5e906f770c01bb9c17bedf833218dc66",
+          "evidence": "subcultureEvent"
+        }
+      }
+    },
+    {
+      "id": "transplanting",
+      "domain": "transplants",
+      "fr": "Repiquer",
+      "en": "Transplanting",
+      "ja": "移植する",
+      "context": "The named action that starts a transplant.",
+      "usage": "Use the current action label for the control. Use an ordinary English verb form in sentences; do not replace the noun in a saved event.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
+          "text_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
+          "evidence": "subcultureAction"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "36f4b8f516a48c076ad32d3b6f2f1388dd6a6169700cc578a9474783e26ee853",
+          "text_sha256": "cf2fa325ab95cf737e613385b62af831cc7f8fac579711cf65337d51d87be331",
+          "evidence": "subcultureAction"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "cf2fa325ab95cf737e613385b62af831cc7f8fac579711cf65337d51d87be331",
+          "text_sha256": "16e3939651d50f8bad69c607f8923e73cd051085759b1badc97bcc6278203b16",
+          "evidence": "subcultureAction"
+        }
+      }
+    },
+    {
+      "id": "transfer",
+      "domain": "transfers",
+      "fr": "Transfert",
+      "en": "Transfer",
+      "ja": "移管",
+      "context": "An inter-institution transfer or its package, not a move within one institution.",
+      "usage": "Do not treat a donation proposal or an ordinary location move as a transfer.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": [
+            "move",
+            "moves",
+            "movement",
+            "movements",
+            "moving",
+            "moved"
+          ],
+          "when": {
+            "fr": [
+              "transfert",
+              "transferts",
+              "transférer",
+              "transféré",
+              "transférée",
+              "transférés",
+              "transférées",
+              "transférable",
+              "transférables"
+            ],
+            "keys": [
+              "adminTransferOutgoingTitle",
+              "adminTransferBoxesAvailable",
+              "adminTransferBox"
+            ]
+          },
+          "unless": [
+            "location move",
+            "location moves",
+            "location movement",
+            "location movements",
+            "move within the institution"
+          ],
+          "allowed": "Transfer"
+        },
+        {
+          "language": "ja",
+          "forms": ["移動"],
+          "when": {
+            "fr": [
+              "transfert",
+              "transferts",
+              "transférer",
+              "transféré",
+              "transférée",
+              "transférés",
+              "transférées",
+              "transférable",
+              "transférables"
+            ],
+            "keys": [
+              "adminTransferOutgoingTitle",
+              "adminTransferBoxesAvailable",
+              "adminTransferBox",
+              "adminTransferPolyps"
+            ]
+          },
+          "unless": [
+            "移動先の機関",
+            "移動先の設置場所",
+            "機関内の移動",
+            "容器の移動履歴"
+          ],
+          "allowed": "移管"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "4f77c75ca5ed4722d1cf11c1011b12b5a00e367b5c902ccb8b0a84dee56c1025",
+          "text_sha256": "4f77c75ca5ed4722d1cf11c1011b12b5a00e367b5c902ccb8b0a84dee56c1025",
+          "evidence": "auditActionTransfer"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "4f77c75ca5ed4722d1cf11c1011b12b5a00e367b5c902ccb8b0a84dee56c1025",
+          "text_sha256": "dde8bef78cbb720683fa1fe76bfb900592099ed4346ed995bcbc514e9aa67256",
+          "evidence": "auditActionTransfer"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "dde8bef78cbb720683fa1fe76bfb900592099ed4346ed995bcbc514e9aa67256",
+          "text_sha256": "bb20fbbb4d163f18209f84900bcfbbb0799b30feef2b44d71b9d9fea9341845e",
+          "evidence": "adminTransferImportInvalid"
+        }
+      }
+    },
+    {
+      "id": "move",
+      "domain": "locations",
+      "fr": "Déplacement",
+      "en": "Move",
+      "ja": "移動",
+      "context": "A box changes location within an institution.",
+      "usage": "Use Move for the event label. Movement is also attested in history, including the ordinary movement category. The institutional operation is Transfer.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["transfer", "transfers", "transferred", "transferring"],
+          "when": {
+            "fr": [
+              "déplacement",
+              "déplacements",
+              "déplacer",
+              "déplacé",
+              "déplacée",
+              "déplacés",
+              "déplacées"
+            ],
+            "keys": [
+              "movementEvent",
+              "movementKindOrdinary",
+              "django:gettext:Déplacement"
+            ]
+          },
+          "unless": [
+            "institutional transfer",
+            "institutional transfers",
+            "inter-institution transfer",
+            "inter-institution transfers",
+            "transfer between institutions"
+          ],
+          "allowed": "Move"
+        },
+        {
+          "language": "ja",
+          "forms": ["移管"],
+          "when": {
+            "fr": [
+              "déplacement",
+              "déplacements",
+              "déplacer",
+              "déplacé",
+              "déplacée",
+              "déplacés",
+              "déplacées"
+            ],
+            "keys": [
+              "movementEvent",
+              "movementKindOrdinary",
+              "django:gettext:Déplacement"
+            ]
+          },
+          "unless": ["機関間の移管", "他機関への移管"],
+          "allowed": "移動"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "fc83b50e3b60c55dbbad44f0fc1de42ff03262c4c1991961bdad2a56e9891c7f",
+          "text_sha256": "fc83b50e3b60c55dbbad44f0fc1de42ff03262c4c1991961bdad2a56e9891c7f",
+          "evidence": "movementEvent"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "fc83b50e3b60c55dbbad44f0fc1de42ff03262c4c1991961bdad2a56e9891c7f",
+          "text_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
+          "evidence": "movementEvent"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "6ecc3df6bffdd06c58cd4f6e276929e119c8f653c53f5a6a5a5e66dfa1c3fc93",
+          "text_sha256": "de2596ff85520b36a78110aba0914c332db890cdc3bbd27e730b2b2c03408536",
+          "evidence": "movementEvent"
+        }
+      }
+    },
+    {
+      "id": "movement-origin",
+      "domain": "locations",
+      "fr": "Origine",
+      "en": "Origin",
+      "ja": "移動元",
+      "context": "The starting location of a recorded box movement.",
+      "usage": "Do not use for strain provenance, the source of a biological record, or an institution.",
+      "forbidden": [
+        {
+          "language": "ja",
+          "forms": ["由来"],
+          "when": {
+            "fr": [
+              "zone d’origine",
+              "zone d'origine",
+              "origine du déplacement",
+              "origine du mouvement"
+            ],
+            "keys": ["movementOrigin", "movementErrorSameZone"]
+          },
+          "unless": ["系統の由来", "測定記録の由来"],
+          "allowed": "移動元"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "text_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "evidence": "movementOrigin"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "text_sha256": "d3e1c5f8a6e240fc97f057908e6f99feebc73acb865b641a38e28d6ae9b1264c",
+          "evidence": "movementOrigin"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "d3e1c5f8a6e240fc97f057908e6f99feebc73acb865b641a38e28d6ae9b1264c",
+          "text_sha256": "faaa95305c56597ad7e2af5baa719b4d7516913058e8ad2601d74df090415e70",
+          "evidence": "movementOrigin"
+        }
+      }
+    },
+    {
+      "id": "strain-origin",
+      "domain": "taxonomy",
+      "fr": "Origine",
+      "en": "Origin",
+      "ja": "由来",
+      "context": "The biological origin of a strain.",
+      "usage": "Do not use for the starting location of a movement. An acquisition method may have a separate label.",
+      "forbidden": [
+        {
+          "language": "ja",
+          "forms": ["移動元"],
+          "when": {
+            "fr": [
+              "origine de la souche",
+              "origine biologique",
+              "provenance de la souche"
+            ],
+            "keys": [
+              "speciesStrainOrigin",
+              "speciesStrainOriginDate",
+              "speciesStrainOriginUnknown",
+              "speciesStrainProvenance"
+            ]
+          },
+          "allowed": "由来"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "text_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "evidence": "speciesStrainOriginDate"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "b348af6c7fc06d6f271f94fad5c5e7d1760cc5006c71875f4472500112a1845b",
+          "text_sha256": "d3e1c5f8a6e240fc97f057908e6f99feebc73acb865b641a38e28d6ae9b1264c"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d3e1c5f8a6e240fc97f057908e6f99feebc73acb865b641a38e28d6ae9b1264c",
+          "text_sha256": "f791321b94a3a448af5af53099f424dcca9b9585403ee1132c5021e7533b793f"
+        }
+      }
+    },
+    {
+      "id": "movement-destination",
+      "domain": "locations",
+      "fr": "Destination",
+      "en": "Destination",
+      "ja": "移動先",
+      "context": "The physical location a box moves to.",
+      "usage": "Do not use this bare label for the receiving institution when the distinction matters.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "293d404a500f5f9a149916d810ff4f4231bd5d6ecd25eb0f55a867e2095eca48",
+          "text_sha256": "293d404a500f5f9a149916d810ff4f4231bd5d6ecd25eb0f55a867e2095eca48",
+          "evidence": "movementDestination"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "293d404a500f5f9a149916d810ff4f4231bd5d6ecd25eb0f55a867e2095eca48",
+          "text_sha256": "293d404a500f5f9a149916d810ff4f4231bd5d6ecd25eb0f55a867e2095eca48",
+          "evidence": "movementDestination"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "293d404a500f5f9a149916d810ff4f4231bd5d6ecd25eb0f55a867e2095eca48",
+          "text_sha256": "6a61430716767d2782d5b786e84bae481990d7aa71c9d64eed61c836705fa235",
+          "evidence": "movementDestination"
+        }
+      }
+    },
+    {
+      "id": "location",
+      "domain": "locations",
+      "fr": "Emplacement",
+      "en": "Location",
+      "ja": "設置場所",
+      "context": "A physical installation or place for boxes.",
+      "usage": "Do not rename the Rack location type. The current and last known locations are separate concepts.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "bd92a6db9ba87fc87f38eede26f9f31bf1b48bd287731966c696137844ef39f0",
+          "text_sha256": "bd92a6db9ba87fc87f38eede26f9f31bf1b48bd287731966c696137844ef39f0",
+          "evidence": "zoneLabel"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "bd92a6db9ba87fc87f38eede26f9f31bf1b48bd287731966c696137844ef39f0",
+          "text_sha256": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
+          "evidence": "zoneLabel"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
+          "text_sha256": "81d7eaee2f96f3a4eb86fbdf6be2ee463fb736fb8502ac34d279299a88ff6d6f",
+          "evidence": "zoneLabel"
+        }
+      }
+    },
+    {
+      "id": "current-location",
+      "domain": "locations",
+      "fr": "Emplacement actuel",
+      "en": "Current location",
+      "ja": "現在の設置場所",
+      "context": "The location currently assigned to the box.",
+      "usage": "Do not display a historical location as if it were current.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015",
+          "text_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015",
+          "evidence": "commonCurrentLocation"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "c19ece7401a5f3bf7384aa3b02e7d15c4f1b2242f84d55d0ed0e5c43ae482015",
+          "text_sha256": "cf8c8078d8db95505b5fb5c7ffc5d06ca57e590803572283eb30578bcdf8d1ea",
+          "evidence": "commonCurrentLocation"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "cf8c8078d8db95505b5fb5c7ffc5d06ca57e590803572283eb30578bcdf8d1ea",
+          "text_sha256": "2377c843238721b9e697560dcdff8727444c74fd4404951565ea08fab2df90b6",
+          "evidence": "commonCurrentLocation"
+        }
+      }
+    },
+    {
+      "id": "last-known-location",
+      "domain": "locations",
+      "fr": "Dernier emplacement connu",
+      "en": "Last known location",
+      "ja": "最後に確認できた設置場所",
+      "context": "The most recent known location, not necessarily a current assignment.",
+      "usage": "Preserve the exact current Japanese wording; it does not approve adaptations elsewhere.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "446de2fee69ee03cfe0562d73f1d2ca50125c065cd95d9f765c11b4bc93f004e",
+          "text_sha256": "446de2fee69ee03cfe0562d73f1d2ca50125c065cd95d9f765c11b4bc93f004e",
+          "evidence": "commonLastKnownLocation"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "446de2fee69ee03cfe0562d73f1d2ca50125c065cd95d9f765c11b4bc93f004e",
+          "text_sha256": "27d88ee3b551fce0ad1004acf616914dfd3dbd5488e52edd723d23dd79d8bc50",
+          "evidence": "commonLastKnownLocation"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "27d88ee3b551fce0ad1004acf616914dfd3dbd5488e52edd723d23dd79d8bc50",
+          "text_sha256": "81bd68561cd1c12bf0a99393aa55b8822214805e22ba4423f7e13eef05ca77bc"
+        }
+      }
+    },
+    {
+      "id": "location-period",
+      "domain": "locations",
+      "fr": "Période d’emplacement",
+      "en": "Location period",
+      "ja": "設置期間",
+      "context": "The interval during which a box was assigned to a location.",
+      "usage": "Do not use for a movement or the period of a temperature measurement.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "8a4117137a27991498df422aa7d55f6ad75b37e8f0f720a9698c4eca43bbdf8e",
+          "text_sha256": "8a4117137a27991498df422aa7d55f6ad75b37e8f0f720a9698c4eca43bbdf8e",
+          "evidence": "historyLocationEvidence"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "8a4117137a27991498df422aa7d55f6ad75b37e8f0f720a9698c4eca43bbdf8e",
+          "text_sha256": "228c6ce21c435004ef482e718cd0b7e47234e4d4017486427cf091ae76623409",
+          "evidence": "locationPeriodChangeNote"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "228c6ce21c435004ef482e718cd0b7e47234e4d4017486427cf091ae76623409",
+          "text_sha256": "80e85e26c177988e2b143db36e9615ae61723a730857bf072887ab6306df8252",
+          "evidence": "locationPeriodChangeNote"
+        }
+      }
+    },
+    {
+      "id": "rack",
+      "domain": "locations",
+      "fr": "Armoire",
+      "en": "Rack",
+      "ja": "ラック",
+      "context": "A rack as a location type in the audit vocabulary.",
+      "usage": "Preserve Emplacement for the French label at adminZoneTypeCabinet, a documented key-specific exception.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["cabinet", "location"],
+          "when": {
+            "keys": ["adminZoneTypeCabinet", "auditValueCabinet"],
+            "fr": ["armoire", "armoires"]
+          },
+          "allowed": "Rack"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "032ae6efd99ce8cc6b1d03c63ed2003c9f34761a363f30e1604a0ac1a4354e89",
+          "text_sha256": "032ae6efd99ce8cc6b1d03c63ed2003c9f34761a363f30e1604a0ac1a4354e89",
+          "evidence": "auditValueCabinet"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "032ae6efd99ce8cc6b1d03c63ed2003c9f34761a363f30e1604a0ac1a4354e89",
+          "text_sha256": "4cd265c2b8c65fa69764f9ec0fe3fb4223906a064331bfb3fb0745a5255a7b7b",
+          "evidence": "auditValueCabinet"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "4cd265c2b8c65fa69764f9ec0fe3fb4223906a064331bfb3fb0745a5255a7b7b",
+          "text_sha256": "e0ae304ff38de8167358da2756ff03fccf2a52f4bbab7a6941bc0c205fda9dc4",
+          "evidence": "auditValueCabinet"
+        }
+      }
+    },
+    {
+      "id": "measured-for-period",
+      "domain": "measurements",
+      "fr": "Mesuré pour la période",
+      "en": "Measured for the period",
+      "ja": "測定対象期間",
+      "context": "The historical temperature UI label before the represented week.",
+      "usage": "Keep the existing label and its language-specific punctuation. Do not present it as a date range of available data.",
+      "forbidden": [
+        {
+          "language": "fr",
+          "forms": ["Période disponible"],
+          "when": {
+            "keys": ["historicalTemperaturePeriod"]
+          },
+          "allowed": "Mesuré pour la période"
+        },
+        {
+          "language": "en",
+          "forms": ["Available date range"],
+          "when": {
+            "keys": ["historicalTemperaturePeriod"]
+          },
+          "allowed": "Measured for the period"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "90c5271d9076242571755b4d05a7e25c24e92b24fc35c4903414c9f646e87b51",
+          "text_sha256": "90c5271d9076242571755b4d05a7e25c24e92b24fc35c4903414c9f646e87b51",
+          "evidence": "historicalTemperaturePeriod"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "90c5271d9076242571755b4d05a7e25c24e92b24fc35c4903414c9f646e87b51",
+          "text_sha256": "6da8b273491177c9cb7151cee0cac76eeab4315eba6f909f576ab4b105d80cbb"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "6da8b273491177c9cb7151cee0cac76eeab4315eba6f909f576ab4b105d80cbb",
+          "text_sha256": "d93ce3ccffb6628b9d7a3efe5f10a6da90e3148ae661e416bcefe23abd269875"
+        }
+      }
+    },
+    {
+      "id": "unclassified-movement-provenance",
+      "domain": "locations",
+      "fr": "Provenance non établie",
+      "en": "Provenance not established",
+      "ja": "移動の経緯を確認できません",
+      "context": "The evidence for classifying a movement has not been established.",
+      "usage": "Preserve the documented frontend wording. The choice for the Django message remains separate.",
+      "forbidden": [
+        {
+          "language": "en",
+          "forms": ["Origin unknown"],
+          "when": {
+            "keys": [
+              "movementKindUnclassified",
+              "django:gettext:Provenance non établie"
+            ]
+          },
+          "allowed": "Provenance not established"
+        }
+      ],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "6d0f17bd4c7532d5726f85c73480718882e70701e73023e2f28c27996f1003a6",
+          "text_sha256": "6d0f17bd4c7532d5726f85c73480718882e70701e73023e2f28c27996f1003a6",
+          "evidence": "movementKindUnclassified"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "6d0f17bd4c7532d5726f85c73480718882e70701e73023e2f28c27996f1003a6",
+          "text_sha256": "f59ef5b8e8756d69ce0bccc63146f7f863dc801eda33edea36d56d6374d1e83f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "f59ef5b8e8756d69ce0bccc63146f7f863dc801eda33edea36d56d6374d1e83f",
+          "text_sha256": "a37a5551bc9aebff7d53254302508200549f11cd281981a8d2b1dff1d3a119b5"
+        }
+      }
+    },
+    {
+      "id": "strain",
+      "domain": "taxonomy",
+      "fr": "Souche",
+      "en": "Strain",
+      "ja": "系統",
+      "context": "The biological strain tracked independently of boxes and their parent-child lineage.",
+      "usage": "Do not use for the lineage graph or the species as a whole.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2",
+          "text_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2",
+          "evidence": "commonStrain"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "b64f0280a289dac664308d968d1400376be49a601459b3e486bea7d7606c23f2",
+          "text_sha256": "fcde25fd44fb1365d4386ba78ccd82a7131f24ed36852fe6a2010880cd9841d4",
+          "evidence": "commonStrain"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "fcde25fd44fb1365d4386ba78ccd82a7131f24ed36852fe6a2010880cd9841d4",
+          "text_sha256": "6df543c4a40151ec8b11573eb2f331094155564568908addda42a4cae8684f28",
+          "evidence": "commonStrain"
+        }
+      }
+    },
+    {
+      "id": "species",
+      "domain": "taxonomy",
+      "fr": "Espèce",
+      "en": "Species",
+      "ja": "種",
+      "context": "A taxonomic species.",
+      "usage": "Distinguish the species from an individual strain and from the institution’s local species code.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "ac87947d128c2b579d0b05f8f1381127008e8c8f60063fac4cfd2ee0fcfc8d74",
+          "text_sha256": "ac87947d128c2b579d0b05f8f1381127008e8c8f60063fac4cfd2ee0fcfc8d74",
+          "evidence": "commonSpecies"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "ac87947d128c2b579d0b05f8f1381127008e8c8f60063fac4cfd2ee0fcfc8d74",
+          "text_sha256": "56205e12c20fb56849e82c95df6eabdd67382338c1cfc8f7ee7b8c41ae542e60",
+          "evidence": "commonSpecies"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "56205e12c20fb56849e82c95df6eabdd67382338c1cfc8f7ee7b8c41ae542e60",
+          "text_sha256": "f68224b7792f8d3bcb55d53a5a0849f04ea1b733cd09be8808389c757dd6ba0f",
+          "evidence": "commonSpecies"
+        }
+      }
+    },
+    {
+      "id": "collection-location",
+      "domain": "taxonomy",
+      "fr": "Lieu de collecte",
+      "en": "Collection location",
+      "ja": "採集地",
+      "context": "The location associated with collection of a strain.",
+      "usage": "Do not confuse it with the laboratory location assigned to a box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "c5ffba89e61bed4426140e192edb2ca8987e6229b84042578beeee5eb21e7f37",
+          "text_sha256": "c5ffba89e61bed4426140e192edb2ca8987e6229b84042578beeee5eb21e7f37",
+          "evidence": "speciesStrainLocation"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "c5ffba89e61bed4426140e192edb2ca8987e6229b84042578beeee5eb21e7f37",
+          "text_sha256": "0e65c6809368552aadc1e7397151194489f992d29dc2f06f9782cd0ac2df18ee"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "0e65c6809368552aadc1e7397151194489f992d29dc2f06f9782cd0ac2df18ee",
+          "text_sha256": "eb76f440bc14cecaf80141c4ec7a3a32677fa226261451ca49fa2f1e3aa2549d"
+        }
+      }
+    },
+    {
+      "id": "donation",
+      "domain": "transfers",
+      "fr": "Don",
+      "en": "Donation",
+      "ja": "寄贈",
+      "context": "An institutional donation or a proposed donation.",
+      "usage": "Do not report a proposal as an accomplished transfer of the box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "24b6bef25e6e1efd34fdef52e772b39bfd818a77b5eea88f1badfe790361b7e5",
+          "text_sha256": "24b6bef25e6e1efd34fdef52e772b39bfd818a77b5eea88f1badfe790361b7e5",
+          "evidence": "donationTypeDon"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "24b6bef25e6e1efd34fdef52e772b39bfd818a77b5eea88f1badfe790361b7e5",
+          "text_sha256": "8826a14f573a7a41bf4969c29d4a8b0da67f4534cbee54eb86d41ba3d3b13273"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "8826a14f573a7a41bf4969c29d4a8b0da67f4534cbee54eb86d41ba3d3b13273",
+          "text_sha256": "1503752d12e3e5d1811c341a6eb6c3a740fb2c9f688021f5baa22b70fabd8cbf"
+        }
+      }
+    },
+    {
+      "id": "dna-validation",
+      "domain": "dna",
+      "fr": "Validation ADN",
+      "en": "DNA validation",
+      "ja": "DNAによる確認",
+      "context": "The documented DNA evidence status for a box.",
+      "usage": "Keep the status distinct from its evidence link or a generic form validation.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "0c8426e21bacf07ab68ce9339060c24a462a0b3975eff263139cc8ea1cedefa9",
+          "text_sha256": "0c8426e21bacf07ab68ce9339060c24a462a0b3975eff263139cc8ea1cedefa9",
+          "evidence": "dnaTitle"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "0c8426e21bacf07ab68ce9339060c24a462a0b3975eff263139cc8ea1cedefa9",
+          "text_sha256": "134eaae7f1eef2daa08f47c1f3d8cf6de36b6e97ebed7885f113724fc7bb7ed5"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "134eaae7f1eef2daa08f47c1f3d8cf6de36b6e97ebed7885f113724fc7bb7ed5",
+          "text_sha256": "7ced2addbf437c728d3e540ef45e30695785dcaabe42fe4660bab140dbb20b0e"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "domain": "missing-data",
+      "fr": "Inconnu",
+      "en": "Unknown",
+      "ja": "不明",
+      "context": "The value or fact is not known.",
+      "usage": "Never substitute for a measured zero or a known value that has not been entered.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "3b986a55bf84917c35dcb6fae3826e3c14fe03ca9f6b400515439122d4a8810f",
+          "text_sha256": "3b986a55bf84917c35dcb6fae3826e3c14fe03ca9f6b400515439122d4a8810f",
+          "evidence": "subcultureUnknown"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "3b986a55bf84917c35dcb6fae3826e3c14fe03ca9f6b400515439122d4a8810f",
+          "text_sha256": "b764cdc0eab7137467211272fa539f1260d1bf2e71bcf6ff3bdc960f5c16aa14",
+          "evidence": "subcultureUnknown"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "b764cdc0eab7137467211272fa539f1260d1bf2e71bcf6ff3bdc960f5c16aa14",
+          "text_sha256": "bd5a8814a3635ecb4ebc9785cbc8223ae32444a5a07329a811526c29cd45f77c",
+          "evidence": "subcultureUnknown"
+        }
+      }
+    },
+    {
+      "id": "not-recorded",
+      "domain": "missing-data",
+      "fr": "Non renseigné",
+      "en": "Not recorded",
+      "ja": "未記録",
+      "context": "A value has not been entered in an origin or acquisition record.",
+      "usage": "Preserve gender agreement and context-specific missing-value labels. This does not resolve the general choice between Non renseigné and Non fourni.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "cb6c1fb76c7c34e8dc3068cc2cec3ebab71412110937751810fd04645c50c8a0",
+          "text_sha256": "cb6c1fb76c7c34e8dc3068cc2cec3ebab71412110937751810fd04645c50c8a0",
+          "evidence": "strainAcquisitionNone"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "cb6c1fb76c7c34e8dc3068cc2cec3ebab71412110937751810fd04645c50c8a0",
+          "text_sha256": "b37c7879f6c359f633ed1c478dc9ffac47ad7aac648653bb4a4d509a25fdb3b0",
+          "evidence": "movementNoOrigin"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "b37c7879f6c359f633ed1c478dc9ffac47ad7aac648653bb4a4d509a25fdb3b0",
+          "text_sha256": "64ed9252c88979a3bb4e4345008aefabcfbba7a3a85e40858b180fc1be48fe44",
+          "evidence": "movementNoOrigin"
+        }
+      }
+    },
+    {
+      "id": "no-biological-records",
+      "domain": "missing-data",
+      "fr": "Aucun relevé",
+      "en": "No records",
+      "ja": "測定記録なし",
+      "context": "No biological records exist for the box or selected filter.",
+      "usage": "A zero-count record is still a record. In a temperature or salinity view the absence is of measurements instead.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "0f32371167f49e5f8a2543517b995d83c7e1efc8e6397d25e8b7268414541a69",
+          "text_sha256": "0f32371167f49e5f8a2543517b995d83c7e1efc8e6397d25e8b7268414541a69",
+          "evidence": "boxInventoryNoMeasurement"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "0f32371167f49e5f8a2543517b995d83c7e1efc8e6397d25e8b7268414541a69",
+          "text_sha256": "e19d47968633fce64b04ee901aa783f91426a41f702bb6d3e0f6460df69afff8",
+          "evidence": "boxInventoryNoMeasurement"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "e19d47968633fce64b04ee901aa783f91426a41f702bb6d3e0f6460df69afff8",
+          "text_sha256": "c826aedea831edc74819b0aa5907303e285796fd0c1a619b5739029b9c2a9c22",
+          "evidence": "boxInventoryNoMeasurement"
+        }
+      }
+    },
+    {
+      "id": "qualification",
+      "domain": "lifecycle",
+      "fr": "Qualification",
+      "en": "Qualification",
+      "ja": "状態設定",
+      "context": "Setting the lifecycle state of a historical box that needs review.",
+      "usage": "Keep distinct from an ordinary move or a reactivation.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "00945c89f76b547f060ab6494e3e10785b96d1850463d5c8ac66edbe58500a9b",
+          "text_sha256": "00945c89f76b547f060ab6494e3e10785b96d1850463d5c8ac66edbe58500a9b",
+          "evidence": "movementKindQualification"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "00945c89f76b547f060ab6494e3e10785b96d1850463d5c8ac66edbe58500a9b",
+          "text_sha256": "00945c89f76b547f060ab6494e3e10785b96d1850463d5c8ac66edbe58500a9b",
+          "evidence": "movementKindQualification"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "00945c89f76b547f060ab6494e3e10785b96d1850463d5c8ac66edbe58500a9b",
+          "text_sha256": "0809ecba764d7e84d827abdc32440245d8fd659f39da4e15b2e3885ec2b8b92b",
+          "evidence": "movementKindQualification"
+        }
+      }
+    },
+    {
+      "id": "incubator",
+      "domain": "locations",
+      "fr": "Étuve",
+      "en": "Incubator",
+      "ja": "インキュベーター",
+      "context": "An incubator as a laboratory location type.",
+      "usage": "Do not use the Rack label for this location type.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "2cd77b30b917adca11bd7c63fd6c8958c488012db2b2ff91bb55b6876ddc8d61",
+          "text_sha256": "2cd77b30b917adca11bd7c63fd6c8958c488012db2b2ff91bb55b6876ddc8d61",
+          "evidence": "auditValueIncubator"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "2cd77b30b917adca11bd7c63fd6c8958c488012db2b2ff91bb55b6876ddc8d61",
+          "text_sha256": "b7a34fb39f8a5daf7661d2021e8c8f833c4c00013e76e2b5ff77abbeaac7e481",
+          "evidence": "auditValueIncubator"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "b7a34fb39f8a5daf7661d2021e8c8f833c4c00013e76e2b5ff77abbeaac7e481",
+          "text_sha256": "ce00c67ba3c82dacb24100f72f8cf0636663d246646a787c0598ee784b7e24b3",
+          "evidence": "auditValueIncubator"
+        }
+      }
+    },
+    {
+      "id": "manual-temperature",
+      "domain": "measurements",
+      "fr": "Température manuelle",
+      "en": "Manual temperature",
+      "ja": "水温の手入力",
+      "context": "A temperature measurement entered by a person rather than received from a probe.",
+      "usage": "Do not confuse manual entry with the temperature target.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "validated",
+          "source_sha256": "91019fc88e0a4d27eabb520282cb531128204ef39659c19b5f77f1ca7867aee8",
+          "text_sha256": "91019fc88e0a4d27eabb520282cb531128204ef39659c19b5f77f1ca7867aee8",
+          "evidence": "manualTemperatureTitle"
+        },
+        "en": {
+          "status": "validated",
+          "source_sha256": "91019fc88e0a4d27eabb520282cb531128204ef39659c19b5f77f1ca7867aee8",
+          "text_sha256": "9059d9e8a59b0a63013b332c2a0a297e4639f2496861412c244ece0bcf3fdeef",
+          "evidence": "manualTemperatureTitle"
+        },
+        "ja": {
+          "status": "validated",
+          "source_sha256": "9059d9e8a59b0a63013b332c2a0a297e4639f2496861412c244ece0bcf3fdeef",
+          "text_sha256": "5ed50757b981a713a8bf4394079d2afd8e5c858bd8e604ad2ff9a8bcef4147d7",
+          "evidence": "manualTemperatureTitle"
+        }
+      }
+    },
+    {
+      "id": "species-code",
+      "domain": "taxonomy",
+      "fr": "Code d’espèce",
+      "en": "Species code",
+      "ja": "種コード",
+      "context": "The institution-specific code assigned to a species.",
+      "usage": "Distinguish the institution’s code from the globally referenced species identity.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "594f1d10252ef2dfaa34afee66420ed3a1f72139bfe88496495c86e542dea3a1",
+          "text_sha256": "594f1d10252ef2dfaa34afee66420ed3a1f72139bfe88496495c86e542dea3a1"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "594f1d10252ef2dfaa34afee66420ed3a1f72139bfe88496495c86e542dea3a1",
+          "text_sha256": "e1fef161250fc84f9eafb10a04a26ea5beef7adc5271020ac34aeacc8ea0444b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "e1fef161250fc84f9eafb10a04a26ea5beef7adc5271020ac34aeacc8ea0444b",
+          "text_sha256": "e398e739aa6e8fd72be0403ed3ef20f5eda042447dc3d3342b1c4c2c846b3be6"
+        }
+      }
+    }
+  ]
+}

@@ -926,6 +926,21 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "alert_resolved",
+      "group": "environment",
+      "order": 13,
+      "sentence_key": "auditSummaryAlertResolved",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "password_reset",
       "group": "accounts",
       "order": 1,
@@ -1078,6 +1093,30 @@ export const auditActionCatalogue = {
         }
       },
       "fallback_sentence_key": "auditActionMemberTeamVisibilityUpdatedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "member_access_restored",
+      "group": "accounts",
+      "order": 9,
+      "sentence_key": "auditActionMemberAccessRestoredText",
+      "fact_schema_version": 1,
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "sentence_facts": [
+        "person"
+      ],
+      "fallback_sentence_key": "auditActionMemberAccessRestoredFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [

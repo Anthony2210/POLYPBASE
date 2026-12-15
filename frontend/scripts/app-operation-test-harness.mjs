@@ -379,6 +379,7 @@ export function appHarness() {
     },
     setSearch() {},
     setIsTabletScannerOpen() {},
+    setError() {},
     setIsLoginRoute() {},
     setPasswordReset() {},
     operationGeneration: 0,

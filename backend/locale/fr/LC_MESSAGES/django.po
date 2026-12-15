@@ -52,16 +52,16 @@ msgid "This account cannot create boxes."
 msgstr "Ce compte ne peut pas créer de boîtes."
 
 msgid "This institution is not active."
-msgstr "Cette institution n'est pas active."
+msgstr "Cette structure n'est pas active."
 
 msgid "Select an eligible strain in the active institution."
-msgstr "Sélectionnez une souche autorisée dans l'institution active."
+msgstr "Sélectionnez une souche autorisée dans la structure active."
 
 msgid "Select an active zone in the active institution."
-msgstr "Sélectionnez un emplacement actif dans l'institution active."
+msgstr "Sélectionnez un emplacement actif dans la structure active."
 
 msgid "This box is outside the active institution."
-msgstr "Cette boîte n'appartient pas à l'institution active."
+msgstr "Cette boîte n'appartient pas à la structure active."
 
 #: apps/cultures/services.py apps/cultures/serializers.py apps/cultures/box_codes.py
 msgid "The current polyp state changed. Refresh the parent box."
@@ -319,7 +319,7 @@ msgstr "POLYPBASE collecte uniquement les informations nécessaires au suivi des
 
 #: apps/cultures/templates/core/politique_confidentialite.html
 msgid "Identité de compte : nom complet, adresse email, rôle et organisation."
-msgstr "Identité de compte : nom complet, adresse email, rôle et organisation."
+msgstr "Identité de compte : nom complet, adresse email, rôle et structure."
 
 #: apps/cultures/templates/core/politique_confidentialite.html
 msgid "Données métier : boîtes, espèces, souches, relevés biologiques, salinités, températures et mouvements."
@@ -335,11 +335,11 @@ msgstr "Ces données servent à exécuter le service de suivi de collection, sé
 
 #: apps/cultures/templates/core/politique_confidentialite.html
 msgid "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de son organisation. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection."
-msgstr "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de son organisation. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection."
+msgstr "Chaque utilisateur peut demander l'accès, la rectification ou la suppression de ses données de compte auprès de l'administrateur de sa structure. Les données scientifiques déjà associées à un historique de laboratoire peuvent être anonymisées lorsque leur suppression compromettrait la traçabilité de la collection."
 
 #: apps/cultures/templates/core/politique_confidentialite.html
 msgid "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
-msgstr "L'application limite l'accès par compte, rôle et organisation. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
+msgstr "L'application limite l'accès par compte, rôle et structure. En production, elle doit être servie en HTTPS, avec des sauvegardes régulières et une base de données non exposée directement aux terminaux du laboratoire."
 
 
 

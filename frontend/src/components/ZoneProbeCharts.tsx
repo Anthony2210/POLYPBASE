@@ -7,6 +7,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -47,6 +48,7 @@ import ProbeSeriesChart, {
   seriesClassName,
   type ProbeSeriesChartLabels,
 } from './ProbeSeriesChart';
+import { EmptyState, InlineError, LoadingState } from './states';
 
 const HOUR_MS = 3_600_000;
 export const DEFAULT_CHART_HOURS = DEFAULT_PERIOD_HOURS;
@@ -244,6 +246,17 @@ export function ZoneProbeChart({
     [series, target, average],
   );
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<number>>(new Set());
+  const localHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const assignHeadingRef = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      localHeadingRef.current = node;
+      if (typeof headingRef === 'function') headingRef(node);
+      else if (headingRef && 'current' in headingRef) {
+        (headingRef as { current: HTMLHeadingElement | null }).current = node;
+      }
+    },
+    [headingRef],
+  );
   const [isEditing, setIsEditing] = useState(false);
   const [startValue, setStartValue] = useState('');
   const [endValue, setEndValue] = useState('');
@@ -354,7 +367,7 @@ export function ZoneProbeChart({
       />
       <div className="zone-probe-chart-heading">
         <div className="zone-probe-chart-title">
-          <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          <h2 ref={assignHeadingRef} tabIndex={-1}>
             {heading}
           </h2>
           {lastReading}
@@ -472,41 +485,46 @@ export function ZoneProbeChart({
           )
         : null}
       <div className="probe-series-frame">
-        <ProbeSeriesChart
-          ariaLabel={summaryLabel(
-            series,
-            `${heading}, ${exactPeriod}${average.length ? `, ${t('probeAverage')}` : ''}`,
-            t,
-          )}
-          average={average}
-          domain={domain}
-          height={CHART_HEIGHT}
-          hiddenIds={hiddenIds}
-          labels={labels}
-          locale={locale}
-          onResetZoom={custom !== null ? resetRange : undefined}
-          onZoom={zoomTo}
-          series={series}
-          target={target}
-          window={shownWindow}
-        />
+        {readings.isLoading && !readings.data ? (
+          <LoadingState isLoading label={t('loading')} shape="chart" />
+        ) : (
+          <ProbeSeriesChart
+            ariaLabel={summaryLabel(
+              series,
+              `${heading}, ${exactPeriod}${average.length ? `, ${t('probeAverage')}` : ''}`,
+              t,
+            )}
+            average={average}
+            domain={domain}
+            height={CHART_HEIGHT}
+            hiddenIds={hiddenIds}
+            labels={labels}
+            locale={locale}
+            onResetZoom={custom !== null ? resetRange : undefined}
+            onZoom={zoomTo}
+            series={series}
+            target={target}
+            window={shownWindow}
+          />
+        )}
         {!hasData && !readings.isLoading && !readings.error ? (
-          <p className="probe-series-state">
-            <span>{t('probeNoReadings')}</span>
-          </p>
+          <EmptyState
+            compact
+            className="probe-series-state"
+            title={t('probeNoReadings')}
+          />
         ) : null}
       </div>
       {readings.error ? (
-        <div className="probe-series-status" role="status">
-          <p>{getErrorMessage(readings.error)}</p>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={readings.retry}
-          >
-            {t('commonRetry')}
-          </button>
-        </div>
+        <InlineError
+          compact
+          className="probe-series-status"
+          title={t('commonTemperatureUnavailableTitle')}
+          message={getErrorMessage(readings.error)}
+          retryLabel={t('commonRetry')}
+          onRetry={readings.retry}
+          focusAfterRetryRef={localHeadingRef}
+        />
       ) : null}
       {series.length || average.length ? (
         <table className="probe-series-legend">

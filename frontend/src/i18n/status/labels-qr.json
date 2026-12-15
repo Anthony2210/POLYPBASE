@@ -498,8 +498,9 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "ai",
-      "source_sha256": "880e4b5b120934a720122325f0c17b8a9e3747e27e883ed1a62b47332d1d42e5"
+      "status": "validated",
+      "source_sha256": "880e4b5b120934a720122325f0c17b8a9e3747e27e883ed1a62b47332d1d42e5",
+      "reviewer": "english-reviewer"
     },
     "ja": {
       "status": "validated",

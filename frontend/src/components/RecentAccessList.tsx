@@ -2,19 +2,24 @@ import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './RecentAccessList.module.css';
+import { LoadingBlock } from './states/LoadingBlock';
 
 export default function RecentAccessList({
   boxes,
   isPhoneLayout,
   onSelectBox,
+  pendingCount = 0,
   t,
 }: {
   boxes: BoxItem[];
   isPhoneLayout: boolean;
   onSelectBox: (id: number) => void;
+  pendingCount?: number;
   t: Translator;
 }) {
-  if (!boxes.length) {
+  const placeholderCount = Math.max(0, pendingCount);
+
+  if (!boxes.length && placeholderCount === 0) {
     return <p className="muted compact-text">{t('noRecentScans')}</p>;
   }
 
@@ -24,11 +29,18 @@ export default function RecentAccessList({
         isPhoneLayout ? 'recent-panel' : `recent-panel ${styles.compactPanel}`
       }
       aria-label={t('recentAccessAriaLabel')}
+      aria-busy={placeholderCount > 0 || undefined}
     >
       <div className="section-title">
         <h2>{t('recentAccess')}</h2>
         <span>{t('scanSearch')}</span>
       </div>
+
+      {placeholderCount > 0 ? (
+        <span className="sr-only" role="status">
+          {t('loading')}
+        </span>
+      ) : null}
 
       <div
         className={
@@ -54,6 +66,22 @@ export default function RecentAccessList({
               </span>
             ) : null}
           </button>
+        ))}
+
+        {Array.from(
+          { length: placeholderCount },
+          (_, index) => `recent-loading-${index}`,
+        ).map((slotKey) => (
+          <div
+            key={slotKey}
+            className={styles.loadingCard}
+            data-recent-loading-slot="true"
+            aria-hidden="true"
+          >
+            <LoadingBlock shape="text" className={styles.loadingCode} />
+            <LoadingBlock shape="text" className={styles.loadingSpecies} />
+            <LoadingBlock shape="text" className={styles.loadingZone} />
+          </div>
         ))}
       </div>
     </section>

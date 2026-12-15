@@ -44,6 +44,7 @@ function scenario(
   {
     apply = true,
     onlyValidation = false,
+    removal = false,
     french = false,
     sameDay = [],
     open = [],
@@ -57,6 +58,11 @@ function scenario(
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const frontend = join(root, 'frontend');
   cpSync(fixture, frontend, { recursive: true });
+  if (removal)
+    writeFileSync(
+      join(frontend, 'src', 'widget.ts'),
+      "export const key = 'demoWidgetHint';",
+    );
   const inventory = readSections(frontend);
   const { translations, reviewNotes } = buildCatalogTabs(
     inventory,
@@ -103,7 +109,12 @@ function scenario(
   const summaryPath = join(root, 'import.json');
   writeFileSync(
     summaryPath,
-    JSON.stringify(applied.map(({ key, language }) => ({ key, language }))),
+    JSON.stringify([
+      ...applied.map(({ key, language }) => ({ key, language })),
+      ...(removal
+        ? [{ key: 'demoWidgetHint', language: 'fr', action: 'request-removal' }]
+        : []),
+    ]),
   );
 
   const status =
@@ -475,4 +486,17 @@ test('reports the retained branch if draft creation fails after the push', (t) =
   assert.throws(publish, /after pushing/);
   assert.ok(report().includes(`Created remote branch \`${branch}\``));
   assert.equal(calls.filter((args) => args.includes('push')).length, 1);
+});
+
+test('publishes a removal-only draft with repository usages and no catalog changes', (t) => {
+  const fixture = scenario(t, { apply: false, removal: true });
+  fixture.publish();
+  const commit = fixture.calls.find((args) => args.includes('commit'));
+  assert.ok(commit.includes('--allow-empty'));
+  assert.ok(!fixture.calls.some((args) => args.includes('add')));
+  const pr = fixture.calls.find((args) => args.includes('--draft'));
+  const body = pr[pr.indexOf('--body') + 1];
+  assert.match(body, /demoWidgetHint.*\(fr\).*src\/widget\.ts:1:/);
+  assert.ok(!body.includes(fakeRemark));
+  assert.ok(!body.includes(fakeCorrection));
 });

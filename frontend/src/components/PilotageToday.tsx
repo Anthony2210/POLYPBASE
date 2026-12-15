@@ -31,8 +31,9 @@ type TodayRead =
 type PilotageTodayProps = {
   activeOrganizationId: number;
   onOpenBox: (id: number) => void;
+  onOpenBoxByCode: (code: string) => void;
   onOpenZone: (id: number) => void;
-  onOpenProfileActions: () => void;
+  onOpenPersonalJournal: () => void;
   onOpenOverview: () => void;
   zones: ZoneTemperatureOrderSource[];
   t: Translator;
@@ -207,9 +208,10 @@ function TodayRecords({
 export default function PilotageToday({
   activeOrganizationId,
   onOpenBox,
+  onOpenBoxByCode,
   onOpenZone,
   onOpenOverview,
-  onOpenProfileActions,
+  onOpenPersonalJournal,
   zones,
   t,
 }: PilotageTodayProps) {
@@ -227,8 +229,8 @@ export default function PilotageToday({
       <PilotageActions
         activeOrganizationId={activeOrganizationId}
         isTablet={isTablet}
-        onOpenBox={onOpenBox}
-        onOpenProfileActions={onOpenProfileActions}
+        onOpenBoxByCode={onOpenBoxByCode}
+        onOpenPersonalJournal={onOpenPersonalJournal}
         t={t}
       />
     </div>

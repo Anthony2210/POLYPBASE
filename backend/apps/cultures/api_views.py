@@ -53,6 +53,7 @@ from apps.measurements.models import (
     Probe,
     SalinityMeasurement,
 )
+from apps.measurements.probe_linking import create_initial_probe_assignment
 from apps.measurements.probe_readings import zone_probe_monitoring
 from apps.measurements.thermal_control import with_latest_probe_observations
 from apps.measurements.services import (
@@ -3328,6 +3329,7 @@ class ProbeCreateAPIView(generics.CreateAPIView):
                 "Ce compte ne peut pas ajouter de sonde à cette zone."
             )
         probe = serializer.save(organization=zone.organization)
+        create_initial_probe_assignment(probe, created_by=self.request.user)
         AuditLog.objects.create(
             organization=zone.organization,
             user=self.request.user,

@@ -176,14 +176,8 @@ const rowGlobals = {
   ...identity,
   ...audit,
   ...auditTimeline,
-  AuditLinkedActionsPopover: nullComponent,
   BoxTrackingPreview: nullComponent,
 };
-const admin = functions(
-  '../src/components/AdminAuditSection.tsx',
-  ['AdminAuditRow'],
-  rowGlobals,
-);
 const personal = functions(
   '../src/components/ProfileActionsSection.tsx',
   ['ProfileActionRow'],
@@ -399,10 +393,7 @@ for (const language of ['fr', 'en']) {
           account_identity: user_identity,
         },
       };
-      for (const component of [
-        admin.AdminAuditRow,
-        personal.ProfileActionRow,
-      ]) {
+      for (const component of [personal.ProfileActionRow]) {
         const html = renderToStaticMarkup(
           React.createElement(component, { entry, t, language }),
         );
@@ -458,10 +449,7 @@ for (const language of ['fr', 'en']) {
             },
           };
           const before = JSON.stringify(entry);
-          for (const component of [
-            admin.AdminAuditRow,
-            personal.ProfileActionRow,
-          ]) {
+          for (const component of [personal.ProfileActionRow]) {
             const html = renderToStaticMarkup(
               React.createElement(component, { entry, t, language }),
             );
@@ -626,10 +614,7 @@ for (const language of ['fr', 'en']) {
           },
         },
       };
-      for (const component of [
-        admin.AdminAuditRow,
-        personal.ProfileActionRow,
-      ]) {
+      for (const component of [personal.ProfileActionRow]) {
         const html = renderToStaticMarkup(
           React.createElement(component, { entry, t, language }),
         );
@@ -704,55 +689,8 @@ for (const language of ['fr', 'en']) {
   });
 }
 
-for (const language of ['fr', 'en']) {
-  test(`${language}: linked audit actions render structured and historical actors only`, () => {
-    for (const user_identity of [current, null, undefined]) {
-      let stateIndex = 0;
-      const entries = [
-        {
-          id: 1,
-          effective_at: '2026-10-01T10:00:00Z',
-          user_identity,
-          user: raw,
-          user_display: raw,
-        },
-      ];
-      const linked = functions(
-        '../src/components/AuditLinkedActionsPopover.tsx',
-        ['LinkedAuditContent'],
-        {
-          ...rowGlobals,
-          useState: (initial) => [
-            stateIndex++ === 0 ? entries : initial,
-            () => {},
-          ],
-          useEffect() {},
-        },
-      );
-      const html = renderToStaticMarkup(
-        React.createElement(linked.LinkedAuditContent, {
-          language,
-          t: createTranslator(language),
-        }),
-      );
-      assert.ok(
-        html.includes(
-          user_identity ? readable : catalogs[language].historicalUser,
-        ),
-      );
-      assert.equal(html.includes(raw), false);
-    }
-  });
-}
-
 test('all confirmed author consumers use structured identities without directory resolution', () => {
-  for (const path of [
-    'BoxInsights',
-    'BiologicalTrendChart',
-    'ExportsView',
-    'AdminAuditSection',
-    'AuditLinkedActionsPopover',
-  ]) {
+  for (const path of ['BoxInsights', 'BiologicalTrendChart', 'ExportsView']) {
     const source = read(`../src/components/${path}.tsx`);
     assert.match(source, /user_identity/);
     assert.doesNotMatch(
@@ -760,6 +698,12 @@ test('all confirmed author consumers use structured identities without directory
       /(?:measurement|movement|event|linkedEntry|entry)\??\.(?:user|user_display)\b|author\?\.username/,
     );
   }
+  const journalSource = read('../src/components/AuditJournalView.tsx');
+  assert.match(journalSource, /resolveJournalPerson/);
+  assert.doesNotMatch(
+    journalSource,
+    /entry\.user\b|entry\.user_display\b|email/,
+  );
   assert.doesNotMatch(
     read('../src/utils/biologicalTimeline.ts'),
     /enteredBy:|author\?\.username/,

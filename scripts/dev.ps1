@@ -151,6 +151,18 @@ function Invoke-DevTypeCheck {
     finally { Pop-Location }
 }
 
+function Invoke-DevStatePatternsCheck {
+    <# Delta guard against new hand-made loading, empty, or error patterns. #>
+    param([Parameter(Mandatory)][string]$Base)
+    $frontend = Join-Path $script:Root 'frontend'
+    Push-Location -LiteralPath $frontend
+    try {
+        & node scripts/check-state-patterns.mjs --base $Base | Out-Host
+        return $LASTEXITCODE
+    }
+    finally { Pop-Location }
+}
+
 function Invoke-DevDocsCheck {
     <# The CI documentation check. #>
     Invoke-DevPython -Arguments @('-B', 'scripts/check_docs.py') | Out-Host
@@ -203,6 +215,11 @@ function Invoke-DevCheck {
     }
 
     if (-not $Fast) {
+        Write-Host ''
+        Write-Host '== i18n glossary (npm run check:i18n-glossary) =='
+        & npm --prefix frontend run check:i18n-glossary
+        if ($LASTEXITCODE -ne 0) { $script:Failures.Add('i18n glossary') }
+
         $selection = Get-DevSelection -Base $base
         if (@($selection.checks) -contains 'frontend') {
             Write-Host ''
@@ -214,6 +231,18 @@ function Invoke-DevCheck {
             }
             else {
                 Write-Host '[PASS] tsc'
+            }
+
+            Write-Host ''
+            Write-Host '== State patterns guard (frontend/scripts/check-state-patterns.mjs) =='
+            $code = Invoke-DevStatePatternsCheck -Base $base
+            if ($code -ne 0) {
+                $script:Failures.Add('state patterns guard')
+                Write-Host '[FAIL] state patterns guard: replace new hand-made loading/empty/error patterns with'
+                Write-Host '  shared components from frontend/src/components/states/.'
+            }
+            else {
+                Write-Host '[PASS] state patterns guard'
             }
         }
         else {

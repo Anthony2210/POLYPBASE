@@ -54,6 +54,19 @@
       "reason": "adminTransferCurrentZone is an explicit PR2 transfer retention hold (unused in source)."
     },
     {
+      "keys": [
+        "adminTransferImportOrganization",
+        "adminTransferTarget",
+        "auditMetaTargetOrganization",
+        "commonDestinationInstitution"
+      ],
+      "reason": "Transfer form, shared destination, and audit metadata labels use the same domain term for their distinct destination contexts."
+    },
+    {
+      "keys": ["analysisTabMeasurements", "commonRecordsAuditLabel"],
+      "reason": "The box tab is limited to biological records; the audit label is also used for mixed measurement metadata."
+    },
+    {
       "keys": ["adminZoneProbes", "probes"],
       "reason": "adminZoneProbes is an explicit retention hold for the deferred probe phase (unused in source)."
     },
@@ -111,8 +124,12 @@
       "reason": "audit-history key is skipped for the action catalogue rewrite."
     },
     {
-      "keys": ["auditMetaOrganization", "auditObjectOrganization"],
-      "reason": "Both keys live in audit-history, skipped for the action catalogue rewrite."
+      "keys": [
+        "auditMetaOrganization",
+        "auditObjectOrganization",
+        "manageConfirmOrganization"
+      ],
+      "reason": "Audit metadata/object labels and the account confirmation field retain distinct keys for the same institution entity."
     },
     {
       "keys": ["auditMetaPolyps", "polypCountLabel", "polyps", "sharePolyps"],

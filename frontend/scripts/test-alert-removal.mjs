@@ -106,7 +106,17 @@ const boxFunctions = {
   RecentAccessList: loadComponent('RecentAccessList', {
     ...presentationModules,
     './RecentAccessList.module.css': {
-      default: { compact: 'compact', compactPanel: 'compactPanel' },
+      default: {
+        compact: 'compact',
+        compactPanel: 'compactPanel',
+        loadingCard: 'loadingCard',
+        loadingCode: 'loadingCode',
+        loadingSpecies: 'loadingSpecies',
+        loadingZone: 'loadingZone',
+      },
+    },
+    './states/LoadingBlock': {
+      LoadingBlock: () => null,
     },
   }),
   SuggestionList: loadComponent('SuggestionList', {

@@ -21,6 +21,7 @@ import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
 import PageLoader from './PageLoader';
+import PersonalJournalModal from './PersonalJournalModal';
 import PilotageToday from './PilotageToday';
 import planningStyles from './PilotageToday.module.css';
 import RecentAccessList from './RecentAccessList';
@@ -45,6 +46,7 @@ export default function PilotageView({
   defaultSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
   profile,
   recentBoxes,
+  pendingRecentBoxCount = 0,
   search,
   searchResults,
   onCreateBox,
@@ -55,8 +57,8 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
+  onOpenBoxByCode,
   onOpenZone,
-  onOpenProfileActions,
   onOpenOverview,
   zones,
 }: {
@@ -73,6 +75,7 @@ export default function PilotageView({
   defaultSearchFilter?: BoxSearchFilter;
   profile: UserProfile | null;
   recentBoxes: BoxItem[];
+  pendingRecentBoxCount?: number;
   search: string;
   searchResults: BoxItem[];
   onCreateBox: (payload: BoxCreationIntent) => Promise<BoxDetail>;
@@ -83,8 +86,8 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
+  onOpenBoxByCode: (code: string) => void;
   onOpenZone: (id: number) => void;
-  onOpenProfileActions: () => void;
   onOpenOverview: () => void;
   zones: ThermalZone[];
 }) {
@@ -110,6 +113,7 @@ export default function PilotageView({
   );
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] =
     useState(0);
+  const [isPersonalJournalOpen, setIsPersonalJournalOpen] = useState(false);
   const canCreateBox = userCanCreateBoxes(profile);
   const emptyMessage = t(
     statusFilter === 'all' ? 'searchNoResults' : 'searchNoFilteredResults',
@@ -321,8 +325,21 @@ export default function PilotageView({
               boxes={recentBoxes}
               isPhoneLayout={isPhoneLayout}
               onSelectBox={onSelectBox}
+              pendingCount={pendingRecentBoxCount}
               t={t}
             />
+          ) : null}
+
+          {isPhoneLayout && activeOrganizationId != null ? (
+            <div className="phone-journal-action">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setIsPersonalJournalOpen(true)}
+              >
+                {t('auditJournalTitle')}
+              </button>
+            </div>
           ) : null}
 
           {!isPhoneLayout && activeOrganizationId != null ? (
@@ -330,14 +347,23 @@ export default function PilotageView({
               key={activeOrganizationId}
               activeOrganizationId={activeOrganizationId}
               onOpenBox={onSelectBox}
+              onOpenBoxByCode={onOpenBoxByCode}
               onOpenZone={onOpenZone}
-              onOpenProfileActions={onOpenProfileActions}
+              onOpenPersonalJournal={() => setIsPersonalJournalOpen(true)}
               onOpenOverview={onOpenOverview}
               zones={zones}
               t={t}
             />
           ) : null}
         </div>
+
+        <PersonalJournalModal
+          activeOrganizationId={activeOrganizationId}
+          isOpen={isPersonalJournalOpen}
+          onClose={() => setIsPersonalJournalOpen(false)}
+          onOpenBoxByCode={onOpenBoxByCode}
+          t={t}
+        />
 
         {canCreateBox ? (
           <CreateBoxPanel

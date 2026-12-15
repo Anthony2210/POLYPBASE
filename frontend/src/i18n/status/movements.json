@@ -409,13 +409,13 @@
   },
   "movementErrorForbidden": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "effe078a11caa7bb0921e8bf017dbe39297ce3ce1204d7a00b18ff0af814c05c",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "c0a1a821a0c02691bb5bc4c350f57f63072334b27aad8e657b8f3ffde4177089"
     },
     "en": {
-      "status": "ai",
-      "source_sha256": "effe078a11caa7bb0921e8bf017dbe39297ce3ce1204d7a00b18ff0af814c05c"
+      "status": "validated",
+      "source_sha256": "c0a1a821a0c02691bb5bc4c350f57f63072334b27aad8e657b8f3ffde4177089",
+      "reviewer": "english-reviewer"
     },
     "ja": {
       "status": "ai",

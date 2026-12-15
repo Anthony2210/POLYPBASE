@@ -10,6 +10,8 @@ messages, and PR titles and descriptions in English. Put all user-facing copy,
 including placeholders, errors, and accessible labels, through FR/EN/JA i18n.
 Reuse keys and follow the [terminology and i18n guide](reference/terminology-i18n.md);
 never overwrite approved Japanese translations.
+Before writing user-facing text, read the [glossary](../frontend/src/i18n/glossary.json).
+Add each new domain term to it with review status `ai` in the same PR.
 The dev/QA-only `/styleguide` uses plain English labels outside i18n and the review sheet; localized specimens read existing keys only.
 
 - **Good:** Name a handler `saveMeasurement` and render the translated save label.

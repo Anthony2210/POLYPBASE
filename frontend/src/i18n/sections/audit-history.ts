@@ -307,6 +307,11 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionLegacyGenericText: {
+    fr: 'Action enregistrée',
+    en: 'Action recorded',
+    ja: '操作を記録しました',
+  },
   auditActionImport: {
     fr: 'Import enregistré',
     en: 'Import saved',
@@ -318,37 +323,37 @@ export const auditHistory = {
     ja: '{boxCode}の初回測定記録',
   },
   auditActionInstitutionSpeciesCodeChangedFallbackText: {
-    fr: 'Code d’espèce modifié dans l’institution',
+    fr: 'Code d’espèce modifié dans la structure',
     en: 'Institutional species code changed',
     ja: '機関内の種コードを変更しました',
   },
   auditActionInstitutionSpeciesCodeChangedText: {
-    fr: 'Code de l’espèce {species} modifié dans l’institution',
+    fr: 'Code de l’espèce {species} modifié dans la structure',
     en: 'Institutional species code changed for {species}',
     ja: '{species}の機関内コードを変更しました',
   },
   auditActionInstitutionSpeciesEnabledOnEditText: {
-    fr: 'Fiche ajoutée à l’institution pour {species} (modification)',
+    fr: 'Fiche ajoutée à la structure pour {species} (modification)',
     en: 'Institutional profile for {species} added during an edit',
     ja: '編集時に{species}の機関内情報を登録しました',
   },
   auditActionInstitutionSpeciesEnabledOnStrainCreationText: {
-    fr: 'Fiche ajoutée à l’institution pour {species} (nouvelle souche)',
+    fr: 'Fiche ajoutée à la structure pour {species} (nouvelle souche)',
     en: 'Institutional profile for {species} added during strain creation',
     ja: '系統の作成時に{species}の機関内情報を登録しました',
   },
   auditActionInstitutionSpeciesRegisteredText: {
-    fr: 'Espèce {species} enregistrée dans l’institution',
+    fr: 'Espèce {species} enregistrée dans la structure',
     en: 'Species {species} registered with the institution',
     ja: '機関に{species}を登録しました',
   },
   auditActionInstitutionSpeciesUpdatedFallbackText: {
-    fr: 'Fiche d’espèce modifiée dans l’institution',
+    fr: 'Fiche d’espèce modifiée dans la structure',
     en: 'Institutional species profile updated',
     ja: '種の機関内情報を変更しました',
   },
   auditActionInstitutionSpeciesUpdatedText: {
-    fr: 'Fiche de l’espèce {species} modifiée dans l’institution',
+    fr: 'Fiche de l’espèce {species} modifiée dans la structure',
     en: 'Institutional profile for {species} updated',
     ja: '{species}の機関内情報を変更しました',
   },
@@ -438,6 +443,16 @@ export const auditHistory = {
     en: 'Access created for {person}',
     ja: '{person}のアクセス権を作成しました',
   },
+  auditActionMemberAccessRestoredFallbackText: {
+    fr: 'Accès rétabli',
+    en: 'Access restored',
+    ja: 'アクセス権を復元しました',
+  },
+  auditActionMemberAccessRestoredText: {
+    fr: 'Accès rétabli pour {person}',
+    en: 'Access restored for {person}',
+    ja: '{person}のアクセス権を復元しました',
+  },
   auditActionMemberAccessUpdatedFallbackText: {
     fr: 'Accès modifié',
     en: 'Access updated',
@@ -501,7 +516,7 @@ export const auditHistory = {
     ja: 'プローブ{probe}の測定間隔を変更しました',
   },
   auditActionProvenanceCodeCreatedText: {
-    fr: 'Code de provenance créé pour l’institution',
+    fr: 'Code de provenance créé pour la structure',
     en: 'Provenance code created for the institution',
     ja: '機関の由来コードを作成しました',
   },
@@ -537,12 +552,12 @@ export const auditHistory = {
     ja: '系統の作成時に{species}に種コードを割り当てました',
   },
   auditActionSpeciesCodeGeneratedFallbackText: {
-    fr: 'Code d’espèce généré dans l’institution',
+    fr: 'Code d’espèce généré dans la structure',
     en: 'Institutional species code generated',
     ja: '機関内の種コードを生成しました',
   },
   auditActionSpeciesCodeGeneratedText: {
-    fr: 'Code d’espèce généré pour {species} dans l’institution',
+    fr: 'Code d’espèce généré pour {species} dans la structure',
     en: 'Institutional species code generated for {species}',
     ja: '{species}の機関内コードを生成しました',
   },
@@ -584,10 +599,10 @@ export const auditHistory = {
   auditActionTransfer: {
     fr: 'Transfert préparé',
     en: 'Transfer prepared',
-    ja: '移動の準備が完了しました',
+    ja: '移動の準備が完了しました。',
   },
   auditActionTransferSourcePackageCreatedText: {
-    fr: 'Dossier de transfert créé par l’institution d’origine',
+    fr: 'Dossier de transfert créé par la structure d’origine',
     en: 'Transfer package created by the source institution',
     ja: '移管元の機関が移管用データを作成しました',
   },
@@ -827,7 +842,7 @@ export const auditHistory = {
   auditFamilyExports: { fr: 'Exports', en: 'Exports', ja: 'エクスポート' },
   auditFamilyMeasurements: {
     fr: 'Mesures',
-    en: 'Measurements',
+    en: 'Records and measurements',
     ja: '測定記録と測定値',
   },
   auditFamilyReferences: {
@@ -902,6 +917,121 @@ export const auditHistory = {
     en: 'Transfer of {box} prepared',
     ja: '{box}の移動準備完了',
   },
+  auditJournalAllPeople: {
+    fr: 'Toutes les personnes',
+    en: 'All people',
+    ja: 'すべての担当者',
+  },
+  auditJournalComparisonHeading: {
+    fr: 'Avant cette correction → Après',
+    en: 'Before this correction → After',
+    ja: '修正前 → 修正後',
+  },
+  auditJournalComparisonToggle: {
+    fr: 'Afficher la comparaison de la correction',
+    en: 'Show correction comparison',
+    ja: '修正前後の比較を表示',
+  },
+  auditJournalCustomRangeInvalidMessage: {
+    fr: 'La date de fin doit être postérieure ou égale à la date de début.',
+    en: 'The end date must be on or after the start date.',
+    ja: '終了日は開始日以降にしてください。',
+  },
+  auditJournalDayCountMany: {
+    fr: '{count} actions',
+    en: '{count} actions',
+    ja: '{count}件',
+  },
+  auditJournalDayCountOne: {
+    fr: '1 action',
+    en: '1 action',
+    ja: '1件',
+  },
+  auditJournalErrorTitle: {
+    fr: 'Impossible de charger le journal.',
+    en: 'Unable to load the journal.',
+    ja: '履歴を読み込めませんでした。',
+  },
+  auditJournalFilterPeriod: {
+    fr: 'Période',
+    en: 'Period',
+    ja: '期間',
+  },
+  auditJournalFilterPerson: {
+    fr: 'Personne',
+    en: 'Person',
+    ja: '担当者',
+  },
+  auditJournalFilteredEmptyTitle: {
+    fr: 'Aucune action ne correspond à ces filtres.',
+    en: 'No action matches these filters.',
+    ja: '条件に一致する操作はありません。',
+  },
+  auditJournalFormerly: {
+    fr: '(anciennement {code})',
+    en: '(formerly {code})',
+    ja: '（旧コード：{code}）',
+  },
+  auditJournalLoadOlder: {
+    fr: 'Afficher les actions plus anciennes',
+    en: 'Show older actions',
+    ja: '過去の操作を表示',
+  },
+  auditJournalPeriodAll: {
+    fr: 'Tout',
+    en: 'All time',
+    ja: '全期間',
+  },
+  auditJournalPeriodCustom: {
+    fr: 'Du … au …',
+    en: 'From … to …',
+    ja: '期間を指定',
+  },
+  auditJournalPeriodThisMonth: {
+    fr: 'Ce mois-ci',
+    en: 'This month',
+    ja: '今月',
+  },
+  auditJournalPersonalSearchPlaceholder: {
+    fr: 'Boîte, ancien code, espèce, emplacement ou note',
+    en: 'Box, former code, species, location, or note',
+    ja: '容器、旧コード、種、設置場所、メモ',
+  },
+  auditJournalRefreshing: {
+    fr: 'Actualisation du journal',
+    en: 'Refreshing journal',
+    ja: '履歴を更新しています',
+  },
+  auditJournalSearchLabel: {
+    fr: 'Rechercher dans le journal',
+    en: 'Search the journal',
+    ja: '履歴を検索',
+  },
+  auditJournalSearchPlaceholder: {
+    fr: 'Boîte, ancien code, espèce, emplacement, personne ou note',
+    en: 'Box, former code, species, location, person, or note',
+    ja: '容器、旧コード、種、設置場所、担当者、メモ',
+  },
+  auditJournalShortcutsLabel: {
+    fr: 'Raccourcis',
+    en: 'Shortcuts',
+    ja: 'クイック選択',
+  },
+  auditJournalTitle: {
+    fr: 'Journal',
+    en: 'Journal',
+    ja: '履歴',
+  },
+  auditJournalTypesSelectedMany: {
+    fr: '{count} types',
+    en: '{count} types',
+    ja: '{count}種類',
+  },
+  auditJournalTypesSelectedOne: {
+    fr: '1 type',
+    en: '1 type',
+    ja: '1種類',
+  },
   auditLinkedActionAuthor: {
     fr: 'par {name}',
     en: 'by {name}',
@@ -935,7 +1065,7 @@ export const auditHistory = {
   auditMetaCapacity: { fr: 'Capacité', en: 'Capacity', ja: '収容上限' },
   auditMetaChildBoxIds: {
     fr: 'Identifiants des boîtes créées',
-    en: 'Created box ids',
+    en: 'Created box IDs',
     ja: '作成した容器のID',
   },
   auditMetaChildGlobalCodes: {
@@ -990,7 +1120,7 @@ export const auditHistory = {
   },
   auditMetaMeasurementId: {
     fr: 'Identifiant relevé',
-    en: 'Measurement id',
+    en: 'Record ID',
     ja: '測定記録ID',
   },
   auditMetaMembershipId: {
@@ -1046,7 +1176,7 @@ export const auditHistory = {
     ja: 'ソースコード',
   },
   auditMetaSourceOrganization: {
-    fr: 'Institution source',
+    fr: 'Structure source',
     en: 'Source institution',
     ja: '元の機関',
   },
@@ -1064,8 +1194,8 @@ export const auditHistory = {
   },
   auditMetaTargetOrganization: {
     fr: 'Structure destinataire',
-    en: 'Target organization',
-    ja: '移動先の機関',
+    en: 'Destination institution',
+    ja: '移管先の機関',
   },
   auditMetaThermalZoneId: {
     fr: 'Identifiant emplacement',
@@ -1151,7 +1281,7 @@ export const auditHistory = {
     ja: '{source} → {destination}',
   },
   auditRelationUnknownOrganization: {
-    fr: 'Institution non renseignée',
+    fr: 'Structure non renseignée',
     en: 'Institution not provided',
     ja: '機関情報なし',
   },

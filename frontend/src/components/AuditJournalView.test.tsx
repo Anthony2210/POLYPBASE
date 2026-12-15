@@ -1,0 +1,589 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useState } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { apiGet } from '../api/client';
+import { createTranslator } from '../i18n';
+import type { JournalEntry, JournalResponse } from '../utils/auditJournal';
+import AuditJournalView from './AuditJournalView';
+import PersonalJournalModal from './PersonalJournalModal';
+
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  return { ...actual, apiGet: vi.fn() };
+});
+
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver =
+  globalThis.ResizeObserver ??
+  (MockResizeObserver as unknown as typeof ResizeObserver);
+
+const tFr = createTranslator('fr');
+
+function PersonalJournalModalHarness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        {tFr('auditJournalTitle')}
+      </button>
+      <PersonalJournalModal
+        activeOrganizationId={4}
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+      />
+    </div>
+  );
+}
+
+function makeEntry(overrides: Partial<JournalEntry> = {}): JournalEntry {
+  return {
+    created_at: '2026-12-14T10:15:00+00:00',
+    person: { name: 'Mina Member' },
+    action_code: 'biological_measurement_recorded',
+    group: 'measurements',
+    sentence_key: 'auditActionBiologicalMeasurementRecordedText',
+    facts: { boxCode: 'JRN-AAA-1.001' },
+    details: { polypes: 0, note: 'Zéro polype observé' },
+    box: {
+      code: 'JRN-AAA-1.001',
+      href: '/boxes/JRN-AAA-1.001',
+      formerly: 'JRN-OLD-1.001',
+      species: 'Aurelia aurita',
+    },
+    location: 'Armoire Nord',
+    comparison: null,
+    proof_link: null,
+    ...overrides,
+  };
+}
+
+function makeResponse(
+  overrides: Partial<JournalResponse> = {},
+): JournalResponse {
+  return {
+    results: [makeEntry()],
+    limit: 40,
+    total_count: 1,
+    has_more: false,
+    next_cursor: null,
+    period: '7d',
+    timezone: 'Europe/Paris',
+    types: [
+      {
+        code: 'biological_measurement_recorded',
+        group: 'measurements',
+        sentence_key: 'auditActionBiologicalMeasurementRecordedText',
+        count: 3,
+      },
+      {
+        code: 'biological_measurement_corrected',
+        group: 'measurements',
+        sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+        count: 1,
+      },
+      {
+        code: 'box_created',
+        group: 'boxes',
+        sentence_key: 'auditActionBoxCreatedText',
+        count: 0,
+      },
+    ],
+    shortcuts: ['all', 'all_except_recorded_measurements', 'corrections_only'],
+    people: [{ name: 'Mina Member' }, { name: 'Alex Admin' }],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('AuditJournalView', () => {
+  it('renders admin rows with day count, author labels, box link with formerly, italic species, zero value, and DNA proof link', async () => {
+    const onOpenBoxByCode = vi.fn();
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            created_at: '2026-12-14T10:15:00+00:00',
+            person: { label_key: 'auditPersonUnknownAuthor' },
+            action_code: 'box_dna_validation_added',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxDnaValidationAddedText',
+            facts: { boxCode: 'JRN-AAA-1.001' },
+            details: { polypes: 0 },
+            proof_link: {
+              href: 'https://example.org/dna-proof-1',
+              label_key: 'dnaEvidenceLabel',
+            },
+          }),
+          makeEntry({
+            created_at: '2026-12-14T08:00:00+00:00',
+            person: { label_key: 'auditPersonLegacyImport' },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={onOpenBoxByCode}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('2 actions')).toBeTruthy();
+    });
+
+    expect(screen.getByText('Auteur inconnu')).toBeTruthy();
+    expect(screen.getByText("Reprise de l'ancien suivi")).toBeTruthy();
+    expect(screen.getAllByText('(anciennement JRN-OLD-1.001)')).toHaveLength(2);
+
+    const speciesTags = document.querySelectorAll('em');
+    expect(speciesTags.length).toBeGreaterThanOrEqual(2);
+    expect(speciesTags[0].textContent).toBe('Aurelia aurita');
+
+    // 0 must be displayed as 0
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(1);
+
+    // DNA proof link uses translated label and keeps URL only in href
+    const proofLink = screen.getByRole('link', {
+      name: tFr('dnaEvidenceLabel'),
+    });
+    expect(proofLink.getAttribute('href')).toBe(
+      'https://example.org/dna-proof-1',
+    );
+    expect(proofLink.textContent).not.toContain('https://example.org');
+
+    // Clicking box link opens by code
+    const boxLinks = screen.getAllByRole('link', { name: 'JRN-AAA-1.001' });
+    fireEvent.click(boxLinks[0]);
+    expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
+  });
+
+  it('groups rows by day in the display time zone', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        timezone: 'Europe/Paris',
+        results: [
+          makeEntry({ created_at: '2026-12-14T23:30:00Z' }), // Dec 15 in Europe/Paris
+          makeEntry({ created_at: '2026-12-14T12:00:00Z' }), // Dec 14 in Europe/Paris
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const dayHeadings = await screen.findAllByRole('heading', { level: 3 });
+    expect(dayHeadings).toHaveLength(2);
+    expect(dayHeadings[0].textContent).toContain('15');
+    expect(dayHeadings[0].textContent).toContain('1 action');
+    expect(dayHeadings[1].textContent).toContain('14');
+    expect(dayHeadings[1].textContent).toContain('1 action');
+  });
+
+  it('allows expansion only for corrected records and renders available or unavailable comparison', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'biological_measurement_recorded',
+            comparison: null,
+          }),
+          makeEntry({
+            created_at: '2026-12-14T09:00:00+00:00',
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: { polypes: { before: 3, after: 0 } },
+            comparison: {
+              available: true,
+              before: { polypes: 3 },
+              after: { polypes: 0 },
+            },
+          }),
+          makeEntry({
+            created_at: '2026-12-14T08:30:00+00:00',
+            action_code: 'box_movement_corrected',
+            sentence_key: 'auditActionBoxMovementCorrectedText',
+            comparison: {
+              available: false,
+              label_key: 'auditComparisonUnavailable',
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const expandButtons = await screen.findAllByRole('button', {
+      name: tFr('auditJournalComparisonToggle'),
+    });
+    // Only the two corrected rows have expand buttons, not the regular recording
+    expect(expandButtons).toHaveLength(2);
+
+    fireEvent.click(expandButtons[0]);
+    expect(screen.getByText('Avant cette correction → Après')).toBeTruthy();
+    expect(expandButtons[0].getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(expandButtons[1]);
+    expect(screen.getByText('Comparaison indisponible')).toBeTruthy();
+  });
+
+  it('supports Type dropdown shortcuts, greyed 0-count types, Personne filter, Period presets, and custom date validation', async () => {
+    vi.mocked(apiGet).mockResolvedValue(makeResponse());
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByText('1 action');
+    expect(vi.mocked(apiGet)).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '/api/accounts/audit-journal/?period=7d&timezone=Europe%2FParis&limit=40',
+      ),
+      expect.any(Object),
+    );
+
+    // Open Type dropdown
+    const typeTrigger = screen.getByRole('button', { name: /Type/i });
+    fireEvent.click(typeTrigger);
+    const popover = screen.getByRole('dialog', { name: 'Type' });
+
+    // Zero-count type is disabled
+    const checkboxes = within(popover).getAllByRole('checkbox');
+    const zeroTypeCheckbox = checkboxes.find((cb) =>
+      cb.closest('label')?.textContent?.includes('0'),
+    );
+    expect(zeroTypeCheckbox).toBeTruthy();
+    expect((zeroTypeCheckbox as HTMLInputElement).disabled).toBe(true);
+
+    // Select "Corrections uniquement" shortcut
+    fireEvent.click(
+      within(popover).getByRole('button', {
+        name: tFr('auditShortcutCorrections'),
+      }),
+    );
+    await waitFor(() => {
+      expect(vi.mocked(apiGet)).toHaveBeenLastCalledWith(
+        expect.stringContaining('shortcut=corrections_only'),
+        expect.any(Object),
+      );
+    });
+
+    // Personne filter
+    const personSelect = screen.getByLabelText('Personne');
+    fireEvent.change(personSelect, { target: { value: 'Alex Admin' } });
+    await waitFor(() => {
+      expect(vi.mocked(apiGet)).toHaveBeenLastCalledWith(
+        expect.stringContaining('person=Alex+Admin'),
+        expect.any(Object),
+      );
+    });
+
+    // Period custom validation
+    const periodSelect = screen.getByLabelText('Période');
+    fireEvent.change(periodSelect, { target: { value: 'custom' } });
+    const fromInput = screen.getByLabelText('Du');
+    const toInput = screen.getByLabelText('Au');
+    fireEvent.change(fromInput, { target: { value: '2026-12-10' } });
+    fireEvent.change(toInput, { target: { value: '2026-12-05' } });
+    expect(
+      screen.getByText(tFr('auditJournalCustomRangeInvalidMessage')),
+    ).toBeTruthy();
+
+    fireEvent.change(toInput, { target: { value: '2026-12-14' } });
+    await waitFor(() => {
+      expect(vi.mocked(apiGet)).toHaveBeenLastCalledWith(
+        expect.stringContaining('period=custom'),
+        expect.any(Object),
+      );
+      expect(vi.mocked(apiGet)).toHaveBeenLastCalledWith(
+        expect.stringContaining('from=2026-12-10&to=2026-12-14'),
+        expect.any(Object),
+      );
+    });
+  });
+
+  it('loads older actions using cursor pagination and never sends offset', async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(
+        makeResponse({
+          results: [makeEntry({ created_at: '2026-12-14T11:00:00Z' })],
+          has_more: true,
+          next_cursor: 'opaque-cursor-token',
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeResponse({
+          results: [makeEntry({ created_at: '2026-12-14T09:00:00Z' })],
+          has_more: false,
+          next_cursor: null,
+        }),
+      );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const loadOlderBtn = await screen.findByRole('button', {
+      name: 'Afficher les actions plus anciennes',
+    });
+    fireEvent.click(loadOlderBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('2 actions')).toBeTruthy();
+    });
+    const secondCallUrl = vi.mocked(apiGet).mock.calls[1][0];
+    expect(secondCallUrl).toContain('cursor=opaque-cursor-token');
+    expect(secondCallUrl).not.toContain('offset=');
+  });
+
+  it('shows StaleDataBanner when a refresh fails while keeping previous rows visible', async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(makeResponse())
+      .mockRejectedValueOnce(new Error('Network offline'));
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByText('1 action');
+    const periodSelect = screen.getByLabelText('Période');
+    fireEvent.change(periodSelect, { target: { value: '30d' } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeTruthy();
+    });
+    // Previous row remains visible
+    expect(screen.getByText('JRN-AAA-1.001')).toBeTruthy();
+  });
+
+  it('renders personal journal modal without Personne filter and closes on button or box click', async () => {
+    const onClose = vi.fn();
+    const onOpenBoxByCode = vi.fn();
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({ people: undefined }),
+    );
+
+    render(
+      <PersonalJournalModal
+        activeOrganizationId={4}
+        isOpen
+        onClose={onClose}
+        onOpenBoxByCode={onOpenBoxByCode}
+        t={tFr}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(vi.mocked(apiGet)).toHaveBeenCalledWith(
+        expect.stringContaining('/api/profile/journal/?'),
+        expect.any(Object),
+      );
+    });
+    expect(screen.queryByLabelText('Personne')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Journal' })).toBeTruthy();
+
+    const boxLink = await screen.findByRole('link', { name: 'JRN-AAA-1.001' });
+    fireEvent.click(boxLink);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('debounces search input so a burst of keystrokes triggers one request with the final value', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(apiGet).mockResolvedValue(makeResponse());
+
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      // Flush initial mount request
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+      const searchInput = screen.getByLabelText(tFr('auditJournalSearchLabel'));
+
+      // Rapid burst of keystrokes within the 250 ms debounce window
+      fireEvent.change(searchInput, { target: { value: 'A' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Au' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Aur' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Aurelia' } });
+
+      // Nothing fired yet before debounce settles
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+      // Advance past debounce delay: exactly one request with the final value
+      await act(async () => {
+        vi.advanceTimersByTime(250);
+        await Promise.resolve();
+      });
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(apiGet).mock.calls[1][0]).toContain('search=Aurelia');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('traps Tab and Shift+Tab inside PersonalJournalModal and restores focus to the Journal trigger on Escape', async () => {
+    vi.mocked(apiGet).mockResolvedValue(makeResponse({ people: undefined }));
+
+    render(<PersonalJournalModalHarness />);
+    const trigger = screen.getByRole('button', { name: 'Journal' });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Journal' });
+    const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
+    expect(document.activeElement).toBe(closeButton);
+
+    // Wait for journal row box link to render inside the dialog
+    const lastFocusable = await within(dialog).findByRole('link', {
+      name: 'JRN-AAA-1.001',
+    });
+
+    // Reverse Tab from first focusable element wraps to last focusable element
+    fireEvent.keyDown(closeButton, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(lastFocusable);
+
+    // Forward Tab from last focusable element wraps back to first focusable element
+    fireEvent.keyDown(lastFocusable, { key: 'Tab', shiftKey: false });
+    expect(document.activeElement).toBe(closeButton);
+
+    // Escape closes the modal and restores focus to the Journal trigger
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Journal' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            created_at: '2026-12-14T11:00:00+00:00',
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: {
+              polypes: { before: 0, after: null },
+              ephyrules: { before: null, after: 0 },
+            },
+            comparison: {
+              available: true,
+              before: { polypes: 0, ephyrules: null },
+              after: { polypes: null, ephyrules: 0 },
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = await screen.findByRole('listitem');
+    const missingLabel = tFr('auditValueNotSpecified');
+
+    // Inline facts line: 0 -> missing and missing -> 0
+    expect(row.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
+    expect(row.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+
+    // Expanded comparison panel preserves the same distinction
+    const expandButton = within(row).getByRole('button', {
+      name: tFr('auditJournalComparisonToggle'),
+    });
+    fireEvent.click(expandButton);
+
+    const comparisonHeading = within(row).getByRole('heading', {
+      name: tFr('auditJournalComparisonHeading'),
+    });
+    const panel = comparisonHeading.parentElement as HTMLElement;
+    expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
+    expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+  });
+});

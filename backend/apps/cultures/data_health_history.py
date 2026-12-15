@@ -29,9 +29,9 @@ from django.db.models.functions import Cast, Concat, Coalesce
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
-from apps.measurements.models import BiologicalMeasurement
+from apps.measurements.models import BiologicalMeasurement, ProbeLocationAssignment
 
-from .data_health import ERROR, WARNING, _boxes, _finish, _ids
+from .data_health import ERROR, WARNING, _FAR_FUTURE, _boxes, _finish, _ids
 from .models import (
     BoxPlannedWeekdayChange,
     BoxLocation,
@@ -632,7 +632,68 @@ def check_planned_weekday_history_mismatch(*, organization_id, example_limit):
     return _ids("planned_weekday_history_mismatch", qs, example_limit, severity=WARNING)
 
 
+def check_probe_assignment_current(*, organization_id, example_limit):
+    from django.utils import timezone
+
+    from apps.measurements.models import Probe
+
+    now = timezone.now()
+    current = ProbeLocationAssignment.objects.filter(
+        probe_id=OuterRef("pk"), valid_from__lte=now
+    ).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+    probes = Probe.objects.all()
+    if organization_id is not None:
+        probes = probes.filter(organization_id=organization_id)
+    matching_current = current.filter(thermal_zone_id=OuterRef("thermal_zone_id"))
+    rows = probes.annotate(has_matching_current=Exists(matching_current)).filter(
+        has_matching_current=False
+    )
+    return _finish(
+        "probe_assignment_current_mismatch",
+        rows.count(),
+        list(rows.order_by("pk").values_list("pk", flat=True)[:example_limit]),
+    )
+
+
+def check_probe_assignment_cross_institution(*, organization_id, example_limit):
+    rows = ProbeLocationAssignment.objects.exclude(
+        probe__organization_id=F("thermal_zone__organization_id")
+    )
+    if organization_id is not None:
+        rows = rows.filter(probe__organization_id=organization_id)
+    return _finish(
+        "probe_assignment_cross_institution",
+        rows.count(),
+        list(rows.order_by("pk").values_list("pk", flat=True)[:example_limit]),
+    )
+
+
+def check_probe_assignment_overlap(*, organization_id, example_limit):
+    later = (
+        ProbeLocationAssignment.objects.exclude(pk=OuterRef("pk"))
+        .filter(
+            probe_id=OuterRef("probe_id"),
+            thermal_zone_id=OuterRef("thermal_zone_id"),
+        )
+        .filter(valid_from__lt=Coalesce(OuterRef("valid_to"), _FAR_FUTURE))
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=OuterRef("valid_from")))
+    )
+    rows = ProbeLocationAssignment.objects.annotate(has_overlap=Exists(later)).filter(
+        has_overlap=True
+    )
+    if organization_id is not None:
+        rows = rows.filter(probe__organization_id=organization_id)
+    return _finish(
+        "probe_assignment_overlap",
+        rows.count(),
+        list(rows.order_by("pk").values_list("pk", flat=True)[:example_limit]),
+    )
+
+
 HISTORY_CHECKS = (
+    check_probe_assignment_current,
+    check_probe_assignment_cross_institution,
+    check_probe_assignment_overlap,
     check_weekly_movement_candidates,
     check_legacy_weekly_movement_candidates,
     check_unclassified_movements,

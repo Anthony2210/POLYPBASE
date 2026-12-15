@@ -50,7 +50,7 @@ export const adminAccounts = {
     ja: '有効期間',
   },
   manageConfirmOrganization: {
-    fr: 'Institution',
+    fr: 'Structure',
     en: 'Institution',
     ja: '所属機関',
   },
@@ -60,7 +60,7 @@ export const adminAccounts = {
     ja: '無効化',
   },
   manageDeactivateConfirmMessage: {
-    fr: 'L’accès de cette personne à l’institution active sera désactivé.',
+    fr: 'L’accès de cette personne à la structure active sera désactivé.',
     en: 'This person’s access to the active institution will be disabled.',
     ja: 'このユーザーの、現在の機関へのアクセス権が無効になります。',
   },
@@ -80,7 +80,7 @@ export const adminAccounts = {
     ja: '閲覧専用に降格',
   },
   manageErrorActiveResponsableRequired: {
-    fr: 'Vous n’êtes plus responsable de cette institution. Merci de contacter un administrateur.',
+    fr: 'Vous n’êtes plus responsable de cette structure. Merci de contacter un administrateur.',
     en: 'You are no longer a manager. Please contact your administrator.',
     ja: 'この機関の責任者ではなくなりました。管理者にお問い合わせください。',
   },
@@ -95,12 +95,12 @@ export const adminAccounts = {
     ja: 'この招待はまだ有効です。一覧を更新しました。',
   },
   manageErrorLastActiveResponsable: {
-    fr: 'Le dernier responsable actif de cette institution ne peut pas renoncer à son statut.',
+    fr: 'Le dernier responsable actif de cette structure ne peut pas renoncer à son statut.',
     en: 'The last active manager cannot relinquish the status.',
     ja: 'この機関にほかの有効な責任者がいない場合は、辞任できません。',
   },
   manageErrorMembershipAdminRequired: {
-    fr: 'Vous n’administrez plus cette institution. Rechargez la page. Merci de contacter un administrateur.',
+    fr: 'Vous n’administrez plus cette structure. Rechargez la page. Merci de contacter un administrateur.',
     en: 'You no longer administer this institution. Reload the page. Please contact your administrator.',
     ja: 'この機関の管理者ではなくなりました。ページを再読み込みしてください。管理者にお問い合わせください。',
   },
@@ -110,7 +110,7 @@ export const adminAccounts = {
     ja: 'この画面では、責任者としての登録状態を変更できません。',
   },
   manageErrorResponsableRequired: {
-    fr: 'Seul un responsable d’institution peut nommer ou modifier un administrateur. Merci de contacter un administrateur.',
+    fr: 'Seul un responsable de la structure peut nommer ou modifier un administrateur. Merci de contacter un administrateur.',
     en: 'Only a manager can appoint or change an administrator. Please contact your administrator.',
     ja: '管理者の任命や変更ができるのは機関の責任者のみです。管理者にお問い合わせください。',
   },
@@ -225,9 +225,9 @@ export const adminAccounts = {
     ja: 'この機関には保留中の招待はありません。',
   },
   manageNoMembers: {
-    fr: 'Aucun compte à afficher pour cet aquarium.',
-    en: 'No account to display for this aquarium.',
-    ja: 'この水族館に表示できるアカウントはありません。',
+    fr: 'Aucun compte à afficher pour cette structure.',
+    en: 'No account to display for this institution.',
+    ja: 'この機関に表示できるアカウントはありません。',
   },
   managePromoteToAdmin: {
     fr: 'Promouvoir en administrateur',
@@ -250,7 +250,7 @@ export const adminAccounts = {
     ja: '責任者を辞任',
   },
   manageRelinquishResponsableConfirmMessage: {
-    fr: 'Cette action est disponible uniquement lorsqu’un autre responsable existe dans l’institution. Votre rôle administrateur et vos accès seront conservés.',
+    fr: 'Cette action est disponible uniquement lorsqu’un autre responsable existe dans la structure. Votre rôle administrateur et vos accès seront conservés.',
     en: 'This action is available only when another institution manager exists. Your administrator role and access will be preserved.',
     ja: 'この操作は、同じ機関にほかの責任者がいる場合だけ行えます。管理者の役職とアクセス権はそのまま残ります。',
   },

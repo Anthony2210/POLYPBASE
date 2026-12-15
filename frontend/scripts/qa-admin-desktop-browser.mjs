@@ -49,7 +49,7 @@ const sections = [
     path: 'history',
     label: 'Historique',
     id: 'admin-history',
-    heading: "Actions de l'institution",
+    heading: 'Actions de la structure',
   },
 ];
 const href = (section) => `/administration/${section.path}`;
@@ -290,10 +290,8 @@ async function readyPanel(page, section, count) {
   const readyText = {
     team: count
       ? 'member-11@example.test'
-      : 'Aucun compte à afficher pour cet aquarium.',
-    'box-inventory': count
-      ? 'QA-BOX-10'
-      : 'Aucune boîte ne correspond à ces filtres',
+      : 'Aucun compte à afficher pour cette structure.',
+    'box-inventory': count ? 'QA-BOX-10' : 'Aucune boîte dans l’inventaire',
     transfers: 'Aucune proposition de don',
     history: 'Aucune action enregistrée.',
   }[section.path];

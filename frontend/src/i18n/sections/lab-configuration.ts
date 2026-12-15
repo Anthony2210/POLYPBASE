@@ -157,7 +157,7 @@ export const labConfiguration = {
   adminZoneProbes: { fr: 'Sondes', en: 'Probes', ja: 'センサー' },
   adminZonesProbesTitle: {
     fr: 'Emplacements thermiques et sondes',
-    en: 'Thermal zones and probes',
+    en: 'Thermal locations and probes',
     ja: '温度管理設備とセンサー',
   },
 };

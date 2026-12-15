@@ -18,6 +18,42 @@ const flushPromises = async () => {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 };
 
+const stateMocks = {
+  EmptyState: ({ className, title, action, canAct = true }) =>
+    React.createElement(
+      'div',
+      { className, role: 'status' },
+      React.createElement('strong', null, title),
+      action && canAct
+        ? React.createElement(
+            'button',
+            { type: 'button', onClick: action.onClick },
+            action.label,
+          )
+        : null,
+    ),
+  InlineError: ({ className, title, message, retryLabel, onRetry }) =>
+    React.createElement(
+      'section',
+      { className, role: 'alert' },
+      React.createElement('h3', null, title),
+      React.createElement('p', null, message),
+      onRetry && retryLabel
+        ? React.createElement(
+            'button',
+            { type: 'button', onClick: onRetry },
+            retryLabel,
+          )
+        : null,
+    ),
+  LoadingState: ({ className, label }) =>
+    React.createElement(
+      'div',
+      { className, role: 'status', 'aria-busy': true },
+      label,
+    ),
+};
+
 function bench({
   visibilityState = 'visible',
   initialZone = makeZone(7),
@@ -224,6 +260,7 @@ function bench({
       seriesClassName: () => '',
       averageSeriesStyle: () => undefined,
     },
+    './states': stateMocks,
   });
   const t = (key) => key;
 
@@ -259,10 +296,25 @@ function bench({
         },
       },
       './ZoneMovementHistory': { ZoneRecentMovements: noop },
+      './states': stateMocks,
     },
     '\nexport { TemperatureControlPanel };',
   );
   let tree;
+  const stateMockFns = new Set(Object.values(stateMocks));
+  function expandMocks(node) {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expandMocks);
+    if (stateMockFns.has(node.type)) return expandMocks(node.type(node.props));
+    if (React.isValidElement(node) && node.props && 'children' in node.props) {
+      return React.cloneElement(
+        node,
+        undefined,
+        expandMocks(node.props.children),
+      );
+    }
+    return node;
+  }
   function renderOnce() {
     cursor = 0;
     dirty = false;
@@ -273,10 +325,11 @@ function bench({
       canRecordManualTemperature: canRecord,
     });
     const [body, modal] = panel.props.children;
-    const view =
+    const rawView =
       body.type === charts.ZoneProbeChart
         ? charts.ZoneProbeChart(body.props)
         : body;
+    const view = expandMocks(rawView);
     tree = { chart, monitoring, view, modal };
     const effects = pending;
     pending = [];
@@ -520,7 +573,7 @@ for (const probes of [
         'probeReadingsTitle',
       );
       assert.equal(
-        view.find((node) => node.type === 'p')[0].props.children,
+        view.find((node) => node.type === 'strong')[0].props.children,
         'probeNoConnectedProbe',
       );
       assert.equal(

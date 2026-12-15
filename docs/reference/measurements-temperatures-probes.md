@@ -181,6 +181,14 @@ See [`boxes-lifecycle-locations.md`](boxes-lifecycle.md) and [`../../backend/QUA
 
 `TemperatureMeasurement` stores an individual timestamped measurement from a `Probe`. It is unique by probe and timestamp. `DailyTemperature` stores a daily aggregate for a zone and is unique by `(thermal_zone, date)`.
 
+### Dated probe-location assignments (December 14, 2026)
+
+`ProbeLocationAssignment` records a probe's service at a thermal location as a half-open interval `[valid_from, valid_to)`. An unset end is open. A probe can serve multiple locations at once, but only within its institution. Intervals for the same probe-location pair cannot overlap; PostgreSQL enforces this with a GiST exclusion constraint (including `btree_gist` for scalar equality). Intervals for different locations may overlap. The database cannot safely express the institution equality across the probe and location foreign-key joins with an ordinary row constraint; model validation and the nightly data-health check enforce and detect it.
+
+Each row keeps `created_at`, nullable `created_by` for inferred legacy rows, and `inferred`. Both assignment foreign keys use `PROTECT`: deleting a probe is blocked while its assignment history exists, and deleting a location is blocked while any assignment refers to it. This also blocks deleting a location that would otherwise cascade through its probes. Existing `Probe.thermal_zone` behavior and guards remain authoritative in this step; readers are unchanged. The backfill creates one inferred assignment for every probe at its current zone, starting at the earliest raw `measured_at` or condensed bucket `period_start`; probes without evidence start at migration time. Inactive probes are included. No daily rows are recalculated. Future assignment writes and switching readers are separate PRs.
+
+A location's temperature will be the equal-weight mean of each assigned probe's mean. Assignment starts or ends may be backdated only when no condensed bucket crosses that instant; the default effective time is now. Those write rules are for the later assignment-write step. `Probe.location` remains free text describing physical placement, not an assignment.
+
 Manual entry adds a value to the daily aggregate. It does not create an individual row per entry. The API locks the `ThermalZone`, an existing synchronization point even before the first aggregate, then locks the `DailyTemperature` row if it exists. Two concurrent first entries or two concurrent updates are therefore serialized.
 
 Mean, minimum, maximum, and count must represent all accepted entries. The aggregate and audit are in the same transaction. An audit error rolls back the operation. Do not change precision rules or turn entries into individual history without a business decision.

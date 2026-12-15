@@ -48,7 +48,11 @@ import BoxPage from './components/BoxPage';
 // already filled in.
 type HistoryMeasurementPrefill = EditableMeasurement;
 import { useConfirmAction } from './components/ConfirmActionModal';
-import ApplicationErrorNotice from './components/ApplicationErrorNotice';
+import {
+  PageError,
+  RouteErrorBoundary,
+  SessionExpiredScreen,
+} from './components/states';
 import CreateBoxPanel from './components/CreateBoxPanel';
 import DemoModeBanner from './components/DemoModeBanner';
 import PilotageView from './components/PilotageView';
@@ -144,7 +148,6 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
-import { PROFILE_ACTIONS_PATH } from './utils/personalActions';
 import {
   PHONE_NAVIGATION_ITEMS,
   type PhoneDestination,
@@ -340,6 +343,7 @@ export default function App() {
   );
   const [search, setSearch] = useState('');
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
+  const [failedRecentBoxIds, setFailedRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
   const [routeCollection, setRouteCollection] = useState<{
     key: string;
@@ -408,6 +412,8 @@ export default function App() {
   } | null>(null);
   const [exportOptionsRequested, setExportOptionsRequested] = useState(false);
   const [error, setError] = useState<ApplicationError | null>(null);
+  const [bootstrapRetryVersion, setBootstrapRetryVersion] = useState(0);
+  const [routeRetryVersion, setRouteRetryVersion] = useState(0);
   const [refreshRecovery, setRefreshRecovery] =
     useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
@@ -501,7 +507,7 @@ export default function App() {
     route.boxId ??
     route.globalBoxId ??
     (route.speciesId != null ? `species-${route.speciesId}` : 'list');
-  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}`;
+  const workspacePageKey = `${activeOrganizationId ?? 'none'}-${activeTab}-${routeSubject}-${route.zoneId ?? 'list'}-${zonePageKey}-${route.adminSection ?? 'default'}-${routeRetryVersion}`;
   const brandOrganizationName = getBrandOrganizationName(data.profile, t);
   const selectableOrganizations = useMemo(
     () => getSelectableOrganizations(data.profile),
@@ -1053,6 +1059,7 @@ export default function App() {
         navigationGenerationRef.current += 1;
       }
       setIsTabletScannerOpen(false);
+      setError(null);
       setRoute(getCurrentRoute());
       setIsLoginRoute(window.location.pathname === '/login');
       setPasswordReset(getPasswordResetRoute(window.location.pathname));
@@ -1211,7 +1218,7 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [isLoginRoute, passwordReset]);
+  }, [isLoginRoute, passwordReset, bootstrapRetryVersion]);
 
   const isScanReady =
     !isLoginRoute &&
@@ -1736,6 +1743,19 @@ export default function App() {
       .slice(0, recentBoxLimit);
   }, [data.boxes, recentBoxIds, recentBoxLimit]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset failed recent box IDs when the active organization or recent list changes.
+  useEffect(() => {
+    setFailedRecentBoxIds([]);
+  }, [activeOrganizationId, recentBoxIds]);
+
+  const pendingRecentBoxCount = useMemo(() => {
+    const failed = new Set(failedRecentBoxIds);
+    return [...new Set(recentBoxIds.slice(0, recentBoxLimit))].filter(
+      (boxId) =>
+        !failed.has(boxId) && !data.boxes.some((box) => box.id === boxId),
+    ).length;
+  }, [data.boxes, failedRecentBoxIds, recentBoxIds, recentBoxLimit]);
+
   // Recent boxes come from the dashboard's recent accesses. Only the few that
   // are displayed are fetched, one by one, instead of downloading every box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Recent-box details load once per recent list; already requested ids are tracked in a ref, so re-runs are no-ops.
@@ -1774,6 +1794,11 @@ export default function App() {
         .catch(() => {
           // A failed recent box is only left out; it is retried on a later visit.
           requestedIds.delete(boxId);
+          if (typeof setFailedRecentBoxIds === 'function') {
+            setFailedRecentBoxIds((current) =>
+              current.includes(boxId) ? current : [...current, boxId],
+            );
+          }
         });
     });
   }, [
@@ -1788,15 +1813,16 @@ export default function App() {
     recentBoxLimit,
   ]);
 
-  /**
-   * Open a box sheet from the history with its measurement form pre-filled.
-   *
-   * Saving keeps the same date, and the API stores one measurement per box and
-   * date, so the correction overwrites that measurement instead of adding one.
-   */
-  function editMeasurementFromHistory(measurement: HistoryMeasurementPrefill) {
-    setMeasurementPrefill(measurement);
-    openBox(measurement.box_id, measurement.box_code);
+  function openBoxByCode(code: string) {
+    const knownBox = data.boxes.find((box) => box.global_code === code);
+    if (knownBox) {
+      openBox(knownBox.id, knownBox.global_code);
+      return;
+    }
+    navigateTo(
+      { tab: 'pilotage', boxCode: code, boxId: null },
+      `/boxes/${encodeURIComponent(code)}`,
+    );
   }
 
   function openBox(boxId: number, _fallbackCode?: string) {
@@ -1913,13 +1939,6 @@ export default function App() {
       profile: '/profile',
     };
     navigateTo({ tab, boxCode: null, boxId: null }, paths[tab]);
-  }
-
-  function openProfileActions() {
-    navigateTo(
-      { tab: 'profile', boxCode: null, boxId: null },
-      PROFILE_ACTIONS_PATH,
-    );
   }
 
   function openScannedBox(boxId: number) {
@@ -2150,6 +2169,7 @@ export default function App() {
     });
     if (result === 'pending') return;
     navigationGenerationRef.current += 1;
+    setError(null);
     // A same-path noop can still refresh the resolved box identity.
     setRoute(nextRoute);
   }
@@ -2169,7 +2189,29 @@ export default function App() {
       if (result === 'pending') return;
       navigationGenerationRef.current += 1;
     }
+    setError(null);
     setRoute(nextRoute);
+  }
+
+  function handleGoHome() {
+    navigateTo({ tab: 'pilotage', boxCode: null, boxId: null }, '/');
+  }
+
+  function handleRetryPageError() {
+    setError(null);
+    if (!data.profile || activeOrganizationId == null) {
+      setBootstrapRetryVersion((version) => version + 1);
+    } else {
+      setRouteRetryVersion((version) => version + 1);
+    }
+  }
+
+  function handleSessionReconnect() {
+    const requestedPath = getCurrentAppPath();
+    const loginPath = `/login?next=${encodeURIComponent(requestedPath)}`;
+    resetNavigation(loginPath, null);
+    setError(null);
+    setIsLoginRoute(true);
   }
 
   async function updateProfilePreferences(patch: UserPreferencePatch) {
@@ -3239,13 +3281,13 @@ export default function App() {
   const requestBoxCollectionRetry = () =>
     void requestBoxCollection({ retry: true });
   const renderCollectionError = (retry: () => void) => (
-    <section className="login-notice" role="alert">
-      <h2>{t('pageLoadErrorTitle')}</h2>
-      <p>{t('boxCollectionLoadError')}</p>
-      <button className="secondary-button" type="button" onClick={retry}>
-        {t('commonTryAgain')}
-      </button>
-    </section>
+    <PageError
+      title={t('pageLoadErrorTitle')}
+      message={t('boxCollectionLoadError')}
+      onRetry={retry}
+      onGoHome={handleGoHome}
+      t={t}
+    />
   );
   const boxCollectionError =
     boxCollection.status === 'error'
@@ -3469,384 +3511,392 @@ export default function App() {
 
         {error ? (
           <div className="workspace-page">
-            <ApplicationErrorNotice
-              actionHref={
-                error.requiresAuthentication
-                  ? `/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`
-                  : `${window.location.pathname}${window.location.search}`
-              }
-              labels={{
-                action: error.requiresAuthentication
-                  ? t('loginAction')
-                  : t('reloadAction'),
-                title: error.requiresAuthentication
-                  ? t('loginRequired')
-                  : t('pageLoadErrorTitle'),
-              }}
-              message={error.message}
-            />
+            {error.requiresAuthentication ? (
+              <SessionExpiredScreen
+                onReconnect={handleSessionReconnect}
+                t={t}
+              />
+            ) : (
+              <PageError
+                title={t('pageLoadErrorTitle')}
+                message={error.message}
+                onRetry={handleRetryPageError}
+                onGoHome={handleGoHome}
+                t={t}
+              />
+            )}
           </div>
         ) : null}
 
         {!error && (
           <div className="workspace-page" key={workspacePageKey}>
-            <Suspense
-              fallback={
-                <PageLoader
-                  label={t('pageLoading')}
-                  variant={getRouteLoaderVariant(
-                    activeTab,
-                    isBoxRoute,
-                    isZoneRoute,
-                  )}
-                />
-              }
+            <RouteErrorBoundary
+              resetKey={workspacePageKey}
+              onGoHome={handleGoHome}
+              onRetry={() => setRouteRetryVersion((version) => version + 1)}
+              t={t}
             >
-              {activeTab === 'pilotage' && isBoxRoute && (
-                <BoxPage
-                  key={`${activeOrganizationId}:${selectedBoxId}`}
-                  box={selectedBoxDetail ?? selectedBox}
-                  zones={data.zones}
-                  profile={data.profile}
-                  language={language}
-                  qrLabelSelection={qrLabelSelection}
-                  isLoading={
-                    isLoading ||
-                    isBoxLoading ||
-                    isBoxCodePending ||
-                    isGlobalBoxPending ||
-                    isBoxDetailPending
-                  }
-                  onCreateMeasurement={createMeasurement}
-                  isOperationCurrent={() =>
-                    operationGeneration ===
-                    organizationRequestGenerationRef.current
-                  }
-                  onUpdateMeasurement={updateMeasurement}
-                  onRefreshMeasurementState={refreshBoxAfterMeasurement}
-                  onCorrectMovement={correctMovement}
-                  onRefreshMovementState={refreshMovementState}
-                  onMutateDnaValidation={mutateDnaValidation}
-                  onRefreshDnaValidation={refreshDnaValidation}
-                  onUpdatePlannedWeekday={updatePlannedWeekday}
-                  onCreateSubculture={createSubculture}
-                  onMoveBox={moveBox}
-                  onDeactivateBox={deactivateBox}
-                  onReactivateBox={reactivateBox}
-                  onLoadLineageGraph={loadLineageGraph}
-                  measurementPrefill={measurementPrefill}
-                  onMeasurementPrefillConsumed={() =>
-                    setMeasurementPrefill(null)
-                  }
-                  onOpenBox={openBox}
-                  onOpenZone={openZone}
-                  onOpenSpecies={openSpecies}
-                  onAddQrLabel={addQrLabelToSelection}
-                  onBack={closeBoxPage}
-                  onOpenQrLabelSelection={openQrLabelSelection}
-                  confirmAction={confirmAction}
-                  t={t}
-                />
-              )}
+              <Suspense
+                fallback={
+                  <PageLoader
+                    label={t('pageLoading')}
+                    variant={getRouteLoaderVariant(
+                      activeTab,
+                      isBoxRoute,
+                      isZoneRoute,
+                    )}
+                  />
+                }
+              >
+                {activeTab === 'pilotage' && isBoxRoute && (
+                  <BoxPage
+                    key={`${activeOrganizationId}:${selectedBoxId}`}
+                    box={selectedBoxDetail ?? selectedBox}
+                    zones={data.zones}
+                    profile={data.profile}
+                    language={language}
+                    qrLabelSelection={qrLabelSelection}
+                    isLoading={
+                      isLoading ||
+                      isBoxLoading ||
+                      isBoxCodePending ||
+                      isGlobalBoxPending ||
+                      isBoxDetailPending
+                    }
+                    onCreateMeasurement={createMeasurement}
+                    isOperationCurrent={() =>
+                      operationGeneration ===
+                      organizationRequestGenerationRef.current
+                    }
+                    onUpdateMeasurement={updateMeasurement}
+                    onRefreshMeasurementState={refreshBoxAfterMeasurement}
+                    onCorrectMovement={correctMovement}
+                    onRefreshMovementState={refreshMovementState}
+                    onMutateDnaValidation={mutateDnaValidation}
+                    onRefreshDnaValidation={refreshDnaValidation}
+                    onUpdatePlannedWeekday={updatePlannedWeekday}
+                    onCreateSubculture={createSubculture}
+                    onMoveBox={moveBox}
+                    onDeactivateBox={deactivateBox}
+                    onReactivateBox={reactivateBox}
+                    onLoadLineageGraph={loadLineageGraph}
+                    measurementPrefill={measurementPrefill}
+                    onMeasurementPrefillConsumed={() =>
+                      setMeasurementPrefill(null)
+                    }
+                    onOpenBox={openBox}
+                    onOpenZone={openZone}
+                    onOpenSpecies={openSpecies}
+                    onAddQrLabel={addQrLabelToSelection}
+                    onBack={closeBoxPage}
+                    onOpenQrLabelSelection={openQrLabelSelection}
+                    confirmAction={confirmAction}
+                    t={t}
+                  />
+                )}
 
-              {isSpeciesRoute && route.speciesId != null && (
-                <SpeciesPage
-                  key={`${activeOrganizationId ?? 'none'}:${route.speciesId}`}
-                  speciesId={route.speciesId}
-                  organizationId={activeOrganizationId ?? -1}
-                  language={language}
-                  onOpenBox={openBox}
-                  onOpenZone={openZone}
-                  onCreateBox={
-                    canCreateBox
-                      ? (strainId) => setSpeciesBoxStrainId(strainId)
-                      : undefined
-                  }
-                  onBack={closeSpeciesPage}
-                  t={t}
-                />
-              )}
+                {isSpeciesRoute && route.speciesId != null && (
+                  <SpeciesPage
+                    key={`${activeOrganizationId ?? 'none'}:${route.speciesId}`}
+                    speciesId={route.speciesId}
+                    organizationId={activeOrganizationId ?? -1}
+                    language={language}
+                    onOpenBox={openBox}
+                    onOpenZone={openZone}
+                    onCreateBox={
+                      canCreateBox
+                        ? (strainId) => setSpeciesBoxStrainId(strainId)
+                        : undefined
+                    }
+                    onBack={closeSpeciesPage}
+                    t={t}
+                  />
+                )}
 
-              {activeTab === 'pilotage' && !isBoxRoute && !isSpeciesRoute && (
-                <PilotageView
-                  activeOrganizationId={activeOrganizationId}
-                  boxes={data.boxes}
-                  boxCollectionStatus={boxCollection.status}
-                  onRetryBoxCollection={requestBoxCollectionRetry}
-                  onResolveBoxCode={findBoxIdByCode}
-                  exportOptions={data.exportOptions}
-                  isLoading={isLoading}
-                  isCreateBoxOpen={isCreateBoxOpen}
-                  isPhoneLayout={isPhoneLayout}
-                  isOptionsLoading={isExportOptionsLoading}
-                  defaultSearchFilter={defaultBoxSearchFilter}
-                  profile={data.profile}
-                  search={search}
-                  searchResults={filteredBoxes}
-                  recentBoxes={recentBoxes}
-                  onCreateBox={createBox}
-                  onResolveBoxCreation={resolveBoxCreation}
-                  isOperationCurrent={() =>
-                    operationGeneration ===
-                    organizationRequestGenerationRef.current
-                  }
-                  onCreateBoxOpenChange={setIsCreateBoxOpen}
-                  onRequestOptions={() => setExportOptionsRequested(true)}
-                  onSearch={setSearch}
-                  onSelectBox={openBox}
-                  onOpenZone={openZone}
-                  onOpenProfileActions={openProfileActions}
-                  onOpenOverview={() => openTab('overview')}
-                  zones={data.zones}
-                  t={t}
-                />
-              )}
+                {activeTab === 'pilotage' && !isBoxRoute && !isSpeciesRoute && (
+                  <PilotageView
+                    activeOrganizationId={activeOrganizationId}
+                    boxes={data.boxes}
+                    boxCollectionStatus={boxCollection.status}
+                    onRetryBoxCollection={requestBoxCollectionRetry}
+                    onResolveBoxCode={findBoxIdByCode}
+                    exportOptions={data.exportOptions}
+                    isLoading={isLoading}
+                    isCreateBoxOpen={isCreateBoxOpen}
+                    isPhoneLayout={isPhoneLayout}
+                    isOptionsLoading={isExportOptionsLoading}
+                    defaultSearchFilter={defaultBoxSearchFilter}
+                    profile={data.profile}
+                    search={search}
+                    searchResults={filteredBoxes}
+                    recentBoxes={recentBoxes}
+                    pendingRecentBoxCount={pendingRecentBoxCount}
+                    onCreateBox={createBox}
+                    onResolveBoxCreation={resolveBoxCreation}
+                    isOperationCurrent={() =>
+                      operationGeneration ===
+                      organizationRequestGenerationRef.current
+                    }
+                    onCreateBoxOpenChange={setIsCreateBoxOpen}
+                    onRequestOptions={() => setExportOptionsRequested(true)}
+                    onSearch={setSearch}
+                    onSelectBox={openBox}
+                    onOpenBoxByCode={openBoxByCode}
+                    onOpenZone={openZone}
+                    onOpenOverview={() => openTab('overview')}
+                    zones={data.zones}
+                    t={t}
+                  />
+                )}
 
-              {activeTab === 'overview' && (
-                <OverviewView
-                  key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
-                  loadHistory={loadOverviewHistory}
-                  loadChartBatch={loadOverviewChartBatch}
-                  institutionName={activeOrganization?.name ?? ''}
-                  onQuickSavePlanning={
-                    hasAdminRole && isDesktopApp
-                      ? updateOverviewPlanning
-                      : undefined
-                  }
-                  awaitingPlanningRefresh={
-                    refreshRecovery != null ||
-                    overviewPlanningWrite === operationGeneration
-                  }
-                  defaultGrouping={defaultOverviewGrouping}
-                  overview={data.overview}
-                  isLoading={isLoading || isOverviewLoading}
-                  language={language}
-                  onSelectBox={openBox}
-                  onOpenZone={openZone}
-                  onOpenSpecies={openSpecies}
-                  t={t}
-                />
-              )}
+                {activeTab === 'overview' && (
+                  <OverviewView
+                    key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
+                    loadHistory={loadOverviewHistory}
+                    loadChartBatch={loadOverviewChartBatch}
+                    institutionName={activeOrganization?.name ?? ''}
+                    onQuickSavePlanning={
+                      hasAdminRole && isDesktopApp
+                        ? updateOverviewPlanning
+                        : undefined
+                    }
+                    awaitingPlanningRefresh={
+                      refreshRecovery != null ||
+                      overviewPlanningWrite === operationGeneration
+                    }
+                    defaultGrouping={defaultOverviewGrouping}
+                    overview={data.overview}
+                    isLoading={isLoading || isOverviewLoading}
+                    language={language}
+                    onSelectBox={openBox}
+                    onOpenZone={openZone}
+                    onOpenSpecies={openSpecies}
+                    t={t}
+                  />
+                )}
 
-              {activeTab === 'zones' &&
-                (route.zoneId != null ? (
-                  route.zoneHistory ? (
-                    <ZoneMovementHistoryPage
-                      direction={route.zoneHistoryDirection ?? 'arrival'}
-                      isLoading={isLoading}
-                      language={language}
-                      zone={selectedZone}
-                      onBack={() => closeZoneSubview(route.zoneId as number)}
-                      onChangeDirection={(direction) =>
-                        openZoneHistory(route.zoneId as number, direction)
-                      }
-                      onOpenBox={openBox}
-                      t={t}
-                    />
-                  ) : route.zoneBoxes ? (
-                    (boxCollectionError ?? (
-                      <ZoneBoxesPage
-                        boxes={data.boxes}
-                        isLoading={isLoading || isBoxCollectionLoading}
+                {activeTab === 'zones' &&
+                  (route.zoneId != null ? (
+                    route.zoneHistory ? (
+                      <ZoneMovementHistoryPage
+                        direction={route.zoneHistoryDirection ?? 'arrival'}
+                        isLoading={isLoading}
                         language={language}
                         zone={selectedZone}
                         onBack={() => closeZoneSubview(route.zoneId as number)}
+                        onChangeDirection={(direction) =>
+                          openZoneHistory(route.zoneId as number, direction)
+                        }
                         onOpenBox={openBox}
                         t={t}
                       />
-                    ))
+                    ) : route.zoneBoxes ? (
+                      (boxCollectionError ?? (
+                        <ZoneBoxesPage
+                          boxes={data.boxes}
+                          isLoading={isLoading || isBoxCollectionLoading}
+                          language={language}
+                          zone={selectedZone}
+                          onBack={() =>
+                            closeZoneSubview(route.zoneId as number)
+                          }
+                          onOpenBox={openBox}
+                          t={t}
+                        />
+                      ))
+                    ) : (
+                      (routeCollectionError ?? (
+                        <ZoneDetailPage
+                          boxCount={
+                            route.zoneId == null
+                              ? 0
+                              : (zoneOccupancy?.[route.zoneId]?.total ?? 0)
+                          }
+                          isLoading={isLoading || zoneOccupancy == null}
+                          language={language}
+                          zone={selectedZone}
+                          canRecordManualTemperature={userCanWriteLabData(
+                            data.profile,
+                            selectedZone?.organization.id ?? -1,
+                          )}
+                          onBack={closeZonePage}
+                          onOpenBox={openBox}
+                          onOpenBoxes={openZoneBoxes}
+                          onOpenHistory={openZoneHistory}
+                          onRecordManualSalinity={recordManualSalinity}
+                          onRefreshZoneSalinityCapability={
+                            refreshZoneSalinityCapability
+                          }
+                          onRecordManualTemperature={recordManualTemperature}
+                          onUpdateManualSalinity={updateManualSalinity}
+                          t={t}
+                        />
+                      ))
+                    )
                   ) : (
                     (routeCollectionError ?? (
-                      <ZoneDetailPage
-                        boxCount={
-                          route.zoneId == null
-                            ? 0
-                            : (zoneOccupancy?.[route.zoneId]?.total ?? 0)
-                        }
+                      <ZonesView
+                        occupancy={zoneOccupancy ?? {}}
                         isLoading={isLoading || zoneOccupancy == null}
-                        language={language}
-                        zone={selectedZone}
-                        canRecordManualTemperature={userCanWriteLabData(
-                          data.profile,
-                          selectedZone?.organization.id ?? -1,
-                        )}
-                        onBack={closeZonePage}
-                        onOpenBox={openBox}
-                        onOpenBoxes={openZoneBoxes}
-                        onOpenHistory={openZoneHistory}
-                        onRecordManualSalinity={recordManualSalinity}
-                        onRefreshZoneSalinityCapability={
-                          refreshZoneSalinityCapability
-                        }
-                        onRecordManualTemperature={recordManualTemperature}
-                        onUpdateManualSalinity={updateManualSalinity}
+                        zones={data.zones}
+                        onOpenZone={openZone}
                         t={t}
                       />
                     ))
-                  )
-                ) : (
-                  (routeCollectionError ?? (
-                    <ZonesView
-                      occupancy={zoneOccupancy ?? {}}
-                      isLoading={isLoading || zoneOccupancy == null}
-                      zones={data.zones}
-                      onOpenZone={openZone}
-                      t={t}
-                    />
-                  ))
-                ))}
+                  ))}
 
-              {activeTab === 'exports' && (
-                <ExportsView
-                  isLoading={isLoading || isExportOptionsLoading}
-                  options={data.exportOptions}
-                  language={language}
-                />
-              )}
+                {activeTab === 'exports' && (
+                  <ExportsView
+                    isLoading={isLoading || isExportOptionsLoading}
+                    options={data.exportOptions}
+                    language={language}
+                  />
+                )}
 
-              {activeTab === 'admin' && isDesktopApp && canUseAdmin && (
-                <AdminView
-                  activeOrganizationId={activeOrganizationId}
-                  activeSection={route.adminSection ?? 'accounts'}
-                  sectionPaths={ADMIN_SECTION_PATHS}
-                  speciesTarget={route.adminSpecies ?? null}
-                  speciesBoxTableVersion={adminSpeciesBoxVersion}
-                  onOpenSpecies={openAdminSpecies}
-                  onOpenMemberSpecies={openSpecies}
-                  onCloseSpecies={closeAdminSpecies}
-                  boxes={data.boxes}
-                  boxCollectionStatus={boxCollection.status}
-                  onRetryBoxCollection={() =>
-                    void requestBoxCollection({
-                      retry: true,
-                      force: route.adminSection === 'species',
-                    })
-                  }
-                  isLoading={isLoading}
-                  language={language}
-                  profile={data.profile}
-                  onResponsableChange={updateProfileMembershipResponsable}
-                  onSelectSection={openAdminSection}
-                  onCreateZone={createThermalZone}
-                  onUpdateZone={updateThermalZone}
-                  onLoadZoneDeletion={getThermalZoneDeletion}
-                  onDeleteZone={deleteThermalZone}
-                  onAssignBoxLocation={assignBoxInitialLocation}
-                  onOpenBox={openBox}
-                  onOpenZone={openZone}
-                  onBatchQualifyBoxes={qualifyBoxesBatch}
-                  onDeactivateBox={deactivateBox}
-                  onQualifyBox={qualifyBox}
-                  onReactivateBox={reactivateBox}
-                  onEditMeasurement={editMeasurementFromHistory}
-                  onCreateBoxForStrain={
-                    canCreateBox ? setAdminBoxStrainId : undefined
-                  }
-                  t={t}
-                  zones={data.zones}
-                />
-              )}
-
-              {activeTab === 'admin' &&
-              canCreateBox &&
-              isDesktopApp &&
-              adminBoxStrainId != null ? (
-                <CreateBoxPanel
-                  key={`admin:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${adminBoxStrainId}`}
-                  exportOptions={data.exportOptions}
-                  initialStrainId={adminBoxStrainId}
-                  lockStrain
-                  isOpen
-                  isOptionsLoading={isExportOptionsLoading}
-                  presentation="modal"
-                  profile={data.profile}
-                  t={t}
-                  onCreateBox={async (payload) => {
-                    const box = await createBox(payload);
-                    setAdminSpeciesBoxVersion((version) => version + 1);
-                    return box;
-                  }}
-                  onResolveBoxCreation={resolveBoxCreation}
-                  isOperationCurrent={() =>
-                    operationGeneration ===
-                    organizationRequestGenerationRef.current
-                  }
-                  onOpenChange={(isOpen) => {
-                    if (!isOpen) setAdminBoxStrainId(null);
-                  }}
-                  onRequestOptions={() => setExportOptionsRequested(true)}
-                  onSelectBox={openBox}
-                />
-              ) : null}
-
-              {isSpeciesRoute &&
-              canCreateBox &&
-              speciesBoxStrainId != null &&
-              route.speciesId != null ? (
-                <CreateBoxPanel
-                  key={`species:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${route.speciesId}:${speciesBoxStrainId}`}
-                  exportOptions={data.exportOptions}
-                  initialStrainId={speciesBoxStrainId}
-                  lockStrain
-                  isOpen
-                  isOptionsLoading={isExportOptionsLoading}
-                  presentation="modal"
-                  profile={data.profile}
-                  t={t}
-                  onCreateBox={(payload) =>
-                    createBoxFromStrain(
-                      route.speciesId as number,
-                      speciesBoxStrainId,
-                      payload,
-                    )
-                  }
-                  onResolveBoxCreation={resolveBoxCreation}
-                  isOperationCurrent={() =>
-                    operationGeneration ===
-                    organizationRequestGenerationRef.current
-                  }
-                  onOpenChange={(isOpen) => {
-                    if (!isOpen) setSpeciesBoxStrainId(null);
-                  }}
-                  onRequestOptions={() => setExportOptionsRequested(true)}
-                  onSelectBox={openBox}
-                />
-              ) : null}
-
-              {activeTab === 'labels' &&
-                (routeCollectionError ?? (
-                  <LabelsView
-                    boxes={
-                      currentRouteCollection?.kind === 'labels'
-                        ? currentRouteCollection.boxes
-                        : []
+                {activeTab === 'admin' && isDesktopApp && canUseAdmin && (
+                  <AdminView
+                    activeOrganizationId={activeOrganizationId}
+                    activeSection={route.adminSection ?? 'accounts'}
+                    sectionPaths={ADMIN_SECTION_PATHS}
+                    speciesTarget={route.adminSpecies ?? null}
+                    speciesBoxTableVersion={adminSpeciesBoxVersion}
+                    onOpenSpecies={openAdminSpecies}
+                    onOpenMemberSpecies={openSpecies}
+                    onCloseSpecies={closeAdminSpecies}
+                    boxes={data.boxes}
+                    boxCollectionStatus={boxCollection.status}
+                    onRetryBoxCollection={() =>
+                      void requestBoxCollection({
+                        retry: true,
+                        force: route.adminSection === 'species',
+                      })
                     }
-                    isLoading={
-                      isLoading || currentRouteCollection?.kind !== 'labels'
-                    }
-                    labels={getLabelsViewLabels(t)}
+                    isLoading={isLoading}
                     language={language}
                     profile={data.profile}
-                    qrLabelSelection={qrLabelSelection}
-                    t={t}
+                    onResponsableChange={updateProfileMembershipResponsable}
+                    onSelectSection={openAdminSection}
+                    onCreateZone={createThermalZone}
+                    onUpdateZone={updateThermalZone}
+                    onLoadZoneDeletion={getThermalZoneDeletion}
+                    onDeleteZone={deleteThermalZone}
+                    onAssignBoxLocation={assignBoxInitialLocation}
                     onOpenBox={openBox}
-                    onAddQrLabel={addQrLabelToSelection}
-                    onClearQrLabelSelection={clearQrLabelSelection}
-                    onRemoveQrLabel={removeQrLabelFromSelection}
+                    onOpenZone={openZone}
+                    onBatchQualifyBoxes={qualifyBoxesBatch}
+                    onDeactivateBox={deactivateBox}
+                    onQualifyBox={qualifyBox}
+                    onReactivateBox={reactivateBox}
+                    onOpenBoxByCode={openBoxByCode}
+                    onCreateBoxForStrain={
+                      canCreateBox ? setAdminBoxStrainId : undefined
+                    }
+                    t={t}
+                    zones={data.zones}
                   />
-                ))}
+                )}
 
-              {activeTab === 'profile' && (
-                <ProfileView
-                  isLoading={isLoading}
-                  labels={getProfileLabels(t)}
-                  profile={data.profile}
-                  onLogout={logoutCurrentUser}
-                  onUpdatePreferences={updateProfilePreferences}
-                  t={t}
-                />
-              )}
-            </Suspense>
+                {activeTab === 'admin' &&
+                canCreateBox &&
+                isDesktopApp &&
+                adminBoxStrainId != null ? (
+                  <CreateBoxPanel
+                    key={`admin:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${adminBoxStrainId}`}
+                    exportOptions={data.exportOptions}
+                    initialStrainId={adminBoxStrainId}
+                    lockStrain
+                    isOpen
+                    isOptionsLoading={isExportOptionsLoading}
+                    presentation="modal"
+                    profile={data.profile}
+                    t={t}
+                    onCreateBox={async (payload) => {
+                      const box = await createBox(payload);
+                      setAdminSpeciesBoxVersion((version) => version + 1);
+                      return box;
+                    }}
+                    onResolveBoxCreation={resolveBoxCreation}
+                    isOperationCurrent={() =>
+                      operationGeneration ===
+                      organizationRequestGenerationRef.current
+                    }
+                    onOpenChange={(isOpen) => {
+                      if (!isOpen) setAdminBoxStrainId(null);
+                    }}
+                    onRequestOptions={() => setExportOptionsRequested(true)}
+                    onSelectBox={openBox}
+                  />
+                ) : null}
+
+                {isSpeciesRoute &&
+                canCreateBox &&
+                speciesBoxStrainId != null &&
+                route.speciesId != null ? (
+                  <CreateBoxPanel
+                    key={`species:${data.profile?.id ?? 'none'}:${activeOrganizationId ?? 'none'}:${route.speciesId}:${speciesBoxStrainId}`}
+                    exportOptions={data.exportOptions}
+                    initialStrainId={speciesBoxStrainId}
+                    lockStrain
+                    isOpen
+                    isOptionsLoading={isExportOptionsLoading}
+                    presentation="modal"
+                    profile={data.profile}
+                    t={t}
+                    onCreateBox={(payload) =>
+                      createBoxFromStrain(
+                        route.speciesId as number,
+                        speciesBoxStrainId,
+                        payload,
+                      )
+                    }
+                    onResolveBoxCreation={resolveBoxCreation}
+                    isOperationCurrent={() =>
+                      operationGeneration ===
+                      organizationRequestGenerationRef.current
+                    }
+                    onOpenChange={(isOpen) => {
+                      if (!isOpen) setSpeciesBoxStrainId(null);
+                    }}
+                    onRequestOptions={() => setExportOptionsRequested(true)}
+                    onSelectBox={openBox}
+                  />
+                ) : null}
+
+                {activeTab === 'labels' &&
+                  (routeCollectionError ?? (
+                    <LabelsView
+                      boxes={
+                        currentRouteCollection?.kind === 'labels'
+                          ? currentRouteCollection.boxes
+                          : []
+                      }
+                      isLoading={
+                        isLoading || currentRouteCollection?.kind !== 'labels'
+                      }
+                      labels={getLabelsViewLabels(t)}
+                      language={language}
+                      profile={data.profile}
+                      qrLabelSelection={qrLabelSelection}
+                      t={t}
+                      onOpenBox={openBox}
+                      onAddQrLabel={addQrLabelToSelection}
+                      onClearQrLabelSelection={clearQrLabelSelection}
+                      onRemoveQrLabel={removeQrLabelFromSelection}
+                    />
+                  ))}
+
+                {activeTab === 'profile' && (
+                  <ProfileView
+                    isLoading={isLoading}
+                    labels={getProfileLabels(t)}
+                    profile={data.profile}
+                    onLogout={logoutCurrentUser}
+                    onUpdatePreferences={updateProfilePreferences}
+                    t={t}
+                  />
+                )}
+              </Suspense>
+            </RouteErrorBoundary>
           </div>
         )}
         {confirmActionModal}

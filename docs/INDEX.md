@@ -24,6 +24,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Create, qualify, move, or reactivate a box; trace its identifiers, DNA, or lineage | [Box lifecycle](reference/boxes-lifecycle.md) |
 | Read, simulate, or preserve historical revisions | [History and revisions](reference/history-revisions.md) |
 | Add an audited action or validate its translations and writer | [Audit action catalogue](reference/audit-action-catalogue.md) |
+| Integrate the Administration History or personal journal API | [Audit journal API](reference/audit-journal-api.md) |
 | Readings, precision, zero, temperature, probes, or salinity | [Measurements, temperatures, and probes](reference/measurements-temperatures-probes.md) |
 | Overview box status, counters, and weekly planning | [Overview](reference/overview.md) |
 | CSV, planner, exports, or institutional donations | [Imports, exports, and transfers](reference/imports-exports-transfers.md) |
@@ -39,7 +40,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
 | Alert emails for failed VM services, stale probes, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |
-| Archive and sync the FR/EN/JA workbook, review in `Traductions i18n`, or import approved wording | [i18n sheet sync](operations/i18n-sheet-sync.md) |
+| Archive and sync the FR/EN/JA workbook, review in the language tabs, or import approved wording | [i18n sheet sync](operations/i18n-sheet-sync.md) |
 | Use Polypbase in the laboratory or Administration | [User guide](user/guide.md) |
 
 ### Technical annexes (as needed)

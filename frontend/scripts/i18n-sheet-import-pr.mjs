@@ -8,6 +8,7 @@ import {
   importBranch,
   importStatusContext,
 } from './check-i18n-sections.mjs';
+import { usageByKey } from './i18n-sheet-reviewer-tabs.mjs';
 import { readSections, roles, statusDirectory } from './i18n-sections.mjs';
 
 const title = 'chore(i18n): import reviewed translations';
@@ -34,12 +35,15 @@ function readPublicationPlan(root, summaryPath) {
   if (!Array.isArray(rows)) throw new Error('Invalid import summary.');
 
   const pairs = new Set();
+  const removals = new Set();
   const allowedPaths = new Set();
   for (const row of rows) {
-    const { key, language } = row ?? {};
+    const { key, language, action } = row ?? {};
+    const removal = action === 'request-removal' && language === 'fr';
     if (
       !row ||
-      Object.keys(row).length !== 2 ||
+      Object.keys(row).length !== (removal ? 3 : 2) ||
+      (action !== undefined && !removal) ||
       typeof key !== 'string' ||
       !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(key) ||
       typeof language !== 'string' ||
@@ -48,6 +52,12 @@ function readPublicationPlan(root, summaryPath) {
       throw new Error('Invalid import summary entry.');
 
     const entry = inventory.entries.get(key);
+    if (removal) {
+      if (!entry?.statuses.fr || removals.has(key))
+        throw new Error('Invalid or duplicate removal request.');
+      removals.add(key);
+      continue;
+    }
     if (entry?.statuses[language]?.status !== 'validated') {
       throw new Error(
         'An import summary entry does not match the reviewed inventory.',
@@ -61,7 +71,7 @@ function readPublicationPlan(root, summaryPath) {
       `frontend/${statusDirectory}/${posix.basename(entry.path, '.ts')}.json`,
     );
   }
-  return { pairs, allowedPaths };
+  return { pairs, allowedPaths, removals, inventory };
 }
 
 function changedPaths(status, allowedPaths) {
@@ -79,7 +89,7 @@ function changedPaths(status, allowedPaths) {
   });
 }
 
-function prBody(reportUrl, pairList) {
+function prBody(reportUrl, pairList, removalList) {
   return `## Summary
 
 Propose translation and review-status changes from the i18n sheet.
@@ -87,7 +97,11 @@ See the [import report](${reportUrl}) for the publication run.
 
 ## Reviewed keys and languages
 
-${pairList}
+${pairList || 'None.'}
+
+## French removal requests
+
+${removalList || 'None.'}
 
 ## Why
 
@@ -107,7 +121,7 @@ Full CI and in-app wording.
 
 ## To confirm
 
-Confirm the translation and review-status changes are appropriate to merge.
+Confirm the translation and review-status changes are appropriate to merge. Review each removal request and its repository usages before making a separate code change.
 
 ## UI screenshots
 
@@ -173,7 +187,10 @@ export function publishImport({
       'Publication requires a main Actions run and an absolute import summary path.',
     );
 
-  const { pairs, allowedPaths } = readPublicationPlan(root, summaryPath);
+  const { pairs, allowedPaths, removals, inventory } = readPublicationPlan(
+    root,
+    summaryPath,
+  );
   const paths = changedPaths(
     git(
       'Could not inspect the import diff.',
@@ -185,7 +202,7 @@ export function publishImport({
     ),
     allowedPaths,
   );
-  if (!paths.length) {
+  if (!paths.length && !removals.size) {
     report('No translation or review-status changes to publish.\n');
     return;
   }
@@ -213,7 +230,24 @@ export function publishImport({
   const branchRef = `refs/heads/${branch}`;
   const repoUrl = `${server}/${repo}`;
   const reportUrl = `${repoUrl}/actions/runs/${runId}#summary`;
-  const body = prBody(reportUrl, pairList);
+  const references = removals.size
+    ? usageByKey(resolve(root, 'frontend'), inventory)
+    : new Map();
+  const removalList = [...removals]
+    .sort()
+    .map((key) => {
+      const usages = [...new Set(references.get(key) ?? [])].sort();
+      return (
+        '- `' +
+        key +
+        '` (fr) — ' +
+        (usages.length
+          ? usages.map((usage) => `\`${usage}\``).join(', ')
+          : 'no exact usages found')
+      );
+    })
+    .join('\n');
+  const body = prBody(reportUrl, pairList, removalList);
   if (body.length > 65_536) {
     throw new Error(
       'The review list exceeds GitHub’s PR body limit. No branch was pushed.',
@@ -284,13 +318,14 @@ export function publishImport({
   }
 
   git('Could not create the local import branch.', 'switch', '-c', branch);
-  git(
-    'Could not stage the import diff.',
-    '--literal-pathspecs',
-    'add',
-    '--',
-    ...paths,
-  );
+  if (paths.length)
+    git(
+      'Could not stage the import diff.',
+      '--literal-pathspecs',
+      'add',
+      '--',
+      ...paths,
+    );
   git(
     'Could not commit the import diff.',
     '-c',
@@ -298,6 +333,7 @@ export function publishImport({
     '-c',
     `user.email=${gitBotEmail}`,
     'commit',
+    ...(paths.length ? [] : ['--allow-empty']),
     '-m',
     title,
   );

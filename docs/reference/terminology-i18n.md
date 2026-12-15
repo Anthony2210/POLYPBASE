@@ -2,86 +2,27 @@
 
 Read this reference when working on user-visible text, i18n, or domain terms. See the [frontend reference](frontend.md#internationalization) for runtime behavior.
 
-Use the confirmed product vocabulary below and the current catalogs. The [legacy translation review archive](../archive/translation-review.md) preserves historical review evidence, including decisions based on the “Traduction Polypbase” workbook. The archive and workbook do not drive current edits; earlier proposals are not approvals.
+## Glossary
 
-## A. Confirmed product vocabulary
+The [repository glossary](../../frontend/src/i18n/glossary.json) is the source of truth for domain vocabulary. Read it before writing user-facing text. Add each new domain term in the same PR with review status `ai`. Check the key and its call sites before choosing a term: words that look alike can describe different concepts. Ask the product owner about unresolved terminology rather than inferring approval from the [historical review archive](../archive/translation-review.md).
 
-| Concept | FR | EN | Exact context |
-|---|---|---|---|
-| Institution | Structure | Institution | The institutional entity (`Organization`) only, not every use of the word “structure.” Existing FR strings that say “institution” are not automatically rewritten. |
-| Transplant | Repiquage, repiquer | Transplant (to transplant, transplanted, a transplant) | Biological operation that distributes polyps from a parent box to child boxes (`SubcultureEvent`). Use the form that fits the context. |
-| Record | Relevé | Record | Biological record for a box: counts of polyps, ephyrae, and strobilae. At most one per box per ISO week. |
-| Measurement | Mesure | Measurement | Temperature and salinity: a manual measurement or a timestamped probe reading. Never a biological record. |
-| Access | Accès | Access | The right to access an institution. |
-| Membership | Appartenance | Membership | An account's membership in an institution, with a role (`OrganizationMembership`). |
-| Read-only role | Lecteurs | Read-only mode | An actual user role (`viewer`, read-only access). The EN label is accepted as is. |
-| Manager privilege | Responsable | Manager (approved wording in G33) | An additional Admin privilege (`role=admin`, `is_responsable=True`), not a fourth technical role. Relinquishing it preserves the Admin role. |
-| Box status `pending_review` | À vérifier | Pending | Label for this status only (`Box.Status.PENDING_REVIEW`), where the context refers only to that status. |
+Use a stable `id` per concept and grammatical form, a `domain`, one term per language (`fr`, `en`, `ja`), English `context` and `usage`, and a `forbidden` list (empty if no variants are known). Each language has a `review` record. Hash exact UTF-8 strings: `source_sha256` hashes FR for FR and EN, and EN for JA; `text_sha256` hashes that language's own term. Use `validated` only with an `evidence` citation to a current, validated catalog key that uses the term with that meaning. The guard checks that the cited key has a non-stale validated value in the same language and that it contains the term. Glossary approval does not change catalog review statuses or grant permission to rewrite approved copy.
 
-Rules:
+### Glossary guard
 
-- **Permission denials (permanent product rule).** Every visible permission-denial message asks the user to contact an administrator, in each interface language: “Merci de contacter un administrateur.” / “Please contact your administrator.” Do not add the request if it is already present, do not detail the missing permissions, and do not add it to an error that is not an authorization denial (validation, conflict, business rule, or technical error). This wording rule does not change backend authorization semantics.
-- **Record ≠ Measurement.** Biological counts: Record. Temperature and salinity: Measurement. Never replace a word globally without checking what the key actually displays. The same FR word can apply in both contexts. For example, the “Mesures” audit family covers both and still needs a name.
-- **Transplant and technical identifiers.** `subculture`, `SubcultureEvent`, `subcultureAction`, and similar names remain code identifiers and are not renamed. The English word “Subculture” never appears in user-visible text for this operation.
-- **Access ≠ Membership.** Deactivating a membership removes access to that institution only.
-- **Product roles**: Admin (Administrateurs), Technicien (Techniciens), Lecteur (Lecteurs), plus the Responsable privilege. The Django superuser is not a product role.
-- **Missing data and zero**: `0` is a measured value and retains its digit (“0 polyps”, ポリプ0). “Inconnu / Unknown”, “Non renseigné”, and “Aucun relevé / No records” indicate missing data. This is never `0`.
+Run `npm run check:i18n-glossary` from `frontend/`. CI and `scripts/dev.ps1 check` run the same guard. It compares React sections and Django FR/EN/JA PO strings with the `origin/main` merge base, including local edits. A forbidden variant in a new or edited value, or in a context that newly makes it invalid, fails. Existing violations are listed as warnings. A key, language, glossary entry and variant identify each finding; a single key may have several findings. The guard does not change copy or infer approval.
 
-Examples:
+- A rule names a `language` and literal `forms` (list inflections explicitly). `when` is optional: exact `keys`, French phrases in `fr`, or whole French labels in `frExact` match if any applies. `frUnless` masks occurrences of `fr` triggers inside excluded French phrases. `outsideKeys` stands alone and applies everywhere except the listed contexts.
+- Matching ignores case, common apostrophe variants, and placeholders, including named printf formats such as `%(x).1f`. FR and EN match at word boundaries; JA matches substrings. `unless` masks occurrences inside allowed phrases in the rule's language. `wholeValue` restricts the match to an entire label. Use exact noun phrases or label matches when a bare word is also a verb, as with `record` in the physical-measurement rule. `allowed` can provide more specific replacement guidance than the canonical term alone.
+- Django keys use `django:gettext:<msgid>` for ordinary singular messages, `django:gettext-context:` followed by the JSON array `[msgctxt, msgid]` for contextual singular messages, or `django:gettext-plural:` followed by `[msgctxt, msgid, msgid_plural, index]` for plural forms. Absent context is `null`. Only explicit nonempty translations are checked; a `msgid` is not treated as French when the French translation is missing.
+- Per-key exceptions go only in [glossary-exceptions.json](../../frontend/src/i18n/glossary-exceptions.json). Specify the exact `key`, `language`, glossary `term` ID, forbidden `form`, exact value `text_sha256`, and a one-line `reason`. Use an exception for a flagged ordinary sense of `organization` or `aquarium`, or for a compound like `画面移動` that describes screen navigation, not a transfer. A wording edit does not inherit the exception. An existing protected value does not justify a broader exception.
+- Suggestions are non-blocking: a newly used word is a candidate if it is also a standalone label, occurs in at least three catalog keys in that language, and is not already covered by the glossary. This is a heuristic, not a way to detect every new domain term; the contributor rule still applies.
 
-| Correct | Incorrect | Why |
-|---|---|---|
-| Latest record (biological record) | Latest measurement | Counts: Record |
-| New salinity measurement | New salinity record | Salinity: Measurement |
-| Save this transplant / Only an active box can be transplanted. | Save this transplanting / Subculture saved | Use the form that fits the context, not “Subculture” |
-| Transfer between institutions | Transfer between organizations | Entity: Institution |
-| Manual temperature for {zone} recorded | Transplant created from {code} | Meaning and variable of the FR key |
-| Demote to Read-only mode | Promote to Read-only mode | Demotion; the role label is accepted |
-| Ce compte ne peut pas créer de repiquage. Merci de contacter un administrateur. | Ce compte ne peut pas créer de repiquage. | Permission denial without a request to contact an administrator |
+## Copy rules beyond the glossary
 
-## B. Approved translations to preserve
-
-- **Japanese**: The Japanese reviewer approved the 1,384 historical JA translations marked “Fait.” Never overwrite, normalize, retranslate, or automatically “align” approved Japanese, even to apply a rule from section A. Adaptations of that wording require an explicit decision and are never applied automatically. The 59 React keys independently reviewed by AI in the 2026-11-04 batch were not human-approved and did not resolve deferred questions; see the [historical Japanese provenance note](../archive/2026-11-traductions/provenance-japonaise.md). When a React key has no JA entry, the interface shows EN.
-- **G36 glossary**: Lecteurs / Read-only mode / 閲覧専用 stays as is.
-- **Historical workbook**: a Correction cell is a reviewer comment, not an approved value. Do not change or infer approval from historical evidence.
-- **Reference Japanese values**, already approved: 容器 (box), 測定記録 (biological record), 測定値 (measurement), 移植 (transplant), 機関 (institution as an entity), 系統 (strain), 系譜 (lineage), 設置場所 (location), 現在の設置場所 (current location), 設置期間 (location period). Citing them does not reopen them for review.
-
-## C. Key-specific exceptions
-
-| Key | Language | Value to keep | Do not |
-|---|---|---|---|
-| `overviewEmpty` | EN | No living box to display. | Replace Living with Active |
-| `movementKindUnclassified` | EN | Provenance not established (protected current application wording) | Automatically replace with Origin unknown (historical worksheet) |
-| `adminZoneTypeCabinet` | FR / EN | Emplacement / Rack | Align with Armoire, Location, or Cabinet |
-| `historicalTemperaturePeriod` | FR / EN | Mesuré pour la période : / Measured for the period: | Use “Période disponible” / “Available date range” (retired): the key precedes the week for a historical temperature |
-| `auditValuePendingReview` | EN | Needs review (protected current application wording) | Replace with To be checked (historical worksheet) or Pending: the label is shared by box status and historical temperature status |
-| G36 Lecteurs | EN / JA | Read-only mode / 閲覧専用 | Propose Viewer or 閲覧者 |
-| Other uses of “À vérifier” | all | depends on context | Align with Pending: `auditMetaNeedsAttention` (a record requiring attention) and review actions are different concepts |
-
-The current values `Provenance not established` and `Needs review` were recorded in the legacy register (T019/T022, then T764/T763) and are protected in `frontend/scripts/test-i18n-catalogs.mjs`. `Origin unknown` and `To be checked` reflect the historical worksheet, not a decision to replace the wording in the application. Any alignment requires a new explicit decision.
-
-Do not import wording automatically from historical evidence or resolve discrepancies without a decision. `adminZoneTypeCabinet` was aligned with Emplacement / Rack by the product owner's explicit decision (2026-10-28).
-
-## D. Unresolved language choices
-
-Do not treat these as normative. Reuse the current approved value and raise the question with the product owner.
-
-- English wording still proposed in `translation_review_queue.csv` (status other than `confirmed_product_decision`): none is approved.
-- Japanese adaptations requiring new wording: movement provenance, 継代 / 移植 on an audit key, 機関 / 所属機関, the term for transfers between institutions, 撤去 for the end of a period, last known location, JA terms for Appartenance and Accès, and the request to contact an administrator in Django's transplant denial message.
-- Institution or Working institution for the active institution workspace (`organizationMenuTitle`); “Non renseigné” or “Non fourni”; the name of the mixed “Mesures” audit family; `auditMetaMembershipId` (“Identifiant accès” refers to a membership); `django:gettext:Provenance non établie` (same exception as `movementKindUnclassified`?).
-
-## Separate implementation tracking
-
-The request to contact an administrator has already been applied in FR/EN to `boxActivateForbidden` and `manageErrorResponsableRequired` since B02 (register T058/T065 and T062/T069). B09 then adjusted the EN Manager wording for the latter (T707) without removing the request. The current catalogues and `frontend/scripts/test-i18n-catalogs.mjs` cover these denials: do not describe them as still needing correction.
-
-The overall audit of visible permission-denial messages (frontend and Django messages returned by the API) is incomplete; B02 does not establish full compliance. `manualTemperatureForbidden` (EXCLU section of the worksheet) remains a candidate for review in a dedicated task. Distinguish each case from a validation or business-rule error before changing the text.
-
-## New or ambiguous terms
-
-1. Look up the key, the code that displays it, and the domain context ([domain reference](../INDEX.md)). The FR word alone is not enough.
-2. Reuse a term from section A or B if it covers exactly that meaning.
-3. Otherwise, do not invent product or scientific terminology: ask the product owner. New Japanese wording remains unresolved.
-4. Add new copy in FR, EN, and JA through i18n, preserve placeholder names and counts (`{zone}`, `{count}`, etc.), and do not use the middle dot. Identify entries by exact key, not by line number or matching text.
+- **Permission denials:** Every visible permission denial asks the user to contact an administrator, in each interface language. Do not duplicate the request, detail the missing permissions, or add it to validation, conflict, business-rule, or technical errors. This does not change backend authorization. Existing FR/EN examples include `boxActivateForbidden` and `manageErrorResponsableRequired`. Coverage is not exhaustive; `manualTemperatureForbidden` still needs a dedicated review.
+- **Zero and missing data:** `0` is a measured value and retains its digit. Missing-data labels are never substitutes for zero.
+- **Approved copy:** Do not rewrite approved Japanese to conform to a glossary rule. Historical corrections are not approvals. Keep the existing key-specific protections for `overviewEmpty`, `movementKindUnclassified`, `adminZoneTypeCabinet`, `historicalTemperaturePeriod`, and `auditValuePendingReview`; check the catalog and its tests before editing. The mixed audit family covers both biological records and physical measurements; check `auditFamilyMeasurements` rather than applying a single-domain rule. The membership ID label and the Japanese movement provenance wording still need separate decisions.
 
 ## Frontend review workflow
 
@@ -107,8 +48,8 @@ A source change makes the old digest stale. `npm run i18n:find --` marks it `(st
 
 If an authorized edit changes a previously `validated` translation value outside the exceptions below, set it back to `ai`, remove `reviewer` and any `sheet_text_sha256`, and hash its exact current source. The delta check rejects unexplained deletion of validated values.
 
-- **Sheet import:** Reviewers edit FR, EN, or JA directly and select `Fait` in the matching status column on `Traductions i18n`. An accepted French correction returns EN and JA to `ai`. Column `G` (`Correction`) is for remarks only and is never imported. An imported replacement for a previously validated value can stay `validated` only with verified bot provenance for the exact import commit, a `sheet_text_sha256` matching the exact replacement text, the correct reviewer role, and a current `source_sha256`. A hash in a hand-edited review record is not proof of bot provenance. See the [sheet sync guide](../operations/i18n-sheet-sync.md#reviewer-workflow).
-- **Historical Japanese exception:** The 2026-11-27 product approval covers exactly five reviewer-supplied JA revisions. The checker binds the previous JA, replacement JA, and unchanged EN source. It does not approve future edits to those keys.
+- **Sheet import:** Reviewers edit wording in their language tab and select OK to approve. An accepted French correction returns EN and JA to `ai`. French removal requests are listed separately in the draft PR. Reviewer notes stay in the workbook. An imported replacement for a previously validated value can stay `validated` only with verified bot provenance for the exact import commit, a `sheet_text_sha256` matching the exact replacement text, the correct reviewer role, and a current `source_sha256`. A hash in a hand-edited review record is not proof of bot provenance. See the [sheet sync guide](../operations/i18n-sheet-sync.md#reviewer-workflow).
+- **Exact product-approved exceptions:** The historical Japanese revisions and the manual reviewer batch use separate exact fingerprints in the checker. The manual batch binds the old and new wording and source for each approved key and language. Neither exception approves future edits or establishes automated Sheet provenance.
 
 Use `common.ts` only for copy with the same meaning and context. A registered merge must preserve all three rendered values, including the English fallback when JA is missing. Inherit validated status only from a matching reviewed entry, retaining its reviewer and source hash. Do not generate missing JA or refresh stale approvals as part of a merge. For a registered dead-key removal, check consumers and document the exact deletion in a reviewed batch. [`key-retirements.json`](../../frontend/src/i18n/key-retirements.json) records old key → common key or `removed` for future Sheet reporting. `removalFingerprints` bind intentional dead-key deletions to their baseline entries; the file does not create runtime aliases. See the [deduplication batch report](../archive/frontend-i18n-dedupe.md) for the comparison command and review decisions.
 

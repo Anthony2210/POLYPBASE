@@ -1,0 +1,30 @@
+{
+  "OverviewView": ["Overview", "Vue d’ensemble"],
+  "OverviewPlanningPage": ["Weekly planning", "Planning hebdomadaire"],
+  "BoxPage": ["Box details", "Fiche boîte"],
+  "SubcultureModal": ["Subculture", "Repiquage"],
+  "TodayLocationCard": ["Locations", "Emplacements"],
+  "ZoneProbeCharts": ["Location charts", "Graphiques des emplacements"],
+  "AdminView": ["Administration", "Administration"],
+  "BoxInventoryAdminSection": [
+    "Administration — inventory",
+    "Administration — inventaire"
+  ],
+  "LabConfigurationAdminSection": [
+    "Lab configuration",
+    "Configuration du laboratoire"
+  ],
+  "SpeciesStrainsAdminSection": ["Species and strains", "Espèces et souches"],
+  "AdminAuditSection": ["Audit history", "Audit et historique des actions"],
+  "InstitutionalExchangesPage": [
+    "Institutional exchanges",
+    "Échanges entre institutions"
+  ],
+  "ExportsView": ["Exports", "Exports"],
+  "LabelsView": ["Labels", "Étiquettes"],
+  "QrLabelModal": ["QR labels", "Étiquettes QR"],
+  "ProfileView": ["Profile", "Profil"],
+  "LoginPage": ["Sign-in", "Connexion"],
+  "PasswordResetPage": ["Reset password", "Réinitialiser le mot de passe"],
+  "SpeciesPage": ["Species", "Espèces"]
+}
