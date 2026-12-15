@@ -2,6 +2,15 @@ import type { BoxItem } from '../types';
 
 const MAX_QR_BOX_CODE_LENGTH = 80;
 
+export function getGlobalBoxIdFromQrValue(value: string) {
+  const match = value
+    .trim()
+    .match(
+      /^(?:https?:\/\/[^/?#]+)?\/(?:bac|boxes\/global)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?(?:[?#].*)?$/i,
+    );
+  return match?.[1].toLowerCase() ?? null;
+}
+
 /**
  * The box code a scanned value may stand for, to look up when the box is not
  * among the loaded ones. Values carrying a numeric `/bac/` id need no lookup.

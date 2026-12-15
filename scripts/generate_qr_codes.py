@@ -1,6 +1,7 @@
 """Generate QR codes for boxes.
 
-Each box QR code encodes the stable public URL ``{PUBLIC_BASE_URL}/bac/<id>/``.
+Box QR codes use the permanent Global ID in ``{PUBLIC_BASE_URL}/bac/<id>/``.
+Boxes without a Global ID keep their numeric URLs.
 Scanning it opens the box detail sheet in the biologist's browser.
 
 The script reads boxes from Django and writes one image per box to a chosen
@@ -13,6 +14,7 @@ Examples (run from the repository root):
     uv run python scripts/generate_qr_codes.py --format png --sync-tags
     uv run python scripts/generate_qr_codes.py --output C:/tmp/labels --organization 1
 """
+
 from __future__ import annotations
 
 import argparse

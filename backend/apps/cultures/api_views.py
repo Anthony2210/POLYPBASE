@@ -136,6 +136,7 @@ from .serializers import (
 )
 from .identity_resolution import (
     box_local_id_search_ids,
+    resolve_box_global_id,
     resolve_box_identity,
     resolve_box_local_id,
 )
@@ -2108,11 +2109,15 @@ class BoxScanAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request, box_id):
+    def post(self, request, box_id=None, global_id=None):
         organization = get_required_active_organization_from_request(request)
-        box = resolve_box_identity(
-            Box.objects.filter(organization=organization), box_id
-        )
+        boxes = Box.objects.filter(organization=organization)
+        if global_id is None:
+            box = resolve_box_identity(boxes, box_id)
+            requested = {"requested_box_id": box_id}
+        else:
+            box = resolve_box_global_id(boxes, global_id)
+            requested = {"requested_global_id": str(global_id)}
         AuditLog.objects.create(
             organization=box.organization,
             user=request.user,
@@ -2122,7 +2127,7 @@ class BoxScanAPIView(APIView):
             description=f"QR scan of {box.global_code}",
             metadata={
                 "box_id": box.id,
-                "requested_box_id": box_id,
+                **requested,
                 "source": "qr_link",
             },
         )
@@ -2143,16 +2148,18 @@ class BoxGlobalIdResolveAPIView(APIView):
 
     def get(self, request, global_id):
         organization = get_required_active_organization_from_request(request)
-        box = get_object_or_404(
-            Box.objects.only("id", "global_code", "global_identity"),
-            organization=organization,
-            global_identity_id=global_id,
-            merged_into__isnull=True,
+        box = resolve_box_global_id(
+            Box.objects.filter(organization=organization).only(
+                "id", "global_code", "global_identity"
+            ),
+            global_id,
         )
         return Response(
             {
                 "id": box.id,
-                "global_id": str(box.global_identity_id),
+                "global_id": (
+                    str(box.global_identity_id) if box.global_identity_id else None
+                ),
                 "global_code": box.global_code,
             }
         )

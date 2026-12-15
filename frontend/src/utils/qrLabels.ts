@@ -103,7 +103,8 @@ export function getBoxQrImageUrl(box: BoxQrSource, explicitUrl?: string) {
 }
 
 export function getBoxScanUrl(box: BoxDetail) {
-  return new URL(`/bac/${box.id}/`, window.location.origin).href;
+  return new URL(`/bac/${box.global_id ?? box.id}/`, window.location.origin)
+    .href;
 }
 
 export type QrLabelPreparationFailure =

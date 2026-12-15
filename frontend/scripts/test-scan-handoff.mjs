@@ -142,6 +142,9 @@ function harness(path = '/?scan_box=42') {
     setRoute(value) {
       context.route = value;
     },
+    setResolvedBoxCode(value) {
+      context.resolvedBoxCode = value;
+    },
     setError(value) {
       state.error = value;
       context.error = value;
@@ -329,6 +332,32 @@ test('parses a pending handoff without exposing a box route or looking up data',
     '/login?scan_box=42',
   ]) {
     assert.equal(harness(path).context.route.scanBoxId, undefined, path);
+  }
+});
+
+test('a UUID scan waits for institution choice and leaves a shareable page URL', async () => {
+  const globalId = 'c0ffee00-1234-4567-89ab-0123456789ab';
+  for (const [path, organizationId, localId] of [
+    [`/bac/${globalId}/`, 1, 42],
+    [`/?scan_global_box=${globalId}`, 2, 73],
+  ]) {
+    const h = harness(path);
+    assert.equal(h.context.route.scanGlobalBoxId, globalId);
+    h.context.needsOrganizationChoice = true;
+    h.render();
+    assert.equal(h.requests.length, 0);
+    h.context.activeOrganizationId = organizationId;
+    h.context.needsOrganizationChoice = false;
+    h.render();
+    assert.equal(h.requests[0].url, `/api/boxes/global/${globalId}/scan/`);
+    assert.equal(h.requests[0].organizationId, organizationId);
+    h.requests[0].resolve({ id: localId, global_code: 'LOCAL-CODE' });
+    await tick();
+    assert.equal(h.context.resolvedBoxCode.boxId, localId);
+    assert.equal(h.context.route.globalBoxId, globalId);
+    assert.equal(h.browser.path, `/boxes/global/${globalId}`);
+    h.render();
+    assert.equal(h.requests.length, 1);
   }
 });
 

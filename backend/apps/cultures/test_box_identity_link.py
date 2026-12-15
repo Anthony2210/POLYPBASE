@@ -6,10 +6,13 @@ Fixture names and codes are synthetic; no real aquarium data.
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from importlib import import_module
+from io import StringIO
+import json
 import threading
 from unittest import skipUnless
 from uuid import uuid4
 
+from django.core.management import call_command
 from django.db import IntegrityError, connection, connections, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase, TransactionTestCase
@@ -23,7 +26,7 @@ from apps.taxonomy.models import Species, Strain
 from config.disposable_postgres import DisposablePostgresFlushMixin
 from config.migration_test_utils import MigrationExecutor, historical_targets
 
-from .box_ownership import enroll_origin_box
+from .box_ownership import enroll_origin_box, verify_ownership_chain
 from .data_health import check_unlinked_box_identity
 from .models import (
     Box,
@@ -395,6 +398,57 @@ class UnlinkedIdentityHealthTests(IdentityLinkTestCase):
         )
         self.assertEqual(scoped.count, 1)
         self.assertEqual(scoped.extra, {"active_boxes_without_global_id": 1})
+
+
+class OwnershipIdentityHealthTests(IdentityLinkTestCase):
+    def test_chain_and_health_agree_on_different_and_missing_identities(self):
+        def new_identity():
+            return new_box_global_identity(Reason.AUTOMATIC_CREATION)
+
+        matching = new_identity()
+        cases = (
+            (self.org_a, matching, matching, []),
+            (self.org_a, None, None, []),
+            (self.org_a, new_identity(), new_identity(), ["identity_mismatch"]),
+            (self.org_a, new_identity(), None, ["identity_mismatch"]),
+            (self.org_b, None, new_identity(), ["identity_mismatch"]),
+        )
+        for number, (org, chain_identity, box_identity, problems) in enumerate(
+            cases, start=1
+        ):
+            box = self.box(org, number, box_identity)
+            Box.objects.filter(pk=box.pk).update(status=Box.Status.INACTIVE)
+            episode = BoxOwnershipEpisode.objects.create(
+                identity=GlobalBoxIdentity.objects.create(box_identity=chain_identity),
+                sequence=1,
+                organization=org,
+                local_box=box,
+            )
+            self.assertEqual(verify_ownership_chain(episode.identity), problems)
+
+        for organization_id, mismatch_count, legacy_count in (
+            (None, 3, 2),
+            (self.org_a.pk, 2, 2),
+            (self.org_b.pk, 1, 0),
+        ):
+            with self.subTest(organization_id=organization_id):
+                output = StringIO()
+                call_command(
+                    "check_data_health",
+                    stdout=output,
+                    as_json=True,
+                    organization_id=organization_id,
+                    examples=1,
+                )
+                checks = {
+                    check["name"]: check
+                    for check in json.loads(output.getvalue())["checks"]
+                }
+                self.assertEqual(checks["identity_mismatch"]["severity"], "warning")
+                self.assertEqual(checks["identity_mismatch"]["count"], mismatch_count)
+                self.assertEqual(len(checks["identity_mismatch"]["examples"]), 1)
+                self.assertEqual(checks["box_without_global_id"]["severity"], "warning")
+                self.assertEqual(checks["box_without_global_id"]["count"], legacy_count)
 
 
 @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks.")
