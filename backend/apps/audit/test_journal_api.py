@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone as datetime_timezone
+from datetime import date, datetime, timezone as datetime_timezone
 from io import StringIO
 from time import perf_counter
 from unittest.mock import patch
@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
 from apps.cultures.models import Box, BoxDnaValidation, BoxLineage, ThermalZone
+from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -150,6 +151,115 @@ class AuditJournalApiTests(TestCase):
     def _results(self, response):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()["results"]
+
+    def test_admin_journal_exposes_only_currently_eligible_measurements(self):
+        measurement = BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=date(2026, 12, 14),
+            polyp_count=0,
+            ephyrae_count=3,
+            salinity_psu=None,
+            notes="",
+        )
+        foreign_measurement = BiologicalMeasurement.objects.create(
+            box=self.foreign_box,
+            measured_on=date(2026, 12, 14),
+            polyp_count=8,
+        )
+        deleted_measurement = BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=date(2026, 12, 21),
+            polyp_count=4,
+        )
+        deleted_measurement_id = deleted_measurement.pk
+        deleted_measurement.delete()
+
+        entry = self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Biological measurement recorded",
+            metadata={"measurement_id": measurement.pk},
+            created_at=datetime(2026, 12, 15, 10, tzinfo=datetime_timezone.utc),
+        )
+        update = self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-14",
+            metadata={"measurement_id": measurement.pk},
+            created_at=datetime(2026, 12, 15, 11, tzinfo=datetime_timezone.utc),
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Entry without explicit measurement",
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Entry with invalid measurement reference",
+            metadata={"measurement_id": str(measurement.pk)},
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Entry with another institution's measurement",
+            metadata={"measurement_id": foreign_measurement.pk},
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Entry with deleted measurement",
+            metadata={"measurement_id": deleted_measurement_id},
+        )
+        self._log(
+            action=AuditLog.Action.EXPORT,
+            description="Measurement export",
+            metadata={"measurement_id": measurement.pk},
+        )
+        self._log(
+            action=AuditLog.Action.TRANSFER,
+            description="Measurement transfer",
+            metadata={"measurement_id": measurement.pk},
+        )
+
+        response = self._admin_get("?period=all")
+        rows = self._results(response)
+        by_audit_time = {row["created_at"]: row for row in rows}
+        handle = {
+            "id": measurement.pk,
+            "box_id": self.box.pk,
+            "box_code": self.box.global_code,
+            "measured_on": "2026-12-14",
+            "polyp_count": 0,
+            "ephyrae_count": 3,
+            "salinity_psu": "",
+            "notes": "",
+        }
+        self.assertEqual(
+            by_audit_time[entry.created_at.isoformat()]["editable_measurement"],
+            handle,
+        )
+        self.assertEqual(
+            by_audit_time[update.created_at.isoformat()]["editable_measurement"],
+            handle,
+        )
+        eligible_rows = [row for row in rows if "editable_measurement" in row]
+        self.assertEqual(len(eligible_rows), 2)
+        projection = AuditJournalProjection.objects.get(audit=entry)
+        self.assertNotIn("measurement_id", projection.facts)
+        self.assertNotIn("editable_measurement", projection.facts)
+
+        non_admin = self.client_class()
+        non_admin.force_login(self.member)
+        self.assertEqual(self._admin_get(client=non_admin).status_code, 403)
+
+        personal_row = self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Member measurement entry",
+            metadata={"measurement_id": measurement.pk},
+            user=self.member,
+        )
+        personal = self._results(self._personal_get("?period=all"))
+        member_row = next(
+            row
+            for row in personal
+            if row["created_at"] == personal_row.created_at.isoformat()
+        )
+        self.assertNotIn("editable_measurement", member_row)
 
     def test_authorization_scopes_rows_counts_and_lazy_projection(self):
         own_by_member = self._log(description="Own member action", user=self.member)
