@@ -1,5 +1,5 @@
 import type { TranslationKey, Translator } from '../i18n';
-import type { EditableMeasurement, PlannedWeekday } from '../types';
+import type { MeasurementCorrectionHandle, PlannedWeekday } from '../types';
 import { auditActionCatalogue } from './auditActionCatalogue.generated';
 import { formatWeekdayName } from './weekday';
 
@@ -49,7 +49,7 @@ export type JournalEntry = {
   location: string | null;
   comparison: JournalComparison | null;
   proof_link: JournalProofLink | null;
-  editable_measurement?: EditableMeasurement | null;
+  editable_measurement?: MeasurementCorrectionHandle | null;
 };
 
 export type JournalTypeOption = {

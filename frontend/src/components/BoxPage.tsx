@@ -16,15 +16,15 @@ import {
   type Language,
   type Translator,
 } from '../i18n';
-import type { DnaValidationMutation, EditableMeasurement } from '../types';
+import type {
+  DnaValidationMutation,
+  MeasurementCorrectionHandle,
+} from '../types';
 import BoxLifecycleModal, {
   type BoxLifecycleAction,
   type BoxLifecycleSubmission,
 } from './BoxLifecycleModal';
 
-// A measurement handed over by the history so the box sheet can open with it
-// already filled in.
-type HistoryMeasurementPrefill = EditableMeasurement;
 import type { BoxInsightTab } from './BoxInsights';
 import type { ConfirmActionOptions } from './ConfirmActionModal';
 import DetailBackButton from './DetailBackButton';
@@ -196,7 +196,7 @@ export default function BoxPage({
     payload: BoxActivatePayload,
   ) => Promise<void>;
   onLoadLineageGraph: (boxId: number) => Promise<LineageGraph>;
-  measurementPrefill: HistoryMeasurementPrefill | null;
+  measurementPrefill: MeasurementCorrectionHandle | null;
   onMeasurementPrefillConsumed: () => void;
   onOpenBox: (boxId: number, globalCode: string) => void;
   onOpenZone: (zoneId: number) => void;
@@ -441,9 +441,8 @@ export default function BoxPage({
   useEffect(() => {
     if (!measurementPrefill || !box || measurementPrefill.box_id !== box.id)
       return;
-    // The journal carries the values, but only the box sheet's own history
-    // carries the server-computed correction capability. Wait for it instead of
-    // dropping the correction while the detail is still loading.
+    // The box sheet's history supplies the server-computed correction capability.
+    // Wait for it instead of dropping the correction while detail is loading.
     if (!('biological_measurements' in box)) return;
 
     const target = measurements.find(
@@ -464,12 +463,16 @@ export default function BoxPage({
   // Only an untouched field is filled, so this never overwrites a reading the
   // technician typed, nor the value loaded when correcting a past measurement.
   useEffect(() => {
-    if (measurementPrefill || editingMeasurementId != null || !defaultSalinity)
+    if (
+      measurementPrefill?.box_id === box?.id ||
+      editingMeasurementId != null ||
+      !defaultSalinity
+    )
       return;
     setForm((current) =>
       current.salinity ? current : { ...current, salinity: defaultSalinity },
     );
-  }, [defaultSalinity, editingMeasurementId, measurementPrefill]);
+  }, [box?.id, defaultSalinity, editingMeasurementId, measurementPrefill]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Opening the tab drives lineage loading, not the loader's identity.
   useEffect(() => {

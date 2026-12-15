@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { apiGet } from '../api/client';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import { getLanguageLocale, type Translator } from '../i18n';
-import type { EditableMeasurement } from '../types';
+import type { MeasurementCorrectionHandle } from '../types';
 import { auditActionCatalogue } from '../utils/auditActionCatalogue.generated';
 import {
   buildJournalQuery,
@@ -71,7 +71,7 @@ const SHORTCUT_ORDER: readonly JournalShortcut[] = [
 export type AuditJournalViewProps = {
   activeOrganizationId: number | null;
   mode: JournalMode;
-  onEditMeasurement?: (measurement: EditableMeasurement) => void;
+  onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
   timeZone?: string;
@@ -230,7 +230,7 @@ function JournalRow({
   entry: JournalEntry;
   locale: string;
   mode: JournalMode;
-  onEditMeasurement?: (measurement: EditableMeasurement) => void;
+  onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
   timeZone: string;
@@ -311,9 +311,9 @@ function JournalRow({
           ) : null}
         </div>
 
-        {editableMeasurement || isCorrection ? (
+        {(editableMeasurement && onEditMeasurement) || isCorrection ? (
           <div className={styles.rowActions}>
-            {editableMeasurement ? (
+            {editableMeasurement && onEditMeasurement ? (
               <RowActionMenu
                 actions={[
                   {
@@ -324,7 +324,7 @@ function JournalRow({
                 ariaLabel={fillTemplate(t('auditRowActions'), {
                   target: editableMeasurement.box_code,
                 })}
-                onAction={() => onEditMeasurement?.(editableMeasurement)}
+                onAction={() => onEditMeasurement(editableMeasurement)}
               />
             ) : null}
             {isCorrection ? (

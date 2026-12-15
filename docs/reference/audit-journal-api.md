@@ -117,9 +117,12 @@ cursor pages continue strictly after the previous key.
 `people` is included only by Administration History. In that endpoint only, an
 eligible row can also include `editable_measurement`: the existing record-entry
 or record-update row must contain an explicit integer `measurement_id` that
-resolves to a currently existing measurement in the selected institution. The
-handle contains only the fields used to open the existing correction editor. It
-is resolved for each request and is never stored in the append-only projection.
+resolves to a currently existing measurement in the selected institution and
+is currently editable by the administrator. The handle contains only `id`,
+`box_id`, and `box_code`, which the existing correction flow uses to open the box
+and select the record. The box detail supplies the record's editable values. The
+handle is resolved for each request and is never stored in the append-only
+projection.
 The personal journal never includes this field. For unavailable correction
 evidence, `comparison` is
 `{"available": false, "label_key": "auditComparisonUnavailable"}`. Missing

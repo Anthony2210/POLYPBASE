@@ -18,7 +18,7 @@ import type {
   BiologicalMeasurement,
   BoxDetail,
   BoxItem,
-  EditableMeasurement,
+  MeasurementCorrectionHandle,
   ThermalZone,
   UserProfile,
 } from '../types';
@@ -185,7 +185,7 @@ async function renderBoxPageView({
   zones?: ThermalZone[];
   profile?: UserProfile;
   onCreateMeasurement?: ComponentProps<typeof BoxPage>['onCreateMeasurement'];
-  measurementPrefill?: EditableMeasurement | null;
+  measurementPrefill?: MeasurementCorrectionHandle | null;
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
   onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
@@ -348,15 +348,10 @@ it('opens the history correction editor with zero counts and empty optional valu
     ...makeMeasurement(),
     measured_on: '2026-12-14',
   };
-  const prefill: EditableMeasurement = {
+  const prefill: MeasurementCorrectionHandle = {
     id: measurement.id,
     box_id: 17,
     box_code: 'ATL-AAU-1.001',
-    measured_on: measurement.measured_on,
-    polyp_count: 0,
-    ephyrae_count: 0,
-    salinity_psu: '',
-    notes: '',
   };
   await renderBoxPageView({
     box: {
@@ -948,6 +943,25 @@ describe('BoxPage measurement form', () => {
       expect(input?.value).toBe('');
       expect(input?.getAttribute('placeholder')).toBeNull();
     }
+  });
+
+  it('seeds salinity when a pending correction belongs to another box', async () => {
+    layout = 'desktop';
+    const { container } = await renderBoxPageView({
+      box: emptyMeasurementBox(),
+      measurementPrefill: {
+        id: 12,
+        box_id: 99,
+        box_code: 'ATL-AAU-1.099',
+      },
+    });
+
+    await waitFor(() => {
+      expect(
+        container.querySelector<HTMLInputElement>('#measurement-salinity')
+          ?.value,
+      ).toBe('32.5');
+    });
   });
 
   it('submits an entered zero as a real zero', async () => {

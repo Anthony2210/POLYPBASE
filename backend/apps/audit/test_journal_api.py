@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, timezone as datetime_timezone
+from datetime import date, datetime, timedelta, timezone as datetime_timezone
 from io import StringIO
 from time import perf_counter
 from unittest.mock import patch
@@ -161,6 +161,13 @@ class AuditJournalApiTests(TestCase):
             salinity_psu=None,
             notes="",
         )
+        duplicate_measurement = BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=measurement.measured_on,
+            duplicate_of=measurement,
+            polyp_count=0,
+            ephyrae_count=3,
+        )
         foreign_measurement = BiologicalMeasurement.objects.create(
             box=self.foreign_box,
             measured_on=date(2026, 12, 14),
@@ -185,6 +192,12 @@ class AuditJournalApiTests(TestCase):
             description="Biological measurement edited for 2026-12-14",
             metadata={"measurement_id": measurement.pk},
             created_at=datetime(2026, 12, 15, 11, tzinfo=datetime_timezone.utc),
+        )
+        duplicate_entry = self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Duplicate measurement evidence recorded",
+            metadata={"measurement_id": duplicate_measurement.pk},
+            created_at=datetime(2026, 12, 15, 12, tzinfo=datetime_timezone.utc),
         )
         self._log(
             action=AuditLog.Action.ENTRY,
@@ -223,11 +236,6 @@ class AuditJournalApiTests(TestCase):
             "id": measurement.pk,
             "box_id": self.box.pk,
             "box_code": self.box.global_code,
-            "measured_on": "2026-12-14",
-            "polyp_count": 0,
-            "ephyrae_count": 3,
-            "salinity_psu": "",
-            "notes": "",
         }
         self.assertEqual(
             by_audit_time[entry.created_at.isoformat()]["editable_measurement"],
@@ -237,6 +245,12 @@ class AuditJournalApiTests(TestCase):
             by_audit_time[update.created_at.isoformat()]["editable_measurement"],
             handle,
         )
+        duplicate_row = next(
+            row
+            for row in rows
+            if row["created_at"] == duplicate_entry.created_at.isoformat()
+        )
+        self.assertNotIn("editable_measurement", duplicate_row)
         eligible_rows = [row for row in rows if "editable_measurement" in row]
         self.assertEqual(len(eligible_rows), 2)
         projection = AuditJournalProjection.objects.get(audit=entry)
@@ -260,6 +274,54 @@ class AuditJournalApiTests(TestCase):
             if row["created_at"] == personal_row.created_at.isoformat()
         )
         self.assertNotIn("editable_measurement", member_row)
+
+    def test_journal_record_lookups_have_constant_query_count_and_personal_skips_them(
+        self,
+    ):
+        def add_record_entry(week_offset):
+            measured_on = date(2026, 12, 14) + timedelta(days=7 * week_offset)
+            measurement = BiologicalMeasurement.objects.create(
+                box=self.box,
+                measured_on=measured_on,
+                polyp_count=week_offset,
+            )
+            self._log(
+                action=AuditLog.Action.ENTRY,
+                description="Biological measurement recorded",
+                metadata={"measurement_id": measurement.pk},
+            )
+            return measurement
+
+        first_measurement = add_record_entry(0)
+        self._results(self._admin_get("?period=all"))
+        with self.assertNumQueries(20):
+            one_record_rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(
+            sum("editable_measurement" in row for row in one_record_rows),
+            1,
+        )
+
+        for week_offset in range(1, 4):
+            add_record_entry(week_offset)
+        self._results(self._admin_get("?period=all"))
+        with self.assertNumQueries(20):
+            many_record_rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(
+            sum("editable_measurement" in row for row in many_record_rows),
+            4,
+        )
+
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Member measurement entry",
+            metadata={"measurement_id": first_measurement.pk},
+            user=self.member,
+        )
+        self._results(self._personal_get("?period=all"))
+        with patch("apps.audit.journal_api.resolve_audit_measurements") as lookup:
+            personal_rows = self._results(self._personal_get("?period=all"))
+        self.assertTrue(all("editable_measurement" not in row for row in personal_rows))
+        lookup.assert_not_called()
 
     def test_authorization_scopes_rows_counts_and_lazy_projection(self):
         own_by_member = self._log(description="Own member action", user=self.member)

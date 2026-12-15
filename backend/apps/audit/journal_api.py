@@ -15,11 +15,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
+from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
     get_active_admin_organization_ids,
     get_required_active_organization_from_request,
     user_is_org_admin,
 )
+
+from apps.measurements.services import get_measurement_editability
 
 from .catalogue import load_manifest
 from .models import AuditJournalProjection
@@ -278,7 +281,7 @@ def _safe_comparison(value):
     }
 
 
-def _editable_measurement(log, measurements_by_id):
+def _editable_measurement(log, measurements_by_id, *, user):
     if log.action not in {"entry", "update"}:
         return None
     metadata = log.metadata if isinstance(log.metadata, dict) else {}
@@ -288,19 +291,18 @@ def _editable_measurement(log, measurements_by_id):
     measurement = measurements_by_id.get(measurement_id)
     if measurement is None:
         return None
+    editability = get_measurement_editability(
+        user=user,
+        measurement=measurement,
+        # The caller has already authorized this user as an active institution admin.
+        role=OrganizationMembership.Role.ADMIN,
+    )
+    if not editability["can_edit"]:
+        return None
     return {
         "id": measurement.id,
         "box_id": measurement.box_id,
         "box_code": measurement.box.global_code,
-        "measured_on": measurement.measured_on.isoformat(),
-        "polyp_count": measurement.polyp_count,
-        "ephyrae_count": measurement.ephyrae_count,
-        "salinity_psu": (
-            str(measurement.salinity_psu)
-            if measurement.salinity_psu is not None
-            else ""
-        ),
-        "notes": measurement.notes or "",
     }
 
 
@@ -496,6 +498,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
             editable = _editable_measurement(
                 projection.audit,
                 measurements_by_id,
+                user=request.user,
             )
             if editable is not None:
                 editable_measurements_by_audit_id[projection.audit_id] = editable

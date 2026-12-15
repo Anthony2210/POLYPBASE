@@ -1,5 +1,5 @@
 import type { Translator } from '../i18n';
-import type { EditableMeasurement } from '../types';
+import type { MeasurementCorrectionHandle } from '../types';
 import AuditJournalView from './AuditJournalView';
 
 export default function AdminAuditSection({
@@ -9,7 +9,7 @@ export default function AdminAuditSection({
   t,
 }: {
   activeOrganizationId: number;
-  onEditMeasurement: (measurement: EditableMeasurement) => void;
+  onEditMeasurement: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
 }) {

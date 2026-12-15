@@ -184,11 +184,6 @@ describe('AuditJournalView', () => {
       id: 12,
       box_id: 9,
       box_code: 'JRN-AAA-1.001',
-      measured_on: '2026-12-14',
-      polyp_count: 0,
-      ephyrae_count: 3,
-      salinity_psu: '',
-      notes: '',
     };
     const onEditMeasurement = vi.fn();
     vi.mocked(apiGet).mockResolvedValueOnce(
@@ -227,10 +222,40 @@ describe('AuditJournalView', () => {
       }),
     );
 
-    expect(onEditMeasurement).toHaveBeenCalledWith(editableMeasurement);
-    expect(editableMeasurement.polyp_count).toBe(0);
-    expect(editableMeasurement.salinity_psu).toBe('');
-    expect(editableMeasurement.notes).toBe('');
+    expect(onEditMeasurement).toHaveBeenCalledExactlyOnceWith(
+      editableMeasurement,
+    );
+  });
+
+  it('does not render correction without an edit callback', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            editable_measurement: {
+              id: 12,
+              box_id: 9,
+              box_code: 'JRN-AAA-1.001',
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByText('Zéro polype observé');
+    expect(
+      screen.queryByRole('button', { name: 'Actions pour JRN-AAA-1.001' }),
+    ).toBeNull();
   });
 
   it('loads the updated journal when returning after a correction', async () => {
@@ -238,11 +263,6 @@ describe('AuditJournalView', () => {
       id: 12,
       box_id: 9,
       box_code: 'JRN-AAA-1.001',
-      measured_on: '2026-12-14',
-      polyp_count: 3,
-      ephyrae_count: 0,
-      salinity_psu: '',
-      notes: '',
     };
     const onEditMeasurement = vi.fn();
     vi.mocked(apiGet)
