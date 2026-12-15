@@ -93,7 +93,10 @@ import {
   stepBiologicalSalinity,
 } from '../utils/biologicalSalinity';
 import { triggerHaptic } from '../utils/haptics';
-import { getBoxInsightsLabels } from '../utils/presentationLabels';
+import {
+  getBoxInsightsLabels,
+  getLabelPrintConfirmationCopy,
+} from '../utils/presentationLabels';
 import {
   buildQrLabelItem,
   getBoxQrImageUrl,
@@ -147,6 +150,7 @@ export default function BoxPage({
   onAddQrLabel,
   onBack,
   onOpenQrLabelSelection,
+  onConfirmPrintedLabels,
   confirmAction,
   t,
 }: {
@@ -205,6 +209,10 @@ export default function BoxPage({
   onAddQrLabel: (label: QrLabelItem) => void;
   onBack: () => void;
   onOpenQrLabelSelection: () => void;
+  onConfirmPrintedLabels: (
+    boxIds: number[],
+    requestId: string,
+  ) => Promise<boolean>;
   confirmAction: ConfirmAction;
   t: TFunction;
 }) {
@@ -1446,6 +1454,7 @@ export default function BoxPage({
               qrLabelStrainNameTooLongBatch: t('qrLabelStrainNameTooLongBatch'),
               retryLabels: t('commonTryAgain'),
               print: t('print'),
+              printConfirmation: getLabelPrintConfirmationCopy(t),
               qrCode: t('qrCode'),
               selectionCount: (count: number) =>
                 selectPluralForm(language, count, {
@@ -1463,6 +1472,7 @@ export default function BoxPage({
               setIsQrLabelOpen(false);
               onOpenQrLabelSelection();
             }}
+            onConfirmPrintedLabels={onConfirmPrintedLabels}
           />
         ) : null}
       </div>

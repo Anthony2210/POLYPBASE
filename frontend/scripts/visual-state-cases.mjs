@@ -123,7 +123,7 @@ export async function captureStateCases({
   await capture('labels-selected');
   await page.locator('.label-selection-clear').click();
   await search.fill('no-matching-demo-label');
-  await page.locator('.label-empty-state').waitFor();
+  await page.locator('.label-empty, .label-empty-state').waitFor();
   await capture('labels-empty');
 
   const collection = (url) =>
@@ -131,12 +131,12 @@ export async function captureStateCases({
   const abort = (route) => route.abort('failed');
   await page.route(collection, abort);
   try {
-    await go('/labels', '.login-notice[role="alert"]');
+    await go('/labels', '.login-notice[role="alert"], section[role="alert"]');
     await capture('labels-network-error');
   } finally {
     await page.unroute(collection, abort);
   }
-  await page.locator('.login-notice').getByRole('button').click();
+  await page.getByRole('button', { name: 'Réessayer' }).click();
   await page.locator(labelReady).first().waitFor();
 
   await go('/overview', '.overview-page');

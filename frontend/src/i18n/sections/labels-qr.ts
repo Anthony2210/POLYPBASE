@@ -29,6 +29,11 @@ export const labelsQr = {
     en: 'Add to selection',
     ja: '選択に追加',
   },
+  qrLabelAllUpToDate: {
+    fr: 'Toutes les étiquettes sont à jour.',
+    en: 'All labels are up to date.',
+    ja: 'すべてのラベルは最新です。',
+  },
   qrLabelAlreadySelected: {
     fr: 'Déjà dans la sélection',
     en: 'Already selected',
@@ -94,6 +99,43 @@ export const labelsQr = {
     en: 'Preparing labels…',
     ja: 'ラベルを準備中…',
   },
+  qrLabelPrintConfirmationConfirmSelected: {
+    fr: 'Confirmer la sélection',
+    en: 'Confirm selection',
+    ja: '選択内容を確定',
+  },
+  qrLabelPrintConfirmationError: {
+    fr: 'L’impression n’a pas pu être enregistrée. Réessayez.',
+    en: 'The print confirmation could not be saved. Try again.',
+    ja: '印刷確認を保存できませんでした。もう一度お試しください。',
+  },
+  qrLabelPrintConfirmationExcept: {
+    fr: 'Oui, sauf…',
+    en: 'Yes, except…',
+    ja: 'はい。ただし…',
+  },
+  qrLabelPrintConfirmationListTitle: {
+    fr: 'Sélectionnez les étiquettes imprimées',
+    en: 'Select the labels that were printed',
+    ja: '印刷したラベルを選択',
+  },
+
+  qrLabelPrintConfirmationNoMatches: {
+    fr: 'Aucune étiquette ne correspond à la recherche.',
+    en: 'No labels match the search.',
+    ja: '検索に一致するラベルはありません。',
+  },
+  qrLabelPrintConfirmationQuestion: {
+    fr: 'Les étiquettes sont-elles bien imprimées ?',
+    en: 'Were the labels printed successfully?',
+    ja: 'ラベルは正しく印刷されましたか？',
+  },
+  qrLabelPrintConfirmationSearch: {
+    fr: 'Rechercher une étiquette',
+    en: 'Search labels',
+    ja: 'ラベルを検索',
+  },
+
   qrLabelPrintCount: {
     fr: 'Imprimer {count}',
     en: 'Print {count}',
@@ -103,6 +145,27 @@ export const labelsQr = {
     fr: 'Le QR code n’a pas pu être récupéré. Réessayez.',
     en: 'The QR code could not be retrieved. Try again.',
     ja: 'QRコードを取得できませんでした。もう一度お試しください。',
+  },
+  qrLabelReasonNeverPrinted: {
+    fr: 'Jamais imprimée',
+    en: 'Never printed',
+    ja: '未印刷',
+  },
+  qrLabelReasonCodeChanged: {
+    fr: 'Code changé',
+    en: 'Code changed',
+    ja: 'コードが変更されました',
+  },
+
+  qrLabelReasonSpeciesChanged: {
+    fr: 'Espèce changée',
+    en: 'Species changed',
+    ja: '種が変更されました',
+  },
+  qrLabelReasonStrainNameChanged: {
+    fr: 'Nom de souche changé',
+    en: 'Strain name changed',
+    ja: '系統名が変更されました',
   },
   qrLabelResourceUnavailable: {
     fr: 'Le QR code n’a pas pu être chargé par le navigateur. Réessayez.',
@@ -173,6 +236,11 @@ export const labelsQr = {
     fr: 'Étiquette QR code',
     en: 'QR code label',
     ja: 'QRコードラベル',
+  },
+  qrLabelToPrintFilter: {
+    fr: 'À imprimer ({count})',
+    en: 'To print ({count})',
+    ja: '印刷対象 ({count})',
   },
   qrLabelViewSelection: {
     fr: 'Voir la sélection',

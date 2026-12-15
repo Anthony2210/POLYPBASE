@@ -537,6 +537,27 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "box_labels_printed",
+      "group": "boxes",
+      "order": 16,
+      "sentence_key": "auditActionBoxLabelsPrintedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "count": {
+          "type": "count",
+          "required": true
+        }
+      },
+      "sentence_facts": [],
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "subculture_created",
       "group": "subcultures",
       "order": 1,

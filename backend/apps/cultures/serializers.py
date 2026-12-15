@@ -18,6 +18,7 @@ from apps.accounts.permissions import (
 )
 from apps.audit.models import AuditLog
 from apps.cultures import qr
+from apps.cultures.label_printing import box_label_to_print_reason
 from apps.cultures.models import (
     Box,
     BoxDnaValidation,
@@ -359,11 +360,43 @@ class _LabelOrganizationSerializer(serializers.Serializer):
     id = serializers.IntegerField(source="organization_id", read_only=True)
 
 
+class BoxLabelPrintConfirmationSerializer(serializers.Serializer):
+    request_id = serializers.UUIDField()
+    box_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False
+    )
+
+    def validate_box_ids(self, value):
+        if len(value) != len(set(value)):
+            raise serializers.ValidationError("Box IDs must be unique.")
+        return value
+
+
 class BoxLabelSerializer(serializers.ModelSerializer):
     organization = _LabelOrganizationSerializer(source="*", read_only=True)
     species = _LabelSpeciesSerializer(source="strain.species", read_only=True)
     strain = _LabelStrainSerializer(read_only=True)
     thermal_zone = _LabelZoneSerializer(read_only=True, allow_null=True)
+    to_print = serializers.SerializerMethodField()
+    to_print_reason = serializers.SerializerMethodField()
+
+    def _to_print_reason(self, box):
+        state = next(
+            (
+                item
+                for item in getattr(box, "_label_print_states", ())
+                if item.organization_id == box.organization_id
+            ),
+            None,
+        )
+        strain_name = self.context["box_label_strain_names"].get(box.pk)
+        return box_label_to_print_reason(box, strain_name, state)
+
+    def get_to_print(self, box):
+        return self._to_print_reason(box) is not None
+
+    def get_to_print_reason(self, box):
+        return self._to_print_reason(box)
 
     class Meta:
         model = Box
@@ -376,6 +409,8 @@ class BoxLabelSerializer(serializers.ModelSerializer):
             "species",
             "strain",
             "thermal_zone",
+            "to_print",
+            "to_print_reason",
         ]
 
 

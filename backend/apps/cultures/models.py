@@ -443,6 +443,66 @@ class Box(models.Model):
         return f"{self.global_code} - {self.box_number}"
 
 
+class BoxLabelPrintJob(models.Model):
+    """Idempotency receipt for one user-confirmed label-print job."""
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="box_label_print_jobs",
+    )
+    request_id = models.UUIDField()
+    box_ids = models.JSONField(default=list)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="box_label_print_jobs",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    box_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "request_id"],
+                name="unique_box_label_print_request",
+            ),
+        ]
+
+
+class BoxLabelPrintState(models.Model):
+    """Last user-confirmed printed text for one institution's Box record."""
+
+    box = models.ForeignKey(
+        Box,
+        on_delete=models.CASCADE,
+        related_name="label_print_states",
+    )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="box_label_print_states",
+    )
+    printed_at = models.DateTimeField()
+    printed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="confirmed_box_label_prints",
+    )
+    fingerprint = models.JSONField()
+    label_language = models.CharField(max_length=10, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["box", "organization"],
+                name="unique_box_label_print_state_per_org",
+            ),
+        ]
+
+
 class BoxPlannedWeekdayChange(models.Model):
     """One dated change of a box's planned weekday (DM-026).
 

@@ -599,6 +599,12 @@
         {"scope": "TechnicalActivityNoiseTests.log", "operation": "create", "fingerprint": "60db4d50d5f6cbf6d4c3a0810d748f4d315e043c0b26bbe3948b95ca232c7933", "count": 1}
       ]
     },
+    "backend/apps/cultures/label_printing.py": {
+      "reason": "Persist the validated print-confirmation audit row atomically with its idempotency receipt and per-box print states; prepare_audit_action validates but does not write.",
+      "sites": [
+        {"scope": "confirm_box_labels_printed", "operation": "create", "fingerprint": "9c935dda4e1770338705fc047d98c5aec73f5537d4d36f229a333866cb81af61", "count": 1}
+      ]
+    },
     "deploy/scripts/clean_staging_database.py": {
       "reason": "Preserve the existing audit marker for the staging database rebuild.",
       "sites": [

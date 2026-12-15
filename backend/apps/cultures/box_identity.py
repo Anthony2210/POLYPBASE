@@ -130,17 +130,17 @@ def strain_box_identity(strain, organization, *, species_codes=None):
     }
 
 
-def strain_display_name(strain):
-    """Localized strain name when one was recorded, otherwise an empty string."""
+def strain_display_name(strain, language=None):
+    """Resolve a strain name in an explicit or active language."""
     translations = {item.language_code: item.name for item in strain.translations.all()}
-    language = (get_language() or "").split("-")[0]
+    language = (language or get_language() or "").split("-")[0]
     return translations.get(language) or next(
         (name for name in translations.values() if name), ""
     )
 
 
-def box_strain_display_names(boxes):
-    """Batch-resolve names for boxes already scoped to the active institution."""
+def box_strain_display_names(boxes, language=None):
+    """Batch-resolve names for scoped boxes in an optional language."""
     # A scoped box establishes local use of its unowned legacy strain. An
     # inconsistent link to a foreign-owned strain does not authorize its name.
     strains = {

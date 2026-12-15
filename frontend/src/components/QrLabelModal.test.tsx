@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../api/client', () => {
@@ -14,7 +14,20 @@ vi.mock('../api/client', () => {
   };
 });
 
+vi.mock('../utils/qrLabels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/qrLabels')>();
+  return {
+    ...actual,
+    printQrLabels: vi.fn<typeof actual.printQrLabels>(async () => ({
+      status: 'prepared',
+    })),
+  };
+});
+
+import userEvent from '@testing-library/user-event';
 import { createTranslator, type Translator } from '../i18n';
+import { getLabelPrintConfirmationCopy } from '../utils/presentationLabels';
+import { printQrLabels } from '../utils/qrLabels';
 import type { BoxItem } from '../types';
 import QrLabelModal from './QrLabelModal';
 
@@ -25,6 +38,7 @@ function modalLabels(t: Translator) {
     close: t('close'),
     physicalPreview: t('qrLabelPhysicalPreview'),
     print: t('print'),
+    printConfirmation: getLabelPrintConfirmationCopy(t),
     qrCode: t('qrCode'),
     qrLabelImagePreparationFailed: t('qrLabelImagePreparationFailed'),
     qrLabelPopupBlocked: t('qrLabelPopupBlocked'),
@@ -80,7 +94,13 @@ function makeBox(overrides: Partial<BoxItem> = {}): BoxItem {
   } as BoxItem;
 }
 
-function renderModal(language: 'fr' | 'en', box: BoxItem) {
+function renderModal(
+  language: 'fr' | 'en',
+  box: BoxItem,
+  onConfirmPrintedLabels = vi.fn(
+    async (_boxIds: number[], _requestId: string) => true,
+  ),
+) {
   const t = createTranslator(language);
   return render(
     <QrLabelModal
@@ -89,6 +109,7 @@ function renderModal(language: 'fr' | 'en', box: BoxItem) {
       onAddToSelection={() => {}}
       onClose={() => {}}
       onViewSelection={() => {}}
+      onConfirmPrintedLabels={onConfirmPrintedLabels}
       qrImageUrl="/boites/17/qr.svg"
       selectedLabels={[]}
     />,
@@ -118,6 +139,87 @@ describe('QrLabelModal', () => {
       dialog.querySelector('.utility-qr-scan, .qr-label--preview'),
     ).toBeNull();
   });
+
+  it('asks for confirmation after a prepared individual label print', async () => {
+    vi.mocked(printQrLabels).mockResolvedValueOnce({ status: 'prepared' });
+    const onConfirmPrintedLabels = vi.fn(async () => true);
+    renderModal('fr', makeBox(), onConfirmPrintedLabels);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
+    const confirmation = await screen.findByRole('dialog', {
+      name: /Les étiquettes sont-elles bien imprimées/,
+    });
+    expect(
+      within(confirmation).queryByRole('button', { name: 'Oui, sauf…' }),
+    ).toBeNull();
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'Oui' }),
+    );
+
+    expect(onConfirmPrintedLabels).toHaveBeenCalledWith(
+      [17],
+      expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      ),
+    );
+  });
+
+  it('keeps Escape and Tab ownership in the nested print confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(printQrLabels).mockResolvedValueOnce({ status: 'prepared' });
+    const onClose = vi.fn();
+    const t = createTranslator('fr');
+    render(
+      <QrLabelModal
+        box={makeBox()}
+        labels={modalLabels(t)}
+        onAddToSelection={() => {}}
+        onClose={onClose}
+        onViewSelection={() => {}}
+        onConfirmPrintedLabels={vi.fn(async () => true)}
+        qrImageUrl="/boites/17/qr.svg"
+        selectedLabels={[]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Imprimer' }));
+    const confirmation = await screen.findByRole('dialog', {
+      name: /Les étiquettes sont-elles bien imprimées/,
+    });
+    const buttons = within(confirmation).getAllByRole('button');
+    buttons[buttons.length - 1].focus();
+    await user.tab();
+    expect(document.activeElement).toBe(buttons[0]);
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', {
+        name: /Les étiquettes sont-elles bien imprimées/,
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: 'Étiquette QR code' }),
+    ).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cancelled', { status: 'cancelled' }],
+    ['failed', { status: 'failed', reason: 'preparation' }],
+  ] as const)(
+    'does not ask after a %s individual print',
+    async (_case, result) => {
+      vi.mocked(printQrLabels).mockResolvedValueOnce(result);
+      renderModal('fr', makeBox());
+
+      await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
+
+      expect(
+        screen.queryByRole('dialog', {
+          name: /Les étiquettes sont-elles bien imprimées/,
+        }),
+      ).toBeNull();
+    },
+  );
 
   it('keeps the hidden print sheet separate from the rotated preview', () => {
     renderModal('en', makeBox());

@@ -92,8 +92,10 @@ from .historical_location_transitions import (
     zone_history_rows,
 )
 from .location_history_diagnostics import _read_only_snapshot
+from .label_printing import box_label_strain_names
 from .models import (
     Box,
+    BoxLabelPrintState,
     BoxLineage,
     BoxLocation,
     BoxMovement,
@@ -1485,6 +1487,8 @@ class BoxListAPIView(generics.ListAPIView):
                 boxes
             )
         context["box_strain_names"] = box_strain_display_names(boxes)
+        if self.get_serializer_class() is BoxLabelSerializer:
+            context["box_label_strain_names"] = box_label_strain_names(boxes)
         data = self.get_serializer(boxes, many=True, context=context).data
         return self.get_paginated_response(data) if page is not None else Response(data)
 
@@ -1550,6 +1554,15 @@ class BoxListAPIView(generics.ListAPIView):
                     organization_id__in=organization_ids, merged_into__isnull=True
                 )
                 .select_related("strain__species", "thermal_zone")
+                .prefetch_related(
+                    Prefetch(
+                        "label_print_states",
+                        queryset=BoxLabelPrintState.objects.filter(
+                            organization_id__in=organization_ids
+                        ),
+                        to_attr="_label_print_states",
+                    )
+                )
                 .only(
                     "global_code",
                     "local_code",

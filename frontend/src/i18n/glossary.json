@@ -2417,6 +2417,87 @@
       }
     },
     {
+      "id": "label-awaiting-print",
+      "domain": "labels",
+      "fr": "À imprimer",
+      "en": "To print",
+      "ja": "印刷対象",
+      "context": "The label-list filter for boxes whose current label should be printed or reprinted.",
+      "usage": "Use for the label-print queue state, not as a general print action.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0",
+          "text_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "32c3fecaa41160fb152cbd3df6ddadc6f72571b6c34b1ddaa501476887054dd0",
+          "text_sha256": "62e1d41b875469aa260077dd56764df65da8c6a6088104520445d91f0f79372c"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "62e1d41b875469aa260077dd56764df65da8c6a6088104520445d91f0f79372c",
+          "text_sha256": "dcaa6edb1d49771e153c35c86d85fb7fa80a7b47b0fe4232d28dae47450492e0"
+        }
+      }
+    },
+    {
+      "id": "label-never-printed",
+      "domain": "labels",
+      "fr": "Jamais imprimée",
+      "en": "Never printed",
+      "ja": "未印刷",
+      "context": "The reason displayed when a box has no user-confirmed label print.",
+      "usage": "Use as the label-list reason for a box that has never been confirmed as printed.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456",
+          "text_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ef007f12840cc0a8b068a1c2bba3b7c35c9a4c5ef688426c6b91021b3dc1f456",
+          "text_sha256": "42a4a9bc2569810098a4714abb1878689010b6b9f113d5bb9a685ab564ffd715"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "42a4a9bc2569810098a4714abb1878689010b6b9f113d5bb9a685ab564ffd715",
+          "text_sha256": "443c1b5cef091363db78c71bae00be90b7d09e9e6c8ba1332b2925c21088863f"
+        }
+      }
+    },
+    {
+      "id": "box-label",
+      "domain": "labels",
+      "fr": "Étiquette QR code",
+      "en": "QR code label",
+      "ja": "QRコードラベル",
+      "context": "The physical QR label printed for a tracked box.",
+      "usage": "Use for the printed box label, distinct from the queue state for labels needing print or reprint.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24",
+          "text_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "388d14b1fc332b2f48161ccb263e92eb9c3726ab335fd051e4c1b22695c52e24",
+          "text_sha256": "832b533a4c721b6b23e8d9a16bb2b6afe770bcda7a354a6690bc470a26d7143f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "832b533a4c721b6b23e8d9a16bb2b6afe770bcda7a354a6690bc470a26d7143f",
+          "text_sha256": "92f00b332bd612009983d7313ea833d9777d68aa44d601533a267cda72d7a28f"
+        }
+      }
+    },
+    {
       "id": "password-change-link",
       "domain": "accounts",
       "fr": "Lien de changement de mot de passe",

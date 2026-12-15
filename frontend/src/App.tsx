@@ -1499,14 +1499,13 @@ export default function App() {
     activeOrganizationId != null &&
     data.profile &&
     routeCollectionKind
-      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}:${routeCollectionAttempt}`
+      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}`
       : null;
   const currentRouteCollection =
     routeCollection?.key === routeCollectionKey ? routeCollection.value : null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The key identifies the scope, language (for labels) and retry; box changes invalidate both projections.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The key encodes collection scope; attempts and known-box revisions trigger a background refresh without invalidating the visible collection.
   useEffect(() => {
-    setRouteCollection(null);
     if (!routeCollectionKey) return;
     let current = true;
     const generation = organizationRequestGenerationRef.current;
@@ -1534,7 +1533,7 @@ export default function App() {
     return () => {
       current = false;
     };
-  }, [routeCollectionKey, data.boxes]);
+  }, [routeCollectionAttempt, routeCollectionKey, data.boxes]);
 
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const hasSearch = search.trim() !== '';
@@ -2133,6 +2132,19 @@ export default function App() {
 
   function closeAdminSpecies() {
     goBack(ADMIN_SECTION_PATHS.species);
+  }
+
+  async function confirmQrLabelsPrinted(boxIds: number[], requestId: string) {
+    try {
+      await apiPost('/api/boxes/labels/printed/', {
+        request_id: requestId,
+        box_ids: boxIds,
+      });
+      setRouteCollectionAttempt((attempt) => attempt + 1);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function addQrLabelToSelection(label: QrLabelItem) {
@@ -3852,6 +3864,7 @@ export default function App() {
                     onOpenZone={openZone}
                     onOpenSpecies={openSpecies}
                     onAddQrLabel={addQrLabelToSelection}
+                    onConfirmPrintedLabels={confirmQrLabelsPrinted}
                     onBack={closeBoxPage}
                     onOpenQrLabelSelection={openQrLabelSelection}
                     confirmAction={confirmAction}
@@ -4142,6 +4155,9 @@ export default function App() {
                       qrLabelSelection={qrLabelSelection}
                       t={t}
                       onOpenBox={openBox}
+                      onRefreshLabels={() =>
+                        setRouteCollectionAttempt((attempt) => attempt + 1)
+                      }
                       onAddQrLabel={addQrLabelToSelection}
                       onClearQrLabelSelection={clearQrLabelSelection}
                       onRemoveQrLabel={removeQrLabelFromSelection}

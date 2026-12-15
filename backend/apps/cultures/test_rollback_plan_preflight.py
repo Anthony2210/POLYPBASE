@@ -45,6 +45,8 @@ CULTURES_0027 = ("cultures", "0027_box_planned_weekday_change")
 # The donation identity migrations are unguarded; targeting 0027 reverses them.
 CULTURES_0028 = ("cultures", "0028_global_box_identity_link")
 CULTURES_0029 = ("cultures", "0029_link_global_box_identities")
+CULTURES_0030 = ("cultures", "0030_boxlabelprintstate_boxlabelprintjob")
+CULTURES_0031 = ("cultures", "0031_boxlabelprintstate_label_language")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -77,6 +79,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         applied = MigrationExecutor(connection).loader.applied_migrations
         self.assertNotIn(CULTURES_0028, applied)
         self.assertNotIn(CULTURES_0029, applied)
+        self.assertNotIn(CULTURES_0030, applied)
+        self.assertNotIn(CULTURES_0031, applied)
 
     def box(self, number=1):
         return Box.objects.create(
@@ -194,6 +198,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0031_boxlabelprintstate_label_language",
+                "cultures.0030_boxlabelprintstate_boxlabelprintjob",
                 "cultures.0029_link_global_box_identities",
                 "cultures.0028_global_box_identity_link",
                 "cultures.0027_box_planned_weekday_change",
@@ -319,6 +325,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0031, True),
+                (*CULTURES_0030, True),
                 (*CULTURES_0029, True),
                 (*CULTURES_0028, True),
                 (*CULTURES_0027, True),

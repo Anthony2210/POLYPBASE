@@ -7,6 +7,10 @@ import { loadI18n } from './i18n-runtime-test-helper.mjs';
 import { resourceClient } from './resource-test-harness.mjs';
 
 const origin = 'https://polypbase.test';
+const mockEmptyState = ({ title, className }) => ({
+  type: 'p',
+  props: { title, className },
+});
 const label = {
   id: 17,
   globalCode: 'ATL-AAU-1.001',
@@ -35,6 +39,22 @@ const feedback = {
     '{code}: The strain name is too long for this label format.',
   qrLabelStrainNameTooLongBatch: '{code}: batch too long',
   retryLabels: 'Retry',
+  qrLabelToPrintFilter: () => 'To print (0)',
+  qrLabelReasonCodeChanged: 'Code changed',
+  qrLabelReasonNewBox: 'New box',
+  qrLabelReasonSpeciesChanged: 'Species changed',
+  qrLabelReasonStrainNameChanged: 'Strain name changed',
+  labelPrintConfirmation: () => ({
+    question: 'Were the labels printed?',
+    listTitle: 'Select printed labels',
+    confirmAll: 'Yes',
+    confirmExceptions: 'Yes, except…',
+    no: 'No',
+    search: 'Search labels',
+    confirmSelected: 'Confirm selection',
+    noMatches: 'No matches',
+    saveError: 'Try again',
+  }),
 };
 
 function resourceImage({ complete = true, valid = true } = {}) {
@@ -732,7 +752,10 @@ function componentHarness(file, api) {
   let index = 0,
     tree,
     controls = [];
-  const document = { activeElement: null };
+  const document = {
+    activeElement: null,
+    querySelectorAll: () => [dialog],
+  };
   const listeners = new Map();
   const opener = {
     isConnected: true,
@@ -794,6 +817,8 @@ function componentHarness(file, api) {
     react: hooks,
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../utils/qrLabels': api,
+    '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
+    './LabelPrintConfirmationDialog': () => null,
     './ModalPortal': () => null,
     './PolypbaseIcon': () => null,
     './QrLabel': () => null,
@@ -802,6 +827,7 @@ function componentHarness(file, api) {
     './BoxTrackingPreview': () => null,
     './ExpandCollapseAll': () => null,
     './PageLoader': () => null,
+    './states/EmptyState': { EmptyState: mockEmptyState },
   };
   const exports = {};
   vm.runInNewContext(code, {

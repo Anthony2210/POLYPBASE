@@ -77,6 +77,8 @@ _NON_LOCATION_ZONE_KEYS = frozenset(
 
 # Measurement rows hang off a probe; any probe of the location already blocks.
 JSON_EXEMPTIONS = {
+    "cultures.BoxLabelPrintJob": "idempotency receipt stores Box IDs and count, never locations",
+    "cultures.BoxLabelPrintState": "hashes printed text values; contains no location references",
     "measurements.TemperatureMeasurement": "raw probe payload; its probe relation is checked",
     "audit.AuditJournalProjection": "sanitized projection of AuditLog evidence already scanned for location references; stores a scoped location-name snapshot, not a location id",
     "sharing.BoxReaderShare": "scientific snapshot selector names only; the catalogue has no location",

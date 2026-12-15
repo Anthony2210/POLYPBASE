@@ -99,6 +99,8 @@ const labelsViewSource = readFileSync(
 );
 
 const EmptyIcon = () => null;
+const MockLabelsEmptyState = ({ title, className }) =>
+  React.createElement('p', { className }, title);
 
 function renderLabelsSelection(selected, total) {
   const { outputText } = ts.transpileModule(labelsViewSource, {
@@ -147,6 +149,8 @@ function renderLabelsSelection(selected, total) {
     },
     './BoxTrackingPreview': ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
+
+    './states/EmptyState': { EmptyState: MockLabelsEmptyState },
     './ExpandCollapseAll': ({
       label,
       expandLabel,
@@ -170,6 +174,8 @@ function renderLabelsSelection(selected, total) {
         ),
       ),
     './ModalPortal': ({ children }) => children,
+    './LabelPrintConfirmationDialog': () => null,
+    '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
     './PageLoader': () => null,
   };
   vm.runInNewContext(outputText, {
@@ -190,12 +196,29 @@ function renderLabelsSelection(selected, total) {
     qrLabelAddResults: (count) =>
       count === 1 ? `Ajouter ${count} résultat` : `Ajouter ${count} résultats`,
     qrLabelAddResultsCompact: (count) => `Ajouter ${count}`,
+    qrLabelAllUpToDate: 'Toutes les étiquettes sont à jour.',
     qrLabelClearSelection: 'Vider la liste',
     qrLabelCollapseAll: 'Tout replier',
     qrLabelExpandAll: 'Tout déplier',
     qrLabelNoEligibleBoxes: 'Aucune boîte',
     qrLabelNoMatches: 'Aucun résultat',
     qrLabelNoResultsToAdd: 'Aucun résultat à ajouter',
+    qrLabelToPrintFilter: (count) => `À imprimer (${count})`,
+    qrLabelReasonCodeChanged: 'Code changé',
+    qrLabelReasonNeverPrinted: 'Jamais imprimée',
+    qrLabelReasonSpeciesChanged: 'Espèce changée',
+    qrLabelReasonStrainNameChanged: 'Nom de souche changé',
+    labelPrintConfirmation: () => ({
+      question: 'Les étiquettes sont-elles bien imprimées ?',
+      listTitle: 'Sélectionnez les étiquettes imprimées',
+      confirmAll: 'Oui',
+      confirmExceptions: 'Oui, sauf…',
+      no: 'Non',
+      search: 'Rechercher une étiquette',
+      confirmSelected: 'Confirmer la sélection',
+      noMatches: 'Aucune correspondance',
+      saveError: 'Réessayez',
+    }),
     qrLabelRemove: 'Retirer',
     qrLabelPrintCount: (count) => `Imprimer ${count}`,
     qrLabelRemoveBox: (code) => `Retirer ${code}`,
@@ -1022,7 +1045,7 @@ test('search and zone filters limit results and bulk add without clearing select
   assert.match(labelsViewSource, /groupLabelBoxes\(labelBoxes\)/);
   assert.match(
     labelsViewSource,
-    /filterLabelBoxes\(eligibleLabelBoxes, zoneFilter, normalizedLabelSearch\)/,
+    /filterLabelBoxes\(\s*toPrintOnly[\s\S]*?: eligibleLabelBoxes,\s*zoneFilter,\s*normalizedLabelSearch,\s*\)/,
   );
   assert.match(
     labelsViewSource,
