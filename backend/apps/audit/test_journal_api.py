@@ -721,14 +721,20 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(
             rows[GENERIC_ACTION]["person"], {"label_key": "auditPersonUnknownAuthor"}
         )
+        # An unknown row is shown as it was recorded; catalogue rows never are.
+        self.assertEqual(
+            rows[GENERIC_ACTION]["recorded_text"],
+            "Sensitive raw text should stay private",
+        )
         self.assertEqual(
             rows["historical_data_restored"]["person"],
             {"label_key": "auditPersonLegacyImport"},
         )
+        self.assertIsNone(rows["historical_data_restored"]["recorded_text"])
         serialized = json.dumps(response)
         for forbidden in (
             "hidden@example.invalid",
-            "Sensitive raw text should stay private",
+            "Historical data restored from the verified backup",
             "not-public",
             "metadata",
             "object_id",
@@ -749,6 +755,9 @@ class AuditJournalApiTests(TestCase):
         row = self._results(self._admin_get("?period=all"))[0]
         self.assertEqual(row["action_code"], GENERIC_ACTION)
         self.assertEqual(row["person"], {"label_key": "auditPersonUnknownAuthor"})
+        self.assertEqual(
+            row["recorded_text"], "Historical data restored from the verified backup"
+        )
 
     def test_dna_proof_link_only_exposes_current_active_scoped_proof(self):
         url = "https://example.invalid/journal-proof"
@@ -781,14 +790,17 @@ class AuditJournalApiTests(TestCase):
         proof_rows = [
             row for row in rows if row["action_code"] == "box_dna_validation_added"
         ]
-        self.assertEqual(len(proof_rows), 1)
+        self.assertEqual(len(proof_rows), 2)
+        resolved = [row for row in proof_rows if row["proof_link"] is not None]
         self.assertEqual(
-            proof_rows[0]["proof_link"],
-            {"href": url, "label_key": "dnaEvidenceLabel"},
+            [row["proof_link"] for row in resolved],
+            [{"href": url, "label_key": "dnaEvidenceLabel"}],
         )
-        generic = next(row for row in rows if row["action_code"] == GENERIC_ACTION)
-        self.assertIsNone(generic["box"])
-        self.assertNotIn(self.foreign_box.global_code, json.dumps(generic))
+        # The unresolvable box keeps its action label instead of a generic line.
+        unresolved = next(row for row in proof_rows if row["proof_link"] is None)
+        self.assertTrue(unresolved["sentence_facts_missing"])
+        self.assertIsNone(unresolved["box"])
+        self.assertNotIn(self.foreign_box.global_code, json.dumps(unresolved))
 
         BoxDnaValidation.objects.filter(box=self.box).update(
             revoked_at=datetime.now(datetime_timezone.utc), revoked_by=self.admin
@@ -844,7 +856,7 @@ class AuditJournalApiTests(TestCase):
         for forbidden in (
             "hidden@example.invalid",
             "metadata@example.invalid",
-            "Private description",
+            "@",
             "secret_id",
             "78123",
             "object_id",
@@ -853,6 +865,7 @@ class AuditJournalApiTests(TestCase):
             self.assertNotIn(forbidden, encoded)
         row = payload["results"][0]
         self.assertEqual(row["details"], {})
+        self.assertEqual(row["recorded_text"], "Private description ***")
         self.assertNotIn("email", row)
         self.assertNotIn("description", row)
         self.assertNotIn("id", row)
@@ -1114,6 +1127,132 @@ class AuditJournalApiTests(TestCase):
         for label, code in expected.items():
             with self.subTest(label=label):
                 self.assertEqual(outcomes[label], code)
+
+    def test_unknown_row_shows_its_sanitised_description_in_both_journals(self):
+        self._log(
+            action=AuditLog.Action.ARCHIVE,
+            object_type="legacy_widget",
+            object_id="",
+            description=(
+                "  Legacy\twidget\x07 archived\u202e for\n contact@example.invalid "
+                "(cc <other@example.invalid>)  "
+            ),
+            metadata={"email": "metadata@example.invalid"},
+        )
+        expected = "Legacy widget archived for *** (cc ***"
+        for response in (
+            self._admin_get("?period=all"),
+            self._personal_get("?period=all", user=self.member),
+        ):
+            with self.subTest(path=response.request["PATH_INFO"]):
+                rows = self._results(response)
+                self.assertEqual(len(rows), 1)
+                row = rows[0]
+                self.assertEqual(row["action_code"], GENERIC_ACTION)
+                self.assertEqual(row["sentence_key"], "auditActionLegacyGenericText")
+                self.assertFalse(row["sentence_facts_missing"])
+                self.assertEqual(row["recorded_text"], expected)
+                encoded = json.dumps(response.json())
+                self.assertNotIn("@", encoded)
+                self.assertNotIn("\\u0007", encoded)
+                self.assertNotIn("\\u202e", encoded)
+
+    def test_recorded_text_is_capped_and_blank_text_is_omitted(self):
+        long_row = self._log(object_type="legacy_widget", description="x" * 400)
+        self._log(object_type="legacy_widget", description=" \t\x07 ")
+        rows = {
+            row["created_at"]: row
+            for row in self._results(self._admin_get("?period=all"))
+        }
+        capped = rows.pop(long_row.created_at.isoformat())
+        self.assertEqual(len(capped["recorded_text"]), 300)
+        self.assertTrue(capped["recorded_text"].endswith("\u2026"))
+        self.assertEqual([row["recorded_text"] for row in rows.values()], [None])
+
+    def test_known_action_missing_its_box_keeps_label_and_details(self):
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            object_id="GONE-AAA-1.001",
+            description="Biological measurement for 2026-12-01",
+            metadata={"valeurs": {"polypes": 0, "note": "Kept note"}},
+        )
+        for response in (
+            self._admin_get("?period=all"),
+            self._personal_get("?period=all", user=self.member),
+        ):
+            with self.subTest(path=response.request["PATH_INFO"]):
+                row = self._results(response)[0]
+                self.assertEqual(row["action_code"], "biological_measurement_recorded")
+                self.assertEqual(row["group"], "measurements")
+                self.assertEqual(
+                    row["sentence_key"],
+                    ACTIONS["biological_measurement_recorded"]["sentence_key"],
+                )
+                self.assertTrue(row["sentence_facts_missing"])
+                self.assertIsNone(row["recorded_text"])
+                self.assertIsNone(row["box"])
+                # 0 is a real measurement and must survive the fallback.
+                self.assertEqual(row["details"], {"polypes": 0, "note": "Kept note"})
+        counts = {
+            item["code"]: item["count"]
+            for item in self._admin_get("?period=all").json()["types"]
+        }
+        self.assertEqual(counts["biological_measurement_recorded"], 1)
+        self.assertEqual(counts[GENERIC_ACTION], 0)
+
+    def test_missing_sentence_fact_keeps_the_available_facts_as_details(self):
+        log = self._log(object_type="probe", object_id="PRB-7", description="")
+        AuditJournalProjection.objects.create(
+            audit=log,
+            action_code="probe_location_assignment_created",
+            group_code=ACTIONS["probe_location_assignment_created"]["group"],
+            author_name="Mina Member",
+            facts={"probe": "PRB-7"},
+        )
+        row = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(row["action_code"], "probe_location_assignment_created")
+        self.assertTrue(row["sentence_facts_missing"])
+        self.assertEqual(row["facts"], {"probe": "PRB-7"})
+        self.assertEqual(row["details"], {"probe": "PRB-7"})
+        self.assertIsNone(row["recorded_text"])
+
+    def test_search_finds_unknown_rows_by_description_within_scope(self):
+        unknown = self._log(
+            object_type="legacy_widget",
+            description="Freezer calibration noted by contact@example.invalid",
+        )
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Freezer calibration in a catalogue row",
+        )
+        self._log(
+            object_type="legacy_widget",
+            description="Freezer calibration by an administrator",
+            user=self.admin,
+        )
+        self._log(
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            object_type="legacy_widget",
+            description="Freezer calibration abroad",
+            user=self.foreign_member,
+        )
+        admin_rows = self._results(self._admin_get("?period=all&search=calibration"))
+        self.assertEqual(len(admin_rows), 2)
+        self.assertTrue(all(row["action_code"] == GENERIC_ACTION for row in admin_rows))
+        personal_rows = self._results(
+            self._personal_get("?period=all&search=freezer", user=self.member)
+        )
+        self.assertEqual(
+            [row["created_at"] for row in personal_rows],
+            [unknown.created_at.isoformat()],
+        )
+        self.assertEqual(
+            self._results(
+                self._admin_get("?period=all&search=contact%40example.invalid")
+            ),
+            [],
+        )
 
     def test_projection_rows_reject_mutation_and_deletion(self):
         self._log(description="Immutable projection row")

@@ -1,6 +1,7 @@
 """Authorized catalogue projections for the administration and personal journals."""
 
 import re
+import unicodedata
 from datetime import date, datetime, time, timedelta
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -36,6 +37,7 @@ from .journal_projection import (
     _canonical_boxes_by_code,
     _canonical_boxes_by_id,
     ensure_journal_projections,
+    missing_sentence_facts,
 )
 
 MANIFEST = load_manifest()
@@ -47,6 +49,51 @@ VISIBLE_CODES = {
     for code, action in ACTIONS.items()
     if "admin" in action["journals"] or "personal" in action["journals"]
 }
+
+RECORDED_TEXT_MAX_LENGTH = 300
+RECORDED_TEXT_EMAIL_MASK = "***"
+# Any token holding "@" is masked, so a recorded line never carries an address.
+EMAIL_LIKE_TOKEN = re.compile(r"\S*@\S*")
+# Fact types that can be shown as detail lines when a sentence cannot be built.
+FACT_DETAIL_FIELDS = {
+    "box_code": "global_code",
+    "species": "species_name",
+    "strain_code": "strain_code",
+    "location": "location",
+    "probe_code": "probe",
+    "person": "person",
+    "note": "note",
+}
+
+
+def _recorded_text(value):
+    """Return the stored description as one safe display line, or None."""
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    text = "".join(
+        char for char in text if unicodedata.category(char) not in {"Cc", "Cf"}
+    )
+    text = EMAIL_LIKE_TOKEN.sub(RECORDED_TEXT_EMAIL_MASK, text).strip()
+    if len(text) > RECORDED_TEXT_MAX_LENGTH:
+        text = text[: RECORDED_TEXT_MAX_LENGTH - 1].rstrip() + "\u2026"
+    return text or None
+
+
+def _facts_as_details(action, facts, *, has_box, location):
+    """Keep the facts of an incomplete sentence as labelled detail values."""
+    details = {}
+    for name, spec in action.get("facts", {}).items():
+        field = FACT_DETAIL_FIELDS.get(spec.get("type"))
+        value = facts.get(name)
+        if field is None or value is None:
+            continue
+        if field == "global_code" and has_box:
+            continue
+        if field == "location" and value == location:
+            continue
+        details[field] = value
+    return details
 
 
 def _required_date(value, name):
@@ -126,7 +173,7 @@ def _apply_period(queryset, start, end):
 
 def _apply_search(queryset, search):
     for term in search.split():
-        queryset = queryset.filter(
+        condition = (
             Q(search_text__icontains=term)
             | Q(box__global_code__icontains=term)
             | Q(box__previous_global_code__icontains=term)
@@ -134,6 +181,14 @@ def _apply_search(queryset, search):
             | Q(location_name__icontains=term)
             | Q(author_name__icontains=term)
         )
+        # Unknown entries show their recorded description, so it is searchable
+        # too. A term with "@" never matches it: addresses are masked on screen.
+        if "@" not in term:
+            condition |= Q(
+                action_code=GENERIC_ACTION,
+                audit__description__icontains=term,
+            )
+        queryset = queryset.filter(condition)
     return queryset
 
 
@@ -321,19 +376,21 @@ def _row_projection(
     _refresh_box_code_facts(projection.action_code, facts, canonical_boxes_by_code)
     code = projection.action_code
     sentence_key = action["sentence_key"] if action else "auditActionLegacyGenericText"
+    details = dict(projection.detail_facts or {})
+    location = _safe_text(projection.location_name, maximum=120) or None
+    sentence_facts_missing = False
     if action:
-        required = action.get("sentence_facts", list(action["facts"]))
-        if any(name not in facts for name in required):
-            sentence_key = (
-                action.get("fallback_sentence_key") or "auditActionLegacyGenericText"
-            )
-            if sentence_key == "auditActionLegacyGenericText":
-                code = GENERIC_ACTION
-                action = None
-                facts = {}
+        if missing_sentence_facts(code, facts):
+            fallback = action.get("fallback_sentence_key")
+            if fallback:
+                sentence_key = fallback
+            else:
+                # Older rows can lack a fact the sentence needs. The client then
+                # shows the action's own label and the facts that are available.
+                sentence_facts_missing = True
         movement = facts.get("movementKind")
-        variants = action.get("sentence_variants", {}) if action else {}
-        if movement in variants:
+        variants = action.get("sentence_variants", {})
+        if movement in variants and not sentence_facts_missing:
             sentence_key = variants[movement]
 
     person_name = projection.author_name or None
@@ -358,6 +415,14 @@ def _row_projection(
                 "formerly": former if former and former != current_code else None,
                 "species": _safe_text(box.strain.species.scientific_name),
             }
+
+    if sentence_facts_missing:
+        details = {
+            **_facts_as_details(
+                action, facts, has_box=box_payload is not None, location=location
+            ),
+            **details,
+        }
 
     proof = None
     if (
@@ -392,12 +457,16 @@ def _row_projection(
         "action_code": code,
         "group": action["group"] if action else projection.group_code,
         "sentence_key": sentence_key,
+        "sentence_facts_missing": sentence_facts_missing,
         "facts": facts,
-        "details": projection.detail_facts or {},
+        "details": details,
         "box": box_payload,
-        "location": _safe_text(projection.location_name, maximum=120) or None,
+        "location": location,
         "comparison": comparison,
         "proof_link": proof,
+        "recorded_text": (
+            _recorded_text(log.description) if code == GENERIC_ACTION else None
+        ),
     }
     if editable_measurement is not None:
         result["editable_measurement"] = editable_measurement

@@ -327,6 +327,17 @@ function JournalRow({
             ) : null}
           </p>
 
+          {entry.recorded_text ? (
+            <p className={styles.recordedText}>
+              <span className={styles.inlineLabel}>
+                {t('auditJournalRecordedTextLabel')}{' '}
+              </span>
+              <span className={styles.recordedTextValue}>
+                {entry.recorded_text}
+              </span>
+            </p>
+          ) : null}
+
           {inlineFacts.length > 0 ? (
             <p className={styles.inlineSummary}>
               {inlineFacts.map((fact, index) => {

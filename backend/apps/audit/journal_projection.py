@@ -1021,6 +1021,64 @@ def _canonical_boxes_by_code(box_codes, *, organization_id):
     return result
 
 
+def build_batch_projections(batch, organization_id):
+    """Yield (log, projection input, flags) for one batch without writing anything."""
+    (
+        by_code,
+        by_id,
+        zones_by_id,
+        users_by_id,
+        author_names_by_id,
+        species_by_id,
+        strain_codes_by_id,
+    ) = _resolver_maps(batch, organization_id)
+    for log in batch:
+        box = _resolve_box(log, by_code, by_id)
+        location = _resolve_location(log, zones_by_id, box)
+        metadata = _metadata(log)
+        target_user = users_by_id.get(metadata.get("user_id"))
+        species_id = metadata.get("institution_species_id", metadata.get("profile_id"))
+        species_name = species_by_id.get(species_id)
+        if species_name is None:
+            species_name = species_by_id.get(metadata.get("species_id"))
+        strain_code = strain_codes_by_id.get(metadata.get("strain_id"))
+        projected, flags = _build_projection(
+            log,
+            box=box,
+            location=location,
+            person=target_user,
+            author_name=author_names_by_id.get(log.user_id) or "",
+            species_name=species_name,
+            strain_code=strain_code,
+        )
+        yield log, projected, flags
+
+
+def iter_log_batches(logs, size=500):
+    """Yield lists of at most ``size`` rows from a queryset iterator."""
+    iterator = iter(logs.iterator(chunk_size=size))
+    while True:
+        batch = []
+        try:
+            for _ in range(size):
+                batch.append(next(iterator))
+        except StopIteration:
+            pass
+        if batch:
+            yield batch
+        if len(batch) < size:
+            return
+
+
+def missing_sentence_facts(action_code, facts):
+    """Return the catalogue sentence facts an action needs but does not have."""
+    action = ACTIONS.get(action_code)
+    if action is None:
+        return []
+    required = action.get("sentence_facts", list(action["facts"]))
+    return [name for name in required if name not in facts]
+
+
 def ensure_journal_projections(*, organization_id, actor=None):
     """Fill missing projections in the caller's already authorized audit scope."""
     pending = []
@@ -1035,46 +1093,8 @@ def ensure_journal_projections(*, organization_id, actor=None):
     )
     if actor is not None:
         logs = logs.filter(user=actor)
-    iterator = iter(logs.iterator(chunk_size=500))
-    while True:
-        batch = []
-        try:
-            for _ in range(500):
-                batch.append(next(iterator))
-        except StopIteration:
-            pass
-        if not batch:
-            break
-        (
-            by_code,
-            by_id,
-            zones_by_id,
-            users_by_id,
-            author_names_by_id,
-            species_by_id,
-            strain_codes_by_id,
-        ) = _resolver_maps(batch, organization_id)
-        for log in batch:
-            box = _resolve_box(log, by_code, by_id)
-            location = _resolve_location(log, zones_by_id, box)
-            metadata = _metadata(log)
-            target_user = users_by_id.get(metadata.get("user_id"))
-            species_id = metadata.get(
-                "institution_species_id", metadata.get("profile_id")
-            )
-            species_name = species_by_id.get(species_id)
-            if species_name is None:
-                species_name = species_by_id.get(metadata.get("species_id"))
-            strain_code = strain_codes_by_id.get(metadata.get("strain_id"))
-            projected, flags = _build_projection(
-                log,
-                box=box,
-                location=location,
-                person=target_user,
-                author_name=author_names_by_id.get(log.user_id) or "",
-                species_name=species_name,
-                strain_code=strain_code,
-            )
+    for batch in iter_log_batches(logs):
+        for log, projected, flags in build_batch_projections(batch, organization_id):
             pending.append(
                 AuditJournalProjection(
                     audit=log,
@@ -1098,6 +1118,4 @@ def ensure_journal_projections(*, organization_id, actor=None):
             )
             projected_count += batch_count
             pending.clear()
-        if len(batch) < 500:
-            break
     return projected_count

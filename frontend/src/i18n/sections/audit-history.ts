@@ -1067,6 +1067,11 @@ export const auditHistory = {
     en: 'My activity log at {organization}',
     ja: '{organization}の操作履歴',
   },
+  auditJournalRecordedTextLabel: {
+    fr: 'Texte enregistré :',
+    en: 'Recorded text:',
+    ja: '記録時の文言：',
+  },
   auditJournalRefreshing: {
     fr: 'Actualisation du journal',
     en: 'Refreshing journal',

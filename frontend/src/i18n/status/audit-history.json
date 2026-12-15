@@ -3297,6 +3297,20 @@
       "source_sha256": "94fc7bbbf30fce1e4abcc2ef732bb47080cd6a90d332bd681872bbb88871722d"
     }
   },
+  "auditJournalRecordedTextLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "737795146834e362db6741db019f53ec64fd5788c1e18ce320fdb5c32dca6e91"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "737795146834e362db6741db019f53ec64fd5788c1e18ce320fdb5c32dca6e91"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4683885fe1ac8c69286650bb8a38b76ddc346846d079de74a274add8d7424433"
+    }
+  },
   "auditJournalRefreshing": {
     "fr": {
       "status": "ai",

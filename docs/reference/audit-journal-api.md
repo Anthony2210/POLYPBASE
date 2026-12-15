@@ -3,8 +3,9 @@
 This additive API serves Administration History and the personal journal from a
 privacy-filtered projection of `AuditLog`. Existing audit endpoints remain
 unchanged. The catalogue supplies action codes, groups and translation keys;
-clients render `sentence_key` with `facts`, and never receive the stored English
-description or raw metadata.
+clients render `sentence_key` with `facts`, and never receive raw metadata. Only
+a row with no catalogue action carries its stored description, sanitised, as
+`recorded_text` (see [Older rows](#older-rows)).
 
 ## Routes and scope
 
@@ -32,7 +33,7 @@ classified but have no journal visibility.
 
 | Parameter | Meaning |
 | --- | --- |
-| `search` | Up to 200 characters. Terms are ANDed; searches safe projected facts and notes, authorized box current/former codes, species, location, and full author name. |
+| `search` | Up to 200 characters. Terms are ANDed; searches safe projected facts and notes, authorized box current/former codes, species, location, full author name, and the stored description of `legacy_generic` rows. A term containing `@` never matches a description. |
 | `type` | Comma-separated catalogue action codes, including `legacy_generic`. |
 | `person` | Full author name, Administration only. |
 | `shortcut` | `all` (default), `all_except_recorded_measurements`, or `corrections_only`. |
@@ -57,6 +58,7 @@ another institution or another personal-journal author.
       "action_code": "biological_measurement_corrected",
       "group": "measurements",
       "sentence_key": "auditActionBiologicalMeasurementCorrectedText",
+      "sentence_facts_missing": false,
       "facts": { "boxCode": "JRN-AAA-1.001" },
       "details": {
         "polypes": { "before": 3, "after": 0 },
@@ -74,7 +76,8 @@ another institution or another personal-journal author.
         "before": { "polypes": 3 },
         "after": { "polypes": 0 }
       },
-      "proof_link": null
+      "proof_link": null,
+      "recorded_text": null
     }
   ],
   "limit": 50,
@@ -137,7 +140,8 @@ still the active proof for the institution-scoped box.
 
 The adapter is frozen for this PR: it classifies rows from stable action,
 object-type, event, transition, operation, and narrowly defined existing
-writer-description patterns. It never returns raw descriptions. Recognized
+writer-description patterns. It never returns raw descriptions; see
+[Older rows](#older-rows) for the sanitised `recorded_text`. Recognized
 patterns map to catalogue action codes when their stored evidence is sufficient;
 ambiguous or unsupported legacy rows use the generic translated action. The
 mapping coverage is:
@@ -177,6 +181,46 @@ writer evidence stays `legacy_generic`. In particular, exact organization
 created/updated/deleted descriptions have no matching catalogue action, and a
 bare `Box moved` has no destination evidence. Raw English descriptions and raw
 alert messages are never returned.
+
+## Older rows
+
+An older row must never be reduced to "Action recorded" when it holds
+information. Two render-time fallbacks apply; both are computed on each request
+from the stored projection and the audit row, so existing projection rows need
+no refresh:
+
+- **Known action, missing sentence fact.** When a catalogue action lacks a fact
+  its sentence needs (for example a box that no longer resolves in the
+  institution) and has no `fallback_sentence_key`, the row keeps its action
+  code, group, `sentence_key`, and `facts`, and sets
+  `sentence_facts_missing: true`. Clients then show the action's own label (the
+  same label as the Type filter) instead of the sentence. Available facts are
+  also returned in `details` under labelled fields (`global_code` when no box is
+  shown, `species_name`, `strain_code`, `location` when it differs from the row
+  location, `probe`, `person`, `note`); stored detail values keep precedence.
+- **Unknown code or shape.** A `legacy_generic` row keeps the translated generic
+  sentence and adds `recorded_text`, the stored `AuditLog.description` as one
+  line: whitespace collapsed, control and format characters removed, every token
+  containing `@` replaced by `***`, capped at 300 characters with a trailing
+  ellipsis. It is `null` for every other row and when nothing remains. This is
+  the same description the pre-History Administration audit view showed. The
+  personal journal still lists only the user's own rows.
+
+### Coverage report
+
+`audit_journal_coverage` is a read-only command that reports how many rows each
+fallback concerns. It computes projections in memory, never writes, and on
+PostgreSQL runs in one `REPEATABLE READ, READ ONLY` transaction. It prints
+counts, catalogue codes, `AuditLog.action` and `object_type` codes, missing fact
+names, and metadata key names (top level and inside `valeurs`, `modifications`,
+`before`, `after`). Object types and key names that do not look like code print
+as `<other>`. It never prints a description, name, e-mail address, box code,
+note, or database identifier; `all` aggregates every institution.
+
+```sh
+python manage.py audit_journal_coverage --organization all
+python manage.py audit_journal_coverage --organization 123
+```
 
 The additive migration creates the projection table and its declared query
 indexes, including the author-name index. **It performs no data backfill.** The
