@@ -21,7 +21,6 @@ import type {
   BoxInventoryBatchResult,
   BoxItem,
   BoxQualifyPayload,
-  EditableMeasurement,
   MembershipRole,
   NewMemberPayload,
   ResponsableRelinquishResponse,
@@ -934,12 +933,12 @@ export default function AdminView({
   onDeleteZone,
   onAssignBoxLocation,
   onOpenBox,
+  onOpenBoxByCode,
   onOpenZone,
   onBatchQualifyBoxes,
   onDeactivateBox,
   onQualifyBox,
   onReactivateBox,
-  onEditMeasurement,
   speciesTarget,
   speciesBoxTableVersion,
   onOpenSpecies,
@@ -960,7 +959,7 @@ export default function AdminView({
   onCloseSpecies: () => void;
   // Continues a Strain creation with the existing New Box form (absent: no offer).
   onCreateBoxForStrain?: (strainId: number) => void;
-  onEditMeasurement: (measurement: EditableMeasurement) => void;
+  onOpenBoxByCode: (code: string) => void;
   // Only the species catalogue uses the complete institutional box collection.
   boxes: BoxItem[];
   boxCollectionStatus: BoxCollectionStatus;
@@ -1102,9 +1101,7 @@ export default function AdminView({
             <AdminAuditSection
               activeOrganizationId={activeOrganizationId}
               key={activeOrganizationId}
-              language={language}
-              onEditMeasurement={onEditMeasurement}
-              onOpenBox={onOpenBox}
+              onOpenBoxByCode={onOpenBoxByCode}
               t={t}
             />
           ) : null}

@@ -10,8 +10,6 @@ import { retainedSpeciesCopy } from './species-strains-retained-copy.mjs';
 export const usageExceptions = Object.freeze({
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
-  auditActionLegacyGenericText:
-    'The projected audit API supplies this sentence key dynamically for unclassified legacy rows; retain it for the journal UI consumer.',
   adminTransferText:
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:
@@ -51,6 +49,22 @@ export const usageExceptions = Object.freeze({
   ),
   boxSalinityShort:
     'Box header repair: the header now uses the full zoneSalinity label. Retain the validated English and Japanese translations pending a dead-key batch.',
+  ...Object.fromEntries(
+    [
+      'adminAuditAllFamilies',
+      'adminAuditFilterDate',
+      'adminAuditFilterFamily',
+      'auditCorrectMeasurement',
+      'auditLinkedActionAuthor',
+      'auditLinkedActionsEmpty',
+      'auditLinkedActionsTitle',
+      'auditViewLinkedActions',
+      'pilotageActionsSeeAll',
+    ].map((key) => [
+      key,
+      'History screens migration: Administration History and Home My actions now use the projected journal API and full-screen Journal. Retain validated translations pending a dead-key batch.',
+    ]),
+  ),
 });
 
 export function isUsageSource(filename) {

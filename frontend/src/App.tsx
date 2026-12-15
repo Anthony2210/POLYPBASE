@@ -140,7 +140,6 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
-import { PROFILE_ACTIONS_PATH } from './utils/personalActions';
 import {
   PHONE_NAVIGATION_ITEMS,
   type PhoneDestination,
@@ -337,6 +336,7 @@ export default function App() {
   );
   const [search, setSearch] = useState('');
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
+  const [failedRecentBoxIds, setFailedRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
   const [routeCollection, setRouteCollection] = useState<{
     key: string;
@@ -1723,6 +1723,19 @@ export default function App() {
       .slice(0, recentBoxLimit);
   }, [data.boxes, recentBoxIds, recentBoxLimit]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset failed recent box IDs when the active organization or recent list changes.
+  useEffect(() => {
+    setFailedRecentBoxIds([]);
+  }, [activeOrganizationId, recentBoxIds]);
+
+  const pendingRecentBoxCount = useMemo(() => {
+    const failed = new Set(failedRecentBoxIds);
+    return [...new Set(recentBoxIds.slice(0, recentBoxLimit))].filter(
+      (boxId) =>
+        !failed.has(boxId) && !data.boxes.some((box) => box.id === boxId),
+    ).length;
+  }, [data.boxes, failedRecentBoxIds, recentBoxIds, recentBoxLimit]);
+
   // Recent boxes come from the dashboard's recent accesses. Only the few that
   // are displayed are fetched, one by one, instead of downloading every box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Recent-box details load once per recent list; already requested ids are tracked in a ref, so re-runs are no-ops.
@@ -1761,6 +1774,11 @@ export default function App() {
         .catch(() => {
           // A failed recent box is only left out; it is retried on a later visit.
           requestedIds.delete(boxId);
+          if (typeof setFailedRecentBoxIds === 'function') {
+            setFailedRecentBoxIds((current) =>
+              current.includes(boxId) ? current : [...current, boxId],
+            );
+          }
         });
     });
   }, [
@@ -1775,15 +1793,16 @@ export default function App() {
     recentBoxLimit,
   ]);
 
-  /**
-   * Open a box sheet from the history with its measurement form pre-filled.
-   *
-   * Saving keeps the same date, and the API stores one measurement per box and
-   * date, so the correction overwrites that measurement instead of adding one.
-   */
-  function editMeasurementFromHistory(measurement: HistoryMeasurementPrefill) {
-    setMeasurementPrefill(measurement);
-    openBox(measurement.box_id, measurement.box_code);
+  function openBoxByCode(code: string) {
+    const knownBox = data.boxes.find((box) => box.global_code === code);
+    if (knownBox) {
+      openBox(knownBox.id, knownBox.global_code);
+      return;
+    }
+    navigateTo(
+      { tab: 'pilotage', boxCode: code, boxId: null },
+      `/boxes/${encodeURIComponent(code)}`,
+    );
   }
 
   function openBox(boxId: number, _fallbackCode?: string) {
@@ -1900,13 +1919,6 @@ export default function App() {
       profile: '/profile',
     };
     navigateTo({ tab, boxCode: null, boxId: null }, paths[tab]);
-  }
-
-  function openProfileActions() {
-    navigateTo(
-      { tab: 'profile', boxCode: null, boxId: null },
-      PROFILE_ACTIONS_PATH,
-    );
   }
 
   function openScannedBox(boxId: number) {
@@ -3572,6 +3584,7 @@ export default function App() {
                     search={search}
                     searchResults={filteredBoxes}
                     recentBoxes={recentBoxes}
+                    pendingRecentBoxCount={pendingRecentBoxCount}
                     onCreateBox={createBox}
                     onResolveBoxCreation={resolveBoxCreation}
                     isOperationCurrent={() =>
@@ -3582,8 +3595,8 @@ export default function App() {
                     onRequestOptions={() => setExportOptionsRequested(true)}
                     onSearch={setSearch}
                     onSelectBox={openBox}
+                    onOpenBoxByCode={openBoxByCode}
                     onOpenZone={openZone}
-                    onOpenProfileActions={openProfileActions}
                     onOpenOverview={() => openTab('overview')}
                     zones={data.zones}
                     t={t}
@@ -3727,7 +3740,7 @@ export default function App() {
                     onDeactivateBox={deactivateBox}
                     onQualifyBox={qualifyBox}
                     onReactivateBox={reactivateBox}
-                    onEditMeasurement={editMeasurementFromHistory}
+                    onOpenBoxByCode={openBoxByCode}
                     onCreateBoxForStrain={
                       canCreateBox ? setAdminBoxStrainId : undefined
                     }

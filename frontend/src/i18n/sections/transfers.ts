@@ -77,7 +77,7 @@ export const transfers = {
   adminTransferImportConfirmMessage: {
     fr: 'Une nouvelle boîte et son relevé initial seront créés dans la structure destinataire.',
     en: 'A new box and its initial record will be created in the destination institution.',
-    ja: '移動先の機関に新しい容器が作成され、初回の測定記録も追加されます。',
+    ja: '移管先の機関に新しい容器が作成され、初回の測定記録も追加されます。',
   },
   adminTransferImportConfirmTitle: {
     fr: 'Importer ce transfert ?',
@@ -112,7 +112,7 @@ export const transfers = {
   adminTransferImportOrganization: {
     fr: 'Structure destinataire',
     en: 'Destination institution',
-    ja: '移動先の機関',
+    ja: '移管先の機関',
   },
   adminTransferImportPreview: {
     fr: 'Aperçu du transfert',
@@ -140,7 +140,7 @@ export const transfers = {
     ja: '移動を受け入れる',
   },
   adminTransferKnownInstitutions: {
-    fr: 'Institutions connues',
+    fr: 'Structures connues',
     en: 'Known institutions',
     ja: '登録済みの機関',
   },
@@ -176,8 +176,8 @@ export const transfers = {
   },
   adminTransferTarget: {
     fr: 'Structure destinataire',
-    en: 'Target institution',
-    ja: '移動先の機関',
+    en: 'Destination institution',
+    ja: '移管先の機関',
   },
   adminTransferText: {
     fr: 'Préparer le transfert d’une boîte vers une autre structure sans perdre l’historique.',

@@ -166,7 +166,7 @@
     {
       "id": "source-institution",
       "domain": "institutions",
-      "fr": "Institution source",
+      "fr": "Structure source",
       "en": "Source institution",
       "ja": "元の機関",
       "context": "Institution supplying a transferred package or shared data.",
@@ -174,22 +174,19 @@
       "forbidden": [],
       "review": {
         "fr": {
-          "status": "validated",
-          "source_sha256": "ebcc48f551275ba26b38f2c9fa84b9d2d2664f6d8d215121195b5ca6caf3b545",
-          "text_sha256": "ebcc48f551275ba26b38f2c9fa84b9d2d2664f6d8d215121195b5ca6caf3b545",
-          "evidence": "auditMetaSourceOrganization"
+          "status": "ai",
+          "source_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249",
+          "text_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249"
         },
         "en": {
-          "status": "validated",
-          "source_sha256": "ebcc48f551275ba26b38f2c9fa84b9d2d2664f6d8d215121195b5ca6caf3b545",
-          "text_sha256": "2bdd57d16d58a2eb909a470893c49c1052838f27c34cb3d565b99dd98f63634f",
-          "evidence": "auditMetaSourceOrganization"
+          "status": "ai",
+          "source_sha256": "264d8e6889a147eab09c93527f04794bc56667a8d01c3d612c54f55461692249",
+          "text_sha256": "2bdd57d16d58a2eb909a470893c49c1052838f27c34cb3d565b99dd98f63634f"
         },
         "ja": {
-          "status": "validated",
+          "status": "ai",
           "source_sha256": "2bdd57d16d58a2eb909a470893c49c1052838f27c34cb3d565b99dd98f63634f",
-          "text_sha256": "5814482067092515d32b6e89358b7d831a6e8ad81348467f856c737a983a17f6",
-          "evidence": "auditMetaSourceOrganization"
+          "text_sha256": "5814482067092515d32b6e89358b7d831a6e8ad81348467f856c737a983a17f6"
         }
       }
     },
@@ -210,10 +207,9 @@
           "evidence": "profileAllOrganizationsAccess"
         },
         "en": {
-          "status": "validated",
+          "status": "ai",
           "source_sha256": "ad64b73f553b36503ec16f585762350a701d3e4516a583c9da6e6ea7b8358e23",
-          "text_sha256": "ec5ba0abb717da87aab2655bd4b4a40f93f2a591a0ade63611c42925c49c17e9",
-          "evidence": "manageDeactivateConfirmMessage"
+          "text_sha256": "ec5ba0abb717da87aab2655bd4b4a40f93f2a591a0ade63611c42925c49c17e9"
         },
         "ja": {
           "status": "validated",
