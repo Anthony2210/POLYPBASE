@@ -2361,6 +2361,60 @@
           "text_sha256": "e398e739aa6e8fd72be0403ed3ef20f5eda042447dc3d3342b1c4c2c846b3be6"
         }
       }
+    },
+    {
+      "id": "accepted-name",
+      "domain": "taxonomy",
+      "fr": "Nom accepté",
+      "en": "Accepted name",
+      "ja": "採用名",
+      "context": "The scientific name WoRMS currently accepts for a taxon, which may differ from a synonym recorded locally.",
+      "usage": "Use for the WoRMS accepted name shown next to the recorded name. Do not use for the institution’s own recorded name.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2",
+          "text_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "607c1d7caf95b8da7b23161cab03743562dd9cdb5d33fad9d78fd1bf01ad7bb2",
+          "text_sha256": "18c5e7afefb49cacc188a6e6a630c8f13d458f9312b9c87450e7cbb6bb38ce65"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "18c5e7afefb49cacc188a6e6a630c8f13d458f9312b9c87450e7cbb6bb38ce65",
+          "text_sha256": "d935e0f3ab6b672741144c6e64ac94bbaafbe35c3c382bebdf7e563a4cf25682"
+        }
+      }
+    },
+    {
+      "id": "previous-name",
+      "domain": "taxonomy",
+      "fr": "Ancien nom",
+      "en": "Previous name",
+      "ja": "以前の学名",
+      "context": "A scientific name an institution species carried before a confirmed WoRMS update; kept in its history and searchable.",
+      "usage": "Use for names replaced by a WoRMS update. Do not imply the previous name is invalid or deleted.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb",
+          "text_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "2fbc9ba47d8d4786fbfcfb70d459606a155be45b441eeb0530646708f6b4b6eb",
+          "text_sha256": "02061f49d59540ca225eb1c0d77b5217c676d8bc354bb1294fc918d226c7892d"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "02061f49d59540ca225eb1c0d77b5217c676d8bc354bb1294fc918d226c7892d",
+          "text_sha256": "bafb70504ff5cd35bd712c3e6dd25e465b064dabce56b0e8794b65ee78890f23"
+        }
+      }
     }
   ]
 }

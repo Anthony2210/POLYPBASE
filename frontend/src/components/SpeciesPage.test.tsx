@@ -543,3 +543,226 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(screen.queryByText(/réservée aux administrateurs/)).toBeNull();
   });
 });
+
+describe('SpeciesPage WoRMS check (Admin, one species)', () => {
+  const CHECK = '/api/admin/institution-species/3/worms-check/';
+  const APPLY = '/api/admin/institution-species/3/worms-name/';
+  const admin = capabilities({
+    can_add_box: true,
+    can_add_strain: true,
+    can_edit_species: true,
+    can_use_worms: true,
+  });
+  const proposal = {
+    institution_species_id: 3,
+    revision: 4,
+    status: 'new_accepted_name',
+    current: { scientific_name: 'Aurelia aurita', worms_aphia_id: 135199 },
+    worms_status: 'unaccepted',
+    accepted: {
+      scientific_name: 'Aurelia coerulea',
+      worms_aphia_id: 287206,
+      authority: 'von Lendenfeld, 1884',
+      worms_url:
+        'https://www.marinespecies.org/aphia.php?p=taxdetails&id=287206',
+    },
+  };
+
+  async function client() {
+    const module = await import('../api/client');
+    return {
+      ApiError: module.ApiError,
+      apiGet: vi.mocked(module.apiGet),
+      apiPost: vi.mocked(module.apiPost),
+    };
+  }
+
+  async function openCheck(check: unknown) {
+    renderPage({ detail: makeDetail({ capabilities: admin }) });
+    responses[CHECK] = check;
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Vérifier sur WoRMS' }),
+    );
+    return user;
+  }
+
+  it('is offered only to an Admin on a species with a WoRMS reference', async () => {
+    const view = renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      screen.queryByRole('button', { name: 'Vérifier sur WoRMS' }),
+    ).toBeNull();
+    view.unmount();
+    renderPage({
+      detail: makeDetail({
+        capabilities: admin,
+        worms_aphia_id: null,
+        worms_url: null,
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      screen.queryByRole('button', { name: 'Vérifier sur WoRMS' }),
+    ).toBeNull();
+  });
+
+  it('shows both names side by side and applies only after confirmation', async () => {
+    const { apiPost, apiGet } = await client();
+    apiPost.mockResolvedValueOnce({
+      id: 3,
+      species_id: 7,
+      scientific_name: 'Aurelia coerulea',
+      worms_aphia_id: 287206,
+      worms_url: null,
+      species_code: 'AAU',
+      revision: 5,
+      strain_count: 2,
+      previous_names: [],
+      previous_name: {
+        scientific_name: 'Aurelia aurita',
+        worms_aphia_id: 135199,
+        replaced_at: '2026-12-15T10:00:00Z',
+      },
+      code_change_suggestion: {
+        current_code: 'AAU',
+        proposed_code: 'ACO',
+        feasible: true,
+        strains_to_rename: 2,
+        boxes_to_rename: 3,
+        advisory_only: true,
+      },
+    });
+    const user = await openCheck(proposal);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Vérifier sur WoRMS',
+    });
+    expect(
+      await screen.findByText(/WoRMS indique un autre nom accepté/),
+    ).toBeTruthy();
+    const names = [...dialog.querySelectorAll('dt')].map((node) => [
+      node.textContent,
+      node.nextElementSibling?.textContent,
+    ]);
+    expect(names).toEqual([
+      ['Nom enregistré', 'Aurelia aurita'],
+      ['Nom accepté par WoRMS', 'Aurelia coerulea'],
+    ]);
+    // Nothing is written by the check itself.
+    expect(apiPost).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Mettre à jour le nom' }),
+    );
+    expect(apiPost).toHaveBeenCalledWith(APPLY, {
+      expected_revision: 4,
+      scientific_name: 'Aurelia coerulea',
+      worms_aphia_id: 287206,
+    });
+    expect(
+      await screen.findByText(
+        'Nom mis à jour. L’ancien nom Aurelia aurita reste dans l’historique de l’espèce.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Le code d’espèce reste AAU/)).toBeTruthy();
+    expect(screen.getByText(/Le code ACO correspondrait/)).toBeTruthy();
+
+    const reads = apiGet.mock.calls.filter(
+      ([path]) => path === '/api/species/7/',
+    ).length;
+    // The footer button; the heading also has an icon close button.
+    const closes = screen.getAllByRole('button', { name: 'Fermer' });
+    await user.click(closes[closes.length - 1]);
+    await waitFor(() =>
+      expect(
+        apiGet.mock.calls.filter(([path]) => path === '/api/species/7/')
+          .length,
+      ).toBe(reads + 1),
+    );
+  });
+
+  it('cancelling a proposal writes nothing', async () => {
+    const { apiPost } = await client();
+    apiPost.mockClear();
+    const user = await openCheck(proposal);
+    await screen.findByText(/WoRMS indique un autre nom accepté/);
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('reports an unchanged name', async () => {
+    await openCheck({ ...proposal, status: 'unchanged', accepted: undefined });
+    expect(
+      await screen.findByText(
+        'Le nom enregistré est toujours le nom accepté par WoRMS. Rien n’a été modifié.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Mettre à jour le nom' }),
+    ).toBeNull();
+  });
+
+  it('offers a retry when WoRMS is unavailable', async () => {
+    const { ApiError, apiGet } = await client();
+    renderPage({ detail: makeDetail({ capabilities: admin }) });
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', {
+      name: 'Vérifier sur WoRMS',
+    });
+    apiGet.mockRejectedValueOnce(
+      new ApiError(503, 'down', { code: 'worms_reference_unavailable' }),
+    );
+    await user.click(button);
+    expect(
+      await screen.findByText(
+        'WoRMS ne répond pas pour le moment. Rien n’a été modifié.',
+      ),
+    ).toBeTruthy();
+    responses[CHECK] = proposal;
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(
+      await screen.findByText(/WoRMS indique un autre nom accepté/),
+    ).toBeTruthy();
+  });
+
+  it('a stale revision on apply asks to reload', async () => {
+    const { ApiError, apiPost } = await client();
+    apiPost.mockRejectedValueOnce(
+      new ApiError(409, 'stale', {
+        code: 'stale_revision',
+        current_revision: 5,
+      }),
+    );
+    const user = await openCheck(proposal);
+    await user.click(
+      await screen.findByRole('button', { name: 'Mettre à jour le nom' }),
+    );
+    expect(
+      await screen.findByText(
+        'Cette espèce a été modifiée entre-temps. Rechargez-la avant de la modifier.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Recharger' })).toBeTruthy();
+  });
+
+  it('lists previous names in the header', async () => {
+    renderPage({
+      detail: makeDetail({
+        scientific_name: 'Aurelia coerulea',
+        previous_names: [
+          {
+            scientific_name: 'Aurelia aurita',
+            worms_aphia_id: 135199,
+            replaced_at: '2026-12-15T10:00:00Z',
+          },
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    const line = [...document.querySelectorAll('.species-page-summary')].map(
+      (node) => node.textContent,
+    );
+    expect(line).toContain('Anciens noms : Aurelia aurita');
+  });
+});

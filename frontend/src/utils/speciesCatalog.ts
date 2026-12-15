@@ -6,6 +6,13 @@
 // Existing-reference URLs remain readable after an explicit association.
 export type AdminSpeciesTarget = { kind: 'profile' | 'historical'; id: number };
 
+// A name the profile carried before a confirmed WoRMS update; newest first.
+export type PreviousSpeciesName = {
+  scientific_name: string;
+  worms_aphia_id: number | null;
+  replaced_at: string;
+};
+
 export type InstitutionSpecies = {
   // Institutional profile ID; species_id is the shared technical reference.
   id: number;
@@ -17,6 +24,7 @@ export type InstitutionSpecies = {
   species_code_issue?: 'species_code_inconsistent' | null;
   revision: number;
   strain_count: number;
+  previous_names?: PreviousSpeciesName[];
 };
 
 export type HistoricalSpecies = {
@@ -258,6 +266,8 @@ export type SpeciesListEntry = {
   aphiaId: number | null;
   strainCount: number;
   isHistorical: boolean;
+  // Names replaced by a WoRMS update: still found by the catalogue search.
+  previousNames: string[];
 };
 
 // The active institution's own match for a WoRMS result, never another's.
@@ -297,6 +307,42 @@ export type WormsSearchResponse = {
   results: WormsRecord[];
   truncated: boolean;
   limit: number;
+};
+
+// Admin-only WoRMS check of one profile (read-only) and its confirmed update.
+export const wormsCheckPath = (profileId: number) =>
+  `/api/admin/institution-species/${profileId}/worms-check/`;
+export const wormsNamePath = (profileId: number) =>
+  `/api/admin/institution-species/${profileId}/worms-name/`;
+
+export type WormsCheckResult = {
+  institution_species_id: number;
+  revision: number;
+  status: 'unchanged' | 'new_accepted_name' | 'not_found' | 'no_accepted_name';
+  current: { scientific_name: string; worms_aphia_id: number };
+  worms_status?: string;
+  // Present only with status "new_accepted_name".
+  accepted?: {
+    scientific_name: string;
+    worms_aphia_id: number;
+    authority: string;
+    worms_url: string;
+  };
+};
+
+// Advisory only: the AAA code is never changed by the WoRMS update.
+export type SpeciesCodeChangeSuggestion = {
+  current_code: string;
+  proposed_code: string;
+  feasible: boolean;
+  strains_to_rename: number;
+  boxes_to_rename: number;
+  advisory_only: true;
+};
+
+export type WormsNameApplied = InstitutionSpecies & {
+  previous_name: PreviousSpeciesName;
+  code_change_suggestion: SpeciesCodeChangeSuggestion | null;
 };
 
 export const SPECIES_ADMIN_PATH = '/administration/species';
@@ -364,6 +410,9 @@ export function buildSpeciesEntries(
       aphiaId: item.worms_aphia_id,
       strainCount: item.strain_count,
       isHistorical: false,
+      previousNames: (item.previous_names ?? []).map(
+        (previous) => previous.scientific_name,
+      ),
     })),
     ...list.historical_species.map((item) => ({
       target: { kind: 'historical' as const, id: item.species_id },
@@ -373,6 +422,7 @@ export function buildSpeciesEntries(
       aphiaId: null,
       strainCount: item.strain_count,
       isHistorical: true,
+      previousNames: [],
     })),
   ];
   return entries.sort(
@@ -385,19 +435,47 @@ export function buildSpeciesEntries(
   );
 }
 
-// Every term must match the scientific name, the code or the WoRMS AphiaID.
+function searchTerms(query: string) {
+  return normalizeCatalogText(query).split(/\s+/).filter(Boolean);
+}
+
+function matchesTerms(text: string, terms: string[]) {
+  const normalized = normalizeCatalogText(text);
+  return terms.every((term) => normalized.includes(term));
+}
+
+// Every term must match the current entry (scientific name, code or WoRMS
+// AphiaID), or one previous name together with the code or AphiaID.
 export function filterSpeciesEntries(
   entries: SpeciesListEntry[],
   query: string,
 ) {
-  const terms = normalizeCatalogText(query).split(/\s+/).filter(Boolean);
+  const terms = searchTerms(query);
   if (!terms.length) return entries;
-  return entries.filter((entry) => {
-    const text = normalizeCatalogText(
-      [entry.scientificName, entry.code ?? '', entry.aphiaId ?? ''].join(' '),
-    );
-    return terms.every((term) => text.includes(term));
-  });
+  return entries.filter((entry) =>
+    [entry.scientificName, ...entry.previousNames].some((name) =>
+      matchesTerms(
+        [name, entry.code ?? '', entry.aphiaId ?? ''].join(' '),
+        terms,
+      ),
+    ),
+  );
+}
+
+// The previous name that explains a match the current name does not, if any.
+export function matchedPreviousName(entry: SpeciesListEntry, query: string) {
+  const terms = searchTerms(query);
+  const extra = [entry.code ?? '', entry.aphiaId ?? ''];
+  if (
+    !terms.length ||
+    matchesTerms([entry.scientificName, ...extra].join(' '), terms)
+  )
+    return null;
+  return (
+    entry.previousNames.find((name) =>
+      matchesTerms([name, ...extra].join(' '), terms),
+    ) ?? null
+  );
 }
 
 export function isWormsAccepted(record: WormsRecord) {
