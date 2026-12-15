@@ -362,3 +362,211 @@ class ThermalMonitoringTests(TestCase):
         self.assertTrue(
             all(sql.lstrip().upper().startswith("SELECT") for sql in queries), queries
         )
+
+
+class ThermalMonitoringBatchTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(
+            name="Batch lab",
+            temperature_watch_threshold_c=Decimal("0.5"),
+            temperature_out_threshold_c=Decimal("1.5"),
+        )
+        self.other = Organization.objects.create(name="Foreign lab")
+        self.zone_normal = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Normal zone",
+            target_temperature_c=Decimal("25.0"),
+        )
+        self.zone_watch = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Watch zone",
+            target_temperature_c=Decimal("25.0"),
+        )
+        self.zone_out = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Out zone",
+            target_temperature_c=Decimal("25.0"),
+        )
+        self.zone_no_target = ThermalZone.objects.create(
+            organization=self.organization,
+            name="No target zone",
+            target_temperature_c=None,
+        )
+        self.zone_zero = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Zero zone",
+            target_temperature_c=Decimal("0.0"),
+        )
+        self.zone_empty = ThermalZone.objects.create(
+            organization=self.organization,
+            name="Empty zone",
+            target_temperature_c=Decimal("20.0"),
+        )
+        self.foreign_zone = ThermalZone.objects.create(
+            organization=self.other,
+            name="Foreign zone",
+            target_temperature_c=Decimal("25.0"),
+        )
+
+    def probe(self, zone, **kwargs):
+        values = {
+            "organization": zone.organization,
+            "thermal_zone": zone,
+            "code": f"batch-probe-{Probe.objects.count()}",
+        }
+        values.update(kwargs)
+        probe = Probe.objects.create(**values)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=zone,
+            valid_from=NOW - timedelta(days=30),
+        )
+        return probe
+
+    def raw(self, probe, value, age=0):
+        return TemperatureMeasurement.objects.create(
+            probe=probe,
+            temperature_c=Decimal(value),
+            measured_at=NOW - timedelta(seconds=age),
+        )
+
+    def run_batch(self, zones):
+        from .thermal_monitoring import zones_thermal_monitoring_batch
+
+        with patch(
+            "apps.measurements.thermal_monitoring.timezone.now", return_value=NOW
+        ):
+            return zones_thermal_monitoring_batch(zones, self.organization)
+
+    def test_batch_levels_server_rounding_series_and_missing_values(self):
+        # 25.54 - 25.0 = +0.54 -> rounded_deviation = 0.5 -> normal
+        p_norm = self.probe(self.zone_normal)
+        self.raw(p_norm, "25.54", 60)
+
+        # 24.45 - 25.0 = -0.55 -> rounded_deviation = -0.6 -> watch
+        p_watch_a = self.probe(self.zone_watch)
+        p_watch_b = self.probe(self.zone_watch)
+        # Equal probe weight: probe A mean 24.40, probe B mean 24.50 -> 24.45
+        self.raw(p_watch_a, "24.40", 60)
+        self.raw(p_watch_a, "24.40", 120)
+        self.raw(p_watch_b, "24.50", 60)
+
+        # 26.60 - 25.0 = +1.6 -> out
+        p_out = self.probe(self.zone_out)
+        self.raw(p_out, "26.60", 60)
+
+        # No target: mean and series present, no deviation or level
+        p_no_target = self.probe(self.zone_no_target)
+        self.raw(p_no_target, "18.2", 60)
+
+        # 0 °C mean and 0 °C target: real values, not missing
+        p_zero = self.probe(self.zone_zero)
+        self.raw(p_zero, "0", 60)
+
+        # Empty zone: stale reading > 4h and future reading ignored
+        p_empty = self.probe(self.zone_empty)
+        self.raw(p_empty, "20.0", 14401)
+        self.raw(p_empty, "20.0", -10)
+
+        # Foreign zone & malformed foreign probe on local zone must be excluded
+        p_foreign = self.probe(self.foreign_zone)
+        self.raw(p_foreign, "99.0", 60)
+        p_malformed = Probe.objects.create(
+            organization=self.other,
+            thermal_zone=self.zone_normal,
+            code="malformed-probe",
+        )
+        self.raw(p_malformed, "99.0", 60)
+
+        payload = self.run_batch(
+            [
+                self.zone_normal,
+                self.zone_watch,
+                self.zone_out,
+                self.zone_no_target,
+                self.zone_zero,
+                self.zone_empty,
+                self.foreign_zone,
+            ]
+        )
+
+        self.assertEqual(
+            datetime.fromisoformat(payload["start"]), NOW - timedelta(hours=4)
+        )
+        self.assertEqual(datetime.fromisoformat(payload["end"]), NOW)
+        zones = payload["zones"]
+        self.assertNotIn(str(self.foreign_zone.pk), zones)
+
+        norm = zones[str(self.zone_normal.pk)]
+        self.assertEqual(norm["mean_temperature_c"], 25.54)
+        self.assertEqual(norm["target_temperature_c"], "25.0")
+        self.assertEqual(norm["rounded_deviation_c"], "0.5")
+        self.assertEqual(norm["deviation_level"], "normal")
+        self.assertEqual(len(norm["series"]), 1)
+        self.assertEqual(norm["series"][0][1], 25.54)
+
+        watch = zones[str(self.zone_watch.pk)]
+        self.assertEqual(watch["mean_temperature_c"], 24.45)
+        self.assertEqual(watch["rounded_deviation_c"], "-0.6")
+        self.assertEqual(watch["deviation_level"], "watch")
+        self.assertEqual(len(watch["series"]), 1)
+        self.assertEqual(watch["series"][0][1], 24.45)
+
+        out = zones[str(self.zone_out.pk)]
+        self.assertEqual(out["mean_temperature_c"], 26.6)
+        self.assertEqual(out["rounded_deviation_c"], "1.6")
+        self.assertEqual(out["deviation_level"], "out")
+
+        no_target = zones[str(self.zone_no_target.pk)]
+        self.assertEqual(no_target["mean_temperature_c"], 18.2)
+        self.assertIsNone(no_target["target_temperature_c"])
+        self.assertIsNone(no_target["rounded_deviation_c"])
+        self.assertIsNone(no_target["deviation_level"])
+        self.assertEqual(len(no_target["series"]), 1)
+
+        zero = zones[str(self.zone_zero.pk)]
+        self.assertEqual(zero["mean_temperature_c"], 0.0)
+        self.assertEqual(zero["target_temperature_c"], "0.0")
+        self.assertEqual(zero["rounded_deviation_c"], "0.0")
+        self.assertEqual(zero["deviation_level"], "normal")
+        self.assertEqual(zero["series"][0][1], 0.0)
+
+        empty = zones[str(self.zone_empty.pk)]
+        self.assertIsNone(empty["mean_temperature_c"])
+        self.assertEqual(empty["target_temperature_c"], "20.0")
+        self.assertIsNone(empty["rounded_deviation_c"])
+        self.assertIsNone(empty["deviation_level"])
+        self.assertEqual(empty["series"], [])
+
+    def test_shared_probe_uses_each_location_assignment_interval(self):
+        probe = self.probe(self.zone_normal)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone_watch,
+            valid_from=NOW - timedelta(seconds=30),
+        )
+        self.raw(probe, "12.0", 60)
+        self.raw(probe, "14.0", 10)
+
+        payload = self.run_batch([self.zone_normal, self.zone_watch])
+
+        self.assertEqual(
+            payload["zones"][str(self.zone_normal.pk)]["mean_temperature_c"], 13.0
+        )
+        self.assertEqual(
+            payload["zones"][str(self.zone_watch.pk)]["mean_temperature_c"], 14.0
+        )
+        self.assertEqual(len(payload["zones"][str(self.zone_watch.pk)]["series"]), 1)
+
+    def test_batch_query_count_is_constant_across_zone_count(self):
+        for zone in (self.zone_normal, self.zone_watch, self.zone_out, self.zone_zero):
+            p = self.probe(zone)
+            self.raw(p, "25.0", 60)
+
+        with self.assertNumQueries(2):
+            self.run_batch([self.zone_normal])
+
+        with self.assertNumQueries(2):
+            self.run_batch(
+                [self.zone_normal, self.zone_watch, self.zone_out, self.zone_zero]
+            )

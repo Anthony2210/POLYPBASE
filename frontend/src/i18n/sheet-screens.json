@@ -3,7 +3,7 @@
   "OverviewPlanningPage": ["Weekly planning", "Planning hebdomadaire"],
   "BoxPage": ["Box details", "Fiche boîte"],
   "SubcultureModal": ["Subculture", "Repiquage"],
-  "TodayLocationCard": ["Locations", "Emplacements"],
+  "TodayLocationRow": ["Locations", "Emplacements"],
   "ZoneProbeCharts": ["Location charts", "Graphiques des emplacements"],
   "AdminView": ["Administration", "Administration"],
   "BoxInventoryAdminSection": [

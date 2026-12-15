@@ -1,36 +1,53 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiGet } from '../api/client';
 import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
 import { getLanguageLocale, type Translator } from '../i18n';
-import { followEntityLink } from '../utils/entityLink';
 import {
   sortZonesByReferenceTemperature,
   type ZoneTemperatureOrderSource,
 } from '../utils/thermalZoneOrdering';
 import PilotageActions from './PilotageActions';
 import styles from './PilotageToday.module.css';
-import SkeletonRows from './SkeletonRows';
-import TodayLocationCard, {
+import { EmptyState } from './states/EmptyState';
+import { InlineError } from './states/InlineError';
+import { LoadingState } from './states/LoadingBlock';
+import { StaleDataBanner } from './states/StaleDataBanner';
+import TodayLocationRow, {
   type TodayBox,
   type TodayLocation,
-} from './TodayLocationCard';
+  type ZoneThermalMonitoringSummary,
+} from './TodayLocationRow';
 
-const TODAY_PATH = '/api/overview/active-boxes/?today_only=1';
+const TODAY_PATH =
+  '/api/overview/active-boxes/?today_only=1&include_thermal_monitoring=1';
+
+type TodayThermalMonitoring = {
+  start: string;
+  end: string;
+  zones: Record<string, ZoneThermalMonitoringSummary>;
+};
 
 type TodayPayload = {
   reference_date: string;
   results: TodayBox[];
   next_planned_day: { date: string; count: number } | null;
+  thermal_monitoring?: TodayThermalMonitoring | null;
 };
-type TodayRead =
-  | { kind: 'loading' }
-  | { kind: 'error' }
-  | ({ kind: 'ready' } & TodayPayload);
+
+type LoadedToday = {
+  payload: TodayPayload;
+  updatedAt: Date;
+};
+
+type TodayRead = {
+  status: 'loading' | 'ready' | 'error';
+  loaded: LoadedToday | null;
+};
 
 type PilotageTodayProps = {
   activeOrganizationId: number;
-  onOpenBox: (id: number) => void;
+  onOpenBox?: (id: number) => void;
   onOpenBoxByCode: (code: string) => void;
   onOpenZone: (id: number) => void;
   onOpenPersonalJournal: () => void;
@@ -39,20 +56,32 @@ type PilotageTodayProps = {
   t: Translator;
 };
 
+function parseTimestampMs(value: string | undefined): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 function groupByLocation(
-  boxes: TodayBox[],
+  payload: TodayPayload,
   locale: string,
   zones: ZoneTemperatureOrderSource[],
-) {
+): TodayLocation[] {
+  const monitoringByZone = payload.thermal_monitoring?.zones ?? {};
+  const windowStartMs = parseTimestampMs(payload.thermal_monitoring?.start);
+  const windowEndMs = parseTimestampMs(payload.thermal_monitoring?.end);
   const groups = new Map<number | null, TodayLocation>();
-  for (const box of boxes) {
+  for (const box of payload.results) {
     const id = box.thermal_zone?.id ?? null;
-    const location = groups.get(id) ?? { zone: box.thermal_zone, boxes: [] };
+    const location = groups.get(id) ?? {
+      zone: box.thermal_zone,
+      boxes: [],
+      monitoring: id !== null ? (monitoringByZone[String(id)] ?? null) : null,
+      windowStartMs,
+      windowEndMs,
+    };
     location.boxes.push(box);
     groups.set(id, location);
-  }
-  for (const { boxes: rows } of groups.values()) {
-    rows.sort((a, b) => a.global_code.localeCompare(b.global_code, locale));
   }
 
   const zoneOrder = new Map(
@@ -80,22 +109,22 @@ function groupByLocation(
 }
 
 function TodayRecords({
-  onOpenBox,
   onOpenOverview,
   onOpenZone,
   zones,
   t,
-}: Pick<
-  PilotageTodayProps,
-  'onOpenBox' | 'onOpenOverview' | 'onOpenZone' | 'zones' | 't'
->) {
-  const [read, setRead] = useState<TodayRead>({ kind: 'loading' });
+}: Pick<PilotageTodayProps, 'onOpenOverview' | 'onOpenZone' | 'zones' | 't'>) {
+  const [read, setRead] = useState<TodayRead>({
+    status: 'loading',
+    loaded: null,
+  });
   const [attempt, setAttempt] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const locale = getLanguageLocale(t.language);
+  const payload = read.loaded?.payload ?? null;
   const groups = useMemo(
-    () =>
-      read.kind === 'ready' ? groupByLocation(read.results, locale, zones) : [],
-    [read, locale, zones],
+    () => (payload ? groupByLocation(payload, locale, zones) : []),
+    [payload, locale, zones],
   );
 
   // Home remounts on return from recording. Don't share an earlier in-flight GET.
@@ -105,12 +134,19 @@ function TodayRecords({
     void Promise.resolve().then(async () => {
       if (!current) return;
       try {
-        const payload = await apiGet<TodayPayload>(TODAY_PATH, {
+        const nextPayload = await apiGet<TodayPayload>(TODAY_PATH, {
           cache: 'no-store',
         });
-        if (current) setRead({ kind: 'ready', ...payload });
+        if (current) {
+          setRead({
+            status: 'ready',
+            loaded: { payload: nextPayload, updatedAt: new Date() },
+          });
+        }
       } catch {
-        if (current) setRead({ kind: 'error' });
+        if (current) {
+          setRead((prev) => ({ status: 'error', loaded: prev.loaded }));
+        }
       }
     });
     return () => {
@@ -118,88 +154,94 @@ function TodayRecords({
     };
   }, [attempt]);
 
+  function handleRetry() {
+    setRead((prev) => ({ status: 'loading', loaded: prev.loaded }));
+    setAttempt((value) => value + 1);
+  }
+
+  const nextPlannedLabel = payload?.next_planned_day
+    ? t(
+        payload.next_planned_day.count === 1
+          ? 'pilotageNextPlannedDayOne'
+          : 'pilotageNextPlannedDayMany',
+      )
+        .replace(
+          '{date}',
+          new Intl.DateTimeFormat(locale, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          }).format(new Date(`${payload.next_planned_day.date}T00:00:00Z`)),
+        )
+        .replace('{count}', String(payload.next_planned_day.count))
+    : null;
+
   return (
     <section className={styles.card} aria-labelledby="pilotage-day-heading">
       <header className={`${styles.header} section-title`}>
-        <h2 id="pilotage-day-heading">{t('pilotageRecordsHeading')}</h2>
-        {read.kind === 'ready' ? (
-          <time dateTime={read.reference_date}>
+        <h2 id="pilotage-day-heading" ref={headingRef} tabIndex={-1}>
+          {t('pilotageRecordsHeading')}
+        </h2>
+        {payload ? (
+          <time dateTime={payload.reference_date}>
             {new Intl.DateTimeFormat(locale, {
               dateStyle: 'medium',
               timeZone: 'UTC',
-            }).format(new Date(`${read.reference_date}T00:00:00Z`))}
+            }).format(new Date(`${payload.reference_date}T00:00:00Z`))}
           </time>
         ) : null}
       </header>
-      {read.kind === 'loading' ? (
-        <div className={styles.locations} role="status">
-          <span className="sr-only">{t('loading')}</span>
-          <div className={styles.locationSkeleton}>
-            <SkeletonRows count={3} />
-          </div>
-          <div className={styles.locationSkeleton}>
-            <SkeletonRows count={3} />
-          </div>
-        </div>
-      ) : read.kind === 'error' ? (
-        <div>
-          <p role="alert" className="inline-error">
-            {t('pilotageTodayError')}
-          </p>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => {
-              setRead({ kind: 'loading' });
-              setAttempt((value) => value + 1);
-            }}
-          >
-            {t('commonRetry')}
-          </button>
-        </div>
+
+      {read.loaded && read.status === 'error' ? (
+        <StaleDataBanner
+          updatedAt={read.loaded.updatedAt}
+          onRetry={handleRetry}
+          isRetrying={false}
+          locale={locale}
+          focusAfterRetryRef={headingRef}
+          t={t}
+        />
+      ) : null}
+
+      {!read.loaded && read.status === 'loading' ? (
+        <LoadingState label={t('loading')} shape="row" count={3} />
+      ) : !read.loaded && read.status === 'error' ? (
+        <InlineError
+          compact
+          title={t('pilotageRecordsHeading')}
+          message={t('pilotageTodayError')}
+          retryLabel={t('commonRetry')}
+          onRetry={handleRetry}
+          focusAfterRetryRef={headingRef}
+        />
       ) : groups.length ? (
-        <div className={styles.locations}>
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none.
+        <ul className={styles.rows} role="list">
           {groups.map((location) => (
-            <TodayLocationCard
-              key={location.zone?.id ?? 'unlocated'}
-              location={location}
-              onOpenBox={onOpenBox}
-              onOpenZone={onOpenZone}
-              t={t}
-            />
+            <li key={location.zone?.id ?? 'unlocated'}>
+              <TodayLocationRow
+                location={location}
+                onOpenZone={onOpenZone}
+                t={t}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <div>
-          <p className="muted compact-text">{t('pilotageTodayEmpty')}</p>
-          {read.next_planned_day ? (
-            <p className="muted compact-text">
-              <a
-                className="entity-link"
-                href="/overview"
-                onClick={(event) => followEntityLink(event, onOpenOverview)}
-              >
-                {t(
-                  read.next_planned_day.count === 1
-                    ? 'pilotageNextPlannedDayOne'
-                    : 'pilotageNextPlannedDayMany',
-                )
-                  .replace(
-                    '{date}',
-                    new Intl.DateTimeFormat(locale, {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'short',
-                      timeZone: 'UTC',
-                    }).format(
-                      new Date(`${read.next_planned_day.date}T00:00:00Z`),
-                    ),
-                  )
-                  .replace('{count}', String(read.next_planned_day.count))}
-              </a>
-            </p>
-          ) : null}
-        </div>
+        <EmptyState
+          compact
+          title={t('pilotageTodayEmpty')}
+          action={
+            nextPlannedLabel
+              ? {
+                  label: nextPlannedLabel,
+                  onClick: () => onOpenOverview(),
+                  variant: 'secondary',
+                }
+              : null
+          }
+        />
       )}
     </section>
   );
@@ -207,7 +249,6 @@ function TodayRecords({
 
 export default function PilotageToday({
   activeOrganizationId,
-  onOpenBox,
   onOpenBoxByCode,
   onOpenZone,
   onOpenOverview,
@@ -220,7 +261,6 @@ export default function PilotageToday({
     <div className={styles.today} data-layout={isTablet ? 'tablet' : 'desktop'}>
       <TodayRecords
         key={activeOrganizationId}
-        onOpenBox={onOpenBox}
         onOpenOverview={onOpenOverview}
         onOpenZone={onOpenZone}
         zones={zones}
