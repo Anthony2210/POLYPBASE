@@ -987,6 +987,16 @@ export const auditHistory = {
     en: '1 action',
     ja: '1件',
   },
+  auditJournalDayToday: {
+    fr: 'Aujourd’hui, {date}',
+    en: 'Today, {date}',
+    ja: '今日（{date}）',
+  },
+  auditJournalDayYesterday: {
+    fr: 'Hier, {date}',
+    en: 'Yesterday, {date}',
+    ja: '昨日（{date}）',
+  },
   auditJournalErrorTitle: {
     fr: 'Impossible de charger le journal.',
     en: 'Unable to load the journal.',
@@ -1037,6 +1047,21 @@ export const auditHistory = {
     en: 'Box, former code, species, location, or note',
     ja: '容器、旧コード、種、設置場所、メモ',
   },
+  auditJournalPersonalSubtitle: {
+    fr: 'Toutes vos actions, {organization}',
+    en: 'All your actions, {organization}',
+    ja: '{organization}でのすべての操作',
+  },
+  auditJournalPersonalSubtitleFallback: {
+    fr: 'Toutes vos actions',
+    en: 'All your actions',
+    ja: 'すべての操作',
+  },
+  auditJournalPersonalTitle: {
+    fr: 'Mon journal',
+    en: 'My journal',
+    ja: 'マイ履歴',
+  },
   auditJournalRefreshing: {
     fr: 'Actualisation du journal',
     en: 'Refreshing journal',
@@ -1056,6 +1081,26 @@ export const auditHistory = {
     fr: 'Raccourcis',
     en: 'Shortcuts',
     ja: 'クイック選択',
+  },
+  auditJournalSummaryRangeMany: {
+    fr: '{count} actions du {from} au {to}',
+    en: '{count} actions from {from} to {to}',
+    ja: '{from}〜{to}の操作：{count}件',
+  },
+  auditJournalSummaryRangeOne: {
+    fr: '1 action du {from} au {to}',
+    en: '1 action from {from} to {to}',
+    ja: '{from}〜{to}の操作：1件',
+  },
+  auditJournalSummarySingleDayMany: {
+    fr: '{count} actions le {date}',
+    en: '{count} actions on {date}',
+    ja: '{date}の操作：{count}件',
+  },
+  auditJournalSummarySingleDayOne: {
+    fr: '1 action le {date}',
+    en: '1 action on {date}',
+    ja: '{date}の操作：1件',
   },
   auditJournalTitle: {
     fr: 'Journal',
