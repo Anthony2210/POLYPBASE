@@ -9,6 +9,8 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlsafe_base64_encode
 
+from apps.audit.models import AuditLog
+
 
 @override_settings(EMAIL_DELIVERY_ENABLED=True)
 class ProfilePasswordTests(TestCase):
@@ -33,6 +35,7 @@ class ProfilePasswordTests(TestCase):
                 204,
             )
             queue.assert_called_once_with(self.user.email, account_id=self.user.pk)
+            self.assert_security_audit("password_link_requested")
             self.assertEqual(
                 Client()
                 .post(reverse("api_password_reset_request"), {"email": self.user.email})
@@ -56,6 +59,9 @@ class ProfilePasswordTests(TestCase):
         self.assertEqual(response["Retry-After"], "60")
         with self.settings(EMAIL_DELIVERY_ENABLED=False):
             self.assertEqual(self.client.post(self.link_url).status_code, 503)
+        self.assertFalse(
+            AuditLog.objects.filter(user=self.user, object_type="account").exists()
+        )
 
     def confirm(self, client, token):
         return client.post(
@@ -93,6 +99,16 @@ class ProfilePasswordTests(TestCase):
         self.assertEqual(self.client.get(reverse("api_profile")).status_code, 200)
         self.assertEqual(unrelated.get(reverse("api_profile")).status_code, 200)
         self.assertEqual(self.confirm(Client(), token).status_code, 400)
+        self.assert_security_audit("password_reset")
+
+    def assert_security_audit(self, code):
+        audit = AuditLog.objects.get(user=self.user, object_type="account")
+        self.assertIsNone(audit.organization_id)
+        self.assertEqual(audit.object_id, "")
+        self.assertEqual(
+            audit.metadata,
+            {"catalogue_action": {"code": code, "fact_schema_version": 1, "facts": {}}},
+        )
 
     def test_expired_token_is_rejected_without_closing_sessions(self):
         with patch.object(

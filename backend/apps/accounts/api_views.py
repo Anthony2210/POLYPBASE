@@ -60,6 +60,7 @@ from apps.audit.services import (
     serialize_business_details,
     serialize_personal_audit_log,
 )
+from apps.audit.writer import write_account_security_action
 from apps.audit.zone_projection import project_audit_zone_visibility
 from apps.organizations.models import Organization
 
@@ -80,7 +81,7 @@ from .serializers import (
     UserProfileSerializer,
     available_interface_languages,
 )
-from .session_control import owns_session, revoke_other_sessions, valid_session
+from .session_control import has_live_session, owns_session, revoke_other_sessions
 from .throttling import (
     PASSWORD_RESET_ACCOUNT_SCOPE,
     PASSWORD_RESET_IP_SCOPE,
@@ -362,9 +363,12 @@ class ProfilePasswordLinkAPIView(APIView):
     """Request a reset link for the authenticated account's own address."""
 
     def post(self, request):
-        return PasswordResetRequestAPIView._request_link(
+        response = PasswordResetRequestAPIView._request_link(
             request, normalize_email(request.user.email), account_id=request.user.pk
         )
+        if response.status_code == status.HTTP_204_NO_CONTENT:
+            write_account_security_action("password_link_requested", actor=request.user)
+        return response
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -380,6 +384,7 @@ class PasswordResetConfirmAPIView(APIView):
     def get(self, request):
         return Response({"detail": "CSRF cookie set."})
 
+    @sensitive_variables()
     def post(self, request):
         uid = str(request.data.get("uid", ""))
         token = str(request.data.get("token", ""))
@@ -405,7 +410,9 @@ class PasswordResetConfirmAPIView(APIView):
                 return self._invalid_link()
             if not token.startswith(INVITATION_TOKEN_PREFIX):
                 current = request.session
-                keep_current = valid_session(current, user)
+                keep_current = owns_session(current, user) and has_live_session(
+                    user, current.session_key
+                )
                 revoke_other_sessions(
                     user, current.session_key if keep_current else None
                 )
@@ -424,13 +431,7 @@ class PasswordResetConfirmAPIView(APIView):
 
             # Saving the new password changes the hash the token is derived from, so
             # the link stops working here: it can only be used once.
-            AuditLog.objects.create(
-                user=user,
-                action=AuditLog.Action.UPDATE,
-                object_type="account",
-                object_id=user.get_username(),
-                description="Password reset from the login page",
-            )
+            write_account_security_action("password_reset", actor=user)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -206,6 +206,8 @@ class ProfilePreferencesAPITests(APITestCase):
 class ProfilePreferencesMigrationTests(TransactionTestCase):
     def test_migration_0011_forward_and_reverse_preserves_existing_preferences(self):
         executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
         old_target = [("accounts", "0010_authenticationthrottle_reserved_count")]
         new_target = [("accounts", "0011_userpreference_profile_preferences")]
 

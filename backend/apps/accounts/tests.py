@@ -1484,12 +1484,12 @@ class PasswordResetTests(TestCase):
             AuditLog.objects.filter(
                 user=self.user,
                 object_type="account",
-                object_id="biologiste",
+                metadata__catalogue_action__code="password_reset",
             ).exists()
         )
 
     @patch(
-        "apps.accounts.api_views.AuditLog.objects.create",
+        "apps.audit.writer.AuditLog.objects.create",
         side_effect=RuntimeError("Audit log unavailable"),
     )
     def test_audit_failure_rolls_back_password_reset(self, _create_audit_log):

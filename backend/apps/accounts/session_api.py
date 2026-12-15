@@ -2,10 +2,10 @@
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
-from django.contrib.sessions.models import Session
+
 from django.db import transaction
 from django.http import Http404
-from django.utils import timezone
+
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -13,12 +13,14 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.writer import write_account_security_action
+
 from .api_views import _too_many_attempts, normalize_email
 from .session_control import (
+    has_live_session,
     list_sessions,
     revoke_other_sessions,
     revoke_session,
-    valid_session,
 )
 from .throttling import finish_password_attempt, get_client_ip, reserve_password_attempt
 
@@ -67,21 +69,23 @@ class ProfileSessionCloseAPIView(APIView):
                 .first()
             )
             current_key = request.session.session_key
-            current = Session.objects.filter(
-                pk=current_key, expire_date__gt=timezone.now()
-            ).first()
+
             # A password change or another revocation may have won the race
             # since this request originally authenticated and checked its password.
             if (
                 locked is None
                 or locked.password != user.password
-                or current is None
-                or not valid_session(current.get_decoded(), locked)
+                or not has_live_session(locked, current_key)
             ):
                 raise Http404
 
             if session_id is None:
-                revoke_other_sessions(locked, current_key)
-            elif not revoke_session(locked, current_key, session_id):
+                if revoke_other_sessions(locked, current_key):
+                    write_account_security_action(
+                        "other_account_sessions_closed", actor=locked
+                    )
+            elif revoke_session(locked, current_key, session_id):
+                write_account_security_action("account_session_closed", actor=locked)
+            else:
                 raise Http404
         return Response(status=status.HTTP_204_NO_CONTENT)

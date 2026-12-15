@@ -1001,6 +1001,8 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
 
     def test_no_apply_route_and_existing_http_code_paths_stay_immutable(self):
         self.client.force_login(self.admin)
+        # Initialize session activity before snapshotting all database rows.
+        self.assertEqual(self.client.get(reverse("api_profile")).status_code, 200)
         preference = UserPreference.objects.get(user=self.admin)
         session = self.client.session
         session["interface_language"] = preference.interface_language

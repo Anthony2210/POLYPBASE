@@ -37,6 +37,11 @@ export const auditHistory = {
     ja: '役職：{role}',
   },
   auditAccountStatus: { fr: 'Compte', en: 'Account', ja: 'アカウント' },
+  auditActionAccountSessionClosedText: {
+    fr: 'Session fermée',
+    en: 'Session closed',
+    ja: 'セッションを終了しました',
+  },
   auditActionArchive: {
     fr: 'Archivage enregistré',
     en: 'Archiving saved',
@@ -483,6 +488,16 @@ export const auditHistory = {
     fr: 'Visibilité dans l’équipe modifiée pour {person}',
     en: 'Team visibility updated for {person}',
     ja: 'チーム一覧での{person}の表示設定を変更しました',
+  },
+  auditActionOtherAccountSessionsClosedText: {
+    fr: 'Autres sessions fermées',
+    en: 'Other sessions closed',
+    ja: '他のセッションを終了しました',
+  },
+  auditActionPasswordLinkRequestedText: {
+    fr: 'Lien de changement de mot de passe demandé',
+    en: 'Password change link requested',
+    ja: 'パスワード変更リンクをリクエストしました',
   },
   auditActionPasswordResetText: {
     fr: 'Mot de passe réinitialisé',

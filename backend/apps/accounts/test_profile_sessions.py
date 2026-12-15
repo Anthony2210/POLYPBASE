@@ -1,10 +1,13 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+
+from apps.audit.models import AuditLog
 
 
 class ProfileSessionsTests(TestCase):
@@ -83,6 +86,7 @@ class ProfileSessionsTests(TestCase):
             self.foreign_session.get(reverse("api_profile")).status_code, 200
         )
         self.assertEqual([row["id"] for row in self.list()], [current["id"]])
+        self.assert_security_audit("account_session_closed")
 
     def test_bulk_close_preserves_the_requesting_session_and_other_accounts(self):
         third = Client()
@@ -102,6 +106,27 @@ class ProfileSessionsTests(TestCase):
         self.assertEqual(
             self.foreign_session.get(reverse("api_profile")).status_code, 200
         )
+        self.assert_security_audit("other_account_sessions_closed")
+
+    def assert_security_audit(self, code):
+        audit = AuditLog.objects.get(user=self.user, object_type="account")
+        self.assertIsNone(audit.organization_id)
+        self.assertEqual(audit.object_id, "")
+        self.assertEqual(
+            audit.metadata,
+            {"catalogue_action": {"code": code, "fact_schema_version": 1, "facts": {}}},
+        )
+
+    def test_audit_failure_rolls_back_revocation(self):
+        target = self.list()[1]
+        key = self.other_session.session.session_key
+        with patch(
+            "apps.accounts.session_api.write_account_security_action",
+            side_effect=RuntimeError("audit unavailable"),
+        ):
+            with self.assertRaisesMessage(RuntimeError, "audit unavailable"):
+                self.close(target["id"])
+        self.assertTrue(Session.objects.filter(pk=key).exists())
 
     @override_settings(AUTH_LOGIN_CLIENT_MAX_FAILURES=2, AUTH_LOGIN_IP_MAX_FAILURES=10)
     def test_failed_confirmation_and_login_share_the_failure_budget(self):

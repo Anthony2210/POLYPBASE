@@ -25,6 +25,11 @@ def valid_session(data, user):
     )
 
 
+def has_live_session(user, key):
+    row = Session.objects.filter(pk=key, expire_date__gt=timezone.now()).first()
+    return row is not None and valid_session(row.get_decoded(), user)
+
+
 def account_sessions(user):
     """Yield the account's live session rows, including untracked pre-deploy sessions."""
     candidates = (
