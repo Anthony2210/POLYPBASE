@@ -1082,6 +1082,33 @@
       }
     },
     {
+      "id": "temperature-deviation",
+      "domain": "measurements",
+      "fr": "Écart",
+      "en": "Deviation",
+      "ja": "差",
+      "context": "The absolute difference between a location's 4-hour mean temperature and its target, rounded to one decimal as displayed.",
+      "usage": "Write Deviation from target when the subject must be explicit. A deviation is a measured fact, never an alert.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "1dc71ab0562f02959f079d0af5879ee82b6911fb10836777498aa684c9315357",
+          "text_sha256": "1dc71ab0562f02959f079d0af5879ee82b6911fb10836777498aa684c9315357"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "1dc71ab0562f02959f079d0af5879ee82b6911fb10836777498aa684c9315357",
+          "text_sha256": "f0c8b4eafda7f65861ea228a76429119a3043e4240c5c58bd070bbc277205b59"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "f0c8b4eafda7f65861ea228a76429119a3043e4240c5c58bd070bbc277205b59",
+          "text_sha256": "fc73c01de16319f749ffea76e854a062313f2c816e557728e57c1a20c3e3428c"
+        }
+      }
+    },
+    {
       "id": "temperature-deviation-threshold",
       "domain": "measurements",
       "fr": "Seuil",

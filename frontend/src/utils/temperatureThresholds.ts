@@ -37,6 +37,11 @@ export type ThresholdParseResult =
 
 // Stored as three digits with one decimal place.
 export const MAX_THRESHOLD_C = '99.9';
+// Same defaults as Organization in Django, shown in the settings note.
+export const DEFAULT_THRESHOLDS_C: Record<ThresholdField, string> = {
+  temperature_watch_threshold_c: '0.5',
+  temperature_out_threshold_c: '1.5',
+};
 const NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 export const THRESHOLD_ERROR_KEYS: Record<ThresholdErrorCode, TranslationKey> =
@@ -134,6 +139,12 @@ export function parseThresholdDraft(
       temperature_out_threshold_c: formatTenths(out),
     },
   };
+}
+
+/** One valid threshold in API format ("1,5" -> "1.5"), or null. */
+export function parseThresholdValue(text: string): string | null {
+  const tenths = parseTenths(text);
+  return typeof tenths === 'number' ? formatTenths(tenths) : null;
 }
 
 function formatTenths(tenths: number) {

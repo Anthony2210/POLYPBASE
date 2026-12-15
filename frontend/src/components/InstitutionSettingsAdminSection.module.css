@@ -1,16 +1,27 @@
 @layer components {
   .section {
-    display: grid;
-    gap: var(--space-3);
-    max-inline-size: 640px;
+    max-inline-size: 720px;
     padding-block-start: var(--space-4);
   }
 
+  .form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* Title and Save on one line, as the other Administration toolbars. */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  /* Same visible section title as Sending and receiving. */
   .title {
     margin: 0;
-    color: var(--color-ink);
     font-size: var(--font-size-ui-100);
-    font-weight: var(--font-weight-semibold-strong);
+    font-style: italic;
   }
 
   .help {
@@ -20,53 +31,14 @@
     line-height: var(--line-height-prose);
   }
 
-  .form {
-    display: grid;
-    gap: var(--space-4);
-  }
-
   .fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
     margin: 0;
     padding: 0;
     border: 0;
     min-inline-size: 0;
   }
 
-  .field {
-    display: grid;
-    gap: var(--space-1);
-    align-content: start;
-    min-inline-size: 0;
-  }
-
-  .preview {
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-subtle);
-  }
-
-  .previewTitle {
-    margin: 0;
-    color: var(--color-ink-soft);
-    font-size: var(--font-size-ui-080);
-    font-weight: var(--font-weight-semibold-strong);
-  }
-
-  .previewUnavailable {
-    margin: 0;
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-086);
-  }
-
   .levels {
-    display: grid;
-    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -74,20 +46,18 @@
 
   .level {
     display: grid;
-    grid-template-columns: auto minmax(7rem, auto) 1fr;
+    grid-template-columns: 8rem minmax(0, 1fr) 6rem;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-4);
+    padding-block: var(--space-3);
     font-size: var(--font-size-ui-086);
   }
 
-  .levelMark {
-    inline-size: var(--space-3);
-    block-size: var(--space-3);
-    border-radius: var(--radius-circle);
-    background: var(--temperature-level-color);
+  .level + .level {
+    border-block-start: 1px solid var(--color-line);
   }
 
-  /* Fixed product colors: never configurable, always next to the level name. */
+  /* Fixed product colors: never configurable, always on the level name. */
   .levelNormal {
     --temperature-level-color: var(--color-data-temperature-normal);
   }
@@ -101,16 +71,53 @@
   }
 
   .levelName {
-    color: var(--color-ink);
+    color: var(--temperature-level-color);
     font-weight: var(--font-weight-semibold-strong);
   }
 
-  .levelRange {
-    color: var(--color-ink-soft);
+  .control {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
   }
 
-  .actions {
+  .rule {
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-ink);
+  }
+
+  .input {
+    inline-size: 5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .curve {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    overflow: visible;
+  }
+
+  .setpoint {
+    stroke: var(--color-ink-soft);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+
+  .curveLine {
+    fill: none;
+    stroke: var(--temperature-level-color);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    line-height: var(--line-height-prose);
   }
 }

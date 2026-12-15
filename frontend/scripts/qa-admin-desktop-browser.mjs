@@ -300,7 +300,7 @@ async function readyPanel(page, section, count) {
     'box-inventory': count ? 'QA-BOX-10' : 'Aucune boîte dans l’inventaire',
     transfers: 'Aucune proposition de don',
     history: 'Aucune action enregistrée.',
-    settings: 'Seuils d’écart de température',
+    settings: 'Écart à la consigne',
   }[section.path];
   if (readyText) await panel.getByText(readyText, exact).waitFor();
   else

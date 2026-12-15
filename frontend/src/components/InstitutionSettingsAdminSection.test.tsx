@@ -32,9 +32,11 @@ function renderSection(language: 'fr' | 'en' = 'fr') {
   ));
 }
 
-function previewRows() {
-  const preview = screen.getByRole('region', { name: 'Aperçu des niveaux' });
-  return within(preview)
+const NORMAL_FR = 'Normal Écart jusqu’à °C';
+const WATCH_FR = 'À surveiller Écart jusqu’à °C';
+
+function levelRows() {
+  return screen
     .getAllByRole('listitem')
     .map((row) => [row.getAttribute('data-level'), row.textContent]);
 }
@@ -47,47 +49,78 @@ describe('InstitutionSettingsAdminSection', () => {
 
   it('shows both thresholds and the three fixed levels with their names', async () => {
     renderSection();
-    expect(await screen.findByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
+    expect(await screen.findByLabelText(NORMAL_FR)).toHaveProperty(
       'value',
       '0,5',
     );
-    expect(screen.getByLabelText('À surveiller jusqu’à (°C)')).toHaveProperty(
-      'value',
-      '1,5',
-    );
+    expect(screen.getByLabelText(WATCH_FR)).toHaveProperty('value', '1,5');
     expect(apiGet).toHaveBeenCalledWith('/api/institution/settings/');
-    expect(previewRows()).toEqual([
-      ['normal', 'NormalÉcart jusqu’à 0,5 °C'],
-      ['watch', 'À surveillerÉcart de plus de 0,5 °C, jusqu’à 1,5 °C'],
-      ['out', 'Hors limiteÉcart de plus de 1,5 °C'],
+    expect(levelRows()).toEqual([
+      ['normal', 'NormalÉcart jusqu’à°C'],
+      ['watch', 'À surveillerÉcart jusqu’à°C'],
+      ['out', 'Hors limiteAu-delà de 1,5 °C'],
     ]);
+    expect(
+      screen.getByRole('heading', { name: 'Écart à la consigne', level: 3 }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Comparé à la moyenne des 4 dernières heures de chaque emplacement. Ces seuils colorent la courbe et l’écart sur l’accueil, pour toute la structure. Les couleurs sont fixes.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Par défaut : 0,5 °C et 1,5 °C. Le second seuil doit être plus grand que le premier. Le nom du niveau est toujours écrit à côté de l’écart. Chaque modification est inscrite dans l’Historique.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Aperçu des niveaux' })).toBe(
+      null,
+    );
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
       'disabled',
       true,
     );
   });
 
-  it('updates the preview live and explains invalid values', async () => {
+  it('puts Save next to the title and draws one example curve per level', async () => {
+    const { container } = renderSection();
+    await screen.findByLabelText(NORMAL_FR);
+    const title = screen.getByRole('heading', { name: 'Écart à la consigne' });
+    expect(title.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Enregistrer' }),
+    );
+    for (const row of screen.getAllByRole('listitem')) {
+      const curve = row.querySelector('svg[aria-hidden="true"]');
+      expect(curve?.querySelectorAll('line')).toHaveLength(1);
+      expect(curve?.querySelectorAll('path')).toHaveLength(1);
+    }
+    expect(container.querySelectorAll('svg')).toHaveLength(3);
+  });
+
+  it('updates the out limit live and explains invalid values under their field', async () => {
     const user = userEvent.setup();
     renderSection();
-    const watch = await screen.findByLabelText('Normal jusqu’à (°C)');
-    const out = screen.getByLabelText('À surveiller jusqu’à (°C)');
+    const watch = await screen.findByLabelText(NORMAL_FR);
+    const out = screen.getByLabelText(WATCH_FR);
 
     await user.clear(out);
-    await user.type(out, '2,5');
-    expect(previewRows()[2]).toEqual([
+    await user.type(out, '2.5');
+    expect(levelRows()[2]).toEqual(['out', 'Hors limiteAu-delà de 2,5 °C']);
+    await user.clear(out);
+    expect(levelRows()[2]).toEqual([
       'out',
-      'Hors limiteÉcart de plus de 2,5 °C',
+      'Hors limiteAu-delà du second seuil',
     ]);
+    await user.type(out, '2,5');
 
     await user.clear(watch);
     await user.type(watch, '0');
     await user.tab();
-    expect(screen.getByText('Saisir une valeur supérieure à 0.')).toBeTruthy();
+    const error = screen.getByText('Saisir une valeur supérieure à 0.');
     expect(watch.getAttribute('aria-invalid')).toBe('true');
-    expect(
-      screen.getByText('Corrigez les seuils pour afficher l’aperçu.'),
-    ).toBeTruthy();
+    expect(watch.getAttribute('aria-describedby')).toBe(error.id);
+    expect(watch.closest('li')?.contains(error)).toBe(true);
+    expect(levelRows()[2]).toEqual(['out', 'Hors limiteAu-delà de 2,5 °C']);
 
     await user.clear(watch);
     await user.type(watch, '0.55');
@@ -96,11 +129,10 @@ describe('InstitutionSettingsAdminSection', () => {
     await user.clear(watch);
     await user.type(watch, '3');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(
-      screen.getByText(
-        'Saisir une valeur supérieure à celle du niveau Normal.',
-      ),
-    ).toBeTruthy();
+    const orderError = screen.getByText(
+      'Saisir une valeur supérieure à celle du niveau Normal.',
+    );
+    expect(out.closest('li')?.contains(orderError)).toBe(true);
     expect(apiPut).not.toHaveBeenCalled();
   });
 
@@ -109,7 +141,7 @@ describe('InstitutionSettingsAdminSection', () => {
     let resolve: (value: unknown) => void = () => {};
     apiPut.mockReturnValue(new Promise((done) => (resolve = done)));
     renderSection();
-    const watch = await screen.findByLabelText('Normal jusqu’à (°C)');
+    const watch = await screen.findByLabelText(NORMAL_FR);
     await user.clear(watch);
     await user.type(watch, '0,8');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -124,10 +156,7 @@ describe('InstitutionSettingsAdminSection', () => {
 
     resolve({ ...SETTINGS, temperature_watch_threshold_c: '0.8' });
     expect(await screen.findByText('Seuils enregistrés.')).toBeTruthy();
-    expect(screen.getByLabelText('Normal jusqu’à (°C)')).toHaveProperty(
-      'value',
-      '0,8',
-    );
+    expect(screen.getByLabelText(NORMAL_FR)).toHaveProperty('value', '0,8');
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
       'disabled',
       true,
@@ -143,7 +172,7 @@ describe('InstitutionSettingsAdminSection', () => {
         temperature_out_threshold_c: '2.0',
       });
     renderSection();
-    const out = await screen.findByLabelText('À surveiller jusqu’à (°C)');
+    const out = await screen.findByLabelText(WATCH_FR);
     await user.clear(out);
     await user.type(out, '2');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -173,7 +202,7 @@ describe('InstitutionSettingsAdminSection', () => {
       )
       .mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     renderSection();
-    const out = await screen.findByLabelText('À surveiller jusqu’à (°C)');
+    const out = await screen.findByLabelText(WATCH_FR);
     await user.clear(out);
     await user.type(out, '3');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -192,16 +221,15 @@ describe('InstitutionSettingsAdminSection', () => {
 
   it('shows English decimals with a dot', async () => {
     renderSection('en');
-    expect(await screen.findByLabelText('Normal up to (°C)')).toHaveProperty(
-      'value',
-      '0.5',
-    );
+    expect(
+      await screen.findByLabelText('Normal Deviation up to °C'),
+    ).toHaveProperty('value', '0.5');
   });
 
   it('is read-only when the server does not grant editing', async () => {
     apiGet.mockResolvedValue({ ...SETTINGS, can_edit: false });
     renderSection('en');
-    const watch = await screen.findByLabelText('Normal up to (°C)');
+    const watch = await screen.findByLabelText('Normal Deviation up to °C');
     expect(watch.matches(':disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
       'disabled',
@@ -220,6 +248,6 @@ describe('InstitutionSettingsAdminSection', () => {
     expect(within(alert).getByText('Seuils indisponibles')).toBeTruthy();
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
     await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
-    expect(await screen.findByLabelText('Normal jusqu’à (°C)')).toBeTruthy();
+    expect(await screen.findByLabelText(NORMAL_FR)).toBeTruthy();
   });
 });

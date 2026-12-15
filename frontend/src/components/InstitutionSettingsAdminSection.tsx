@@ -6,11 +6,13 @@ import { fillTemplate } from '../utils/auditPresentation';
 import { createOneDecimalFormatter } from '../utils/environmentFormat';
 import {
   buildThresholdDraft,
+  DEFAULT_THRESHOLDS_C,
   getThresholdApiErrors,
   INSTITUTION_SETTINGS_PATH,
   type InstitutionSettings,
   MAX_THRESHOLD_C,
   parseThresholdDraft,
+  parseThresholdValue,
   TEMPERATURE_LEVEL_KEYS,
   type TemperatureLevel,
   THRESHOLD_ERROR_KEYS,
@@ -22,15 +24,28 @@ import {
 import styles from './InstitutionSettingsAdminSection.module.css';
 import { InlineError, LoadingState } from './states';
 
-const FIELD_LABEL_KEYS = {
-  temperature_watch_threshold_c: 'institutionSettingsWatchThresholdLabel',
-  temperature_out_threshold_c: 'institutionSettingsOutThresholdLabel',
-} as const;
+/** Each level row, with the threshold that closes it (none for Out). */
+const LEVEL_ROWS: ReadonlyArray<{
+  level: TemperatureLevel;
+  field: ThresholdField | null;
+}> = [
+  { level: 'normal', field: 'temperature_watch_threshold_c' },
+  { level: 'watch', field: 'temperature_out_threshold_c' },
+  { level: 'out', field: null },
+];
 
 const LEVEL_CLASS: Record<TemperatureLevel, string> = {
   normal: styles.levelNormal,
   watch: styles.levelWatch,
   out: styles.levelOut,
+};
+
+// Illustrative curves only: they show how far each level strays from the
+// dashed setpoint, never real readings.
+const EXAMPLE_CURVES: Record<TemperatureLevel, string> = {
+  normal: 'M2 14 C 12 11, 22 17, 34 14 S 56 11, 68 14 S 86 16, 94 13',
+  watch: 'M2 14 C 12 11, 22 9, 34 10 S 56 6, 68 8 S 86 9, 94 7',
+  out: 'M2 14 C 12 10, 22 6, 34 5 S 56 2, 68 3 S 86 2, 94 2',
 };
 
 type ThresholdValues = Record<ThresholdField, string>;
@@ -40,16 +55,34 @@ function fieldId(field: ThresholdField) {
   return `institution-settings-${field}`;
 }
 
+function levelId(level: TemperatureLevel) {
+  return `institution-settings-level-${level}`;
+}
+
 function sameValues(values: ThresholdValues, settings: InstitutionSettings) {
   return THRESHOLD_FIELDS.every(
     (field) => Number(values[field]) === Number(settings[field]),
   );
 }
 
+function ExampleCurve({ level }: { level: TemperatureLevel }) {
+  return (
+    <svg
+      className={styles.curve}
+      viewBox="0 0 96 28"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <line className={styles.setpoint} x1="0" x2="96" y1="14" y2="14" />
+      <path className={styles.curveLine} d={EXAMPLE_CURVES[level]} />
+    </svg>
+  );
+}
+
 /**
  * Administration tab for the active institution's temperature thresholds.
  * Django authorizes and validates every save; this form mirrors its rules
- * only to show errors and the level preview while typing.
+ * only to show errors while typing.
  */
 export default function InstitutionSettingsAdminSection({
   language,
@@ -102,10 +135,12 @@ export default function InstitutionSettingsAdminSection({
   }, [loadVersion]);
 
   const formatter = createOneDecimalFormatter(locale);
+  const formatC = (value: string) => formatter.format(Number(value));
   const parsed = draft ? parseThresholdDraft(draft) : null;
   const clientErrors: ThresholdErrors =
     parsed && !parsed.ok ? parsed.errors : {};
   const canEdit = settings?.can_edit === true;
+  const isLoaded = !!settings && !!draft;
   const isUnchanged =
     !!settings && !!parsed?.ok && sameValues(parsed.values, settings);
 
@@ -114,7 +149,7 @@ export default function InstitutionSettingsAdminSection({
       serverErrors[field] ?? (touched.has(field) ? clientErrors[field] : null);
     if (!code) return null;
     return fillTemplate(t(THRESHOLD_ERROR_KEYS[code]), {
-      max: formatter.format(Number(MAX_THRESHOLD_C)),
+      max: formatC(MAX_THRESHOLD_C),
     });
   }
 
@@ -175,49 +210,96 @@ export default function InstitutionSettingsAdminSection({
     void save(parsed.values);
   }
 
-  function renderPreview() {
-    if (!parsed?.ok) {
+  function renderThresholdInput(
+    level: TemperatureLevel,
+    field: ThresholdField,
+    values: ThresholdDraft,
+  ) {
+    const message = fieldErrorMessage(field);
+    const prefixId = `${fieldId(field)}-prefix`;
+    const unitId = `${fieldId(field)}-unit`;
+    return (
+      <div className={styles.control}>
+        <span className={styles.rule}>
+          <span id={prefixId}>{t('institutionSettingsDeviationUpTo')}</span>
+          <input
+            className={styles.input}
+            id={fieldId(field)}
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={values[field]}
+            aria-labelledby={`${levelId(level)} ${prefixId} ${unitId}`}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? `${fieldId(field)}-error` : undefined}
+            onChange={(event) => updateField(field, event.target.value)}
+            onBlur={() => markTouched(field)}
+          />
+          <span id={unitId}>°C</span>
+        </span>
+        {message ? (
+          <small className="member-field-error" id={`${fieldId(field)}-error`}>
+            {message}
+          </small>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderOutRule(values: ThresholdDraft) {
+    const out = parseThresholdValue(values.temperature_out_threshold_c);
+    return (
+      <div className={styles.control}>
+        <span className={styles.rule}>
+          {out === null
+            ? t('institutionSettingsOutBeyondUnset')
+            : fillTemplate(t('institutionSettingsOutBeyond'), {
+                value: formatC(out),
+              })}
+        </span>
+      </div>
+    );
+  }
+
+  function renderBody() {
+    if (loadFailed) {
       return (
-        <p className={styles.previewUnavailable}>
-          {t('institutionSettingsPreviewUnavailable')}
-        </p>
+        <InlineError
+          title={t('institutionSettingsLoadErrorTitle')}
+          message={t('institutionSettingsLoadErrorText')}
+          retryLabel={t('commonRetry')}
+          onRetry={() => setLoadVersion((version) => version + 1)}
+          focusAfterRetryRef={headingRef}
+        />
       );
     }
-    const watch = formatter.format(
-      Number(parsed.values.temperature_watch_threshold_c),
-    );
-    const out = formatter.format(
-      Number(parsed.values.temperature_out_threshold_c),
-    );
-    const ranges: Array<[TemperatureLevel, string]> = [
-      [
-        'normal',
-        fillTemplate(t('institutionSettingsPreviewNormal'), { value: watch }),
-      ],
-      [
-        'watch',
-        fillTemplate(t('institutionSettingsPreviewWatch'), {
-          min: watch,
-          max: out,
-        }),
-      ],
-      ['out', fillTemplate(t('institutionSettingsPreviewOut'), { value: out })],
-    ];
+    if (!draft) {
+      return <LoadingState label={t('loading')} shape="row" count={3} />;
+    }
     return (
-      <ul className={styles.levels}>
-        {ranges.map(([level, range]) => (
-          <li key={level} className={styles.level} data-level={level}>
-            <span
-              className={`${styles.levelMark} ${LEVEL_CLASS[level]}`}
-              aria-hidden="true"
-            />
-            <strong className={styles.levelName}>
-              {t(TEMPERATURE_LEVEL_KEYS[level])}
-            </strong>
-            <span className={styles.levelRange}>{range}</span>
-          </li>
-        ))}
-      </ul>
+      <fieldset
+        className={styles.fields}
+        disabled={isSaving || !canEdit}
+        aria-describedby="institution-settings-help"
+      >
+        <ul className={styles.levels}>
+          {LEVEL_ROWS.map(({ level, field }) => (
+            <li
+              key={level}
+              className={`${styles.level} ${LEVEL_CLASS[level]}`}
+              data-level={level}
+            >
+              <strong className={styles.levelName} id={levelId(level)}>
+                {t(TEMPERATURE_LEVEL_KEYS[level])}
+              </strong>
+              {field
+                ? renderThresholdInput(level, field, draft)
+                : renderOutRule(draft)}
+              <ExampleCurve level={level} />
+            </li>
+          ))}
+        </ul>
+      </fieldset>
     );
   }
 
@@ -230,114 +312,59 @@ export default function InstitutionSettingsAdminSection({
       <h2 className="sr-only" id="admin-institution-settings-title">
         {t('adminTabInstitutionSettings')}
       </h2>
-      <h3
-        className={styles.title}
-        id="institution-settings-title"
-        ref={headingRef}
-        tabIndex={-1}
-      >
-        {t('institutionSettingsThresholdsTitle')}
-      </h3>
-      <p className={styles.help} id="institution-settings-help">
-        {t('institutionSettingsThresholdsHelp')}
-      </p>
-
-      {loadFailed ? (
-        <InlineError
-          title={t('institutionSettingsLoadErrorTitle')}
-          message={t('institutionSettingsLoadErrorText')}
-          retryLabel={t('commonRetry')}
-          onRetry={() => setLoadVersion((version) => version + 1)}
-          focusAfterRetryRef={headingRef}
-        />
-      ) : !settings || !draft ? (
-        <LoadingState label={t('loading')} shape="control" count={2} />
-      ) : (
-        <form className={styles.form} noValidate onSubmit={handleSubmit}>
-          <fieldset
-            className={styles.fields}
-            disabled={isSaving || !canEdit}
-            aria-describedby="institution-settings-help"
+      <form className={styles.form} noValidate onSubmit={handleSubmit}>
+        <div className={styles.header}>
+          <h3
+            className={styles.title}
+            id="institution-settings-title"
+            ref={headingRef}
+            tabIndex={-1}
           >
-            {THRESHOLD_FIELDS.map((field) => {
-              const message = fieldErrorMessage(field);
-              return (
-                <div className={styles.field} key={field}>
-                  <label htmlFor={fieldId(field)}>
-                    {t(FIELD_LABEL_KEYS[field])}
-                  </label>
-                  <input
-                    id={fieldId(field)}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={draft[field]}
-                    aria-invalid={message ? true : undefined}
-                    aria-describedby={
-                      message ? `${fieldId(field)}-error` : undefined
-                    }
-                    onChange={(event) => updateField(field, event.target.value)}
-                    onBlur={() => markTouched(field)}
-                  />
-                  {message ? (
-                    <small
-                      className="member-field-error"
-                      id={`${fieldId(field)}-error`}
-                    >
-                      {message}
-                    </small>
-                  ) : null}
-                </div>
-              );
-            })}
-          </fieldset>
-
-          <section
-            className={styles.preview}
-            aria-labelledby="institution-settings-preview-title"
+            {t('institutionSettingsThresholdsTitle')}
+          </h3>
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={!isLoaded || isSaving || !canEdit || isUnchanged}
           >
-            <h4
-              className={styles.previewTitle}
-              id="institution-settings-preview-title"
-            >
-              {t('institutionSettingsPreviewTitle')}
-            </h4>
-            {renderPreview()}
-          </section>
+            {isSaving ? t('saving') : t('commonSave')}
+          </button>
+        </div>
+        <p className={styles.help} id="institution-settings-help">
+          {t('institutionSettingsThresholdsHelp')}
+        </p>
 
-          {!canEdit || saveFailure === 'forbidden' ? (
-            <p className="inline-error" role="alert">
-              {t('institutionSettingsForbidden')}
-            </p>
-          ) : null}
-          {saveFailure === 'error' && parsed?.ok ? (
-            <InlineError
-              compact
-              title={t('institutionSettingsSaveErrorTitle')}
-              message={t('institutionSettingsSaveErrorText')}
-              retryLabel={t('commonRetry')}
-              isRetrying={isSaving}
-              onRetry={() => void save(parsed.values)}
-              focusAfterRetryRef={headingRef}
-            />
-          ) : null}
-          {savedVisible ? (
-            <p className="inline-success" role="status">
-              {t('institutionSettingsSaved')}
-            </p>
-          ) : null}
+        {isLoaded && (!canEdit || saveFailure === 'forbidden') ? (
+          <p className="inline-error" role="alert">
+            {t('institutionSettingsForbidden')}
+          </p>
+        ) : null}
+        {saveFailure === 'error' && parsed?.ok ? (
+          <InlineError
+            compact
+            title={t('institutionSettingsSaveErrorTitle')}
+            message={t('institutionSettingsSaveErrorText')}
+            retryLabel={t('commonRetry')}
+            isRetrying={isSaving}
+            onRetry={() => void save(parsed.values)}
+            focusAfterRetryRef={headingRef}
+          />
+        ) : null}
+        {savedVisible ? (
+          <p className="inline-success" role="status">
+            {t('institutionSettingsSaved')}
+          </p>
+        ) : null}
 
-          <footer className={styles.actions}>
-            <button
-              className="primary-button"
-              type="submit"
-              disabled={isSaving || !canEdit || isUnchanged}
-            >
-              {isSaving ? t('saving') : t('commonSave')}
-            </button>
-          </footer>
-        </form>
-      )}
+        {renderBody()}
+
+        <p className={styles.note}>
+          {fillTemplate(t('institutionSettingsNote'), {
+            watch: formatC(DEFAULT_THRESHOLDS_C.temperature_watch_threshold_c),
+            out: formatC(DEFAULT_THRESHOLDS_C.temperature_out_threshold_c),
+          })}
+        </p>
+      </form>
     </section>
   );
 }
