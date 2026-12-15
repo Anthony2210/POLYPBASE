@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import get_active_organization_ids
 from apps.cultures.models import ThermalZone
 
+from .models import ProbeLocationAssignment
 from .probe_collection import collected_probes
 from .thermal_control import zone_thermal_control
 from .thermal_monitoring import zone_thermal_monitoring
@@ -72,13 +73,19 @@ class ThermalZoneProbeReadingsAPIView(APIView):
         zone = get_object_or_404(
             ThermalZone.objects.prefetch_related(
                 Prefetch(
-                    "probes",
-                    queryset=with_latest_collected_reading_times(
-                        collected_probes()
-                    ).order_by(
-                        "external_serial",
-                        "external_channel",
-                        "code",
+                    "probe_assignments",
+                    queryset=(
+                        ProbeLocationAssignment.objects.select_related("probe")
+                        .filter(
+                            probe__organization_id__in=get_active_organization_ids(
+                                request
+                            )
+                        )
+                        .order_by(
+                            "probe__external_serial",
+                            "probe__external_channel",
+                            "probe__code",
+                        )
                     ),
                 )
             ),
@@ -98,7 +105,14 @@ class ThermalZoneProbeReadingsAPIView(APIView):
                 {"start": "The requested period cannot exceed 366 days."}
             )
 
-        probes = list(zone.probes.all())
+        assigned_probe_ids = {
+            assignment.probe_id for assignment in zone.probe_assignments.all()
+        }
+        probes = list(
+            with_latest_collected_reading_times(
+                collected_probes().filter(pk__in=assigned_probe_ids)
+            ).order_by("external_serial", "external_channel", "code")
+        )
         resolution, series, average = zone_probe_series_and_average(
             probes,
             start,
