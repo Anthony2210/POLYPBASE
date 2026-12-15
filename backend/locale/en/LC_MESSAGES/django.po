@@ -368,7 +368,7 @@ msgstr "Manual entry"
 
 #: apps/cultures/models.py
 msgid "À vérifier"
-msgstr "Pending"
+msgstr "Needs review"
 
 #: apps/measurements/models.py
 msgid "Duplicate measurement evidence is read-only."

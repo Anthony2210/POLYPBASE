@@ -78,7 +78,7 @@ class BackendI18nTests(SimpleTestCase):
 
     def test_approved_translations(self):
         cases = {
-            "À vérifier": {"en": "Pending"},
+            "À vérifier": {"en": "Needs review"},
             "Emplacement à la qualification": {
                 "en": "Location at time of qualification"
             },
