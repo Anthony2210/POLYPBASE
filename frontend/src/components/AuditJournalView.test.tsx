@@ -477,8 +477,8 @@ describe('AuditJournalView', () => {
 
     const periodSelect = within(filterRegion).getByLabelText('Période');
     fireEvent.change(periodSelect, { target: { value: 'custom' } });
-    const fromInput = within(filterRegion).getByLabelText('Du');
-    const toInput = within(filterRegion).getByLabelText('Au');
+    const fromInput = within(filterRegion).getByLabelText('Date de début');
+    const toInput = within(filterRegion).getByLabelText('Date de fin');
     fireEvent.change(fromInput, { target: { value: '2026-12-10' } });
     fireEvent.change(toInput, { target: { value: '2026-12-05' } });
     expect(
@@ -591,9 +591,10 @@ describe('AuditJournalView', () => {
       );
     });
     expect(screen.queryByLabelText('Personne')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Mon journal' })).toBeTruthy();
     expect(
-      screen.getByText('Toutes vos actions, Aquarium de Paris'),
+      screen.getByRole('heading', {
+        name: 'Mon journal d’activité à Aquarium de Paris',
+      }),
     ).toBeTruthy();
 
     const boxLink = await screen.findByRole('link', { name: 'JRN-AAA-1.001' });
@@ -670,7 +671,9 @@ describe('AuditJournalView', () => {
 
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Mon journal' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'Mon journal d’activité à Aquarium de Paris',
+    });
     const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
     expect(document.activeElement).toBe(closeButton);
 
@@ -689,7 +692,11 @@ describe('AuditJournalView', () => {
 
     // Escape closes the modal and restores focus to the Journal trigger
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Mon journal' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Mon journal d’activité à Aquarium de Paris',
+      }),
+    ).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -746,13 +753,13 @@ describe('AuditJournalView', () => {
     expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
   });
 
-  it('renders relative day headings, summary line, and omits repeated field label for planned weekday changes', async () => {
+  it('renders relative day headings, period-accurate summary line, disabled reset button, French colon spacing, and omits repeated field label for planned weekday changes', async () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-12-14T15:00:00+01:00'));
       vi.mocked(apiGet).mockResolvedValueOnce(
         makeResponse({
-          total_count: 3,
+          total_count: 462,
           results: [
             makeEntry({
               created_at: '2026-12-14T13:15:00+01:00',
@@ -764,6 +771,7 @@ describe('AuditJournalView', () => {
             }),
             makeEntry({
               created_at: '2026-12-13T10:00:00+01:00',
+              details: { box_count: 201 },
             }),
             makeEntry({
               created_at: '2026-12-11T09:00:00+01:00',
@@ -787,9 +795,16 @@ describe('AuditJournalView', () => {
         await Promise.resolve();
       });
 
+      // Summary states the selected period (not just loaded day span)
       expect(
-        screen.getByText('3 actions du 11 décembre au 14 décembre'),
+        screen.getByText('462 actions sur les 7 derniers jours'),
       ).toBeTruthy();
+
+      // Reset button is always rendered and disabled when no filter is active
+      const resetButton = screen.getByRole('button', {
+        name: tFr('overviewResetFilters'),
+      }) as HTMLButtonElement;
+      expect(resetButton.disabled).toBe(true);
 
       const headings = screen.getAllByRole('heading', { level: 3 });
       expect(headings).toHaveLength(3);
@@ -799,10 +814,13 @@ describe('AuditJournalView', () => {
       expect(headings[1].textContent).toContain('Hier, dimanche 13 décembre');
       expect(headings[2].textContent).toContain('Vendredi 11 décembre');
 
-      const firstRow = screen.getAllByRole('listitem')[0];
-      expect(firstRow.textContent).toContain('aucun jour');
-      expect(firstRow.textContent).toContain('jeudi');
-      expect(firstRow.textContent).not.toContain('Jour de relevé:');
+      const rows = screen.getAllByRole('listitem');
+      expect(rows[0].textContent).toContain('aucun jour');
+      expect(rows[0].textContent).toContain('jeudi');
+      expect(rows[0].textContent).not.toContain('Jour de relevé\u00a0:');
+
+      // French punctuation spacing before colon
+      expect(rows[1].textContent).toContain('Nombre de boîtes\u00a0:201');
     } finally {
       vi.useRealTimers();
     }

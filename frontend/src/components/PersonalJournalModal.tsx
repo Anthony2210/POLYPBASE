@@ -37,12 +37,12 @@ export default function PersonalJournalModal({
     onOpenBoxByCode(code);
   }
 
-  const subtitle = organizationName
-    ? t('auditJournalPersonalSubtitle').replace(
+  const title = organizationName
+    ? t('auditJournalPersonalTitleAtOrganization').replace(
         '{organization}',
         organizationName,
       )
-    : t('auditJournalPersonalSubtitleFallback');
+    : t('auditJournalPersonalTitle');
 
   return (
     <ModalPortal>
@@ -57,17 +57,14 @@ export default function PersonalJournalModal({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className={styles.dialog}
+          className={`history-modal ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           onMouseDown={(event) => event.stopPropagation()}
         >
           <header className="modal-heading">
-            <div>
-              <h2 id={titleId}>{t('auditJournalPersonalTitle')}</h2>
-              <p>{subtitle}</p>
-            </div>
+            <h2 id={titleId}>{title}</h2>
             <button
               ref={closeButtonRef}
               type="button"

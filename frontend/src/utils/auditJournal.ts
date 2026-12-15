@@ -431,7 +431,6 @@ function formatJournalSummaryDate(
 
 export function formatJournalSummary({
   totalCount,
-  entries,
   filters,
   timeZone,
   locale,
@@ -439,60 +438,73 @@ export function formatJournalSummary({
   now = new Date(),
 }: {
   totalCount: number;
-  entries: JournalEntry[];
   filters: Pick<JournalFilters, 'period' | 'from' | 'to'>;
   timeZone: string;
   locale: string;
   t: Translator;
   now?: Date;
-}): string | null {
-  if (!entries.length || totalCount <= 0) return null;
-
-  let fromKey = '';
-  let toKey = '';
+}): string {
+  const isOne = totalCount === 1;
+  if (filters.period === '7d') {
+    return t(
+      isOne ? 'auditJournalSummary7dOne' : 'auditJournalSummary7dMany',
+    ).replace('{count}', String(totalCount));
+  }
+  if (filters.period === '30d') {
+    return t(
+      isOne ? 'auditJournalSummary30dOne' : 'auditJournalSummary30dMany',
+    ).replace('{count}', String(totalCount));
+  }
+  if (filters.period === 'this_month') {
+    return t(
+      isOne
+        ? 'auditJournalSummaryThisMonthOne'
+        : 'auditJournalSummaryThisMonthMany',
+    ).replace('{count}', String(totalCount));
+  }
   if (
     filters.period === 'custom' &&
     isCustomPeriodValid(filters.from, filters.to)
   ) {
-    fromKey = filters.from;
-    toKey = filters.to;
-  } else {
-    for (const entry of entries) {
-      const key = getJournalDayKey(entry.created_at, timeZone);
-      if (key === 'unknown') continue;
-      if (!fromKey || key < fromKey) fromKey = key;
-      if (!toKey || key > toKey) toKey = key;
+    const currentYear = getJournalDayKey(now.toISOString(), timeZone).slice(
+      0,
+      4,
+    );
+    const includeYear =
+      filters.from.slice(0, 4) !== currentYear ||
+      filters.to.slice(0, 4) !== currentYear ||
+      filters.from.slice(0, 4) !== filters.to.slice(0, 4);
+
+    if (filters.from === filters.to) {
+      return t(
+        isOne
+          ? 'auditJournalSummarySingleDayOne'
+          : 'auditJournalSummarySingleDayMany',
+      )
+        .replace('{count}', String(totalCount))
+        .replace(
+          '{date}',
+          formatJournalSummaryDate(filters.from, locale, includeYear),
+        );
     }
-  }
-  if (!fromKey || !toKey) return null;
 
-  const currentYear = getJournalDayKey(now.toISOString(), timeZone).slice(0, 4);
-  const includeYear =
-    fromKey.slice(0, 4) !== currentYear ||
-    toKey.slice(0, 4) !== currentYear ||
-    fromKey.slice(0, 4) !== toKey.slice(0, 4);
-
-  if (fromKey === toKey) {
-    const key =
-      totalCount === 1
-        ? 'auditJournalSummarySingleDayOne'
-        : 'auditJournalSummarySingleDayMany';
-    return t(key)
+    return t(
+      isOne ? 'auditJournalSummaryRangeOne' : 'auditJournalSummaryRangeMany',
+    )
       .replace('{count}', String(totalCount))
       .replace(
-        '{date}',
-        formatJournalSummaryDate(fromKey, locale, includeYear),
+        '{from}',
+        formatJournalSummaryDate(filters.from, locale, includeYear),
+      )
+      .replace(
+        '{to}',
+        formatJournalSummaryDate(filters.to, locale, includeYear),
       );
   }
 
-  const key =
-    totalCount === 1
-      ? 'auditJournalSummaryRangeOne'
-      : 'auditJournalSummaryRangeMany';
-  return t(key)
-    .replace('{count}', String(totalCount))
-    .replace('{from}', formatJournalSummaryDate(fromKey, locale, includeYear))
-    .replace('{to}', formatJournalSummaryDate(toKey, locale, includeYear));
+  return t(
+    isOne ? 'auditJournalSummaryAllOne' : 'auditJournalSummaryAllMany',
+  ).replace('{count}', String(totalCount));
 }
 
 export function splitActionConnector(text: string): {

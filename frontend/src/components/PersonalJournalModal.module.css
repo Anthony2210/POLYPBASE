@@ -2,15 +2,7 @@
   .dialog {
     display: flex;
     flex-direction: column;
-    inline-size: min(100%, var(--page-width));
-    min-inline-size: 0;
     block-size: calc(100dvh - 2 * var(--space-5));
-    max-block-size: calc(100dvh - 2 * var(--space-5));
-    overflow: hidden;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-float);
   }
 
   .closeButton {

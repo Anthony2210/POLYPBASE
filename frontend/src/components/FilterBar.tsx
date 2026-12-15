@@ -9,6 +9,7 @@ export type FilterBarProps = {
   total?: number;
   showingLabel?: string;
   onReset?: () => void;
+  resetDisabled?: boolean;
   resetLabel?: string;
   className?: string;
   headerClassName?: string;
@@ -24,6 +25,7 @@ export default function FilterBar({
   total,
   showingLabel,
   onReset,
+  resetDisabled = false,
   resetLabel,
   className,
   headerClassName,
@@ -55,7 +57,7 @@ export default function FilterBar({
           ) : null}
         </div>
         {onReset && resetLabel ? (
-          <button type="button" onClick={onReset}>
+          <button type="button" disabled={resetDisabled} onClick={onReset}>
             <span className="button-icon-label">
               <PolypbaseIcon name="reset-filter" size={15} />
               {resetLabel}

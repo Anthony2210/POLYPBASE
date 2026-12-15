@@ -48,6 +48,7 @@
   .header button {
     padding: var(--space-half) 0;
     color: var(--color-primary-hover);
+    font-family: var(--font-body);
     font-size: var(--font-size-ui-074);
     font-weight: var(--font-weight-bold-strong);
     background: transparent;
@@ -56,12 +57,22 @@
     cursor: pointer;
   }
 
+  .header button:disabled {
+    color: var(--color-muted);
+    border-block-end-color: transparent;
+    cursor: not-allowed;
+  }
+
   .fields {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: var(--space-3);
     padding: var(--space-3);
+  }
+
+  .fields :is(input, select, button) {
+    font-family: var(--font-body);
   }
 
   .fields label {

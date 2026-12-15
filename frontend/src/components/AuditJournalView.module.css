@@ -3,23 +3,33 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    max-inline-size: 960px;
     min-inline-size: 0;
   }
 
-  .filterFields {
-    display: flex;
-    flex-wrap: wrap;
+  .filterFields,
+  .filterFieldsAdmin {
+    display: grid;
     align-items: end;
     gap: var(--space-3);
   }
 
-  .searchSlot {
-    flex: 1 1 240px;
-    min-inline-size: 0;
+  .filterFields {
+    grid-template-columns: minmax(0, 1.6fr) minmax(170px, 0.9fr) minmax(
+        150px,
+        0.75fr
+      );
   }
 
-  .dateSlot {
-    flex: 0 1 auto;
+  .filterFieldsAdmin {
+    grid-template-columns: minmax(0, 1.4fr) minmax(170px, 0.9fr) minmax(
+        160px,
+        0.85fr
+      ) minmax(150px, 0.75fr);
+  }
+
+  .searchSlot {
+    min-inline-size: 0;
   }
 
   .searchField {
@@ -39,6 +49,10 @@
   .searchInput {
     padding-inline: var(--space-8);
     font-size: var(--font-size-ui-090);
+  }
+
+  .searchInput::-webkit-search-cancel-button {
+    appearance: none;
   }
 
   .searchClear {
@@ -75,10 +89,72 @@
     font-weight: var(--font-weight-bold-strong);
   }
 
-  .selectControl,
-  .dateInput {
-    inline-size: auto;
+  .selectShell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: var(--control-height);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .selectShell:hover {
+    border-color: var(--color-line-strong);
+  }
+
+  .selectShell:has(.nativeSelectOverlay:focus-visible) {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-focus);
+  }
+
+  .selectDisplay {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-inline-size: 0;
+    font-family: var(--font-body);
     font-size: var(--font-size-ui-088);
+    color: var(--color-ink);
+  }
+
+  .selectDisplay svg {
+    flex: none;
+    color: var(--color-muted);
+  }
+
+  .selectValue {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nativeSelectOverlay {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: var(--control-height-base);
+    padding: 0;
+    font-family: var(--font-body);
+    font-size: var(--font-size-ui-088);
+    color: inherit;
+    background: transparent;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .nativeSelectOverlay option {
+    font-family: var(--font-body);
+    font-size: var(--font-size-ui-084);
+    font-weight: var(--font-weight-regular);
   }
 
   .typeTrigger {
@@ -86,17 +162,23 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-inline-size: 180px;
+    inline-size: 100%;
+    min-inline-size: 0;
     min-block-size: var(--control-height);
     padding-inline: var(--space-3);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--color-ink);
-    font: inherit;
+    font-family: var(--font-body);
     font-size: var(--font-size-ui-088);
     text-align: start;
     cursor: pointer;
+  }
+
+  .typeTrigger svg {
+    flex: none;
+    color: var(--color-muted);
   }
 
   .typeTrigger:hover {
@@ -116,11 +198,14 @@
     font-weight: var(--font-weight-medium);
   }
 
-  .customRangeError {
-    margin: 0;
-    padding: 0 var(--space-3) var(--space-3);
-    color: var(--color-feedback-error);
-    font-size: var(--font-size-ui-082);
+  .customPeriodRow {
+    padding: var(--space-3);
+    border-block-start: 1px solid var(--color-line-soft);
+  }
+
+  .customPeriodRow input {
+    font-family: var(--font-body);
+    font-size: var(--font-size-ui-088);
   }
 
   .summaryLine {
@@ -519,23 +604,16 @@
     .typeOption {
       min-block-size: var(--control-height-base);
     }
+
+    .nativeSelectOverlay {
+      font-size: var(--font-size-mobile-input);
+    }
   }
 
   @media (max-width: 759px) {
-    .filterFields {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .searchSlot,
-    .dateSlot {
-      flex: 1 1 auto;
-    }
-
-    .typeTrigger,
-    .selectControl,
-    .dateInput {
-      inline-size: 100%;
+    .filterFields,
+    .filterFieldsAdmin {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .row {

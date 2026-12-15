@@ -51,6 +51,7 @@ import { followEntityLink } from '../utils/entityLink';
 import { fillTemplate } from '../utils/template';
 import { getErrorMessage } from '../utils/errors';
 import FilterBar from './FilterBar';
+import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import styles from './AuditJournalView.module.css';
 import { EmptyState } from './states/EmptyState';
@@ -312,7 +313,12 @@ function JournalRow({
                   <span className={styles.factItem} key={field}>
                     {!omitLabel ? (
                       <span className={styles.factLabel}>
-                        {getJournalFieldLabel(field, t)}:
+                        {getJournalFieldLabel(field, t)}
+                        {t.language === 'fr'
+                          ? '\u00a0:'
+                          : t.language === 'ja'
+                            ? '：'
+                            : ':'}
                       </span>
                     ) : null}
                     {isJournalChangePair(value) ? (
@@ -455,8 +461,8 @@ function TypeFilterDropdown({
         aria-haspopup="dialog"
         onClick={() => setIsOpen((open) => !open)}
       >
-        <span>{triggerSummary}</span>
-        <ChevronDown size={16} aria-hidden="true" />
+        <span className={styles.selectValue}>{triggerSummary}</span>
+        <PolypbaseIcon name="chevron-down" size={14} aria-hidden="true" />
       </button>
 
       {isOpen && typeof document !== 'undefined'
@@ -579,6 +585,13 @@ export default function AuditJournalView({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [loadedPeriod, setLoadedPeriod] = useState<
+    Pick<JournalFilters, 'period' | 'from' | 'to'>
+  >({
+    period: DEFAULT_JOURNAL_FILTERS.period,
+    from: DEFAULT_JOURNAL_FILTERS.from,
+    to: DEFAULT_JOURNAL_FILTERS.to,
+  });
   const [typeOptions, setTypeOptions] = useState<JournalTypeOption[]>([]);
   const [peopleOptions, setPeopleOptions] = useState<JournalPersonOption[]>([]);
   const [shortcuts, setShortcuts] =
@@ -608,6 +621,11 @@ export default function AuditJournalView({
       requestGeneration.current += 1;
       setEntries([]);
       setTotalCount(0);
+      setLoadedPeriod({
+        period: DEFAULT_JOURNAL_FILTERS.period,
+        from: DEFAULT_JOURNAL_FILTERS.from,
+        to: DEFAULT_JOURNAL_FILTERS.to,
+      });
       setTypeOptions([]);
       setPeopleOptions([]);
       setHasMore(false);
@@ -706,6 +724,11 @@ export default function AuditJournalView({
         }
         setEntries(response.results);
         setTotalCount(response.total_count ?? response.results.length);
+        setLoadedPeriod({
+          period: effectiveFilters.period,
+          from: effectiveFilters.from,
+          to: effectiveFilters.to,
+        });
         setTypeOptions(response.types ?? []);
         setShortcuts(
           response.shortcuts?.length ? response.shortcuts : SHORTCUT_ORDER,
@@ -817,14 +840,22 @@ export default function AuditJournalView({
     () =>
       formatJournalSummary({
         totalCount,
-        entries,
-        filters: effectiveFilters,
+        filters: loadedPeriod,
         timeZone: responseTimeZone,
         locale,
         t,
       }),
-    [effectiveFilters, entries, locale, responseTimeZone, t, totalCount],
+    [loadedPeriod, locale, responseTimeZone, t, totalCount],
   );
+  const periodLabels: Record<JournalPeriod, string> = {
+    '7d': t('probePeriodLast7Days'),
+    '30d': t('probePeriod_30d'),
+    this_month: t('auditJournalPeriodThisMonth'),
+    all: t('auditJournalPeriodAll'),
+    custom: t('auditJournalPeriodCustom'),
+  };
+  const selectedPersonLabel = filters.person || t('auditJournalAllPeople');
+  const selectedPeriodLabel = periodLabels[filters.period];
   const filtersActive = hasActiveJournalFilters(filters, mode);
   const isInitialLoading = isLoading && !hasLoadedOnce;
   const isRefreshing = isLoading && hasLoadedOnce;
@@ -843,14 +874,56 @@ export default function AuditJournalView({
           hasLoadedOnce && !(error && !hasLoadedOnce) ? totalCount : undefined
         }
         showingLabel={t('overviewShowing')}
-        onReset={filtersActive ? handleResetFilters : undefined}
+        onReset={handleResetFilters}
+        resetDisabled={!filtersActive}
         resetLabel={t('overviewResetFilters')}
-        fieldsClassName={styles.filterFields}
+        fieldsClassName={
+          mode === 'admin' ? styles.filterFieldsAdmin : styles.filterFields
+        }
         footer={
-          customRangeInvalid ? (
-            <p className={styles.customRangeError} role="alert">
-              {t('auditJournalCustomRangeInvalidMessage')}
-            </p>
+          filters.period === 'custom' ? (
+            <div className={styles.customPeriodRow}>
+              <div className="export-period">
+                <label htmlFor={fromDateId}>
+                  {t('auditJournalDateFrom')}
+                  <input
+                    id={fromDateId}
+                    type="date"
+                    max={filters.to || undefined}
+                    value={filters.from}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        from: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <span className="export-period-separator" aria-hidden="true">
+                  {t('chartPeriodTo')}
+                </span>
+                <label htmlFor={toDateId}>
+                  {t('auditJournalDateTo')}
+                  <input
+                    id={toDateId}
+                    type="date"
+                    min={filters.from || undefined}
+                    value={filters.to}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        to: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+              {customRangeInvalid ? (
+                <p className="inline-error" role="alert">
+                  {t('auditJournalCustomRangeInvalidMessage')}
+                </p>
+              ) : null}
+            </div>
           ) : undefined
         }
       >
@@ -911,24 +984,32 @@ export default function AuditJournalView({
             <label className={styles.filterLabel} htmlFor={personSelectId}>
               {t('auditJournalFilterPerson')}
             </label>
-            <select
-              id={personSelectId}
-              className={styles.selectControl}
-              value={filters.person}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  person: event.target.value,
-                }))
-              }
-            >
-              <option value="">{t('auditJournalAllPeople')}</option>
-              {peopleOptions.map((person) => (
-                <option key={person.name} value={person.name}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
+            <span className={styles.selectShell}>
+              <span className={styles.selectDisplay} aria-hidden="true">
+                <span className={styles.selectValue}>
+                  {selectedPersonLabel}
+                </span>
+                <PolypbaseIcon name="chevron-down" size={14} />
+              </span>
+              <select
+                id={personSelectId}
+                className={styles.nativeSelectOverlay}
+                value={filters.person}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    person: event.target.value,
+                  }))
+                }
+              >
+                <option value="">{t('auditJournalAllPeople')}</option>
+                {peopleOptions.map((person) => (
+                  <option key={person.name} value={person.name}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </span>
           </div>
         ) : null}
 
@@ -936,74 +1017,36 @@ export default function AuditJournalView({
           <label className={styles.filterLabel} htmlFor={periodSelectId}>
             {t('auditJournalFilterPeriod')}
           </label>
-          <select
-            id={periodSelectId}
-            className={styles.selectControl}
-            value={filters.period}
-            onChange={(event) => {
-              const nextPeriod = event.target.value as JournalPeriod;
-              setFilters((current) => ({
-                ...current,
-                period: nextPeriod,
-                from: nextPeriod === 'custom' ? current.from : '',
-                to: nextPeriod === 'custom' ? current.to : '',
-              }));
-            }}
-          >
-            <option value="7d">{t('probePeriodLast7Days')}</option>
-            <option value="30d">{t('probePeriod_30d')}</option>
-            <option value="this_month">
-              {t('auditJournalPeriodThisMonth')}
-            </option>
-            <option value="all">{t('auditJournalPeriodAll')}</option>
-            <option value="custom">{t('auditJournalPeriodCustom')}</option>
-          </select>
+          <span className={styles.selectShell}>
+            <span className={styles.selectDisplay} aria-hidden="true">
+              <span className={styles.selectValue}>{selectedPeriodLabel}</span>
+              <PolypbaseIcon name="chevron-down" size={14} />
+            </span>
+            <select
+              id={periodSelectId}
+              className={styles.nativeSelectOverlay}
+              value={filters.period}
+              onChange={(event) => {
+                const nextPeriod = event.target.value as JournalPeriod;
+                setFilters((current) => ({
+                  ...current,
+                  period: nextPeriod,
+                  from: nextPeriod === 'custom' ? current.from : '',
+                  to: nextPeriod === 'custom' ? current.to : '',
+                }));
+              }}
+            >
+              <option value="7d">{periodLabels['7d']}</option>
+              <option value="30d">{periodLabels['30d']}</option>
+              <option value="this_month">{periodLabels.this_month}</option>
+              <option value="all">{periodLabels.all}</option>
+              <option value="custom">{periodLabels.custom}</option>
+            </select>
+          </span>
         </div>
-
-        {filters.period === 'custom' ? (
-          <>
-            <div className={`${styles.filterGroup} ${styles.dateSlot}`}>
-              <label className={styles.filterLabel} htmlFor={fromDateId}>
-                {t('probeRangeStart')}
-              </label>
-              <input
-                id={fromDateId}
-                type="date"
-                className={styles.dateInput}
-                value={filters.from}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    from: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className={`${styles.filterGroup} ${styles.dateSlot}`}>
-              <label className={styles.filterLabel} htmlFor={toDateId}>
-                {t('probeRangeEnd')}
-              </label>
-              <input
-                id={toDateId}
-                type="date"
-                className={styles.dateInput}
-                value={filters.to}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    to: event.target.value,
-                  }))
-                }
-              />
-            </div>
-          </>
-        ) : null}
       </FilterBar>
 
-      {hasLoadedOnce &&
-      !isInitialLoading &&
-      !(error && !hasLoadedOnce) &&
-      summaryLine ? (
+      {hasLoadedOnce && !isInitialLoading && !(error && !hasLoadedOnce) ? (
         <p className={styles.summaryLine}>{summaryLine}</p>
       ) : null}
 
