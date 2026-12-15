@@ -79,7 +79,7 @@ def confirm_box_labels_printed(*, organization, actor, request_id, box_ids):
 
         try:
             with transaction.atomic():
-                job = BoxLabelPrintJob.objects.create(
+                BoxLabelPrintJob.objects.create(
                     organization=organization,
                     request_id=request_id,
                     box_ids=ordered_ids,

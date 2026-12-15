@@ -2135,10 +2135,7 @@ export default function App() {
     goBack(ADMIN_SECTION_PATHS.species);
   }
 
-  async function confirmQrLabelsPrinted(
-    boxIds: number[],
-    requestId: string,
-  ) {
+  async function confirmQrLabelsPrinted(boxIds: number[], requestId: string) {
     try {
       await apiPost('/api/boxes/labels/printed/', {
         request_id: requestId,

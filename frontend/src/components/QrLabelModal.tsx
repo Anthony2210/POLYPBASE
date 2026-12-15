@@ -172,8 +172,7 @@ export default function QrLabelModal({
   }
 
   async function confirmPrintedLabels(boxIds: number[]) {
-    const requestId =
-      printRequestIdRef.current ?? window.crypto.randomUUID();
+    const requestId = printRequestIdRef.current ?? window.crypto.randomUUID();
     printRequestIdRef.current = requestId;
     setIsConfirmingPrinted(true);
     setPrintConfirmationError(false);

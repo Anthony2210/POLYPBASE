@@ -7,41 +7,103 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('cultures', '0029_link_global_box_identities'),
-        ('organizations', '0003_organization_temperature_thresholds'),
+        ("cultures", "0029_link_global_box_identities"),
+        ("organizations", "0003_organization_temperature_thresholds"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='BoxLabelPrintState',
+            name="BoxLabelPrintState",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('printed_at', models.DateTimeField()),
-                ('fingerprint', models.JSONField()),
-                ('box', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='label_print_states', to='cultures.box')),
-                ('organization', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='box_label_print_states', to='organizations.organization')),
-                ('printed_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='confirmed_box_label_prints', to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("printed_at", models.DateTimeField()),
+                ("fingerprint", models.JSONField()),
+                (
+                    "box",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="label_print_states",
+                        to="cultures.box",
+                    ),
+                ),
+                (
+                    "organization",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="box_label_print_states",
+                        to="organizations.organization",
+                    ),
+                ),
+                (
+                    "printed_by",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="confirmed_box_label_prints",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('box', 'organization'), name='unique_box_label_print_state_per_org')],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("box", "organization"),
+                        name="unique_box_label_print_state_per_org",
+                    )
+                ],
             },
         ),
         migrations.CreateModel(
-            name='BoxLabelPrintJob',
+            name="BoxLabelPrintJob",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('request_id', models.UUIDField()),
-                ('box_ids', models.JSONField(default=list)),
-                ('created_at', models.DateTimeField(default=django.utils.timezone.now)),
-                ('box_count', models.PositiveIntegerField(default=0)),
-                ('created_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='box_label_print_jobs', to=settings.AUTH_USER_MODEL)),
-                ('organization', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='box_label_print_jobs', to='organizations.organization')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("request_id", models.UUIDField()),
+                ("box_ids", models.JSONField(default=list)),
+                ("created_at", models.DateTimeField(default=django.utils.timezone.now)),
+                ("box_count", models.PositiveIntegerField(default=0)),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="box_label_print_jobs",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    "organization",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="box_label_print_jobs",
+                        to="organizations.organization",
+                    ),
+                ),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('organization', 'request_id'), name='unique_box_label_print_request')],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("organization", "request_id"),
+                        name="unique_box_label_print_request",
+                    )
+                ],
             },
         ),
     ]

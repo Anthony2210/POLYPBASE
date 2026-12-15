@@ -137,7 +137,9 @@ class BoxLabelPrintingTests(TestCase):
     def label_reason(self):
         response = self.label_list()
         self.assertEqual(response.status_code, 200)
-        row = next(row for row in response.json()["results"] if row["id"] == self.box.pk)
+        row = next(
+            row for row in response.json()["results"] if row["id"] == self.box.pk
+        )
         return row["to_print"], row["to_print_reason"]
 
     def test_all_and_subset_confirmations_update_only_included_boxes(self):
@@ -165,11 +167,11 @@ class BoxLabelPrintingTests(TestCase):
         self.assertEqual(BoxLabelPrintState.objects.count(), 2)
         self.assertEqual(self.label_reason(), (False, None))
         second_row = next(
-            row
-            for row in self.label_list().json()["results"]
-            if row["id"] == second.pk
+            row for row in self.label_list().json()["results"] if row["id"] == second.pk
         )
-        self.assertEqual((second_row["to_print"], second_row["to_print_reason"]), (False, None))
+        self.assertEqual(
+            (second_row["to_print"], second_row["to_print_reason"]), (False, None)
+        )
 
     def test_empty_confirmation_marks_none_but_is_audited_once_with_count_zero(self):
         request_id = uuid4()
@@ -206,7 +208,9 @@ class BoxLabelPrintingTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(BoxLabelPrintJob.objects.exists())
         self.assertFalse(BoxLabelPrintState.objects.exists())
-        self.assertFalse(AuditLog.objects.filter(metadata__event="box_labels_printed").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(metadata__event="box_labels_printed").exists()
+        )
 
     def test_read_only_members_cannot_confirm_prints(self):
         self.memberships[self.organization.pk].role = OrganizationMembership.Role.VIEWER
@@ -214,7 +218,9 @@ class BoxLabelPrintingTests(TestCase):
         response = self.confirm([self.box.pk])
         self.assertEqual(response.status_code, 403)
         self.assertFalse(BoxLabelPrintJob.objects.exists())
-        self.assertFalse(AuditLog.objects.filter(metadata__event="box_labels_printed").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(metadata__event="box_labels_printed").exists()
+        )
 
     def test_each_confirmation_creates_one_catalogued_audit_row_with_count(self):
         request_id = uuid4()
@@ -248,7 +254,9 @@ class BoxLabelPrintingTests(TestCase):
         moved_row = next(
             row for row in moved.json()["results"] if row["id"] == self.box.pk
         )
-        self.assertEqual((moved_row["to_print"], moved_row["to_print_reason"]), (True, "new_box"))
+        self.assertEqual(
+            (moved_row["to_print"], moved_row["to_print_reason"]), (True, "new_box")
+        )
 
         response = self.confirm([self.box.pk], organization=self.other_organization)
         self.assertEqual(response.status_code, 200)
@@ -262,7 +270,9 @@ class BoxLabelPrintingTests(TestCase):
 
     def test_receipt_and_last_print_state_keep_actor_and_timestamp(self):
         self.confirm_box()
-        state = BoxLabelPrintState.objects.get(box=self.box, organization=self.organization)
+        state = BoxLabelPrintState.objects.get(
+            box=self.box, organization=self.organization
+        )
         receipt = BoxLabelPrintJob.objects.get(organization=self.organization)
         self.assertEqual(state.printed_by, self.user)
         self.assertIsNotNone(state.printed_at)

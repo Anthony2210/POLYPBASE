@@ -97,7 +97,9 @@ function makeBox(overrides: Partial<BoxItem> = {}): BoxItem {
 function renderModal(
   language: 'fr' | 'en',
   box: BoxItem,
-  onConfirmPrintedLabels = vi.fn(async (_boxIds: number[], _requestId: string) => true),
+  onConfirmPrintedLabels = vi.fn(
+    async (_boxIds: number[], _requestId: string) => true,
+  ),
 ) {
   const t = createTranslator(language);
   return render(
@@ -162,18 +164,21 @@ describe('QrLabelModal', () => {
   it.each([
     ['cancelled', { status: 'cancelled' }],
     ['failed', { status: 'failed', reason: 'preparation' }],
-  ] as const)('does not ask after a %s individual print', async (_case, result) => {
-    vi.mocked(printQrLabels).mockResolvedValueOnce(result);
-    renderModal('fr', makeBox());
+  ] as const)(
+    'does not ask after a %s individual print',
+    async (_case, result) => {
+      vi.mocked(printQrLabels).mockResolvedValueOnce(result);
+      renderModal('fr', makeBox());
 
-    await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
 
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Les étiquettes sont-elles bien imprimées ?',
-      }),
-    ).toBeNull();
-  });
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Les étiquettes sont-elles bien imprimées ?',
+        }),
+      ).toBeNull();
+    },
+  );
 
   it('keeps the hidden print sheet separate from the rotated preview', () => {
     renderModal('en', makeBox());
