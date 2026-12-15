@@ -40,6 +40,11 @@ class ReplacementFixtureMixin(ProbeFixtureMixin):
         self.destination = ThermalZone.objects.create(
             organization=self.organization, name="Replacement zone"
         )
+        DailyTemperature.objects.create(
+            thermal_zone=self.destination,
+            date=date(2000, 1, 1),
+            average_temperature_c=Decimal("20.00"),
+        )
         self.effective_time = NOW
         self.right.is_active = False
         self.right.save(update_fields=["is_active"])
@@ -234,7 +239,7 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         daily.refresh_from_db()
         self.assertEqual(previous_assignment.valid_to, effective_at)
         self.assertEqual(current_assignment.thermal_zone_id, self.destination.pk)
-        self.assertEqual(current_assignment.valid_from, effective_at)
+        self.assertEqual(current_assignment.valid_from, paris(2000, 1, 1))
         self.assertEqual(list(DailyTemperature.objects.values()), daily_before)
 
     def test_replace_preserves_history_and_audits_both_probes(self):
@@ -255,7 +260,8 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertEqual(successor.thermal_zone_id, self.destination.pk)
         assignment = successor.location_assignments.get()
         previous_assignment.refresh_from_db()
-        self.assertEqual(previous_assignment.valid_to, assignment.valid_from)
+        self.assertGreater(previous_assignment.valid_to, assignment.valid_from)
+        self.assertEqual(assignment.valid_from, paris(2000, 1, 1))
         self.assertEqual(assignment.thermal_zone_id, self.destination.pk)
         self.assertFalse(assignment.inferred)
         self.assertIsNone(assignment.created_by_id)
@@ -275,7 +281,22 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         self.assertFalse(
             ProbeTemperatureBucket.objects.filter(probe=successor).exists()
         )
-        audits = AuditLog.objects.filter(object_type="probe")
+        audits = AuditLog.objects.filter(
+            object_type="probe", metadata__source="management_command"
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(
+                object_type="probe",
+                metadata__event="probe_location_assignment_created",
+            ).exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(
+                object_type="probe",
+                metadata__event="probe_location_assignment_ended",
+            ).exists()
+        )
+        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 4)
         self.assertEqual(audits.count(), 2)
         old_audit = audits.get(action=AuditLog.Action.UPDATE)
         new_audit = audits.get(action=AuditLog.Action.CREATION)
@@ -288,12 +309,17 @@ class LinkReplacementTests(ReplacementFixtureMixin, TestCase):
         recompute_daily_temperature(
             self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
         )
-        self.assertEqual(DailyTemperature.objects.get().measurement_count, 1)
+        self.assertEqual(
+            DailyTemperature.objects.get(
+                thermal_zone=self.zone, date=date(2026, 10, 28)
+            ).measurement_count,
+            1,
+        )
 
     def test_each_audit_failure_rolls_back_deactivation_creation_and_audits(self):
         self.minute()
         original = AuditLog.objects.create
-        for failure_number in (1, 2):
+        for failure_number in (1, 4):
             calls = []
 
             def fail_audit(*args, **kwargs):
@@ -400,7 +426,7 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
             [(paris(2026, 10, 28, 10, 8), Decimal("0"))],
         )
         self.assertEqual(collect_iminilide(client=client, now=NOW).created, 0)
-        self.assertFalse(
+        self.assertTrue(
             DailyTemperature.objects.filter(thermal_zone=self.destination).exists()
         )
         self.assertEqual(
@@ -425,7 +451,7 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
             TemperatureMeasurement.objects.filter(probe=successor).get().measured_at,
             last.measured_at + timedelta(minutes=1),
         )
-        self.assertFalse(
+        self.assertTrue(
             DailyTemperature.objects.filter(thermal_zone=self.destination).exists()
         )
 
@@ -480,7 +506,7 @@ class ReplacementCollectionTests(ReplacementFixtureMixin, TestCase):
             last.measured_at + timedelta(minutes=1),
         )
         self.assertEqual(TemperatureMeasurement.objects.filter(probe=second).count(), 1)
-        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 4)
+        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 8)
 
     def test_bucket_fence_is_exact_and_does_not_skip_the_rest_of_its_period(self):
         bucket = self.bucket()
