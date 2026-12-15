@@ -169,6 +169,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "auditActionAccountSessionClosedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "32de56a6b366f366d4c0648266197b2d0f2dd3a0dcc64571fd0f322c02c370f6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "32de56a6b366f366d4c0648266197b2d0f2dd3a0dcc64571fd0f322c02c370f6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "471c38535ebe33433171d1984efa2e5ad50e44ab91321f5e28be810dce5be824"
+    }
+  },
   "auditActionArchive": {
     "fr": {
       "status": "validated",
@@ -1446,6 +1460,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "3303cdfabee3242020634d50b159de4c3d47656fe38e2e2b4256912bcb9dd9e1"
+    }
+  },
+  "auditActionOtherAccountSessionsClosedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cab563fb63569311262ce9eceee5c18d0e2c78762f94869776982d3411295708"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cab563fb63569311262ce9eceee5c18d0e2c78762f94869776982d3411295708"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6f1341bf2e8d8726da9e890f47d1fecd1e4230138b3579564e1d9d7aedd2a207"
+    }
+  },
+  "auditActionPasswordLinkRequestedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "eb3b2caa973fada9612613893a920b3de4106a38d196d534f093bcd906263bfb"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "eb3b2caa973fada9612613893a920b3de4106a38d196d534f093bcd906263bfb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b6a3deb7157a6bccbdd52aa78c62e52b98d54f23a8679720d2d2de99a9d9ac56"
     }
   },
   "auditActionPasswordResetText": {

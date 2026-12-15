@@ -82,7 +82,7 @@ def send_password_email(user, *, invitation=None):
     )
 
 
-def deliver_password_reset_email(email):
+def deliver_password_reset_email(email, account_id=None):
     """Send the reset email of the account owning this address, if any.
 
     Meant to run on a worker thread: the account lookup happens here, off the
@@ -91,9 +91,10 @@ def deliver_password_reset_email(email):
     """
     close_old_connections()
     try:
-        matching_users = list(
-            get_user_model().objects.filter(email=email, is_active=True)[:2]
-        )
+        eligible = get_user_model().objects.filter(email=email, is_active=True)
+        if account_id is not None:
+            eligible = eligible.filter(pk=account_id)
+        matching_users = list(eligible[:2])
         if len(matching_users) > 1:
             logger.error("Ambiguous email identity encountered during password reset.")
         user = matching_users[0] if len(matching_users) == 1 else None
@@ -107,13 +108,13 @@ def deliver_password_reset_email(email):
         close_old_connections()
 
 
-def queue_password_reset_email(email):
+def queue_password_reset_email(email, *, account_id=None):
     """Queue the reset email of one submitted address off the request thread.
 
     SECURITY: the reset endpoint returns without waiting for SMTP, so the
     response time cannot distinguish an existing account from an unknown
-    address. Only the submitted address crosses the thread boundary; the
-    request object never does, and no log line carries the address.
+    address. Only the submitted address (and, for Profile, the account ID)
+    crosses the thread boundary; the request never does.
 
     Returns False when the bounded queue is full or the submission fails — the
     pending slot is released in both cases and the caller answers 503
@@ -123,7 +124,8 @@ def queue_password_reset_email(email):
         logger.warning("Password-reset email queue full")
         return False
     try:
-        _executor.submit(_deliver_and_release_slot, email)
+        args = (email,) if account_id is None else (email, account_id)
+        _executor.submit(_deliver_and_release_slot, *args)
     except Exception:
         _pending_slots.release()
         logger.exception("Password-reset email could not be queued")
@@ -131,8 +133,8 @@ def queue_password_reset_email(email):
     return True
 
 
-def _deliver_and_release_slot(email):
+def _deliver_and_release_slot(email, account_id=None):
     try:
-        deliver_password_reset_email(email)
+        deliver_password_reset_email(email, account_id)
     finally:
         _pending_slots.release()

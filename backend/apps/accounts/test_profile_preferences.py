@@ -1,7 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
+
+from config.migration_test_utils import MigrationExecutor
 from rest_framework.test import APITestCase
 
 from apps.organizations.models import Organization
@@ -203,9 +204,132 @@ class ProfilePreferencesAPITests(APITestCase):
         )
 
 
+class AccountSessionMigrationTests(TransactionTestCase):
+    def test_account_session_migration_reverses_without_removing_sessions(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        before = [
+            ("accounts", "0011_userpreference_profile_preferences"),
+            ("sessions", "0001_initial"),
+        ]
+        after = [
+            ("accounts", "0012_account_session"),
+            ("sessions", "0001_initial"),
+        ]
+
+        executor.migrate(before)
+        before_apps = executor.loader.project_state(before).apps
+        User = before_apps.get_model("auth", "User")
+        Session = before_apps.get_model("sessions", "Session")
+        user = User.objects.create(
+            username="session-migration-user",
+            email="session-migration@example.test",
+            password="!",
+        )
+        session = Session.objects.create(
+            session_key="session-migration-key",
+            session_data="e30=",
+            expire_date="2099-01-01T00:00:00Z",
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        after_apps = executor.loader.project_state(after).apps
+        AccountSession = after_apps.get_model("accounts", "AccountSession")
+        AccountSession.objects.create(
+            user_id=user.pk,
+            session_id=session.session_key,
+            device="unknown",
+            signed_in_at=None,
+            last_activity_at="2026-01-01T00:00:00Z",
+        )
+
+        MigrationExecutor(connection).migrate(before)
+        reversed_apps = MigrationExecutor(connection).loader.project_state(before).apps
+        self.assertTrue(
+            reversed_apps.get_model("sessions", "Session")
+            .objects.filter(session_key=session.session_key)
+            .exists()
+        )
+        with self.assertRaises(LookupError):
+            reversed_apps.get_model("accounts", "AccountSession")
+
+        MigrationExecutor(connection).migrate(after)
+        forward_apps = MigrationExecutor(connection).loader.project_state(after).apps
+        self.assertTrue(
+            forward_apps.get_model("sessions", "Session")
+            .objects.filter(session_key=session.session_key)
+            .exists()
+        )
+        self.assertFalse(
+            forward_apps.get_model("accounts", "AccountSession")
+            .objects.filter(session_id=session.session_key)
+            .exists()
+        )
+
+    def test_inventory_migration_reverses_without_removing_session_rows(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        before = [
+            ("accounts", "0012_account_session"),
+            ("sessions", "0001_initial"),
+        ]
+        after = [
+            ("accounts", "0013_account_session_inventory"),
+            ("sessions", "0001_initial"),
+        ]
+
+        executor.migrate(before)
+        before_apps = executor.loader.project_state(before).apps
+        User = before_apps.get_model("auth", "User")
+        Session = before_apps.get_model("sessions", "Session")
+        user = User.objects.create(
+            username="inventory-migration-user",
+            email="inventory-migration@example.test",
+            password="!",
+        )
+        session = Session.objects.create(
+            session_key="inventory-migration-key",
+            session_data="e30=",
+            expire_date="2099-01-01T00:00:00Z",
+        )
+
+        MigrationExecutor(connection).migrate(after)
+        after_apps = MigrationExecutor(connection).loader.project_state(after).apps
+        Inventory = after_apps.get_model("accounts", "AccountSessionInventory")
+        Inventory.objects.create(user_id=user.pk, legacy_sessions_scanned_at=None)
+
+        MigrationExecutor(connection).migrate(before)
+        reversed_apps = MigrationExecutor(connection).loader.project_state(before).apps
+        self.assertTrue(
+            reversed_apps.get_model("sessions", "Session")
+            .objects.filter(session_key=session.session_key)
+            .exists()
+        )
+        with self.assertRaises(LookupError):
+            reversed_apps.get_model("accounts", "AccountSessionInventory")
+
+        MigrationExecutor(connection).migrate(after)
+        forward_apps = MigrationExecutor(connection).loader.project_state(after).apps
+        self.assertTrue(
+            forward_apps.get_model("sessions", "Session")
+            .objects.filter(session_key=session.session_key)
+            .exists()
+        )
+        self.assertFalse(
+            forward_apps.get_model("accounts", "AccountSessionInventory")
+            .objects.filter(user_id=user.pk)
+            .exists()
+        )
+
+
 class ProfilePreferencesMigrationTests(TransactionTestCase):
     def test_migration_0011_forward_and_reverse_preserves_existing_preferences(self):
         executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
         old_target = [("accounts", "0010_authenticationthrottle_reserved_count")]
         new_target = [("accounts", "0011_userpreference_profile_preferences")]
 

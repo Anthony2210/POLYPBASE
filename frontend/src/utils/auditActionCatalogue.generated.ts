@@ -1189,6 +1189,48 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "password_link_requested",
+      "group": "accounts",
+      "order": 10,
+      "sentence_key": "auditActionPasswordLinkRequestedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "account_session_closed",
+      "group": "accounts",
+      "order": 11,
+      "sentence_key": "auditActionAccountSessionClosedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "other_account_sessions_closed",
+      "group": "accounts",
+      "order": 12,
+      "sentence_key": "auditActionOtherAccountSessionsClosedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "species_reference_created",
       "group": "references",
       "order": 1,

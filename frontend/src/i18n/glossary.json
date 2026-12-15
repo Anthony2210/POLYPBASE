@@ -2388,6 +2388,60 @@
           "text_sha256": "e398e739aa6e8fd72be0403ed3ef20f5eda042447dc3d3342b1c4c2c846b3be6"
         }
       }
+    },
+    {
+      "id": "account-session",
+      "domain": "accounts",
+      "fr": "Session",
+      "en": "Session",
+      "ja": "セッション",
+      "context": "A signed-in session for an account on a particular device or browser.",
+      "usage": "Close a session to sign out that device; distinguish it from signing out of the current device.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "6959b4159575d8dd76d9f3bbe2c6437904f861e7860c35abd18deffb1c3425a0",
+          "text_sha256": "fbb0bd6e70e2c8466a99176d78ce1a70b015edc5cd9eb80ef89832634adb59cc"
+        }
+      }
+    },
+    {
+      "id": "password-change-link",
+      "domain": "accounts",
+      "fr": "Lien de changement de mot de passe",
+      "en": "Password change link",
+      "ja": "パスワード変更リンク",
+      "context": "A link an authenticated account holder requests to change their own password.",
+      "usage": "Describe it as one-time and short-lived; distinguish it from an invitation link.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece",
+          "text_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "987d26d92a084c899c7a8cccb34ecc177e7d6595905d4f989008a8d4ff504ece",
+          "text_sha256": "3ace8bae18fe868161b677ae6955455803fdd6d07aa683d00f5b40546213c1c9"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "3ace8bae18fe868161b677ae6955455803fdd6d07aa683d00f5b40546213c1c9",
+          "text_sha256": "79c4c1d74e2b0b82b4d8bc9e02386030b048f420b5e80cd15ea33add5d5fb0d2"
+        }
+      }
     }
   ]
 }

@@ -135,6 +135,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.configure(self.box, weekday=None)
         self.planned_box(2, 4)
+        # Initialize session activity using the same clock as the measured requests.
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(9):
             response = self.get_today()
         self.assertEqual(response.status_code, 200, response.content)
@@ -241,6 +243,7 @@ class OverviewTodayTests(OverviewPlanningTestBase):
         UserPreference.objects.create(user=self.viewer)
         self.change_weekday(self.box, 3)
         expected = [self.row(self.box, "due_today", zone=self.zone)]
+        self.assertEqual(self.get_today().status_code, 200)
         with self.assertNumQueries(8):
             self.assert_today(*expected)
 
@@ -294,6 +297,8 @@ class OverviewTodayTests(OverviewPlanningTestBase):
                     HTTP_X_ORGANIZATION_ID=str(self.org.pk),
                 )
 
+        # Initialize session activity outside the route query budget.
+        self.assertEqual(fetch_with_monitoring().status_code, 200)
         with self.assertNumQueries(11):
             first = fetch_with_monitoring()
         self.assertEqual(first.status_code, 200)
