@@ -130,10 +130,18 @@ class ProbeAssignmentAPITests(TestCase):
             thermal_zone=self.other_zone,
             valid_from=start - timedelta(days=1),
         )
+        sibling_assignment = ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=ThermalZone.objects.create(
+                organization=self.organization, name="Tank C"
+            ),
+            valid_from=start - timedelta(days=1),
+        )
         bucket_start = start + timedelta(days=1)
         for period_start, assignment in (
             (bucket_start, None),
             (bucket_start + timedelta(hours=1), source_assignment),
+            (bucket_start + timedelta(hours=1), sibling_assignment),
             (history_start - timedelta(minutes=5), source_assignment),
         ):
             ProbeTemperatureBucket.objects.create(
@@ -162,12 +170,13 @@ class ProbeAssignmentAPITests(TestCase):
                 start.date(), datetime.min.time(), tzinfo=ZoneInfo(settings.TIME_ZONE)
             ),
         )
-        self.assertTrue(
+        self.assertEqual(
             ProbeTemperatureBucket.objects.filter(
                 probe=self.probe,
                 location_assignment=assignment,
-                period_start=bucket_start,
-            ).exists()
+                period_start=bucket_start + timedelta(hours=1),
+            ).count(),
+            1,
         )
         self.assertTrue(
             ProbeTemperatureBucket.objects.filter(

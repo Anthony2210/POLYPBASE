@@ -124,7 +124,8 @@ def _first_assignment_fill(assignment, *, now):
     raw_days = TemperatureMeasurement.objects.filter(
         probe_id=assignment.probe_id, measured_at__gte=start, measured_at__lte=now
     ).values_list("measured_at", flat=True)
-    source_buckets = list(
+    source_buckets_by_period = {}
+    for bucket in (
         ProbeTemperatureBucket.objects.filter(
             probe_id=assignment.probe_id,
             period_start__gte=start,
@@ -132,7 +133,9 @@ def _first_assignment_fill(assignment, *, now):
         )
         .exclude(location_assignment=assignment)
         .order_by("period_start", "pk")
-    )
+    ):
+        source_buckets_by_period.setdefault(bucket.period_start, bucket)
+    source_buckets = source_buckets_by_period.values()
     existing_periods = set(
         ProbeTemperatureBucket.objects.filter(
             probe_id=assignment.probe_id,
