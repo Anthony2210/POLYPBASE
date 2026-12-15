@@ -1,4 +1,5 @@
 // From frontend/: node --test scripts/qa-admin-desktop-browser.mjs
+// Set POLYPBASE_ADMIN_SCREENSHOTS=1 to keep synthetic settings screenshots.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -51,14 +52,24 @@ const sections = [
     id: 'admin-history',
     heading: 'Actions de la structure',
   },
+  {
+    path: 'settings',
+    label: 'Paramètres de la structure',
+    id: 'admin-institution-settings',
+    heading: 'Paramètres de la structure',
+  },
 ];
 const href = (section) => `/administration/${section.path}`;
 const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
 const exact = { exact: true };
-let vite, server, cacheDir, browser, origin;
+let vite, server, cacheDir, browser, origin, evidenceDir;
 
 before(async () => {
   cacheDir = await mkdtemp(join(tmpdir(), 'polypbase-admin-qa-'));
+  if (process.env.POLYPBASE_ADMIN_SCREENSHOTS === '1') {
+    evidenceDir = await mkdtemp(join(tmpdir(), 'polypbase-admin-evidence-'));
+    console.log(`Administration screenshots: ${evidenceDir}`);
+  }
   server = createHttpServer();
   // Use the real app and styles without reading env files or enabling Vite's API proxy.
   vite = await createServer({
@@ -105,11 +116,12 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function openPage(t, width, count) {
+async function openPage(t, width, count, { hasTouch = false } = {}) {
   const fixtures = adminFixtures(count);
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     locale: 'fr-FR',
+    hasTouch,
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
   });
@@ -294,6 +306,7 @@ async function readyPanel(page, section, count) {
     'box-inventory': count ? 'QA-BOX-10' : 'Aucune boîte dans l’inventaire',
     transfers: 'Aucune proposition de don',
     history: 'Aucune action enregistrée.',
+    settings: 'Écart à la consigne',
   }[section.path];
   if (readyText) await panel.getByText(readyText, exact).waitFor();
   else
@@ -414,6 +427,177 @@ async function checkInventoryCount(panel, count) {
   }
 }
 
+async function checkInstitutionSettings(page, width) {
+  const section = sections.find(({ path }) => path === 'settings');
+  const panel = await readyPanel(page, section, 0);
+  const form = panel.getByRole('form', { name: section.label });
+  const card = form.getByRole('region', { name: 'Températures' });
+  const setting = card.getByRole('region', { name: 'Écart à la consigne' });
+  const normal = form.getByRole('textbox', { name: 'Normal jusqu’à °C' });
+  const watch = form.getByRole('textbox', { name: 'À surveiller jusqu’à °C' });
+  const cancel = form.getByRole('button', { name: 'Annuler', ...exact });
+  const save = form.getByRole('button', { name: 'Enregistrer', ...exact });
+  const out = form.getByText('au-delà de 1,5 °C', exact);
+  await normal.waitFor();
+  assert.equal(await normal.inputValue(), '0,5');
+  assert.equal(await watch.inputValue(), '1,5');
+  assert.equal(await save.count(), 0);
+  assert.equal(await cancel.count(), 0);
+  const cardBox = await card.boundingBox();
+  const panelBox = await panel.boundingBox();
+
+  assert.ok(
+    cardBox.width <= panelBox.width + 1 && cardBox.width < 850,
+    `Card width ${cardBox.width}; panel width ${panelBox.width}`,
+  );
+  assert.ok(cardBox.x + cardBox.width < width);
+  if (evidenceDir && width === 1440)
+    await page.screenshot({ path: join(evidenceDir, 'settings-1440.png') });
+  const [normalBox, watchBox] = await Promise.all([
+    normal.boundingBox(),
+    watch.boundingBox(),
+  ]);
+  assert.equal(normalBox.y, watchBox.y, 'Threshold inputs share a row');
+  assert.equal(normalBox.width, 52);
+  assert.equal(normalBox.height, 34);
+  await assertSameLine(
+    setting.getByText('Écart à la consigne', exact),
+    normal,
+    'Setting label stays on the control row',
+  );
+  assert.equal(await form.locator('svg[aria-hidden="true"] line').count(), 3);
+  for (const [index, control] of [normal, watch, out].entries()) {
+    const curve = form.locator('svg[aria-hidden="true"]').nth(index);
+    await assertSameLine(
+      control,
+      curve,
+      'Example curve stays alongside its control',
+    );
+    const [curveBox, controlBox] = await Promise.all([
+      curve.boundingBox(),
+      control.boundingBox(),
+    ]);
+    assert.ok(curveBox.x + curveBox.width < controlBox.x);
+    assert.ok(curveBox.width >= 36 && curveBox.width <= 40);
+    assert.equal(curveBox.height, 16);
+    assert.ok(
+      controlBox.x + controlBox.width <= cardBox.x + cardBox.width,
+      `Level ${index + 1} ends at ${controlBox.x + controlBox.width}; card ends at ${cardBox.x + cardBox.width}`,
+    );
+  }
+  await assertSameLine(watch, out, 'All levels share a row');
+
+  await watch.fill('2,5');
+  await form.getByText('au-delà de 2,5 °C', exact).waitFor();
+  await form.getByText('1 modification non enregistrée', exact).waitFor();
+  assert.ok(await save.isEnabled());
+  assert.equal(await card.getByRole('button').count(), 0);
+  await assertSameLine(cancel, save, 'Actions share a footer row');
+  const saveBox = await save.boundingBox();
+  assert.ok(saveBox.y >= cardBox.y + cardBox.height);
+  const editedCard = await card.boundingBox();
+  assert.ok(
+    Math.abs(saveBox.x + saveBox.width - editedCard.x - editedCard.width) <= 1,
+    `Save ends at ${saveBox.x + saveBox.width}; edited card ends at ${editedCard.x + editedCard.width}`,
+  );
+  if (evidenceDir && width === 1024)
+    await page.screenshot({ path: join(evidenceDir, 'settings-1024.png') });
+  await normal.fill('0');
+  await normal.press('Tab');
+  await form.getByText('Saisir une valeur supérieure à 0.', exact).waitFor();
+  assert.equal(await normal.getAttribute('aria-invalid'), 'true');
+  assert.ok(await save.isDisabled());
+  await cancel.click();
+  assert.equal(await normal.inputValue(), '0,5');
+  assert.equal(await watch.inputValue(), '1,5');
+  assert.equal(await save.count(), 0);
+  assert.equal(await cancel.count(), 0);
+
+  const settingsUrl = `${origin}/api/institution/settings/`;
+  await page.route(settingsUrl, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    return route.fulfill({
+      json: {
+        temperature_watch_threshold_c: '0.5',
+        temperature_out_threshold_c: '2.5',
+        can_edit: true,
+      },
+    });
+  });
+  await watch.fill('2,5');
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (req) => req.url() === settingsUrl && req.method() === 'PUT',
+    ),
+    watch.press('Enter'),
+  ]);
+  assert.equal(request.headers()['x-organization-id'], String(organization.id));
+  assert.deepEqual(request.postDataJSON(), {
+    temperature_watch_threshold_c: '0.5',
+    temperature_out_threshold_c: '2.5',
+  });
+  await form.getByRole('status').getByText('Enregistré', exact).waitFor();
+  assert.equal(await save.count(), 0);
+  assert.equal(await cancel.count(), 0);
+}
+
+test('Institution settings confirm leaving via tabs and browser Back', async (t) => {
+  const page = await openPage(t, 1440, 0);
+  const settings = sections.find(({ path }) => path === 'settings');
+  const team = sections[0];
+  await readyPanel(page, team, 0);
+  const nav = adminNav(page);
+  const teamLink = nav.getByRole('link', { name: team.label, ...exact });
+  const settingsLink = nav.getByRole('link', {
+    name: settings.label,
+    ...exact,
+  });
+  await settingsLink.click();
+  const watch = page.getByRole('textbox', { name: 'À surveiller jusqu’à °C' });
+  await watch.fill('2,5');
+  const dialog = page.getByRole('dialog', {
+    name: 'Quitter sans enregistrer ?',
+  });
+  const stay = dialog
+    .getByRole('button', { name: 'Annuler', ...exact })
+    .filter({ hasText: 'Annuler' });
+  await teamLink.click();
+  await stay.click();
+  assert.equal(page.url(), `${origin}${href(settings)}`);
+  assert.equal(await watch.inputValue(), '2,5');
+
+  await page.goBack();
+  await stay.click();
+  await page.waitForURL(`${origin}${href(settings)}`);
+  assert.equal(await watch.inputValue(), '2,5');
+  await page.goBack();
+  await dialog
+    .getByRole('button', { name: 'Quitter sans enregistrer', ...exact })
+    .click();
+  await assertActiveLink(nav, team);
+  await settingsLink.click();
+  await watch.waitFor();
+  assert.equal(await watch.inputValue(), '1,5');
+  await teamLink.click();
+  await assertActiveLink(nav, team);
+  assert.equal(await dialog.count(), 0);
+});
+
+test('Institution settings redirects on a landscape touch tablet', async (t) => {
+  const page = await openPage(t, 960, 0, { hasTouch: true });
+  const settings = sections.find(({ path }) => path === 'settings');
+  const settingsRequests = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/institution/settings/')
+      settingsRequests.push(request.url());
+  });
+  await page.goto(`${origin}${href(settings)}`);
+  await page.waitForURL(`${origin}/`);
+  assert.equal(await adminNav(page).count(), 0);
+  assert.equal(await page.locator(`#${settings.id}`).count(), 0);
+  assert.deepEqual(settingsRequests, []);
+});
+
 for (const width of [1440, 1024]) {
   test(`Administration header and section controls at ${width} px`, {
     timeout: 90_000,
@@ -481,6 +665,9 @@ for (const width of [1440, 1024]) {
         }
       },
     );
+    await t.test('compact threshold editor and keyboard save', async (t) => {
+      await checkInstitutionSettings(await openPage(t, width, 0), width);
+    });
     const emptyPage = await openPage(t, width, 0);
     for (const [section, checkCount] of [
       [sections[0], checkTeamCount],

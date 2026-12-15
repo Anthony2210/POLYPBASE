@@ -60,7 +60,13 @@ _VALID_DATE_REGEX = (
 _MEASUREMENT_DESCRIPTION_REGEX = (
     rf"\A{_MEASUREMENT_DESCRIPTION_PREFIX}{_VALID_DATE_REGEX}\Z"
 )
-_ENVIRONMENT_OBJECT_TYPES = {"thermal_zone", "probe", "alert", "salinity_measurement"}
+_ENVIRONMENT_OBJECT_TYPES = {
+    "thermal_zone",
+    "probe",
+    "alert",
+    "salinity_measurement",
+    "temperature_thresholds",
+}
 _REFERENCE_OBJECT_TYPES = {"species", "strain", "organization"}
 _BOX_OBJECT_TYPES = {"box", "box_inventory_initialization"}
 
@@ -112,6 +118,8 @@ _ENVIRONMENT_FIELDS = {
     "code",
     "emplacement",
     "position",
+    "temperature_watch_threshold_c",
+    "temperature_out_threshold_c",
 }
 _ACCOUNT_FIELDS = {
     "nom",
@@ -131,6 +139,7 @@ _PERSONAL_DETAIL_FIELDS_BY_OBJECT_TYPE = {
     | {"ancienne_zone", "nouvelle_zone", "date_deplacement"},
     "probe": _ENVIRONMENT_FIELDS,
     "thermal_zone": _ENVIRONMENT_FIELDS,
+    "temperature_thresholds": _ENVIRONMENT_FIELDS,
 }
 
 

@@ -36,6 +36,7 @@ function administrationHarness(language = 'en', extraProps = {}) {
     'AdminActionPanel',
     'AdminAuditSection',
     'BoxInventoryAdminSection',
+    'InstitutionSettingsAdminSection',
     'ConfirmActionModal',
     'LabConfigurationAdminSection',
     'PageLoader',

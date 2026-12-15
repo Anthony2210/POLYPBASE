@@ -307,6 +307,11 @@ export const auditHistory = {
     en: 'Historical record reassigned to {boxCode}',
     ja: '過去の測定記録を{boxCode}に割り当て直しました',
   },
+  auditActionInstitutionTemperatureThresholdsUpdatedText: {
+    fr: 'Seuils de température de la structure modifiés',
+    en: 'Institution temperature thresholds updated',
+    ja: '機関の水温しきい値を変更しました',
+  },
   auditActionLegacyGenericText: {
     fr: 'Action enregistrée',
     en: 'Action recorded',

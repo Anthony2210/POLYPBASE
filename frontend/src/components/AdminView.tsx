@@ -69,6 +69,7 @@ import AccountInvitationsPanel, {
 import AdminActionPanel from './AdminActionPanel';
 import AdminAuditSection from './AdminAuditSection';
 import BoxInventoryAdminSection from './BoxInventoryAdminSection';
+import InstitutionSettingsAdminSection from './InstitutionSettingsAdminSection';
 import InstitutionalExchangesPage from './sharing/InstitutionalExchangesPage';
 import { useConfirmAction } from './ConfirmActionModal';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
@@ -90,6 +91,7 @@ const ADMIN_SECTIONS = [
   { key: 'environment', label: 'adminLabLocationsTitle' },
   { key: 'transfers', label: 'adminTabTransfers' },
   { key: 'history', label: 'adminSectionHistory' },
+  { key: 'institution', label: 'adminTabInstitutionSettings' },
 ] as const;
 
 export type AdminSectionKey = (typeof ADMIN_SECTIONS)[number]['key'];
@@ -926,6 +928,7 @@ export default function AdminView({
   profile,
   onResponsableChange,
   onSelectSection,
+  onSettingsDirtyChange,
   onCreateZone,
   onUpdateZone,
   onLoadZoneDeletion,
@@ -969,6 +972,7 @@ export default function AdminView({
   profile: UserProfile | null;
   onResponsableChange: (organizationId: number, isResponsable: boolean) => void;
   onSelectSection: (section: AdminSectionKey) => void;
+  onSettingsDirtyChange: (dirty: boolean) => void;
   onCreateZone: (payload: ThermalZonePayload) => Promise<{ id: number }>;
   onUpdateZone: (
     zoneId: number,
@@ -1104,6 +1108,15 @@ export default function AdminView({
               key={activeOrganizationId}
               onEditMeasurement={onEditMeasurement}
               onOpenBoxByCode={onOpenBoxByCode}
+              t={t}
+            />
+          ) : null}
+
+          {activeSection === 'institution' && activeOrganizationId != null ? (
+            <InstitutionSettingsAdminSection
+              key={activeOrganizationId}
+              language={language}
+              onDirtyChange={onSettingsDirtyChange}
               t={t}
             />
           ) : null}

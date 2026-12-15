@@ -199,6 +199,7 @@ export function installAppRouting(context, evaluate, organization = 1) {
     navigationOrganizationRef: { current: organization },
     navigationPolicyRef: { current: { isDesktopApp: true, canUseAdmin: true } },
     navigationGenerationRef: context.navigationGenerationRef ?? { current: 0 },
+    settingsDraftPathRef: { current: null },
     boxDetailRevisionsRef: context.boxDetailRevisionsRef ?? {
       current: new Map(),
     },
@@ -329,6 +330,7 @@ export function installAppRouting(context, evaluate, organization = 1) {
     'resetNavigation',
     'updateNavigationOrganization',
     'navigateTo',
+    'commitNavigation',
     'replaceRoute',
     'goBack',
     'closeBoxPage',

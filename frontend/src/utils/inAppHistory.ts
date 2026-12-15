@@ -11,6 +11,7 @@ export interface InAppHistoryAdapter {
   pushState(data: unknown, unused: string, url?: string | URL | null): void;
   replaceState(data: unknown, unused: string, url?: string | URL | null): void;
   back(): void;
+  go(delta: number): void;
 }
 
 export type InAppNavigationResult = 'push' | 'replace' | 'noop' | 'pending';
@@ -158,6 +159,22 @@ export function createInAppHistory(
     pendingBack = false;
   }
 
+  /** Undo a declined traversal without replacing its destination. */
+  function restoreCurrentEntry(
+    context: InAppHistoryContext,
+    path: string,
+  ): void {
+    const index = verifiedIndex(context);
+    if (index >= 0) {
+      if (cursor !== index) history.go(cursor - index);
+      return;
+    }
+    // Unknown entries have no proven offset. Keep the destination behind the draft.
+    if (!recognized(path)) return;
+    history.pushState(null, '', path);
+    reset({ path, organization: context.organization });
+  }
+
   function canGoBack(context: InAppHistoryContext): boolean {
     if (pendingBack || verifiedIndex(context) !== cursor || cursor === 0)
       return false;
@@ -244,5 +261,5 @@ export function createInAppHistory(
   }
 
   reset(initial);
-  return { push, replace, back, sync, reset, canGoBack };
+  return { push, replace, back, sync, reset, canGoBack, restoreCurrentEntry };
 }

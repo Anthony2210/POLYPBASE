@@ -122,5 +122,10 @@ export function adminFixtures(count) {
         'corrections_only',
       ],
     },
+    '/api/institution/settings/': {
+      temperature_watch_threshold_c: '0.5',
+      temperature_out_threshold_c: '1.5',
+      can_edit: true,
+    },
   };
 }

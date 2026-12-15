@@ -119,6 +119,10 @@
   --color-data-polyps: var(--palette-cyan-600);
   --color-data-ephyrae: var(--palette-red-500);
   --color-data-temperature: var(--palette-olive-600);
+  /* Temperature deviation levels: fixed by product decision, not themeable. */
+  --color-data-temperature-normal: var(--palette-green-600);
+  --color-data-temperature-watch: var(--palette-amber-500);
+  --color-data-temperature-out: var(--palette-red-700);
   /* Keep the original data token names for compatibility. */
   --color-temperature: var(--palette-olive-600);
   --color-ephyrae: var(--palette-red-500);

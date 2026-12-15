@@ -611,6 +611,7 @@ test('canonical Administration deep links open their own section', () => {
     ['/administration/laboratory', 'environment'],
     ['/administration/transfers', 'transfers'],
     ['/administration/history', 'history'],
+    ['/administration/settings', 'institution'],
     ['/administration/species/12', 'species', { kind: 'profile', id: 12 }],
     [
       '/administration/species/historical/7',

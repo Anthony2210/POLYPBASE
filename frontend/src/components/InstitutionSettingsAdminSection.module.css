@@ -1,0 +1,106 @@
+@layer components {
+  .section {
+    padding-block-start: var(--space-4);
+    /* Keep the one-line setting inside the desktop viewport at 1024 px. */
+    margin-inline-end: calc(-1 * var(--space-6));
+  }
+
+  .form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: max-content;
+    max-inline-size: 100%;
+    gap: var(--space-3);
+  }
+
+  .fields {
+    display: flex;
+    flex: none;
+    gap: var(--space-1-5);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+    font-size: var(--font-size-ui-075);
+  }
+
+  .level {
+    display: grid;
+    grid-template-columns: auto max-content;
+    align-content: start;
+    align-items: center;
+    column-gap: var(--space-half);
+  }
+
+  .levelNormal {
+    --temperature-level-color: var(--color-data-temperature-normal);
+  }
+
+  .levelWatch {
+    --temperature-level-color: var(--color-data-temperature-watch);
+  }
+
+  .levelOut {
+    --temperature-level-color: var(--color-data-temperature-out);
+  }
+
+  .rule {
+    display: flex;
+    align-items: center;
+    gap: var(--space-half);
+    min-block-size: 34px;
+    white-space: nowrap;
+  }
+
+  .rule strong {
+    margin-inline-end: var(--space-half);
+  }
+
+  .input {
+    inline-size: 52px;
+    min-block-size: 34px;
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fieldError {
+    grid-column: 2;
+    /* Wrap validation copy without changing the level’s control width. */
+    inline-size: 0;
+    min-inline-size: 100%;
+  }
+
+  .curve {
+    display: block;
+    inline-size: 36px;
+    block-size: 16px;
+    overflow: visible;
+  }
+
+  .setpoint {
+    stroke: var(--color-ink-soft);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .curveLine {
+    fill: none;
+    stroke: var(--temperature-level-color);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .changes {
+    align-self: center;
+    margin-inline-end: auto;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+  }
+
+  .feedback:not(:empty) {
+    justify-self: start;
+    margin: 0;
+  }
+}
