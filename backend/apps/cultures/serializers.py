@@ -363,7 +363,7 @@ class _LabelOrganizationSerializer(serializers.Serializer):
 class BoxLabelPrintConfirmationSerializer(serializers.Serializer):
     request_id = serializers.UUIDField()
     box_ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), allow_empty=True
+        child=serializers.IntegerField(min_value=1), allow_empty=False
     )
 
     def validate_box_ids(self, value):

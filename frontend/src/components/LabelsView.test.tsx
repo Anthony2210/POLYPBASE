@@ -334,6 +334,31 @@ describe('LabelsView print confirmation', () => {
     );
   });
 
+  it('does not send a request when every exception label is unchecked', async () => {
+    vi.mocked(apiPost).mockClear();
+    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Les étiquettes sont-elles bien imprimées ?',
+    });
+    await userEvent.click(
+      within(question).getByRole('button', { name: 'Oui, sauf…' }),
+    );
+    const exceptions = screen.getByRole('dialog', {
+      name: 'Sélectionnez les étiquettes imprimées',
+    });
+    await userEvent.click(
+      within(exceptions).getByRole('checkbox', { name: /ATL-AAU-1\.001/ }),
+    );
+    await userEvent.click(
+      within(exceptions).getByRole('button', { name: 'Confirmer la sélection' }),
+    );
+
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('does not send a request when the user answers no', async () => {
     vi.mocked(apiPost).mockClear();
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });

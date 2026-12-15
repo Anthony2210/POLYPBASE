@@ -201,16 +201,14 @@ class BoxLabelPrintingTests(TestCase):
             (second_row["to_print"], second_row["to_print_reason"]), (False, None)
         )
 
-    def test_empty_confirmation_marks_none_but_is_audited_once_with_count_zero(self):
-        request_id = uuid4()
-        response = self.confirm([], request_id=request_id)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"count": 0, "idempotent": False})
+    def test_empty_confirmation_is_rejected_without_recording_or_auditing(self):
+        response = self.confirm([])
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(BoxLabelPrintJob.objects.exists())
         self.assertFalse(BoxLabelPrintState.objects.exists())
-        event = AuditLog.objects.get(metadata__request_id=str(request_id))
-        self.assertEqual(event.metadata["event"], "box_labels_printed")
-        self.assertEqual(event.metadata["facts"]["count"], 0)
-        self.assertEqual(event.metadata["valeurs"]["box_count"], 0)
+        self.assertFalse(
+            AuditLog.objects.filter(metadata__event="box_labels_printed").exists()
+        )
 
     def test_confirmation_is_idempotent_and_rejects_reused_id_with_other_boxes(self):
         request_id = uuid4()

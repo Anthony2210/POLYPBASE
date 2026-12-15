@@ -60,6 +60,10 @@ export default function LabelPrintConfirmationDialog({
   }, [mode]);
 
   async function confirm(boxIds: number[]) {
+    if (!boxIds.length) {
+      close();
+      return;
+    }
     let saved = false;
     await submit(async () => {
       saved = await onConfirm(boxIds);
