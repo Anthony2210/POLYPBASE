@@ -1297,7 +1297,7 @@ export const auditHistory = {
   },
   auditShortcutAllExceptRecordedMeasurements: {
     fr: 'Tout sauf les relevés enregistrés',
-    en: 'All except recorded measurements',
+    en: 'All except saved records',
     ja: '生物測定記録の登録を除くすべて',
   },
   auditShortcutCorrections: {

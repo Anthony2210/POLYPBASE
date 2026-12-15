@@ -35,8 +35,8 @@ export const locationsThermal = {
     ja: 'ラック',
   },
   latestReadingDate: {
-    fr: 'Dernière mesure',
-    en: 'Latest record',
+    fr: 'Date du dernier relevé',
+    en: 'Latest record date',
     ja: '最新の測定記録',
   },
   manualSalinitySave: {

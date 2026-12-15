@@ -120,19 +120,16 @@
   },
   "latestReadingDate": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "8ba9ceebb5bb63178280ebe423c74675b7bb852e0a58e1b99ad046ce42bd4759",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "f77e63a6babcd59bfef3d207d239e78c98dfd8298406743315cf921370597f1a"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "8ba9ceebb5bb63178280ebe423c74675b7bb852e0a58e1b99ad046ce42bd4759",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "f77e63a6babcd59bfef3d207d239e78c98dfd8298406743315cf921370597f1a"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "9f2d2d930e1a96c3349c5f49a40358a5c71d631a923c9d1aa02647f386168a3b",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "9be5aed565875f0395c129e5a516ff4ba6a61006b345ee6299fc4fb17a3b65d2"
     }
   },
   "manualSalinitySave": {

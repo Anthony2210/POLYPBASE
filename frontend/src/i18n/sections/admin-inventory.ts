@@ -275,8 +275,8 @@ export const adminInventory = {
     ja: '{count}{unit}前',
   },
   boxInventorySuggestionLatestZero: {
-    fr: 'Dernière mesure : 0 polype / 0 éphyrule',
-    en: 'Latest measurement: 0 polyps / 0 ephyrae',
+    fr: 'Dernier relevé : 0 polype / 0 éphyrule',
+    en: 'Latest record: 0 polyps / 0 ephyrae',
     ja: '最新の測定：ポリプ0 / エフィラ0',
   },
   boxInventorySuggestionThreshold: {
