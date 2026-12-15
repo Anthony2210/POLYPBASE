@@ -27,8 +27,13 @@ const catalogue = loadModuleWithRequire(
   {},
 );
 const weekday = loadModuleWithRequire('../src/utils/weekday.ts', {});
+const temperatureThresholds = loadModuleWithRequire(
+  '../src/utils/temperatureThresholds.ts',
+  {},
+);
 const auditJournal = loadModuleWithRequire('../src/utils/auditJournal.ts', {
   './auditActionCatalogue.generated': catalogue,
+  './temperatureThresholds': temperatureThresholds,
   './weekday': weekday,
 });
 const t = Object.assign((key) => key, { language: 'en' });
