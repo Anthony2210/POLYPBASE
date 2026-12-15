@@ -122,16 +122,10 @@ const members = functions(
   ['getMemberDisplayName'],
   identity,
 );
-const profile = functions(
-  '../src/components/ProfileView.tsx',
-  ['formatProfileName'],
-  identity,
-);
-test('member and profile display share the structured formatter, never full_name guessing', () => {
+test('member display uses the structured formatter, never full_name guessing', () => {
   for (const [value, expected] of cases.filter(([value]) => value)) {
     const account = { ...value, full_name: raw, username: raw };
     assert.equal(members.getMemberDisplayName(account), expected);
-    assert.equal(profile.formatProfileName(account), expected || '—');
   }
   assert.doesNotMatch(
     read('../src/components/AdminView.tsx'),

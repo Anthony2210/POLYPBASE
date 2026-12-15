@@ -13,6 +13,7 @@ import { formatReadableUserIdentity } from '../utils/userIdentity';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
 import ProfileSecurity from './ProfileSecurity';
+import styles from './ProfileView.module.css';
 import SegmentedControl from './SegmentedControl';
 import Tabs from './Tabs';
 
@@ -22,7 +23,6 @@ type ProfileLabels = {
   account: string;
   logoutAction: string;
   logoutError: string;
-  profileEmail: string;
   profileLanguage: string;
   profileMemberships: string;
   profileNoEmail: string;
@@ -91,7 +91,8 @@ export default function ProfileView({
 
   if (!profile) return null;
 
-  const fullName = formatProfileName(profile);
+  const fullName = formatReadableUserIdentity({ ...profile, email: '' });
+  const email = profile.email.trim();
   const overviewGrouping: OverviewGroupingPreference =
     profile.overview_grouping ?? 'weekday';
   const searchFilterDesktop: BoxSearchFilterPreference =
@@ -142,15 +143,9 @@ export default function ProfileView({
   return (
     <section className="profile-page">
       <header className="profile-identity-card">
-        <div className="profile-identity-main">
-          <p className="eyebrow">{labels.account}</p>
-          <h2>{fullName}</h2>
-          <div className="profile-identity-meta">
-            <span className="profile-meta-item">
-              <small>{labels.profileEmail}</small>
-              {profile.email || labels.profileNoEmail}
-            </span>
-          </div>
+        <div className={`profile-identity-main ${styles.identity}`}>
+          <h2>{fullName || email || labels.profileNoEmail}</h2>
+          {fullName && email && <span className="muted">{email}</span>}
         </div>
       </header>
 
@@ -316,34 +311,28 @@ export default function ProfileView({
           aria-labelledby="profile-tab-security"
         >
           <ProfileSecurity key={profile.id} email={profile.email} t={t} />
-          <section className="profile-block profile-security-card">
-            <div className="profile-logout-row">
-              <button
-                className="profile-sign-out"
-                type="button"
-                disabled={isLoggingOut}
-                onClick={handleLogout}
-              >
-                <span className="button-icon-label">
-                  {!isLoggingOut ? (
-                    <PolypbaseIcon name="logout" size={17} />
-                  ) : null}
-                  {isLoggingOut ? labels.saving : labels.logoutAction}
-                </span>
-              </button>
-              {logoutError ? (
-                <p className="inline-error" role="alert">
-                  {logoutError}
-                </p>
-              ) : null}
-            </div>
-          </section>
+          <div className={styles.logout}>
+            <button
+              className="danger-button"
+              type="button"
+              disabled={isLoggingOut}
+              onClick={handleLogout}
+            >
+              <span className="button-icon-label">
+                {!isLoggingOut ? (
+                  <PolypbaseIcon name="logout" size={17} />
+                ) : null}
+                {isLoggingOut ? labels.saving : labels.logoutAction}
+              </span>
+            </button>
+            {logoutError ? (
+              <p className="inline-error" role="alert">
+                {logoutError}
+              </p>
+            ) : null}
+          </div>
         </div>
       )}
     </section>
   );
-}
-
-function formatProfileName(profile: UserProfile): string {
-  return formatReadableUserIdentity(profile) || '—';
 }

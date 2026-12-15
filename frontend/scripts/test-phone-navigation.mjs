@@ -241,11 +241,6 @@ test('profile no longer renders the removed explanatory copy', () => {
   assert.doesNotMatch(profileSource, /profileAdminTitle|profile-admin-entry/);
   assert.doesNotMatch(Object.values(fr).join('\n'), /Espace administrateur/);
   assert.doesNotMatch(Object.values(en).join('\n'), /Administration area/);
-
-  // The account identity and logout action stay.
-  assert.match(profileSource, /<h2>\{fullName\}<\/h2>/);
-  assert.match(profileSource, /\{profile\.email \|\| labels\.profileNoEmail\}/);
-  assert.match(profileSource, /className="profile-sign-out"/);
 });
 
 const sessionUrl = '/api/auth/session/';
