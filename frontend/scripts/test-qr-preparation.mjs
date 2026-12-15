@@ -748,7 +748,10 @@ function componentHarness(file, api) {
   let index = 0,
     tree,
     controls = [];
-  const document = { activeElement: null };
+  const document = {
+    activeElement: null,
+    querySelectorAll: () => [dialog],
+  };
   const listeners = new Map();
   const opener = {
     isConnected: true,

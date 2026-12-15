@@ -127,7 +127,7 @@ const expectedKeys = {
     'qrLabelNoResultsToAdd',
     'qrLabelToPrintFilter',
     'qrLabelReasonCodeChanged',
-    'qrLabelReasonNewBox',
+    'qrLabelReasonNeverPrinted',
     'qrLabelReasonSpeciesChanged',
     'qrLabelReasonStrainNameChanged',
     'labelPrintConfirmation',
