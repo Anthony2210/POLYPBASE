@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { apiGet } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { JournalResponse } from '../utils/auditJournal';
 import PilotageActions from './PilotageActions';
+import styles from './PilotageActions.module.css';
 
 vi.mock('../api/client', () => ({ apiGet: vi.fn() }));
 
@@ -98,4 +99,80 @@ it('fills the available height on tablet width without capping at 5 rows', async
     expect.stringContaining('/api/profile/journal/?period=all&limit=50'),
     expect.any(Object),
   );
+});
+
+it('refits visible rows when ResizeObserver reports a new height without refetching', async () => {
+  vi.mocked(apiGet).mockResolvedValueOnce(makePersonalJournalResponse(10));
+
+  let slotHeight = 80; // 4 rows at 20px each
+  let resizeCallback: ResizeObserverCallback | null = null;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  class TrackingResizeObserver {
+    constructor(cb: ResizeObserverCallback) {
+      resizeCallback = cb;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  globalThis.ResizeObserver =
+    TrackingResizeObserver as unknown as typeof ResizeObserver;
+
+  const rectSpy = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      if (this.classList.contains(styles.slot)) {
+        return new DOMRect(0, 0, 200, slotHeight);
+      }
+      if (
+        this.tagName === 'LI' &&
+        this.parentElement?.classList.contains(styles.list)
+      ) {
+        const index = Array.from(this.parentElement.children).indexOf(this);
+        return new DOMRect(0, index * 20, 200, 20);
+      }
+      return new DOMRect();
+    });
+
+  try {
+    render(
+      <PilotageActions
+        activeOrganizationId={7}
+        isTablet
+        onOpenBoxByCode={vi.fn()}
+        onOpenPersonalJournal={vi.fn()}
+        t={createTranslator('fr')}
+      />,
+    );
+
+    const visibleCount = () =>
+      screen
+        .getAllByRole('listitem')
+        .filter((row) => !row.classList.contains(styles.hidden)).length;
+
+    await screen.findAllByRole('listitem');
+    expect(visibleCount()).toBe(4);
+    expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+    // Neighbor card grows: slot now fits 8 rows
+    slotHeight = 160;
+    act(() => {
+      resizeCallback?.([], {} as ResizeObserver);
+    });
+    expect(visibleCount()).toBe(8);
+    expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+    // Neighbor card shrinks: slot now fits 5 rows
+    slotHeight = 100;
+    act(() => {
+      resizeCallback?.([], {} as ResizeObserver);
+    });
+    expect(visibleCount()).toBe(5);
+    expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+  } finally {
+    rectSpy.mockRestore();
+    globalThis.ResizeObserver = originalResizeObserver;
+  }
 });

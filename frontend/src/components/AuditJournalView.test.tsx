@@ -533,4 +533,57 @@ describe('AuditJournalView', () => {
     expect(screen.queryByRole('dialog', { name: 'Journal' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            created_at: '2026-12-14T11:00:00+00:00',
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: {
+              polypes: { before: 0, after: null },
+              ephyrules: { before: null, after: 0 },
+            },
+            comparison: {
+              available: true,
+              before: { polypes: 0, ephyrules: null },
+              after: { polypes: null, ephyrules: 0 },
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = await screen.findByRole('listitem');
+    const missingLabel = tFr('auditValueNotSpecified');
+
+    // Inline facts line: 0 -> missing and missing -> 0
+    expect(row.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
+    expect(row.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+
+    // Expanded comparison panel preserves the same distinction
+    const expandButton = within(row).getByRole('button', {
+      name: tFr('auditJournalComparisonToggle'),
+    });
+    fireEvent.click(expandButton);
+
+    const comparisonHeading = within(row).getByRole('heading', {
+      name: tFr('auditJournalComparisonHeading'),
+    });
+    const panel = comparisonHeading.parentElement as HTMLElement;
+    expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
+    expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+  });
 });
