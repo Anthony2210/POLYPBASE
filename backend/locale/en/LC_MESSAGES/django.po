@@ -322,7 +322,7 @@ msgid "Arrêtée"
 msgstr "Stopped"
 
 msgid "Repiquage"
-msgstr "Transplanting"
+msgstr "Transplant"
 
 msgid "Reproduction sexuée"
 msgstr "Sexual reproduction"
