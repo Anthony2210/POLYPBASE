@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { useCallback, useState } from 'react';
 import type BiologicalTrendChart from './BiologicalTrendChart';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -16,8 +17,10 @@ import type {
   OverviewBox,
   OverviewChartBatchResponse,
   OverviewResponse,
+  PlannedWeekday,
 } from '../types';
 import { PLANNED_WEEKDAYS } from '../utils/weekday';
+import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import OverviewView from './OverviewView';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 
@@ -1018,6 +1021,52 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
+// Mirrors App's per-row pending contract: the parent owns the optimistic day.
+function PlanningHarness({
+  save,
+  initialWrites = {},
+}: {
+  save: (boxId: number, weekday: PlannedWeekday | null) => Promise<void>;
+  initialWrites?: OverviewPlanningWrites;
+}) {
+  const [writes, setWrites] = useState<OverviewPlanningWrites>(initialWrites);
+  const wrappedSave = useCallback(
+    async (boxId: number, weekday: PlannedWeekday | null) => {
+      setWrites((current) => ({
+        ...current,
+        [boxId]: { target: weekday, saving: true },
+      }));
+      try {
+        await save(boxId, weekday);
+        setWrites((current) => ({
+          ...current,
+          [boxId]: { target: weekday, saving: false },
+        }));
+      } catch (error) {
+        setWrites((current) => {
+          const next = { ...current };
+          delete next[boxId];
+          return next;
+        });
+        throw error;
+      }
+    },
+    [save],
+  );
+  return (
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={wrappedSave}
+      planningWrites={writes}
+    />
+  );
+}
+
+function pickerFor(code: string) {
+  return within(screen.getByRole('group', { name: new RegExp(code) }));
+}
+
 it('saves a single day directly and highlights it before the request returns', async () => {
   const user = userEvent.setup();
   let reject = (_error: Error) => {};
@@ -1027,12 +1076,10 @@ it('saves a single day directly and highlights it before the request returns', a
         reject = fail;
       }),
   );
-  render(
-    <OverviewView {...props} overview={overview} onQuickSavePlanning={save} />,
-  );
+  render(<PlanningHarness save={save} />);
   await openEditor(user);
   expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-  const picker = within(screen.getByRole('group', { name: /DEMO-1/ }));
+  const picker = pickerFor('DEMO-1');
   const monday = picker.getByRole('button', { name: 'lundi' });
   await user.click(monday);
   expect(save).toHaveBeenCalledExactlyOnceWith(1, 1);
@@ -1047,6 +1094,88 @@ it('saves a single day directly and highlights it before the request returns', a
       name: props.t('noPlannedWeekday'),
       pressed: true,
     }),
+  ).toBeTruthy();
+});
+
+it('keeps other rows clickable while one row saves', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn(() => new Promise<void>(() => {}));
+  render(
+    <PlanningHarness
+      save={save}
+      initialWrites={{ 1: { target: 1, saving: true } }}
+    />,
+  );
+  await openEditor(user);
+  const first = pickerFor('DEMO-1');
+  const second = pickerFor('DEMO-2');
+  expect(
+    (
+      first
+        .getByRole('button', { name: 'lundi' })
+        .closest('fieldset') as HTMLFieldSetElement | null
+    )?.disabled,
+  ).toBe(true);
+  expect(
+    (
+      second
+        .getByRole('button', { name: 'mardi' })
+        .closest('fieldset') as HTMLFieldSetElement | null
+    )?.disabled,
+  ).toBe(false);
+  await user.click(second.getByRole('button', { name: 'mercredi' }));
+  expect(save).toHaveBeenCalledExactlyOnceWith(2, 3);
+});
+
+it('keeps a pending row in its current group until the save settles', async () => {
+  const user = userEvent.setup();
+  render(
+    <PlanningHarness
+      save={vi.fn(() => new Promise<void>(() => {}))}
+      initialWrites={{ 1: { target: 1, saving: true } }}
+    />,
+  );
+  await openEditor(user);
+  // DEMO-1 has no planned weekday in the overview, so it stays under "no day"
+  // even though its pending target is Monday.
+  const noDay = screen
+    .getByRole('heading', { name: props.t('overviewNoDay') })
+    .closest('section') as HTMLElement;
+  expect(within(noDay).getByRole('link', { name: 'DEMO-1' })).toBeTruthy();
+  const monday = screen
+    .getByRole('heading', { name: 'lundi' })
+    .closest('section') as HTMLElement;
+  expect(within(monday).queryByRole('link', { name: 'DEMO-1' })).toBeNull();
+});
+
+it('rolls back only the failing row and keeps the other save', async () => {
+  const user = userEvent.setup();
+  const failures = new Map<number, (error: Error) => void>();
+  const save = vi.fn(
+    (boxId: number) =>
+      new Promise<void>((_resolve, fail) => {
+        failures.set(boxId, fail);
+      }),
+  );
+  render(<PlanningHarness save={save} />);
+  await openEditor(user);
+  const first = pickerFor('DEMO-1');
+  const second = pickerFor('DEMO-2');
+  await user.click(first.getByRole('button', { name: 'lundi' }));
+  await user.click(second.getByRole('button', { name: 'mercredi' }));
+  expect(save).toHaveBeenCalledTimes(2);
+  failures.get(1)?.(new ApiError(403, 'Denied'));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    props.t('plannedWeekdayForbidden'),
+  );
+  expect(
+    first.getByRole('button', {
+      name: props.t('noPlannedWeekday'),
+      pressed: true,
+    }),
+  ).toBeTruthy();
+  expect(
+    second.getByRole('button', { name: 'mercredi', pressed: true }),
   ).toBeTruthy();
 });
 
