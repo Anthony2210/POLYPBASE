@@ -31,5 +31,7 @@
 
 ## UI screenshots
 
-<!-- For UI changes, attach 1–3 before/after screenshots to this PR using demo-only data.
-     Never commit the images. For non-UI changes, write Not applicable. -->
+<!-- For UI changes, attach before/after screenshots to this PR for desktop, tablet, and
+     phone when the screen exists on that device, using synthetic demo data only (no real
+     aquarium data, names, or e-mail addresses). Never commit the images; attach them with
+     gh pr create --draft --attach '<file>#<alt text>'. For non-UI changes, write Not applicable. -->

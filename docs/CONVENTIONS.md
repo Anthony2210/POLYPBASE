@@ -189,8 +189,12 @@ rebase merge. Follow the [PR template](../.github/pull_request_template.md):
 include a summary, why, tests actually run and their results, and risks. Put
 unchecked items under **Not verified** and specific questions or manual checks
 for the product owner under **To confirm**. Use `None` when a section does not
-apply. For UI changes, attach 1–3 before/after screenshots using demo-only data
-to the PR; never commit the images.
+apply. For UI changes, attach before/after screenshots to the PR for desktop,
+tablet, and phone whenever the screen exists on that device. Use synthetic demo
+data only: no real aquarium data, names, or e-mail addresses. Never commit the
+images; attach them with `gh pr create --draft --attach '<file>#<alt text>'`
+(repeat `--attach` per file) or, for an existing PR,
+`gh pr edit <number> --attach '<file>#<alt text>'`.
 
 - **Good:** Open a standalone fix against `main`, name the regression test you ran,
   and mark tablet behavior **Not verified** if you did not check it.
