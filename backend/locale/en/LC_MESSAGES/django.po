@@ -172,7 +172,7 @@ msgid "Zone thermique :"
 msgstr "Thermal zone:"
 
 msgid "Ajouter un relevé biologique"
-msgstr "Add a biological measurement"
+msgstr "Add a biological record"
 
 msgid "Historique des relevés"
 msgstr "Records history"
@@ -322,7 +322,7 @@ msgid "Arrêtée"
 msgstr "Stopped"
 
 msgid "Repiquage"
-msgstr "Transplanting"
+msgstr "Transplant"
 
 msgid "Reproduction sexuée"
 msgstr "Sexual reproduction"
@@ -368,7 +368,7 @@ msgstr "Manual entry"
 
 #: apps/cultures/models.py
 msgid "À vérifier"
-msgstr "Pending"
+msgstr "Needs review"
 
 #: apps/measurements/models.py
 msgid "Duplicate measurement evidence is read-only."
