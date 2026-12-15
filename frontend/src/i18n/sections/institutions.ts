@@ -90,10 +90,40 @@ export const institutions = {
     en: 'Saved',
     ja: '保存しました',
   },
+  institutionSettingsTemperatures: {
+    fr: 'Températures',
+    en: 'Temperatures',
+    ja: '水温',
+  },
+  institutionSettingsThresholdsDescription: {
+    fr: 'Affiché sur l’accueil',
+    en: 'Shown on the home page',
+    ja: 'ホーム画面に表示',
+  },
   institutionSettingsThresholdsTitle: {
     fr: 'Écart à la consigne',
     en: 'Deviation from target',
     ja: '設定値との差',
+  },
+  institutionSettingsUnsavedLeave: {
+    fr: 'Quitter sans enregistrer',
+    en: 'Leave without saving',
+    ja: '保存せずに移動',
+  },
+  institutionSettingsUnsavedMany: {
+    fr: '{count} modifications non enregistrées',
+    en: '{count} unsaved changes',
+    ja: '未保存の変更 {count} 件',
+  },
+  institutionSettingsUnsavedOne: {
+    fr: '{count} modification non enregistrée',
+    en: '{count} unsaved change',
+    ja: '未保存の変更 {count} 件',
+  },
+  institutionSettingsUnsavedTitle: {
+    fr: 'Quitter sans enregistrer ?',
+    en: 'Leave without saving?',
+    ja: '変更を保存せずに移動しますか？',
   },
   institutionSettingsWatchThresholdLabel: {
     fr: 'Normal jusqu’à (°C)',

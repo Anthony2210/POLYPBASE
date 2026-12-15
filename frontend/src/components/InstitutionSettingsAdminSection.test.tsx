@@ -26,19 +26,26 @@ const SETTINGS = {
   can_edit: true,
 };
 
-function renderSection(language: 'fr' | 'en' = 'fr') {
+function renderSection(language: 'fr' | 'en' = 'fr', onDirtyChange = vi.fn()) {
   return renderWithLocale(language, (t) => (
-    <InstitutionSettingsAdminSection language={language} t={t} />
+    <InstitutionSettingsAdminSection
+      language={language}
+      onDirtyChange={onDirtyChange}
+      t={t}
+    />
   ));
 }
 
 const NORMAL_FR = 'Normal jusqu’à °C';
 const WATCH_FR = 'À surveiller jusqu’à °C';
 
-function levelRows() {
-  return screen
-    .getAllByRole('listitem')
-    .map((row) => [row.getAttribute('data-level'), row.textContent]);
+function expectNoSaveBar() {
+  expect(
+    screen.queryByRole('button', { name: /^(Annuler|Cancel)$/ }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^(Enregistrer|Save)$/ }),
+  ).toBeNull();
 }
 
 describe('InstitutionSettingsAdminSection', () => {
@@ -55,33 +62,31 @@ describe('InstitutionSettingsAdminSection', () => {
     );
     expect(screen.getByLabelText(WATCH_FR)).toHaveProperty('value', '1,5');
     expect(apiGet).toHaveBeenCalledWith('/api/institution/settings/');
-    expect(levelRows()).toEqual([
-      ['normal', 'Normaljusqu’à°C'],
-      ['watch', 'À surveillerjusqu’à°C'],
-      ['out', 'Hors limiteau-delà de 1,5 °C'],
-    ]);
-    expect(
-      screen.getByRole('heading', { name: 'Écart à la consigne', level: 3 }),
-    ).toBeTruthy();
-    expect(screen.queryByText(/^Comparé à la moyenne/)).toBeNull();
-    expect(screen.queryByText(/^Par défaut/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveProperty(
-      'disabled',
-      true,
-    );
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    const temperatures = screen.getByRole('region', { name: 'Températures' });
+    const row = within(temperatures).getByRole('group', {
+      name: 'Écart à la consigne',
+      description: 'Affiché sur l’accueil',
+    });
+    for (const label of [
+      'Normal',
+      'À surveiller',
+      'Hors limite',
+      'au-delà de 1,5 °C',
+    ]) {
+      expect(within(row).getByText(label)).toBeTruthy();
+    }
+    expectNoSaveBar();
   });
 
   it('draws one decorative example curve per level', async () => {
     renderSection();
     await screen.findByLabelText(NORMAL_FR);
-    for (const row of screen.getAllByRole('listitem')) {
-      const curve = row.querySelector('svg[aria-hidden="true"]');
-      expect(curve?.querySelectorAll('line')).toHaveLength(1);
-      expect(curve?.querySelectorAll('path')).toHaveLength(1);
+    const group = screen.getByRole('group', { name: 'Écart à la consigne' });
+    const curves = group.querySelectorAll('svg[aria-hidden="true"]');
+    expect(curves).toHaveLength(3);
+    for (const curve of curves) {
+      expect(curve.querySelectorAll('line')).toHaveLength(1);
+      expect(curve.querySelectorAll('path')).toHaveLength(1);
     }
   });
 
@@ -90,12 +95,14 @@ describe('InstitutionSettingsAdminSection', () => {
     renderSection();
     const normal = await screen.findByLabelText(NORMAL_FR);
     const watch = screen.getByLabelText(WATCH_FR);
-    const cancel = screen.getByRole('button', { name: 'Annuler' });
-    const save = screen.getByRole('button', { name: 'Enregistrer' });
     await user.clear(watch);
     await user.type(watch, '2,5');
+    expect(screen.getByText('1 modification non enregistrée')).toBeTruthy();
     await user.clear(normal);
     await user.tab();
+    expect(screen.getByText('2 modifications non enregistrées')).toBeTruthy();
+    const cancel = screen.getByRole('button', { name: 'Annuler' });
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
     expect(normal.getAttribute('aria-invalid')).toBe('true');
     expect(cancel).toHaveProperty('disabled', false);
     expect(save).toHaveProperty('disabled', true);
@@ -105,8 +112,7 @@ describe('InstitutionSettingsAdminSection', () => {
     expect(watch).toHaveProperty('value', '1,5');
     expect(screen.getByText('au-delà de 1,5 °C')).toBeTruthy();
     expect(normal.hasAttribute('aria-invalid')).toBe(false);
-    expect(cancel).toHaveProperty('disabled', true);
-    expect(save).toHaveProperty('disabled', true);
+    expectNoSaveBar();
     expect(apiPut).not.toHaveBeenCalled();
   });
 
@@ -118,12 +124,9 @@ describe('InstitutionSettingsAdminSection', () => {
 
     await user.clear(out);
     await user.type(out, '2.5');
-    expect(levelRows()[2]).toEqual(['out', 'Hors limiteau-delà de 2,5 °C']);
+    expect(screen.getByText('au-delà de 2,5 °C')).toBeTruthy();
     await user.clear(out);
-    expect(levelRows()[2]).toEqual([
-      'out',
-      'Hors limiteau-delà du second seuil',
-    ]);
+    expect(screen.getByText('au-delà du second seuil')).toBeTruthy();
     await user.type(out, '2,5');
 
     await user.clear(watch);
@@ -132,8 +135,7 @@ describe('InstitutionSettingsAdminSection', () => {
     const error = screen.getByText('Saisir une valeur supérieure à 0.');
     expect(watch.getAttribute('aria-invalid')).toBe('true');
     expect(watch.getAttribute('aria-describedby')).toBe(error.id);
-    expect(watch.closest('li')?.contains(error)).toBe(true);
-    expect(levelRows()[2]).toEqual(['out', 'Hors limiteau-delà de 2,5 °C']);
+    expect(screen.getByText('au-delà de 2,5 °C')).toBeTruthy();
 
     await user.clear(watch);
     await user.type(watch, '0.55');
@@ -148,7 +150,7 @@ describe('InstitutionSettingsAdminSection', () => {
     const orderError = screen.getByText(
       'Saisir une valeur supérieure à celle du niveau Normal.',
     );
-    expect(out.closest('li')?.contains(orderError)).toBe(true);
+    expect(out.getAttribute('aria-describedby')).toBe(orderError.id);
     expect(apiPut).not.toHaveBeenCalled();
   });
 
@@ -176,15 +178,8 @@ describe('InstitutionSettingsAdminSection', () => {
     resolve({ ...SETTINGS, temperature_watch_threshold_c: '0.8' });
     expect(await screen.findByText('Enregistré')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Enregistré');
-    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expectNoSaveBar();
     expect(watch).toHaveProperty('value', '0,8');
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
-      'disabled',
-      true,
-    );
     await user.clear(watch);
     await user.type(watch, '0,7');
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
@@ -262,17 +257,34 @@ describe('InstitutionSettingsAdminSection', () => {
     renderSection('en');
     const watch = await screen.findByLabelText('Normal up to °C');
     expect(watch.matches(':disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty(
-      'disabled',
-      true,
-    );
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expectNoSaveBar();
     expect(screen.getByRole('alert').textContent).toContain(
       'Only an institution administrator can change these thresholds.',
     );
+  });
+
+  it('warns on browser unload only while a setting differs from its saved value', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    const { unmount } = renderSection('fr', onDirtyChange);
+    const normal = await screen.findByLabelText(NORMAL_FR);
+    function unloadAllowed() {
+      return window.dispatchEvent(
+        new Event('beforeunload', { cancelable: true }),
+      );
+    }
+
+    expect(unloadAllowed()).toBe(true);
+    await user.clear(normal);
+    expect(unloadAllowed()).toBe(false);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await user.type(normal, '0.5');
+    expectNoSaveBar();
+    expect(unloadAllowed()).toBe(true);
+    await user.clear(normal);
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(unloadAllowed()).toBe(true);
   });
 
   it('offers a retry when the thresholds cannot be loaded', async () => {

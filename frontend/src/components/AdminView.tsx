@@ -927,6 +927,7 @@ export default function AdminView({
   profile,
   onResponsableChange,
   onSelectSection,
+  onSettingsDirtyChange,
   onCreateZone,
   onUpdateZone,
   onLoadZoneDeletion,
@@ -969,6 +970,7 @@ export default function AdminView({
   profile: UserProfile | null;
   onResponsableChange: (organizationId: number, isResponsable: boolean) => void;
   onSelectSection: (section: AdminSectionKey) => void;
+  onSettingsDirtyChange: (dirty: boolean) => void;
   onCreateZone: (payload: ThermalZonePayload) => Promise<{ id: number }>;
   onUpdateZone: (
     zoneId: number,
@@ -1110,6 +1112,7 @@ export default function AdminView({
             <InstitutionSettingsAdminSection
               key={activeOrganizationId}
               language={language}
+              onDirtyChange={onSettingsDirtyChange}
               t={t}
             />
           ) : null}

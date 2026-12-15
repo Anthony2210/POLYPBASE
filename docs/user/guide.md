@@ -75,11 +75,12 @@ mean over the last 4 hours and its target, rounded to one decimal as shown on
 screen, is at most the first threshold, **Watch** up to the second threshold,
 and **Out of range** beyond. With a 0.5 °C threshold, a difference of 0.54 °C
 shows 0.5 °C and stays Normal, while 0.55 °C shows 0.6 °C and is Watch. Each
-level has its own row: its name, its limit, and a colored example curve against
-the dashed target. In French, values are written with a comma; a dot is also
-accepted. Only administrators of the institution can save. Use **Cancel** to
-restore the saved values or **Save** to apply valid changes. Each change appears
-in **History** with the old and new values.
+level appears on the **Deviation from target** row of the **Temperatures** card,
+with its limit and a colored example curve against the dashed target. In French,
+values use a comma; a dot is also accepted. Only administrators can save. When
+values change, use **Cancel** to restore the saved values or **Save** to apply
+valid changes. The app asks before discarding changes when you leave the tab.
+Each saved change appears in **History** with the old and new values.
 
 The former **Shared references** and **Institutions** sections have been
 removed. A species already used by the institution offers the same actions

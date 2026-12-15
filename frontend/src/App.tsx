@@ -436,6 +436,19 @@ export default function App() {
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
   const { confirmAction, confirmActionModal } = useConfirmAction();
+  const settingsDraftPathRef = useRef<string | null>(null);
+  const onSettingsDirtyChange = useCallback((dirty: boolean) => {
+    settingsDraftPathRef.current = dirty ? getCurrentAppPath() : null;
+  }, []);
+  const confirmSettingsLeave = () =>
+    confirmAction({
+      title: t('institutionSettingsUnsavedTitle'),
+      confirmLabel: t('institutionSettingsUnsavedLeave'),
+      cancelLabel: t('cancel'),
+      variant: 'warning',
+    });
+  const confirmSettingsLeaveRef = useRef(confirmSettingsLeave);
+  confirmSettingsLeaveRef.current = confirmSettingsLeave;
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
   const isTabletLayout = useIsTabletLayout();
@@ -972,6 +985,7 @@ export default function App() {
       setIsOrganizationMenuOpen(false);
       return;
     }
+    if (settingsDraftPathRef.current && !(await confirmSettingsLeave())) return;
 
     const requestGeneration = ++organizationRequestGenerationRef.current;
     boxDetailRevisionsRef.current.clear();
@@ -1066,8 +1080,30 @@ export default function App() {
       setPasswordReset(getPasswordResetRoute(window.location.pathname));
     }
 
-    window.addEventListener('popstate', syncRoute);
-    return () => window.removeEventListener('popstate', syncRoute);
+    let leavePending = false;
+    async function handlePopState() {
+      if (leavePending) return;
+      const draftPath = settingsDraftPathRef.current;
+      if (draftPath && draftPath !== getCurrentAppPath()) {
+        leavePending = true;
+        const leave = await confirmSettingsLeaveRef.current();
+        leavePending = false;
+        if (!leave && settingsDraftPathRef.current === draftPath) {
+          const path = getCurrentAppPath();
+          if (path === draftPath) return;
+          const organization = navigationOrganizationRef.current;
+          getInAppHistory().restoreCurrentEntry(
+            { path, organization },
+            draftPath,
+          );
+          return;
+        }
+      }
+      syncRoute();
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
@@ -2159,6 +2195,19 @@ export default function App() {
   }
 
   function navigateTo(nextRoute: RouteState, path: string) {
+    const draftPath = settingsDraftPathRef.current;
+    if (draftPath && draftPath !== path) {
+      void confirmSettingsLeave().then((leave) => {
+        if (leave && settingsDraftPathRef.current === draftPath) {
+          commitNavigation(nextRoute, path);
+        }
+      });
+      return;
+    }
+    commitNavigation(nextRoute, path);
+  }
+
+  function commitNavigation(nextRoute: RouteState, path: string) {
     const { isDesktopApp, canUseAdmin } = navigationPolicyRef.current;
     if (!isRecognizedAppPath(path, isDesktopApp, canUseAdmin)) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
@@ -3777,6 +3826,7 @@ export default function App() {
                     profile={data.profile}
                     onResponsableChange={updateProfileMembershipResponsable}
                     onSelectSection={openAdminSection}
+                    onSettingsDirtyChange={onSettingsDirtyChange}
                     onCreateZone={createThermalZone}
                     onUpdateZone={updateThermalZone}
                     onLoadZoneDeletion={getThermalZoneDeletion}

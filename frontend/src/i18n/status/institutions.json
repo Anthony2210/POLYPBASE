@@ -254,6 +254,34 @@
       "source_sha256": "b5c120b316c237a0deab3140267aebedba61947d3ae268d708a53d5be119e9fb"
     }
   },
+  "institutionSettingsTemperatures": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "94b5837a3c468c5ce55f936a7ea176b8d2200cfeb406f37296bbdcb2b728ff91"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "94b5837a3c468c5ce55f936a7ea176b8d2200cfeb406f37296bbdcb2b728ff91"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5fd8784ba41715daeb160906a399c1db293eae89cb09b750dbbaeb22e69c9d57"
+    }
+  },
+  "institutionSettingsThresholdsDescription": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c671bc1a76302ad3d2215dcb255f002aea3ba08a9d1c1e359bf9059fc4492f25"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c671bc1a76302ad3d2215dcb255f002aea3ba08a9d1c1e359bf9059fc4492f25"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9fdb5eb8efb8dc15522329a1444b1c5287b9ec50a41bf15b767ce49214c2051d"
+    }
+  },
   "institutionSettingsThresholdsTitle": {
     "fr": {
       "status": "ai",
@@ -266,6 +294,62 @@
     "ja": {
       "status": "ai",
       "source_sha256": "5a5bc36ef98e9caf01d3084c6f6d6903d87fc42bfb1ee06d4385b15ba3a95a4a"
+    }
+  },
+  "institutionSettingsUnsavedLeave": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "163a80644aff599b01b823ef3ada18aca5766c37fc58e29d2542dd5df6d86223"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "163a80644aff599b01b823ef3ada18aca5766c37fc58e29d2542dd5df6d86223"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b732dc57e77d131feb2fc05d7610ee1d7b1034ed3b0344041f8e27444bd209f9"
+    }
+  },
+  "institutionSettingsUnsavedMany": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ecdeea5fd1d958e9b6f696b5293dfb69f9a8607c336a83f1d08d0325e166467b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ecdeea5fd1d958e9b6f696b5293dfb69f9a8607c336a83f1d08d0325e166467b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "71633b0e0acf96616bd5fb578894288d08a96a21b12129b94e666d55fad8ee83"
+    }
+  },
+  "institutionSettingsUnsavedOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7f865f987cc74f4d73863729b3a7576db90efb1ab609739d2d4797543c8535ac"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "7f865f987cc74f4d73863729b3a7576db90efb1ab609739d2d4797543c8535ac"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b70f859475b595901c40a68979b53e986e40e8af5f4c16b868dcd82bea88687b"
+    }
+  },
+  "institutionSettingsUnsavedTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c78a0dac5b42b5d9237f57cbd47864a93e9b9321af4816d752b0f4abd8671e54"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c78a0dac5b42b5d9237f57cbd47864a93e9b9321af4816d752b0f4abd8671e54"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2190d03af90aa90922478ee31b1558321a3db1ce466934d16de99174a8936b4e"
     }
   },
   "institutionSettingsWatchThresholdLabel": {

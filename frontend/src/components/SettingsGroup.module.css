@@ -1,0 +1,35 @@
+@layer components {
+  .card {
+    justify-self: start;
+    max-inline-size: 100%;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .title {
+    padding: var(--space-2-5);
+  }
+
+  .row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);
+    padding: var(--space-2-5);
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  .label {
+    display: grid;
+    flex: 0 1 auto;
+    inline-size: 170px;
+    min-inline-size: max-content;
+    gap: var(--space-half);
+    font-size: var(--font-size-ui-080);
+  }
+
+  .label small {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-075);
+  }
+}

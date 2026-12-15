@@ -21,10 +21,11 @@ import {
 } from '../utils/temperatureThresholds';
 import { fillTemplate } from '../utils/template';
 import styles from './InstitutionSettingsAdminSection.module.css';
+import { SettingRow, SettingsGroup } from './SettingsGroup';
 import { InlineError, LoadingState } from './states';
 
-/** Each level row, with the threshold that closes it (none for Out). */
-const LEVEL_ROWS: ReadonlyArray<{
+/** Each level, with the threshold that closes it (none for Out). */
+const LEVELS: ReadonlyArray<{
   level: TemperatureLevel;
   field: ThresholdField | null;
 }> = [
@@ -58,17 +59,12 @@ function levelId(level: TemperatureLevel) {
   return `institution-settings-level-${level}`;
 }
 
-function sameValues(values: ThresholdValues, settings: InstitutionSettings) {
-  return THRESHOLD_FIELDS.every(
-    (field) => Number(values[field]) === Number(settings[field]),
-  );
-}
-
 function ExampleCurve({ level }: { level: TemperatureLevel }) {
   return (
     <svg
       className={styles.curve}
       viewBox="0 0 96 28"
+      preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"
     >
@@ -85,9 +81,11 @@ function ExampleCurve({ level }: { level: TemperatureLevel }) {
  */
 export default function InstitutionSettingsAdminSection({
   language,
+  onDirtyChange,
   t,
 }: {
   language: Language;
+  onDirtyChange: (dirty: boolean) => void;
   t: Translator;
 }) {
   const [settings, setSettings] = useState<InstitutionSettings | null>(null);
@@ -140,10 +138,30 @@ export default function InstitutionSettingsAdminSection({
     parsed && !parsed.ok ? parsed.errors : {};
   const canEdit = settings?.can_edit === true;
   const isLoaded = !!settings && !!draft;
-  const isUnchanged =
-    !!settings && !!parsed?.ok && sameValues(parsed.values, settings);
-  const canCancel = isLoaded && canEdit && !isSaving && !isUnchanged;
+  const changeCount =
+    canEdit && settings && draft
+      ? THRESHOLD_FIELDS.filter((field) => {
+          const value = parseThresholdValue(draft[field]);
+          return value === null || Number(value) !== Number(settings[field]);
+        }).length
+      : 0;
+  const isDirty = changeCount > 0;
+  const canCancel = isDirty && !isSaving;
   const canSave = canCancel && parsed?.ok && !Object.keys(serverErrors).length;
+
+  useEffect(() => {
+    onDirtyChange(isDirty);
+    if (!isDirty) return;
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => {
+      onDirtyChange(false);
+      window.removeEventListener('beforeunload', warnBeforeUnload);
+    };
+  }, [isDirty, onDirtyChange]);
 
   function fieldErrorMessage(field: ThresholdField) {
     const clientError = clientErrors[field];
@@ -183,6 +201,7 @@ export default function InstitutionSettingsAdminSection({
       setTouched(new Set());
       setServerErrors({});
       setSavedVisible(true);
+      if (document.activeElement === document.body) headingRef.current?.focus();
     } catch (error) {
       if (!isMountedRef.current) return;
       const fieldErrors =
@@ -225,8 +244,11 @@ export default function InstitutionSettingsAdminSection({
     const prefixId = `${fieldId(field)}-prefix`;
     const unitId = `${fieldId(field)}-unit`;
     return (
-      <div className={styles.control}>
+      <>
         <span className={styles.rule}>
+          <strong id={levelId(level)}>
+            {t(TEMPERATURE_LEVEL_KEYS[level])}
+          </strong>
           <span id={prefixId}>{t('institutionSettingsDeviationUpTo')}</span>
           <input
             className={styles.input}
@@ -244,26 +266,30 @@ export default function InstitutionSettingsAdminSection({
           <span id={unitId}>°C</span>
         </span>
         {message ? (
-          <small className="member-field-error" id={`${fieldId(field)}-error`}>
+          <small
+            className={`member-field-error ${styles.fieldError}`}
+            id={`${fieldId(field)}-error`}
+          >
             {message}
           </small>
         ) : null}
-      </div>
+      </>
     );
   }
 
   function renderOutRule(values: ThresholdDraft) {
     const out = parseThresholdValue(values.temperature_out_threshold_c);
     return (
-      <div className={styles.control}>
-        <span className={styles.rule}>
+      <span className={styles.rule}>
+        <strong>{t(TEMPERATURE_LEVEL_KEYS.out)}</strong>
+        <span>
           {out === null
             ? t('institutionSettingsOutBeyondUnset')
             : fillTemplate(t('institutionSettingsOutBeyond'), {
                 value: formatC(out),
               })}
         </span>
-      </div>
+      </span>
     );
   }
 
@@ -283,25 +309,24 @@ export default function InstitutionSettingsAdminSection({
       return <LoadingState label={t('loading')} shape="row" count={3} />;
     }
     return (
-      <fieldset className={styles.fields} disabled={isSaving || !canEdit}>
-        <ul className={styles.levels}>
-          {LEVEL_ROWS.map(({ level, field }) => (
-            <li
+      <SettingRow
+        title={t('institutionSettingsThresholdsTitle')}
+        description={t('institutionSettingsThresholdsDescription')}
+      >
+        <fieldset className={styles.fields} disabled={isSaving || !canEdit}>
+          {LEVELS.map(({ level, field }) => (
+            <div
               key={level}
               className={`${styles.level} ${LEVEL_CLASS[level]}`}
-              data-level={level}
             >
-              <strong className={styles.levelName} id={levelId(level)}>
-                {t(TEMPERATURE_LEVEL_KEYS[level])}
-              </strong>
+              <ExampleCurve level={level} />
               {field
                 ? renderThresholdInput(level, field, draft)
                 : renderOutRule(draft)}
-              <ExampleCurve level={level} />
-            </li>
+            </div>
           ))}
-        </ul>
-      </fieldset>
+        </fieldset>
+      </SettingRow>
     );
   }
 
@@ -315,19 +340,17 @@ export default function InstitutionSettingsAdminSection({
         {t('adminTabInstitutionSettings')}
       </h2>
       <form
-        aria-labelledby="institution-settings-title"
+        aria-labelledby="admin-institution-settings-title"
         className={styles.form}
         noValidate
         onSubmit={handleSubmit}
       >
-        <h3
-          className="exchange-heading"
-          id="institution-settings-title"
-          ref={headingRef}
-          tabIndex={-1}
+        <SettingsGroup
+          title={t('institutionSettingsTemperatures')}
+          titleRef={headingRef}
         >
-          {t('institutionSettingsThresholdsTitle')}
-        </h3>
+          {renderBody()}
+        </SettingsGroup>
 
         {isLoaded && (!canEdit || saveFailure === 'forbidden') ? (
           <p className="inline-error" role="alert">
@@ -345,17 +368,26 @@ export default function InstitutionSettingsAdminSection({
             focusAfterRetryRef={headingRef}
           />
         ) : null}
-        {renderBody()}
-
-        {isLoaded ? (
+        <div
+          className={
+            savedVisible ? `inline-success ${styles.feedback}` : 'sr-only'
+          }
+          role="status"
+        >
+          {savedVisible ? t('institutionSettingsSaved') : ''}
+        </div>
+        {isDirty ? (
           <footer className="lab-location-form-actions">
-            <div className={styles.feedback} role="status">
-              {savedVisible ? (
-                <span className="inline-success">
-                  {t('institutionSettingsSaved')}
-                </span>
-              ) : null}
-            </div>
+            <span className={styles.changes}>
+              {fillTemplate(
+                t(
+                  changeCount === 1
+                    ? 'institutionSettingsUnsavedOne'
+                    : 'institutionSettingsUnsavedMany',
+                ),
+                { count: String(changeCount) },
+              )}
+            </span>
             <button
               className="secondary-button"
               type="button"
