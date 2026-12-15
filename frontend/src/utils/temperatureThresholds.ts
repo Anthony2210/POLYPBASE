@@ -37,11 +37,7 @@ export type ThresholdParseResult =
 
 // Stored as three digits with one decimal place.
 export const MAX_THRESHOLD_C = '99.9';
-// Same defaults as Organization in Django, shown in the settings note.
-export const DEFAULT_THRESHOLDS_C: Record<ThresholdField, string> = {
-  temperature_watch_threshold_c: '0.5',
-  temperature_out_threshold_c: '1.5',
-};
+
 const NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 export const THRESHOLD_ERROR_KEYS: Record<ThresholdErrorCode, TranslationKey> =

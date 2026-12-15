@@ -33,15 +33,15 @@
   "institutionSettingsDeviationUpTo": {
     "fr": {
       "status": "ai",
-      "source_sha256": "a5dda357244c89ccc2a0732ff3d6f756cba69f5efca0c16665f59c5a83880030"
+      "source_sha256": "1d44f740f31e26e10ccd461d7c9e2e306c63de65e593077f1fa9ad9a1d9b70cf"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "a5dda357244c89ccc2a0732ff3d6f756cba69f5efca0c16665f59c5a83880030"
+      "source_sha256": "1d44f740f31e26e10ccd461d7c9e2e306c63de65e593077f1fa9ad9a1d9b70cf"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "bfc9476ed545fceddacc10287ee035435ec0be7072f70e55e85f74b241e5d347"
+      "source_sha256": "9c8dade5f4ebdb69139db3488d344f4446404642e2881e5abf793973eba10e35"
     }
   },
   "institutionSettingsErrorInvalid": {
@@ -170,46 +170,32 @@
       "source_sha256": "ed3094e14900453d8c05ec02d8efa6aeb6103e7eba660cc4ee77396e8c30e87d"
     }
   },
-  "institutionSettingsNote": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "7d55c7023b8687f2b5a03860e73fef6580a695d6b6773161019331bea56305df"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "7d55c7023b8687f2b5a03860e73fef6580a695d6b6773161019331bea56305df"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "573bc492fd6e878f5cd990175611a6a068868ad62aaa8e0cde939d594ef36559"
-    }
-  },
   "institutionSettingsOutBeyond": {
     "fr": {
       "status": "ai",
-      "source_sha256": "dad3d53cb7edad648b250bf9773e66817651e8015d6d297d80db9341937c8f8b"
+      "source_sha256": "401afddc3dbb5d44055cfba11fc06234aca77c073ae063b63d862ad778e260d6"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "dad3d53cb7edad648b250bf9773e66817651e8015d6d297d80db9341937c8f8b"
+      "source_sha256": "401afddc3dbb5d44055cfba11fc06234aca77c073ae063b63d862ad778e260d6"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "d7819c96e9b0df0966eb16103c40b47ce7b0a33fbbba8744efe5033410276eb7"
+      "source_sha256": "f4f37795ee47ca85a696f64e11e618db4142493e9f1d6f2ffbfefd837e6f61e3"
     }
   },
   "institutionSettingsOutBeyondUnset": {
     "fr": {
       "status": "ai",
-      "source_sha256": "b74fc3ae5130ecf32ac8d21787e0a4055d7a2a4b0e3ca72bafcdfe1b12f79de9"
+      "source_sha256": "242623e87817332aab98f8635f959fe732cf38665aa7844c413d98ed24b9d472"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "b74fc3ae5130ecf32ac8d21787e0a4055d7a2a4b0e3ca72bafcdfe1b12f79de9"
+      "source_sha256": "242623e87817332aab98f8635f959fe732cf38665aa7844c413d98ed24b9d472"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "c66e3ddae577d1ef09001de58765083582e1ca0d929c43fa050515921122fced"
+      "source_sha256": "282940ffeea0bd1b5c030ab7a282259e16b0ca1ad8413a175c1d8069263e9746"
     }
   },
   "institutionSettingsOutThresholdLabel": {
@@ -257,29 +243,15 @@
   "institutionSettingsSaved": {
     "fr": {
       "status": "ai",
-      "source_sha256": "ed45ee3e15a4537a2115bdb52299965ddfbd65a1e881e9d851c04c8022c71975"
+      "source_sha256": "166301d01bba068cafc449c28c8aa7b94f633da5088b841f1e319bfcd62584e0"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "ed45ee3e15a4537a2115bdb52299965ddfbd65a1e881e9d851c04c8022c71975"
+      "source_sha256": "166301d01bba068cafc449c28c8aa7b94f633da5088b841f1e319bfcd62584e0"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "0bb4c639e1e8c381048a6c0d733c3acc1cace27d53f22daf5e09c78359dea96f"
-    }
-  },
-  "institutionSettingsThresholdsHelp": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "f94c6344f342c35257a423989925a3027c02e3f3c9d2ab11be97b4a28b326576"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "f94c6344f342c35257a423989925a3027c02e3f3c9d2ab11be97b4a28b326576"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "5aa49e93e2a95b589666998cf966046b0183d93cb605d7a03a8126c0b2aa2e1e"
+      "source_sha256": "b5c120b316c237a0deab3140267aebedba61947d3ae268d708a53d5be119e9fb"
     }
   },
   "institutionSettingsThresholdsTitle": {

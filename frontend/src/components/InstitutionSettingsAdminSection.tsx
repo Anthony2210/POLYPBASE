@@ -5,7 +5,6 @@ import { getLanguageLocale, type Language, type Translator } from '../i18n';
 import { createOneDecimalFormatter } from '../utils/environmentFormat';
 import {
   buildThresholdDraft,
-  DEFAULT_THRESHOLDS_C,
   getThresholdApiErrors,
   INSTITUTION_SETTINGS_PATH,
   type InstitutionSettings,
@@ -143,10 +142,16 @@ export default function InstitutionSettingsAdminSection({
   const isLoaded = !!settings && !!draft;
   const isUnchanged =
     !!settings && !!parsed?.ok && sameValues(parsed.values, settings);
+  const canCancel = isLoaded && canEdit && !isSaving && !isUnchanged;
+  const canSave = canCancel && parsed?.ok && !Object.keys(serverErrors).length;
 
   function fieldErrorMessage(field: ThresholdField) {
-    const code =
-      serverErrors[field] ?? (touched.has(field) ? clientErrors[field] : null);
+    const clientError = clientErrors[field];
+    const showClientError =
+      touched.has(field) ||
+      (clientError === 'not_above_watch' &&
+        touched.has('temperature_watch_threshold_c'));
+    const code = serverErrors[field] ?? (showClientError ? clientError : null);
     if (!code) return null;
     return fillTemplate(t(THRESHOLD_ERROR_KEYS[code]), {
       max: formatC(MAX_THRESHOLD_C),
@@ -198,16 +203,17 @@ export default function InstitutionSettingsAdminSection({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!parsed || isSaving || !canEdit) return;
-    if (!parsed.ok) {
-      setTouched(new Set(THRESHOLD_FIELDS));
-      const firstInvalid = THRESHOLD_FIELDS.find(
-        (field) => parsed.errors[field],
-      );
-      if (firstInvalid) document.getElementById(fieldId(firstInvalid))?.focus();
-      return;
-    }
-    void save(parsed.values);
+    if (canSave && parsed?.ok) void save(parsed.values);
+  }
+
+  function cancel() {
+    if (!settings || !canCancel) return;
+    setDraft(buildThresholdDraft(settings, locale));
+    setTouched(new Set());
+    setServerErrors({});
+    setSaveFailure(null);
+    setSavedVisible(false);
+    headingRef.current?.focus();
   }
 
   function renderThresholdInput(
@@ -277,11 +283,7 @@ export default function InstitutionSettingsAdminSection({
       return <LoadingState label={t('loading')} shape="row" count={3} />;
     }
     return (
-      <fieldset
-        className={styles.fields}
-        disabled={isSaving || !canEdit}
-        aria-describedby="institution-settings-help"
-      >
+      <fieldset className={styles.fields} disabled={isSaving || !canEdit}>
         <ul className={styles.levels}>
           {LEVEL_ROWS.map(({ level, field }) => (
             <li
@@ -312,34 +314,27 @@ export default function InstitutionSettingsAdminSection({
       <h2 className="sr-only" id="admin-institution-settings-title">
         {t('adminTabInstitutionSettings')}
       </h2>
-      <form className={styles.form} noValidate onSubmit={handleSubmit}>
-        <div className={styles.header}>
-          <h3
-            className={styles.title}
-            id="institution-settings-title"
-            ref={headingRef}
-            tabIndex={-1}
-          >
-            {t('institutionSettingsThresholdsTitle')}
-          </h3>
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={!isLoaded || isSaving || !canEdit || isUnchanged}
-          >
-            {isSaving ? t('saving') : t('commonSave')}
-          </button>
-        </div>
-        <p className={styles.help} id="institution-settings-help">
-          {t('institutionSettingsThresholdsHelp')}
-        </p>
+      <form
+        aria-labelledby="institution-settings-title"
+        className={styles.form}
+        noValidate
+        onSubmit={handleSubmit}
+      >
+        <h3
+          className="exchange-heading"
+          id="institution-settings-title"
+          ref={headingRef}
+          tabIndex={-1}
+        >
+          {t('institutionSettingsThresholdsTitle')}
+        </h3>
 
         {isLoaded && (!canEdit || saveFailure === 'forbidden') ? (
           <p className="inline-error" role="alert">
             {t('institutionSettingsForbidden')}
           </p>
         ) : null}
-        {saveFailure === 'error' && parsed?.ok ? (
+        {saveFailure === 'error' && canSave && parsed?.ok ? (
           <InlineError
             compact
             title={t('institutionSettingsSaveErrorTitle')}
@@ -350,20 +345,34 @@ export default function InstitutionSettingsAdminSection({
             focusAfterRetryRef={headingRef}
           />
         ) : null}
-        {savedVisible ? (
-          <p className="inline-success" role="status">
-            {t('institutionSettingsSaved')}
-          </p>
-        ) : null}
-
         {renderBody()}
 
-        <p className={styles.note}>
-          {fillTemplate(t('institutionSettingsNote'), {
-            watch: formatC(DEFAULT_THRESHOLDS_C.temperature_watch_threshold_c),
-            out: formatC(DEFAULT_THRESHOLDS_C.temperature_out_threshold_c),
-          })}
-        </p>
+        {isLoaded ? (
+          <footer className="lab-location-form-actions">
+            <div className={styles.feedback} role="status">
+              {savedVisible ? (
+                <span className="inline-success">
+                  {t('institutionSettingsSaved')}
+                </span>
+              ) : null}
+            </div>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={!canCancel}
+              onClick={cancel}
+            >
+              {t('cancel')}
+            </button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={!canSave}
+            >
+              {isSaving ? t('saving') : t('commonSave')}
+            </button>
+          </footer>
+        ) : null}
       </form>
     </section>
   );
