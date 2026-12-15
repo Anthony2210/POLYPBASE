@@ -55,42 +55,7 @@
   font-size: var(--font-size-ui-074);
 }
 
-.export-period {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: end;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.export-period label {
-  gap: var(--space-1);
-}
-
-.export-period input {
-  width: 100%;
-  min-height: 42px;
-  background: var(--color-surface);
-}
-
-.export-period-separator {
-  display: grid;
-  min-height: 42px;
-  place-items: center;
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-072);
-  font-weight: var(--font-weight-bold-strong);
-}
-
-:where(
-  .export-period label,
-  .export-box-search,
-  .admin-label-search,
-  .label-filter-panel label
-) {
+:where(.export-box-search, .admin-label-search, .label-filter-panel label) {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -203,7 +168,6 @@
   cursor: pointer;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: keep checkbox sizing after the export date-input rule without raising filter specificity */
 :where(.export-filter-options) input,
 .export-zone-scope input {
   width: 16px;
@@ -802,16 +766,12 @@
     padding: var(--space-4);
   }
 
-  :where(.export-period, .export-filter-options) {
+  .export-filter-options {
     grid-template-columns: 1fr;
   }
 
   .export-period-step {
     grid-template-columns: 1fr;
-  }
-
-  .export-period-separator {
-    display: none;
   }
 
   .export-filter summary {

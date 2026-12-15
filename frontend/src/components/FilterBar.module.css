@@ -46,6 +46,7 @@
   }
 
   .header button {
+    position: relative;
     padding: var(--space-half) 0;
     color: var(--color-primary-hover);
     font-family: var(--font-body);
@@ -87,8 +88,16 @@
 
 @layer responsive {
   @media (pointer: coarse) {
-    .header button {
+    .header button::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      min-inline-size: var(--control-height-base);
       min-block-size: var(--control-height-base);
+      inline-size: 100%;
+      block-size: 100%;
+      transform: translate(-50%, -50%);
     }
   }
 }

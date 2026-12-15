@@ -788,3 +788,24 @@ test('all Zone hero variants reserve only the identity track at every CSS layer'
     }
   }
 });
+
+test('home My actions summary pins a 2-line clamp and FilterBar keeps coarse-pointer Reset hit area out of flow', () => {
+  const pilotageActionsCss = readSource(
+    'src/components/PilotageActions.module.css',
+  );
+  assert.match(
+    cssRule(pilotageActionsCss, '.summary'),
+    /-webkit-line-clamp:\s*2/,
+  );
+  assert.match(cssRule(pilotageActionsCss, '.summary'), /line-clamp:\s*2/);
+
+  const filterBarCss = readSource('src/components/FilterBar.module.css');
+  assert.match(
+    filterBarCss,
+    /@media \(pointer: coarse\)[\s\S]*?\.header button::after\s*\{[\s\S]*?min-block-size:\s*var\(--control-height-base\)/,
+  );
+  assert.doesNotMatch(
+    filterBarCss,
+    /@media \(pointer: coarse\)[\s\S]*?\.header button\s*\{[^}]*min-block-size/,
+  );
+});

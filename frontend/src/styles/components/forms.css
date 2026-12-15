@@ -62,3 +62,45 @@ textarea:focus {
   color: var(--color-feedback-success);
   background: var(--color-success-soft);
 }
+
+.export-period {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.export-period label {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
+}
+
+.export-period input {
+  width: 100%;
+  min-height: var(--control-height);
+  background: var(--color-surface);
+}
+
+.export-period-separator {
+  display: grid;
+  min-height: var(--control-height);
+  place-items: center;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-072);
+  font-weight: var(--font-weight-bold-strong);
+}
+
+@media (max-width: 759px) {
+  .export-period {
+    grid-template-columns: 1fr;
+  }
+
+  .export-period-separator {
+    display: none;
+  }
+}
