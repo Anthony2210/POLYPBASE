@@ -375,7 +375,7 @@ test('real source has no unreviewed orphans or stale exceptions', () => {
   const result = checkRepository();
   assert.deepEqual(result.errors, [], result.errors.join('\n'));
   for (const filename of [
-    'src/utils/auditPresentation.ts',
+    'src/utils/auditJournal.ts',
     'src/utils/biologicalTimeline.ts',
     'src/components/AccountInvitationsPanel.tsx',
     'src/components/AdminView.tsx',
