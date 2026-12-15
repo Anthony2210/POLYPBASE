@@ -1161,6 +1161,11 @@ test('Overview keeps weekday controls and species ink steady during queued saves
     }
     return names.map(({ color }) => color);
   };
+  // Ignore the route's initial entrance, not any opacity changes during saves.
+  await page.waitForFunction(() => {
+    const workspace = document.querySelector('.workspace-page');
+    return workspace && getComputedStyle(workspace).opacity === '1';
+  });
   const inkBefore = await assertUndimmed();
   await first.getByRole('button', { name: 'Monday' }).click();
   await first.getByRole('button', { name: 'Tuesday' }).click();
