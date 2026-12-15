@@ -359,6 +359,14 @@ class TemperatureThresholdMigrationTests(TransactionTestCase):
             self.assertEqual(organization.temperature_watch_threshold_c, D("0.5"))
             self.assertEqual(organization.temperature_out_threshold_c, D("1.5"))
 
+            # Code deployed before the migration does not know the columns.
+            created_by_old_code = OldOrganization.objects.create(
+                name="Created by the previous release"
+            )
+            organization = Organization.objects.get(pk=created_by_old_code.pk)
+            self.assertEqual(organization.temperature_watch_threshold_c, D("0.5"))
+            self.assertEqual(organization.temperature_out_threshold_c, D("1.5"))
+
             executor = MigrationExecutor(connection)
             executor.migrate(before_targets)
             with connection.cursor() as cursor:

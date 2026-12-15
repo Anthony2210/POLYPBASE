@@ -19,15 +19,18 @@ class Organization(models.Model):
     # Absolute deviation of a location's 4-hour mean from its target, in °C:
     # normal up to the watch threshold (included), "watch" up to the out
     # threshold (included), out of range beyond. Only institution admins edit them.
+    # COMPAT: db_default keeps inserts by the code running before deploy valid.
     temperature_watch_threshold_c = models.DecimalField(
         max_digits=3,
         decimal_places=1,
         default=DEFAULT_TEMPERATURE_WATCH_THRESHOLD_C,
+        db_default=DEFAULT_TEMPERATURE_WATCH_THRESHOLD_C,
     )
     temperature_out_threshold_c = models.DecimalField(
         max_digits=3,
         decimal_places=1,
         default=DEFAULT_TEMPERATURE_OUT_THRESHOLD_C,
+        db_default=DEFAULT_TEMPERATURE_OUT_THRESHOLD_C,
     )
 
     class Meta:
