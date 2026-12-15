@@ -58,7 +58,6 @@ export function getProfileLabels(t: Translator) {
     account: t('account'),
     logoutAction: t('logoutAction'),
     logoutError: t('logoutError'),
-    profileEmail: t('profileEmail'),
     profileLanguage: t('profileLanguage'),
     profileMemberships: t('profileMemberships'),
     profileNoEmail: t('profileNoEmail'),

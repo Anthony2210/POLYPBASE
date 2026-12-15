@@ -45,10 +45,17 @@ const fetchMock = vi.fn<typeof fetch>();
 const initialSessions = [current, phone, unknown];
 
 function renderSecurity(
-  language: 'en' | 'fr' = 'en',
+  language: 'en' | 'fr' | 'ja' = 'en',
   email = 'ada@example.test',
+  passwordResetTimeoutSeconds?: number,
 ) {
-  renderWithLocale(language, (t) => <ProfileSecurity email={email} t={t} />);
+  renderWithLocale(language, (t) => (
+    <ProfileSecurity
+      email={email}
+      passwordResetTimeoutSeconds={passwordResetTimeoutSeconds}
+      t={t}
+    />
+  ));
   return userEvent.setup();
 }
 
@@ -105,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   window.localStorage.removeItem('polypbase.activeOrganizationId');
 });
 
@@ -118,7 +126,7 @@ it('requests a password link without a body and announces the exact French confi
     screen.getByText('Le lien sera envoyé à ada@example.test.'),
   ).toBeTruthy();
   const send = screen.getByRole<HTMLButtonElement>('button', {
-    name: 'Recevoir le lien par e-mail',
+    name: 'Recevoir le lien',
   });
   await user.click(send);
   expect(send.disabled).toBe(true);
@@ -151,7 +159,7 @@ it.each([
       .mockResolvedValueOnce(jsonError(status));
     const user = renderSecurity();
     const send = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Send me the link by email',
+      name: 'Email me the link',
     });
     await user.click(send);
     expect((await screen.findByRole('alert')).textContent).toBe(message);
@@ -159,12 +167,47 @@ it.each([
   },
 );
 
+it.each([
+  ['fr', 3600, 'Lien à usage unique, valable 1 h.'],
+  ['fr', 1800, 'Lien à usage unique, valable 30 min.'],
+  ['fr', 9000, 'Lien à usage unique, valable 2 h 30.'],
+  ['fr', 86400, 'Lien à usage unique, valable 1 jour.'],
+  ['fr', 3661, 'Lien à usage unique, valable 1 h 1 min 1 s.'],
+  ['en', 9000, 'The single-use link is valid for 2 hrs 30 mins.'],
+  ['en', 172800, 'The single-use link is valid for 2 days.'],
+  ['ja', 9000, 'リンクは一度だけ使え、有効期限は2時間30分です。'],
+  ['ja', 86400, 'リンクは一度だけ使え、有効期限は1日です。'],
+] as const)(
+  'shows configured validity in %s for %i seconds',
+  async (language, seconds, validity) => {
+    fetchMock.mockResolvedValueOnce(Response.json([]));
+    renderSecurity(language, 'ada@example.test', seconds);
+    expect(screen.getByText((text) => text.startsWith(validity))).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { busy: true })).toBeNull(),
+    );
+  },
+);
+
+it('does not assume a validity when the profile does not include one', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json([]));
+  renderSecurity('fr');
+  expect(
+    screen.getByText(
+      'Lien à usage unique. Changer votre mot de passe ferme vos autres sessions.',
+    ),
+  ).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByRole('status', { busy: true })).toBeNull(),
+  );
+});
+
 it('keeps session management available when the account has no email', async () => {
   fetchMock.mockResolvedValueOnce(Response.json([]));
   renderSecurity('en', '');
   expect(
     screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Send me the link by email',
+      name: 'Email me the link',
     }).disabled,
   ).toBe(true);
   await screen.findByText('No sessions to display.');
@@ -193,7 +236,7 @@ it('distinguishes a loading list, a read failure, and an empty retry', async () 
     sessionUrl,
   ]);
   expect(
-    screen.queryByRole('button', { name: 'Close all other sessions' }),
+    screen.queryByRole('button', { name: 'Sign out other devices' }),
   ).toBeNull();
 });
 
@@ -202,15 +245,69 @@ it('renders session details while keeping the current device out of close action
   renderSecurity();
   const currentLabel = await screen.findByText('This device');
   const currentRow = within(currentLabel.closest('li') as HTMLElement);
-  expect(currentRow.getByText('Firefox / Linux')).toBeTruthy();
-  expect(currentRow.getByText('Signed in since')).toBeTruthy();
-  expect(currentRow.getByText('Last activity')).toBeTruthy();
+  expect(currentRow.getByText('Computer, Firefox on Linux')).toBeTruthy();
   expect(currentLabel.closest('li')?.querySelector('time')?.dateTime).toBe(
     current.signed_in_at,
   );
   expect(currentRow.queryByRole('button')).toBeNull();
-  expect(screen.getByText('Unknown device')).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+  expect(screen.getByText('Session opened before the update')).toBeTruthy();
+  expect(
+    screen.getAllByRole('button', { name: 'Sign out device' }),
+  ).toHaveLength(2);
+});
+
+it('shows French sign-out actions without renaming password confirmation', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(initialSessions));
+  const user = renderSecurity('fr');
+  const devices = await screen.findAllByRole('button', { name: 'Déconnecter' });
+  expect(devices).toHaveLength(2);
+
+  await user.click(
+    screen.getByRole('button', { name: 'Déconnecter les autres appareils' }),
+  );
+  const dialog = screen.getByRole('dialog', {
+    name: 'Fermer toutes les autres sessions ?',
+  });
+  expect(within(dialog).getByLabelText('Mot de passe')).toBeTruthy();
+  expect(
+    within(dialog).getByRole('button', { name: 'Fermer toutes les autres' }),
+  ).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('uses local calendar dates for activity and omits unavailable session timestamps', async () => {
+  vi.setSystemTime(new Date(2026, 11, 15, 20, 15));
+  const signedIn = new Date(2026, 11, 14, 8, 41).toISOString();
+  const today = new Date(2026, 11, 15, 20, 4).toISOString();
+  const yesterday = new Date(2026, 11, 14, 23, 58).toISOString();
+  fetchMock.mockResolvedValueOnce(
+    Response.json([
+      {
+        ...current,
+        os: 'Windows',
+        signed_in_at: signedIn,
+        last_activity_at: today,
+      },
+      { ...phone, signed_in_at: 'invalid' },
+      { ...unknown, last_activity_at: yesterday },
+    ]),
+  );
+  renderSecurity('fr');
+
+  const [currentRow, phoneRow, legacyRow] =
+    await screen.findAllByRole('listitem');
+  expect(currentRow.textContent).toContain('Ordinateur, Firefox sur Windows');
+  expect(currentRow.textContent).toContain(
+    'Connexion le 14 décembre à 08:41, dernière activité aujourd’hui à 20:04',
+  );
+  expect(legacyRow.textContent).toContain(
+    'Session ouverte avant la mise à jour',
+  );
+  expect(legacyRow.textContent).toContain('Dernière activité hier à 23:58');
+  expect(legacyRow.textContent).not.toMatch(/Connexion|Appareil inconnu|—/);
+  expect(legacyRow.querySelector('time')?.dateTime).toBe(yesterday);
+  expect(phoneRow.querySelector('time')).toBeNull();
+  expect(phoneRow.textContent).not.toMatch(/Connexion|Dernière activité|—/);
 });
 
 it('traps focus, cancels without writing, then closes the selected session after password confirmation', async () => {
@@ -218,10 +315,12 @@ it('traps focus, cancels without writing, then closes the selected session after
     .mockResolvedValueOnce(Response.json(initialSessions))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   const user = renderSecurity();
-  const opener = (await screen.findAllByRole('button', { name: 'Close' }))[0];
+  const opener = (
+    await screen.findAllByRole('button', { name: 'Sign out device' })
+  )[0];
   await user.click(opener);
   const dialog = screen.getByRole('dialog', {
-    name: 'Close the session on “Phone / Safari / iOS”?',
+    name: 'Close the session on “Phone, Safari on iOS”?',
   });
   const input = within(dialog).getByLabelText('Password');
   expect(document.activeElement).toBe(input);
@@ -243,7 +342,10 @@ it('traps focus, cancels without writing, then closes the selected session after
     'Enter your password.',
   );
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  await user.type(screen.getByLabelText('Password'), ' synthetic password ');
+  await user.type(
+    within(screen.getByRole('dialog')).getByLabelText('Password'),
+    ' synthetic password ',
+  );
   await user.click(confirm);
   await screen.findByText('Session list updated.');
   expect(fetchMock).toHaveBeenLastCalledWith(
@@ -253,10 +355,10 @@ it('traps focus, cancels without writing, then closes the selected session after
       body: JSON.stringify({ password: ' synthetic password ' }),
     }),
   );
-  expect(screen.queryByText('Safari / iOS')).toBeNull();
+  expect(screen.queryByText('Phone, Safari on iOS')).toBeNull();
   expect(screen.getByText('This device')).toBeTruthy();
   expect(document.activeElement).toBe(
-    screen.getByRole('heading', { name: 'Active sessions' }),
+    screen.getByRole('heading', { name: 'My sessions' }),
   );
 });
 
@@ -271,16 +373,18 @@ it.each([
       .mockResolvedValueOnce(jsonError(status));
     const user = renderSecurity();
     await user.click(
-      (await screen.findAllByRole('button', { name: 'Close' }))[0],
+      (await screen.findAllByRole('button', { name: 'Sign out device' }))[0],
     );
-    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    const password = within(
+      screen.getByRole('dialog'),
+    ).getByLabelText<HTMLInputElement>('Password');
     await user.type(password, 'test password');
     await user.click(screen.getByRole('button', { name: 'Close session' }));
     expect((await screen.findByRole('alert')).textContent).toBe(message);
     expect(password.value).toBe('');
     expect(password.getAttribute('aria-invalid')).toBe(invalid ? 'true' : null);
     expect(document.activeElement).toBe(password);
-    expect(screen.getByText('Safari / iOS')).toBeTruthy();
+    expect(screen.getByText('Phone, Safari on iOS')).toBeTruthy();
   },
 );
 
@@ -291,15 +395,18 @@ it('dismisses the stale target and refreshes the list on 404 without replaying t
     .mockResolvedValueOnce(Response.json([current]));
   const user = renderSecurity();
   await user.click(
-    (await screen.findAllByRole('button', { name: 'Close' }))[0],
+    (await screen.findAllByRole('button', { name: 'Sign out device' }))[0],
   );
-  await user.type(screen.getByLabelText('Password'), 'test password{Enter}');
+  await user.type(
+    within(screen.getByRole('dialog')).getByLabelText('Password'),
+    'test password{Enter}',
+  );
   expect((await screen.findByRole('alert')).textContent).toBe(
     'This session can no longer be closed.',
   );
   await screen.findByText('This device');
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByText('Safari / iOS')).toBeNull();
+  expect(screen.queryByText('Phone, Safari on iOS')).toBeNull();
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     sessionUrl,
     closeUrl,
@@ -314,7 +421,7 @@ it('closes all other sessions with a single confirmed request and preserves the 
     .mockReturnValueOnce(pending.promise);
   const user = renderSecurity();
   await user.click(
-    await screen.findByRole('button', { name: 'Close all other sessions' }),
+    await screen.findByRole('button', { name: 'Sign out other devices' }),
   );
   const dialog = screen.getByRole('dialog', {
     name: 'Close all other sessions?',
@@ -340,7 +447,7 @@ it('closes all other sessions with a single confirmed request and preserves the 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText('This device')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Close all other sessions' }),
+    screen.queryByRole('button', { name: 'Sign out other devices' }),
   ).toBeNull();
-  expect(screen.queryByText('Unknown device')).toBeNull();
+  expect(screen.queryByText('Session opened before the update')).toBeNull();
 });

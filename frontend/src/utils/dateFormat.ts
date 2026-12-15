@@ -52,7 +52,7 @@ export type RelativeDateTime = {
   exact: string;
 };
 
-function calendarDayNumber(value: Date) {
+export function calendarDayNumber(value: Date) {
   return (
     Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / 86400000
   );

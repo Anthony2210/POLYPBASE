@@ -473,47 +473,6 @@ test('Profile uses Preferences and Security tabs without recent actions', () => 
   assert.match(profileViewSource, /className="profile-memberships-list"/);
 });
 
-test('Profile keeps logout outside the account card', () => {
-  const profileCssSource = readSource('src/styles/pages/profile.css');
-  const cardStart = profileViewSource.indexOf(
-    '<header className="profile-identity-card">',
-  );
-  const cardSource = profileViewSource.slice(
-    cardStart,
-    profileViewSource.indexOf('</header>', cardStart),
-  );
-
-  assert.notEqual(cardStart, -1);
-  assert.doesNotMatch(cardSource, /profile-sign-out|profile-session-actions/);
-  assert.doesNotMatch(profileCssSource, /profile-session-actions/);
-});
-
-test('Profile places preferences before logout in the security tab', () => {
-  const preferencesIndex = profileViewSource.indexOf(
-    'id="profile-panel-preferences"',
-  );
-  const securityIndex = profileViewSource.indexOf(
-    'id="profile-panel-security"',
-  );
-  const logoutIndex = profileViewSource.indexOf(
-    'className="profile-logout-row"',
-  );
-
-  assert.notEqual(preferencesIndex, -1);
-  assert.notEqual(securityIndex, -1);
-  assert.notEqual(logoutIndex, -1);
-  assert.ok(
-    preferencesIndex < securityIndex,
-    'Preferences panel must precede Security panel',
-  );
-  assert.ok(logoutIndex > securityIndex, 'logout must live in Security panel');
-
-  assert.match(
-    profileViewSource,
-    /className="profile-sign-out"[\s\S]*?onClick=\{handleLogout\}/,
-  );
-});
-
 function containerBlock(source, name, minWideWidth) {
   const marker = `@container ${name} (width < ${minWideWidth}px)`;
   const start = source.indexOf(marker);
@@ -668,10 +627,6 @@ test('compact Box header wraps identity and facts instead of clipping them', () 
   assert.match(
     cssRule(boxHeaderCss, '.actions > button'),
     /overflow-wrap:\s*anywhere/,
-  );
-  assert.match(
-    resolveControlSizes(readSource('src/styles/components/buttons.css')),
-    /\.profile-sign-out\s*\{\s*min-height:\s*44px/,
   );
 });
 

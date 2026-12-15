@@ -61,12 +61,12 @@ species, strain, or child boxes.
 
 Open **Profile > Security** to request a password change link at the address
 shown. Check your spam folder if the message does not arrive. The link can be
-used once and normally expires after an hour. Changing the password signs out
-the other devices using your account.
+used once and expires after the duration shown on the Security tab. Changing the
+password signs out the other devices using your account.
 
-Under **Active sessions**, look for **This device** to identify the session you
-are using. To sign out another device, select **Close** next to it, or use
-**Close all other sessions**. Enter your account password to confirm. The
+Under **My sessions**, look for **This device** to identify the session you
+are using. To sign out another device, select **Sign out device** next to it,
+or use **Sign out other devices**. Enter your account password to confirm. The
 closed devices will have to sign in again. Device names are approximate; older
 sessions may not show every detail.
 

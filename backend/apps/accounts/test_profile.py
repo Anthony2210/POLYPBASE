@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.organizations.models import Organization
@@ -71,6 +71,24 @@ class ProfileAdminScopeTests(TestCase):
         self.assertEqual(response.json()["admin_organization_ids"], [self.admin_org.pk])
         self.assertEqual(response.json()["interface_language"], "en")
         self.assertEqual(self.client.get(url).json(), response.json())
+
+    @override_settings(PASSWORD_RESET_TIMEOUT=1234)
+    def test_profile_returns_configured_timeout_and_ignores_patch_value(self):
+        self.client.force_login(self.user)
+        url = reverse("api_profile")
+        field = "password_reset_timeout_seconds"
+        responses = {
+            "GET": self.client.get(url),
+            "PATCH": self.client.patch(
+                url, {field: 9999}, content_type="application/json"
+            ),
+        }
+        for method, response in responses.items():
+            with self.subTest(method=method):
+                self.assertEqual(response.status_code, 200)
+                timeout = response.json()[field]
+                self.assertIs(type(timeout), int)
+                self.assertEqual(timeout, 1234)
 
     def test_superuser_can_administer_only_active_institutions_without_memberships(
         self,

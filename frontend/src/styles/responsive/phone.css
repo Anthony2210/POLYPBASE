@@ -231,10 +231,6 @@
     flex-direction: column;
   }
 
-  .profile-sign-out {
-    width: 100%;
-  }
-
   .profile-block {
     padding: var(--space-4);
   }

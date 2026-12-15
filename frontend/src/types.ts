@@ -891,6 +891,7 @@ export type UserProfile = {
   last_name: string;
   is_superuser: boolean;
   admin_organization_ids?: number[];
+  password_reset_timeout_seconds?: number;
   interface_language: string;
   overview_grouping?: OverviewGroupingPreference;
   box_search_filter_desktop?: BoxSearchFilterPreference;

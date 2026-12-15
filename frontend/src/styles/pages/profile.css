@@ -1,7 +1,6 @@
 .profile-page,
 .profile-block,
-.profile-identity-main,
-.profile-meta-item {
+.profile-identity-main {
   display: grid;
 }
 
@@ -35,25 +34,6 @@
   font-size: 1.45rem;
 }
 
-.profile-identity-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.profile-meta-item {
-  gap: 1px;
-  color: var(--color-ink);
-  font-size: var(--font-size-ui-084);
-}
-
-.profile-meta-item small {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-068);
-  text-transform: uppercase;
-}
-
 .profile-block {
   gap: var(--space-2);
   padding: var(--space-5);
@@ -78,8 +58,7 @@
 }
 
 .profile-preferences-card,
-.profile-memberships-card,
-.profile-security-card {
+.profile-memberships-card {
   gap: var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
@@ -175,16 +154,6 @@
   margin: 0;
   color: var(--color-muted);
   font-size: var(--font-size-ui-086);
-}
-
-.profile-logout-row {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.profile-logout-row .profile-sign-out {
-  width: 100%;
-  min-height: var(--control-height-base);
 }
 
 @media (max-width: 759px) {

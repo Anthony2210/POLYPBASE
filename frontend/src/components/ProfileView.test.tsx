@@ -14,6 +14,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     first_name: 'Ada',
     last_name: 'Lovelace',
     is_superuser: false,
+    password_reset_timeout_seconds: 9000,
     interface_language: 'en',
     overview_grouping: 'weekday',
     box_search_filter_desktop: 'active',
@@ -51,12 +52,47 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProfileView', () => {
+  it.each([
+    [makeProfile(), 'Ada LOVELACE'],
+    [makeProfile({ first_name: ' ', last_name: '' }), 'ada@example.test'],
+  ] as const)(
+    'shows the account identity without labels or repeated email ($1)',
+    (profile, title) => {
+      const account = {
+        ...profile,
+        full_name: 'Untrusted Name',
+        username: 'legacy-handle',
+      };
+      renderWithLocale('en', (t) => (
+        <ProfileView
+          isLoading={false}
+          labels={getProfileLabels(t)}
+          profile={account}
+          onLogout={vi.fn()}
+          onUpdatePreferences={vi.fn()}
+          t={t}
+        />
+      ));
+
+      const heading = screen.getByRole('heading', { name: title });
+      const header = within(heading.closest('header') as HTMLElement);
+      expect(header.getAllByText('ada@example.test')).toHaveLength(1);
+      expect(header.queryByText(/^account$|^e-?mail$/i)).toBeNull();
+      expect(header.queryByText(/Untrusted Name|legacy-handle/)).toBeNull();
+    },
+  );
+
   it('renders Preferences and Security tabs without active institution and without recent actions', async () => {
     const user = userEvent.setup();
     const onUpdatePreferences = vi.fn().mockResolvedValue(undefined);
     const onLogout = vi.fn().mockResolvedValue(undefined);
     const request = vi.fn().mockResolvedValue(Response.json([]));
     vi.stubGlobal('fetch', request);
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
 
     renderWithLocale('en', (t) => (
       <ProfileView
@@ -70,7 +106,7 @@ describe('ProfileView', () => {
     ));
 
     // Identity header and two tabs.
-    expect(screen.getByText('ada@example.test')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     expect(
       screen
         .getByRole('tab', { name: 'Preferences' })
@@ -134,7 +170,13 @@ describe('ProfileView', () => {
       '/api/profile/sessions/',
       expect.anything(),
     );
-    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    const security = screen.getByRole('tabpanel', { name: 'Security' });
+    expect(
+      within(security).getByText(/valid for 2 hrs 30 mins\./),
+    ).toBeTruthy();
+    const signOut = within(security).getByRole('button', { name: 'Sign out' });
+    expect(signOut.closest('section')).toBe(security.parentElement);
+    expect(security.lastElementChild?.contains(signOut)).toBe(true);
     await user.click(signOut);
     expect(onLogout).toHaveBeenCalledOnce();
   });
