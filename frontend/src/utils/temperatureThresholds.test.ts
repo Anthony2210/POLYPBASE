@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { createTranslator } from '../i18n';
+import { getJournalFieldLabel } from './auditJournal';
+
 import {
   buildThresholdDraft,
   getDecimalSeparator,
@@ -148,5 +151,17 @@ describe('server contract helpers', () => {
     ).toEqual({ temperature_out_threshold_c: 'not_above_watch' });
     expect(getThresholdApiErrors({ detail: 'Bad request' })).toBeNull();
     expect(getThresholdApiErrors(null)).toBeNull();
+  });
+});
+
+describe('History journal', () => {
+  it('labels both threshold changes with the level each one closes', () => {
+    const t = createTranslator('fr');
+    expect(getJournalFieldLabel('temperature_watch_threshold_c', t)).toBe(
+      'Normal jusqu’à (°C)',
+    );
+    expect(getJournalFieldLabel('temperature_out_threshold_c', t)).toBe(
+      'À surveiller jusqu’à (°C)',
+    );
   });
 });
